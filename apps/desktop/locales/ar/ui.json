@@ -2502,5 +2502,11 @@
   "biblePane.currentReferenceLabel": "{reference}: الانتقال إلى سفر وأصحاح",
   "bookChapterPicker.selectVerse": "اختر آية، أو انتقل إلى الأصحاح كاملاً",
   "bookChapterPicker.goToChapter": "الانتقال إلى {book} {chapter}",
-  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}",
+  "preferencesDialog.readingLayoutHeading": "تخطيط القراءة",
+  "preferencesDialog.verseLabelsLabel": "تسميات الآيات",
+  "preferencesDialog.verseLabelsDescription": "ما يظهر بجانب كل آية في لوحة الكتاب المقدس. مفيد عند نسخ بضع آيات أو التقاط صورة لها.",
+  "preferencesDialog.verseLabelsNumber": "رقم الآية (16)",
+  "preferencesDialog.verseLabelsChapterVerse": "الأصحاح والآية (3:16)",
+  "preferencesDialog.verseLabelsBookChapterVerse": "السفر والأصحاح والآية (يو 3:16)"
 }

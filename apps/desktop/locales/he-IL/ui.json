@@ -2487,5 +2487,11 @@
   "biblePane.currentReferenceLabel": "{reference}: מעבר לספר ולפרק",
   "bookChapterPicker.selectVerse": "בחרו פסוק, או עברו לפרק כולו",
   "bookChapterPicker.goToChapter": "מעבר ל{book} {chapter}",
-  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}",
+  "preferencesDialog.readingLayoutHeading": "פריסת קריאה",
+  "preferencesDialog.verseLabelsLabel": "תוויות פסוקים",
+  "preferencesDialog.verseLabelsDescription": "מה מוצג ליד כל פסוק בחלונית המקרא. שימושי בהעתקה או בצילום מסך של כמה פסוקים.",
+  "preferencesDialog.verseLabelsNumber": "מספר הפסוק (16)",
+  "preferencesDialog.verseLabelsChapterVerse": "פרק ופסוק (3:16)",
+  "preferencesDialog.verseLabelsBookChapterVerse": "ספר, פרק ופסוק (יוחנן 3:16)"
 }

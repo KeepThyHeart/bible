@@ -2502,5 +2502,11 @@
   "biblePane.currentReferenceLabel": "{reference}: перейти к книге и главе",
   "bookChapterPicker.selectVerse": "Выберите стих или перейдите ко всей главе",
   "bookChapterPicker.goToChapter": "Перейти к {book} {chapter}",
-  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}",
+  "preferencesDialog.readingLayoutHeading": "Макет чтения",
+  "preferencesDialog.verseLabelsLabel": "Подписи стихов",
+  "preferencesDialog.verseLabelsDescription": "Что показывать рядом с каждым стихом в панели Библии. Удобно при копировании или снимке нескольких стихов.",
+  "preferencesDialog.verseLabelsNumber": "Номер стиха (16)",
+  "preferencesDialog.verseLabelsChapterVerse": "Глава и стих (3:16)",
+  "preferencesDialog.verseLabelsBookChapterVerse": "Книга, глава и стих (Ин 3:16)"
 }

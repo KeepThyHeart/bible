@@ -2487,5 +2487,11 @@
   "biblePane.currentReferenceLabel": "{reference}: رفتن به کتاب و باب",
   "bookChapterPicker.selectVerse": "یک آیه انتخاب کنید یا به کل باب بروید",
   "bookChapterPicker.goToChapter": "رفتن به {book} {chapter}",
-  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}",
+  "preferencesDialog.readingLayoutHeading": "چیدمان خواندن",
+  "preferencesDialog.verseLabelsLabel": "برچسب آیه‌ها",
+  "preferencesDialog.verseLabelsDescription": "آنچه کنار هر آیه در پنل کتاب مقدس نشان داده می‌شود. هنگام کپی یا عکس‌برداری از چند آیه مفید است.",
+  "preferencesDialog.verseLabelsNumber": "شماره آیه (16)",
+  "preferencesDialog.verseLabelsChapterVerse": "باب و آیه (3:16)",
+  "preferencesDialog.verseLabelsBookChapterVerse": "کتاب، باب و آیه (یو 3:16)"
 }

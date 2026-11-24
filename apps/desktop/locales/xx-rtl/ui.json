@@ -2487,5 +2487,11 @@
   "biblePane.currentReferenceLabel": "‏{reference}: go to book and chapter‏",
   "bookChapterPicker.selectVerse": "‏Select a verse, or go to the whole chapter‏",
   "bookChapterPicker.goToChapter": "‏Go to {book} {chapter}‏",
-  "bookChapterPicker.verseOption": "‏{book} {chapter}:{verse}‏"
+  "bookChapterPicker.verseOption": "‏{book} {chapter}:{verse}‏",
+  "preferencesDialog.readingLayoutHeading": "‏Reading layout‏",
+  "preferencesDialog.verseLabelsLabel": "‏Verse labels‏",
+  "preferencesDialog.verseLabelsDescription": "‏What stands beside each verse in the Bible pane. Useful when you copy or screenshot a few verses.‏",
+  "preferencesDialog.verseLabelsNumber": "‏Verse number (16)‏",
+  "preferencesDialog.verseLabelsChapterVerse": "‏Chapter and verse (3:16)‏",
+  "preferencesDialog.verseLabelsBookChapterVerse": "‏Book, chapter and verse (John 3:16)‏"
 }

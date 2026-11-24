@@ -2502,5 +2502,11 @@
   "biblePane.currentReferenceLabel": "{reference}: पुस्तक और अध्याय पर जाएँ",
   "bookChapterPicker.selectVerse": "कोई पद चुनें, या पूरे अध्याय पर जाएँ",
   "bookChapterPicker.goToChapter": "{book} {chapter} पर जाएँ",
-  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}",
+  "preferencesDialog.readingLayoutHeading": "पढ़ने का लेआउट",
+  "preferencesDialog.verseLabelsLabel": "पद के लेबल",
+  "preferencesDialog.verseLabelsDescription": "बाइबल पेन में हर पद के पास क्या दिखे। कुछ पद कॉपी करने या स्क्रीनशॉट लेने पर उपयोगी।",
+  "preferencesDialog.verseLabelsNumber": "पद संख्या (16)",
+  "preferencesDialog.verseLabelsChapterVerse": "अध्याय और पद (3:16)",
+  "preferencesDialog.verseLabelsBookChapterVerse": "पुस्तक, अध्याय और पद (यूहन्ना 3:16)"
 }

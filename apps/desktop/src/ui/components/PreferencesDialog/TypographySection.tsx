@@ -19,6 +19,7 @@ import {
   getFontFamilyStack,
   usePreferencesStore
 } from '../../stores/usePreferencesStore';
+import type { VerseLabelMode } from '../../stores/usePreferencesStore';
 
 interface SliderRowProps {
   /** DOM id for the range input; the label points at it with `htmlFor`. */
@@ -192,6 +193,51 @@ export const TypographySection: React.FC = () => {
         <p className="text-xs" style={{ color: 'var(--theme-text-muted)' }}>
           {t('preferencesDialog.fontInstallNote')}
         </p>
+      </section>
+
+      {/* --- Reading layout --- */}
+      <section className="space-y-4" aria-labelledby="typography-layout-heading">
+        <h4
+          id="typography-layout-heading"
+          className="text-sm font-semibold"
+          style={{ color: 'var(--theme-text-heading)' }}
+        >
+          {t('preferencesDialog.readingLayoutHeading')}
+        </h4>
+
+        {/* Verse labels */}
+        <div>
+          <label
+            htmlFor="typography-verse-labels"
+            className="block text-sm font-medium mb-1"
+            style={{ color: 'var(--theme-text-primary)' }}
+          >
+            {t('preferencesDialog.verseLabelsLabel')}
+          </label>
+          <p
+            id="typography-verse-labels-description"
+            className="text-xs mb-2"
+            style={{ color: 'var(--theme-text-secondary)' }}
+          >
+            {t('preferencesDialog.verseLabelsDescription')}
+          </p>
+          <select
+            id="typography-verse-labels"
+            aria-describedby="typography-verse-labels-description"
+            value={typography.verseLabelMode}
+            onChange={(e) => setTypography({ verseLabelMode: e.target.value as VerseLabelMode })}
+            className="w-full px-3 py-2 rounded text-sm focus:outline-none"
+            style={{
+              backgroundColor: 'var(--theme-input-bg)',
+              border: '1px solid var(--theme-input-border)',
+              color: 'var(--theme-input-text)'
+            }}
+          >
+            <option value="number">{t('preferencesDialog.verseLabelsNumber')}</option>
+            <option value="chapterVerse">{t('preferencesDialog.verseLabelsChapterVerse')}</option>
+            <option value="bookChapterVerse">{t('preferencesDialog.verseLabelsBookChapterVerse')}</option>
+          </select>
+        </div>
       </section>
 
       {/* --- Text Size --- */}

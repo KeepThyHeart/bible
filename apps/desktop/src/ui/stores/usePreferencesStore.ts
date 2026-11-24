@@ -110,7 +110,13 @@ import { registerSessionSerializer } from './helpers/sessionRegistry';
  * These are separate from the per-pane settings in useTextSettingsStore -
  * they set global CSS variables consumed by pane styles.
  */
+/** What stands beside each verse: the number, `chapter:verse`, or an abbreviated `Book chapter:verse`. */
+export type VerseLabelMode = 'number' | 'chapterVerse' | 'bookChapterVerse';
+const VERSE_LABEL_MODES: readonly VerseLabelMode[] = ['number', 'chapterVerse', 'bookChapterVerse'];
+
 export interface TypographyPrefs {
+  /** Verse labels in the Bible pane (standard, study and parallel views). Default `number`. */
+  verseLabelMode: VerseLabelMode;
   bibleFontSize: number;   // 12-48px, default 20
   studyFontSize: number;   // 12-36px, default 16
   uiFontSize: number;      // 10-24px, default 13
@@ -123,6 +129,7 @@ export interface TypographyPrefs {
 }
 
 export const DEFAULT_TYPOGRAPHY: TypographyPrefs = {
+  verseLabelMode: 'number',
   bibleFontSize: 20,
   studyFontSize: 16,
   uiFontSize: 13,
@@ -412,6 +419,7 @@ function isValidFontFamilyId(value: unknown): value is string {
 function sanitizeTypography(saved: Partial<TypographyPrefs> | undefined): TypographyPrefs {
   const s = saved ?? {};
   return {
+    verseLabelMode: VERSE_LABEL_MODES.includes(s.verseLabelMode as VerseLabelMode) ? (s.verseLabelMode as VerseLabelMode) : DEFAULT_TYPOGRAPHY.verseLabelMode,
     bibleFontSize: isFiniteInRange(s.bibleFontSize, 12, 48) ? s.bibleFontSize : DEFAULT_TYPOGRAPHY.bibleFontSize,
     studyFontSize: isFiniteInRange(s.studyFontSize, 12, 36) ? s.studyFontSize : DEFAULT_TYPOGRAPHY.studyFontSize,
     uiFontSize: isFiniteInRange(s.uiFontSize, 10, 24) ? s.uiFontSize : DEFAULT_TYPOGRAPHY.uiFontSize,

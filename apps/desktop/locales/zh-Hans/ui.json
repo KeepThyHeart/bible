@@ -2504,5 +2504,11 @@
   "biblePane.currentReferenceLabel": "{reference}：前往书卷和章",
   "bookChapterPicker.selectVerse": "选择一节，或前往整章",
   "bookChapterPicker.goToChapter": "前往 {book} {chapter}",
-  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}",
+  "preferencesDialog.readingLayoutHeading": "阅读布局",
+  "preferencesDialog.verseLabelsLabel": "节标签",
+  "preferencesDialog.verseLabelsDescription": "在圣经窗格中每节旁边显示的内容。复制或截图几节经文时很有用。",
+  "preferencesDialog.verseLabelsNumber": "节号 (16)",
+  "preferencesDialog.verseLabelsChapterVerse": "章和节 (3:16)",
+  "preferencesDialog.verseLabelsBookChapterVerse": "书卷、章和节 (约 3:16)"
 }

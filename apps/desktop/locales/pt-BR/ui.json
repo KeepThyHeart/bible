@@ -2502,5 +2502,11 @@
   "biblePane.currentReferenceLabel": "{reference}: ir para livro e capítulo",
   "bookChapterPicker.selectVerse": "Escolha um versículo ou vá ao capítulo inteiro",
   "bookChapterPicker.goToChapter": "Ir para {book} {chapter}",
-  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}",
+  "preferencesDialog.readingLayoutHeading": "Layout de leitura",
+  "preferencesDialog.verseLabelsLabel": "Rótulos de versículo",
+  "preferencesDialog.verseLabelsDescription": "O que aparece ao lado de cada versículo no painel da Bíblia. Útil ao copiar ou capturar alguns versículos.",
+  "preferencesDialog.verseLabelsNumber": "Número do versículo (16)",
+  "preferencesDialog.verseLabelsChapterVerse": "Capítulo e versículo (3:16)",
+  "preferencesDialog.verseLabelsBookChapterVerse": "Livro, capítulo e versículo (Jo 3:16)"
 }

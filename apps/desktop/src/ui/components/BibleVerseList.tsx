@@ -1,6 +1,8 @@
 import React from 'react';
 import { useI18n } from '../contexts/useI18n';
 import { useBiblePaneContext } from './BiblePaneContext';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
+import { verseLabelText, verseGutterClass } from '../utils/verseLabel';
 import { useTextSettingsStore, getFontFamilyCSS } from '../stores/useTextSettingsStore';
 import { useSessionStore } from '../stores/useSessionStore';
 import { Panel, PanelGroup } from 'react-resizable-panels';
@@ -35,7 +37,8 @@ import { ReaderPaintControllers, ReaderVerseBlocks } from '../modules/host/slots
  * and have that stick.
  */
 const BibleVerseList: React.FC = () => {
-  const { t, locale } = useI18n();
+  const { t, locale, localizer } = useI18n();
+  const verseLabelMode = usePreferencesStore(st => st.typography.verseLabelMode);
   const ctx = useBiblePaneContext();
   // Marked in the text so a reader can see what they saved without opening
   // anything. A passage is marked at its opening verse - see `markedVerses`.
@@ -560,7 +563,7 @@ const BibleVerseList: React.FC = () => {
                                   <button
                                     type="button"
                                     data-verse-select=""
-                                    className="flex-shrink-0 w-11 text-end pe-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                                    className={`flex-shrink-0 ${verseGutterClass(verseLabelMode, 'standard')} text-end pe-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
                                     aria-label={t(
                                       'biblePane.selectVerse',
                                       { book: currentBookName, chapter: currentChapter, verse: verse.verse, },
@@ -575,7 +578,7 @@ const BibleVerseList: React.FC = () => {
                                       aria-hidden="true"
                                       className="text-[0.9em] font-bold text-accent inline-block py-1"
                                     >
-                                      {verse.verse}
+                                      {verseLabelText(verseLabelMode, { book: verse.book_number, chapter: verse.chapter, verse: verse.verse }, localizer)}
                                     </bdi>
                                   </button>
                                 )}

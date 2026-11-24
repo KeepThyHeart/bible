@@ -2487,5 +2487,11 @@
   "biblePane.currentReferenceLabel": "⟦{reference}: ĝø ţø ƀøøķ åñð çĥåþţéŕ ·······⟧",
   "bookChapterPicker.selectVerse": "⟦Šéļéçţ å ṽéŕšé, øŕ ĝø ţø ţĥé ŵĥøļé çĥåþţéŕ ············⟧",
   "bookChapterPicker.goToChapter": "⟦Ĝø ţø {book} {chapter} ··⟧",
-  "bookChapterPicker.verseOption": "⟦{book} {chapter}:{verse} ··⟧"
+  "bookChapterPicker.verseOption": "⟦{book} {chapter}:{verse} ··⟧",
+  "preferencesDialog.readingLayoutHeading": "⟦Ŕéåðîñĝ ļåýøüţ ····⟧",
+  "preferencesDialog.verseLabelsLabel": "⟦Ṽéŕšé ļåƀéļš ···⟧",
+  "preferencesDialog.verseLabelsDescription": "⟦Ŵĥåţ šţåñðš ƀéšîðé éåçĥ ṽéŕšé îñ ţĥé Ɓîƀļé þåñé. Üšéƒüļ ŵĥéñ ýøü çøþý øŕ šçŕééñšĥøţ å ƒéŵ ṽéŕšéš. ·····························⟧",
+  "preferencesDialog.verseLabelsNumber": "⟦Ṽéŕšé ñüɱƀéŕ (16) ·····⟧",
+  "preferencesDialog.verseLabelsChapterVerse": "⟦Çĥåþţéŕ åñð ṽéŕšé (3:16) ·······⟧",
+  "preferencesDialog.verseLabelsBookChapterVerse": "⟦Ɓøøķ, çĥåþţéŕ åñð ṽéŕšé (Ĵøĥñ 3:16) ··········⟧"
 }
