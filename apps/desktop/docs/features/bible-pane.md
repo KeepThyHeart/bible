@@ -96,6 +96,8 @@ The preface/heading logic (`isPrefaceVerse`, `getSectionHeading`, the shared `PR
 
 **Verse labels (Preferences > Typography > Reading layout):** `typography.verseLabelMode` is `number` (default), `chapterVerse` (`3:16`) or `bookChapterVerse` (localized abbreviation, `Jn 3:16`). `utils/verseLabel.ts` builds the text and picks a fixed gutter width per mode and surface (standard, study, parallel), so verse text still starts on one edge. Reading mode shows no numbers and ignores it.
 
+**Reading width (same section):** `typography.readingWidth` (`narrow`/`medium`/`wide`/`full`) caps the text column through `--bible-max-width` (Bible) and `--study-max-width` (Study); `.bible-reading-column` and `.study-reading-column` in `globals.css` apply it. Medium is the default and equals the former fixed caps.
+
 **The verse row's box is unconditional (`.verse-row` in `themes.css`).** Padding, radius, `cursor: pointer` and the hover wash live on every row whether it is selected or not; `.verse-selected` adds nothing but colour (a background fill and an inset bar). Two things follow:
 
 - *Affordance.* Hovering scripture has to hint it is clickable, so `.word` takes `cursor: inherit` and the row supplies `pointer`; the wash is `--theme-verse-hover-fill`, derived from each theme's own `--theme-bg-hover-rgb` mixed into that theme's page background, so it reads identically in Light, Dark and Sepia rather than being a hardcoded tint. This is what the web app does (`.verse { cursor: pointer }` plus a `--bg-secondary` hover).

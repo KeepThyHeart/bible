@@ -2493,5 +2493,11 @@
   "preferencesDialog.verseLabelsDescription": "‏What stands beside each verse in the Bible pane. Useful when you copy or screenshot a few verses.‏",
   "preferencesDialog.verseLabelsNumber": "‏Verse number (16)‏",
   "preferencesDialog.verseLabelsChapterVerse": "‏Chapter and verse (3:16)‏",
-  "preferencesDialog.verseLabelsBookChapterVerse": "‏Book, chapter and verse (John 3:16)‏"
+  "preferencesDialog.verseLabelsBookChapterVerse": "‏Book, chapter and verse (John 3:16)‏",
+  "preferencesDialog.readingWidthLabel": "‏Reading width‏",
+  "preferencesDialog.readingWidthDescription": "‏How far the Bible text may stretch in a wide pane. Full uses the whole pane.‏",
+  "preferencesDialog.readingWidthNarrow": "‏Narrow‏",
+  "preferencesDialog.readingWidthMedium": "‏Medium (default)‏",
+  "preferencesDialog.readingWidthWide": "‏Wide‏",
+  "preferencesDialog.readingWidthFull": "‏Full pane‏"
 }

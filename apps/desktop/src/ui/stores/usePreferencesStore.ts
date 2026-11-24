@@ -114,7 +114,20 @@ import { registerSessionSerializer } from './helpers/sessionRegistry';
 export type VerseLabelMode = 'number' | 'chapterVerse' | 'bookChapterVerse';
 const VERSE_LABEL_MODES: readonly VerseLabelMode[] = ['number', 'chapterVerse', 'bookChapterVerse'];
 
+/** How wide the Bible and Study text column may grow in a wide pane. `medium` is the long-standing cap. */
+export type ReadingWidth = 'narrow' | 'medium' | 'wide' | 'full';
+const READING_WIDTHS: readonly ReadingWidth[] = ['narrow', 'medium', 'wide', 'full'];
+/** Column cap per width as [Bible, Study] CSS lengths. Rem, so the default equals the old max-w-3xl / max-w-4xl. */
+export const READING_WIDTH_CAPS: Record<ReadingWidth, readonly [string, string]> = {
+  narrow: ['36rem', '44rem'],
+  medium: ['48rem', '56rem'],
+  wide: ['64rem', '72rem'],
+  full: ['none', 'none'],
+};
+
 export interface TypographyPrefs {
+  /** Cap on the reading column width (Bible and Study views). Default `medium`. */
+  readingWidth: ReadingWidth;
   /** Verse labels in the Bible pane (standard, study and parallel views). Default `number`. */
   verseLabelMode: VerseLabelMode;
   bibleFontSize: number;   // 12-48px, default 20
@@ -129,6 +142,7 @@ export interface TypographyPrefs {
 }
 
 export const DEFAULT_TYPOGRAPHY: TypographyPrefs = {
+  readingWidth: 'medium',
   verseLabelMode: 'number',
   bibleFontSize: 20,
   studyFontSize: 16,
@@ -365,6 +379,9 @@ function applyUiScaleToDOM(): void {
 function applyTypographyToDOM(prefs: TypographyPrefs): void {
   if (typeof document !== 'undefined') {
     const root = document.documentElement.style;
+    const [bibleMax, studyMax] = READING_WIDTH_CAPS[prefs.readingWidth] ?? READING_WIDTH_CAPS.medium;
+    root.setProperty('--bible-max-width', bibleMax);
+    root.setProperty('--study-max-width', studyMax);
     root.setProperty('--bible-font-size', `${prefs.bibleFontSize}px`);
     root.setProperty('--study-font-size', `${prefs.studyFontSize}px`);
     root.setProperty('--ui-font-size', `${prefs.uiFontSize}px`);
@@ -419,6 +436,7 @@ function isValidFontFamilyId(value: unknown): value is string {
 function sanitizeTypography(saved: Partial<TypographyPrefs> | undefined): TypographyPrefs {
   const s = saved ?? {};
   return {
+    readingWidth: READING_WIDTHS.includes(s.readingWidth as ReadingWidth) ? (s.readingWidth as ReadingWidth) : DEFAULT_TYPOGRAPHY.readingWidth,
     verseLabelMode: VERSE_LABEL_MODES.includes(s.verseLabelMode as VerseLabelMode) ? (s.verseLabelMode as VerseLabelMode) : DEFAULT_TYPOGRAPHY.verseLabelMode,
     bibleFontSize: isFiniteInRange(s.bibleFontSize, 12, 48) ? s.bibleFontSize : DEFAULT_TYPOGRAPHY.bibleFontSize,
     studyFontSize: isFiniteInRange(s.studyFontSize, 12, 36) ? s.studyFontSize : DEFAULT_TYPOGRAPHY.studyFontSize,

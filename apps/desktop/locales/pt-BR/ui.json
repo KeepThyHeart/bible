@@ -2508,5 +2508,11 @@
   "preferencesDialog.verseLabelsDescription": "O que aparece ao lado de cada versículo no painel da Bíblia. Útil ao copiar ou capturar alguns versículos.",
   "preferencesDialog.verseLabelsNumber": "Número do versículo (16)",
   "preferencesDialog.verseLabelsChapterVerse": "Capítulo e versículo (3:16)",
-  "preferencesDialog.verseLabelsBookChapterVerse": "Livro, capítulo e versículo (Jo 3:16)"
+  "preferencesDialog.verseLabelsBookChapterVerse": "Livro, capítulo e versículo (Jo 3:16)",
+  "preferencesDialog.readingWidthLabel": "Largura de leitura",
+  "preferencesDialog.readingWidthDescription": "Até onde o texto bíblico pode se estender em um painel largo. Completa usa o painel inteiro.",
+  "preferencesDialog.readingWidthNarrow": "Estreita",
+  "preferencesDialog.readingWidthMedium": "Média (padrão)",
+  "preferencesDialog.readingWidthWide": "Larga",
+  "preferencesDialog.readingWidthFull": "Painel inteiro"
 }

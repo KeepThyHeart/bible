@@ -2493,5 +2493,11 @@
   "preferencesDialog.verseLabelsDescription": "آنچه کنار هر آیه در پنل کتاب مقدس نشان داده می‌شود. هنگام کپی یا عکس‌برداری از چند آیه مفید است.",
   "preferencesDialog.verseLabelsNumber": "شماره آیه (16)",
   "preferencesDialog.verseLabelsChapterVerse": "باب و آیه (3:16)",
-  "preferencesDialog.verseLabelsBookChapterVerse": "کتاب، باب و آیه (یو 3:16)"
+  "preferencesDialog.verseLabelsBookChapterVerse": "کتاب، باب و آیه (یو 3:16)",
+  "preferencesDialog.readingWidthLabel": "عرض خواندن",
+  "preferencesDialog.readingWidthDescription": "متن کتاب مقدس در یک پنل پهن تا چه اندازه می‌تواند کشیده شود. «کامل» از کل پنل استفاده می‌کند.",
+  "preferencesDialog.readingWidthNarrow": "باریک",
+  "preferencesDialog.readingWidthMedium": "متوسط (پیش‌فرض)",
+  "preferencesDialog.readingWidthWide": "پهن",
+  "preferencesDialog.readingWidthFull": "کل پنل"
 }

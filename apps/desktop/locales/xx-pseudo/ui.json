@@ -2493,5 +2493,11 @@
   "preferencesDialog.verseLabelsDescription": "⟦Ŵĥåţ šţåñðš ƀéšîðé éåçĥ ṽéŕšé îñ ţĥé Ɓîƀļé þåñé. Üšéƒüļ ŵĥéñ ýøü çøþý øŕ šçŕééñšĥøţ å ƒéŵ ṽéŕšéš. ·····························⟧",
   "preferencesDialog.verseLabelsNumber": "⟦Ṽéŕšé ñüɱƀéŕ (16) ·····⟧",
   "preferencesDialog.verseLabelsChapterVerse": "⟦Çĥåþţéŕ åñð ṽéŕšé (3:16) ·······⟧",
-  "preferencesDialog.verseLabelsBookChapterVerse": "⟦Ɓøøķ, çĥåþţéŕ åñð ṽéŕšé (Ĵøĥñ 3:16) ··········⟧"
+  "preferencesDialog.verseLabelsBookChapterVerse": "⟦Ɓøøķ, çĥåþţéŕ åñð ṽéŕšé (Ĵøĥñ 3:16) ··········⟧",
+  "preferencesDialog.readingWidthLabel": "⟦Ŕéåðîñĝ ŵîðţĥ ···⟧",
+  "preferencesDialog.readingWidthDescription": "⟦Ĥøŵ ƒåŕ ţĥé Ɓîƀļé ţéẋţ ɱåý šţŕéţçĥ îñ å ŵîðé þåñé. Ƒüļļ üšéš ţĥé ŵĥøļé þåñé. ······················⟧",
+  "preferencesDialog.readingWidthNarrow": "⟦Ñåŕŕøŵ ··⟧",
+  "preferencesDialog.readingWidthMedium": "⟦Ṁéðîüɱ (ðéƒåüļţ) ····⟧",
+  "preferencesDialog.readingWidthWide": "⟦Ŵîðé ··⟧",
+  "preferencesDialog.readingWidthFull": "⟦Ƒüļļ þåñé ··⟧"
 }

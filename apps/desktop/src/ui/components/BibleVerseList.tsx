@@ -386,7 +386,7 @@ const BibleVerseList: React.FC = () => {
               // Standard/Reading modes with highlighting support
               <>
                 <div className="px-xl py-lg">
-                <div className="max-w-3xl mx-auto bible-text">
+                <div className="bible-reading-column bible-text">
                   {/* Chapter Heading */}
                   <BibleHeader />
 

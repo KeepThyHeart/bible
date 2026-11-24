@@ -2508,5 +2508,11 @@
   "preferencesDialog.verseLabelsDescription": "ما يظهر بجانب كل آية في لوحة الكتاب المقدس. مفيد عند نسخ بضع آيات أو التقاط صورة لها.",
   "preferencesDialog.verseLabelsNumber": "رقم الآية (16)",
   "preferencesDialog.verseLabelsChapterVerse": "الأصحاح والآية (3:16)",
-  "preferencesDialog.verseLabelsBookChapterVerse": "السفر والأصحاح والآية (يو 3:16)"
+  "preferencesDialog.verseLabelsBookChapterVerse": "السفر والأصحاح والآية (يو 3:16)",
+  "preferencesDialog.readingWidthLabel": "عرض القراءة",
+  "preferencesDialog.readingWidthDescription": "إلى أي مدى يمكن أن يمتد نص الكتاب المقدس في لوحة عريضة. الكامل يستخدم اللوحة بأكملها.",
+  "preferencesDialog.readingWidthNarrow": "ضيق",
+  "preferencesDialog.readingWidthMedium": "متوسط (افتراضي)",
+  "preferencesDialog.readingWidthWide": "عريض",
+  "preferencesDialog.readingWidthFull": "اللوحة بالكامل"
 }

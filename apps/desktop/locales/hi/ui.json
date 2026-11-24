@@ -2508,5 +2508,11 @@
   "preferencesDialog.verseLabelsDescription": "बाइबल पेन में हर पद के पास क्या दिखे। कुछ पद कॉपी करने या स्क्रीनशॉट लेने पर उपयोगी।",
   "preferencesDialog.verseLabelsNumber": "पद संख्या (16)",
   "preferencesDialog.verseLabelsChapterVerse": "अध्याय और पद (3:16)",
-  "preferencesDialog.verseLabelsBookChapterVerse": "पुस्तक, अध्याय और पद (यूहन्ना 3:16)"
+  "preferencesDialog.verseLabelsBookChapterVerse": "पुस्तक, अध्याय और पद (यूहन्ना 3:16)",
+  "preferencesDialog.readingWidthLabel": "पढ़ने की चौड़ाई",
+  "preferencesDialog.readingWidthDescription": "चौड़े पेन में बाइबल का पाठ कितना फैल सकता है। पूर्ण में पूरा पेन उपयोग होता है।",
+  "preferencesDialog.readingWidthNarrow": "संकरा",
+  "preferencesDialog.readingWidthMedium": "मध्यम (डिफ़ॉल्ट)",
+  "preferencesDialog.readingWidthWide": "चौड़ा",
+  "preferencesDialog.readingWidthFull": "पूरा पेन"
 }

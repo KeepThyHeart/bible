@@ -2493,5 +2493,11 @@
   "preferencesDialog.verseLabelsDescription": "מה מוצג ליד כל פסוק בחלונית המקרא. שימושי בהעתקה או בצילום מסך של כמה פסוקים.",
   "preferencesDialog.verseLabelsNumber": "מספר הפסוק (16)",
   "preferencesDialog.verseLabelsChapterVerse": "פרק ופסוק (3:16)",
-  "preferencesDialog.verseLabelsBookChapterVerse": "ספר, פרק ופסוק (יוחנן 3:16)"
+  "preferencesDialog.verseLabelsBookChapterVerse": "ספר, פרק ופסוק (יוחנן 3:16)",
+  "preferencesDialog.readingWidthLabel": "רוחב קריאה",
+  "preferencesDialog.readingWidthDescription": "עד כמה טקסט המקרא יכול להימתח בחלונית רחבה. מלא משתמש בכל החלונית.",
+  "preferencesDialog.readingWidthNarrow": "צר",
+  "preferencesDialog.readingWidthMedium": "בינוני (ברירת מחדל)",
+  "preferencesDialog.readingWidthWide": "רחב",
+  "preferencesDialog.readingWidthFull": "כל החלונית"
 }

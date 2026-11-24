@@ -19,7 +19,7 @@ import {
   getFontFamilyStack,
   usePreferencesStore
 } from '../../stores/usePreferencesStore';
-import type { VerseLabelMode } from '../../stores/usePreferencesStore';
+import type { ReadingWidth, VerseLabelMode } from '../../stores/usePreferencesStore';
 
 interface SliderRowProps {
   /** DOM id for the range input; the label points at it with `htmlFor`. */
@@ -204,6 +204,41 @@ export const TypographySection: React.FC = () => {
         >
           {t('preferencesDialog.readingLayoutHeading')}
         </h4>
+
+        {/* Reading width */}
+        <div>
+          <label
+            htmlFor="typography-reading-width"
+            className="block text-sm font-medium mb-1"
+            style={{ color: 'var(--theme-text-primary)' }}
+          >
+            {t('preferencesDialog.readingWidthLabel')}
+          </label>
+          <p
+            id="typography-reading-width-description"
+            className="text-xs mb-2"
+            style={{ color: 'var(--theme-text-secondary)' }}
+          >
+            {t('preferencesDialog.readingWidthDescription')}
+          </p>
+          <select
+            id="typography-reading-width"
+            aria-describedby="typography-reading-width-description"
+            value={typography.readingWidth}
+            onChange={(e) => setTypography({ readingWidth: e.target.value as ReadingWidth })}
+            className="w-full px-3 py-2 rounded text-sm focus:outline-none"
+            style={{
+              backgroundColor: 'var(--theme-input-bg)',
+              border: '1px solid var(--theme-input-border)',
+              color: 'var(--theme-input-text)'
+            }}
+          >
+            <option value="narrow">{t('preferencesDialog.readingWidthNarrow')}</option>
+            <option value="medium">{t('preferencesDialog.readingWidthMedium')}</option>
+            <option value="wide">{t('preferencesDialog.readingWidthWide')}</option>
+            <option value="full">{t('preferencesDialog.readingWidthFull')}</option>
+          </select>
+        </div>
 
         {/* Verse labels */}
         <div>

@@ -2510,5 +2510,11 @@
   "preferencesDialog.verseLabelsDescription": "Lo que aparece junto a cada versículo en el panel de la Biblia. Útil al copiar o capturar unos pocos versículos.",
   "preferencesDialog.verseLabelsNumber": "Número de versículo (16)",
   "preferencesDialog.verseLabelsChapterVerse": "Capítulo y versículo (3:16)",
-  "preferencesDialog.verseLabelsBookChapterVerse": "Libro, capítulo y versículo (Jn 3:16)"
+  "preferencesDialog.verseLabelsBookChapterVerse": "Libro, capítulo y versículo (Jn 3:16)",
+  "preferencesDialog.readingWidthLabel": "Ancho de lectura",
+  "preferencesDialog.readingWidthDescription": "Hasta dónde puede extenderse el texto bíblico en un panel ancho. Completo usa todo el panel.",
+  "preferencesDialog.readingWidthNarrow": "Estrecho",
+  "preferencesDialog.readingWidthMedium": "Medio (predeterminado)",
+  "preferencesDialog.readingWidthWide": "Ancho",
+  "preferencesDialog.readingWidthFull": "Panel completo"
 }

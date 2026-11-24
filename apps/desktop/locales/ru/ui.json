@@ -2508,5 +2508,11 @@
   "preferencesDialog.verseLabelsDescription": "Что показывать рядом с каждым стихом в панели Библии. Удобно при копировании или снимке нескольких стихов.",
   "preferencesDialog.verseLabelsNumber": "Номер стиха (16)",
   "preferencesDialog.verseLabelsChapterVerse": "Глава и стих (3:16)",
-  "preferencesDialog.verseLabelsBookChapterVerse": "Книга, глава и стих (Ин 3:16)"
+  "preferencesDialog.verseLabelsBookChapterVerse": "Книга, глава и стих (Ин 3:16)",
+  "preferencesDialog.readingWidthLabel": "Ширина текста",
+  "preferencesDialog.readingWidthDescription": "Насколько текст Библии может растягиваться в широкой панели. «Во всю ширину» использует всю панель.",
+  "preferencesDialog.readingWidthNarrow": "Узкая",
+  "preferencesDialog.readingWidthMedium": "Средняя (по умолчанию)",
+  "preferencesDialog.readingWidthWide": "Широкая",
+  "preferencesDialog.readingWidthFull": "Во всю ширину"
 }

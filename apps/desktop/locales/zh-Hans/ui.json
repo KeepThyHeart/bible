@@ -2510,5 +2510,11 @@
   "preferencesDialog.verseLabelsDescription": "在圣经窗格中每节旁边显示的内容。复制或截图几节经文时很有用。",
   "preferencesDialog.verseLabelsNumber": "节号 (16)",
   "preferencesDialog.verseLabelsChapterVerse": "章和节 (3:16)",
-  "preferencesDialog.verseLabelsBookChapterVerse": "书卷、章和节 (约 3:16)"
+  "preferencesDialog.verseLabelsBookChapterVerse": "书卷、章和节 (约 3:16)",
+  "preferencesDialog.readingWidthLabel": "阅读宽度",
+  "preferencesDialog.readingWidthDescription": "在较宽的窗格中圣经文本可延伸的宽度。“全宽”会占满整个窗格。",
+  "preferencesDialog.readingWidthNarrow": "窄",
+  "preferencesDialog.readingWidthMedium": "中（默认）",
+  "preferencesDialog.readingWidthWide": "宽",
+  "preferencesDialog.readingWidthFull": "整个窗格"
 }

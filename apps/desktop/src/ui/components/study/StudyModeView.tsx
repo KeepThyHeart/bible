@@ -331,7 +331,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
 
   return (
     <div className="px-xl py-lg" ref={rootRef}>
-      <div className="max-w-4xl mx-auto">
+      <div className="study-reading-column">
         {/* Chapter Heading */}
         <BibleHeader />
 
