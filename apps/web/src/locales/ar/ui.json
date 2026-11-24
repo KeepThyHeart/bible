@@ -501,7 +501,8 @@
       "quoteMarksNone": "بلا",
       "commentPlaceholdersLabel": "مساحة للتعليق تحت كل عدد",
       "verseHeading": "العدد {verse}",
-      "commentPlaceholderText": "[تعليقات على {reference}]"
+      "commentPlaceholderText": "[تعليقات على {reference}]",
+      "verseNumbersFirstFull": "المرجع كاملاً عند الآية الأولى (يو 3:16)، ثم الأرقام"
     }
   },
   "feedbackDialog": {

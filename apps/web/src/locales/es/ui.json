@@ -501,7 +501,8 @@
       "quoteMarksNone": "Ninguna",
       "commentPlaceholdersLabel": "Espacio para comentar debajo de cada versículo",
       "verseHeading": "Versículo {verse}",
-      "commentPlaceholderText": "[Comentarios sobre {reference}]"
+      "commentPlaceholderText": "[Comentarios sobre {reference}]",
+      "verseNumbersFirstFull": "Referencia completa en el primer versículo (Jn 3:16), luego números"
     }
   },
   "feedbackDialog": {

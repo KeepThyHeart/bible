@@ -2506,5 +2506,6 @@
   "highlightMenu.color.brown": "قهوه‌ای",
   "highlightMenu.removeMarks": "حذف هایلایت‌ها و زیرخط‌ها",
   "ui.verseContextMenu.clearMarks": "پاک کردن هایلایت‌ها و زیرخط‌ها",
-  "ui.keyboardShortcuts.editing.removeMarks": "حذف هایلایت‌ها و زیرخط‌ها از انتخاب"
+  "ui.keyboardShortcuts.editing.removeMarks": "حذف هایلایت‌ها و زیرخط‌ها از انتخاب",
+  "ui.passageInsert.verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها"
 }

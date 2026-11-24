@@ -2521,5 +2521,6 @@
   "highlightMenu.color.brown": "Коричневый",
   "highlightMenu.removeMarks": "Убрать выделения и подчёркивания",
   "ui.verseContextMenu.clearMarks": "Очистить выделения и подчёркивания",
-  "ui.keyboardShortcuts.editing.removeMarks": "Убрать выделения и подчёркивания из выделенного"
+  "ui.keyboardShortcuts.editing.removeMarks": "Убрать выделения и подчёркивания из выделенного",
+  "ui.passageInsert.verseNumbersFirstFull": "Полная ссылка у первого стиха (Ин 3:16), далее номера"
 }

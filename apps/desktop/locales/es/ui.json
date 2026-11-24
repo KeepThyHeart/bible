@@ -2523,5 +2523,6 @@
   "highlightMenu.color.brown": "Marrón",
   "highlightMenu.removeMarks": "Quitar resaltados y subrayados",
   "ui.verseContextMenu.clearMarks": "Borrar resaltados y subrayados",
-  "ui.keyboardShortcuts.editing.removeMarks": "Quitar resaltados y subrayados de la selección"
+  "ui.keyboardShortcuts.editing.removeMarks": "Quitar resaltados y subrayados de la selección",
+  "ui.passageInsert.verseNumbersFirstFull": "Referencia completa en el primer versículo (Jn 3:16), luego números"
 }

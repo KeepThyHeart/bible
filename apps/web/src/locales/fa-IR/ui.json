@@ -501,7 +501,8 @@
       "quoteMarksNone": "هیچ",
       "commentPlaceholdersLabel": "جا برای نظر در زیر هر آیه",
       "verseHeading": "آیهٔ {verse}",
-      "commentPlaceholderText": "[نظرات دربارهٔ {reference}]"
+      "commentPlaceholderText": "[نظرات دربارهٔ {reference}]",
+      "verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها"
     }
   },
   "feedbackDialog": {

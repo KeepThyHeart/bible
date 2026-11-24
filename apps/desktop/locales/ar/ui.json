@@ -2521,5 +2521,6 @@
   "highlightMenu.color.brown": "بني",
   "highlightMenu.removeMarks": "إزالة التمييز والتسطير",
   "ui.verseContextMenu.clearMarks": "مسح التمييز والتسطير",
-  "ui.keyboardShortcuts.editing.removeMarks": "إزالة التمييز والتسطير من التحديد"
+  "ui.keyboardShortcuts.editing.removeMarks": "إزالة التمييز والتسطير من التحديد",
+  "ui.passageInsert.verseNumbersFirstFull": "المرجع كاملاً عند الآية الأولى (يو 3:16)، ثم الأرقام"
 }

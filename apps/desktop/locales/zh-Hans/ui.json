@@ -2523,5 +2523,6 @@
   "highlightMenu.color.brown": "棕色",
   "highlightMenu.removeMarks": "移除高亮和下划线",
   "ui.verseContextMenu.clearMarks": "清除高亮和下划线",
-  "ui.keyboardShortcuts.editing.removeMarks": "从所选内容中移除高亮和下划线"
+  "ui.keyboardShortcuts.editing.removeMarks": "从所选内容中移除高亮和下划线",
+  "ui.passageInsert.verseNumbersFirstFull": "首节显示完整出处（约 3:16），其后只显示节号"
 }

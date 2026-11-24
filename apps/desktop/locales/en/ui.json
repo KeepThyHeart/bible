@@ -2506,5 +2506,6 @@
   "highlightMenu.color.brown": "Brown",
   "highlightMenu.removeMarks": "Remove highlights and underlines",
   "ui.verseContextMenu.clearMarks": "Clear highlights and underlines",
-  "ui.keyboardShortcuts.editing.removeMarks": "Remove highlights and underlines from the selection"
+  "ui.keyboardShortcuts.editing.removeMarks": "Remove highlights and underlines from the selection",
+  "ui.passageInsert.verseNumbersFirstFull": "Full reference on first verse (John 3:16), then numbers"
 }

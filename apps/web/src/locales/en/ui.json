@@ -501,7 +501,8 @@
       "quoteMarksNone": "None",
       "commentPlaceholdersLabel": "Room to comment under each verse",
       "verseHeading": "Verse {verse}",
-      "commentPlaceholderText": "[Comments for {reference}]"
+      "commentPlaceholderText": "[Comments for {reference}]",
+      "verseNumbersFirstFull": "Full reference on first verse (John 3:16), then numbers"
     }
   },
   "feedbackDialog": {

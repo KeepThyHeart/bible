@@ -2506,5 +2506,6 @@
   "highlightMenu.color.brown": "חום",
   "highlightMenu.removeMarks": "הסרת הדגשות וקווים תחתונים",
   "ui.verseContextMenu.clearMarks": "ניקוי הדגשות וקווים תחתונים",
-  "ui.keyboardShortcuts.editing.removeMarks": "הסרת הדגשות וקווים תחתונים מהבחירה"
+  "ui.keyboardShortcuts.editing.removeMarks": "הסרת הדגשות וקווים תחתונים מהבחירה",
+  "ui.passageInsert.verseNumbersFirstFull": "הפניה מלאה בפסוק הראשון (יוחנן 3:16), ואחריו מספרים"
 }

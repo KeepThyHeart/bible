@@ -180,7 +180,7 @@ Three things the clipboard path decides for these shapes:
 | Option | Formats | Effect |
 |---|---|---|
 | `referencePosition` | all four | Reference **Before**, **After**, or **None** |
-| `verseNumbers` | all four | **In parentheses (16)**, **Superscript ¹⁶**, or **None**. Each option is a *name* with its example beside it |
+| `verseNumbers` | all four | **In parentheses (16)**, **Superscript ¹⁶**, **Full reference on first verse**, or **None**. Each option is a *name* with its example beside it. *Full reference on first verse* writes `(John 3:16)` before the first verse and a bare `(17)` before each later one, switching to `(4:1)` where a multi-chapter passage crosses a chapter; the separate reference block is dropped for this style (it would only repeat the first verse), and an inline quote already leads with its reference so it is unchanged. Stored in the note's expansion options like the others |
 | `headingLevel` | Verse headings | H1-H3 (`EDITOR_HEADING_LEVELS`; the note editor's schema has no more, though the core type allows H1-H6) |
 | `quoteMarks` | Inline quote | `“”`, `‘’`, or none |
 | `commentPlaceholders` | the per-verse shapes | A labelled paragraph under each verse to write into |

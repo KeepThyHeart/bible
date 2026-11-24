@@ -16,7 +16,7 @@ import { useBibleHighlights } from './useBibleHighlights';
 
 const TAB = { tabId: 't1', moduleId: 7, abbreviation: 'KJV' } as never;
 
-function setup(root: HTMLElement) {
+function setup(root: HTMLDivElement) {
   return renderHook(() => useBibleHighlights(TAB, 43, 3, [], { current: root }));
 }
 
@@ -24,7 +24,7 @@ describe('clearing highlights and underlines', () => {
   beforeEach(() => { calls.range.length = 0; calls.deleted.length = 0; });
 
   it('clears a verse range through the range IPC, lowest verse first', async () => {
-    const { result } = setup(document.createElement('div'));
+    const { result } = setup(document.createElement("div"));
     await act(async () => { await result.current.clearMarksInVerses(43003018, 43003016); });
     expect(calls.range).toEqual([[43003016, 43003018, 7]]);
   });

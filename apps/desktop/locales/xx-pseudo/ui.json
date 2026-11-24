@@ -2506,5 +2506,6 @@
   "highlightMenu.color.brown": "⟦Ɓŕøŵñ ··⟧",
   "highlightMenu.removeMarks": "⟦Ŕéɱøṽé ĥîĝĥļîĝĥţš åñð üñðéŕļîñéš ·········⟧",
   "ui.verseContextMenu.clearMarks": "⟦Çļéåŕ ĥîĝĥļîĝĥţš åñð üñðéŕļîñéš ·········⟧",
-  "ui.keyboardShortcuts.editing.removeMarks": "⟦Ŕéɱøṽé ĥîĝĥļîĝĥţš åñð üñðéŕļîñéš ƒŕøɱ ţĥé šéļéçţîøñ ···············⟧"
+  "ui.keyboardShortcuts.editing.removeMarks": "⟦Ŕéɱøṽé ĥîĝĥļîĝĥţš åñð üñðéŕļîñéš ƒŕøɱ ţĥé šéļéçţîøñ ···············⟧",
+  "ui.passageInsert.verseNumbersFirstFull": "⟦Ƒüļļ ŕéƒéŕéñçé øñ ƒîŕšţ ṽéŕšé (Ĵøĥñ 3:16), ţĥéñ ñüɱƀéŕš ················⟧"
 }

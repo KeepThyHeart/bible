@@ -501,7 +501,8 @@
       "quoteMarksNone": "无",
       "commentPlaceholdersLabel": "在每节经文下方留出批注空间",
       "verseHeading": "第 {verse} 节",
-      "commentPlaceholderText": "[{reference} 的批注]"
+      "commentPlaceholderText": "[{reference} 的批注]",
+      "verseNumbersFirstFull": "首节显示完整出处（约 3:16），其后只显示节号"
     }
   },
   "feedbackDialog": {

@@ -2521,5 +2521,6 @@
   "highlightMenu.color.brown": "भूरा",
   "highlightMenu.removeMarks": "हाइलाइट और रेखांकन हटाएँ",
   "ui.verseContextMenu.clearMarks": "हाइलाइट और रेखांकन साफ़ करें",
-  "ui.keyboardShortcuts.editing.removeMarks": "चयन से हाइलाइट और रेखांकन हटाएँ"
+  "ui.keyboardShortcuts.editing.removeMarks": "चयन से हाइलाइट और रेखांकन हटाएँ",
+  "ui.passageInsert.verseNumbersFirstFull": "पहले पद पर पूरा संदर्भ (यूहन्ना 3:16), फिर संख्याएँ"
 }

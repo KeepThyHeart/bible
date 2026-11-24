@@ -2521,5 +2521,6 @@
   "highlightMenu.color.brown": "Marrom",
   "highlightMenu.removeMarks": "Remover destaques e sublinhados",
   "ui.verseContextMenu.clearMarks": "Limpar destaques e sublinhados",
-  "ui.keyboardShortcuts.editing.removeMarks": "Remover destaques e sublinhados da seleção"
+  "ui.keyboardShortcuts.editing.removeMarks": "Remover destaques e sublinhados da seleção",
+  "ui.passageInsert.verseNumbersFirstFull": "Referência completa no primeiro versículo (Jo 3:16), depois números"
 }

@@ -96,7 +96,7 @@ do nothing is absent rather than inert. Which ones apply comes from core's
 | Option | Formats | Effect |
 |---|---|---|
 | Reference | all four | Before, After, or None |
-| Verse numbers | all four | In parentheses (16), Superscript ¹⁶, or None |
+| Verse numbers | all four | In parentheses (16), Superscript ¹⁶, Full reference on first verse (`(John 3:16)` then `(17)`; the separate reference block is dropped), or None |
 | Heading level | Verse headings | H1–H6 |
 | Quote marks | Inline quote | `“”`, `‘’`, or none |
 | Room to comment | Numbered quote, Verse headings | A labelled paragraph under each verse |

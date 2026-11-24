@@ -501,7 +501,8 @@
       "quoteMarksNone": "ללא",
       "commentPlaceholdersLabel": "מקום להערות מתחת לכל פסוק",
       "verseHeading": "פסוק {verse}",
-      "commentPlaceholderText": "[הערות עבור {reference}]"
+      "commentPlaceholderText": "[הערות עבור {reference}]",
+      "verseNumbersFirstFull": "הפניה מלאה בפסוק הראשון (יוחנן 3:16), ואחריו מספרים"
     }
   },
   "feedbackDialog": {

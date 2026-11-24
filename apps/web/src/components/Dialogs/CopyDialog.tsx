@@ -97,6 +97,7 @@ const REFERENCE_POSITION_LABELS: Record<PassageReferencePosition, string> = {
 const VERSE_NUMBER_LABELS: Record<VerseNumberStyle, string> = {
   parenthetical: 'ui.passageInsert.verseNumbersParenthetical',
   superscript: 'ui.passageInsert.verseNumbersSuperscript',
+  'first-full': 'ui.passageInsert.verseNumbersFirstFull',
   none: 'ui.passageInsert.verseNumbersNone',
 };
 
