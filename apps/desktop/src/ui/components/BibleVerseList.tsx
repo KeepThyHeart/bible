@@ -17,6 +17,7 @@ import { directionForLanguage, resolveVerseDecorations, resolveThemeColor } from
 import { isPrefaceVerse, getSectionHeading, SectionHeadingBlock, PREFACE_TEXT_CLASSNAME } from './bible/SectionHeading';
 import PaneLoadingSkeleton from './onboarding/PaneLoadingSkeleton';
 import PaneEmptyState from './onboarding/PaneEmptyState';
+import { useCtrlWheelBibleSize } from '../hooks/useCtrlWheelBibleSize';
 import { useDeferredLoading } from '../hooks/useDeferredLoading';
 import { isInSelectedRange } from '../stores/bible/internals/verseRange';
 import { useBookmarkStore } from '../stores/useBookmarkStore';
@@ -81,6 +82,9 @@ const BibleVerseList: React.FC = () => {
     versesWithNotes,
     availableBibles,
   } = ctx;
+
+  // Ctrl + mouse wheel over the text changes the Bible text size (not the window zoom).
+  useCtrlWheelBibleSize(bibleTextRef as React.RefObject<HTMLElement | null>);
 
   // Brief chapter loads (cache hit, fast query) shouldn't flicker a loading
   // UI in at all - only fetches still running past 80ms show it.

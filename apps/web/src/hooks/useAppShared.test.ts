@@ -91,6 +91,7 @@ const h = vi.hoisted(() => {
     studyFontSize = 16;
     studyFontFamily = 'serif';
     fontFamily = 'serif';
+    setFontSize = vi.fn((n: number) => { this.fontSize = n; });
     headingFontFamily = 'sans-serif';
   }
 
@@ -134,6 +135,11 @@ function setTab(patch: Record<string, unknown>): void {
       h.bibleStore.activeTab = { ...h.bibleStore.activeTab, ...patch } as never;
     });
   });
+}
+
+/** A wheel event whose ctrlKey/deltaY survive this test environment's WheelEvent. */
+function wheel(props: { ctrlKey: boolean; deltaY: number }): WheelEvent {
+  return Object.assign(new Event('wheel', { bubbles: true, cancelable: true }), props) as unknown as WheelEvent;
 }
 
 function press(init: KeyboardEventInit): KeyboardEvent {
@@ -360,6 +366,26 @@ describe('keyboard shortcuts', () => {
     const event = press({ key: 'g', ctrlKey: true });
     expect(h.bibleStore.openBookPicker).toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('Ctrl + wheel over the Bible text changes its size and cancels the page zoom', () => {
+    render();
+    const el = document.createElement('div');
+    el.className = 'bible-content';
+    document.body.appendChild(el);
+    const before = h.settingsStore.fontSize;
+    const ev = wheel({ ctrlKey: true, deltaY: -100 });
+    act(() => { el.dispatchEvent(ev); });
+    expect(h.settingsStore.setFontSize).toHaveBeenCalledWith(before + 1);
+    expect(ev.defaultPrevented).toBe(true);
+    el.remove();
+  });
+
+  it('Ctrl + wheel elsewhere is left to the browser', () => {
+    render();
+    const ev = wheel({ ctrlKey: true, deltaY: -100 });
+    act(() => { document.body.dispatchEvent(ev); });
+    expect(ev.defaultPrevented).toBe(false);
   });
 
   it('selects the existing query rather than appending to it', () => {
