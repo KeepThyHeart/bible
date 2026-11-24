@@ -329,7 +329,7 @@ function verseLabel(
   if (style === 'first-full') {
     style = 'parenthetical';
     if (position?.index === 0) {
-      number = buildPassageReference([verse], position.context, false);
+      number = buildPassageReference([verse], position.context, options.displayVersionNumber);
     } else if (position && position.list[position.index - 1]?.chapter !== verse.chapter) {
       number = `${verse.chapter}:${verse.verse}`;
     } else {

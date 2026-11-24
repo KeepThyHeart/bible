@@ -34,9 +34,9 @@ export type VerseLabelSurface = 'standard' | 'study' | 'parallel';
  * in a chapter starts at the same edge. Literal class names so Tailwind sees them.
  */
 const GUTTER: Record<VerseLabelSurface, Record<VerseLabelMode, string>> = {
-  standard: { number: 'w-11', chapterVerse: 'w-[4.5rem] whitespace-nowrap', bookChapterVerse: 'w-[7.75rem] whitespace-nowrap' },
-  study: { number: 'w-10', chapterVerse: 'w-[4.5rem] whitespace-nowrap', bookChapterVerse: 'w-[7.75rem] whitespace-nowrap' },
-  parallel: { number: 'w-9', chapterVerse: 'w-16 whitespace-nowrap', bookChapterVerse: 'w-[7rem] whitespace-nowrap' },
+  standard: { number: 'w-11', chapterVerse: 'w-[5em] whitespace-nowrap', bookChapterVerse: 'w-[8.5em] whitespace-nowrap' },
+  study: { number: 'w-10', chapterVerse: 'w-[5em] whitespace-nowrap', bookChapterVerse: 'w-[8.5em] whitespace-nowrap' },
+  parallel: { number: 'w-9', chapterVerse: 'w-[4.5em] whitespace-nowrap', bookChapterVerse: 'w-[8em] whitespace-nowrap' },
 };
 
 export function verseGutterClass(mode: VerseLabelMode, surface: VerseLabelSurface): string {

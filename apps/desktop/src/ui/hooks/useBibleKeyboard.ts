@@ -240,7 +240,8 @@ export function useBibleKeyboard({
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'x') {
         if (isEditableTarget(document.activeElement)) return;
         const lastActive = useLayoutStore.getState().lastActiveBiblePanelId; // allow-getstate: event handler - reads latest focus tracking, not a render
-        if (lastActive && lastActive !== panelId) return;
+        // Destructive: only the pane the reader was last in may act (null = unknown = nobody).
+        if (lastActive !== panelId) return;
         e.preventDefault();
         void clearSelectionMarks?.(selectedVerseId, selectionEndVerseId);
         return;

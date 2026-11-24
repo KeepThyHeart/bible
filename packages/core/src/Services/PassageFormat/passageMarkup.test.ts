@@ -345,7 +345,7 @@ describe('resolvePassageMarkupOptions', () => {
 });
 
 describe('verseNumbers: first-full', () => {
-  const FIRST_FULL: PassageInsertOptions = { ...PLAIN, verseNumbers: 'first-full', referencePosition: 'before' };
+  const FIRST_FULL: PassageInsertOptions = { ...PLAIN, displayVersionNumber: false, verseNumbers: 'first-full', referencePosition: 'before' };
   const CH4: PassageVerse = { ...V16, verse_id: 43004001, chapter: 4, verse: 1, text: 'When therefore', text_html: 'When therefore' };
 
   it('puts the full reference on the first verse and bare numbers on the rest', () => {
