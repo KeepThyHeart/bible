@@ -24,6 +24,8 @@ export {
   isSingleChapterBook,
 } from './Data/Core/BookNames';
 export { VERSE_COUNTS, verseCount } from './Data/Core/VerseCounts';
+export { FONT_CATALOG, fontCatalogEntry, offeredFonts } from './Data/Core/FontCatalog';
+export type { FontCatalogEntry, FontKind, FontOrigin } from './Data/Core/FontCatalog';
 
 // Locale identity metadata and the per-language `Localizer` interface. Also
 // re-exported from `./browser` (this package's platform-free entry point) -

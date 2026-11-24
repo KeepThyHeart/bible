@@ -1287,7 +1287,7 @@
   "preferencesDialog.resetTo14": "इंटरफ़ेस आकार 14px पर लौटाएँ",
   "preferencesDialog.bibleTextLabel": "बाइबल पाठ",
   "preferencesDialog.fontFamilyHeading": "फ़ॉन्ट",
-  "preferencesDialog.fontInstallNote": "नोट: Lora, Merriweather और EB Garamond का उपयोग तभी होता है जब वे आपके सिस्टम पर स्थापित हों; अन्यथा ऐप Georgia / serif पर लौट जाता है।",
+  "preferencesDialog.fontInstallNote": "केवल इस कंप्यूटर पर इंस्टॉल किए गए फ़ॉन्ट और ऐप के साथ आने वाले फ़ॉन्ट सूचीबद्ध हैं। कोई फ़ॉन्ट इंस्टॉल करें और उसे देखने के लिए यह डायलॉग दोबारा खोलें।",
   "preferencesDialog.globalFontScaleDescription": "टाइपोग्राफ़ी में तय आकारों के ऊपर, सभी पाठ (बाइबल पाठ, अध्ययन / फलक पाठ और इंटरफ़ेस पाठ) को समान प्रतिशत से बड़ा या छोटा करता है। पूरे इंटरफ़ेस का आकार बदलने के लिए \"इंटरफ़ेस आकार\" का उपयोग करें।",
   "preferencesDialog.globalFontScaleLabel": "पाठ स्केल: {percent}%",
   "preferencesDialog.lineHeightHeading": "पंक्ति ऊँचाई",
@@ -2522,5 +2522,8 @@
   "highlightMenu.removeMarks": "हाइलाइट और रेखांकन हटाएँ",
   "ui.verseContextMenu.clearMarks": "हाइलाइट और रेखांकन साफ़ करें",
   "ui.keyboardShortcuts.editing.removeMarks": "चयन से हाइलाइट और रेखांकन हटाएँ",
-  "ui.passageInsert.verseNumbersFirstFull": "पहले पद पर पूरा संदर्भ (यूहन्ना 3:16), फिर संख्याएँ"
+  "ui.passageInsert.verseNumbersFirstFull": "पहले पद पर पूरा संदर्भ (यूहन्ना 3:16), फिर संख्याएँ",
+  "preferencesDialog.fontGroupSerif": "सेरिफ़",
+  "preferencesDialog.fontGroupSans": "सैन्स-सेरिफ़",
+  "preferencesDialog.fontNotInstalled": "{fontName} (इस कंप्यूटर पर इंस्टॉल नहीं)"
 }

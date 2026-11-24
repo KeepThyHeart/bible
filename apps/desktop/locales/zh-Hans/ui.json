@@ -1287,7 +1287,7 @@
   "preferencesDialog.resetTo14": "将界面大小重置为 14px",
   "preferencesDialog.bibleTextLabel": "圣经正文",
   "preferencesDialog.fontFamilyHeading": "字体",
-  "preferencesDialog.fontInstallNote": "注意：仅当系统中已安装 Lora、Merriweather 和 EB Garamond 时才会使用它们；否则应用会回退到 Georgia / serif。",
+  "preferencesDialog.fontInstallNote": "此处仅列出本机已安装的字体以及应用自带的字体。安装字体后重新打开此对话框即可看到。",
   "preferencesDialog.globalFontScaleDescription": "在“排版”中设置的字号之上，按相同比例放大或缩小所有文字（圣经正文、研经 / 窗格正文和界面文字）。若要缩放整个界面，请使用“界面大小”。",
   "preferencesDialog.globalFontScaleLabel": "文字缩放：{percent}%",
   "preferencesDialog.lineHeightHeading": "行高",
@@ -2524,5 +2524,8 @@
   "highlightMenu.removeMarks": "移除高亮和下划线",
   "ui.verseContextMenu.clearMarks": "清除高亮和下划线",
   "ui.keyboardShortcuts.editing.removeMarks": "从所选内容中移除高亮和下划线",
-  "ui.passageInsert.verseNumbersFirstFull": "首节显示完整出处（约 3:16），其后只显示节号"
+  "ui.passageInsert.verseNumbersFirstFull": "首节显示完整出处（约 3:16），其后只显示节号",
+  "preferencesDialog.fontGroupSerif": "衬线",
+  "preferencesDialog.fontGroupSans": "无衬线",
+  "preferencesDialog.fontNotInstalled": "{fontName}（本机未安装）"
 }

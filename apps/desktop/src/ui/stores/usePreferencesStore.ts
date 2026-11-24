@@ -3,7 +3,8 @@ import { whenContextService } from '../services/WhenContextService';
 import { preferencesChanged } from '../modules/host/readerHooks';
 import { useTextSettingsStore } from './useTextSettingsStore';
 import type { SearchResultsPlacement } from './useLayoutStore';
-import type { AppSwitcherMode } from '@bible/core/browser';
+import type { AppSwitcherMode, FontKind, FontOrigin } from '@bible/core/browser';
+import { FONT_CATALOG } from '@bible/core/browser';
 import { THEME_TOKENS, isValidThemeId, type ThemeId } from '../styles/themeTokens';
 
 /**
@@ -44,17 +45,23 @@ export interface FontFamilyOption {
   labelKey?: string;
   /** CSS font-family stack (with fallbacks) */
   stack: string;
+  /** Serif or sans, for grouping the picker. Absent on System Default. */
+  kind?: FontKind;
+  /** The family looked for on this machine (catalogue entries only). */
+  family?: string;
+  /** `bundled` faces are always offered; the rest only where installed. */
+  origin?: FontOrigin;
 }
 
+/**
+ * Every font the Typography pickers can store: System Default plus the whole curated catalogue
+ * (`FONT_CATALOG` in `@bible/core`, shared with the per-pane list and the web app). This list is what saved
+ * settings are validated against, so it is deliberately NOT filtered by what is installed - a choice made on
+ * another machine survives. The pickers filter with `useOfferedFonts`.
+ */
 export const AVAILABLE_FONT_FAMILIES: FontFamilyOption[] = [
   { id: 'system', label: 'System Default', labelKey: 'preferencesDialog.fontSystemDefault', stack: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' },
-  { id: 'georgia', label: 'Georgia', stack: 'Georgia, "Times New Roman", serif' },
-  { id: 'times', label: 'Times New Roman', stack: '"Times New Roman", Times, serif' },
-  { id: 'palatino', label: 'Palatino', stack: 'Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif' },
-  { id: 'garamond', label: 'Garamond', stack: 'Garamond, "EB Garamond", "Times New Roman", serif' },
-  { id: 'lora', label: 'Lora', stack: '"Lora", Georgia, "Times New Roman", serif' },
-  { id: 'merriweather', label: 'Merriweather', stack: '"Merriweather", Georgia, "Times New Roman", serif' },
-  { id: 'eb-garamond', label: 'EB Garamond', stack: '"EB Garamond", Garamond, "Times New Roman", serif' }
+  ...FONT_CATALOG.map((f): FontFamilyOption => ({ id: f.id, label: f.label, stack: f.stack, kind: f.kind, family: f.family, origin: f.origin })),
 ];
 
 export function getFontFamilyStack(id: string): string {

@@ -1284,7 +1284,7 @@
   "preferencesDialog.resetTo14": "Restablecer el tamaño de la interfaz a 14 px",
   "preferencesDialog.bibleTextLabel": "Texto bíblico",
   "preferencesDialog.fontFamilyHeading": "Fuente",
-  "preferencesDialog.fontInstallNote": "Nota: Lora, Merriweather y EB Garamond solo se usan si están instaladas en el sistema; de lo contrario, la aplicación recurre a Georgia / serif.",
+  "preferencesDialog.fontInstallNote": "Solo se muestran los tipos de letra instalados en este equipo, además de los que incluye la aplicación. Instale una fuente y vuelva a abrir este cuadro para verla.",
   "preferencesDialog.globalFontScaleDescription": "Agranda o reduce todo el texto en el mismo porcentaje (texto bíblico, texto de estudio y paneles, y texto de la interfaz), además de los tamaños definidos en Tipografía. Para escalar toda la interfaz, usa el tamaño de la interfaz.",
   "preferencesDialog.globalFontScaleLabel": "Escala del texto: {percent} %",
   "preferencesDialog.lineHeightHeading": "Interlineado",
@@ -2524,5 +2524,8 @@
   "highlightMenu.removeMarks": "Quitar resaltados y subrayados",
   "ui.verseContextMenu.clearMarks": "Borrar resaltados y subrayados",
   "ui.keyboardShortcuts.editing.removeMarks": "Quitar resaltados y subrayados de la selección",
-  "ui.passageInsert.verseNumbersFirstFull": "Referencia completa en el primer versículo (Jn 3:16), luego números"
+  "ui.passageInsert.verseNumbersFirstFull": "Referencia completa en el primer versículo (Jn 3:16), luego números",
+  "preferencesDialog.fontGroupSerif": "Con serifas",
+  "preferencesDialog.fontGroupSans": "Sin serifas",
+  "preferencesDialog.fontNotInstalled": "{fontName} (no instalada en este equipo)"
 }

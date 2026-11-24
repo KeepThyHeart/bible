@@ -1289,7 +1289,7 @@
   "preferencesDialog.resetTo14": "‏Reset UI size to 14px‏",
   "preferencesDialog.bibleTextLabel": "‏Bible Text‏",
   "preferencesDialog.fontFamilyHeading": "‏Font Family‏",
-  "preferencesDialog.fontInstallNote": "‏Note: Lora, Merriweather and EB Garamond are only used if installed on your system; otherwise the app falls back to Georgia / serif.‏",
+  "preferencesDialog.fontInstallNote": "‏Only typefaces installed on this computer are listed, plus the ones that come with the app. Install a font and reopen this dialog to see it.‏",
   "preferencesDialog.globalFontScaleDescription": "‏Makes all text larger or smaller by the same percentage (Bible text, Study / pane text and interface text), on top of the sizes set under Typography. To scale the whole interface instead, use UI size.‏",
   "preferencesDialog.globalFontScaleLabel": "‏Text scale: {percent}%‏",
   "preferencesDialog.lineHeightHeading": "‏Line Height‏",
@@ -2507,5 +2507,8 @@
   "highlightMenu.removeMarks": "‏Remove highlights and underlines‏",
   "ui.verseContextMenu.clearMarks": "‏Clear highlights and underlines‏",
   "ui.keyboardShortcuts.editing.removeMarks": "‏Remove highlights and underlines from the selection‏",
-  "ui.passageInsert.verseNumbersFirstFull": "‏Full reference on first verse (John 3:16), then numbers‏"
+  "ui.passageInsert.verseNumbersFirstFull": "‏Full reference on first verse (John 3:16), then numbers‏",
+  "preferencesDialog.fontGroupSerif": "‏Serif‏",
+  "preferencesDialog.fontGroupSans": "‏Sans-serif‏",
+  "preferencesDialog.fontNotInstalled": "‏{fontName} (not installed on this computer)‏"
 }

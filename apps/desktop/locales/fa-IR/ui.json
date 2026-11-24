@@ -1287,7 +1287,7 @@
   "preferencesDialog.resetTo14": "بازنشانی اندازه رابط به 14 پیکسل",
   "preferencesDialog.bibleTextLabel": "متن کتاب مقدس",
   "preferencesDialog.fontFamilyHeading": "خانواده قلم",
-  "preferencesDialog.fontInstallNote": "توجه: Lora، Merriweather و EB Garamond فقط در صورتی استفاده می‌شوند که روی سیستم شما نصب باشند؛ در غیر این صورت برنامه به Georgia / serif برمی‌گردد.",
+  "preferencesDialog.fontInstallNote": "فقط قلم‌هایی که روی این رایانه نصب شده‌اند، به‌علاوهٔ قلم‌های همراه برنامه، فهرست می‌شوند. قلمی نصب کنید و این پنجره را دوباره باز کنید.",
   "preferencesDialog.globalFontScaleDescription": "همه متن‌ها (متن کتاب مقدس، متن مطالعه / پنل و متن رابط) را با همان درصد بزرگ یا کوچک می‌کند، روی اندازه‌های تعیین‌شده در «حروف‌نگاری». برای تغییر اندازه کل رابط از «اندازه رابط» استفاده کنید.",
   "preferencesDialog.globalFontScaleLabel": "مقیاس متن: {percent}%",
   "preferencesDialog.lineHeightHeading": "ارتفاع خط",
@@ -2507,5 +2507,8 @@
   "highlightMenu.removeMarks": "حذف هایلایت‌ها و زیرخط‌ها",
   "ui.verseContextMenu.clearMarks": "پاک کردن هایلایت‌ها و زیرخط‌ها",
   "ui.keyboardShortcuts.editing.removeMarks": "حذف هایلایت‌ها و زیرخط‌ها از انتخاب",
-  "ui.passageInsert.verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها"
+  "ui.passageInsert.verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها",
+  "preferencesDialog.fontGroupSerif": "دارای سریف",
+  "preferencesDialog.fontGroupSans": "بدون سریف",
+  "preferencesDialog.fontNotInstalled": "{fontName} (روی این رایانه نصب نشده)"
 }

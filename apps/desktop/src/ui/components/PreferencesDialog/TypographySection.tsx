@@ -19,7 +19,12 @@ import {
   getFontFamilyStack,
   usePreferencesStore
 } from '../../stores/usePreferencesStore';
+import { FontOptions } from './FontOptions';
+import type { PickableFont } from '../../hooks/useOfferedFonts';
 import type { ReadingWidth, VerseLabelMode } from '../../stores/usePreferencesStore';
+
+/** The Typography list in the shape the shared font picker takes (id as the stored value). */
+const FONT_PICKER_ENTRIES: PickableFont[] = AVAILABLE_FONT_FAMILIES.map(f => ({ ...f, value: f.id }));
 
 interface SliderRowProps {
   /** DOM id for the range input; the label points at it with `htmlFor`. */
@@ -134,11 +139,7 @@ export const TypographySection: React.FC = () => {
               fontFamily: getFontFamilyStack(typography.bibleFontFamily)
             }}
           >
-            {AVAILABLE_FONT_FAMILIES.map((f) => (
-              <option key={f.id} value={f.id} style={{ fontFamily: f.stack }}>
-                {f.labelKey ? t(f.labelKey, { fontName: f.label }) : f.label}
-              </option>
-            ))}
+            <FontOptions fonts={FONT_PICKER_ENTRIES} value={typography.bibleFontFamily} />
           </select>
           <div
             className="mt-2 rounded p-3"
@@ -182,11 +183,7 @@ export const TypographySection: React.FC = () => {
               fontFamily: getFontFamilyStack(typography.studyFontFamily)
             }}
           >
-            {AVAILABLE_FONT_FAMILIES.map((f) => (
-              <option key={f.id} value={f.id} style={{ fontFamily: f.stack }}>
-                {f.labelKey ? t(f.labelKey, { fontName: f.label }) : f.label}
-              </option>
-            ))}
+            <FontOptions fonts={FONT_PICKER_ENTRIES} value={typography.studyFontFamily} />
           </select>
         </div>
 

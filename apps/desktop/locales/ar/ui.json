@@ -1284,7 +1284,7 @@
   "preferencesDialog.resetTo14": "إعادة تعيين حجم الواجهة إلى 14 بكسل",
   "preferencesDialog.bibleTextLabel": "نص الكتاب المقدس",
   "preferencesDialog.fontFamilyHeading": "عائلة الخط",
-  "preferencesDialog.fontInstallNote": "ملاحظة: لا تُستخدم خطوط Lora وMerriweather وEB Garamond إلا إذا كانت مثبَّتة على النظام؛ وإلا فسيعود التطبيق إلى Georgia / serif.",
+  "preferencesDialog.fontInstallNote": "تُعرض فقط الخطوط المثبّتة على هذا الجهاز، إضافة إلى الخطوط المرفقة بالتطبيق. ثبّت خطاً وأعد فتح هذه النافذة لتراه.",
   "preferencesDialog.globalFontScaleDescription": "يكبّر كل النصوص أو يصغّرها بالنسبة نفسها (نص الكتاب المقدس ونص الدراسة والأجزاء ونص الواجهة) فوق الأحجام المضبوطة ضمن «الطباعة». لتغيير حجم الواجهة كلها استخدم «حجم الواجهة».",
   "preferencesDialog.globalFontScaleLabel": "مقياس النص: {percent}%",
   "preferencesDialog.lineHeightHeading": "ارتفاع السطر",
@@ -2522,5 +2522,8 @@
   "highlightMenu.removeMarks": "إزالة التمييز والتسطير",
   "ui.verseContextMenu.clearMarks": "مسح التمييز والتسطير",
   "ui.keyboardShortcuts.editing.removeMarks": "إزالة التمييز والتسطير من التحديد",
-  "ui.passageInsert.verseNumbersFirstFull": "المرجع كاملاً عند الآية الأولى (يو 3:16)، ثم الأرقام"
+  "ui.passageInsert.verseNumbersFirstFull": "المرجع كاملاً عند الآية الأولى (يو 3:16)، ثم الأرقام",
+  "preferencesDialog.fontGroupSerif": "بخطوط زخرفية (سيريف)",
+  "preferencesDialog.fontGroupSans": "بدون زخارف (سانس سيريف)",
+  "preferencesDialog.fontNotInstalled": "{fontName} (غير مثبّت على هذا الجهاز)"
 }

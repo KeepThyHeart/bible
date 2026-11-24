@@ -1284,7 +1284,7 @@
   "preferencesDialog.resetTo14": "אפס את גודל הממשק ל-14px",
   "preferencesDialog.bibleTextLabel": "טקסט המקרא",
   "preferencesDialog.fontFamilyHeading": "משפחת גופנים",
-  "preferencesDialog.fontInstallNote": "הערה: הגופנים Lora, Merriweather ו-EB Garamond משמשים רק אם הם מותקנים במערכת; אחרת היישום חוזר ל-Georgia / serif.",
+  "preferencesDialog.fontInstallNote": "מוצגים רק הגופנים המותקנים במחשב זה, יחד עם אלה שמגיעים עם היישום. התקינו גופן ופתחו שוב את החלון כדי לראות אותו.",
   "preferencesDialog.globalFontScaleDescription": "מגדיל או מקטין את כל הטקסט באותו אחוז (טקסט המקרא, טקסט הלימוד / החלוניות וטקסט הממשק), על גבי הגדלים שנקבעו תחת טיפוגרפיה. כדי לשנות את קנה המידה של כל הממשק, השתמשו ב\"גודל הממשק\".",
   "preferencesDialog.globalFontScaleLabel": "קנה מידה לטקסט: {percent}%",
   "preferencesDialog.lineHeightHeading": "גובה שורה",
@@ -2507,5 +2507,8 @@
   "highlightMenu.removeMarks": "הסרת הדגשות וקווים תחתונים",
   "ui.verseContextMenu.clearMarks": "ניקוי הדגשות וקווים תחתונים",
   "ui.keyboardShortcuts.editing.removeMarks": "הסרת הדגשות וקווים תחתונים מהבחירה",
-  "ui.passageInsert.verseNumbersFirstFull": "הפניה מלאה בפסוק הראשון (יוחנן 3:16), ואחריו מספרים"
+  "ui.passageInsert.verseNumbersFirstFull": "הפניה מלאה בפסוק הראשון (יוחנן 3:16), ואחריו מספרים",
+  "preferencesDialog.fontGroupSerif": "סריף",
+  "preferencesDialog.fontGroupSans": "סאנס-סריף",
+  "preferencesDialog.fontNotInstalled": "{fontName} (לא מותקן במחשב זה)"
 }

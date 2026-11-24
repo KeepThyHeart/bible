@@ -1289,7 +1289,7 @@
   "preferencesDialog.resetTo14": "⟦Ŕéšéţ ÜÎ šîžé ţø 14þẋ ······⟧",
   "preferencesDialog.bibleTextLabel": "⟦Ɓîƀļé Ţéẋţ ···⟧",
   "preferencesDialog.fontFamilyHeading": "⟦Ƒøñţ Ƒåɱîļý ···⟧",
-  "preferencesDialog.fontInstallNote": "⟦Ñøţé: Ļøŕå, Ṁéŕŕîŵéåţĥéŕ åñð ÉƁ Ĝåŕåɱøñð åŕé øñļý üšéð îƒ îñšţåļļéð øñ ýøüŕ šýšţéɱ; øţĥéŕŵîšé ţĥé åþþ ƒåļļš ƀåçķ ţø Ĝéøŕĝîå / šéŕîƒ. ·······································⟧",
+  "preferencesDialog.fontInstallNote": "⟦Øñļý ţýþéƒåçéš îñšţåļļéð øñ ţĥîš çøɱþüţéŕ åŕé ļîšţéð, þļüš ţĥé øñéš ţĥåţ çøɱé ŵîţĥ ţĥé åþþ. Îñšţåļļ å ƒøñţ åñð ŕéøþéñ ţĥîš ðîåļøĝ ţø šéé îţ. ··········································⟧",
   "preferencesDialog.globalFontScaleDescription": "⟦Ṁåķéš åļļ ţéẋţ ļåŕĝéŕ øŕ šɱåļļéŕ ƀý ţĥé šåɱé þéŕçéñţåĝé (Ɓîƀļé ţéẋţ, Šţüðý / þåñé ţéẋţ åñð îñţéŕƒåçé ţéẋţ), øñ ţøþ øƒ ţĥé šîžéš šéţ üñðéŕ Ţýþøĝŕåþĥý. Ţø šçåļé ţĥé ŵĥøļé îñţéŕƒåçé îñšţéåð, üšé ÜÎ šîžé. ····························································⟧",
   "preferencesDialog.globalFontScaleLabel": "⟦Ţéẋţ šçåļé: {percent}% ···⟧",
   "preferencesDialog.lineHeightHeading": "⟦Ļîñé Ĥéîĝĥţ ···⟧",
@@ -2507,5 +2507,8 @@
   "highlightMenu.removeMarks": "⟦Ŕéɱøṽé ĥîĝĥļîĝĥţš åñð üñðéŕļîñéš ·········⟧",
   "ui.verseContextMenu.clearMarks": "⟦Çļéåŕ ĥîĝĥļîĝĥţš åñð üñðéŕļîñéš ·········⟧",
   "ui.keyboardShortcuts.editing.removeMarks": "⟦Ŕéɱøṽé ĥîĝĥļîĝĥţš åñð üñðéŕļîñéš ƒŕøɱ ţĥé šéļéçţîøñ ···············⟧",
-  "ui.passageInsert.verseNumbersFirstFull": "⟦Ƒüļļ ŕéƒéŕéñçé øñ ƒîŕšţ ṽéŕšé (Ĵøĥñ 3:16), ţĥéñ ñüɱƀéŕš ················⟧"
+  "ui.passageInsert.verseNumbersFirstFull": "⟦Ƒüļļ ŕéƒéŕéñçé øñ ƒîŕšţ ṽéŕšé (Ĵøĥñ 3:16), ţĥéñ ñüɱƀéŕš ················⟧",
+  "preferencesDialog.fontGroupSerif": "⟦Šéŕîƒ ··⟧",
+  "preferencesDialog.fontGroupSans": "⟦Šåñš-šéŕîƒ ···⟧",
+  "preferencesDialog.fontNotInstalled": "⟦{fontName} (ñøţ îñšţåļļéð øñ ţĥîš çøɱþüţéŕ) ·········⟧"
 }

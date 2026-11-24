@@ -56,6 +56,8 @@ export {
 } from './Data/Core/BookNames';
 export type { BookNameFormat } from './Data/Core/BookNames';
 export { VERSE_COUNTS, verseCount } from './Data/Core/VerseCounts';
+export { FONT_CATALOG, fontCatalogEntry, offeredFonts } from './Data/Core/FontCatalog';
+export type { FontCatalogEntry, FontKind, FontOrigin } from './Data/Core/FontCatalog';
 
 // --- Reference parsing / formatting ----------------------------------------
 export { ReferenceParser } from './Services/ReferenceParser';

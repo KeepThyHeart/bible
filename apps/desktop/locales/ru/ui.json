@@ -1287,7 +1287,7 @@
   "preferencesDialog.resetTo14": "Вернуть размер интерфейса к 14 пикселям",
   "preferencesDialog.bibleTextLabel": "Текст Библии",
   "preferencesDialog.fontFamilyHeading": "Шрифт",
-  "preferencesDialog.fontInstallNote": "Примечание: шрифты Lora, Merriweather и EB Garamond используются, только если они установлены в системе; иначе приложение возвращается к Georgia / serif.",
+  "preferencesDialog.fontInstallNote": "Показаны только шрифты, установленные на этом компьютере, и шрифты, входящие в приложение. Установите шрифт и снова откройте это окно.",
   "preferencesDialog.globalFontScaleDescription": "Пропорционально увеличивает или уменьшает весь текст (текст Библии, текст изучения и панелей и текст интерфейса) поверх размеров, заданных в разделе «Типографика». Чтобы масштабировать весь интерфейс, используйте «Размер интерфейса».",
   "preferencesDialog.globalFontScaleLabel": "Масштаб текста: {percent} %",
   "preferencesDialog.lineHeightHeading": "Межстрочный интервал",
@@ -2522,5 +2522,8 @@
   "highlightMenu.removeMarks": "Убрать выделения и подчёркивания",
   "ui.verseContextMenu.clearMarks": "Очистить выделения и подчёркивания",
   "ui.keyboardShortcuts.editing.removeMarks": "Убрать выделения и подчёркивания из выделенного",
-  "ui.passageInsert.verseNumbersFirstFull": "Полная ссылка у первого стиха (Ин 3:16), далее номера"
+  "ui.passageInsert.verseNumbersFirstFull": "Полная ссылка у первого стиха (Ин 3:16), далее номера",
+  "preferencesDialog.fontGroupSerif": "С засечками",
+  "preferencesDialog.fontGroupSans": "Без засечек",
+  "preferencesDialog.fontNotInstalled": "{fontName} (не установлен на этом компьютере)"
 }
