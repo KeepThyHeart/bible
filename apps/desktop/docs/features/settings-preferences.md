@@ -98,6 +98,10 @@ Two sections both affect a pane's text: **Typography** sets *global* Bible/Study
 
 `--global-font-scale` (General section) is multiplied in by the consumers rather than by the store: `globals.css`'s `.pane-content-*` rules and `body`, and `themes.css`'s pane-header/tab rule, each wrap their font-size in `calc(... * var(--global-font-scale, 1))`. The Typography section's own "UI text" controls (`--ui-font-size`/`--ui-font-family`/`--ui-line-height`) are consumed by `body` in `globals.css` as the UI chrome's baseline typography; individual elements like pane tabs and headers override that via the coarser `--ui-control-font-size` from the General section.
 
+## Scrollbar Size
+
+The General section's "Scrollbar size" select (Standard / Large, default Standard) is the `scrollbarSize` preference, saved in the session with the other preferences. It sets `data-scrollbar-size="large"` on `document.documentElement` (absent for Standard), and `styles/themes.css` turns that into `--scrollbar-size`: 14px for Standard, 20px for Large. The thumb colour is derived from the theme's muted text colour over the track, so it stays visible in every theme. Do not set `scrollbar-width` or `scrollbar-color` on `*` or on large containers: in Chromium those standard properties disable the `::-webkit-scrollbar` rules that carry the size. Scrollbars that are hidden on purpose (the dockview tab strip, `.overflow-x-auto` tab rows) are left hidden.
+
 ## UI Control Font Size
 
 The General section's "UI Control Font Size" slider (11-20px, default 14) writes `--ui-control-font-size` onto `document.documentElement`. Three things consume it, and all three have to keep consuming it for the setting to move anything on screen:

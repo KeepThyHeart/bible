@@ -174,6 +174,9 @@ interface PreferencesState {
   /** App ids the user hid from the switcher surfaces (Study cannot be hidden). */
   appHidden: string[];
 
+  /** Scrollbar thickness: `standard` (14px) or `large` (20px). Default `standard`. */
+  scrollbarSize: ScrollbarSize;
+
   // Actions
   setTheme: (theme: ThemeId) => void;
   setGlobalFontScale: (scale: number) => void;
@@ -183,6 +186,7 @@ interface PreferencesState {
   setReadingPlanRolloverHour: (hour: number) => void;
   setReadingPlanShowStreak: (show: boolean) => void;
   setAppSwitcher: (mode: AppSwitcherMode) => void;
+  setScrollbarSize: (size: ScrollbarSize) => void;
   setAppOrder: (ids: readonly string[]) => void;
   setAppHidden: (ids: readonly string[]) => void;
   setTypography: (prefs: Partial<TypographyPrefs>) => void;
@@ -204,6 +208,7 @@ interface PreferencesState {
     readingPlanRolloverHour?: number;
     readingPlanShowStreak?: boolean;
     appSwitcher?: unknown;
+    scrollbarSize?: unknown;
     appOrder?: unknown;
     appHidden?: unknown;
   }) => void;
@@ -217,6 +222,7 @@ interface PreferencesState {
     readingPlanRolloverHour: number;
     readingPlanShowStreak: boolean;
     appSwitcher: AppSwitcherMode;
+    scrollbarSize: ScrollbarSize;
     appOrder: string[];
     appHidden: string[];
   };
@@ -233,6 +239,21 @@ function sanitizeIdList(raw: unknown): string[] {
   const seen = new Set<string>();
   for (const v of raw) if (typeof v === 'string' && v !== '') seen.add(v);
   return [...seen];
+}
+
+export type ScrollbarSize = 'standard' | 'large';
+
+/** Anything but `large` (a missing, old or hand-edited value) means the default, `standard`. */
+export function sanitizeScrollbarSize(raw: unknown): ScrollbarSize {
+  return raw === 'large' ? 'large' : 'standard';
+}
+
+function applyScrollbarSizeToDOM(size: ScrollbarSize): void {
+  if (typeof document !== 'undefined') {
+    // `large` = 20px, anything else the 14px default (see themes.css).
+    if (size === 'large') document.documentElement.setAttribute('data-scrollbar-size', 'large');
+    else document.documentElement.removeAttribute('data-scrollbar-size');
+  }
 }
 
 function sanitizeAppSwitcher(raw: unknown): AppSwitcherMode {
@@ -413,6 +434,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   readingPlanRolloverHour: 3,
   readingPlanShowStreak: false,
   appSwitcher: 'auto',
+  scrollbarSize: 'standard',
   appOrder: [],
   appHidden: [],
 
@@ -458,6 +480,13 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setAppSwitcher: (mode: AppSwitcherMode) => {
     set({ appSwitcher: sanitizeAppSwitcher(mode) });
+    markSessionDirty();
+  },
+
+  setScrollbarSize: (size: ScrollbarSize) => {
+    const next = sanitizeScrollbarSize(size);
+    set({ scrollbarSize: next });
+    applyScrollbarSizeToDOM(next);
     markSessionDirty();
   },
 
@@ -507,6 +536,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     applyGlobalFontScaleToDOM(globalFontScale);
     applyUiControlFontSizeToDOM(uiControlFontSize);
     applyTypographyToDOM(typography);
+    applyScrollbarSizeToDOM(get().scrollbarSize);
   },
 
   loadFromSession: (data) => {
@@ -530,28 +560,30 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
     const searchResultsPlacement = sanitizeSearchResultsPlacement(data.searchResultsPlacement);
     const appSwitcher = sanitizeAppSwitcher(data.appSwitcher);
+    const scrollbarSize = sanitizeScrollbarSize(data.scrollbarSize);
     const appOrder = sanitizeIdList(data.appOrder);
     const appHidden = sanitizeIdList(data.appHidden);
 
     set({
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
-      searchResultsPlacement, readingPlanRolloverHour, readingPlanShowStreak, appSwitcher, appOrder, appHidden,
+      searchResultsPlacement, readingPlanRolloverHour, readingPlanShowStreak, appSwitcher, scrollbarSize, appOrder, appHidden,
     });
     applyThemeToDOM(theme);
     notifyMainOfTheme(theme);
     applyGlobalFontScaleToDOM(globalFontScale);
     applyUiControlFontSizeToDOM(uiControlFontSize);
     applyTypographyToDOM(typography);
+    applyScrollbarSizeToDOM(scrollbarSize);
   },
 
   getSessionData: () => {
     const {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
-      searchResultsPlacement, readingPlanRolloverHour, readingPlanShowStreak, appSwitcher, appOrder, appHidden,
+      searchResultsPlacement, readingPlanRolloverHour, readingPlanShowStreak, appSwitcher, scrollbarSize, appOrder, appHidden,
     } = get();
     return {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
-      searchResultsPlacement, readingPlanRolloverHour, readingPlanShowStreak, appSwitcher, appOrder, appHidden,
+      searchResultsPlacement, readingPlanRolloverHour, readingPlanShowStreak, appSwitcher, scrollbarSize, appOrder, appHidden,
     };
   }
 }));

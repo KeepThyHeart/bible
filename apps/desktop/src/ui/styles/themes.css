@@ -2330,8 +2330,8 @@
 
   /* Scrollbar (follows the surface/border palette) */
   --theme-scrollbar-track: var(--theme-bg-tertiary);
-  --theme-scrollbar-thumb: var(--theme-border-secondary);
-  --theme-scrollbar-thumb-hover: var(--theme-text-muted);
+  --theme-scrollbar-thumb: color-mix(in srgb, var(--theme-text-muted) 65%, var(--theme-bg-tertiary));
+  --theme-scrollbar-thumb-hover: var(--theme-text-secondary);
 
   /* Annotation highlight swatch colors (identical across themes so the
      colour a user picks always means the same thing; only the alpha,
@@ -2765,29 +2765,47 @@ input[type='range']:focus-visible {
   outline-offset: 2px;
 }
 
-/* Scrollbar theming for WebKit browsers */
+/*
+ * Scrollbar theming (Chromium/Electron). 14px by default so the bar is easy to
+ * see and grab; `data-scrollbar-size="large"` (Preferences > General) makes it
+ * 20px. Do NOT set `scrollbar-width` / `scrollbar-color` on `*`: in Chromium
+ * those standard properties switch the ::-webkit-scrollbar rules below off.
+ * Spots that hide their scrollbar on purpose (`scrollbar-width: none` or
+ * `::-webkit-scrollbar { display: none }`) are unaffected.
+ */
+:root {
+  --scrollbar-size: 14px;
+}
+
+:root[data-scrollbar-size='large'] {
+  --scrollbar-size: 20px;
+}
+
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
 }
 
 ::-webkit-scrollbar-track {
   background: var(--theme-scrollbar-track);
 }
 
+/* The inset border (same colour as the track) keeps a thumb visible and
+   rounded without making the whole bar look thin. */
 ::-webkit-scrollbar-thumb {
   background: var(--theme-scrollbar-thumb);
-  border-radius: 4px;
+  border: 3px solid var(--theme-scrollbar-track);
+  border-radius: calc(var(--scrollbar-size) / 2);
+  min-height: 32px;
+  min-width: 32px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--theme-scrollbar-thumb-hover);
 }
 
-/* Firefox scrollbar theming */
-* {
-  scrollbar-color: var(--theme-scrollbar-thumb) var(--theme-scrollbar-track);
-  scrollbar-width: thin;
+::-webkit-scrollbar-corner {
+  background: var(--theme-scrollbar-track);
 }
 
 /* Theme-aware input styling */
