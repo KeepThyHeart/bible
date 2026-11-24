@@ -2529,5 +2529,12 @@
   "copyOptionsDialog.printButton": "طباعة…",
   "copyOptionsDialog.printTitle": "طباعة المقطع",
   "ui.verseContextMenu.printPassage": "طباعة…",
-  "passageDialog.printFailed": "تعذّرت طباعة المقطع."
+  "passageDialog.printFailed": "تعذّرت طباعة المقطع.",
+  "lookUp.menuItem": "بحث عن «{word}»",
+  "lookUp.toolbarButton": "بحث عن «{word}»",
+  "lookUp.heading": "بحث: {word}",
+  "lookUp.resultsLabel": "نتائج البحث عن {word}",
+  "lookUp.close": "إغلاق",
+  "lookUp.searching": "جارٍ البحث في القواميس…",
+  "lookUp.noResults": "لا يوجد في أي قاموس مدخل لـ «{word}»."
 }

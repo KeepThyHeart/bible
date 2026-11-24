@@ -2531,5 +2531,12 @@
   "copyOptionsDialog.printButton": "Imprimir…",
   "copyOptionsDialog.printTitle": "Imprimir pasaje",
   "ui.verseContextMenu.printPassage": "Imprimir…",
-  "passageDialog.printFailed": "No se pudo imprimir el pasaje."
+  "passageDialog.printFailed": "No se pudo imprimir el pasaje.",
+  "lookUp.menuItem": "Buscar «{word}»",
+  "lookUp.toolbarButton": "Buscar «{word}»",
+  "lookUp.heading": "Búsqueda: {word}",
+  "lookUp.resultsLabel": "Resultados de la búsqueda de {word}",
+  "lookUp.close": "Cerrar",
+  "lookUp.searching": "Buscando en los diccionarios…",
+  "lookUp.noResults": "Ningún diccionario tiene una entrada para «{word}»."
 }

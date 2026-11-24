@@ -2514,5 +2514,12 @@
   "copyOptionsDialog.printButton": "‏Print…‏",
   "copyOptionsDialog.printTitle": "‏Print Passage‏",
   "ui.verseContextMenu.printPassage": "‏Print…‏",
-  "passageDialog.printFailed": "‏Could not print the passage.‏"
+  "passageDialog.printFailed": "‏Could not print the passage.‏",
+  "lookUp.menuItem": "‏Look up “{word}”‏",
+  "lookUp.toolbarButton": "‏Look up “{word}”‏",
+  "lookUp.heading": "‏Look up: {word}‏",
+  "lookUp.resultsLabel": "‏Look up results for {word}‏",
+  "lookUp.close": "‏Close‏",
+  "lookUp.searching": "‏Searching dictionaries…‏",
+  "lookUp.noResults": "‏No dictionary has an entry for “{word}”.‏"
 }

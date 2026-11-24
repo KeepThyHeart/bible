@@ -2514,5 +2514,12 @@
   "copyOptionsDialog.printButton": "הדפסה…",
   "copyOptionsDialog.printTitle": "הדפסת קטע",
   "ui.verseContextMenu.printPassage": "הדפסה…",
-  "passageDialog.printFailed": "לא ניתן להדפיס את הקטע."
+  "passageDialog.printFailed": "לא ניתן להדפיס את הקטע.",
+  "lookUp.menuItem": "חיפוש «{word}»",
+  "lookUp.toolbarButton": "חיפוש «{word}»",
+  "lookUp.heading": "חיפוש: {word}",
+  "lookUp.resultsLabel": "תוצאות החיפוש עבור {word}",
+  "lookUp.close": "סגירה",
+  "lookUp.searching": "מחפש במילונים…",
+  "lookUp.noResults": "אין במילונים ערך עבור «{word}»."
 }

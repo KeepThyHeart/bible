@@ -2529,5 +2529,12 @@
   "copyOptionsDialog.printButton": "Imprimir…",
   "copyOptionsDialog.printTitle": "Imprimir passagem",
   "ui.verseContextMenu.printPassage": "Imprimir…",
-  "passageDialog.printFailed": "Não foi possível imprimir a passagem."
+  "passageDialog.printFailed": "Não foi possível imprimir a passagem.",
+  "lookUp.menuItem": "Consultar “{word}”",
+  "lookUp.toolbarButton": "Consultar “{word}”",
+  "lookUp.heading": "Consulta: {word}",
+  "lookUp.resultsLabel": "Resultados da consulta de {word}",
+  "lookUp.close": "Fechar",
+  "lookUp.searching": "Pesquisando nos dicionários…",
+  "lookUp.noResults": "Nenhum dicionário tem um verbete para “{word}”."
 }

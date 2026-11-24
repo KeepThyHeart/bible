@@ -2514,5 +2514,12 @@
   "copyOptionsDialog.printButton": "چاپ…",
   "copyOptionsDialog.printTitle": "چاپ قطعه",
   "ui.verseContextMenu.printPassage": "چاپ…",
-  "passageDialog.printFailed": "چاپ قطعه ممکن نشد."
+  "passageDialog.printFailed": "چاپ قطعه ممکن نشد.",
+  "lookUp.menuItem": "جستجوی «{word}»",
+  "lookUp.toolbarButton": "جستجوی «{word}»",
+  "lookUp.heading": "جستجو: {word}",
+  "lookUp.resultsLabel": "نتایج جستجوی {word}",
+  "lookUp.close": "بستن",
+  "lookUp.searching": "در حال جستجو در فرهنگ‌ها…",
+  "lookUp.noResults": "هیچ فرهنگی مدخلی برای «{word}» ندارد."
 }

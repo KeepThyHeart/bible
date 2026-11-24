@@ -2529,5 +2529,12 @@
   "copyOptionsDialog.printButton": "प्रिंट…",
   "copyOptionsDialog.printTitle": "अंश प्रिंट करें",
   "ui.verseContextMenu.printPassage": "प्रिंट…",
-  "passageDialog.printFailed": "अंश प्रिंट नहीं हो सका।"
+  "passageDialog.printFailed": "अंश प्रिंट नहीं हो सका।",
+  "lookUp.menuItem": "“{word}” देखें",
+  "lookUp.toolbarButton": "“{word}” देखें",
+  "lookUp.heading": "खोज: {word}",
+  "lookUp.resultsLabel": "{word} के खोज परिणाम",
+  "lookUp.close": "बंद करें",
+  "lookUp.searching": "शब्दकोशों में खोज रहे हैं…",
+  "lookUp.noResults": "किसी शब्दकोश में “{word}” की प्रविष्टि नहीं है।"
 }

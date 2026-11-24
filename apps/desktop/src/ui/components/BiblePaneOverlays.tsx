@@ -22,6 +22,8 @@ import { useI18n } from '../contexts/useI18n';
 import { useEscapeKey } from '../hooks/useOverlayDismissal';
 import { useBookmarkStore } from '../stores/useBookmarkStore';
 import { wordMenuItems, useSlot } from '../modules/host/slots';
+import { isLookUpCandidate, normalizeLookUpText } from '@bible/core/browser';
+import { openLookUp } from './bible/openLookUp';
 import { useWordStrongs } from './bible/hooks/useWordStrongs';
 import { syncPanesWithVerse } from '../stores/syncPanesWithVerse';
 
@@ -248,10 +250,15 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
     hasWordMenuItems && contextMenu && contextMenu.wordIndex !== undefined && contextMenu.wordText?.trim() && activeTab
       ? { tabId: activeTab.tabId, text: contextMenu.wordText.trim() }
       : undefined;
+  // "Look up": offered on any right-clicked word or short phrase, whether or not a module adds word items.
+  const lookUpWord =
+    contextMenu && contextMenu.wordIndex !== undefined && activeTab && contextMenu.wordText && isLookUpCandidate(contextMenu.wordText)
+      ? normalizeLookUpText(contextMenu.wordText)
+      : undefined;
   const wordStrongs = useWordStrongs(
-    menuWord ? activeTab?.abbreviation : undefined,
+    menuWord || lookUpWord ? activeTab?.abbreviation : undefined,
     clickedVerseId,
-    menuWord ? contextMenu?.wordIndex : undefined,
+    menuWord || lookUpWord ? contextMenu?.wordIndex : undefined,
   );
 
   /**
@@ -423,6 +430,8 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
             // Clear every mark on the clicked word, so "remove" really clears the spot.
             for (const markId of contextMenu.markupIds ?? [id]) void handleRemoveHighlight(markId);
           }}
+          lookUpWord={lookUpWord}
+          onLookUp={lookUpWord ? () => openLookUp(lookUpWord, wordStrongs) : undefined}
           onClearVerseMarks={
             clearMarksInVerses && contextMenu.verses.length > 1
               ? () => { void clearMarksInVerses(contextMenu.verses[0].verse_id, contextMenu.verses[contextMenu.verses.length - 1].verse_id); }
@@ -561,6 +570,11 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
           onHighlight={handleFloatingHighlight}
           onUnderline={handleFloatingUnderline}
           onRemoveFormatting={handleFloatingRemoveFormatting}
+          onLookUp={(text) => {
+            const strongs = undefined;
+            dismissFloatingToolbar();
+            openLookUp(text, strongs);
+          }}
           onDismiss={dismissFloatingToolbar}
           /*
             "More..." is a handoff between two siblings: close the toolbar, open

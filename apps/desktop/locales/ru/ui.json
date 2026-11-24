@@ -2529,5 +2529,12 @@
   "copyOptionsDialog.printButton": "Печать…",
   "copyOptionsDialog.printTitle": "Печать отрывка",
   "ui.verseContextMenu.printPassage": "Печать…",
-  "passageDialog.printFailed": "Не удалось напечатать отрывок."
+  "passageDialog.printFailed": "Не удалось напечатать отрывок.",
+  "lookUp.menuItem": "Найти «{word}»",
+  "lookUp.toolbarButton": "Найти «{word}»",
+  "lookUp.heading": "Поиск: {word}",
+  "lookUp.resultsLabel": "Результаты поиска: {word}",
+  "lookUp.close": "Закрыть",
+  "lookUp.searching": "Поиск по словарям…",
+  "lookUp.noResults": "Ни в одном словаре нет статьи «{word}»."
 }

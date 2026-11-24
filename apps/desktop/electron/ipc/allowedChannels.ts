@@ -241,6 +241,7 @@ export const TYPED_IPC_CHANNELS = [
   'dictionary:getEntry',
   'dictionary:getEntryByKey',
   'dictionary:searchEntries',
+  'dictionary:lookUp',
   'dictionary:getAllEntries',
   'dictionary:getOccurrences',
   'dictionary:getOccurrencesForVerse',

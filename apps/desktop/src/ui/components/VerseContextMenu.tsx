@@ -48,6 +48,9 @@ export interface VerseContextMenuProps {
   onOpenCopyOptions?: () => void;
   /** Open the Copy Passage dialog in print mode. */
   onPrint?: () => void;
+  /** The right-clicked word or short phrase, and the action that looks it up in every dictionary. */
+  lookUpWord?: string;
+  onLookUp?: () => void;
   /** Callback to open highlight menu */
   onOpenHighlightMenu?: () => void;
   /** Callback to open/create a verse note */
@@ -113,6 +116,8 @@ const VerseContextMenu: React.FC<VerseContextMenuProps> = ({
   isMultipleVerses: _isMultipleVerses = false,
   onOpenCopyOptions,
   onPrint,
+  lookUpWord,
+  onLookUp,
   onOpenHighlightMenu,
   onAddNote,
   hasNote,
@@ -737,6 +742,20 @@ const VerseContextMenu: React.FC<VerseContextMenuProps> = ({
             </button>
           ))}
         </>
+      )}
+
+      {lookUpWord && onLookUp && (
+        <button
+          onClick={() => {
+            onLookUp();
+            onClose();
+          }}
+          className="w-full px-4 py-2 text-start text-sm hover:bg-background-hover transition-colors flex items-center gap-2 cursor-pointer"
+          role="menuitem"
+          data-testid="verse-menu-look-up"
+        >
+          <span>{t('lookUp.menuItem', { word: lookUpWord })}</span>
+        </button>
       )}
 
       {wordText && wordTabId && (

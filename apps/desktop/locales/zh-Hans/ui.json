@@ -2531,5 +2531,12 @@
   "copyOptionsDialog.printButton": "打印…",
   "copyOptionsDialog.printTitle": "打印经文段落",
   "ui.verseContextMenu.printPassage": "打印…",
-  "passageDialog.printFailed": "无法打印该段经文。"
+  "passageDialog.printFailed": "无法打印该段经文。",
+  "lookUp.menuItem": "查词“{word}”",
+  "lookUp.toolbarButton": "查词“{word}”",
+  "lookUp.heading": "查词：{word}",
+  "lookUp.resultsLabel": "“{word}”的查词结果",
+  "lookUp.close": "关闭",
+  "lookUp.searching": "正在搜索词典…",
+  "lookUp.noResults": "没有词典收录“{word}”。"
 }

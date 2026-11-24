@@ -2514,5 +2514,12 @@
   "copyOptionsDialog.printButton": "⟦Þŕîñţ… ··⟧",
   "copyOptionsDialog.printTitle": "⟦Þŕîñţ Þåššåĝé ···⟧",
   "ui.verseContextMenu.printPassage": "⟦Þŕîñţ… ··⟧",
-  "passageDialog.printFailed": "⟦Çøüļð ñøţ þŕîñţ ţĥé þåššåĝé. ········⟧"
+  "passageDialog.printFailed": "⟦Çøüļð ñøţ þŕîñţ ţĥé þåššåĝé. ········⟧",
+  "lookUp.menuItem": "⟦Ļøøķ üþ “{word}” ···⟧",
+  "lookUp.toolbarButton": "⟦Ļøøķ üþ “{word}” ···⟧",
+  "lookUp.heading": "⟦Ļøøķ üþ: {word} ··⟧",
+  "lookUp.resultsLabel": "⟦Ļøøķ üþ ŕéšüļţš ƒøŕ {word} ······⟧",
+  "lookUp.close": "⟦Çļøšé ··⟧",
+  "lookUp.searching": "⟦Šéåŕçĥîñĝ ðîçţîøñåŕîéš… ······⟧",
+  "lookUp.noResults": "⟦Ñø ðîçţîøñåŕý ĥåš åñ éñţŕý ƒøŕ “{word}”. ··········⟧"
 }
