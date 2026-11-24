@@ -465,7 +465,8 @@
     "copyToClipboard": "复制到剪贴板",
     "loading": "正在加载经节…",
     "copyFailed": "无法复制到剪贴板。请检查是否允许此网站使用剪贴板。",
-    "referencePosition": "出处位置"
+    "referencePosition": "出处位置",
+    "print": "打印"
   },
   "ui": {
     "passageInsert": {

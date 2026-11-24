@@ -2510,5 +2510,9 @@
   "ui.passageInsert.verseNumbersFirstFull": "⟦Ƒüļļ ŕéƒéŕéñçé øñ ƒîŕšţ ṽéŕšé (Ĵøĥñ 3:16), ţĥéñ ñüɱƀéŕš ················⟧",
   "preferencesDialog.fontGroupSerif": "⟦Šéŕîƒ ··⟧",
   "preferencesDialog.fontGroupSans": "⟦Šåñš-šéŕîƒ ···⟧",
-  "preferencesDialog.fontNotInstalled": "⟦{fontName} (ñøţ îñšţåļļéð øñ ţĥîš çøɱþüţéŕ) ·········⟧"
+  "preferencesDialog.fontNotInstalled": "⟦{fontName} (ñøţ îñšţåļļéð øñ ţĥîš çøɱþüţéŕ) ·········⟧",
+  "copyOptionsDialog.printButton": "⟦Þŕîñţ… ··⟧",
+  "copyOptionsDialog.printTitle": "⟦Þŕîñţ Þåššåĝé ···⟧",
+  "ui.verseContextMenu.printPassage": "⟦Þŕîñţ… ··⟧",
+  "passageDialog.printFailed": "⟦Çøüļð ñøţ þŕîñţ ţĥé þåššåĝé. ········⟧"
 }

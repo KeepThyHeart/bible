@@ -2527,5 +2527,9 @@
   "ui.passageInsert.verseNumbersFirstFull": "首节显示完整出处（约 3:16），其后只显示节号",
   "preferencesDialog.fontGroupSerif": "衬线",
   "preferencesDialog.fontGroupSans": "无衬线",
-  "preferencesDialog.fontNotInstalled": "{fontName}（本机未安装）"
+  "preferencesDialog.fontNotInstalled": "{fontName}（本机未安装）",
+  "copyOptionsDialog.printButton": "打印…",
+  "copyOptionsDialog.printTitle": "打印经文段落",
+  "ui.verseContextMenu.printPassage": "打印…",
+  "passageDialog.printFailed": "无法打印该段经文。"
 }

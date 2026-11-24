@@ -2510,5 +2510,9 @@
   "ui.passageInsert.verseNumbersFirstFull": "‏Full reference on first verse (John 3:16), then numbers‏",
   "preferencesDialog.fontGroupSerif": "‏Serif‏",
   "preferencesDialog.fontGroupSans": "‏Sans-serif‏",
-  "preferencesDialog.fontNotInstalled": "‏{fontName} (not installed on this computer)‏"
+  "preferencesDialog.fontNotInstalled": "‏{fontName} (not installed on this computer)‏",
+  "copyOptionsDialog.printButton": "‏Print…‏",
+  "copyOptionsDialog.printTitle": "‏Print Passage‏",
+  "ui.verseContextMenu.printPassage": "‏Print…‏",
+  "passageDialog.printFailed": "‏Could not print the passage.‏"
 }

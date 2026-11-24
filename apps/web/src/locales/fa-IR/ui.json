@@ -465,7 +465,8 @@
     "copyToClipboard": "کپی در کلیپ‌بورد",
     "loading": "در حال بارگذاری آیات...",
     "copyFailed": "کپی در کلیپ‌بورد ممکن نشد. بررسی کنید که این سایت اجازهٔ استفاده از آن را دارد.",
-    "referencePosition": "جای ارجاع"
+    "referencePosition": "جای ارجاع",
+    "print": "چاپ"
   },
   "ui": {
     "passageInsert": {

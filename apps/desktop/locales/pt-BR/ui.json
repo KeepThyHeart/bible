@@ -2525,5 +2525,9 @@
   "ui.passageInsert.verseNumbersFirstFull": "Referência completa no primeiro versículo (Jo 3:16), depois números",
   "preferencesDialog.fontGroupSerif": "Com serifa",
   "preferencesDialog.fontGroupSans": "Sem serifa",
-  "preferencesDialog.fontNotInstalled": "{fontName} (não instalada neste computador)"
+  "preferencesDialog.fontNotInstalled": "{fontName} (não instalada neste computador)",
+  "copyOptionsDialog.printButton": "Imprimir…",
+  "copyOptionsDialog.printTitle": "Imprimir passagem",
+  "ui.verseContextMenu.printPassage": "Imprimir…",
+  "passageDialog.printFailed": "Não foi possível imprimir a passagem."
 }

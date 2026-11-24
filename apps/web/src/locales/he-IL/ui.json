@@ -465,7 +465,8 @@
     "copyToClipboard": "העתקה ללוח",
     "loading": "טוען פסוקים...",
     "copyFailed": "לא ניתן להעתיק ללוח. בדקו שלאתר זה יש הרשאה להשתמש בו.",
-    "referencePosition": "מיקום ההפניה"
+    "referencePosition": "מיקום ההפניה",
+    "print": "הדפסה"
   },
   "ui": {
     "passageInsert": {

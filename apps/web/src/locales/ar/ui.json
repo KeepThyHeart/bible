@@ -465,7 +465,8 @@
     "copyToClipboard": "نسخ إلى الحافظة",
     "loading": "جارٍ تحميل الأعداد...",
     "copyFailed": "تعذّر النسخ إلى الحافظة. تحقّق من أن هذا الموقع مسموح له باستخدامها.",
-    "referencePosition": "موضع المرجع"
+    "referencePosition": "موضع المرجع",
+    "print": "طباعة"
   },
   "ui": {
     "passageInsert": {

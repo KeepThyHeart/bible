@@ -114,10 +114,12 @@ export interface BiblePaneOverlaysProps {
   copyOptionsDialog: {
     visible: boolean;
     verses: BibleVerseCopy[];
+    print?: boolean;
   } | null;
   setCopyOptionsDialog: React.Dispatch<React.SetStateAction<{
     visible: boolean;
     verses: BibleVerseCopy[];
+    print?: boolean;
   } | null>>;
 
   // Highlight Menu
@@ -470,6 +472,13 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
               verses: contextMenu.verses
             });
           }}
+          onPrint={() => {
+            setCopyOptionsDialog({
+              visible: true,
+              verses: contextMenu.verses,
+              print: true
+            });
+          }}
           onOpenHighlightMenu={() => {
             /*
               Prefer the selection captured when the menu OPENED over whatever
@@ -524,6 +533,7 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
             translation: activeTab?.abbreviation || ''
           }}
           bibleAbbreviation={activeTab?.abbreviation}
+          printFirst={copyOptionsDialog.print}
           onClose={() => setCopyOptionsDialog(null)}
         />
       )}

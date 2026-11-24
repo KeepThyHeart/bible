@@ -2510,5 +2510,9 @@
   "ui.passageInsert.verseNumbersFirstFull": "הפניה מלאה בפסוק הראשון (יוחנן 3:16), ואחריו מספרים",
   "preferencesDialog.fontGroupSerif": "סריף",
   "preferencesDialog.fontGroupSans": "סאנס-סריף",
-  "preferencesDialog.fontNotInstalled": "{fontName} (לא מותקן במחשב זה)"
+  "preferencesDialog.fontNotInstalled": "{fontName} (לא מותקן במחשב זה)",
+  "copyOptionsDialog.printButton": "הדפסה…",
+  "copyOptionsDialog.printTitle": "הדפסת קטע",
+  "ui.verseContextMenu.printPassage": "הדפסה…",
+  "passageDialog.printFailed": "לא ניתן להדפיס את הקטע."
 }

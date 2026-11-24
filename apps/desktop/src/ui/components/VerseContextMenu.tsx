@@ -46,6 +46,8 @@ export interface VerseContextMenuProps {
   isMultipleVerses?: boolean;
   /** Callback to open copy options dialog */
   onOpenCopyOptions?: () => void;
+  /** Open the Copy Passage dialog in print mode. */
+  onPrint?: () => void;
   /** Callback to open highlight menu */
   onOpenHighlightMenu?: () => void;
   /** Callback to open/create a verse note */
@@ -110,6 +112,7 @@ const VerseContextMenu: React.FC<VerseContextMenuProps> = ({
   onClose,
   isMultipleVerses: _isMultipleVerses = false,
   onOpenCopyOptions,
+  onPrint,
   onOpenHighlightMenu,
   onAddNote,
   hasNote,
@@ -425,6 +428,25 @@ const VerseContextMenu: React.FC<VerseContextMenuProps> = ({
             </svg>
           </span>
           <span>{t('ui.verseContextMenu.copyPassage')}</span>
+        </button>
+      )}
+
+      {onPrint && (
+        <button
+          onClick={() => {
+            onClose();
+            onPrint();
+          }}
+          className="w-full px-4 py-2 text-start text-sm hover:bg-background-hover transition-colors flex items-center gap-2 cursor-pointer"
+          role="menuitem"
+          data-testid="verse-menu-print"
+        >
+          <span className="text-base">
+            <svg className="w-4 h-4 inline" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+          </span>
+          <span>{t('ui.verseContextMenu.printPassage')}</span>
         </button>
       )}
 

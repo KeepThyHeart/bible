@@ -2510,5 +2510,9 @@
   "ui.passageInsert.verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها",
   "preferencesDialog.fontGroupSerif": "دارای سریف",
   "preferencesDialog.fontGroupSans": "بدون سریف",
-  "preferencesDialog.fontNotInstalled": "{fontName} (روی این رایانه نصب نشده)"
+  "preferencesDialog.fontNotInstalled": "{fontName} (روی این رایانه نصب نشده)",
+  "copyOptionsDialog.printButton": "چاپ…",
+  "copyOptionsDialog.printTitle": "چاپ قطعه",
+  "ui.verseContextMenu.printPassage": "چاپ…",
+  "passageDialog.printFailed": "چاپ قطعه ممکن نشد."
 }

@@ -219,3 +219,7 @@ re-derived here.
 
 `e2e/tests/ui-e2e.spec.ts` checks the dialog opens from the context menu with
 its four-radio format list and closes on Escape.
+
+## Printing
+
+The Copy dialog's **Print** button prints the previewed passage: note-shaped formats as blocks, others as text, in a hidden `<iframe sandbox="allow-modals allow-same-origin">` (no scripts) with a sanitized body, a restrictive CSP and a black-on-white print stylesheet (no red letters). The frame removes itself after printing.

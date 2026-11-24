@@ -2525,5 +2525,9 @@
   "ui.passageInsert.verseNumbersFirstFull": "المرجع كاملاً عند الآية الأولى (يو 3:16)، ثم الأرقام",
   "preferencesDialog.fontGroupSerif": "بخطوط زخرفية (سيريف)",
   "preferencesDialog.fontGroupSans": "بدون زخارف (سانس سيريف)",
-  "preferencesDialog.fontNotInstalled": "{fontName} (غير مثبّت على هذا الجهاز)"
+  "preferencesDialog.fontNotInstalled": "{fontName} (غير مثبّت على هذا الجهاز)",
+  "copyOptionsDialog.printButton": "طباعة…",
+  "copyOptionsDialog.printTitle": "طباعة المقطع",
+  "ui.verseContextMenu.printPassage": "طباعة…",
+  "passageDialog.printFailed": "تعذّرت طباعة المقطع."
 }

@@ -465,7 +465,8 @@
     "copyToClipboard": "Copiar al portapapeles",
     "loading": "Cargando los versículos...",
     "copyFailed": "No se pudo copiar al portapapeles. Comprueba que este sitio tenga permiso para usarlo.",
-    "referencePosition": "Posición de la referencia"
+    "referencePosition": "Posición de la referencia",
+    "print": "Imprimir"
   },
   "ui": {
     "passageInsert": {

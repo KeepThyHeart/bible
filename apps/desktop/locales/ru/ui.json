@@ -2525,5 +2525,9 @@
   "ui.passageInsert.verseNumbersFirstFull": "Полная ссылка у первого стиха (Ин 3:16), далее номера",
   "preferencesDialog.fontGroupSerif": "С засечками",
   "preferencesDialog.fontGroupSans": "Без засечек",
-  "preferencesDialog.fontNotInstalled": "{fontName} (не установлен на этом компьютере)"
+  "preferencesDialog.fontNotInstalled": "{fontName} (не установлен на этом компьютере)",
+  "copyOptionsDialog.printButton": "Печать…",
+  "copyOptionsDialog.printTitle": "Печать отрывка",
+  "ui.verseContextMenu.printPassage": "Печать…",
+  "passageDialog.printFailed": "Не удалось напечатать отрывок."
 }

@@ -2527,5 +2527,9 @@
   "ui.passageInsert.verseNumbersFirstFull": "Referencia completa en el primer versículo (Jn 3:16), luego números",
   "preferencesDialog.fontGroupSerif": "Con serifas",
   "preferencesDialog.fontGroupSans": "Sin serifas",
-  "preferencesDialog.fontNotInstalled": "{fontName} (no instalada en este equipo)"
+  "preferencesDialog.fontNotInstalled": "{fontName} (no instalada en este equipo)",
+  "copyOptionsDialog.printButton": "Imprimir…",
+  "copyOptionsDialog.printTitle": "Imprimir pasaje",
+  "ui.verseContextMenu.printPassage": "Imprimir…",
+  "passageDialog.printFailed": "No se pudo imprimir el pasaje."
 }

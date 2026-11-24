@@ -2525,5 +2525,9 @@
   "ui.passageInsert.verseNumbersFirstFull": "पहले पद पर पूरा संदर्भ (यूहन्ना 3:16), फिर संख्याएँ",
   "preferencesDialog.fontGroupSerif": "सेरिफ़",
   "preferencesDialog.fontGroupSans": "सैन्स-सेरिफ़",
-  "preferencesDialog.fontNotInstalled": "{fontName} (इस कंप्यूटर पर इंस्टॉल नहीं)"
+  "preferencesDialog.fontNotInstalled": "{fontName} (इस कंप्यूटर पर इंस्टॉल नहीं)",
+  "copyOptionsDialog.printButton": "प्रिंट…",
+  "copyOptionsDialog.printTitle": "अंश प्रिंट करें",
+  "ui.verseContextMenu.printPassage": "प्रिंट…",
+  "passageDialog.printFailed": "अंश प्रिंट नहीं हो सका।"
 }

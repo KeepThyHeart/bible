@@ -255,3 +255,7 @@ The markup shape options *are* serialised there, as `PassageInsertOptions` (`For
 ## Exporting notes
 
 The export path a user can reach is **Export My Notes...**, the `notes.export` command in `commands/notesCommands.ts`, handled directly in `App.tsx`; see [notes-writing.md](notes-writing.md).
+
+## Printing a passage
+
+The Copy Passage dialog has a **Print...** button beside Copy, and the verse context menu has **Print...**, which opens the same dialog with Print as the primary action (`printFirst`). Print uses the dialog's format and options and its verses: a note-shaped format prints as its blocks (real block quote, real headings), every other format prints its source text. `utils/passagePrintDocument.ts` wraps the result in a standalone page (sanitized body, restrictive CSP, black-on-white print stylesheet; red letters are always off so it reads on a black-and-white printer) and `printDocument()` (`fileNotesAPI.ts`) sends it over `document:print`. That channel shares one handler with `notes:print` in `electron/main.ts`: the hidden, locked-down, JavaScript-less window with the CSP injected, and the system print dialog. A cancelled print dialog is not an error and leaves the dialog open.

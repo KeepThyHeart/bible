@@ -465,7 +465,8 @@
     "copyToClipboard": "‏Copy to Clipboard‏",
     "loading": "‏Loading verses...‏",
     "copyFailed": "‏Could not copy to the clipboard. Check that this site is allowed to use it.‏",
-    "referencePosition": "‏Reference position‏"
+    "referencePosition": "‏Reference position‏",
+    "print": "‏Print‏"
   },
   "ui": {
     "passageInsert": {
