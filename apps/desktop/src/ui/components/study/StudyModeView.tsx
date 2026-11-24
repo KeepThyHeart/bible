@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { bibleAPI } from '../../services/electronAPI';
 import { StudyModeOptions } from '../../stores/useBibleStore';
 import { useBiblePanel } from '../../stores/hooks/useBiblePanel';
+import BibleHeader from '../BibleHeader';
 import StudyControls from './StudyControls';
 import FootnoteDisplay from './FootnoteDisplay';
 import CrossReferenceDisplay from './CrossReferenceDisplay';
@@ -102,7 +103,6 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
   panelId,
   tabId,
   currentBookNumber,
-  currentBookName,
   currentChapter,
   selectedVerseId,
   selectionEndVerseId,
@@ -328,9 +328,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
     <div className="px-xl py-lg" ref={rootRef}>
       <div className="max-w-4xl mx-auto">
         {/* Chapter Heading */}
-        <h2 className="text-3xl font-bold text-text-heading mb-lg border-b border-border pb-sm">
-          {currentBookName} {currentChapter}
-        </h2>
+        <BibleHeader />
 
         {/* Study Controls */}
         <StudyControls

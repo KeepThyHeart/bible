@@ -1,4 +1,5 @@
 import { Bdi } from '@bible/ui';
+import BibleHeader from './BibleHeader';
 import { contentDirAttrs } from '../utils/contentDirection';
 import React, { useRef, useEffect, useState } from 'react';
 import { useI18n } from '../contexts/useI18n';
@@ -237,6 +238,10 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId }) => {
 
   return (
     <div className="h-full overflow-auto">
+      {/* Same clickable chapter heading + prev/next arrows as Standard/Reading/Study */}
+      <div className="px-xl pt-lg">
+        <BibleHeader />
+      </div>
       <table
         ref={tableRef}
         className="w-full border-collapse"

@@ -24,7 +24,7 @@ Core Bible reading and display. Supports parallel Bible view, display modes, ver
 | `src/ui/components/bible/revealNotesPanel.ts` | Finds, activates, or creates the Notes pane for the note-indicator / "Add note" gestures |
 | `src/ui/components/bible/SectionHeading.tsx` | Shared verse-0 preface / `formatting.sectionHeading` helpers (`isPrefaceVerse`, `getSectionHeading`, `PREFACE_TEXT_CLASSNAME`, `SectionHeadingBlock`) consumed by `BibleVerseList`, `StudyModeView` and `ParallelBibleView` so all four display modes (Standard, Reading, Study, Parallel) agree on what a preface/heading looks like |
 | `src/ui/components/BiblePaneOverlays.tsx` | Overlay/modal components extracted from BiblePane (BookChapterPicker, ModuleSelector, the parallel picker, VerseContextMenu, CopyOptionsDialog, HighlightMenu, FloatingAnnotationToolbar, NotePreviewTooltip) |
-| `src/ui/components/ParallelBibleView.tsx` | Side-by-side view of multiple Bible translations |
+| `src/ui/components/ParallelBibleView.tsx` | Side-by-side view of multiple Bible translations; opens with the shared `BibleHeader` (clickable chapter title + prev/next arrows), as Study mode does |
 | `src/ui/components/ModuleSelector.tsx` | Bible module/translation selector dropdown (supports embedded mode) |
 | `src/ui/components/BookChapterPicker.tsx` | Modal dialog frame (overlay, theme surface, `role="dialog"`) around the shared `BookChapterPicker` from `@bible/ui` (`packages/ui`); supplies i18n labels, localized names/aliases, the section tint (`sectionButtonStyle`) and the search-store results |
 | `src/ui/components/VerseContextMenu.tsx` | Right-click context menu on verses (copy, highlight, note, bookmark) |
