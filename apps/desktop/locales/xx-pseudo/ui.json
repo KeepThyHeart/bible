@@ -2483,5 +2483,9 @@
   "remoteConsent.getPack": "⟦Ĝéţ ţĥé ļøçåļ ɱéåñîñĝ þåçķ ·······⟧",
   "searchResultsPane.resultsFrom": "⟦Ŕéšüļţš ƒŕøɱ {modules} ···⟧",
   "advancedSearchDialog.operatorsHint": "⟦Øþéŕåţøŕš: && (åñð), || (øŕ), ! (ñøţ), ŵîţĥ þåŕéñţĥéšéš, é.ĝ. ļøṽé && !(ĥåţé || åñĝéŕ). Ţĥé ŵøŕðš ÅÑÐ, ØŔ åñð ÑØŢ šţåý øŕðîñåŕý ŵøŕðš. ········································⟧",
-  "topicsPane.directOfTotal": "⟦({direct} ðîŕéçţ, {total} ţøţåļ) ·····⟧"
+  "topicsPane.directOfTotal": "⟦({direct} ðîŕéçţ, {total} ţøţåļ) ·····⟧",
+  "biblePane.currentReferenceLabel": "⟦{reference}: ĝø ţø ƀøøķ åñð çĥåþţéŕ ·······⟧",
+  "bookChapterPicker.selectVerse": "⟦Šéļéçţ å ṽéŕšé, øŕ ĝø ţø ţĥé ŵĥøļé çĥåþţéŕ ············⟧",
+  "bookChapterPicker.goToChapter": "⟦Ĝø ţø {book} {chapter} ··⟧",
+  "bookChapterPicker.verseOption": "⟦{book} {chapter}:{verse} ··⟧"
 }

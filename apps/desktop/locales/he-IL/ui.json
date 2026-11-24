@@ -2483,5 +2483,9 @@
   "advancedSearchDialog.operatorsHint": "אופרטורים: && (וגם), || (או), ! (לא), עם סוגריים, למשל אהבה && !(שנאה || כעס). המילים AND, OR ו-NOT נשארות מילים רגילות.",
   "topicsPane.directOfTotal": "({direct} ישירות, {total} בסך הכול)",
   "editorToolbar.indentTitle": "Increase Indent (Tab)",
-  "editorToolbar.outdentTitle": "Decrease Indent (Shift+Tab)"
+  "editorToolbar.outdentTitle": "Decrease Indent (Shift+Tab)",
+  "biblePane.currentReferenceLabel": "{reference}: מעבר לספר ולפרק",
+  "bookChapterPicker.selectVerse": "בחרו פסוק, או עברו לפרק כולו",
+  "bookChapterPicker.goToChapter": "מעבר ל{book} {chapter}",
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
 }

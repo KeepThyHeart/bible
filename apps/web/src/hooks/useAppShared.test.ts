@@ -59,6 +59,8 @@ const h = vi.hoisted(() => {
      * means module, book, chapter AND loaded verses all agree with the hash,
      * and the hook's whole behaviour turns on that distinction.
      */
+    openBookPicker = vi.fn();
+
     matchesHash(hash: string): boolean {
       const m = hash.match(/^#\/([^/]+)\/(\d+)\/(\d+)(?:\/(\d+))?$/);
       const tab = this.activeTab;
@@ -342,7 +344,6 @@ describe('keyboard shortcuts', () => {
   it.each([
     ['Ctrl+K', { key: 'k', ctrlKey: true }],
     ['Cmd+K', { key: 'k', metaKey: true }],
-    ['Ctrl+G', { key: 'g', ctrlKey: true }],
     ['slash', { key: '/' }],
   ])('focuses the search field on %s', (_label, init) => {
     const input = searchField();
@@ -351,6 +352,13 @@ describe('keyboard shortcuts', () => {
     const event = press(init);
 
     expect(document.activeElement).toBe(input);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('opens the go-to-passage picker on Ctrl+G when a tab is open', () => {
+    render();
+    const event = press({ key: 'g', ctrlKey: true });
+    expect(h.bibleStore.openBookPicker).toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(true);
   });
 

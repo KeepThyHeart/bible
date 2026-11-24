@@ -78,7 +78,8 @@
     "modeLabel": "وضع العرض",
     "recentPassages": "المقاطع الأخيرة",
     "noHistory": "لم تتم زيارة أي مقطع بعد",
-    "translationButton": "الترجمة: {abbr}"
+    "translationButton": "الترجمة: {abbr}",
+    "currentReference": "{reference}: الانتقال إلى سفر وأصحاح"
   },
   "bibleContent": {
     "votdLabel": "عدد اليوم",
@@ -869,7 +870,10 @@
     "noResults": "لا توجد نتائج.",
     "searchFor": "بحث عن «{query}»",
     "back": "رجوع",
-    "chapterOption": "{book} الأصحاح {chapter}"
+    "chapterOption": "{book} الأصحاح {chapter}",
+    "selectAVerse": "اختر آية، أو انتقل إلى الأصحاح كاملاً",
+    "goToChapter": "الانتقال إلى {book} {chapter}",
+    "verseOption": "{book} {chapter}:{verse}"
   },
   "helpDialog": {
     "esc": "Esc"

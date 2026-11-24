@@ -2483,5 +2483,9 @@
   "remoteConsent.getPack": "Get the local meaning pack",
   "searchResultsPane.resultsFrom": "Results from {modules}",
   "advancedSearchDialog.operatorsHint": "Operators: && (and), || (or), ! (not), with parentheses, e.g. love && !(hate || anger). The words AND, OR and NOT stay ordinary words.",
-  "topicsPane.directOfTotal": "({direct} direct, {total} total)"
+  "topicsPane.directOfTotal": "({direct} direct, {total} total)",
+  "biblePane.currentReferenceLabel": "{reference}: go to book and chapter",
+  "bookChapterPicker.selectVerse": "Select a verse, or go to the whole chapter",
+  "bookChapterPicker.goToChapter": "Go to {book} {chapter}",
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
 }

@@ -14,7 +14,7 @@ Core Bible reading and display. Supports parallel Bible view, display modes, ver
 |---|---|
 | `src/ui/components/BiblePane.tsx` | Main Bible pane orchestrator: wires hooks, context, and sub-components |
 | `src/ui/components/BiblePaneContext.tsx` | React context + shared types for BiblePane sub-components (replaces prop drilling) |
-| `src/ui/components/BibleToolbar.tsx` | The pane's only persistent control band: back + history menu (no forward button), the bookmark menu, version selector, display mode, parallel toggle, passage settings, chapter nav |
+| `src/ui/components/BibleToolbar.tsx` | The pane's only persistent control band: back + history menu (no forward button), the bookmark menu, the current-reference button ("John 3 ▾", opens the book/chapter picker so a reader deep in a long chapter can navigate without scrolling to the heading), version selector, display mode, parallel toggle, passage settings, chapter nav |
 | `src/ui/components/BibleHeader.tsx` | In-content chapter heading with prev/next arrows and book/chapter picker trigger - renders inside the scroll container, so it scrolls with the text rather than being chrome |
 | `src/ui/components/BibleVerseList.tsx` | Verse rendering (reading/standard/study modes), search results split panel, parallel view |
 | `src/ui/components/bible/PreviewBackBar.tsx` | "Back to John 3:16" - the way home from a cross-chapter preview. Rendered above the toolbar (outside the scroll region) and only when `backBarVerseId` is set; fades out after 30s |
@@ -26,7 +26,7 @@ Core Bible reading and display. Supports parallel Bible view, display modes, ver
 | `src/ui/components/BiblePaneOverlays.tsx` | Overlay/modal components extracted from BiblePane (BookChapterPicker, ModuleSelector, the parallel picker, VerseContextMenu, CopyOptionsDialog, HighlightMenu, FloatingAnnotationToolbar, NotePreviewTooltip) |
 | `src/ui/components/ParallelBibleView.tsx` | Side-by-side view of multiple Bible translations; opens with the shared `BibleHeader` (clickable chapter title + prev/next arrows), as Study mode does |
 | `src/ui/components/ModuleSelector.tsx` | Bible module/translation selector dropdown (supports embedded mode) |
-| `src/ui/components/BookChapterPicker.tsx` | Modal dialog frame (overlay, theme surface, `role="dialog"`) around the shared `BookChapterPicker` from `@bible/ui` (`packages/ui`); supplies i18n labels, localized names/aliases, the section tint (`sectionButtonStyle`) and the search-store results |
+| `src/ui/components/BookChapterPicker.tsx` | Modal dialog frame (overlay, theme surface, `role="dialog"`) around the shared `BookChapterPicker` from `@bible/ui` (`packages/ui`) - book, then chapter, then an optional verse grid (a "Go to chapter" button skips it; counts come from `verseCount` in `@bible/core`, standard KJV versification); supplies i18n labels, localized names/aliases, the section tint (`sectionButtonStyle`) and the search-store results |
 | `src/ui/components/VerseContextMenu.tsx` | Right-click context menu on verses (copy, highlight, note, bookmark) |
 | `src/ui/components/VersePreviewTooltip.tsx` | Tooltip showing verse text on hover over references. Renders the formatted `text_html` (not the raw `text` column) and carries `.no-red-letter` when the Bible pane's "Show words of Christ in red" setting is off, so a preview matches the pane |
 | `src/ui/components/LiveSearchSuggestions.tsx` | Reference/search suggestions as user types in search bar |
@@ -161,7 +161,7 @@ The preface/heading logic (`isPrefaceVerse`, `getSectionHeading`, the shared `PR
 | `src/ui/hooks/useBibleScrolling.ts` | Scroll position save/restore, verse centering, history navigation scroll helpers |
 | `src/ui/hooks/useBibleHighlights.ts` | Highlight state, floating annotation toolbar, highlight menu, DOM selection builder |
 | `src/ui/hooks/useBibleSelection.ts` | Owns "the selection is finished": schedules the word-boundary expansion and the floating toolbar on mouseup, and cancels both when a new gesture starts (see below) |
-| `src/ui/hooks/useBibleKeyboard.ts` | All keyboard shortcuts (Ctrl+C, Alt+Left/Up/Down, Ctrl+G/D/U, Ctrl+Shift+H/N) and, via `useBibleFind`, find-in-page |
+| `src/ui/hooks/useBibleKeyboard.ts` | All keyboard shortcuts (Ctrl+C, Alt+Left/Up/Down, Ctrl+G (opens the go-to-passage picker of the pane last used)/D/U, Ctrl+Shift+H/N) and, via `useBibleFind`, find-in-page |
 | `src/ui/hooks/verseScrollTarget.ts` | `findVerseElement` / `restartArrivalFlash`, shared by `useBibleScrolling` and `StudyModeView` |
 | `src/ui/components/bible/hooks/useBiblePaneContextValue.ts` | Assembles the `BiblePaneContext` value from the hooks below |
 | `src/ui/components/bible/hooks/useVerseInteractionHandlers.ts` | Verse click / shift-click / context-menu / note-indicator handlers |

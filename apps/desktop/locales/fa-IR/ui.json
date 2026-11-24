@@ -2483,5 +2483,9 @@
   "advancedSearchDialog.operatorsHint": "عملگرها: && (و)، || (یا)، ! (نه)، با پرانتز، مثلاً محبت && !(نفرت || خشم). واژه‌های AND، OR و NOT همچنان واژهٔ معمولی‌اند.",
   "topicsPane.directOfTotal": "({direct} مستقیم، مجموع {total})",
   "editorToolbar.indentTitle": "Increase Indent (Tab)",
-  "editorToolbar.outdentTitle": "Decrease Indent (Shift+Tab)"
+  "editorToolbar.outdentTitle": "Decrease Indent (Shift+Tab)",
+  "biblePane.currentReferenceLabel": "{reference}: رفتن به کتاب و باب",
+  "bookChapterPicker.selectVerse": "یک آیه انتخاب کنید یا به کل باب بروید",
+  "bookChapterPicker.goToChapter": "رفتن به {book} {chapter}",
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
 }

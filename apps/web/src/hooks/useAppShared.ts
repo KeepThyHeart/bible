@@ -152,10 +152,11 @@ export function useAppShared(providers: IDataProviders) {
         e.preventDefault();
         focusSearchField();
       }
-      // Ctrl+G / Cmd+G: focus search bar for quick verse jump
+      // Ctrl+G / Cmd+G: open the go-to-passage picker (book, chapter, verse); no open tab: focus search
       if ((e.ctrlKey || e.metaKey) && e.key === 'g') {
         e.preventDefault();
-        focusSearchField();
+        if (bibleStore.getActiveTab()) bibleStore.openBookPicker();
+        else focusSearchField();
       }
     };
     window.addEventListener('keydown', handler);

@@ -2500,5 +2500,9 @@
   "advancedSearchDialog.operatorsHint": "运算符：&&（与）、||（或）、!（非），可用括号，例如 爱 && !(恨 || 怒)。单词 AND、OR、NOT 仍按普通词处理。",
   "topicsPane.directOfTotal": "（直接 {direct}，共 {total}）",
   "editorToolbar.indentTitle": "Increase Indent (Tab)",
-  "editorToolbar.outdentTitle": "Decrease Indent (Shift+Tab)"
+  "editorToolbar.outdentTitle": "Decrease Indent (Shift+Tab)",
+  "biblePane.currentReferenceLabel": "{reference}：前往书卷和章",
+  "bookChapterPicker.selectVerse": "选择一节，或前往整章",
+  "bookChapterPicker.goToChapter": "前往 {book} {chapter}",
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
 }

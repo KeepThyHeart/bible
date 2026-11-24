@@ -78,7 +78,8 @@
     "modeLabel": "حالت نمایش",
     "recentPassages": "قسمت‌های اخیر",
     "noHistory": "هنوز قسمتی بازدید نشده است",
-    "translationButton": "ترجمه: {abbr}"
+    "translationButton": "ترجمه: {abbr}",
+    "currentReference": "{reference}: رفتن به کتاب و باب"
   },
   "bibleContent": {
     "votdLabel": "آیهٔ امروز",
@@ -869,7 +870,10 @@
     "noResults": "نتیجه‌ای یافت نشد.",
     "searchFor": "جستجوی «{query}»",
     "back": "بازگشت",
-    "chapterOption": "{book} باب {chapter}"
+    "chapterOption": "{book} باب {chapter}",
+    "selectAVerse": "یک آیه انتخاب کنید یا به کل باب بروید",
+    "goToChapter": "رفتن به {book} {chapter}",
+    "verseOption": "{book} {chapter}:{verse}"
   },
   "helpDialog": {
     "esc": "Esc"

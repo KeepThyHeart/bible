@@ -23,6 +23,7 @@ export {
   getBookNumber,
   isSingleChapterBook,
 } from './Data/Core/BookNames';
+export { VERSE_COUNTS, verseCount } from './Data/Core/VerseCounts';
 
 // Locale identity metadata and the per-language `Localizer` interface. Also
 // re-exported from `./browser` (this package's platform-free entry point) -

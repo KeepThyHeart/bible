@@ -179,6 +179,7 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
     dismissFloatingToolbar: highlights.dismissFloatingToolbar,
     highlightRepository: highlights.highlightRepository,
     loadChapter,
+    setShowBookPicker: bookPicker.setShowBookPicker,
   });
 
   // Restore first, then contentKey, then defaults - each step stands down when

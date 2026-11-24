@@ -2500,5 +2500,9 @@
   "advancedSearchDialog.operatorsHint": "Operadores: && (y), || (o), ! (no), con paréntesis, p. ej. amor && !(odio || ira). Las palabras AND, OR y NOT siguen siendo palabras normales.",
   "topicsPane.directOfTotal": "({direct} directos, {total} en total)",
   "editorToolbar.indentTitle": "Increase Indent (Tab)",
-  "editorToolbar.outdentTitle": "Decrease Indent (Shift+Tab)"
+  "editorToolbar.outdentTitle": "Decrease Indent (Shift+Tab)",
+  "biblePane.currentReferenceLabel": "{reference}: ir a un libro y capítulo",
+  "bookChapterPicker.selectVerse": "Elija un versículo, o vaya al capítulo completo",
+  "bookChapterPicker.goToChapter": "Ir a {book} {chapter}",
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
 }

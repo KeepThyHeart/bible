@@ -2498,5 +2498,9 @@
   "advancedSearchDialog.operatorsHint": "Операторы: && (и), || (или), ! (не), со скобками, например любовь && !(ненависть || гнев). Слова AND, OR и NOT остаются обычными словами.",
   "topicsPane.directOfTotal": "({direct} напрямую, {total} всего)",
   "editorToolbar.indentTitle": "Increase Indent (Tab)",
-  "editorToolbar.outdentTitle": "Decrease Indent (Shift+Tab)"
+  "editorToolbar.outdentTitle": "Decrease Indent (Shift+Tab)",
+  "biblePane.currentReferenceLabel": "{reference}: перейти к книге и главе",
+  "bookChapterPicker.selectVerse": "Выберите стих или перейдите ко всей главе",
+  "bookChapterPicker.goToChapter": "Перейти к {book} {chapter}",
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
 }

@@ -78,7 +78,8 @@
     "modeLabel": "显示模式",
     "recentPassages": "最近查看的经文",
     "noHistory": "尚未浏览过任何经文",
-    "translationButton": "译本：{abbr}"
+    "translationButton": "译本：{abbr}",
+    "currentReference": "{reference}：前往书卷和章"
   },
   "bibleContent": {
     "votdLabel": "每日经文",
@@ -869,7 +870,10 @@
     "noResults": "没有结果。",
     "searchFor": "搜索“{query}”",
     "back": "返回",
-    "chapterOption": "{book}第{chapter}章"
+    "chapterOption": "{book}第{chapter}章",
+    "selectAVerse": "选择一节，或前往整章",
+    "goToChapter": "前往 {book} {chapter}",
+    "verseOption": "{book} {chapter}:{verse}"
   },
   "helpDialog": {
     "esc": "Esc"

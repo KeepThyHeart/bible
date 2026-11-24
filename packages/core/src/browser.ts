@@ -55,6 +55,7 @@ export {
   isSingleChapterBook,
 } from './Data/Core/BookNames';
 export type { BookNameFormat } from './Data/Core/BookNames';
+export { VERSE_COUNTS, verseCount } from './Data/Core/VerseCounts';
 
 // --- Reference parsing / formatting ----------------------------------------
 export { ReferenceParser } from './Services/ReferenceParser';

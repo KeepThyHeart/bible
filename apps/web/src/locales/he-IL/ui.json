@@ -78,7 +78,8 @@
     "modeLabel": "מצב תצוגה",
     "recentPassages": "קטעים אחרונים",
     "noHistory": "טרם בוקרו קטעים",
-    "translationButton": "תרגום: {abbr}"
+    "translationButton": "תרגום: {abbr}",
+    "currentReference": "{reference}: מעבר לספר ולפרק"
   },
   "bibleContent": {
     "votdLabel": "פסוק היום",
@@ -869,7 +870,10 @@
     "noResults": "אין תוצאות.",
     "searchFor": "חיפוש \"{query}\"",
     "back": "חזרה",
-    "chapterOption": "{book} פרק {chapter}"
+    "chapterOption": "{book} פרק {chapter}",
+    "selectAVerse": "בחרו פסוק, או עברו לפרק כולו",
+    "goToChapter": "מעבר ל{book} {chapter}",
+    "verseOption": "{book} {chapter}:{verse}"
   },
   "helpDialog": {
     "esc": "Esc"

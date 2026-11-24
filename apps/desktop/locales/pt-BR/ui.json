@@ -2498,5 +2498,9 @@
   "advancedSearchDialog.operatorsHint": "Operadores: && (e), || (ou), ! (não), com parênteses, p. ex. amor && !(ódio || ira). As palavras AND, OR e NOT continuam sendo palavras comuns.",
   "topicsPane.directOfTotal": "({direct} diretos, {total} no total)",
   "editorToolbar.indentTitle": "Increase Indent (Tab)",
-  "editorToolbar.outdentTitle": "Decrease Indent (Shift+Tab)"
+  "editorToolbar.outdentTitle": "Decrease Indent (Shift+Tab)",
+  "biblePane.currentReferenceLabel": "{reference}: ir para livro e capítulo",
+  "bookChapterPicker.selectVerse": "Escolha um versículo ou vá ao capítulo inteiro",
+  "bookChapterPicker.goToChapter": "Ir para {book} {chapter}",
+  "bookChapterPicker.verseOption": "{book} {chapter}:{verse}"
 }
