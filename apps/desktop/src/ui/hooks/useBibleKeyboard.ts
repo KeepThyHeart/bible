@@ -11,6 +11,7 @@ import { useFindStore, FindMatch } from '../stores/useFindStore';
 import { computeSelectedRange } from '../stores/bible/internals/verseRange';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { useBookmarkStore } from '../stores/useBookmarkStore';
+import { getBookmarkRange } from '../services/verseCopyService';
 
 /**
  * Is this node inside a Bible pane's text? Walks up looking for the markers
@@ -210,13 +211,10 @@ export function useBibleKeyboard({
         if (isEditableTarget(document.activeElement)) return;
         e.preventDefault();
         if (selectedVerseId) {
-          const end =
-            selectionEndVerseId !== null && selectionEndVerseId !== selectedVerseId
-              ? selectionEndVerseId
-              : undefined;
+          const range = getBookmarkRange(selectedVerseId, selectionEndVerseId);
           useBookmarkStore
             .getState()
-            .toggleVerseBookmark(selectedVerseId, end, activeTab?.moduleId)
+            .toggleVerseBookmark(range?.start ?? selectedVerseId, range?.end, activeTab?.moduleId)
             .catch(error => {
               console.error('[BiblePane] Failed to toggle bookmark via shortcut:', error);
             });
