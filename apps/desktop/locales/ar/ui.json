@@ -2514,5 +2514,9 @@
   "preferencesDialog.readingWidthNarrow": "ضيق",
   "preferencesDialog.readingWidthMedium": "متوسط (افتراضي)",
   "preferencesDialog.readingWidthWide": "عريض",
-  "preferencesDialog.readingWidthFull": "اللوحة بالكامل"
+  "preferencesDialog.readingWidthFull": "اللوحة بالكامل",
+  "highlightMenu.color.pink": "وردي",
+  "highlightMenu.color.teal": "أخضر مزرق",
+  "highlightMenu.color.gray": "رمادي",
+  "highlightMenu.color.brown": "بني"
 }

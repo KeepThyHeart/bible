@@ -2514,5 +2514,9 @@
   "preferencesDialog.readingWidthNarrow": "संकरा",
   "preferencesDialog.readingWidthMedium": "मध्यम (डिफ़ॉल्ट)",
   "preferencesDialog.readingWidthWide": "चौड़ा",
-  "preferencesDialog.readingWidthFull": "पूरा पेन"
+  "preferencesDialog.readingWidthFull": "पूरा पेन",
+  "highlightMenu.color.pink": "गुलाबी",
+  "highlightMenu.color.teal": "टील",
+  "highlightMenu.color.gray": "धूसर",
+  "highlightMenu.color.brown": "भूरा"
 }

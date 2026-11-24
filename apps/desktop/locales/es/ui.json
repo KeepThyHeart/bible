@@ -2516,5 +2516,9 @@
   "preferencesDialog.readingWidthNarrow": "Estrecho",
   "preferencesDialog.readingWidthMedium": "Medio (predeterminado)",
   "preferencesDialog.readingWidthWide": "Ancho",
-  "preferencesDialog.readingWidthFull": "Panel completo"
+  "preferencesDialog.readingWidthFull": "Panel completo",
+  "highlightMenu.color.pink": "Rosa",
+  "highlightMenu.color.teal": "Verde azulado",
+  "highlightMenu.color.gray": "Gris",
+  "highlightMenu.color.brown": "Marrón"
 }

@@ -2344,6 +2344,10 @@
   --theme-highlight-red-rgb: 255 182 193;
   --theme-highlight-purple-rgb: 216 191 216;
   --theme-highlight-orange-rgb: 255 200 124;
+  --theme-highlight-pink-rgb: 255 180 220;
+  --theme-highlight-teal-rgb: 130 222 212;
+  --theme-highlight-gray-rgb: 205 205 205;
+  --theme-highlight-brown-rgb: 228 194 162;
 }
 
 /* ============================================================

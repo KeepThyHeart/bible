@@ -2514,5 +2514,9 @@
   "preferencesDialog.readingWidthNarrow": "Узкая",
   "preferencesDialog.readingWidthMedium": "Средняя (по умолчанию)",
   "preferencesDialog.readingWidthWide": "Широкая",
-  "preferencesDialog.readingWidthFull": "Во всю ширину"
+  "preferencesDialog.readingWidthFull": "Во всю ширину",
+  "highlightMenu.color.pink": "Розовый",
+  "highlightMenu.color.teal": "Бирюзовый",
+  "highlightMenu.color.gray": "Серый",
+  "highlightMenu.color.brown": "Коричневый"
 }

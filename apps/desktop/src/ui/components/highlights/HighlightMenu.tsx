@@ -31,7 +31,7 @@ export const HighlightMenu: React.FC<HighlightMenuProps> = ({
   const [selectedHighlightColor, setSelectedHighlightColor] = useState<HighlightColor>('yellow');
   const trapRef = useFocusTrap<HTMLDivElement>(true);
 
-  const colors: HighlightColor[] = ['yellow', 'green', 'blue', 'red', 'purple', 'orange'];
+  const colors: HighlightColor[] = ['yellow', 'green', 'blue', 'red', 'purple', 'orange', 'pink', 'teal', 'gray', 'brown'];
   const underlineStyles: UnderlineStyle[] = ['solid', 'wavy', 'dotted', 'dashed'];
 
   const handleColorSelect = (color: HighlightColor) => {

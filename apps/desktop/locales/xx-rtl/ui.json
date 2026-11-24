@@ -2499,5 +2499,9 @@
   "preferencesDialog.readingWidthNarrow": "‏Narrow‏",
   "preferencesDialog.readingWidthMedium": "‏Medium (default)‏",
   "preferencesDialog.readingWidthWide": "‏Wide‏",
-  "preferencesDialog.readingWidthFull": "‏Full pane‏"
+  "preferencesDialog.readingWidthFull": "‏Full pane‏",
+  "highlightMenu.color.pink": "‏Pink‏",
+  "highlightMenu.color.teal": "‏Teal‏",
+  "highlightMenu.color.gray": "‏Gray‏",
+  "highlightMenu.color.brown": "‏Brown‏"
 }

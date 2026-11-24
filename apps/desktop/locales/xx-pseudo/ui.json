@@ -2499,5 +2499,9 @@
   "preferencesDialog.readingWidthNarrow": "⟦Ñåŕŕøŵ ··⟧",
   "preferencesDialog.readingWidthMedium": "⟦Ṁéðîüɱ (ðéƒåüļţ) ····⟧",
   "preferencesDialog.readingWidthWide": "⟦Ŵîðé ··⟧",
-  "preferencesDialog.readingWidthFull": "⟦Ƒüļļ þåñé ··⟧"
+  "preferencesDialog.readingWidthFull": "⟦Ƒüļļ þåñé ··⟧",
+  "highlightMenu.color.pink": "⟦Þîñķ ··⟧",
+  "highlightMenu.color.teal": "⟦Ţéåļ ··⟧",
+  "highlightMenu.color.gray": "⟦Ĝŕåý ··⟧",
+  "highlightMenu.color.brown": "⟦Ɓŕøŵñ ··⟧"
 }

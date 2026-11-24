@@ -2499,5 +2499,9 @@
   "preferencesDialog.readingWidthNarrow": "צר",
   "preferencesDialog.readingWidthMedium": "בינוני (ברירת מחדל)",
   "preferencesDialog.readingWidthWide": "רחב",
-  "preferencesDialog.readingWidthFull": "כל החלונית"
+  "preferencesDialog.readingWidthFull": "כל החלונית",
+  "highlightMenu.color.pink": "ורוד",
+  "highlightMenu.color.teal": "טורקיז",
+  "highlightMenu.color.gray": "אפור",
+  "highlightMenu.color.brown": "חום"
 }

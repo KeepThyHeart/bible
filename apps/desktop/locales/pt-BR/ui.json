@@ -2514,5 +2514,9 @@
   "preferencesDialog.readingWidthNarrow": "Estreita",
   "preferencesDialog.readingWidthMedium": "Média (padrão)",
   "preferencesDialog.readingWidthWide": "Larga",
-  "preferencesDialog.readingWidthFull": "Painel inteiro"
+  "preferencesDialog.readingWidthFull": "Painel inteiro",
+  "highlightMenu.color.pink": "Rosa",
+  "highlightMenu.color.teal": "Verde-azulado",
+  "highlightMenu.color.gray": "Cinza",
+  "highlightMenu.color.brown": "Marrom"
 }

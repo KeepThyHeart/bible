@@ -2499,5 +2499,9 @@
   "preferencesDialog.readingWidthNarrow": "باریک",
   "preferencesDialog.readingWidthMedium": "متوسط (پیش‌فرض)",
   "preferencesDialog.readingWidthWide": "پهن",
-  "preferencesDialog.readingWidthFull": "کل پنل"
+  "preferencesDialog.readingWidthFull": "کل پنل",
+  "highlightMenu.color.pink": "صورتی",
+  "highlightMenu.color.teal": "سبزآبی",
+  "highlightMenu.color.gray": "خاکستری",
+  "highlightMenu.color.brown": "قهوه‌ای"
 }
