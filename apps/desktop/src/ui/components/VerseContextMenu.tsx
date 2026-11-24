@@ -56,6 +56,8 @@ export interface VerseContextMenuProps {
   markupId?: number;
   /** Callback to remove a highlight */
   onRemoveHighlight?: (markupId: number) => void;
+  /** Delete every highlight and underline on the selected verse(s). Offered for a verse range. */
+  onClearVerseMarks?: () => void;
   /**
    * Existing bookmarks, offered as targets to re-point at this verse. Ordered
    * as the user ordered them in the manager.
@@ -113,6 +115,7 @@ const VerseContextMenu: React.FC<VerseContextMenuProps> = ({
   hasNote,
   markupId,
   onRemoveHighlight,
+  onClearVerseMarks,
   bookmarks = [],
   isBookmarked = false,
   onAddBookmark,
@@ -658,6 +661,24 @@ const VerseContextMenu: React.FC<VerseContextMenuProps> = ({
             <path d="M16.24 3.56l4.95 4.94c.78.79.78 2.05 0 2.84L12 20.53a4.008 4.008 0 0 1-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0M4.22 15.58l3.54 3.53c.78.79 2.04.79 2.83 0l3.53-3.53-4.95-4.95-4.95 4.95z"/>
           </svg>
           <span>{t('ui.verseContextMenu.removeHighlight')}</span>
+        </button>
+      )}
+
+      {onClearVerseMarks && (
+        <button
+          onClick={() => {
+            onClearVerseMarks();
+            onClose();
+          }}
+          className="w-full px-4 py-2 text-start text-sm hover:bg-background-hover transition-colors flex items-center gap-2 cursor-pointer"
+          role="menuitem"
+          data-testid="verse-menu-clear-marks"
+        >
+          <svg className="w-4 h-4" aria-hidden="true" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M16.24 3.56l4.95 4.94c.78.79.78 2.05 0 2.84L12 20.53a4.008 4.008 0 0 1-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0M4.22 15.58l3.54 3.53c.78.79 2.04.79 2.83 0l3.53-3.53-4.95-4.95-4.95 4.95z"/>
+          </svg>
+          <span className="flex-1">{t('ui.verseContextMenu.clearMarks')}</span>
+          <span className="text-xs text-text-muted ms-4 bidi-isolate">{'Ctrl+Shift+X'}</span>
         </button>
       )}
 

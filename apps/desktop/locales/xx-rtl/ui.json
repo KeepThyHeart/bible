@@ -2503,5 +2503,8 @@
   "highlightMenu.color.pink": "‏Pink‏",
   "highlightMenu.color.teal": "‏Teal‏",
   "highlightMenu.color.gray": "‏Gray‏",
-  "highlightMenu.color.brown": "‏Brown‏"
+  "highlightMenu.color.brown": "‏Brown‏",
+  "highlightMenu.removeMarks": "‏Remove highlights and underlines‏",
+  "ui.verseContextMenu.clearMarks": "‏Clear highlights and underlines‏",
+  "ui.keyboardShortcuts.editing.removeMarks": "‏Remove highlights and underlines from the selection‏"
 }

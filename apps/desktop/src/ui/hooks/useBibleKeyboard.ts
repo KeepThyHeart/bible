@@ -66,6 +66,8 @@ interface UseBibleKeyboardParams {
   loadChapter: (book: number, chapter: number) => void;
   /** Opens the book/chapter/verse picker of this pane (Ctrl+G). */
   setShowBookPicker?: (open: boolean) => void;
+  /** Ctrl+Shift+X: remove the marks under the selected words, or on the selected verse(s). */
+  clearSelectionMarks?: (selectedVerseId: number | null, selectionEndVerseId?: number | null) => Promise<void>;
 }
 
 /**
@@ -77,6 +79,7 @@ interface UseBibleKeyboardParams {
  * - Ctrl+D: bookmark the selected verse (or remove its bookmark)
  * - Ctrl+Shift+N: add note on selected verse
  * - Ctrl+Shift+H: apply highlight with last-used color
+ * - Ctrl+Shift+X: remove highlights and underlines from the selection
  * - Ctrl+U: apply underline
  */
 export function useBibleKeyboard({
@@ -97,6 +100,7 @@ export function useBibleKeyboard({
   highlightRepository,
   loadChapter: _loadChapter,
   setShowBookPicker,
+  clearSelectionMarks,
 }: UseBibleKeyboardParams) {
   const { createHighlight } = useHighlightStore();
   const { lastUsedColor } = useHighlightStore();
@@ -232,6 +236,16 @@ export function useBibleKeyboard({
         return;
       }
 
+      // Ctrl+Shift+X: clear the marks on the selected words, or on the selected verse(s).
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'x') {
+        if (isEditableTarget(document.activeElement)) return;
+        const lastActive = useLayoutStore.getState().lastActiveBiblePanelId; // allow-getstate: event handler - reads latest focus tracking, not a render
+        if (lastActive && lastActive !== panelId) return;
+        e.preventDefault();
+        void clearSelectionMarks?.(selectedVerseId, selectionEndVerseId);
+        return;
+      }
+
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'n') {
         e.preventDefault();
         if (selectedVerseId) {
@@ -264,6 +278,7 @@ export function useBibleKeyboard({
     handlePreviousChapter,
     handleNextChapter,
     setShowBookPicker,
+    clearSelectionMarks,
     panelId,
   ]);
 

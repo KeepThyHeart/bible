@@ -2503,5 +2503,8 @@
   "highlightMenu.color.pink": "⟦Þîñķ ··⟧",
   "highlightMenu.color.teal": "⟦Ţéåļ ··⟧",
   "highlightMenu.color.gray": "⟦Ĝŕåý ··⟧",
-  "highlightMenu.color.brown": "⟦Ɓŕøŵñ ··⟧"
+  "highlightMenu.color.brown": "⟦Ɓŕøŵñ ··⟧",
+  "highlightMenu.removeMarks": "⟦Ŕéɱøṽé ĥîĝĥļîĝĥţš åñð üñðéŕļîñéš ·········⟧",
+  "ui.verseContextMenu.clearMarks": "⟦Çļéåŕ ĥîĝĥļîĝĥţš åñð üñðéŕļîñéš ·········⟧",
+  "ui.keyboardShortcuts.editing.removeMarks": "⟦Ŕéɱøṽé ĥîĝĥļîĝĥţš åñð üñðéŕļîñéš ƒŕøɱ ţĥé šéļéçţîøñ ···············⟧"
 }

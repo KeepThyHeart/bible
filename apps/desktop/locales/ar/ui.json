@@ -2518,5 +2518,8 @@
   "highlightMenu.color.pink": "وردي",
   "highlightMenu.color.teal": "أخضر مزرق",
   "highlightMenu.color.gray": "رمادي",
-  "highlightMenu.color.brown": "بني"
+  "highlightMenu.color.brown": "بني",
+  "highlightMenu.removeMarks": "إزالة التمييز والتسطير",
+  "ui.verseContextMenu.clearMarks": "مسح التمييز والتسطير",
+  "ui.keyboardShortcuts.editing.removeMarks": "إزالة التمييز والتسطير من التحديد"
 }

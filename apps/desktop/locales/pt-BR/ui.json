@@ -2518,5 +2518,8 @@
   "highlightMenu.color.pink": "Rosa",
   "highlightMenu.color.teal": "Verde-azulado",
   "highlightMenu.color.gray": "Cinza",
-  "highlightMenu.color.brown": "Marrom"
+  "highlightMenu.color.brown": "Marrom",
+  "highlightMenu.removeMarks": "Remover destaques e sublinhados",
+  "ui.verseContextMenu.clearMarks": "Limpar destaques e sublinhados",
+  "ui.keyboardShortcuts.editing.removeMarks": "Remover destaques e sublinhados da seleção"
 }

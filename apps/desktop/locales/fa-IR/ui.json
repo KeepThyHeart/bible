@@ -2503,5 +2503,8 @@
   "highlightMenu.color.pink": "صورتی",
   "highlightMenu.color.teal": "سبزآبی",
   "highlightMenu.color.gray": "خاکستری",
-  "highlightMenu.color.brown": "قهوه‌ای"
+  "highlightMenu.color.brown": "قهوه‌ای",
+  "highlightMenu.removeMarks": "حذف هایلایت‌ها و زیرخط‌ها",
+  "ui.verseContextMenu.clearMarks": "پاک کردن هایلایت‌ها و زیرخط‌ها",
+  "ui.keyboardShortcuts.editing.removeMarks": "حذف هایلایت‌ها و زیرخط‌ها از انتخاب"
 }

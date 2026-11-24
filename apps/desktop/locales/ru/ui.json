@@ -2518,5 +2518,8 @@
   "highlightMenu.color.pink": "Розовый",
   "highlightMenu.color.teal": "Бирюзовый",
   "highlightMenu.color.gray": "Серый",
-  "highlightMenu.color.brown": "Коричневый"
+  "highlightMenu.color.brown": "Коричневый",
+  "highlightMenu.removeMarks": "Убрать выделения и подчёркивания",
+  "ui.verseContextMenu.clearMarks": "Очистить выделения и подчёркивания",
+  "ui.keyboardShortcuts.editing.removeMarks": "Убрать выделения и подчёркивания из выделенного"
 }

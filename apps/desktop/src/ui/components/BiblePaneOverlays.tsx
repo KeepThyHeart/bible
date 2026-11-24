@@ -17,6 +17,7 @@ import NotePreviewTooltip from './NotePreviewTooltip';
 import { BibleVerse as BibleVerseCopy } from '../services/verseCopyService';
 import { HighlightColor, MarkupType, UnderlineStyle } from '@bible/core';
 import { StudyPaneTab } from '../stores/useDictionaryStore';
+import type { WordSelection } from './BiblePaneContext';
 import { useI18n } from '../contexts/useI18n';
 import { useEscapeKey } from '../hooks/useOverlayDismissal';
 import { useBookmarkStore } from '../stores/useBookmarkStore';
@@ -99,6 +100,12 @@ export interface BiblePaneOverlaysProps {
   } | null>>;
   activeTab: BibleTabInfo | undefined;
   handleRemoveHighlight: (markupId: number) => Promise<void>;
+  /** Delete every mark touching these verses (range IPC). */
+  clearMarksInVerses?: (startVerseId: number, endVerseId?: number) => Promise<void>;
+  /** Whether a captured word selection already carries highlights or underlines. */
+  selectionHasMarkup?: (selection: WordSelection | null) => boolean;
+  /** Delete the whole marks under a captured word selection. */
+  removeMarksInWordSelection?: (selection: WordSelection) => Promise<void>;
   syncAllNotesPanelsWithVerse: (verseId: number) => void;
   setSelectedVerse: (verseId: number) => void;
   setStudyPaneActiveTab: (tab: StudyPaneTab) => void;
@@ -200,6 +207,9 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
   setContextMenu,
   activeTab,
   handleRemoveHighlight,
+  clearMarksInVerses,
+  selectionHasMarkup,
+  removeMarksInWordSelection,
   syncAllNotesPanelsWithVerse,
   setSelectedVerse,
   setStudyPaneActiveTab,
@@ -411,6 +421,11 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
             // Clear every mark on the clicked word, so "remove" really clears the spot.
             for (const markId of contextMenu.markupIds ?? [id]) void handleRemoveHighlight(markId);
           }}
+          onClearVerseMarks={
+            clearMarksInVerses && contextMenu.verses.length > 1
+              ? () => { void clearMarksInVerses(contextMenu.verses[0].verse_id, contextMenu.verses[contextMenu.verses.length - 1].verse_id); }
+              : undefined
+          }
           wordText={menuWord?.text}
           wordTabId={menuWord?.tabId}
           wordStrongs={wordStrongs}
@@ -520,6 +535,11 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
           position={highlightMenu.position}
           onSelectHighlight={handleSelectHighlight}
           onCancel={handleCancelHighlightMenu}
+          onRemove={
+            highlightMenu.selection && removeMarksInWordSelection && selectionHasMarkup?.(highlightMenu.selection)
+              ? () => { void removeMarksInWordSelection(highlightMenu.selection!); }
+              : undefined
+          }
         />
       )}
 

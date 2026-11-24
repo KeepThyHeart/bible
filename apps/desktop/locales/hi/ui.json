@@ -2518,5 +2518,8 @@
   "highlightMenu.color.pink": "गुलाबी",
   "highlightMenu.color.teal": "टील",
   "highlightMenu.color.gray": "धूसर",
-  "highlightMenu.color.brown": "भूरा"
+  "highlightMenu.color.brown": "भूरा",
+  "highlightMenu.removeMarks": "हाइलाइट और रेखांकन हटाएँ",
+  "ui.verseContextMenu.clearMarks": "हाइलाइट और रेखांकन साफ़ करें",
+  "ui.keyboardShortcuts.editing.removeMarks": "चयन से हाइलाइट और रेखांकन हटाएँ"
 }

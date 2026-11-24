@@ -2503,5 +2503,8 @@
   "highlightMenu.color.pink": "ורוד",
   "highlightMenu.color.teal": "טורקיז",
   "highlightMenu.color.gray": "אפור",
-  "highlightMenu.color.brown": "חום"
+  "highlightMenu.color.brown": "חום",
+  "highlightMenu.removeMarks": "הסרת הדגשות וקווים תחתונים",
+  "ui.verseContextMenu.clearMarks": "ניקוי הדגשות וקווים תחתונים",
+  "ui.keyboardShortcuts.editing.removeMarks": "הסרת הדגשות וקווים תחתונים מהבחירה"
 }

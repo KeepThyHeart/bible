@@ -2520,5 +2520,8 @@
   "highlightMenu.color.pink": "粉色",
   "highlightMenu.color.teal": "青色",
   "highlightMenu.color.gray": "灰色",
-  "highlightMenu.color.brown": "棕色"
+  "highlightMenu.color.brown": "棕色",
+  "highlightMenu.removeMarks": "移除高亮和下划线",
+  "ui.verseContextMenu.clearMarks": "清除高亮和下划线",
+  "ui.keyboardShortcuts.editing.removeMarks": "从所选内容中移除高亮和下划线"
 }
