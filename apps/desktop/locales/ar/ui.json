@@ -2536,5 +2536,12 @@
   "lookUp.resultsLabel": "نتائج البحث عن {word}",
   "lookUp.close": "إغلاق",
   "lookUp.searching": "جارٍ البحث في القواميس…",
-  "lookUp.noResults": "لا يوجد في أي قاموس مدخل لـ «{word}»."
+  "lookUp.noResults": "لا يوجد في أي قاموس مدخل لـ «{word}».",
+  "passageDialog.printOptions": "خيارات الطباعة",
+  "passageDialog.printLayout": "تخطيط الطباعة",
+  "passageDialog.printLayoutNumbered": "آيات مرقمة",
+  "passageDialog.printLayoutBlockquote": "اقتباس كتلة",
+  "passageDialog.printLayoutPreview": "كما في المعاينة",
+  "passageDialog.printNotesMargin": "ترك هامش للملاحظات",
+  "passageDialog.printMarginWidth": "عرض الهامش: {width} سم"
 }

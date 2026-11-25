@@ -2521,5 +2521,12 @@
   "lookUp.resultsLabel": "Look up results for {word}",
   "lookUp.close": "Close",
   "lookUp.searching": "Searching dictionaries…",
-  "lookUp.noResults": "No dictionary has an entry for “{word}”."
+  "lookUp.noResults": "No dictionary has an entry for “{word}”.",
+  "passageDialog.printOptions": "Print options",
+  "passageDialog.printLayout": "Print layout",
+  "passageDialog.printLayoutNumbered": "Numbered verses",
+  "passageDialog.printLayoutBlockquote": "Block quote",
+  "passageDialog.printLayoutPreview": "As in the preview",
+  "passageDialog.printNotesMargin": "Leave a margin for notes",
+  "passageDialog.printMarginWidth": "Margin width: {width} cm"
 }

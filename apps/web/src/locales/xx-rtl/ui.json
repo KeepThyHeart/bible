@@ -466,7 +466,13 @@
     "loading": "‏Loading verses...‏",
     "copyFailed": "‏Could not copy to the clipboard. Check that this site is allowed to use it.‏",
     "referencePosition": "‏Reference position‏",
-    "print": "‏Print‏"
+    "print": "‏Print‏",
+    "printLayout": "‏Print layout‏",
+    "printLayoutNumbered": "‏Numbered verses‏",
+    "printLayoutBlockquote": "‏Block quote‏",
+    "printLayoutPreview": "‏As in the preview‏",
+    "printNotesMargin": "‏Leave a margin for notes‏",
+    "printMarginWidth": "‏Margin width: {{width}} cm‏"
   },
   "ui": {
     "passageInsert": {

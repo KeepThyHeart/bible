@@ -2538,5 +2538,12 @@
   "lookUp.resultsLabel": "“{word}”的查词结果",
   "lookUp.close": "关闭",
   "lookUp.searching": "正在搜索词典…",
-  "lookUp.noResults": "没有词典收录“{word}”。"
+  "lookUp.noResults": "没有词典收录“{word}”。",
+  "passageDialog.printOptions": "打印选项",
+  "passageDialog.printLayout": "打印版式",
+  "passageDialog.printLayoutNumbered": "带编号的经文",
+  "passageDialog.printLayoutBlockquote": "引用块",
+  "passageDialog.printLayoutPreview": "与预览相同",
+  "passageDialog.printNotesMargin": "留出批注边距",
+  "passageDialog.printMarginWidth": "边距宽度：{width} 厘米"
 }

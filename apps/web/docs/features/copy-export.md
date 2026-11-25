@@ -222,4 +222,4 @@ its four-radio format list and closes on Escape.
 
 ## Printing
 
-The Copy dialog's **Print** button prints the previewed passage: note-shaped formats as blocks, others as text, in a hidden `<iframe sandbox="allow-modals allow-same-origin">` (no scripts) with a sanitized body, a restrictive CSP and a black-on-white print stylesheet (no red letters). The frame removes itself after printing.
+The Copy dialog's **Print** button prints the previewed passage: note-shaped formats as blocks, others as text, in a hidden `<iframe sandbox="allow-modals allow-same-origin">` (no scripts) with a sanitized body, a restrictive CSP and a black-on-white print stylesheet (no red letters). The frame removes itself after printing. The same **layout** (default Numbered verses, no block-quote line; Block quote; As in the preview) and optional **notes margin** (3-8 cm, inline-end side) controls sit above the Print button, remembered under `bible-reader-print-preferences` (`copyPreferences.ts`), and the page stylesheet comes from `@bible/core`'s `printLayout.ts`, shared with desktop.

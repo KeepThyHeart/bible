@@ -2536,5 +2536,12 @@
   "lookUp.resultsLabel": "Resultados da consulta de {word}",
   "lookUp.close": "Fechar",
   "lookUp.searching": "Pesquisando nos dicionários…",
-  "lookUp.noResults": "Nenhum dicionário tem um verbete para “{word}”."
+  "lookUp.noResults": "Nenhum dicionário tem um verbete para “{word}”.",
+  "passageDialog.printOptions": "Opções de impressão",
+  "passageDialog.printLayout": "Layout de impressão",
+  "passageDialog.printLayoutNumbered": "Versículos numerados",
+  "passageDialog.printLayoutBlockquote": "Citação em bloco",
+  "passageDialog.printLayoutPreview": "Como na pré-visualização",
+  "passageDialog.printNotesMargin": "Deixar margem para anotações",
+  "passageDialog.printMarginWidth": "Largura da margem: {width} cm"
 }

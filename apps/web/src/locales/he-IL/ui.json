@@ -466,7 +466,13 @@
     "loading": "טוען פסוקים...",
     "copyFailed": "לא ניתן להעתיק ללוח. בדקו שלאתר זה יש הרשאה להשתמש בו.",
     "referencePosition": "מיקום ההפניה",
-    "print": "הדפסה"
+    "print": "הדפסה",
+    "printLayout": "פריסת הדפסה",
+    "printLayoutNumbered": "פסוקים ממוספרים",
+    "printLayoutBlockquote": "ציטוט בלוק",
+    "printLayoutPreview": "כמו בתצוגה המקדימה",
+    "printNotesMargin": "השאר שוליים להערות",
+    "printMarginWidth": "רוחב השוליים: {{width}} ס״מ"
   },
   "ui": {
     "passageInsert": {

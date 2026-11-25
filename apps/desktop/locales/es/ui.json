@@ -2538,5 +2538,12 @@
   "lookUp.resultsLabel": "Resultados de la búsqueda de {word}",
   "lookUp.close": "Cerrar",
   "lookUp.searching": "Buscando en los diccionarios…",
-  "lookUp.noResults": "Ningún diccionario tiene una entrada para «{word}»."
+  "lookUp.noResults": "Ningún diccionario tiene una entrada para «{word}».",
+  "passageDialog.printOptions": "Opciones de impresión",
+  "passageDialog.printLayout": "Diseño de impresión",
+  "passageDialog.printLayoutNumbered": "Versículos numerados",
+  "passageDialog.printLayoutBlockquote": "Cita en bloque",
+  "passageDialog.printLayoutPreview": "Como en la vista previa",
+  "passageDialog.printNotesMargin": "Dejar margen para notas",
+  "passageDialog.printMarginWidth": "Ancho del margen: {width} cm"
 }

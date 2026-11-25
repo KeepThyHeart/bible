@@ -653,9 +653,37 @@ describe('CopyOptionsDialog: printing', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('prints in the chosen format (Verse headings print as real headings)', async () => {
+  it('prints numbered verses with no block-quote line by default', async () => {
     const user = userEvent.setup();
     openDialog(mockVerses);
+    await user.click(screen.getByTestId('passage-dialog-print'));
+    const html = printDocument.mock.calls[0][0] as string;
+    expect(html).not.toContain('border-inline-start: 2px');
+    expect(html).not.toContain('notes-rule');
+    expect(html).toContain(JOHN_3_16);
+  });
+
+  it('remembers the print layout and notes margin, apart from the Copy format', async () => {
+    const user = userEvent.setup();
+    const { unmount } = openDialog(mockVerses);
+    await user.selectOptions(screen.getByTestId('passage-dialog-print-layout'), 'blockquote');
+    await user.click(screen.getByTestId('passage-dialog-print-notes-margin'));
+    fireEvent.change(screen.getByTestId('passage-dialog-print-margin-width'), { target: { value: '6.5' } });
+    unmount();
+
+    openDialog(mockVerses);
+    expect(screen.getByTestId('passage-dialog-print-layout')).toHaveValue('blockquote');
+    await user.click(screen.getByTestId('passage-dialog-print'));
+    const html = printDocument.mock.calls[0][0] as string;
+    expect(html).toContain('border-inline-start: 2px solid #000');
+    expect(html).toContain('padding-inline-end: 6.5cm');
+    expect(html).toContain('notes-rule');
+  });
+
+  it('prints in the dialog format when the layout is "As in the preview" (Verse headings print as real headings)', async () => {
+    const user = userEvent.setup();
+    openDialog(mockVerses);
+    await user.selectOptions(screen.getByTestId('passage-dialog-print-layout'), 'preview');
     await user.click(format('Verse headings'));
     await user.click(screen.getByTestId('passage-dialog-print'));
     const html = printDocument.mock.calls[0][0] as string;

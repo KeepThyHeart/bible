@@ -31,6 +31,14 @@ import {
   type VerseNumberStyle,
   type VerseTextFormat,
   stripBidiControls,
+  PRINT_LAYOUTS,
+  PRINT_NOTES_MARGIN_MAX_CM,
+  PRINT_NOTES_MARGIN_MIN_CM,
+  PRINT_NOTES_MARGIN_STEP_CM,
+  buildPrintStylesheet,
+  printLayoutFormatId,
+  printNotesRuleHtml,
+  type PrintPreferences,
 } from '@bible/core/browser';
 import { bibleStore } from '../../stores/bibleStore';
 import { moduleStore } from '../../stores/moduleStore';
@@ -46,11 +54,19 @@ import {
   loadAdvancedOptions,
   loadFormatId,
   loadMarkupOptions,
+  loadPrintPreferences,
   saveAdvancedOptions,
   saveFormatId,
   saveMarkupOptions,
+  savePrintPreferences,
 } from './copyPreferences';
 import type { VerseData } from '../../types';
+
+const PRINT_LAYOUT_LABEL_KEYS = {
+  numbered: 'copyDialog.printLayoutNumbered',
+  blockquote: 'copyDialog.printLayoutBlockquote',
+  preview: 'copyDialog.printLayoutPreview',
+} as const;
 
 // Cap simultaneous chapter fetches for multi-chapter/whole-book copies. A book
 // like Psalms (150 chapters) would otherwise open 150 connections at once,
@@ -341,6 +357,13 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
     loadMarkupOptions(loadFormatId(offeredFormatIds())),
   );
   const [advanced, setAdvanced] = useState<AdvancedCopyOptions>(loadAdvancedOptions);
+  // Print's own remembered choices: numbered verses by default, optional notes margin.
+  const [printPrefs, setPrintPrefs] = useState<PrintPreferences>(loadPrintPreferences);
+  const changePrintPrefs = (partial: Partial<PrintPreferences>): void => {
+    const next = { ...printPrefs, ...partial };
+    setPrintPrefs(next);
+    savePrintPreferences(next);
+  };
 
   const [refInput, setRefInput] = useState('');
   const [parsedBookNumber, setParsedBookNumber] = useState(0);
@@ -674,10 +697,23 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
    * stylesheet, so red letters never reach a black-and-white printer) and removed again afterwards.
    */
   const handlePrint = (): void => {
-    const body = useRichCopy
-      ? sanitizeHtml(stripBidiControls(passageMarkupToHtml(markup)))
-      : `<p>${plainText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').split(/\n{2,}/).map(p => p.replace(/\n/g, '<br>')).join('</p><p>')}</p>`;
-    const doc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>body{font-family:Georgia,serif;font-size:14pt;line-height:1.6;max-width:38em;margin:2em auto;color:#000;background:#fff}*{color:#000!important;background:transparent!important}blockquote{border-inline-start:2px solid #000;margin-inline:0;padding-inline-start:1em}@page{margin:2cm}</style></head><body>${body}</body></html>`;
+    const layoutFormatId = printLayoutFormatId(printPrefs.layout);
+    const layoutMarkup = layoutFormatId
+      ? renderPassageMarkup(
+        selectedVerses,
+        context,
+        layoutFormatId as PassageMarkupFormatId,
+        { ...loadMarkupOptions(layoutFormatId as PassageMarkupFormatId), wordsOfChristInRed: false },
+        labels,
+      )
+      : null;
+    const body = layoutMarkup
+      ? sanitizeHtml(stripBidiControls(passageMarkupToHtml(layoutMarkup)))
+      : useRichCopy
+        ? sanitizeHtml(stripBidiControls(passageMarkupToHtml(markup)))
+        : `<p>${plainText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').split(/\n{2,}/).map(p => p.replace(/\n/g, '<br>')).join('</p><p>')}</p>`;
+    const dir = document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr';
+    const doc = `<!DOCTYPE html><html dir="${dir}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>${buildPrintStylesheet(printPrefs)}</style></head><body>${printNotesRuleHtml(printPrefs)}${body}</body></html>`;
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-modals allow-same-origin');
     frame.setAttribute('aria-hidden', 'true');
@@ -966,6 +1002,43 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
             >
               {copied ? t('copyDialog.copied') : t('copyDialog.copyToClipboard')}
             </button>
+            <div role="group" data-testid="copy-dialog-print-options">
+              <label class="copy-dialog__option">
+                <span>{t('copyDialog.printLayout')}</span>
+                <select
+                  value={printPrefs.layout}
+                  onChange={(e) => changePrintPrefs({ layout: (e.target as HTMLSelectElement).value as PrintPreferences['layout'] })}
+                  data-testid="copy-dialog-print-layout"
+                >
+                  {PRINT_LAYOUTS.map(l => (
+                    <option key={l} value={l}>{t(PRINT_LAYOUT_LABEL_KEYS[l])}</option>
+                  ))}
+                </select>
+              </label>
+              <label class="copy-dialog__option">
+                <input
+                  type="checkbox"
+                  checked={printPrefs.notesMargin}
+                  onChange={(e) => changePrintPrefs({ notesMargin: (e.target as HTMLInputElement).checked })}
+                  data-testid="copy-dialog-print-notes-margin"
+                />
+                <span>{t('copyDialog.printNotesMargin')}</span>
+              </label>
+              {printPrefs.notesMargin && (
+                <label class="copy-dialog__option">
+                  <input
+                    type="range"
+                    min={PRINT_NOTES_MARGIN_MIN_CM}
+                    max={PRINT_NOTES_MARGIN_MAX_CM}
+                    step={PRINT_NOTES_MARGIN_STEP_CM}
+                    value={printPrefs.notesMarginCm}
+                    onInput={(e) => changePrintPrefs({ notesMarginCm: Number((e.target as HTMLInputElement).value) })}
+                    data-testid="copy-dialog-print-margin-width"
+                  />
+                  <span>{t('copyDialog.printMarginWidth', { width: printPrefs.notesMarginCm })}</span>
+                </label>
+              )}
+            </div>
             <button
               class="copy-dialog__copy-btn"
               onClick={handlePrint}

@@ -157,3 +157,18 @@ export type {
   PassageFormatFamily,
   PassageFormatCatalogOptions,
 } from './formatCatalog';
+
+// --- Printing: layout, notes margin and the page stylesheet -----------------
+export {
+  PRINT_LAYOUTS,
+  PRINT_NOTES_MARGIN_MIN_CM,
+  PRINT_NOTES_MARGIN_MAX_CM,
+  PRINT_NOTES_MARGIN_STEP_CM,
+  DEFAULT_PRINT_PREFERENCES,
+  clampNotesMarginCm,
+  normalizePrintPreferences,
+  printLayoutFormatId,
+  buildPrintStylesheet,
+  printNotesRuleHtml,
+} from './printLayout';
+export type { PrintLayout, PrintPreferences } from './printLayout';

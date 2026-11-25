@@ -2521,5 +2521,12 @@
   "lookUp.resultsLabel": "תוצאות החיפוש עבור {word}",
   "lookUp.close": "סגירה",
   "lookUp.searching": "מחפש במילונים…",
-  "lookUp.noResults": "אין במילונים ערך עבור «{word}»."
+  "lookUp.noResults": "אין במילונים ערך עבור «{word}».",
+  "passageDialog.printOptions": "אפשרויות הדפסה",
+  "passageDialog.printLayout": "פריסת הדפסה",
+  "passageDialog.printLayoutNumbered": "פסוקים ממוספרים",
+  "passageDialog.printLayoutBlockquote": "ציטוט בלוק",
+  "passageDialog.printLayoutPreview": "כמו בתצוגה המקדימה",
+  "passageDialog.printNotesMargin": "השאר שוליים להערות",
+  "passageDialog.printMarginWidth": "רוחב השוליים: {width} ס״מ"
 }

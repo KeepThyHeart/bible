@@ -248,8 +248,27 @@ describe('CopyDialog', () => {
     expect(frame).toBeTruthy();
     expect(frame!.getAttribute('sandbox')).not.toContain('allow-scripts');
     expect(frame!.srcdoc).toContain("default-src 'none'");
-    expect(frame!.srcdoc).toContain('color:#000!important');
+    expect(frame!.srcdoc).toContain('color: #000 !important');
+    // Numbered verses by default: no block-quote line, no notes margin.
+    expect(frame!.srcdoc).not.toContain('border-inline-start: 2px');
+    expect(frame!.srcdoc).not.toContain('notes-rule');
     frame!.remove();
+  });
+
+  it('remembers the print layout and notes margin and applies them to the page', () => {
+    const { unmount } = render(<CopyDialog isOpen={true} onClose={onClose} />);
+    fireEvent.change(screen.getByTestId('copy-dialog-print-layout'), { target: { value: 'blockquote' } });
+    fireEvent.click(screen.getByTestId('copy-dialog-print-notes-margin'));
+    fireEvent.input(screen.getByTestId('copy-dialog-print-margin-width'), { target: { value: '7' } });
+    unmount();
+
+    render(<CopyDialog isOpen={true} onClose={onClose} />);
+    expect((screen.getByTestId('copy-dialog-print-layout') as HTMLSelectElement).value).toBe('blockquote');
+    fireEvent.click(screen.getByTestId('copy-dialog-print'));
+    const frame = document.querySelector('iframe[sandbox]') as HTMLIFrameElement;
+    expect(frame.srcdoc).toContain('border-inline-start: 2px solid #000');
+    expect(frame.srcdoc).toContain('padding-inline-end: 7cm');
+    frame.remove();
   });
 
   it('renders nothing when isOpen is false', () => {

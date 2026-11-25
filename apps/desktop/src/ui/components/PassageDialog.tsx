@@ -109,12 +109,27 @@ import { themeRedLetterPreview } from '../utils/themePassagePreview';
 import { useToastStore } from '../stores/useToastStore';
 import { printDocument } from '../services/fileNotesAPI';
 import { buildPassagePrintDocument, textToPrintBody } from '../utils/passagePrintDocument';
+import { loadPrintPreferences, savePrintPreferences } from '../services/copyFormats/printPreferences';
+import {
+  PRINT_LAYOUTS,
+  PRINT_NOTES_MARGIN_MAX_CM,
+  PRINT_NOTES_MARGIN_MIN_CM,
+  PRINT_NOTES_MARGIN_STEP_CM,
+  printLayoutFormatId,
+  type PrintPreferences,
+} from '@bible/core';
 
 /**
  * Above the notes editor's own fixed-position chrome, which sits at 9998.
  * See the file header.
  */
 const MODAL_Z_INDEX = 9999;
+
+const PRINT_LAYOUT_LABEL_KEYS = {
+  numbered: 'passageDialog.printLayoutNumbered',
+  blockquote: 'passageDialog.printLayoutBlockquote',
+  preview: 'passageDialog.printLayoutPreview',
+} as const;
 
 /** Element ids the dialog-level Enter handler has to recognise. */
 const REFERENCE_INPUT_ID = 'passage-dialog-reference';
@@ -219,6 +234,15 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
       ? getLastUsedPassageFormatId()
       : getLastInsertFormatId())),
   );
+  // Print has its own remembered choices (layout, notes margin), apart from Copy's format and options.
+  const [printPrefs, setPrintPrefs] = useState<PrintPreferences>(() => loadPrintPreferences());
+  const changePrintPrefs = useCallback((partial: Partial<PrintPreferences>) => {
+    setPrintPrefs(prev => {
+      const next = { ...prev, ...partial };
+      savePrintPreferences(next);
+      return next;
+    });
+  }, []);
   const [skipMenu, setSkipMenu] = useState<boolean>(() => getSkipFormatMenu());
 
   const dialogRef = useFocusTrap<HTMLDivElement>(true);
@@ -526,12 +550,24 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
     const verseList = activeVerses;
     if (verseList.length === 0) return;
     const ctx = buildVerseContext(verseList, activeTranslation);
-    const printOptions = { ...options, wordsOfChristInRed: false };
-    const body = isPassageMarkupFormat(formatId) && !isTemplateFormat
-      ? passageMarkupToHtml(renderPassageMarkup(verseList, ctx, formatId, printOptions, labels))
+    // The layout picks the format Print renders (numbered verses by default); only "as in the preview"
+    // follows the dialog's own format and options.
+    const layoutFormatId = printLayoutFormatId(printPrefs.layout);
+    const printFormatId = layoutFormatId ?? formatId;
+    const printOptions = {
+      ...(layoutFormatId ? loadInsertOptions(layoutFormatId) : options),
+      wordsOfChristInRed: false,
+    };
+    const body = isPassageMarkupFormat(printFormatId) && (layoutFormatId !== null || !isTemplateFormat)
+      ? passageMarkupToHtml(renderPassageMarkup(verseList, ctx, printFormatId, printOptions, labels))
       : textToPrintBody(renderCopyOutput(verseList).replace(/<[^>]*>/g, ''));
     const title = `${resolver.reference || ctx.bookName} (${activeTranslation})`;
-    const result = await printDocument(buildPassagePrintDocument(title, body));
+    const result = await printDocument(buildPassagePrintDocument(
+      title,
+      body,
+      document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr',
+      printPrefs,
+    ));
     if (result.success) {
       onClose();
     } else if (!result.canceled) {
@@ -539,7 +575,7 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
     }
   }, [
     activeVerses, activeTranslation, options, formatId, isTemplateFormat, labels, renderCopyOutput,
-    resolver.reference, onClose, t,
+    resolver.reference, onClose, t, printPrefs,
   ]);
 
   const handleInsert = useCallback(() => {
@@ -1125,6 +1161,52 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
                     <p className="mt-2 text-xs text-text-secondary shrink-0">
                       {t('ui.noteEditor.expandLargeWarning', { count: activeVerses.length, })}
                     </p>
+                  )}
+                  {isCopy && (
+                    <div
+                      role="group"
+                      aria-label={t('passageDialog.printOptions')}
+                      data-testid="passage-dialog-print-options"
+                      className="mt-3 shrink-0 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-secondary"
+                    >
+                      <label className="flex items-center gap-2">
+                        {t('passageDialog.printLayout')}
+                        <select
+                          value={printPrefs.layout}
+                          onChange={e => changePrintPrefs({ layout: e.target.value as PrintPreferences['layout'] })}
+                          data-testid="passage-dialog-print-layout"
+                          className="bg-background-tertiary border border-border rounded px-2 py-1 text-text-primary"
+                        >
+                          {PRINT_LAYOUTS.map(l => (
+                            <option key={l} value={l}>{t(PRINT_LAYOUT_LABEL_KEYS[l])}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={printPrefs.notesMargin}
+                          onChange={e => changePrintPrefs({ notesMargin: e.target.checked })}
+                          data-testid="passage-dialog-print-notes-margin"
+                          className="w-3.5 h-3.5"
+                        />
+                        {t('passageDialog.printNotesMargin')}
+                      </label>
+                      {printPrefs.notesMargin && (
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="range"
+                            min={PRINT_NOTES_MARGIN_MIN_CM}
+                            max={PRINT_NOTES_MARGIN_MAX_CM}
+                            step={PRINT_NOTES_MARGIN_STEP_CM}
+                            value={printPrefs.notesMarginCm}
+                            onChange={e => changePrintPrefs({ notesMarginCm: Number(e.target.value) })}
+                            data-testid="passage-dialog-print-margin-width"
+                          />
+                          {t('passageDialog.printMarginWidth', { width: printPrefs.notesMarginCm })}
+                        </label>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>

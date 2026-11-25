@@ -466,7 +466,13 @@
     "loading": "正在加载经节…",
     "copyFailed": "无法复制到剪贴板。请检查是否允许此网站使用剪贴板。",
     "referencePosition": "出处位置",
-    "print": "打印"
+    "print": "打印",
+    "printLayout": "打印版式",
+    "printLayoutNumbered": "带编号的经文",
+    "printLayoutBlockquote": "引用块",
+    "printLayoutPreview": "与预览相同",
+    "printNotesMargin": "留出批注边距",
+    "printMarginWidth": "边距宽度：{{width}} 厘米"
   },
   "ui": {
     "passageInsert": {

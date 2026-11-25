@@ -2536,5 +2536,12 @@
   "lookUp.resultsLabel": "{word} के खोज परिणाम",
   "lookUp.close": "बंद करें",
   "lookUp.searching": "शब्दकोशों में खोज रहे हैं…",
-  "lookUp.noResults": "किसी शब्दकोश में “{word}” की प्रविष्टि नहीं है।"
+  "lookUp.noResults": "किसी शब्दकोश में “{word}” की प्रविष्टि नहीं है।",
+  "passageDialog.printOptions": "प्रिंट विकल्प",
+  "passageDialog.printLayout": "प्रिंट लेआउट",
+  "passageDialog.printLayoutNumbered": "क्रमांकित पद",
+  "passageDialog.printLayoutBlockquote": "ब्लॉक उद्धरण",
+  "passageDialog.printLayoutPreview": "पूर्वावलोकन के अनुसार",
+  "passageDialog.printNotesMargin": "नोट्स के लिए हाशिया छोड़ें",
+  "passageDialog.printMarginWidth": "हाशिये की चौड़ाई: {width} सेमी"
 }

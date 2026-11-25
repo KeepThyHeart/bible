@@ -2521,5 +2521,12 @@
   "lookUp.resultsLabel": "⟦Ļøøķ üþ ŕéšüļţš ƒøŕ {word} ······⟧",
   "lookUp.close": "⟦Çļøšé ··⟧",
   "lookUp.searching": "⟦Šéåŕçĥîñĝ ðîçţîøñåŕîéš… ······⟧",
-  "lookUp.noResults": "⟦Ñø ðîçţîøñåŕý ĥåš åñ éñţŕý ƒøŕ “{word}”. ··········⟧"
+  "lookUp.noResults": "⟦Ñø ðîçţîøñåŕý ĥåš åñ éñţŕý ƒøŕ “{word}”. ··········⟧",
+  "passageDialog.printOptions": "⟦Þŕîñţ øþţîøñš ···⟧",
+  "passageDialog.printLayout": "⟦Þŕîñţ ļåýøüţ ···⟧",
+  "passageDialog.printLayoutNumbered": "⟦Ñüɱƀéŕéð ṽéŕšéš ····⟧",
+  "passageDialog.printLayoutBlockquote": "⟦Ɓļøçķ ǫüøţé ···⟧",
+  "passageDialog.printLayoutPreview": "⟦Åš îñ ţĥé þŕéṽîéŵ ·····⟧",
+  "passageDialog.printNotesMargin": "⟦Ļéåṽé å ɱåŕĝîñ ƒøŕ ñøţéš ·······⟧",
+  "passageDialog.printMarginWidth": "⟦Ṁåŕĝîñ ŵîðţĥ: {width} çɱ ·····⟧"
 }

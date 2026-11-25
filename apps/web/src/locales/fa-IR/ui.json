@@ -466,7 +466,13 @@
     "loading": "در حال بارگذاری آیات...",
     "copyFailed": "کپی در کلیپ‌بورد ممکن نشد. بررسی کنید که این سایت اجازهٔ استفاده از آن را دارد.",
     "referencePosition": "جای ارجاع",
-    "print": "چاپ"
+    "print": "چاپ",
+    "printLayout": "طرح چاپ",
+    "printLayoutNumbered": "آیه‌های شماره‌دار",
+    "printLayoutBlockquote": "نقل‌قول بلوکی",
+    "printLayoutPreview": "مانند پیش‌نمایش",
+    "printNotesMargin": "حاشیه برای یادداشت‌ها",
+    "printMarginWidth": "پهنای حاشیه: {{width}} سانتی‌متر"
   },
   "ui": {
     "passageInsert": {

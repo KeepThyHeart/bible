@@ -2521,5 +2521,12 @@
   "lookUp.resultsLabel": "نتایج جستجوی {word}",
   "lookUp.close": "بستن",
   "lookUp.searching": "در حال جستجو در فرهنگ‌ها…",
-  "lookUp.noResults": "هیچ فرهنگی مدخلی برای «{word}» ندارد."
+  "lookUp.noResults": "هیچ فرهنگی مدخلی برای «{word}» ندارد.",
+  "passageDialog.printOptions": "گزینه‌های چاپ",
+  "passageDialog.printLayout": "طرح چاپ",
+  "passageDialog.printLayoutNumbered": "آیه‌های شماره‌دار",
+  "passageDialog.printLayoutBlockquote": "نقل‌قول بلوکی",
+  "passageDialog.printLayoutPreview": "مانند پیش‌نمایش",
+  "passageDialog.printNotesMargin": "حاشیه برای یادداشت‌ها",
+  "passageDialog.printMarginWidth": "پهنای حاشیه: {width} سانتی‌متر"
 }

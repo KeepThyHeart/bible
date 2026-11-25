@@ -466,7 +466,13 @@
     "loading": "Cargando los versículos...",
     "copyFailed": "No se pudo copiar al portapapeles. Comprueba que este sitio tenga permiso para usarlo.",
     "referencePosition": "Posición de la referencia",
-    "print": "Imprimir"
+    "print": "Imprimir",
+    "printLayout": "Diseño de impresión",
+    "printLayoutNumbered": "Versículos numerados",
+    "printLayoutBlockquote": "Cita en bloque",
+    "printLayoutPreview": "Como en la vista previa",
+    "printNotesMargin": "Dejar margen para notas",
+    "printMarginWidth": "Ancho del margen: {{width}} cm"
   },
   "ui": {
     "passageInsert": {

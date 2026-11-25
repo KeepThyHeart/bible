@@ -2536,5 +2536,12 @@
   "lookUp.resultsLabel": "Результаты поиска: {word}",
   "lookUp.close": "Закрыть",
   "lookUp.searching": "Поиск по словарям…",
-  "lookUp.noResults": "Ни в одном словаре нет статьи «{word}»."
+  "lookUp.noResults": "Ни в одном словаре нет статьи «{word}».",
+  "passageDialog.printOptions": "Параметры печати",
+  "passageDialog.printLayout": "Макет печати",
+  "passageDialog.printLayoutNumbered": "Нумерованные стихи",
+  "passageDialog.printLayoutBlockquote": "Блочная цитата",
+  "passageDialog.printLayoutPreview": "Как в предпросмотре",
+  "passageDialog.printNotesMargin": "Оставить поле для заметок",
+  "passageDialog.printMarginWidth": "Ширина поля: {width} см"
 }
