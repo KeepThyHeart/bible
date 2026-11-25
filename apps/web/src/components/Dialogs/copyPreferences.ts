@@ -19,6 +19,7 @@ import {
   DEFAULT_PASSAGE_FORMAT_ID,
   isPassageMarkupFormat,
   normalizeAdvancedCopyOptions,
+  defaultPrintUnit,
   normalizePassageMarkupOptions,
   normalizePrintPreferences,
   remapLegacyFormatId,
@@ -177,9 +178,10 @@ export const COPY_PREFERENCE_KEYS = {
 const PRINT_KEY = 'bible-reader-print-preferences';
 
 export function loadPrintPreferences(): PrintPreferences {
-  return normalizePrintPreferences(readJson(PRINT_KEY));
+  // Inches for a US locale, centimetres elsewhere, until the user chooses.
+  return normalizePrintPreferences(readJson(PRINT_KEY), defaultPrintUnit(navigator.language));
 }
 
 export function savePrintPreferences(prefs: PrintPreferences): void {
-  writeRaw(PRINT_KEY, JSON.stringify(normalizePrintPreferences(prefs)));
+  writeRaw(PRINT_KEY, JSON.stringify(normalizePrintPreferences(prefs, prefs.unit)));
 }

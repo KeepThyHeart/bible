@@ -107,29 +107,16 @@ import { isTextEntryTarget } from '../utils/textEntry';
 import { sanitizeHtml } from '../utils/sanitize';
 import { themeRedLetterPreview } from '../utils/themePassagePreview';
 import { useToastStore } from '../stores/useToastStore';
-import { printDocument } from '../services/fileNotesAPI';
-import { buildPassagePrintDocument, textToPrintBody } from '../utils/passagePrintDocument';
+import { textToPrintBody } from '../utils/passagePrintDocument';
+import PrintDialog from './PrintDialog';
 import { loadPrintPreferences, savePrintPreferences } from '../services/copyFormats/printPreferences';
-import {
-  PRINT_LAYOUTS,
-  PRINT_NOTES_MARGIN_MAX_CM,
-  PRINT_NOTES_MARGIN_MIN_CM,
-  PRINT_NOTES_MARGIN_STEP_CM,
-  printLayoutFormatId,
-  type PrintPreferences,
-} from '@bible/core';
+import { printLayoutFormatId, printWantsRedLetters, type PrintPreferences } from '@bible/core';
 
 /**
  * Above the notes editor's own fixed-position chrome, which sits at 9998.
  * See the file header.
  */
 const MODAL_Z_INDEX = 9999;
-
-const PRINT_LAYOUT_LABEL_KEYS = {
-  numbered: 'passageDialog.printLayoutNumbered',
-  blockquote: 'passageDialog.printLayoutBlockquote',
-  preview: 'passageDialog.printLayoutPreview',
-} as const;
 
 /** Element ids the dialog-level Enter handler has to recognise. */
 const REFERENCE_INPUT_ID = 'passage-dialog-reference';
@@ -235,14 +222,11 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
       : getLastInsertFormatId())),
   );
   // Print has its own remembered choices (layout, notes margin), apart from Copy's format and options.
-  const [printPrefs, setPrintPrefs] = useState<PrintPreferences>(() => loadPrintPreferences());
-  const changePrintPrefs = useCallback((partial: Partial<PrintPreferences>) => {
-    setPrintPrefs(prev => {
-      const next = { ...prev, ...partial };
-      savePrintPreferences(next);
-      return next;
-    });
-  }, []);
+  // `print` shows the Print dialog (its own settings and live preview); `copy` is this dialog.
+  const [view, setView] = useState<'print' | 'copy'>(printFirst ? 'print' : 'copy');
+  // Set once the user went through "Use a copy format...": Print then follows that format.
+  const viaCopyFormatRef = useRef(false);
+  const showingPrint = isCopy && view === 'print' && activeVerses.length > 0;
   const [skipMenu, setSkipMenu] = useState<boolean>(() => getSkipFormatMenu());
 
   const dialogRef = useFocusTrap<HTMLDivElement>(true);
@@ -414,6 +398,8 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
   }, [focusFormatListOnOpen, hasPassage, focusFormatList]);
 
   useEffect(() => {
+    // The Print dialog on top handles its own Escape and clicks.
+    if (showingPrint) return undefined;
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -431,7 +417,7 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
       document.removeEventListener('keydown', handleEscape);
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [onClose, dialogRef]);
+  }, [onClose, dialogRef, showingPrint]);
 
   // -- Rendering the chosen format -----------------------------------
 
@@ -546,37 +532,27 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
    * prints as its blocks (a real block quote, real headings); every other format prints its source text.
    * Red letters are always off here so the page reads on a black-and-white printer.
    */
-  const handlePrint = useCallback(async () => {
+  /**
+   * The passage as the print dialog prints it: the chosen print layout picks the format (numbered verses
+   * by default); only the copy-format layout follows this dialog's own format and options.
+   */
+  const buildPrintBody = useCallback((prefs: PrintPreferences): string => {
     const verseList = activeVerses;
-    if (verseList.length === 0) return;
     const ctx = buildVerseContext(verseList, activeTranslation);
-    // The layout picks the format Print renders (numbered verses by default); only "as in the preview"
-    // follows the dialog's own format and options.
-    const layoutFormatId = printLayoutFormatId(printPrefs.layout);
+    const layoutFormatId = printLayoutFormatId(prefs.layout);
     const printFormatId = layoutFormatId ?? formatId;
     const printOptions = {
       ...(layoutFormatId ? loadInsertOptions(layoutFormatId) : options),
-      wordsOfChristInRed: false,
+      wordsOfChristInRed: printWantsRedLetters(prefs),
     };
-    const body = isPassageMarkupFormat(printFormatId) && (layoutFormatId !== null || !isTemplateFormat)
+    return isPassageMarkupFormat(printFormatId) && (layoutFormatId !== null || !isTemplateFormat)
       ? passageMarkupToHtml(renderPassageMarkup(verseList, ctx, printFormatId, printOptions, labels))
       : textToPrintBody(renderCopyOutput(verseList).replace(/<[^>]*>/g, ''));
-    const title = `${resolver.reference || ctx.bookName} (${activeTranslation})`;
-    const result = await printDocument(buildPassagePrintDocument(
-      title,
-      body,
-      document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr',
-      printPrefs,
-    ));
-    if (result.success) {
-      onClose();
-    } else if (!result.canceled) {
-      useToastStore.getState().addToast(result.error || t('passageDialog.printFailed'), 'error'); // allow-getstate: event handler
-    }
-  }, [
-    activeVerses, activeTranslation, options, formatId, isTemplateFormat, labels, renderCopyOutput,
-    resolver.reference, onClose, t, printPrefs,
-  ]);
+  }, [activeVerses, activeTranslation, options, formatId, isTemplateFormat, labels, renderCopyOutput]);
+
+  const printTitle = activeVerses.length > 0
+    ? `${resolver.reference || buildVerseContext(activeVerses, activeTranslation).bookName} (${activeTranslation})`
+    : '';
 
   const handleInsert = useCallback(() => {
     if (activeVerses.length === 0) return;
@@ -606,9 +582,9 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
   const canCommit = hasPassage && !isStale;
   const commit = useCallback(() => {
     if (!canCommit) return;
-    if (isCopy) void (printFirst ? handlePrint() : handleCopy());
+    if (isCopy) void handleCopy();
     else handleInsert();
-  }, [canCommit, isCopy, printFirst, handleCopy, handlePrint, handleInsert]);
+  }, [canCommit, isCopy, handleCopy, handleInsert]);
 
   const handleSaveTemplate = useCallback(() => {
     const name = saveName.trim();
@@ -679,7 +655,7 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
   // -- Labels --------------------------------------------------------
 
   const dialogTitle = isCopy
-    ? printFirst ? t('copyOptionsDialog.printTitle') : t('copyOptionsDialog.title')
+    ? t('copyOptionsDialog.title')
     : promptForReference
       ? t('insertPassageDialog.title')
       : resolver.reference;
@@ -691,7 +667,7 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
       : t('ui.noteEditor.expandDialogLabel');
 
   const primaryLabel = isCopy
-    ? printFirst ? t('copyOptionsDialog.printButton') : t('copyOptionsDialog.copyButton')
+    ? t('copyOptionsDialog.copyButton')
     : isReformat
       ? t('ui.noteEditor.expandApply')
       : t('ui.noteEditor.expandInsert');
@@ -719,10 +695,19 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
   const overCap = activeVerses.length > MAX_EXPAND_VERSES;
 
   return (
+    <>
+    {showingPrint && (
+      <PrintDialog
+        title={printTitle}
+        buildBody={buildPrintBody}
+        onClose={onClose}
+        onUseCopyFormat={() => { viaCopyFormatRef.current = true; setView('copy'); }}
+      />
+    )}
     <PopupPortal>
       <div
         className="fixed inset-0 bg-background-overlay flex items-center justify-center p-4"
-        style={{ zIndex: MODAL_Z_INDEX }}
+        style={{ zIndex: MODAL_Z_INDEX, display: showingPrint ? 'none' : undefined }}
       >
         <div
           ref={dialogRef}
@@ -1162,52 +1147,6 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
                       {t('ui.noteEditor.expandLargeWarning', { count: activeVerses.length, })}
                     </p>
                   )}
-                  {isCopy && (
-                    <div
-                      role="group"
-                      aria-label={t('passageDialog.printOptions')}
-                      data-testid="passage-dialog-print-options"
-                      className="mt-3 shrink-0 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-secondary"
-                    >
-                      <label className="flex items-center gap-2">
-                        {t('passageDialog.printLayout')}
-                        <select
-                          value={printPrefs.layout}
-                          onChange={e => changePrintPrefs({ layout: e.target.value as PrintPreferences['layout'] })}
-                          data-testid="passage-dialog-print-layout"
-                          className="bg-background-tertiary border border-border rounded px-2 py-1 text-text-primary"
-                        >
-                          {PRINT_LAYOUTS.map(l => (
-                            <option key={l} value={l}>{t(PRINT_LAYOUT_LABEL_KEYS[l])}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={printPrefs.notesMargin}
-                          onChange={e => changePrintPrefs({ notesMargin: e.target.checked })}
-                          data-testid="passage-dialog-print-notes-margin"
-                          className="w-3.5 h-3.5"
-                        />
-                        {t('passageDialog.printNotesMargin')}
-                      </label>
-                      {printPrefs.notesMargin && (
-                        <label className="flex items-center gap-2">
-                          <input
-                            type="range"
-                            min={PRINT_NOTES_MARGIN_MIN_CM}
-                            max={PRINT_NOTES_MARGIN_MAX_CM}
-                            step={PRINT_NOTES_MARGIN_STEP_CM}
-                            value={printPrefs.notesMarginCm}
-                            onChange={e => changePrintPrefs({ notesMarginCm: Number(e.target.value) })}
-                            data-testid="passage-dialog-print-margin-width"
-                          />
-                          {t('passageDialog.printMarginWidth', { width: printPrefs.notesMarginCm })}
-                        </label>
-                      )}
-                    </div>
-                  )}
                 </div>
               </div>
             ) : (
@@ -1261,12 +1200,16 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
               {isCopy && (
                 <button
                   type="button"
-                  onClick={() => void (printFirst ? handleCopy() : handlePrint())}
+                  onClick={() => {
+                    // "As in the preview": the print dialog follows this dialog's copy format.
+                    if (viaCopyFormatRef.current) savePrintPreferences({ ...loadPrintPreferences(), layout: 'preview' });
+                    setView('print');
+                  }}
                   disabled={!canCommit}
-                  data-testid={printFirst ? 'passage-dialog-copy' : 'passage-dialog-print'}
+                  data-testid="passage-dialog-print"
                   className="px-4 py-2 text-sm font-medium text-text-secondary bg-background-tertiary rounded hover:bg-background-active transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {printFirst ? t('copyOptionsDialog.copyButton') : t('copyOptionsDialog.printButton')}
+                  {t('copyOptionsDialog.printButton')}
                 </button>
               )}
               <button
@@ -1285,6 +1228,7 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
         </div>
       </div>
     </PopupPortal>
+    </>
   );
 };
 

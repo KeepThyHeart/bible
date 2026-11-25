@@ -10,6 +10,7 @@ import {
   DEFAULT_PRINT_PREFERENCES,
   buildPrintStylesheet,
   printNotesRuleHtml,
+  printTitleHtml,
   type PrintPreferences,
 } from '@bible/core';
 import { sanitizeHtml } from './sanitize';
@@ -27,7 +28,7 @@ export function buildPassagePrintDocument(
   const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'">`;
   return `<!DOCTYPE html><html dir="${dir}"><head>${csp}<title>${escapeText(title)}</title><style>
       ${buildPrintStylesheet(prefs)}
-    </style></head><body>${printNotesRuleHtml(prefs)}<h1>${escapeText(title)}</h1>${sanitizeHtml(bodyHtml)}</body></html>`;
+    </style></head><body>${printNotesRuleHtml(prefs)}${printTitleHtml(title, prefs)}${sanitizeHtml(bodyHtml)}</body></html>`;
 }
 
 /** Plain text (newlines) as the body of a print document. */

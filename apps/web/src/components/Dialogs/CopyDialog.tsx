@@ -32,12 +32,9 @@ import {
   type VerseTextFormat,
   stripBidiControls,
   PRINT_LAYOUTS,
-  PRINT_NOTES_MARGIN_MAX_CM,
-  PRINT_NOTES_MARGIN_MIN_CM,
-  PRINT_NOTES_MARGIN_STEP_CM,
-  buildPrintStylesheet,
   printLayoutFormatId,
-  printNotesRuleHtml,
+  printWantsRedLetters,
+  buildPassageReference,
   type PrintPreferences,
 } from '@bible/core/browser';
 import { bibleStore } from '../../stores/bibleStore';
@@ -60,6 +57,7 @@ import {
   saveMarkupOptions,
   savePrintPreferences,
 } from './copyPreferences';
+import { PrintDialog } from './PrintDialog';
 import type { VerseData } from '../../types';
 
 const PRINT_LAYOUT_LABEL_KEYS = {
@@ -357,13 +355,9 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
     loadMarkupOptions(loadFormatId(offeredFormatIds())),
   );
   const [advanced, setAdvanced] = useState<AdvancedCopyOptions>(loadAdvancedOptions);
-  // Print's own remembered choices: numbered verses by default, optional notes margin.
-  const [printPrefs, setPrintPrefs] = useState<PrintPreferences>(loadPrintPreferences);
-  const changePrintPrefs = (partial: Partial<PrintPreferences>): void => {
-    const next = { ...printPrefs, ...partial };
-    setPrintPrefs(next);
-    savePrintPreferences(next);
-  };
+  // The Print dialog (its own settings and live preview) replaces this one while open.
+  const [printOpen, setPrintOpen] = useState(false);
+  const viaCopyFormatRef = useRef(false);
 
   const [refInput, setRefInput] = useState('');
   const [parsedBookNumber, setParsedBookNumber] = useState(0);
@@ -408,7 +402,7 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
   chooseFormatRef.current = chooseFormat;
 
   const openRef = useRef(isOpen);
-  openRef.current = isOpen;
+  openRef.current = isOpen && !printOpen;
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -696,39 +690,23 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
    * Rendered into a hidden, script-less iframe (its document is sanitized and gets a black-on-white print
    * stylesheet, so red letters never reach a black-and-white printer) and removed again afterwards.
    */
-  const handlePrint = (): void => {
-    const layoutFormatId = printLayoutFormatId(printPrefs.layout);
-    const layoutMarkup = layoutFormatId
-      ? renderPassageMarkup(
-        selectedVerses,
-        context,
-        layoutFormatId as PassageMarkupFormatId,
-        { ...loadMarkupOptions(layoutFormatId as PassageMarkupFormatId), wordsOfChristInRed: false },
-        labels,
-      )
-      : null;
-    const body = layoutMarkup
-      ? sanitizeHtml(stripBidiControls(passageMarkupToHtml(layoutMarkup)))
-      : useRichCopy
-        ? sanitizeHtml(stripBidiControls(passageMarkupToHtml(markup)))
-        : `<p>${plainText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').split(/\n{2,}/).map(p => p.replace(/\n/g, '<br>')).join('</p><p>')}</p>`;
-    const dir = document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr';
-    const doc = `<!DOCTYPE html><html dir="${dir}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>${buildPrintStylesheet(printPrefs)}</style></head><body>${printNotesRuleHtml(printPrefs)}${body}</body></html>`;
-    const frame = document.createElement('iframe');
-    frame.setAttribute('sandbox', 'allow-modals allow-same-origin');
-    frame.setAttribute('aria-hidden', 'true');
-    frame.style.cssText = 'position:fixed;inset-inline-end:0;inset-block-end:0;inline-size:0;block-size:0;border:0';
-    frame.srcdoc = doc;
-    frame.onload = () => {
-      const win = frame.contentWindow;
-      if (!win) { frame.remove(); return; }
-      win.addEventListener('afterprint', () => frame.remove());
-      win.focus();
-      win.print();
-      // Some browsers never fire afterprint; do not leave the frame behind.
-      setTimeout(() => frame.remove(), 60_000);
-    };
-    document.body.appendChild(frame);
+  /**
+   * The passage body for the Print dialog. The print layout picks the format (numbered verses by default);
+   * only the copy-format layout follows this dialog's own format and options.
+   */
+  const buildPrintBody = (prefs: PrintPreferences): string => {
+    const layoutFormatId = printLayoutFormatId(prefs.layout);
+    if (layoutFormatId || useRichCopy) {
+      const printFormatId = (layoutFormatId ?? formatId) as PassageMarkupFormatId;
+      const printOptions = {
+        ...(layoutFormatId ? loadMarkupOptions(printFormatId) : options),
+        wordsOfChristInRed: printWantsRedLetters(prefs),
+      };
+      return sanitizeHtml(stripBidiControls(passageMarkupToHtml(
+        renderPassageMarkup(selectedVerses, context, printFormatId, printOptions, labels),
+      )));
+    }
+    return `<p>${plainText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').split(/\n{2,}/).map(p => p.replace(/\n/g, '<br>')).join('</p><p>')}</p>`;
   };
 
   const canCopy = !fetchingVerses && selectedVerses.length > 0;
@@ -783,6 +761,18 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
     }
     return <MarkupPreview markup={markup} blockQuote={wantsBlockQuote} />;
   };
+
+  if (printOpen) {
+    return (
+      <PrintDialog
+        title={buildPassageReference(selectedVerses, context, true)}
+        buildBody={buildPrintBody}
+        onClose={() => setPrintOpen(false)}
+        onUseCopyFormat={() => { viaCopyFormatRef.current = true; setPrintOpen(false); }}
+        dialogRef={dialogRef}
+      />
+    );
+  }
 
   return (
     <div class="copy-dialog-overlay" onMouseDown={onClose}>
@@ -1002,46 +992,13 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
             >
               {copied ? t('copyDialog.copied') : t('copyDialog.copyToClipboard')}
             </button>
-            <div role="group" data-testid="copy-dialog-print-options">
-              <label class="copy-dialog__option">
-                <span>{t('copyDialog.printLayout')}</span>
-                <select
-                  value={printPrefs.layout}
-                  onChange={(e) => changePrintPrefs({ layout: (e.target as HTMLSelectElement).value as PrintPreferences['layout'] })}
-                  data-testid="copy-dialog-print-layout"
-                >
-                  {PRINT_LAYOUTS.map(l => (
-                    <option key={l} value={l}>{t(PRINT_LAYOUT_LABEL_KEYS[l])}</option>
-                  ))}
-                </select>
-              </label>
-              <label class="copy-dialog__option">
-                <input
-                  type="checkbox"
-                  checked={printPrefs.notesMargin}
-                  onChange={(e) => changePrintPrefs({ notesMargin: (e.target as HTMLInputElement).checked })}
-                  data-testid="copy-dialog-print-notes-margin"
-                />
-                <span>{t('copyDialog.printNotesMargin')}</span>
-              </label>
-              {printPrefs.notesMargin && (
-                <label class="copy-dialog__option">
-                  <input
-                    type="range"
-                    min={PRINT_NOTES_MARGIN_MIN_CM}
-                    max={PRINT_NOTES_MARGIN_MAX_CM}
-                    step={PRINT_NOTES_MARGIN_STEP_CM}
-                    value={printPrefs.notesMarginCm}
-                    onInput={(e) => changePrintPrefs({ notesMarginCm: Number((e.target as HTMLInputElement).value) })}
-                    data-testid="copy-dialog-print-margin-width"
-                  />
-                  <span>{t('copyDialog.printMarginWidth', { width: printPrefs.notesMarginCm })}</span>
-                </label>
-              )}
-            </div>
             <button
               class="copy-dialog__copy-btn"
-              onClick={handlePrint}
+              onClick={() => {
+                // "Use a copy format..." came from here: Print then follows the chosen format.
+                if (viaCopyFormatRef.current) savePrintPreferences({ ...loadPrintPreferences(), layout: 'preview' });
+                setPrintOpen(true);
+              }}
               disabled={!canCopy}
               data-testid="copy-dialog-print"
             >
