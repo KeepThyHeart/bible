@@ -188,8 +188,9 @@ export {
   buildPrintStylesheet,
   printNotesRuleHtml,
   PRINT_THEMES,
+  PRINT_VERSE_NUMBERS,
   PRINT_THEME_COLORS,
   printWantsRedLetters,
   printTitleHtml,
 } from './printLayout';
-export type { PrintLayout, PrintPreferences, PrintTheme, PrintUnit } from './printLayout';
+export type { PrintLayout, PrintPreferences, PrintTheme, PrintUnit, PrintVerseNumbers } from './printLayout';

@@ -6,6 +6,7 @@ import { useBookPanel } from '../stores/hooks/useBookPanel';
 import { useDictionaryPanel } from '../stores/hooks/useDictionaryPanel';
 import { useTextSettingsStore, getFontFamilyCSS } from '../stores/useTextSettingsStore';
 import DictionaryPane from './DictionaryPane';
+import { LookUpResults } from './dictionary/LookUpResults';
 import DraggableTabBar, { TabItem } from './DraggableTabBar';
 import type { PaneMenuOption } from './PaneOptionsMenu';
 import { BOOK_PANE_TAB_ICONS } from './paneIcons';
@@ -645,6 +646,9 @@ const BookPane: React.FC<BookPaneProps> = (props) => {
           </button>
         }
       />
+
+      {/* "Look up" results (context menu, floating toolbar): above the overview or the open entry until dismissed. */}
+      {isDictionaryPane && <LookUpResults panelId={panelId} />}
 
       {/* Overview shelf - takes the whole content area. Lists only this pane's
           own kind of module. */}

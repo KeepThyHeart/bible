@@ -110,7 +110,7 @@ import { useToastStore } from '../stores/useToastStore';
 import { textToPrintBody } from '../utils/passagePrintDocument';
 import PrintDialog from './PrintDialog';
 import { loadPrintPreferences, savePrintPreferences } from '../services/copyFormats/printPreferences';
-import { printLayoutFormatId, printWantsRedLetters, type PrintPreferences } from '@bible/core';
+import { DEFAULT_FORMAT_OPTIONS, printLayoutFormatId, printWantsRedLetters, type PrintPreferences } from '@bible/core';
 
 /**
  * Above the notes editor's own fixed-position chrome, which sits at 9998.
@@ -541,8 +541,11 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
     const ctx = buildVerseContext(verseList, activeTranslation);
     const layoutFormatId = printLayoutFormatId(prefs.layout);
     const printFormatId = layoutFormatId ?? formatId;
+    // Print keeps its own verse-number choice (Copy's applies only through "Use a copy format...") and
+    // shows the reference once: in the printed title (so "full reference on first verse" falls back to plain
+    // numbers while the title is on), or above the text when the title is off.
     const printOptions = {
-      ...(layoutFormatId ? loadInsertOptions(layoutFormatId) : options),
+      ...(layoutFormatId ? { ...DEFAULT_FORMAT_OPTIONS, verseNumbers: prefs.verseNumbers === 'first-full' && prefs.showTitle ? 'parenthetical' as const : prefs.verseNumbers, referencePosition: prefs.showTitle ? 'none' as const : 'before' as const } : options),
       wordsOfChristInRed: printWantsRedLetters(prefs),
     };
     return isPassageMarkupFormat(printFormatId) && (layoutFormatId !== null || !isTemplateFormat)

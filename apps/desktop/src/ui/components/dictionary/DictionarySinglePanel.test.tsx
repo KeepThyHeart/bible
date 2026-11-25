@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import DictionarySinglePanel from './DictionarySinglePanel';
 import { ContextProvider, type AppServices } from '../../contexts/ContextProvider';
+import { useLookUpStore } from '../../stores/useLookUpStore';
 import { useDictionaryStore } from '../../stores/useDictionaryStore';
 import { dictionaryAPI } from '../../services/electronAPI';
 import { enT } from '../../testing/enCatalog';
@@ -75,6 +76,18 @@ describe('DictionarySinglePanel', () => {
     vi.mocked(dictionaryAPI.getEntryByKey).mockResolvedValue(null);
     vi.mocked(dictionaryAPI.searchEntries).mockResolvedValue([]);
     vi.mocked(dictionaryAPI.getAllEntries).mockResolvedValue([]);
+  });
+
+  it('shows the Look up results above the entry after a Look up (B14/B17)', async () => {
+    useLookUpStore.setState({
+      query: { text: 'walking' },
+      loading: false,
+      groups: [{ providerId: 'dictionary', sourceId: 'Easton', sourceName: 'Easton', entries: [{ key: 'WALK', title: 'WALK' }] }],
+    });
+    renderPanel('StrongsGreek', 'p1');
+    expect(await screen.findByTestId('lookup-results')).toBeInTheDocument();
+    expect(screen.getByText('Easton')).toBeInTheDocument();
+    useLookUpStore.setState({ query: null, groups: [] });
   });
 
   // -------------------------------------------------------------------

@@ -21,9 +21,9 @@ describe('printLayout', () => {
   });
 
   it('keeps valid saved fields and repairs each bad one on its own', () => {
-    expect(normalizePrintPreferences({ layout: 'blockquote', notesMargin: true, notesMarginCm: 6.5, notesRule: true, unit: 'in', lineSpacing: 2.5, fontSizePt: 12, showTitle: false, theme: 'sepia', redLetters: true }))
-      .toEqual({ layout: 'blockquote', notesMargin: true, notesMarginCm: 6.5, notesRule: true, unit: 'in', lineSpacing: 2.5, fontSizePt: 12, showTitle: false, theme: 'sepia', redLetters: true });
-    expect(normalizePrintPreferences({ layout: 'bogus', notesMargin: 'yes', notesMarginCm: 'wide', unit: 'furlong', lineSpacing: 7, fontSizePt: 'big', notesRule: 1, theme: 'neon', showTitle: 'yes', redLetters: 3 }))
+    expect(normalizePrintPreferences({ layout: 'blockquote', notesMargin: true, notesMarginCm: 6.5, notesRule: true, unit: 'in', lineSpacing: 2.5, fontSizePt: 12, showTitle: false, theme: 'sepia', redLetters: true, verseNumbers: 'superscript' }))
+      .toEqual({ layout: 'blockquote', notesMargin: true, notesMarginCm: 6.5, notesRule: true, unit: 'in', lineSpacing: 2.5, fontSizePt: 12, showTitle: false, theme: 'sepia', redLetters: true, verseNumbers: 'superscript' });
+    expect(normalizePrintPreferences({ layout: 'bogus', notesMargin: 'yes', notesMarginCm: 'wide', unit: 'furlong', lineSpacing: 7, fontSizePt: 'big', notesRule: 1, theme: 'neon', showTitle: 'yes', redLetters: 3, verseNumbers: 'roman' }))
       .toEqual(DEFAULT_PRINT_PREFERENCES);
     expect(normalizePrintPreferences({ layout: 'blockquote', notesMarginCm: 99 }))
       .toMatchObject({ layout: 'blockquote', notesMarginCm: 8.3 });

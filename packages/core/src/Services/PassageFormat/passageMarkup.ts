@@ -329,7 +329,10 @@ function verseLabel(
   if (style === 'first-full') {
     style = 'parenthetical';
     if (position?.index === 0) {
-      number = buildPassageReference([verse], position.context, options.displayVersionNumber);
+      // The version rides inside the parentheses ("John 3:1 KJV"), not as a second "(KJV)" inside them.
+      const reference = buildPassageReference([verse], position.context, false);
+      const translation = options.displayVersionNumber ? position.context.translation : '';
+      number = translation ? `${reference} ${translation}` : reference;
     } else if (position && position.list[position.index - 1]?.chapter !== verse.chapter) {
       number = `${verse.chapter}:${verse.verse}`;
     } else {

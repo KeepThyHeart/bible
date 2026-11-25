@@ -141,6 +141,23 @@ export default function PrintDialog({ title, buildBody, onClose, onUseCopyFormat
                 {t('passageDialog.printUseCopyFormat')}
               </button>
 
+              {prefs.layout !== 'preview' && (
+                <label className="flex flex-col gap-1">
+                  {t('ui.passageInsert.verseNumbersLabel')}
+                  <select
+                    value={prefs.verseNumbers}
+                    onChange={e => change({ verseNumbers: e.target.value as PrintPreferences['verseNumbers'] })}
+                    data-testid="print-verse-numbers"
+                    className={`${SELECT} w-full min-w-0`}
+                  >
+                    <option value="parenthetical">{t('ui.passageInsert.verseNumbersParenthetical')}</option>
+                    <option value="superscript">{t('ui.passageInsert.verseNumbersSuperscript')}</option>
+                    <option value="first-full">{t('ui.passageInsert.verseNumbersFirstFull')}</option>
+                    <option value="none">{t('ui.passageInsert.verseNumbersNone')}</option>
+                  </select>
+                </label>
+              )}
+
               <label className={label}>
                 <input type="checkbox" checked={prefs.showTitle} onChange={e => change({ showTitle: e.target.checked })} data-testid="print-title" className="w-3.5 h-3.5" />
                 {t('passageDialog.printShowTitle')}

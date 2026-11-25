@@ -24,6 +24,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import CopyOptionsDialog from './CopyOptionsDialog';
 import { ContextProvider, type AppServices } from '../contexts/ContextProvider';
+import { loadPassageMarkupOptions, savePassageMarkupOptions } from '../services/copyFormats/passageMarkupPreferences';
 import {
   PASSAGE_INSERT_KEYS,
   getPassageFormatCatalog,
@@ -653,6 +654,7 @@ describe('CopyOptionsDialog: printing', () => {
   }
 
   const sentDoc = () => printDocument.mock.calls[0][0] as string;
+  const bodyDoc = () => previewDoc().replace(/<title>.*?<\/title>/s, '');
   const previewDoc = () => (screen.getByTestId('print-page-preview-frame') as HTMLIFrameElement).srcdoc;
 
   it('the Copy dialog\'s Print button opens the Print dialog with a live preview and the print settings', async () => {
@@ -695,6 +697,19 @@ describe('CopyOptionsDialog: printing', () => {
     await user.click(screen.getByTestId('print-save-pdf'));
     expect(exportNotePdf).toHaveBeenCalledTimes(1);
     expect(exportNotePdf.mock.calls[0][0]).toBe(shown);
+  });
+
+  it('Print has its own verse-number choice: Copy\'s style does not leak in, and the reference shows once (B17)', async () => {
+    savePassageMarkupOptions('blockquote-numbered', { ...loadPassageMarkupOptions('blockquote-numbered'), verseNumbers: 'first-full' });
+    const { user } = await openPrintDialog();
+    expect((screen.getByTestId('print-verse-numbers') as HTMLSelectElement).value).toBe('parenthetical');
+    expect(previewDoc()).not.toMatch(/\(John 3:\d+/);
+    await user.selectOptions(screen.getByTestId('print-verse-numbers'), 'first-full');
+    expect(previewDoc()).not.toContain('(KJV))');
+    expect(bodyDoc().match(/John 3:1/g)).toHaveLength(1); // the title only
+    await user.click(screen.getByTestId('print-title'));
+    expect(bodyDoc().match(/John 3:1/g)).toHaveLength(1); // title off: on the first verse only
+    expect(JSON.parse(localStorage.getItem('bible-desktop-print-preferences') ?? '{}').verseNumbers).toBe('first-full');
   });
 
   it('the settings change the preview live and are remembered', async () => {

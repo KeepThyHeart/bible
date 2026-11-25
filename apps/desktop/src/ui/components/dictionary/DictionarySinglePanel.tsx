@@ -9,6 +9,8 @@ import type { DockviewPanelApi } from 'dockview-react';
 import { dictionaryDefinitionToHtml } from '@bible/core';
 import { sanitizeHtml } from '../../utils/sanitize';
 import { cleanModuleName } from '../../utils/verseFormatting';
+import { DEFAULT_PANEL_ID } from '../../stores/helpers/panelStateHelpers';
+import { LookUpResults } from './LookUpResults';
 import PaneEmptyState from '../onboarding/PaneEmptyState';
 import PassageSettingsMenu from '../bible/PassageSettingsMenu';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
@@ -275,6 +277,9 @@ const DictionarySinglePanel: React.FC<DictionarySinglePanelProps> = ({
             type size on. */}
         <PassageSettingsMenu paneKey="dictionary" />
       </div>
+
+      {/* "Look up" results (context menu, floating toolbar): shown above the open entry until dismissed. */}
+      <LookUpResults panelId={panelId ?? DEFAULT_PANEL_ID} />
 
       {/* Content Area */}
       <div

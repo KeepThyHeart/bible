@@ -177,6 +177,8 @@ Two rules a module such as `Webster's Dictionary 1828` - registered but absent, 
 
 "Look up" asks every installed dictionary about a word or short phrase (at most four words) and shows the answers grouped by dictionary in the Dictionary pane.
 
+The results panel (`dictionary/LookUpResults.tsx`) is mounted by `BookPane` for the Dictionary pane (above the Overview or the open entry) and by `DictionarySinglePanel` for a detached dictionary; Close dismisses it.
+
 - **Where it starts:** the verse context menu's "Look up “word”" when a word is right-clicked (the Strong's number of a tagged word travels with it), and a magnifier button on the floating selection toolbar when the selection is a word or short phrase. There is deliberately no double-click handler: it fought drag selection (`useBibleSelection.ts`), and double-click already selects the word and raises that toolbar.
 - **Providers:** `LookUpProvider` in `@bible/core` (`Services/LookUp.ts`) is the interface; the desktop registry is `src/ui/lookUp/lookUpRegistry.ts` and only the dictionary provider is registered. A genealogy or word-study provider registers the same way and its groups simply appear beside the dictionaries'.
 - **Data path:** `dictionary:lookUp` (IPC, `dictionaryHandlers.ts`) runs `searchDictionariesForWord` over every installed dictionary - `DictionaryRepository.searchEntries`, so the stemmed title tier applies ("walked" finds WALK) - and, for a tagged word, puts the Strong's entry first in the matching Greek or Hebrew lexicon. Empty dictionaries are dropped and the Strong's lexicon sorts first.

@@ -56,6 +56,9 @@ export const PRINT_THEME_COLORS: Readonly<Record<Exclude<PrintTheme, 'bw'>, stri
 /** The words-of-Christ red the passage renderer writes (inline style), recoloured only in a colour theme. */
 const WORDS_OF_CHRIST_RED = '#B71C1C';
 
+export const PRINT_VERSE_NUMBERS = ['parenthetical', 'superscript', 'first-full', 'none'] as const;
+export type PrintVerseNumbers = (typeof PRINT_VERSE_NUMBERS)[number];
+
 export interface PrintPreferences {
   layout: PrintLayout;
   /** Leave a blank column on the inline-end side for handwritten notes. */
@@ -76,6 +79,8 @@ export interface PrintPreferences {
   theme: PrintTheme;
   /** Keep the words of Christ in red; only honoured in a colour theme. */
   redLetters: boolean;
+  /** How verse numbers are written in the printout; Print's own choice, never Copy's. */
+  verseNumbers: PrintVerseNumbers;
 }
 
 /** Inches in the US, Liberia and Myanmar; centimetres everywhere else. */
@@ -95,6 +100,7 @@ export const DEFAULT_PRINT_PREFERENCES: PrintPreferences = {
   showTitle: true,
   theme: 'bw',
   redLetters: false,
+  verseNumbers: 'parenthetical',
 };
 
 export function clampNotesMarginCm(value: number): number {
@@ -138,6 +144,9 @@ export function normalizePrintPreferences(raw: unknown, defaultUnit: PrintUnit =
     showTitle: typeof r.showTitle === 'boolean' ? r.showTitle : DEFAULT_PRINT_PREFERENCES.showTitle,
     theme: (PRINT_THEMES as readonly unknown[]).includes(r.theme) ? (r.theme as PrintTheme) : DEFAULT_PRINT_PREFERENCES.theme,
     redLetters: typeof r.redLetters === 'boolean' ? r.redLetters : DEFAULT_PRINT_PREFERENCES.redLetters,
+    verseNumbers: (PRINT_VERSE_NUMBERS as readonly unknown[]).includes(r.verseNumbers)
+      ? (r.verseNumbers as PrintVerseNumbers)
+      : DEFAULT_PRINT_PREFERENCES.verseNumbers,
   };
 }
 

@@ -1,3 +1,4 @@
+import { useLookUpStore } from '../stores/useLookUpStore';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -382,6 +383,21 @@ describe('BookPane: book/dictionary split', () => {
     renderWithProviders(<BookPane />);
 
     expect(stripLabels()).toEqual(['book-tab-book-book_test']);
+  });
+
+  it('shows the Look up results on the Dictionary pane (even on its Overview), and never on a Books pane (B17)', () => {
+    useLookUpStore.setState({
+      query: { text: 'walking' },
+      loading: false,
+      groups: [{ providerId: 'dictionary', sourceId: 'Easton', sourceName: 'Easton', entries: [{ key: 'WALK', title: 'WALK' }] }],
+    });
+    const { unmount } = renderWithProviders(<BookPane paneKind="dictionary" />);
+    expect(screen.getByTestId('lookup-results')).toBeInTheDocument();
+    expect(screen.getByText('Easton')).toBeInTheDocument();
+    unmount();
+    renderWithProviders(<BookPane />);
+    expect(screen.queryByTestId('lookup-results')).toBeNull();
+    useLookUpStore.setState({ query: null, groups: [] });
   });
 
   it('lists only dictionary tabs on a Dictionary pane', () => {
