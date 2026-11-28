@@ -1,4 +1,5 @@
 import { Store } from './Store';
+import { noteSearch } from '../modules/usage-stats/signal';
 import { bibleStore } from './bibleStore';
 import { STRONGS_LOAD_MORE_STEP, SEMANTIC_LOAD_MORE_STEP, SEMANTIC_MAX_RESULTS } from './searchPaging';
 import { parseReference, headerBookAliases } from '../components/Header';
@@ -293,6 +294,8 @@ class SearchStore extends Store {
     // A pasted RTL reference can carry RLM/LRM marks; the header strips them too.
     const ref = parseReference(stripBidiControls(query), headerBookAliases(getLocalizer(i18n.language)));
     this.detectedRefVerseId = ref ? refToVerseId(ref.book, ref.chapter, ref.verse) : null;
+    // Anonymous usage stats: the search TYPE only, never the query (no-op while the module is off).
+    noteSearch(this.searchType === 'semantic' ? 'semantic' : ref ? 'reference' : 'keyword');
 
     this.notify();
 
@@ -351,6 +354,7 @@ class SearchStore extends Store {
    */
   async performStrongsSearch(number: string, modules?: string[]): Promise<void> {
     if (!this.search) return;
+    noteSearch('strongs');
 
     // Strip optional strongs: prefix for display
     const displayNum = number.replace(/^strongs:/i, '').toUpperCase();

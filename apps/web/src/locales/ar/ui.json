@@ -221,7 +221,8 @@
       "audio": "الصوت",
       "offline": "دون اتصال",
       "about": "حول",
-      "notifications": "الإشعارات"
+      "notifications": "الإشعارات",
+      "privacy": "الخصوصية"
     },
     "textSize": {
       "decreaseAll": "تصغير مقياس النص (الكتاب المقدس والدراسة والواجهة)",

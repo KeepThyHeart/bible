@@ -221,7 +221,8 @@
       "audio": "שמע",
       "offline": "לא מקוון",
       "about": "אודות",
-      "notifications": "התראות"
+      "notifications": "התראות",
+      "privacy": "פרטיות"
     },
     "textSize": {
       "decreaseAll": "הקטנת קנה המידה של הטקסט (מקרא, לימוד וממשק)",

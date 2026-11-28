@@ -1,0 +1,11 @@
+{
+  "$schema": "../schemas/usageStats.schema.json",
+  "usageStats": {
+    "title": "Estadísticas de uso anónimas",
+    "count": "Contar mis visitas en las estadísticas de uso anónimas",
+    "browserOptOut": "Tu navegador pide no ser rastreado, así que no se cuenta nada.",
+    "counted": "Lo que se cuenta: páginas vistas, capítulos leídos (con la traducción), el tipo de búsqueda, funciones abiertas, tipo de dispositivo, idioma, el dominio del sitio de origen y, para visitantes de la mayoría de los países, país, región y ciudad, siempre como totales diarios.",
+    "never": "Lo que nunca se cuenta: direcciones IP, texto de búsqueda, notas o resaltados, cuentas, ni ningún identificador o cookie. Los lugares con menos de 10 visitantes al día se agrupan antes de guardar nada. La aplicación de escritorio nunca envía nada.",
+    "attribution": "Datos de ubicación:"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "../schemas/usageStats.schema.json",
+  "usageStats": {
+    "title": "Anonymous usage statistics",
+    "count": "Count my visits in the anonymous usage statistics",
+    "browserOptOut": "Your browser asks not to be tracked, so nothing is counted.",
+    "counted": "What is counted: page views, chapters read (with the translation), the type of search, features opened, device type, language, the referring site's domain, and country, region and city for visitors from most countries, all as daily totals.",
+    "never": "What never is: IP addresses, search text, notes or highlights, accounts, or any ID or cookie. Places with fewer than 10 visitors a day are folded together before anything is stored. The desktop app never sends anything.",
+    "attribution": "Location data:"
+  }
+}

@@ -221,7 +221,8 @@
       "audio": "Audio",
       "offline": "Sin conexión",
       "about": "Acerca de",
-      "notifications": "Notificaciones"
+      "notifications": "Notificaciones",
+      "privacy": "Privacidad"
     },
     "textSize": {
       "decreaseAll": "Reducir la escala del texto (Biblia, estudio e interfaz)",

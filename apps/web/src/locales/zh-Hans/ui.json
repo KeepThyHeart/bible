@@ -221,7 +221,8 @@
       "audio": "音频",
       "offline": "离线",
       "about": "关于",
-      "notifications": "通知"
+      "notifications": "通知",
+      "privacy": "隐私"
     },
     "textSize": {
       "decreaseAll": "缩小文字缩放（圣经、学习和界面文字）",
