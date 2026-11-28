@@ -281,7 +281,9 @@
       "save": "Guardar",
       "busy": "Guardando...",
       "cancel": "Cancelar",
-      "verifyHint": "Enviamos un enlace a la nueva dirección. El cambio se aplica cuando lo abras."
+      "verifyHint": "Enviamos un enlace a la nueva dirección. El cambio se aplica cuando lo abras.",
+      "resend": "Reenviar el enlace",
+      "resent": "Enlace reenviado."
     },
     "mode": {
       "title": "Quién puede desbloquear tus datos",

@@ -452,3 +452,27 @@ describe('0235: openNoteHistory', () => {
     expect(store.getSnapshot().versions).toEqual([]);
   });
 });
+
+describe('review 1 fixes', () => {
+  it('the recovery notice dismissal is stored per lastRecoveryAt on this device (#7)', () => {
+    const { store, storage } = setup();
+    expect(store.recoveryNoticeDismissed('2026-01-01T00:00:00Z')).toBe(false);
+    expect(store.recoveryNoticeDismissed(null)).toBe(true);
+    store.dismissRecoveryNotice('2026-01-01T00:00:00Z');
+    expect(store.recoveryNoticeDismissed('2026-01-01T00:00:00Z')).toBe(true);
+    expect(store.recoveryNoticeDismissed('2026-02-02T00:00:00Z')).toBe(false);   // a newer recovery shows again
+    const again = setup({ storage }).store;                                       // "next launch"
+    expect(again.recoveryNoticeDismissed('2026-01-01T00:00:00Z')).toBe(true);
+    const broken = setup({ storage: { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); } } }).store;
+    expect(broken.recoveryNoticeDismissed('2026-01-01T00:00:00Z')).toBe(false);
+    expect(() => broken.dismissRecoveryNotice('2026-01-01T00:00:00Z')).not.toThrow();
+  });
+
+  it('resendEmail calls the worker method with no address (#8)', async () => {
+    const { store, requests } = setup();
+    await store.start();
+    expect(await store.resendEmail()).toBe(true);
+    expect(requests).toContainEqual(expect.objectContaining({ op: 'sync', action: 'account', method: 'resendEmailVerification' }));
+    expect(store.getSnapshot().notice?.id).toBe('resent');
+  });
+});

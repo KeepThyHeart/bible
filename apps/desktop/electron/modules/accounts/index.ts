@@ -22,7 +22,7 @@ export const ACCOUNTS_API_METHODS = [
   'status', 'info', 'signUp', 'signIn', 'unlock', 'recover', 'signOut', 'changePassword', 'newRecoveryCode', 'rotate',
   'devices', 'revokeDevice', 'syncNow', 'setServerUrl', 'setAskPasswordEachLaunch', 'requestStartOver',
   'resendVerification', 'saveRecoveryCode', 'deleteAccount', 'exportServerData',
-  'profile', 'addOrChangeEmail', 'removeEmail', 'setUsername', 'mode', 'setMode', 'deleteHistory', 'resetMode',
+  'profile', 'addOrChangeEmail', 'resendEmailVerification', 'dismissRecoveryNotice', 'removeEmail', 'setUsername', 'mode', 'setMode', 'deleteHistory', 'resetMode',
   'restoreWithEmailLink', 'startOver', 'getSyncWriting', 'setSyncWriting', 'confirmDeletes', 'keepMine', 'keepDeleted',
   'historyDeleted', 'historyVersions', 'historyActivity', 'historyRestore', 'historyRestoreVersion', 'historyUndo',
   'openBackupsFolder',

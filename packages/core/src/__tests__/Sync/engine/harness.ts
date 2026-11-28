@@ -40,6 +40,8 @@ export class FakeServer {
   maxRecordBytes: number = LIMITS.maxRecordBytes;
   /** 0235 section 13: bumped by every purge; returned by pull. */
   purgeGen = 0;
+  /** Return an error to throw from a purge instead of answering (review 1 #2). */
+  failPurge?: () => Error | undefined;
   readonly purgeCalls: Array<{ ids: RecordId[]; currentAuthKey?: string }> = [];
   /** Purged record ids (gone without a tombstone). */
   readonly purged = new Set<RecordId>();
@@ -104,6 +106,8 @@ export class FakeServer {
       purge: async (ids, opts) => {
         this.purgeCalls.push({ ids: [...ids], currentAuthKey: opts?.currentAuthKey });
         await Promise.resolve();
+        const pe = this.failPurge?.();
+        if (pe) throw pe;
         if (ids.length > LIMITS.maxPushRecords) throw new SyncHttpError(400, { error: 'bad_request' });
         let purged = 0;
         for (const id of ids) {

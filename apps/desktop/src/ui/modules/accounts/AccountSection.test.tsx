@@ -32,7 +32,7 @@ const idle: Sync.SyncStatus = { state: 'idle', accountEmail: 'me@example.org', p
 
 function makeInfo(over: Partial<AccountsInfo> = {}, settings: Partial<AccountsInfo['settings']> = {}): AccountsInfo {
   return {
-    settings: { serverUrl: 'https://sync.example.org', askPasswordEachLaunch: false, secretStoreWeak: false, networkAllowed: true, ...settings },
+    settings: { serverUrl: 'https://sync.example.org', askPasswordEachLaunch: false, secretStoreWeak: false, networkAllowed: true, recoveryDismissedAt: null, ...settings },
     server: SERVER, account: null, email: null, bnWarnings: [], ...over,
   };
 }

@@ -231,6 +231,8 @@
   "accounts.identity.busy": "正在保存...",
   "accounts.identity.cancel": "取消",
   "accounts.identity.verifyHint": "我们已向新地址发送了链接。打开链接后更改才会生效。",
+  "accounts.identity.resend": "重新发送链接",
+  "accounts.identity.resent": "链接已重新发送。",
   "accounts.mode.title": "谁可以解锁您的数据",
   "accounts.mode.recoverable": "已加密，我们可以帮您恢复",
   "accounts.mode.recoverableHint": "打开电子邮件中的重置链接即可恢复访问，即使没有恢复码也可以。",

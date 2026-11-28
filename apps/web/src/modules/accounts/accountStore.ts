@@ -58,7 +58,9 @@ export interface AccountState {
   /** The login (email or username) this device remembers; for the unlock screen. */
   login?: string;
   profile?: ProfileView;
-  accountMode?: { mode: 'recoverable' | 'private'; escrowStale: boolean };
+  accountMode?: { mode: 'recoverable' | 'private'; escrowStale: boolean; escrowStored?: boolean };
+  /** Set when the user dismisses the recovery notice in this session (the choice itself is in storage). */
+  recoveryDismissedAt?: string;
   /** "Sync my writing" (undefined until read). */
   syncWriting?: boolean;
   /** Sign-up: the server answered 409 `conflict_username`. */
@@ -76,6 +78,8 @@ export interface AccountState {
 }
 
 export const REMEMBER_KEY = 'kth.accounts.remember';
+/** The `lastRecoveryAt` whose "recovered by email" notice the user dismissed on this device. */
+export const RECOVERY_DISMISSED_KEY = 'kth.accounts.recoveryDismissed';
 export const SYNC_THROTTLE_MS = 60_000;
 
 export interface AccountStoreDeps {
@@ -143,6 +147,20 @@ export class AccountStore {
   private writeRemember(v: boolean): void {
     this.remember = v;
     try { (this.deps.storage ?? localStorage).setItem(REMEMBER_KEY, String(v)); } catch { /* per-visit only */ }
+  }
+
+  /** True when this device already dismissed the recovery notice for `at`. */
+  recoveryNoticeDismissed(at: string | null | undefined): boolean {
+    if (!at) return true;
+    try { return (this.deps.storage ?? localStorage).getItem(RECOVERY_DISMISSED_KEY) === at; } catch { return false; }
+  }
+
+  /** Remember the dismissal (per device, by timestamp); a later recovery shows the notice again. */
+  dismissRecoveryNotice(at: string | null | undefined): void {
+    if (at) {
+      try { (this.deps.storage ?? localStorage).setItem(RECOVERY_DISMISSED_KEY, at); } catch { /* hidden until the page reloads */ }
+    }
+    this.set({ recoveryDismissedAt: at ?? undefined });
   }
 
   // --- lifecycle -----------------------------------------------------------------------------------------------
@@ -312,7 +330,7 @@ export class AccountStore {
   async loadProfile(): Promise<void> {
     try {
       const profile = (await this.accountCall('profile')) as ProfileView;
-      const accountMode = (await this.accountCall('mode')) as { mode: 'recoverable' | 'private'; escrowStale: boolean };
+      const accountMode = (await this.accountCall('mode')) as { mode: 'recoverable' | 'private'; escrowStale: boolean; escrowStored?: boolean };
       this.set({ profile, accountMode });
     } catch { /* shown without them */ }
   }
@@ -490,6 +508,11 @@ export class AccountStore {
       await this.api('resendVerification');
       this.set({ notice: { id: 'resent' } });
     });
+  }
+
+  /** Mail the pending address's verification link again (the worker reads the address from the sealed profile). */
+  resendEmail(): Promise<boolean> {
+    return this.run('identity', async () => { await this.accountCall('resendEmailVerification'); this.set({ notice: { id: 'resent' } }); });
   }
 
   /** The verification e-mail's link. */

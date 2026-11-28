@@ -278,6 +278,16 @@ describe('SyncApiClient 0235 accounts', () => {
     await expect(client(() => json({ ...ACCOUNT, bytesUsed: 'x' })).c.account()).rejects.toBeInstanceOf(SyncResponseError);
   });
 
+  it('account parses escrowStored (boolean only) and resendEmailVerification POSTs the empty route', async () => {
+    expect((await client(() => json({ ...ACCOUNT, escrowStored: true })).c.account()).escrowStored).toBe(true);
+    expect(await client(() => json({ ...ACCOUNT, escrowStored: 'x' })).c.account()).not.toHaveProperty('escrowStored');
+    const a = client(() => new Response(null, { status: 204 }));
+    await a.c.resendEmailVerification('p@x.co');
+    expect(a.calls[0].url).toBe('https://sync.example/api/sync/v1/account/email/resend');
+    expect(a.calls[0].init.method).toBe('POST');
+    expect(JSON.parse(String(a.calls[0].init.body))).toEqual({ email: 'p@x.co' });
+  });
+
   it('resetCheck and resetRestore', async () => {
     const a = client(() => json({ mode: 'private' }));
     expect(await a.c.resetCheck('tok')).toEqual({ mode: 'private' });

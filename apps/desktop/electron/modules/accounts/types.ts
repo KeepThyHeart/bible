@@ -17,6 +17,8 @@ export interface DesktopSyncSettings {
   secretStoreWeak: boolean;       // linux basic_text
   /** The app-wide "Allow web requests" switch; sync needs it on. */
   networkAllowed: boolean;
+  /** The `lastRecoveryAt` whose notice was dismissed on this install; null when none. */
+  recoveryDismissedAt: string | null;
 }
 
 /** One signed-in device, name already decrypted. */
@@ -91,9 +93,13 @@ export interface AccountsApi {
   // --- 0235: identity, mode, "Sync my writing", history, brake, backups ---
   profile(): AccountsProfile;
   addOrChangeEmail(v: { email: string; password: string }): void;
+  /** Mail the pending address's verification link again (the address comes from the sealed profile). */
+  resendEmailVerification(): void;
   removeEmail(v: { password: string }): void;
   setUsername(v: { username: string; password: string }): void;
-  mode(): { mode: 'recoverable' | 'private'; escrowStale: boolean };
+  mode(): { mode: 'recoverable' | 'private'; escrowStale: boolean; escrowStored: boolean };
+  /** Remember (in the settings file) that the recovery notice for this `lastRecoveryAt` was dismissed. */
+  dismissRecoveryNotice(v: { at: string }): void;
   /** Going private returns a new recovery code. */
   setMode(v: { mode: 'recoverable' | 'private'; password: string; clearHistory: boolean }): { recoveryCode?: string };
   deleteHistory(v: { password: string }): void;

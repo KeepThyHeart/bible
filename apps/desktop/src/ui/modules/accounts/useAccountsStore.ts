@@ -45,7 +45,7 @@ export interface AccountsState {
   pendingRecoveryCode: string | null;
   /** The sealed profile (email, pending email, username), read in main; null until loaded. */
   profile: AccountsProfile | null;
-  mode: { mode: 'recoverable' | 'private'; escrowStale: boolean } | null;
+  mode: { mode: 'recoverable' | 'private'; escrowStale: boolean; escrowStored?: boolean } | null;
   syncWriting: boolean;
   /** A note whose history the user asked for (set by the `accounts.noteHistory` command). */
   noteHistoryId: string | null;
@@ -76,6 +76,8 @@ export interface AccountsState {
   deleteAccount(password: string): Promise<void>;
   // 0235
   addOrChangeEmail(v: { email: string; password: string }): Promise<void>;
+  resendEmail(): Promise<void>;
+  dismissRecoveryNotice(at: string): Promise<void>;
   removeEmail(password: string): Promise<void>;
   setUsername(v: { username: string; password: string }): Promise<void>;
   setMode(v: { mode: 'recoverable' | 'private'; password: string; clearHistory: boolean }): Promise<void>;
@@ -256,6 +258,13 @@ export const useAccountsStore = create<AccountsState>((set, get) => {
     async addOrChangeEmail(v) {
       const ok = await run('identity', async () => { await accountsClient.addOrChangeEmail(v); return true; }, { rethrow: true });
       if (ok) await get().refresh();
+    },
+    async resendEmail() {
+      await run('identity', async () => { await accountsClient.resendEmailVerification(); return true; }, { rethrow: true });
+    },
+    async dismissRecoveryNotice(at) {
+      try { await accountsClient.dismissRecoveryNotice({ at }); } catch { /* shown again next time */ }
+      await get().refresh();
     },
     async removeEmail(password) {
       const ok = await run('identity', async () => { await accountsClient.removeEmail({ password }); return true; }, { rethrow: true });

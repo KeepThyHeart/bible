@@ -7,11 +7,13 @@ import { normaliseUsername } from './util';
 
 type Editing = null | 'email' | 'username' | 'remove';
 
-export function IdentityPanel({ email, emailPending, username, mode, onSetEmail, onRemoveEmail, onSetUsername, onClose, busy = false, error, labels }: IdentityPanelProps) {
+export function IdentityPanel({ email, emailPending, username, mode, onSetEmail, onRemoveEmail, onSetUsername, onResendEmail, onClose, busy = false, error, labels }: IdentityPanelProps) {
   const l = { ...DEFAULT_IDENTITY_LABELS, ...labels };
   const [editing, setEditing] = useState<Editing>(null);
   const [value, setValue] = useState('');
   const [password, setPassword] = useState('');
+  const [resent, setResent] = useState(false);
+  const [resending, setResending] = useState(false);
   const canRemove = !!email && !!username && mode === 'private';
   const usernameValue = editing === 'username' ? normaliseUsername(value) : null;
   const usernameBad = editing === 'username' && value.trim() !== '' && usernameValue === null;
@@ -29,11 +31,23 @@ export function IdentityPanel({ email, emailPending, username, mode, onSetEmail,
     p.then(done, () => undefined);
   }
 
+  function resend() {
+    if (!onResendEmail || resending) return;
+    setResending(true);
+    onResendEmail().then(() => setResent(true), () => undefined).finally(() => setResending(false));
+  }
+
   return (
     <section className="kth-account">
       <h2 className="kth-account__title">{l.title}</h2>
       <p className="kth-account__row"><span className="kth-account__muted">{l.email}</span> <strong className="kth-account__email">{email ?? l.noEmail}</strong></p>
       {emailPending ? <p className="kth-account__notice" role="status">{l.pendingEmail} <strong>{emailPending}</strong> {l.verifyHint}</p> : null}
+      {emailPending && onResendEmail ? (
+        <div className="kth-account__actions">
+          <button type="button" className="kth-btn" disabled={busy || resending} onClick={resend}>{l.resend}</button>
+          {resent ? <span className="kth-account__muted" role="status">{l.resent}</span> : null}
+        </div>
+      ) : null}
       <p className="kth-account__row"><span className="kth-account__muted">{l.username}</span> <strong>{username ?? l.noUsername}</strong></p>
       {editing === null ? (
         <div className="kth-account__actions">

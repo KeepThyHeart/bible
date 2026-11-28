@@ -33,7 +33,7 @@ const ACCOUNT = { emailVerified: false, bytesUsed: 1, quotaBytes: 1000, createdA
 
 function makeInfo(over: Partial<AccountsInfo> = {}): AccountsInfo {
   return {
-    settings: { serverUrl: 'https://sync.example.org', askPasswordEachLaunch: false, secretStoreWeak: false, networkAllowed: true },
+    settings: { serverUrl: 'https://sync.example.org', askPasswordEachLaunch: false, secretStoreWeak: false, networkAllowed: true, recoveryDismissedAt: null },
     server: SERVER, account: null, email: null, bnWarnings: [], ...over,
   };
 }
@@ -43,7 +43,7 @@ type Fn = (...args: unknown[]) => Promise<unknown>;
 const api: Record<string, ReturnType<typeof vi.fn<Fn>>> = {};
 const methods = ['status', 'info', 'signUp', 'signIn', 'unlock', 'recover', 'signOut', 'changePassword', 'newRecoveryCode', 'devices',
   'revokeDevice', 'syncNow', 'setServerUrl', 'setAskPasswordEachLaunch', 'requestStartOver', 'resendVerification',
-  'saveRecoveryCode', 'deleteAccount', 'exportServerData', 'profile', 'addOrChangeEmail', 'removeEmail', 'setUsername', 'mode',
+  'saveRecoveryCode', 'deleteAccount', 'exportServerData', 'profile', 'addOrChangeEmail', 'resendEmailVerification', 'dismissRecoveryNotice', 'removeEmail', 'setUsername', 'mode',
   'setMode', 'deleteHistory', 'resetMode', 'rotate', 'restoreWithEmailLink', 'startOver', 'getSyncWriting', 'setSyncWriting',
   'confirmDeletes', 'keepMine', 'keepDeleted', 'historyDeleted', 'historyVersions', 'historyActivity', 'historyRestore',
   'historyRestoreVersion', 'historyUndo', 'openBackupsFolder'];
@@ -287,6 +287,27 @@ describe('signed in (0235)', () => {
     await userEvent.type(screen.getByLabelText('Current password'), 'pw one two');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.setUsername).toHaveBeenCalledWith({ username: 'neo', password: 'pw one two' }));
+  });
+
+  it('identity: Resend for a pending email calls main with no address (review 1 #8)', async () => {
+    signedIn({ profile: { username: 'neo', emailPending: 'new@example.org' } });
+    render(<AccountSection />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Email and username' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Resend the link' }));
+    await waitFor(() => expect(api.resendEmailVerification).toHaveBeenCalledWith());
+    expect(await screen.findByText('Link sent again.')).toBeInTheDocument();
+  });
+
+  it('recovery notice: dismissing is saved through main; a saved dismissal hides it (review 1 #7)', async () => {
+    signedIn({ account: { lastRecoveryAt: '2026-05-05T10:00:00Z' } });
+    const { unmount } = render(<AccountSection />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
+    expect(api.dismissRecoveryNotice).toHaveBeenCalledWith({ at: '2026-05-05T10:00:00Z' });
+    unmount();
+    state.info = makeInfo({ account: { ...ACCOUNT, lastRecoveryAt: '2026-05-05T10:00:00Z' }, settings: { ...makeInfo().settings, recoveryDismissedAt: '2026-05-05T10:00:00Z' } });
+    render(<AccountSection />);
+    await screen.findByRole('button', { name: 'Email and username' });
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
   });
 
   it('mode: going private sends the password and the clear-history choice; a returned code is shown', async () => {

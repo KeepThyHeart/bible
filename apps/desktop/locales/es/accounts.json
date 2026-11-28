@@ -231,6 +231,8 @@
   "accounts.identity.busy": "Guardando...",
   "accounts.identity.cancel": "Cancelar",
   "accounts.identity.verifyHint": "Enviamos un enlace a la nueva dirección. El cambio se aplica cuando lo abras.",
+  "accounts.identity.resend": "Reenviar el enlace",
+  "accounts.identity.resent": "Enlace reenviado.",
   "accounts.mode.title": "Quién puede desbloquear tus datos",
   "accounts.mode.recoverable": "Cifrado, y podemos ayudarte a recuperarlo",
   "accounts.mode.recoverableHint": "Abrir el enlace de restablecimiento de tu correo puede devolverte el acceso, incluso sin tu código de recuperación.",

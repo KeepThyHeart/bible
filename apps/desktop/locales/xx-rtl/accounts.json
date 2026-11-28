@@ -231,6 +231,8 @@
   "accounts.identity.busy": "‏Saving...‏",
   "accounts.identity.cancel": "‏Cancel‏",
   "accounts.identity.verifyHint": "‏We sent a link to the new address. The change takes effect when you open it.‏",
+  "accounts.identity.resend": "‏Resend the link‏",
+  "accounts.identity.resent": "‏Link sent again.‏",
   "accounts.mode.title": "‏Who can unlock your data‏",
   "accounts.mode.recoverable": "‏Encrypted, and we can help you recover it‏",
   "accounts.mode.recoverableHint": "‏Opening the reset link from your email can restore access, even without your recovery code.‏",

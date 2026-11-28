@@ -85,7 +85,7 @@ export type UserDbEvent =
  */
 export type AccountClientMethods = Pick<Sync.AccountClient, 'signUp' | 'signIn' | 'signInWithRecoveryCode' | 'resume' | 'changePassword'
   | 'regenerateRecoveryCode' | 'rotateKeys' | 'startOver' | 'signOut' | 'deleteAccount'
-  | 'setMode' | 'mode' | 'addOrChangeEmail' | 'removeEmail' | 'setUsername' | 'profile' | 'resetMode' | 'restoreWithEmailLink'
+  | 'setMode' | 'mode' | 'addOrChangeEmail' | 'resendEmailVerification' | 'removeEmail' | 'setUsername' | 'profile' | 'resetMode' | 'restoreWithEmailLink'
   | 'deleteHistory'>;
 
 /**
@@ -96,7 +96,7 @@ export type AccountClientMethods = Pick<Sync.AccountClient, 'signUp' | 'signIn' 
  * (for display); others -> `null`.
  */
 export type AccountResult = null | { recoveryCode: string } | { resumed: boolean } | { recoveryCode?: string }
-  | { mode: 'recoverable' | 'private'; escrowStale?: boolean }
+  | { mode: 'recoverable' | 'private'; escrowStale?: boolean; escrowStored?: boolean }
   | { email?: string; emailPending?: string; username?: string };
 
 /** Signature of `createWasmSql` (W1-E, `./createWasmSql.ts`): sync ISql over @sqlite.org/sqlite-wasm oo1 + opfs-sahpool VFS (worker only). */

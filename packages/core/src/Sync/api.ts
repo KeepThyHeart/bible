@@ -137,6 +137,8 @@ export interface AccountResponse {
   // 0235 (optional so a pre-0235 server still parses)
   hasEmail?: boolean; hasUsername?: boolean; emailRev?: number;
   mode?: 'recoverable' | 'private'; escrowStale?: boolean;
+  /** 0235 review 1 #3: true when any escrow wrap is stored (even while the email is unverified). */
+  escrowStored?: boolean;
   profileSealed?: string | null; kdf?: KdfParamsJson; lastRecoveryAt?: string | null; historyBytes?: number;
   /** 0235 D23: a compromise-flagged master-key rotation asks the client to rotate its account keys. */
   rotateRecommended?: boolean }

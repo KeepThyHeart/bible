@@ -101,7 +101,7 @@ function checkAccount(v: unknown, what = 'account'): AccountResponse {
   bool(o, 'emailVerified', what); int(o, 'bytesUsed', what); int(o, 'quotaBytes', what);
   str(o, 'createdAt', what); int(o, 'recordCount', what);
   // 0235 optional fields: invalid values are dropped, never fatal (an older or newer server still parses).
-  for (const k of ['hasEmail', 'hasUsername', 'escrowStale']) if (o[k] !== undefined && typeof o[k] !== 'boolean') delete o[k];
+  for (const k of ['hasEmail', 'hasUsername', 'escrowStale', 'escrowStored']) if (o[k] !== undefined && typeof o[k] !== 'boolean') delete o[k];
   for (const k of ['emailRev', 'historyBytes']) if (o[k] !== undefined && !isNonNegInt(o[k])) delete o[k];
   if (o.mode !== undefined && o.mode !== 'recoverable' && o.mode !== 'private') delete o.mode;
   if (o.profileSealed !== undefined && o.profileSealed !== null && typeof o.profileSealed !== 'string') delete o.profileSealed;
@@ -282,6 +282,8 @@ export class SyncApiClient {
   resetCheck(token: string): Promise<ResetCheckResponse> { return this.request('POST', '/reset/check', { body: { token }, check: checkResetCheck }); }
   resetRestore(r: ResetRestoreRequest): Promise<ResetRestoreResponse> { return this.request('POST', '/reset/restore', { body: r, check: checkResetRestore }); }
   addEmail(r: EmailChangeRequest): Promise<void> { return this.request('POST', '/account/email', { body: r }); }
+  /** 0235 review 1 #8: mail the pending address's verification link again (session auth, body { email } that must equal the pending address, 204). */
+  resendEmailVerification(email: string): Promise<void> { return this.request('POST', '/account/email/resend', { body: { email } }); }
   removeEmail(r: AuthOnlyRequest): Promise<void> { return this.request('DELETE', '/account/email', { body: r }); }
   setUsername(r: UsernameRequest): Promise<void> { return this.request('PUT', '/account/username', { body: r }); }
   setProfile(r: ProfileRequest): Promise<void> { return this.request('PUT', '/account/profile', { body: r }); }

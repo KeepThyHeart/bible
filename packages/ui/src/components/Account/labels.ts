@@ -182,6 +182,8 @@ export const DEFAULT_IDENTITY_LABELS: IdentityPanelLabels = {
   busy: 'Saving...',
   cancel: 'Cancel',
   verifyHint: 'We sent a link to the new address. The change takes effect when you open it.',
+  resend: 'Resend the link',
+  resent: 'Link sent again.',
 };
 
 export const DEFAULT_MODE_LABELS: ModeSettingLabels = {

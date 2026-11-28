@@ -51,7 +51,7 @@ export function createAccounts(o: CreateAccountsOptions): AccountsInstance {
   }
   const dir = syncStateDir(o.appStateDir);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const key = loadMasterKey({ masterKeyFile: o.settings.masterKeyFile, stateDir: dir, env: o.env });
+  const key = loadMasterKey({ masterKeyFile: o.settings.masterKeyFile, stateDir: o.appStateDir, env: o.env });
   const consoleOptIn = o.settings.email.allowConsoleOnPublicHost === true;
   const email = buildEmailSender(o.settings.email, {
     console: () => consoleEmailSender(),

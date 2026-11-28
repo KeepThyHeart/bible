@@ -88,7 +88,7 @@ export function isInside(file: string, dir: string): boolean {
 
 export interface LoadMasterKeyOptions {
   masterKeyFile?: string;
-  /** The sync state directory (`plugin-data/sync`): a key file inside it is refused. */
+  /** The app state directory (apps/web/data, BIBLE_DATA_DIR): a key file anywhere inside it is refused. */
   stateDir: string;
   env?: NodeJS.ProcessEnv;
 }
@@ -103,7 +103,7 @@ export function loadMasterKey(o: LoadMasterKeyOptions): LoadedMasterKey {
     throw new AccountsConfigError(`no master key: set ${MASTER_KEY_ENV} (base64, 32 bytes; generate with "openssl rand -base64 32") or accounts.masterKeyFile`);
   }
   if (isInside(file, o.stateDir)) {
-    throw new AccountsConfigError('accounts.masterKeyFile must not be inside the sync state directory (it would be backed up with the database); keep it outside apps/web/data');
+    throw new AccountsConfigError('accounts.masterKeyFile must not be inside the app data directory (it would be backed up with the data); keep it outside apps/web/data');
   }
   let text: string;
   try {

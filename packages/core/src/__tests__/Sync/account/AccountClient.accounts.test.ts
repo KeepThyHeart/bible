@@ -186,10 +186,30 @@ describe('modes', () => {
     const body = JSON.parse(t.server.bodies.filter((b) => b.route === 'keys').pop()!.json);
     expect(body).toMatchObject({ kind: 'rotate', escrowWrap: null, purgeHistory: true });
     expect(t.server.bodies.filter((b) => b.route === 'keys')).toHaveLength(1);
-    expect(await t.client.mode()).toEqual({ mode: 'private', escrowStale: false });
+    expect(await t.client.mode()).toEqual({ mode: 'private', escrowStale: false, escrowStored: false });
     // already private: nothing happens
     expect(await t.client.setMode('private', PW)).toEqual({});
     noLeaks(t.server, PW, r.recoveryCode!);
+  });
+
+  it("setMode('private') still rotates when a wrap is stored but the mode reads private (review 1 #3)", async () => {
+    const t = await recoverable();
+    t.server.escrowStoredOnly = true;
+    expect(await t.client.mode()).toMatchObject({ mode: 'private', escrowStored: true });
+    const r = await t.client.setMode('private', PW);
+    expect(r.recoveryCode).toMatch(/^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/);
+    expect(t.server.find(EMAIL)!.escrowWrap).toBeNull();
+    expect(await t.client.mode()).toMatchObject({ escrowStored: false });
+    expect(await t.client.setMode('private', PW)).toEqual({});   // nothing stored any more: a no-op
+  });
+
+  it('resendEmailVerification sends the pending address from the profile, and nothing without one', async () => {
+    const t = await recoverable();
+    await t.client.resendEmailVerification();                      // nothing pending: no call
+    expect(t.server.bodies.some((b) => b.route === 'resendEmailVerification')).toBe(false);
+    await t.client.addOrChangeEmail('new@example.com', PW);
+    await t.client.resendEmailVerification();
+    expect(t.server.bodies.filter((b) => b.route === 'resendEmailVerification').map((b) => b.raw)).toEqual([{ email: 'new@example.com' }]);
   });
 
   it("setMode('recoverable'): PUT keys escrow with a wrap of the current account key; a failure restarts the engine", async () => {

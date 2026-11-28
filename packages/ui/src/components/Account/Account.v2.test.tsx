@@ -205,6 +205,38 @@ describe('IdentityPanel', () => {
   });
 });
 
+describe('IdentityPanel resend (review 1 #8)', () => {
+  it('offers Resend only for a pending email and confirms once sent', async () => {
+    const user = userEvent.setup();
+    const onResend = vi.fn(ok);
+    const { unmount } = render(<IdentityPanel email="a@b.co" mode="private" onSetEmail={ok} onRemoveEmail={ok} onSetUsername={ok} onResendEmail={onResend} />);
+    expect(screen.queryByRole('button', { name: 'Resend the link' })).toBeNull();
+    unmount();
+    render(<IdentityPanel emailPending="new@b.co" username="u" mode="private" onSetEmail={ok} onRemoveEmail={ok} onSetUsername={ok} onResendEmail={onResend} />);
+    await user.click(screen.getByRole('button', { name: 'Resend the link' }));
+    expect(onResend).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Link sent again.')).toBeInTheDocument();
+  });
+});
+
+describe('ModeSetting escrowStored (review 1 #3)', () => {
+  it('lets "Only I can unlock" be submitted while a wrap is stored but the mode reads private', async () => {
+    const user = userEvent.setup();
+    const onSetMode = vi.fn(ok);
+    render(<ModeSetting mode="private" hasVerifiedEmail={false} escrowAvailable escrowStored onSetMode={onSetMode} />);
+    await user.type(screen.getByLabelText('Your password'), 'pw');
+    await user.click(screen.getByRole('button', { name: 'Change setting' }));
+    expect(onSetMode).toHaveBeenCalledWith({ mode: 'private', password: 'pw', clearHistory: true });
+  });
+
+  it('without a stored wrap a private account has nothing to submit', async () => {
+    const user = userEvent.setup();
+    render(<ModeSetting mode="private" hasVerifiedEmail escrowAvailable onSetMode={ok} />);
+    await user.type(screen.getByLabelText('Your password'), 'pw');
+    expect(screen.getByRole('button', { name: 'Change setting' })).toBeDisabled();
+  });
+});
+
 describe('ModeSetting', () => {
   it('going private warns, offers history clearing (default on) and submits', async () => {
     const user = userEvent.setup();

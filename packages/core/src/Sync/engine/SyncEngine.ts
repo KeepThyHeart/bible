@@ -323,6 +323,9 @@ export class SyncEngine {
   private next: { sendOk?: boolean; recvMode?: 'confirm' | 'keepMine' } = {};
   /** The send brake's held set of the last run (keys, parents first), for `keepDeleted`. */
   private sendBraked: string[] = [];
+  /** 0235 review 1 #5: the receive brake is tripped and unanswered; the large-change backup was already taken for it. */
+  private recvPaused = false;
+  private recvBackedUp = false;
   /** Highest purge generation seen in this run's pull (and settings records), handled after the pull. */
   private genSeen: number | undefined;
   /** Held by restoreVersions / keepDeleted / setSyncWriting: runs wait for it. */
@@ -360,11 +363,17 @@ export class SyncEngine {
       this.running = null;
       if (this.again) {
         this.again = false;
-        void this.syncNow();
+        void this.autoSync();
       }
     });
     this.running = p;
     return p;
+  }
+
+  /** An automatic run (timer, online, debounce, rerun): idle while a tripped receive brake waits for the user. */
+  private autoSync(): Promise<SyncResult> {
+    if (this.recvPaused) return Promise.resolve(emptyResult());
+    return this.syncNow();
   }
 
   /** Called after a local edit; debounced 5 s. */
@@ -375,7 +384,7 @@ export class SyncEngine {
     this.debounceHandle = t.setTimeout(() => {
       this.debounceHandle = undefined;
       if (this.running) this.again = true;
-      else void this.syncNow();
+      else void this.autoSync();
     }, this.o.debounceMs ?? DEBOUNCE_MS);
   }
 
@@ -383,7 +392,7 @@ export class SyncEngine {
   start(scheduler: SyncScheduler): void {
     this.stop();
     this.stopped = false;
-    const kick = (): void => { void this.syncNow(); };
+    const kick = (): void => { void this.autoSync(); };
     this.unsubs = [scheduler.every(SYNC_INTERVAL_MS, kick), scheduler.onOnline(kick)];
     kick();
   }
@@ -639,7 +648,19 @@ export class SyncEngine {
     for (let i = 0; i < ids.length; i += PURGE_BATCH) {
       this.check(run);
       const chunk = ids.slice(i, i + PURGE_BATCH);
-      const res = await transport.purge(chunk, { currentAuthKey: this.purgeAuthKey, signal: run.signal });
+      let res: Awaited<ReturnType<NonNullable<typeof transport.purge>>>;
+      try {
+        res = await transport.purge(chunk, { currentAuthKey: this.purgeAuthKey, signal: run.signal });
+      } catch (e) {
+        // 0235 review 1 #2: a rejected password is dropped at once, never retried by later runs, and surfaced with a fixed message.
+        if (this.purgeAuthKey !== undefined && e instanceof SyncHttpError
+          && e.status === 403) {
+          this.purgeAuthKey = undefined;
+          run.error = { code: 'forbidden', message: 'The password was not accepted, so your writing was not removed from the server' };
+          return;
+        }
+        throw e;
+      }
       this.sql.transaction(() => {
         this.tracker.detachWriting(chunk);
         for (const id of chunk) if (pending.has(id)) this.tracker.pending.remove(id);
@@ -706,15 +727,21 @@ export class SyncEngine {
   /** The user confirmed the held deletes: the next run (started now) skips that direction's brake. */
   async confirmDeletes(direction: 'send' | 'receive'): Promise<SyncResult> {
     if (this.running) await this.running;
-    if (direction === 'send') this.next.sendOk = true; else this.next.recvMode = 'confirm';
+    if (direction === 'send') this.next.sendOk = true; else { this.next.recvMode = 'confirm'; this.clearRecvPause(); }
     this.o.status.set({ paused: undefined });
     return this.syncNow();
+  }
+
+  private clearRecvPause(): void {
+    this.recvPaused = false;
+    this.recvBackedUp = false;
   }
 
   /** Receive brake: apply the held page but keep my copies of the braked rows (pushed again next, resurrecting them). */
   async keepMine(): Promise<SyncResult> {
     if (this.running) await this.running;
     this.next.recvMode = 'keepMine';
+    this.clearRecvPause();
     this.o.status.set({ paused: undefined });
     return this.syncNow();
   }
@@ -729,6 +756,7 @@ export class SyncEngine {
       const changed: ChangedRow[] = [];
       let remaining = this.sendBraked.slice();
       this.sendBraked = [];
+      this.clearRecvPause();
       this.tracker.applyRemote(() => {
         for (let progress = true; progress && remaining.length > 0;) {
           progress = false;
@@ -819,7 +847,7 @@ export class SyncEngine {
     const off = !this.getSyncWriting();
     const tombs = this.sql.queryAll<SyncRow>(
       `SELECT * FROM sync_record WHERE dirty = 1 AND deleted = 1 AND record_id IS NOT NULL
-       AND (server_seq IS NOT NULL OR hlc IS NOT NULL)${off ? " AND cat IS NOT 'w'" : ''}
+       AND server_seq IS NOT NULL${off ? " AND cat IS NOT 'w'" : ''}
        ORDER BY changed_ms, table_name, local_key`);
     const cands = tombs
       .filter((r) => !(r.batch && this.allowedBatches.has(r.batch)))
@@ -870,7 +898,11 @@ export class SyncEngine {
       'SELECT COUNT(*) AS n FROM sync_record WHERE table_name = ? AND deleted = 0', [kind])?.n ?? 0);
     if (!this.trips(run.recv.byKind, run.recv.count, denom)) return none;
     run.paused = { direction: 'receive', deletes: run.recv.count, byKind: { ...run.recv.byKind } };
-    await this.backup(run, 'large-change');
+    this.recvPaused = true;
+    if (!this.recvBackedUp) {
+      // once per pause: re-trips must not rotate the good backups out
+      this.recvBackedUp = await this.backup(run, 'large-change');
+    }
     throw new BrakeStop();
   }
 
@@ -1119,6 +1151,7 @@ export class SyncEngine {
         await this.retryOpaque(run);
       }
       await this.pull(run);                       // every run pulls before it pushes: the setting is current (A5)
+      if (this.recvPaused) this.clearRecvPause(); // the pull passed without tripping: the pause is over
       await this.pushSettings(run);
       this.notePurgeGen();                        // once the setting is resolved (A3 + A5)
       if (!wasOn && this.getSyncWriting()) this.turnedOn();

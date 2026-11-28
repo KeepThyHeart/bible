@@ -73,7 +73,7 @@ describe('accounts main module', () => {
     const s = setup({ resumeDelayMs: 60_000 });
     expect([...s.handlers.keys()].sort()).toEqual([...ACCOUNTS_API_METHODS].sort());
     expect(s.handlers.size).toBe(ACCOUNTS_API_METHODS.length);
-    expect(ACCOUNTS_API_METHODS.length).toBe(42);
+    expect(ACCOUNTS_API_METHODS.length).toBe(44);
     expect(s.createService).not.toHaveBeenCalled();
     s.mod.close?.();
   });

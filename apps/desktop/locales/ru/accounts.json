@@ -231,6 +231,8 @@
   "accounts.identity.busy": "Сохранение...",
   "accounts.identity.cancel": "Отмена",
   "accounts.identity.verifyHint": "Мы отправили ссылку на новый адрес. Изменение вступит в силу, когда вы её откроете.",
+  "accounts.identity.resend": "Отправить ссылку ещё раз",
+  "accounts.identity.resent": "Ссылка отправлена повторно.",
   "accounts.mode.title": "Кто может разблокировать ваши данные",
   "accounts.mode.recoverable": "Зашифровано, и мы можем помочь восстановить",
   "accounts.mode.recoverableHint": "Открыв ссылку для сброса из письма, вы можете вернуть доступ даже без кода восстановления.",

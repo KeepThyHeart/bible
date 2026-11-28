@@ -107,7 +107,7 @@ const K = {
 const ACCOUNT_METHODS: ReadonlySet<string> = new Set<keyof AccountClientMethods>([
   'signUp', 'signIn', 'signInWithRecoveryCode', 'resume', 'changePassword', 'regenerateRecoveryCode', 'rotateKeys',
   'startOver', 'signOut', 'deleteAccount',
-  'setMode', 'mode', 'addOrChangeEmail', 'removeEmail', 'setUsername', 'profile', 'resetMode', 'restoreWithEmailLink',
+  'setMode', 'mode', 'addOrChangeEmail', 'resendEmailVerification', 'removeEmail', 'setUsername', 'profile', 'resetMode', 'restoreWithEmailLink',
   'deleteHistory',
 ]);
 const HISTORY_METHODS: ReadonlySet<string> = new Set<HistoryMethod>([
@@ -734,10 +734,13 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
       }
       case 'mode': {
         const m = await a.mode();
-        return { mode: m.mode, escrowStale: m.escrowStale };
+        return { mode: m.mode, escrowStale: m.escrowStale, escrowStored: m.escrowStored };
       }
       case 'addOrChangeEmail':
         await a.addOrChangeEmail(str(args[0], 'email'), str(args[1], 'password'));
+        return null;
+      case 'resendEmailVerification':
+        await a.resendEmailVerification();
         return null;
       case 'removeEmail':
         await a.removeEmail(str(args[0], 'password'));

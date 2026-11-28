@@ -231,6 +231,8 @@
   "accounts.identity.busy": "सहेजा जा रहा है...",
   "accounts.identity.cancel": "रद्द करें",
   "accounts.identity.verifyHint": "हमने नए पते पर एक लिंक भेजा है। उसे खोलने पर बदलाव लागू होगा।",
+  "accounts.identity.resend": "लिंक दोबारा भेजें",
+  "accounts.identity.resent": "लिंक फिर से भेजा गया।",
   "accounts.mode.title": "आपका डेटा कौन अनलॉक कर सकता है",
   "accounts.mode.recoverable": "एन्क्रिप्टेड, और हम रिकवर करने में मदद कर सकते हैं",
   "accounts.mode.recoverableHint": "अपने ईमेल का रीसेट लिंक खोलने से, रिकवरी कोड के बिना भी, पहुँच वापस मिल सकती है।",

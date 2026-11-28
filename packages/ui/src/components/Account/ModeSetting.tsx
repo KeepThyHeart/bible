@@ -4,16 +4,16 @@ import { CheckField, ErrorLine, TextField } from './fields';
 import { DEFAULT_MODE_LABELS } from './labels';
 import type { AccountMode, ModeSettingProps } from './types';
 
-export function ModeSetting({ mode, hasVerifiedEmail, escrowAvailable, escrowStale = false, onSetMode, onCancel, busy = false, error, labels }: ModeSettingProps) {
+export function ModeSetting({ mode, hasVerifiedEmail, escrowAvailable, escrowStale = false, escrowStored = false, onSetMode, onCancel, busy = false, error, labels }: ModeSettingProps) {
   const l = { ...DEFAULT_MODE_LABELS, ...labels };
   const name = useId();
   const [choice, setChoice] = useState<AccountMode>(mode);
   const [clearHistory, setClearHistory] = useState(true);
   const [password, setPassword] = useState('');
   const canRecoverable = hasVerifiedEmail && escrowAvailable;
-  const goingPrivate = choice === 'private' && mode === 'recoverable';
+  const goingPrivate = choice === 'private' && (mode === 'recoverable' || escrowStored);
   // A stale escrow reads as private: choosing Recoverable again re-adds the wrap.
-  const changed = choice !== mode;
+  const changed = choice !== mode || (choice === 'private' && escrowStored);
   const canSubmit = !busy && changed && password !== '' && (choice === 'private' || canRecoverable);
 
   function submit(e: FormEvent) {

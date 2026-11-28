@@ -119,16 +119,31 @@ describe('DesktopSyncService (0235)', () => {
       await svc.setServerUrl('http://127.0.0.1:9');
       const account = priv(svc).client().account;
       account.currentAuthKeyFor = vi.fn(async () => 'AUTHKEY');
+      const purgeRecords = vi.fn(async (..._a: unknown[]) => ({ purged: 0, purgeGen: 0 }));
+      (priv(svc).bundle!.api as Record<string, unknown>).purgeRecords = purgeRecords;
       const set = vi.fn(async (..._a: unknown[]) => ({}));
       let on = true;
       priv(svc).engine = { stop() {}, getSyncWriting: () => on, setSyncWriting: async (v: boolean, o?: unknown) => { on = v; return set(v, o); } };
       await expect(svc.setSyncWriting({ enabled: false })).rejects.toMatchObject({ failure: 'password_required' });
       expect(await svc.setSyncWriting({ enabled: false, password: 'pw' })).toEqual({ enabled: false });
       expect(account.currentAuthKeyFor).toHaveBeenCalledWith('pw');
+      expect(purgeRecords).toHaveBeenCalledWith({ ids: [], currentAuthKey: 'AUTHKEY' });   // checked before the engine records "off"
       expect(set).toHaveBeenCalledWith(false, { currentAuthKey: 'AUTHKEY' });
       expect(await svc.setSyncWriting({ enabled: true })).toEqual({ enabled: true });
       expect(set).toHaveBeenLastCalledWith(true, undefined);
       expect(await svc.getSyncWriting()).toEqual({ enabled: true });
+    });
+
+    it('a wrong password is refused before the engine records "off" (review 1 #2)', async () => {
+      const svc = make();
+      await svc.setServerUrl('http://127.0.0.1:9');
+      const account = priv(svc).client().account;
+      account.currentAuthKeyFor = vi.fn(async () => 'WRONGKEY');
+      (priv(svc).bundle!.api as Record<string, unknown>).purgeRecords = vi.fn(async () => { throw new Sync.SyncHttpError(403, { error: 'forbidden' }); });
+      const set = vi.fn(async () => ({}));
+      priv(svc).engine = { stop() {}, getSyncWriting: () => true, setSyncWriting: set };
+      await expect(svc.setSyncWriting({ enabled: false, password: 'nope' })).rejects.toMatchObject({ code: 'invalid_credentials' });
+      expect(set).not.toHaveBeenCalled();
     });
 
     it('without an engine (signed out) it refuses', async () => {
@@ -181,6 +196,48 @@ describe('DesktopSyncService (0235)', () => {
       expect(a.restoreWithEmailLink).toHaveBeenCalledWith('t', 'n', { signIn: true });
       expect(await svc.startOver({ token: 't', password: 'n', email: ' e@f.gh ' })).toEqual({ recoveryCode: 'RC3' });
       expect(a.startOver).toHaveBeenCalledWith('t', 'n', 'e@f.gh');
+    });
+  });
+
+  describe('review 1 #4, #7, #8', () => {
+    it('beforeKeyChange stops the engine and waits for a running sync to end', async () => {
+      const svc = make();
+      await svc.setServerUrl('http://127.0.0.1:9');
+      const stop = vi.fn();
+      priv(svc).engine = { stop };
+      const status = (svc as unknown as { status: { set(p: object): void } }).status;
+      status.set({ state: 'syncing' });
+      const deps = (priv(svc).client().account as unknown as { d: { beforeKeyChange?: () => Promise<void> } }).d;
+      expect(deps.beforeKeyChange).toBeTypeOf('function');
+      let done = false;
+      const p = deps.beforeKeyChange!().then(() => { done = true; });
+      await new Promise((r) => setTimeout(r, 10));
+      expect(stop).toHaveBeenCalled();
+      expect(done).toBe(false);
+      status.set({ state: 'idle' });
+      await p;
+      expect(done).toBe(true);
+    });
+
+    it('the recovery-notice dismissal is kept in the settings file and survives a new store', async () => {
+      const file = join(dir, 'sync', 'accounts.json');
+      const svc = make();
+      expect((await svc.info()).settings.recoveryDismissedAt).toBeNull();
+      await svc.dismissRecoveryNotice({ at: '2026-01-01T00:00:00Z' });
+      expect((await svc.info()).settings.recoveryDismissedAt).toBe('2026-01-01T00:00:00Z');
+      expect(createSyncSettingsStore(file).get().recoveryDismissedAt).toBe('2026-01-01T00:00:00Z');
+      await expect(svc.dismissRecoveryNotice({ at: '' })).rejects.toMatchObject({ failure: 'bad_request' });
+    });
+
+    it('resendEmailVerification forwards to the AccountClient; mode carries escrowStored', async () => {
+      const svc = make();
+      await svc.setServerUrl('http://127.0.0.1:9');
+      const a = priv(svc).client().account;
+      a.resendEmailVerification = vi.fn(async () => undefined);
+      a.mode = vi.fn(async () => ({ mode: 'private', escrowStale: false, escrowStored: true }));
+      await svc.resendEmailVerification();
+      expect(a.resendEmailVerification).toHaveBeenCalledTimes(1);
+      expect(await svc.mode()).toEqual({ mode: 'private', escrowStale: false, escrowStored: true });
     });
   });
 

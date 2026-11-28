@@ -51,6 +51,8 @@ export class FakeServer {
   restoreAccountKey?: string;
   /** Test hook: make `addEmail` complete the verification at once (emailRev + 1). */
   verifyAtOnce = false;
+  /** Test hook (review 1 #3): mode reads private while a wrap is stored; `escrowStored` tells. */
+  escrowStoredOnly = false;
   /** Names taken (409 conflict_username). */
   readonly takenUsernames = new Set<string>();
   /** Hostile-server hook: rewrite every session response (login, recover, signup, reset/confirm) before it is sent. */
@@ -183,7 +185,8 @@ export class FakeServer {
         return {
           emailVerified: true, bytesUsed: 0, quotaBytes: 1,
           createdAt: '2026-01-01T00:00:00Z', recordCount: 0, hasEmail: a.hasEmail, hasUsername: !!a.username,
-          emailRev: a.emailRev, mode: a.escrowWrap ? 'recoverable' as const : 'private' as const, escrowStale: false,
+          emailRev: a.emailRev, mode: a.escrowWrap && !srv.escrowStoredOnly ? 'recoverable' as const : 'private' as const, escrowStale: false,
+          ...(srv.escrowStoredOnly ? { escrowStored: !!a.escrowWrap } : {}),
           profileSealed: a.profileSealed, kdf: a.kdf, lastRecoveryAt: null,
         };
       },
@@ -193,6 +196,11 @@ export class FakeServer {
         if (r.currentAuthKey !== a.authKey) fail(403, 'forbidden');
         a.pendingEmail = r.email;
         if (srv.verifyAtOnce) { a.emailRev += 1; a.hasEmail = true; }
+      },
+      async resendEmailVerification(email: string) {
+        record('resendEmailVerification', { email });
+        const a = srv.byId((await session()).accountId)!;
+        if (!a.pendingEmail || a.pendingEmail !== email) fail(409, 'forbidden');
       },
       async removeEmail(r: AuthOnlyRequest) {
         record('removeEmail', r);

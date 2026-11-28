@@ -231,6 +231,8 @@
   "accounts.identity.busy": "در حال ذخیره...",
   "accounts.identity.cancel": "لغو",
   "accounts.identity.verifyHint": "پیوندی به نشانی جدید فرستادیم. با باز کردن آن، تغییر اعمال می‌شود.",
+  "accounts.identity.resend": "ارسال دوباره پیوند",
+  "accounts.identity.resent": "پیوند دوباره فرستاده شد.",
   "accounts.mode.title": "چه کسی می‌تواند داده‌های شما را باز کند",
   "accounts.mode.recoverable": "رمزگذاری‌شده، و می‌توانیم در بازیابی کمک کنیم",
   "accounts.mode.recoverableHint": "باز کردن پیوند بازنشانی در ایمیل شما می‌تواند دسترسی را برگرداند، حتی بدون کد بازیابی.",

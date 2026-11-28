@@ -5,7 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { SYSTEM_BATCH } from '../../../Sync/api';
 import { compareHlc, parseHlc } from '../../../Sync/tracking/Hlc';
-import { SyncNetworkError } from '../../../Sync/engine/ISyncTransport';
+import { SyncHttpError, SyncNetworkError } from '../../../Sync/engine/ISyncTransport';
 import { SETTINGS_TYPE, type SyncAdapter, type SyncEngineOptions } from '../../../Sync/engine/SyncEngine';
 import type { RecordCodec } from '../../../Sync/codecs/RecordCodec';
 import type { RecordPlaintext } from '../../../Sync/types';
@@ -331,6 +331,42 @@ describe('SyncEngine 0235: mass-delete brake (section 5, 14 B1)', () => {
     expect(b.status.getSnapshot().paused).toBeUndefined();
   });
 
+  it('receive: one large-change backup per pause; automatic runs stay idle, a manual run re-checks without another backup', async () => {
+    const onBackup = vi.fn(async () => undefined);
+    const { b, a, server } = await synced(30, { brake: false }, { onBackup });
+    a.db.execute('DELETE FROM user_cross_reference WHERE user_xref_id <= 26');
+    await a.engine.syncNow();
+    await b.engine.syncNow();
+    expect(b.status.getSnapshot().paused?.direction).toBe('receive');
+    const large = () => (onBackup.mock.calls as unknown as string[][]).filter((c) => c[0] === 'large-change').length;
+    expect(large()).toBe(1);
+    await b.engine.syncNow();                     // manual re-check: trips again, no new backup
+    expect(b.status.getSnapshot().paused?.direction).toBe('receive');
+    expect(large()).toBe(1);
+    let kick: () => void = () => undefined;
+    b.engine.start({ every: (_ms, fn) => { kick = fn; return () => undefined; }, onOnline: () => () => undefined });
+    const pulls = server.pullCalls;
+    kick();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(server.pullCalls).toBe(pulls);         // automatic runs do not re-pull while the receive brake waits
+    expect(large()).toBe(1);
+    await b.engine.confirmDeletes('receive');
+    expect(xrefCount(b)).toBe(4);
+    expect(large()).toBe(1);
+  });
+
+  it('send: tombstones of detached (never re-uploaded) writing rows are not counted by the brake', async () => {
+    const { server, a } = pair(OFF);
+    for (let i = 0; i < 30; i++) addNote(a, `n${i}`);
+    await a.engine.setSyncWriting(true);
+    await a.engine.setSyncWriting(false);          // purge detaches the 30 rows (server_seq null, hlc kept)
+    a.db.execute('DELETE FROM user_note');         // kept as local tombstones while off (A7)
+    await a.engine.setSyncWriting(true);
+    expect(a.status.getSnapshot().paused).toBeUndefined();
+    expect(a.tracker.pendingCount()).toBe(0);      // pushed, not held
+    expect([...server.rows.values()].filter((r) => r.deleted)).toHaveLength(30);
+  });
+
   it('receive: keepMine applies the page but keeps the braked rows, which the next push resurrects everywhere', async () => {
     const { b, a } = await synced(30, { brake: false });
     a.db.execute('INSERT INTO user_cross_reference (from_verse_id_start, from_verse_id_end, to_verse_id_start, to_verse_id_end) VALUES (7, 7, 7, 7)');
@@ -465,6 +501,21 @@ describe('SyncEngine 0235: "Sync my writing" (section 13, 14 A1-A9)', () => {
     addNote(b, 'three');
     await b.engine.syncNow();
     expect(await serverTypes(server, a)).toEqual(['acct.settings', 'user_cross_reference']);
+  });
+
+  it('a rejected purge password is dropped, not retried, and surfaces a fixed error (review 1 #2)', async () => {
+    const { server, a } = pair(OFF);
+    addNote(a, 'one');
+    await a.engine.setSyncWriting(true);
+    server.failPurge = () => new SyncHttpError(403, { error: 'forbidden' });
+    await a.engine.setSyncWriting(false, { currentAuthKey: 'wrong' });
+    expect(server.purgeCalls).toHaveLength(1);
+    expect(server.purgeCalls[0].currentAuthKey).toBe('wrong');
+    expect(a.status.getSnapshot()).toMatchObject({ state: 'error', error: { code: 'forbidden' } });
+    expect(JSON.stringify(a.status.getSnapshot())).not.toContain('wrong');
+    await a.engine.syncNow();                      // the wrong key is gone: the next pass sends none
+    expect(server.purgeCalls).toHaveLength(2);
+    expect(server.purgeCalls[1].currentAuthKey).toBeUndefined();
   });
 
   it('the race: B uploads a note A never saw, just before A\'s off lands; B\'s own pass purges it', async () => {

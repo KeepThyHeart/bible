@@ -493,7 +493,8 @@ export class AccountClient {
         }
         return {};
       }
-      if (acct.mode === 'private') return {};
+      // A stored escrow wrap (even while the mode reads private, e.g. an unverified email) must still be dropped.
+      if (acct.mode === 'private' && acct.escrowStored !== true) return {};
       const currentAuthKey = await this.currentAuthKey(password, acct);
       const profile = await this.readProfile(u, acct);
       await this.d.beforeKeyChange?.();
@@ -522,11 +523,11 @@ export class AccountClient {
    * The mode the server reports for this account (`recoverable` only while its escrow wrap is current and the email
    * verified; `escrowStale` means a re-wrap is on offer via `setMode('recoverable')`).
    */
-  mode(): Promise<{ mode: 'recoverable' | 'private'; escrowStale: boolean }> {
+  mode(): Promise<{ mode: 'recoverable' | 'private'; escrowStale: boolean; escrowStored: boolean }> {
     return this.serial(async () => {
       this.requireUnlocked();
       const a = await this.d.api.account();
-      return { mode: a.mode ?? 'private', escrowStale: a.escrowStale === true };
+      return { mode: a.mode ?? 'private', escrowStale: a.escrowStale === true, escrowStored: a.escrowStored === true };
     });
   }
 
@@ -549,6 +550,16 @@ export class AccountClient {
       }
       const after = await this.d.api.account();
       await this.writeProfile(u, { ...profile, emailPending: addr, pendingRev: after.emailRev ?? 0 });
+    });
+  }
+
+  /** Mails the pending email's verification link again (session auth, no password; the pending address comes from the sealed profile). */
+  resendEmailVerification(): Promise<void> {
+    return this.serial(async () => {
+      const u = this.requireUnlocked();
+      const profile = await this.readProfile(u, await this.d.api.account());
+      if (!profile.emailPending) return;
+      await this.d.api.resendEmailVerification(profile.emailPending);
     });
   }
 

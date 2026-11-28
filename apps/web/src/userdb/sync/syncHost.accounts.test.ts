@@ -79,6 +79,14 @@ describe('0235 username accounts', () => {
     expect(await code(a.account('signIn', 'alice_1', WRONG_PASSWORD))).toBe('invalid_credentials');
   }, T);
 
+  it('resendEmailVerification is allowed and does nothing without a pending email (review 1 #8)', async () => {
+    const w = await setup();
+    const a = startWorker(sqlite3, createBrowser(w, 'A'));
+    await a.configure();
+    await a.account('signUp', { username: 'resend_name', password: PASSWORD }, CONSENT);
+    expect(await a.account('resendEmailVerification')).toBeNull();
+  }, T);
+
   it('a taken username answers conflict_username', async () => {
     const w = await setup();
     const a = startWorker(sqlite3, createBrowser(w, 'A'));

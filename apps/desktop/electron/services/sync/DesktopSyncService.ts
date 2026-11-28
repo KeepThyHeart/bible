@@ -270,6 +270,7 @@ export class DesktopSyncService {
       askPasswordEachLaunch: s.askPasswordEachLaunch,
       secretStoreWeak: this.persistent.persistence === 'memory',
       networkAllowed: this.d.networkAllowed(),
+      recoveryDismissedAt: s.recoveryDismissedAt,
     };
   }
 
@@ -318,6 +319,8 @@ export class DesktopSyncService {
       api, secrets: this.secrets, status: this.status, kdf: this.d.kdf,
       deviceId: this.d.settings.get().deviceId, deviceName: () => this.d.deviceName(), wantToken: true,
       kdfCost: this.d.kdfCost, minStrength: this.d.minStrength, random: this.d.random,
+      // D7 step 1: no run may be in flight while the keys rotate.
+      beforeKeyChange: async () => { this.stopEngine(); await this.waitNotSyncing(this.d.pauseTimeoutMs ?? 10_000); },
       onUnlocked: (u) => this.onUnlocked(u),
       onSignedOut: () => this.onSignedOut(),
       onWipe: async () => { /* desktop keeps the user's data: wipe means sync bookkeeping only (see onSignedOut) */ },
@@ -674,6 +677,15 @@ export class DesktopSyncService {
     await this.net(() => this.client().account.addOrChangeEmail(v.email, v.password));
   }
 
+  async resendEmailVerification(): Promise<void> {
+    await this.net(() => this.client().account.resendEmailVerification());
+  }
+
+  async dismissRecoveryNotice(v: { at: string }): Promise<void> {
+    if (typeof v?.at !== 'string' || v.at === '' || v.at.length > 64) throw new AccountsServiceError('bad_request');
+    this.d.settings.update({ recoveryDismissedAt: v.at });
+  }
+
   async removeEmail(v: { password: string }): Promise<void> {
     await this.net(() => this.client().account.removeEmail(v.password));
   }
@@ -682,7 +694,7 @@ export class DesktopSyncService {
     await this.net(() => this.client().account.setUsername(v.username, v.password));
   }
 
-  async mode(): Promise<{ mode: 'recoverable' | 'private'; escrowStale: boolean }> {
+  async mode(): Promise<{ mode: 'recoverable' | 'private'; escrowStale: boolean; escrowStored: boolean }> {
     return this.net(() => this.client().account.mode());
   }
 
@@ -726,7 +738,16 @@ export class DesktopSyncService {
       if (!v.password) throw new AccountsServiceError('password_required');
       const password = v.password;
       await this.net(async () => {
-        const currentAuthKey = await this.client().account.currentAuthKeyFor(password);
+        const bundle = this.client();
+        const currentAuthKey = await bundle.account.currentAuthKeyFor(password);
+        // Check the password with the server first (an empty purge changes nothing): the engine would otherwise record
+        // "off" and have its purge refused, leaving the server copies behind while the switch reads off.
+        try {
+          await bundle.api.purgeRecords({ ids: [], currentAuthKey });
+        } catch (e) {
+          if (e instanceof Sync.SyncHttpError && (e.status === 401 || e.status === 403)) throw new Sync.AccountError('invalid_credentials');
+          throw e;
+        }
         await engine.setSyncWriting(false, { currentAuthKey });
       });
     }

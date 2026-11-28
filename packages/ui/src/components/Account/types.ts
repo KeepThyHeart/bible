@@ -119,12 +119,14 @@ export interface ItemRef { id: string; /** Machine type, e.g. 'user_note'. */ ty
 
 export type IdentityPanelLabels = L<'title' | 'email' | 'noEmail' | 'pendingEmail' | 'addEmail' | 'changeEmail' | 'newEmail' | 'removeEmail'
   | 'removeEmailBlocked' | 'username' | 'noUsername' | 'setUsername' | 'changeUsername' | 'newUsername' | 'usernameInvalid' | 'currentPassword'
-  | 'save' | 'busy' | 'cancel' | 'verifyHint'>;
+  | 'save' | 'busy' | 'cancel' | 'verifyHint' | 'resend' | 'resent'>;
 export interface IdentityPanelProps {
   email?: string; /** A new address waiting for its verification link. */ emailPending?: string; username?: string; mode: AccountMode;
   onSetEmail(v: { email: string; password: string }): Promise<void>;
   onRemoveEmail(v: { password: string }): Promise<void>;
   onSetUsername(v: { username: string; password: string }): Promise<void>;
+  /** Mail the pending address's verification link again (shown only with `emailPending`). */
+  onResendEmail?(): Promise<void>;
   onClose?(): void; busy?: boolean; error?: string; labels?: Partial<IdentityPanelLabels> }
 
 export type ModeSettingLabels = L<'title' | 'recoverable' | 'recoverableHint' | 'private' | 'privateHint' | 'signsOutOthers' | 'clearHistory'
@@ -132,6 +134,7 @@ export type ModeSettingLabels = L<'title' | 'recoverable' | 'recoverableHint' | 
 export interface ModeSettingProps {
   mode: AccountMode; /** A verified email exists (needed for Recoverable). */ hasVerifiedEmail: boolean; escrowAvailable: boolean;
   /** The server escrow key changed: the account reads as private until the wrap is added again. */ escrowStale?: boolean;
+  /** An escrow wrap is stored although the mode reads private: "Only I can unlock" can still be submitted to remove it. */ escrowStored?: boolean;
   onSetMode(v: { mode: AccountMode; password: string; clearHistory: boolean }): Promise<void>;
   onCancel?(): void; busy?: boolean; error?: string; labels?: Partial<ModeSettingLabels> }
 

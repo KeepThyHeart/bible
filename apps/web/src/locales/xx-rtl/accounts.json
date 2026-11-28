@@ -281,7 +281,9 @@
       "save": "‏Save‏",
       "busy": "‏Saving...‏",
       "cancel": "‏Cancel‏",
-      "verifyHint": "‏We sent a link to the new address. The change takes effect when you open it.‏"
+      "verifyHint": "‏We sent a link to the new address. The change takes effect when you open it.‏",
+      "resend": "‏Resend the link‏",
+      "resent": "‏Link sent again.‏"
     },
     "mode": {
       "title": "‏Who can unlock your data‏",

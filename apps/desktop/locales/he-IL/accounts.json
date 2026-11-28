@@ -231,6 +231,8 @@
   "accounts.identity.busy": "שומר...",
   "accounts.identity.cancel": "ביטול",
   "accounts.identity.verifyHint": "שלחנו קישור לכתובת החדשה. השינוי ייכנס לתוקף כשתפתחו אותו.",
+  "accounts.identity.resend": "שליחת הקישור שוב",
+  "accounts.identity.resent": "הקישור נשלח שוב.",
   "accounts.mode.title": "מי יכול לפתוח את הנתונים שלכם",
   "accounts.mode.recoverable": "מוצפן, ואנחנו יכולים לעזור לשחזר",
   "accounts.mode.recoverableHint": "פתיחת קישור האיפוס מהאימייל יכולה להחזיר גישה, גם בלי קוד השחזור.",

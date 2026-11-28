@@ -135,7 +135,8 @@ export function SignedInView({ store = accountStore }: { store?: AccountStore })
         usage={{ bytesUsed: s.account?.bytesUsed ?? 0, quotaBytes: s.account?.quotaBytes ?? s.info?.quotaBytes ?? 0 }}
         devices={s.devices}
         labels={labels.accountPanel}
-        lastRecoveryAt={s.account?.lastRecoveryAt}
+        lastRecoveryAt={store.recoveryNoticeDismissed(s.account?.lastRecoveryAt) ? undefined : s.account?.lastRecoveryAt}
+        onDismissRecoveryNotice={() => store.dismissRecoveryNotice(s.account?.lastRecoveryAt)}
         rotateRecommended={s.account?.rotateRecommended === true}
         onRotate={() => store.openDialog('rotateKeys')}
         localOnly={s.syncWriting === false ? s.status.localOnly : undefined}
@@ -337,7 +338,7 @@ export function AccountScreen({ dialog, store = accountStore }: { dialog: Accoun
             email={s.profile?.email} emailPending={s.profile?.emailPending} username={s.profile?.username}
             mode={s.accountMode?.mode ?? 'private'} busy={s.busy} error={errorFor('identity')} labels={labels.identity}
             onSetEmail={(v) => must(store.setEmail(v))} onRemoveEmail={(v) => must(store.removeEmail(v))}
-            onSetUsername={(v) => must(store.setUsername(v))} onClose={() => store.openDialog('account')}
+            onSetUsername={(v) => must(store.setUsername(v))} onResendEmail={() => must(store.resendEmail())} onClose={() => store.openDialog('account')}
           />
         </div>
       );
@@ -345,7 +346,7 @@ export function AccountScreen({ dialog, store = accountStore }: { dialog: Accoun
       return (
         <div class="kth-account__stack">
           <Mode
-            mode={s.accountMode?.mode ?? 'private'} escrowStale={s.accountMode?.escrowStale}
+            mode={s.accountMode?.mode ?? 'private'} escrowStale={s.accountMode?.escrowStale} escrowStored={s.accountMode?.escrowStored}
             hasVerifiedEmail={Boolean(s.profile?.email) && s.account?.emailVerified !== false}
             escrowAvailable={Boolean(s.info?.escrow)} busy={s.busy} error={errorFor('mode')} labels={labels.mode}
             onSetMode={(v) => must(store.setMode(v))} onCancel={() => store.openDialog('account')}

@@ -231,6 +231,8 @@
   "accounts.identity.busy": "جارٍ الحفظ...",
   "accounts.identity.cancel": "إلغاء",
   "accounts.identity.verifyHint": "أرسلنا رابطًا إلى العنوان الجديد. يسري التغيير عند فتحه.",
+  "accounts.identity.resend": "إعادة إرسال الرابط",
+  "accounts.identity.resent": "أُعيد إرسال الرابط.",
   "accounts.mode.title": "من يستطيع فتح بياناتك",
   "accounts.mode.recoverable": "مشفّرة، ويمكننا مساعدتك في استردادها",
   "accounts.mode.recoverableHint": "يمكن لفتح رابط إعادة التعيين من بريدك الإلكتروني استعادة الوصول، حتى بدون رمز الاسترداد.",

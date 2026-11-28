@@ -231,6 +231,8 @@
   "accounts.identity.busy": "⟦Šåṽîñĝ... ··⟧",
   "accounts.identity.cancel": "⟦Çåñçéļ ··⟧",
   "accounts.identity.verifyHint": "⟦Ŵé šéñţ å ļîñķ ţø ţĥé ñéŵ åððŕéšš. Ţĥé çĥåñĝé ţåķéš éƒƒéçţ ŵĥéñ ýøü øþéñ îţ. ······················⟧",
+  "accounts.identity.resend": "⟦Ŕéšéñð ţĥé ļîñķ ····⟧",
+  "accounts.identity.resent": "⟦Ļîñķ šéñţ åĝåîñ. ····⟧",
   "accounts.mode.title": "⟦Ŵĥø çåñ üñļøçķ ýøüŕ ðåţå ·······⟧",
   "accounts.mode.recoverable": "⟦Éñçŕýþţéð, åñð ŵé çåñ ĥéļþ ýøü ŕéçøṽéŕ îţ ············⟧",
   "accounts.mode.recoverableHint": "⟦Øþéñîñĝ ţĥé ŕéšéţ ļîñķ ƒŕøɱ ýøüŕ éɱåîļ çåñ ŕéšţøŕé åççéšš, éṽéñ ŵîţĥøüţ ýøüŕ ŕéçøṽéŕý çøðé. ···························⟧",

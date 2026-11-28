@@ -90,8 +90,7 @@ function AccountSectionBody() {
   const [resent, setResent] = useState(false);
   const [view, setView] = useState<AccountView | null>(null);
   const [historyDone, setHistoryDone] = useState(false);
-  const [dismissedRecovery, setDismissedRecovery] = useState<string | null>(null);
-  const noteHistoryId = useAccountsStore((s) => s.noteHistoryId);
+    const noteHistoryId = useAccountsStore((s) => s.noteHistoryId);
   const resetFlow = useAccountsStore((s) => s.resetFlow);
   const { profile, mode: accountMode, syncWriting } = store;
 
@@ -168,7 +167,7 @@ function AccountSectionBody() {
       <button type="button" className="kth-btn kth-btn--sm" onClick={close}>{t('accounts.close')}</button>
     );
     const hasVerifiedEmail = !!profile?.email && account?.emailVerified !== false;
-    const recoveredAt = account?.lastRecoveryAt && account.lastRecoveryAt !== dismissedRecovery ? account.lastRecoveryAt : null;
+    const recoveredAt = account?.lastRecoveryAt && account.lastRecoveryAt !== settings.recoveryDismissedAt ? account.lastRecoveryAt : null;
     body = (
       <>
         {status.paused ? <PausedBanner paused={status.paused} labels={labels} /> : null}
@@ -192,7 +191,7 @@ function AccountSectionBody() {
           username={profile?.username}
           mode={accountMode?.mode}
           lastRecoveryAt={recoveredAt}
-          onDismissRecoveryNotice={() => setDismissedRecovery(account?.lastRecoveryAt ?? null)}
+          onDismissRecoveryNotice={() => { if (account?.lastRecoveryAt) void store.dismissRecoveryNotice(account.lastRecoveryAt); }}
           rotateRecommended={account?.rotateRecommended === true}
           onRotate={() => { setView('rotate'); store.clearError(); }}
           localOnly={status.localOnly}
@@ -220,13 +219,14 @@ function AccountSectionBody() {
             onSetEmail={(v) => store.addOrChangeEmail(v)}
             onRemoveEmail={(v) => store.removeEmail(v.password)}
             onSetUsername={(v) => store.setUsername(v)}
+            onResendEmail={() => store.resendEmail()}
             onClose={close}
           />
         ) : null}
         {view === 'mode' ? (
           <ModeSetting
             mode={accountMode?.mode ?? 'private'} hasVerifiedEmail={hasVerifiedEmail} escrowAvailable={!!server?.escrow}
-            escrowStale={accountMode?.escrowStale} busy={busy} error={errorFor('mode')} labels={labels.mode}
+            escrowStale={accountMode?.escrowStale} escrowStored={accountMode?.escrowStored} busy={busy} error={errorFor('mode')} labels={labels.mode}
             onSetMode={async (v) => { await store.setMode(v); setView(null); }}
             onCancel={close}
           />

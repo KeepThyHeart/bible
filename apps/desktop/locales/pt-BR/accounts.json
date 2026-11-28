@@ -231,6 +231,8 @@
   "accounts.identity.busy": "Salvando...",
   "accounts.identity.cancel": "Cancelar",
   "accounts.identity.verifyHint": "Enviamos um link para o novo endereço. A alteração entra em vigor quando você abri-lo.",
+  "accounts.identity.resend": "Reenviar o link",
+  "accounts.identity.resent": "Link reenviado.",
   "accounts.mode.title": "Quem pode desbloquear seus dados",
   "accounts.mode.recoverable": "Criptografado, e podemos ajudar você a recuperá-lo",
   "accounts.mode.recoverableHint": "Abrir o link de redefinição do seu e-mail pode restaurar o acesso, mesmo sem o código de recuperação.",

@@ -64,16 +64,23 @@ describe('loadMasterKey', () => {
     expect(() => loadMasterKey({ stateDir, masterKeyFile: j, env: {} })).toThrow(AccountsConfigError);
   });
 
-  it('refuses a key file inside the sync state dir, also through a symlink', () => {
+  it('refuses a key file anywhere inside the app data dir, also through a symlink (review 1 #9)', () => {
+    const appDir = join(root, 'data');
     const inside = join(stateDir, 'master.key');
     writeFileSync(inside, KEY);
-    expect(() => loadMasterKey({ stateDir, masterKeyFile: inside, env: {} })).toThrow(/inside the sync state directory/);
+    expect(() => loadMasterKey({ stateDir: appDir, masterKeyFile: inside, env: {} })).toThrow(/inside the app data directory/);
     const link = join(root, 'link.key');
     symlinkSync(inside, link);
-    expect(() => loadMasterKey({ stateDir, masterKeyFile: link, env: {} })).toThrow(/inside the sync state directory/);
+    expect(() => loadMasterKey({ stateDir: appDir, masterKeyFile: link, env: {} })).toThrow(/inside the app data directory/);
     const sibling = join(root, 'data', 'plugin-data', 'sync-other.key');
     writeFileSync(sibling, KEY);
-    expect(loadMasterKey({ stateDir, masterKeyFile: sibling, env: {} }).source).toBe('file');
+    expect(() => loadMasterKey({ stateDir: appDir, masterKeyFile: sibling, env: {} })).toThrow(/inside the app data directory/);
+    const top = join(appDir, 'top.key');
+    writeFileSync(top, KEY);
+    expect(() => loadMasterKey({ stateDir: appDir, masterKeyFile: top, env: {} })).toThrow(/inside the app data directory/);
+    const outside = join(root, 'outside.key');
+    writeFileSync(outside, KEY);
+    expect(loadMasterKey({ stateDir: appDir, masterKeyFile: outside, env: {} }).source).toBe('file');
   });
 
   it('an unreadable file is a config error that does not print the path', () => {
