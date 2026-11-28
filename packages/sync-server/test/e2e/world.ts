@@ -40,6 +40,10 @@ export interface DeviceOptions {
   syncWritingDefault?: boolean;
   /** Extension key-value opt-in predicate for the core ext.kv codec (default: no extension syncs). */
   extKvSyncs?: (extensionId: string) => boolean;
+  /** This device's wall clock (clock-skew tests); also feeds the HLC. */
+  now?: () => number;
+  /** Engine automatic-backup hook (the brake's 'large-change' backup). */
+  onBackup?: (reason: Sync.BackupReason) => Promise<void>;
 }
 
 export interface Net { t: TestServer & { mail: Mailbox }; baseUrl: string; close(): Promise<void> }
@@ -89,6 +93,8 @@ export class Device {
   offline = false;
   /** Method + path of every request this device made. */
   readonly requests: string[] = [];
+  /** Fault injection: wraps every request that is not `offline`; call `next()` to let it reach the real server. */
+  fetchHook: ((req: { method: string; path: string }, next: () => Promise<Response>) => Promise<Response>) | null = null;
 
   constructor(net: Net, n: number, opts: DeviceOptions = {}) {
     this.opts = opts;
@@ -106,7 +112,8 @@ export class Device {
       fetch: (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
         if (this.offline) throw new TypeError('fetch failed');
         this.requests.push(`${init?.method ?? 'GET'} ${new URL(String(input)).pathname}`);
-        return globalThis.fetch(input, init);
+        const next = (): Promise<Response> => globalThis.fetch(input, init);
+        return this.fetchHook ? this.fetchHook({ method: init?.method ?? 'GET', path: new URL(String(input)).pathname }, next) : next();
       }) as typeof fetch,
     });
     this.account = new Sync.AccountClient({
@@ -128,6 +135,8 @@ export class Device {
       // Section 13: writing (notes) stays on the device unless the account setting is on; these scenarios sync it.
       syncWritingDefault: this.opts.syncWritingDefault ?? true,
       ...(this.opts.pageSize ? { pageSize: this.opts.pageSize } : {}),
+      ...(this.opts.now ? { now: this.opts.now } : {}),
+      ...(this.opts.onBackup ? { onBackup: this.opts.onBackup } : {}),
       ...(this.opts.pushLimits ? { pushLimits: this.opts.pushLimits } : {}),
     });
   }
@@ -211,4 +220,14 @@ export function recordsByAccount(net: Net): Record<string, number> {
   const out: Record<string, number> = {};
   for (const r of net.t.sql.queryAll<{ account_id: string; n: number }>('SELECT account_id, COUNT(*) AS n FROM record GROUP BY account_id')) out[r.account_id] = r.n;
   return out;
+}
+
+/** A HistoryClient over this device's current engine (real server history, real decryption). */
+export function historyOf(d: Device): Sync.HistoryClient {
+  const u = d.account.unlocked;
+  if (!d.engine || !u) throw new Error('device is not unlocked');
+  return new Sync.HistoryClient({
+    api: d.api, cipher: Sync.createRecordCipher(u), engine: d.engine, status: d.status, tracker: d.tracker,
+    codecs: Sync.createCodecRegistry(Sync.createCoreCodecs()),
+  });
 }
