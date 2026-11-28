@@ -11,6 +11,17 @@ export interface SyncStatus {
    */
   tooLarge?: number; tooLargeLimit?: number;
   error?: { code: ApiErrorCode | 'crypto' | 'network' | 'internal'; message: string };
+  /**
+   * 0235 section 5: the mass-delete brake is holding deletes. `send`: these local deletes were not pushed (everything
+   * else was); `receive`: the run stopped before applying them. `deletes` counts root deletes only (cascaded children
+   * are not counted); `byKind` by record kind. Cleared by `confirmDeletes`, `keepDeleted`, `keepMine` and a run that
+   * does not trip.
+   */
+  paused?: { direction: 'send' | 'receive'; deletes: number; byKind: Record<string, number> };
+  /** 0235 section 13: writing items kept on this device only while "Sync my writing" is off (absent before a count). */
+  localOnly?: number;
+  /** 0235: something worth telling the user that did not stop sync (an automatic backup failed). */
+  warning?: { code: 'backup_failed'; message: string };
 }
 export interface SyncStatusStore extends ReadableStore<SyncStatus> { set(patch: Partial<SyncStatus>): void }
 
@@ -37,9 +48,12 @@ export function createSyncStatusStore(initial?: Partial<SyncStatus>): SyncStatus
       let changed = false;
       for (const key of Object.keys(patch) as Array<keyof SyncStatus>) {
         const value = patch[key];
+        const cur = snapshot[key];
         const same = key === 'error'
           ? sameError(snapshot.error, value as SyncStatus['error'])
-          : snapshot[key] === value;
+          : typeof value === 'object' && value !== null && typeof cur === 'object' && cur !== null
+            ? JSON.stringify(cur) === JSON.stringify(value)   // paused / warning: plain data, compared by value
+            : cur === value;
         if (same && (key in snapshot || value === undefined)) continue;
         changed = true;
         if (value === undefined) delete (next as unknown as Record<string, unknown>)[key];

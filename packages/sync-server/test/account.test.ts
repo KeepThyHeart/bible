@@ -41,8 +41,10 @@ describe('info and prelogin', () => {
     const t = makeServer({ signupOpen: false, quotaBytes: 5000, minAge: 13, termsUrl: 'https://x/terms' });
     const res = await request(t.app).get(`${PREFIX}/info`);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ apiVersion: 1, signupOpen: false, quotaBytes: 5000, minKdf: { m: 19456, t: 2 },
-      minAge: 13, termsUrl: 'https://x/terms', maxRecordBytes: 1024 * 1024 + 64 });
+    expect(res.body).toMatchObject({ apiVersion: 1, signupOpen: false, quotaBytes: 5000, minKdf: { m: 19456, t: 2 },
+      minAge: 13, termsUrl: 'https://x/terms', maxRecordBytes: 1024 * 1024 + 64, historyDays: 30, allowUsernameOnly: true });
+    expect(res.body.escrow.key).toMatch(/^[A-Za-z0-9_-]{87}$/);
+    expect(res.body.escrow.keyId).toMatch(/^[0-9a-f]{16}$/);
     expect(res.headers['cache-control']).toBe('no-store');
   });
 
@@ -63,7 +65,7 @@ describe('info and prelogin', () => {
     const f1 = await request(t.app).post(`${PREFIX}/prelogin`).send({ email: 'nobody@example.com' });
     const f2 = await request(t.app).post(`${PREFIX}/prelogin`).send({ email: ' NoBody@Example.com ' });
     expect(real.status).toBe(200);
-    expect(real.body).toEqual({ kdf: c.material.kdf });
+    expect(real.body).toEqual({ kdf: c.material.kdf, auth: { v: 1 } });
     expect(f1.status).toBe(200);
     expect(f2.body).toEqual(f1.body);
     expect(Object.keys(f1.body)).toEqual(Object.keys(real.body));
@@ -73,14 +75,14 @@ describe('info and prelogin', () => {
     const other = await request(t.app).post(`${PREFIX}/prelogin`).send({ email: 'other@example.com' });
     expect(other.body.kdf.salt).not.toBe(f1.body.kdf.salt);
     // A different server secret gives a different (but again stable) salt.
-    const t2 = makeServer({ serverSecret: new Uint8Array(32).fill(9) });
+    const t2 = makeServer({ masterKey: new Uint8Array(32).fill(9) });
     const g = await request(t2.app).post(`${PREFIX}/prelogin`).send({ email: 'nobody@example.com' });
     expect(g.body.kdf.salt).not.toBe(f1.body.kdf.salt);
   });
 
   it('rejects a malformed email and malformed JSON with bad_request', async () => {
     const t = makeServer();
-    const a = await request(t.app).post(`${PREFIX}/prelogin`).send({ email: 'not-an-email' });
+    const a = await request(t.app).post(`${PREFIX}/prelogin`).send({ email: 'not an@email' });
     expect(a.status).toBe(400);
     expect(a.body.error).toBe('bad_request');
     const b = await request(t.app).post(`${PREFIX}/prelogin`).set('Content-Type', 'application/json').send('{"email":');
@@ -120,8 +122,10 @@ describe('signup, login, logout', () => {
 
     const acct = await agent.get(`${PREFIX}/account`);
     expect(acct.status).toBe(200);
-    expect(acct.body).toEqual({ email: 'reader@example.com', emailVerified: true, bytesUsed: 0,
+    expect(acct.body).toMatchObject({ emailVerified: true, bytesUsed: 0, hasEmail: true, hasUsername: false,
+      emailRev: 0, mode: 'private', escrowStale: false, profileSealed: null, lastRecoveryAt: null, historyBytes: 0,
       quotaBytes: 100 * 1024 * 1024, createdAt: new Date(t.clock.t).toISOString(), recordCount: 0 });
+    expect(acct.body).not.toHaveProperty('email');
 
     const lo = await agent.post(`${PREFIX}/logout`).set('Origin', ORIGIN);
     expect(lo.status).toBe(204);
@@ -194,8 +198,10 @@ describe('signup, login, logout', () => {
     const hashes = rows.map((r) => Buffer.from(r.token_hash).toString('hex')).sort();
     expect(hashes).toEqual([sha(token).toString('hex'), sha(cookieToken).toString('hex')].sort());
     const acct = t.sql.queryOne<{ auth_hash: Buffer; recovery_auth_hash: Buffer }>('SELECT * FROM account')!;
-    expect(Buffer.from(acct.auth_hash).equals(sha(c.material.authKey))).toBe(true);
-    expect(Buffer.from(acct.recovery_auth_hash).equals(sha(c.material.recoveryAuthKey))).toBe(true);
+    // Keyed MACs (bound to slot and account id), not bare hashes: nothing to test guesses against without the master key.
+    expect(Buffer.from(acct.auth_hash).equals(sha(c.material.authKey))).toBe(false);
+    expect(Buffer.from(acct.recovery_auth_hash).equals(sha(c.material.recoveryAuthKey))).toBe(false);
+    expect(acct.auth_hash).toHaveLength(32);
     // No secret appears anywhere in the database, as text or as raw bytes.
     const dump = t.sql.db.serialize();
     for (const secret of [token, cookieToken, c.material.authKey, c.material.recoveryAuthKey]) {
@@ -259,7 +265,7 @@ describe('cookie, origin and bearer', () => {
     const { c, token } = await signup(t);
     const acct = await request(t.app).get(`${PREFIX}/account`).set('Authorization', `Bearer ${token}`);
     expect(acct.status).toBe(200);
-    expect(acct.body.email).toBe(c.email);
+    expect(acct.body.hasEmail).toBe(true);
     const put = await request(t.app).put(`${PREFIX}/keys`).set('Authorization', `Bearer ${token}`)
       .set('Cookie', 'kth_sync=garbage')
       .send({ kind: 'recovery', currentAuthKey: c.material.authKey, recoveryAuthKey: b64(32), wrappedAkRecovery: b64(60) });
@@ -275,7 +281,7 @@ describe('cookie, origin and bearer', () => {
     expect((await request(t.app).get(`${PREFIX}/account`).set('Authorization', `Bearer ${token}`)).status).toBe(401);
     const purged = await t.server.purgeExpired();
     // The unverified account itself is past its 7-day grace too.
-    expect(purged).toEqual({ accounts: 1, tokens: 0, sessions: 0 });
+    expect(purged).toEqual({ accounts: 1, tokens: 0, sessions: 0, history: 0 });
     expect(t.sql.queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM session')!.n).toBe(0);
   });
 });
@@ -450,9 +456,9 @@ describe('account scoping', () => {
       [B.c.accountId, 'b'.repeat(32), Buffer.from([1, 2, 3])]);
     t.sql.execute('UPDATE account SET bytes_used = 3, next_seq = 2 WHERE id = ?', [B.c.accountId]);
     const a = await request(t.app).get(`${PREFIX}/account`).set('Authorization', `Bearer ${A.token}`);
-    expect(a.body).toMatchObject({ email: A.c.email, recordCount: 0, bytesUsed: 0 });
+    expect(a.body).toMatchObject({ recordCount: 0, bytesUsed: 0 });
     const b = await request(t.app).get(`${PREFIX}/account`).set('Authorization', `Bearer ${B.token}`);
-    expect(b.body).toMatchObject({ email: B.c.email, recordCount: 1, bytesUsed: 3 });
+    expect(b.body).toMatchObject({ recordCount: 1, bytesUsed: 3 });
     // A changing keys touches only A.
     await request(t.app).put(`${PREFIX}/keys`).set('Authorization', `Bearer ${A.token}`)
       .send({ kind: 'password', currentAuthKey: A.c.material.authKey, kdf: kdf(), authKey: b64(32), wrappedAkPassword: b64(60), signOutOthers: true });

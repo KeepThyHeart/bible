@@ -5,8 +5,8 @@
  * block of `position: fixed`), so it is portalled out of the pane.
  */
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 
 vi.mock('../../contexts/useI18n', () => ({
   useI18n: () => ({ t: (key: string) => key, locale: 'en', i18n: {}, localizer: { formatVerseReference: () => 'John 3:16', formatDate: () => 'Jan 1' } }),
@@ -14,6 +14,7 @@ vi.mock('../../contexts/useI18n', () => ({
 vi.mock('../../services/fileNotesAPI', () => ({ listDirectory: vi.fn().mockResolvedValue([]) }));
 
 import NotesFolderBrowser from './NotesFolderBrowser';
+import { noteHistoryEntry } from '../../services/noteHistoryEntry';
 import type { FileEntry } from '../../services/fileNotesAPI';
 
 const VERSE: FileEntry = { name: '16', path: 'Verse Notes/John/3/16.bn', isDirectory: false, modified: '2026-01-01T00:00:00.000Z' };
@@ -106,6 +107,38 @@ describe('NotesFolderBrowser context menu', () => {
       withIt.unmount();
       renderInPane({ breadcrumbs: [{ label: 'Home', path: '' }] });
       expect(screen.queryByTestId('notes-open-chapter')).toBeNull();
+    });
+  });
+
+  describe('History (0235)', () => {
+    const open = vi.fn();
+    const menu = (entry: FileEntry) => {
+      renderInPane({ entries: [entry], currentPath: 'Documents', isVerseNotesFolder: false });
+      fireEvent.contextMenu(screen.getByRole('button'), { clientX: 5, clientY: 5 });
+    };
+    beforeEach(() => open.mockReset());
+    afterEach(() => noteHistoryEntry.register(null));
+
+    it('is hidden when the accounts module is not active or nobody is signed in', () => {
+      menu(DOC);
+      expect(screen.queryByTestId('menu-note-history')).toBeNull();
+      cleanup();
+      act(() => { noteHistoryEntry.register({ open }); });
+      menu(DOC);
+      expect(screen.queryByTestId('menu-note-history')).toBeNull();
+    });
+
+    it('is shown on a note when signed in and runs the history call with its path', () => {
+      act(() => { noteHistoryEntry.register({ open }); noteHistoryEntry.setSignedIn(true); });
+      menu(DOC);
+      fireEvent.click(screen.getByTestId('menu-note-history'));
+      expect(open).toHaveBeenCalledWith('Documents/Romans 8.bn');
+    });
+
+    it('is not offered on a folder', () => {
+      act(() => { noteHistoryEntry.register({ open }); noteHistoryEntry.setSignedIn(true); });
+      menu({ name: 'Docs', path: 'Documents/Docs', isDirectory: true, modified: DOC.modified });
+      expect(screen.queryByTestId('menu-note-history')).toBeNull();
     });
   });
 });

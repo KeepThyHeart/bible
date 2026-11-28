@@ -31,7 +31,7 @@ describe('push and changes', () => {
     const since = await changes(t, a, '?since=3');
     expect(since.body.records).toHaveLength(1);
     const none = await changes(t, a, '?since=4');
-    expect(none.body).toEqual({ records: [], next: 4, more: false });
+    expect(none.body).toEqual({ records: [], next: 4, more: false, purgeGen: 0 });
   });
 
   it('pages changes with limit and more', async () => {

@@ -36,6 +36,216 @@ the contract text below it is the original, with the superseded parts marked.
 - **Sign-out zeroes key bytes (0218).** `AccountClient.forget` overwrites the account key, record-id key and data keys after `onSignedOut` (engine stopped) and `onWipe`.
 - **Hosts:** the web server module is `apps/web/server/modules/accounts` (flag `accounts`, which requires `localUserDb`); the desktop IPC section (13) is replaced by the accounts feature module's `AccountsApi`; the UI components (14) live in `packages/ui/src/components/Account`.
 
+### Task 0235 (accounts ready for testing)
+
+Design: `work/0235-accounts-ready/out/design.md` (section 14 overrides earlier sections). Every item is additive on the
+wire except the v2 server database, so a pre-0235 client still talks to a 0235 server and the reverse (see
+"Compatibility" below).
+
+**Wire protocol (`api.ts`, routes in `packages/sync-server/src/routes`)**
+
+- **Sign-in identifier.** `PreloginRequest`, `LoginRequest` and `RecoverRequest` carry `login` (email or username; a value
+  with `@` is an email, see `loginKind`). The old `email` field is still accepted. Usernames: NFKC, trimmed, lower-cased,
+  `USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/` (`normaliseUsername`).
+- **Sign-up.** `SignupRequest` has `email?`, `username?` (at least one; `allowUsernameOnly` off requires the email),
+  `profileSealed?` and `material.escrowWrap?` (only with an email). A taken username answers `409 conflict_username`
+  (checked first). A taken email keeps the decoy 201 and mails the owner. An email given together with a username stays
+  pending in its verify token until verified (the client seals it as `emailPending`, `pendingRev` 0); an email-only account is unverified (cannot push) and is purged after 7 days.
+  A username account may push before any email is verified.
+- **`GET info`** adds `escrow` (`{ key, keyId }` or null), `historyDays`, `allowUsernameOnly`. **`PreloginResponse.auth`** is
+  `{ v: 1 }` (fake answers for unknown logins carry it too); a client refuses another `v` with
+  `AccountError('unsupported_auth')`. `v: 1` = Argon2id authKey, verified by an HMAC under a server subkey, so a copied
+  database cannot test guesses.
+- **`AccountResponse`** (all optional, so an old server still parses): `hasEmail`, `hasUsername`, `emailRev`, `mode`
+  (`recoverable` whenever an escrow wrap is stored, even a stale one or with an unverified email; `escrowStored` says a wrap exists, `escrowStale` that its key id is not the server's current one; recovery by email works only when the wrap is current AND the email is verified, which clients show as "Recoverable once your email is verified" otherwise), `escrowStale`,
+  `profileSealed`, `kdf` (the salt source for `currentAuthKey`), `lastRecoveryAt`, `historyBytes`, `rotateRecommended`.
+  `email` is deprecated and no longer sent. `ServerExport` carries no email; the export head adds `profileSealed` and `mode`, and `history[]`
+  holds the retained history ciphertext.
+- **Profile seal.** `profileSealed` = b64url(nonce 12 || AES-256-GCM) under `HKDF-SHA256(accountKey, salt empty, info
+  "kth-profile-v1")`, AAD `"kth-profile-v1" || accountId(16)`, no padding. Content `{ email?, emailPending?, pendingRev?,
+  username? }`. The server stores it and never opens it. Set at sign-up, `reset/confirm`, `keys rotate`, `PUT account/profile`.
+  The client promotes `emailPending` to `email` when `emailRev > pendingRev`.
+- **Escrow wrap (Recoverable mode).** ECIES over P-256 (`crypto/escrow.ts`): ephemeral key pair; `k = HKDF-SHA256(ECDH, salt
+  empty, info "kth-escrow-v1" || accountId(16) || keyId(8) || ephPub(65) || recipientPub(65))`; `wrap = 0x01 || keyId(8) ||
+  ephPub(65) || nonce(12) || AES-256-GCM(k, accountKey, aad "kth-escrow-v1" || accountId(16))`, exactly 134 bytes
+  (`ESCROW_WRAP_LEN`), b64url on the wire. `keyId` = hex of the first 8 bytes of SHA-256(raw public key). The server checks
+  every wrap before storing it: length, known key id, it opens, and the key it yields opens the record-id key and every
+  keyset of the same request (or of the stored material for `kind: 'escrow'`). It never stores an unusable wrap.
+- **`PUT keys`**: `rotate` gains `escrowWrap?` (a wrap keeps Recoverable; absent or null drops the escrow, which is how
+  "Only I can unlock" is set), `profileSealed?`, `purgeHistory?` (also deletes server history in the transaction). New
+  `{ kind: 'escrow', currentAuthKey, escrowWrap }` switches to Recoverable (verified email and server escrow needed).
+  `password` from a recovery session also takes `device` and `wantToken` and then answers a normal `SessionResponse`
+  (every session is dropped first). Recovery sessions may only do `password`.
+- **Reset and restore.** `POST reset/check {token}` -> `{ mode }` (does not consume the token). `POST reset/restore {token,
+  device, wantToken?}` (Recoverable and verified email only): consumes the token, deletes every normal session, sets
+  `last_recovery_at`, returns a **recovery** `SessionResponse` plus `accountKey` (the client unwraps with
+  `unlockWithAccountKey`, with the epoch floor, then sets a new password). Any other state answers the generic bad-link 400.
+  `reset/confirm` (start over) also takes `email` (retyped; compared by HMAC with the account's, else the bad-link 400) and
+  `profileSealed`, and `material.escrowWrap?`. Reset tokens are dropped when the email changes.
+- **Identity routes** (all need `currentAuthKey`, refused to recovery sessions): `POST account/email {email}` (always 204;
+  a verify mail, or an "address already in use" mail), `POST account/email/resend {email}` (session only, always 204, 5 per hour per account (`emailResend`); mails again only when `email` matches the pending verify token, else the unverified account address, so it also works after changing a verified email; an empty body is a no-op), `DELETE account/email` (needs a username and private mode),
+  `PUT account/username` (409 `conflict_username`), `PUT account/profile {profileSealed}` (session only, no key).
+  `DELETE history {currentAuthKey}` clears server history. `verify-email` copies the address hash from the token row and
+  bumps `email_rev`.
+- **Push.** `PushRecord.batch?` (16 hex, the same value the client seals as `b`) and `reseal?: true`. A reseal re-encrypts the
+  same content: no history version, the row keeps its batch (ignored when either side is a tombstone).
+- **Pull.** `PullResponse.purgeGen?` (bumped by every `records/purge`; absent on older servers).
+- **`POST records/purge {ids (<=500, 32 hex), currentAuthKey?}`** -> `{ purged, purgeGen }`. Normal sessions only, rate
+  limited, logs only a count. An empty `ids` list is a password check and does not bump `purge_gen`. A 403 (wrong `currentAuthKey`) purges nothing; the client keeps the purge due, so the next run purges with the session alone (a 401 means signed out). Deletes the `record` rows and all `record_version` rows of those ids, recomputes `bytes_used`
+  and `history_bytes`, issues no seq and writes no tombstone, then compacts the database. The only way a record leaves the
+  server without a tombstone. `currentAuthKey` is sent by the first pass of a user-initiated turn-off.
+- **`GET history?kind=deleted|record|activity|batch&record=&batch=&before=&limit=`** -> `HistoryResponse { items, more,
+  before? }` (default limit 200, max 1000, also bounded by `maxPullBytes`; recovery sessions refused). `HistoryItem = { id,
+  cursor, at, batch, afterSeq, afterDeleted, currentSeq, before, after, current }`, each of `before` / `after` / `current` a
+  `{ seq, deleted, blob }` or null: `before` is null for a creation; `after` is the version the change wrote while it is
+  retained; `current` is the live row only when it differs from `after`. `cursor` is the immutable `change_seq` of a version
+  row (the version's `born_seq` for a creation); pages run by `cursor` descending and `before` is the last item's cursor.
+  `deleted` = deletions whose live row is still the tombstone; `activity` = edits plus creations; `record` needs `record`
+  (32 hex); `batch` needs `batch` (16 hex). (The `cursor` comment in `api.ts` still says `replaced_by_seq`; the store uses
+  `change_seq`.)
+- **Error codes** added: `conflict_username` (409), `unsupported_auth` (client side, from prelogin). `AccountError` adds
+  `invalid_username`, `invalid_email`, `identifier_required`, `escrow_unavailable`. `email_unverified` is now returned by
+  push only for an email-only account.
+- **`SYSTEM_BATCH` = `0000000000000000`.** Set by `install` enrolment, `resetForNewAccount`, detach and turn-on uploads.
+  Activity shows it as one "Initial upload" entry with no Undo (`HistoryError('system_batch')`).
+- **Rate limits and logs.** Limit keys use lookup hashes (never the address); username-only sign-ups have a per-IP limit
+  (`usernameSignup`). Nothing logs an email, username, hash, token or key.
+
+**Server storage (summary; schema in `store/schema.ts`, v2)**
+
+- Identifiers are stored only as `HMAC-SHA256(lookupKey, "kth-lookup-v1" 0x00 kind 0x00 normalised)` (`email_hash`,
+  `username_hash`); `CHECK` that one is set. Wraps (`wrapped_ak_*`, `wrapped_idk`, `keyset.wrapped_data_key`, `escrow_wrap`)
+  are sealed under a master-key subkey (`s1.<keyId>.<...>`); the master secret is `KTH_ACCOUNTS_MASTER_KEY` or a key file
+  (operator docs). A v1 database that holds accounts is refused (no migration).
+- New columns: `account.{email_rev, auth_v, key_id, escrow_wrap, escrow_key_id, profile_sealed, last_recovery_at,
+  rotate_recommended, purge_gen, history_bytes, history_floor_seq}` (`history_floor_seq` is set by a rotate that clears history: rows written before it get no version row); `record.{batch, written_at, first, born_seq}`; `email_token.email_hash`.
+- `record_version` holds replaced versions (ciphertext). Rules in `push`: a reseal writes no version; a live-to-live edit
+  within `coalesceMs` (10 min) of the previous version's replacement joins it and the **new** batch owns the change; else
+  the old row is inserted; at most `maxVersions` (50) per record, then the oldest go; `history_bytes` over `history.bytes`
+  (default the account quota) evicts the oldest and never fails a push. `purgeExpired` deletes versions older than
+  `history.days` (30; 0 = off). History is not counted in `bytes_used`.
+- Deleted data is really gone: `secure_delete = ON`, `auto_vacuum = INCREMENTAL`, and `store.compact()` (incremental vacuum
+  plus `wal_checkpoint(TRUNCATE)`) after account delete, start-over, `DELETE history`, `purgeHistory`, `records/purge` and
+  the hourly purge.
+
+**Compatibility with older clients**
+
+- The sealed `b` (`RecordPlaintext.b?`) and `PushRecord.batch` are optional. A 0063/0150 client pushes without them;
+  its changes are stored with `batch NULL`. Activity groups such versions per record (`u-<cursor>-<id>` ids, not
+  server-tagged), and Undo of one is limited to that record. A client drops `b` if sealing it would exceed the record limit.
+- A pre-0235 server lacks `escrow`, `historyDays`, `purgeGen`, `auth` and the new `AccountResponse` fields: the client treats
+  them as absent (no Recoverable mode, no history, `auth.v` 1). `login` vs `email`: a 0235 server accepts both.
+- Older clients ignore `del`/`b` extras and keep working; they do not know the `acct.settings` record and upload writing
+  records regardless of the setting (test builds only; noted in the design).
+
+**Change tracking additions (section 4, `tracking/ChangeTracker.ts`)**
+
+- `sync_record` gains `batch TEXT`, `reseal INTEGER NOT NULL DEFAULT 0` and `cat TEXT` ('w' writing | 'g' general | NULL
+  not yet categorised); `install` adds them to an existing table. The triggers and `touch` set `batch = NULL, reseal = 0`
+  on every change; insert/update also reset `cat` (a deletion keeps it).
+- `sync_state` keys added: `first_backup_done`, `writing_off` ('1' while Sync my writing is off), `purge_gen` (highest
+  purge generation seen), `settings_json`, `settings_seq`, `settings_hlc`, `settings_dirty` (the engine-owned
+  `acct.settings` record). `resetForNewAccount` clears `first_backup_done`, `purge_gen` and `settings_seq` and marks the
+  settings dirty; every row gets `batch = SYSTEM`.
+- `ChangeTracker` methods: `stampBatch(rows, batch)`, `assignBatches(gapMs, spanMs, newId)` (selects `dirty = 1 AND batch IS
+  NULL AND reseal = 0` and not held-back writing rows, in `changed_ms` order; a row within `gapMs` (2 s) of the previous row
+  adopts its id; one batch spans at most `spanMs` (10 s)), `categorise(fn)`, `writingRecordIds()`, `detachWriting(ids?)`,
+  `stampWriting(batch)`, `localOnlyCount()`. `dirty()` and `pendingCount()` skip `cat = 'w'` rows while `writing_off = '1'`.
+- `markSynced` clears `batch` and `reseal` only on the clean path; on an `expectRev` mismatch (and in the engine's rebase) it
+  clears `reseal` and keeps `batch`. A delete forgets a row only when `server_seq IS NULL AND hlc IS NULL`: a detached row
+  keeps its HLC, so its tombstone stays local.
+- `RecordCodec` gains `category?`, `parentIds?(d)` and `fkFields?` (brake roots, restore-with-links, writing category).
+
+**Engine additions (section 8, `engine/SyncEngine.ts`)**
+
+- **Options.** `onBackup?(reason: 'first-sync' | 'large-change')`: awaited before the first pull until it succeeds
+  (`first_backup_done`, set only after success) and when the receive brake trips; a failure sets
+  `SyncStatus.warning = { code: 'backup_failed' }` and never blocks. `syncWritingDefault?` (default false; used while the
+  account has no `acct.settings` record; the desktop passes false). `brake?` (`Partial<BRAKE_LIMITS> | false`, tests).
+- **Methods.** `getSyncWriting()`, `setSyncWriting(on, { currentAuthKey? })`, `recordCategory(type, d)`,
+  `restoreVersions(items, batch)` -> `RestoreReport { restored, deleted, skipped }`, `allowBatch(batch)`,
+  `confirmDeletes('send' | 'receive')`, `keepMine()`, `keepDeleted()` -> `{ restored, notRestored }`.
+- **Status.** `SyncStatus.paused?: { direction, deletes, byKind }`, `localOnly?`, `warning?`.
+- **Deadlock warning.** `setSyncWriting`, `restoreVersions`, `keepDeleted` and `confirmDeletes` wait for the running sync to
+  end (the engine's exclusive lock). `onApplied` and adapter `afterApply` run inside that run, so never call them (or
+  `HistoryClient`) from those callbacks and wait for the result.
+- **Run order:** account check, first-sync backup, derived ids, opaque retry, pull, push of the settings record, purge-gen
+  check, purge pass (when due), push. `reencryptAll` sets `dirty = 1, rev + 1, reseal = 1` (and re-seals the settings record);
+  such pushes carry no batch and no `b`. Before each push `assignBatches` persists batches; `prepare` seals `b` and sends `batch`.
+- **Mass-delete brake.** A delete counts only as a root: none of its parents (`parentIds` of its `base_json`) is tombstoned
+  in the same set. It trips above 25 root deletes (`BRAKE_LIMITS.maxDeletes`), or at >= 5 and > 10 % of a kind's tracked
+  rows. The held set is the roots plus all their descendants, parents first. **Send:** everything else is pushed; the held
+  rows wait. `confirmDeletes('send')` lets the next run past; `keepDeleted()` rebuilds the held rows from `base_json`
+  under `applyRemote` and marks them clean (a row with no base is reported in `notRestored`). **Receive:** checked after the
+  page is decrypted and before its transaction, counting only tombstones that open with `del: true` and hit live local rows,
+  cumulative per run; the run stops with the cursor unmoved, `onBackup('large-change')` runs and `paused` is set.
+  `confirmDeletes('receive')` applies them on the next run; `keepMine()` applies the page but leaves each braked row live,
+  dirty, with `server_seq = tomb.seq`, `hlc = max(row.hlc, tomb.h)` so the next push resurrects it. Undo and restore are not
+  exempt: `HistoryClient` counts the deletes first, asks above `confirmAtDeletes` (default 5), then calls `allowBatch`.
+  Purge passes never count.
+- **Restore.** `restoreVersions` writes a new local edit under the same record id. Upserts, in one `applyRemote`
+  transaction, parents first: decode and upsert the row; create the tracker row if missing; `server_seq = max(row.server_seq,
+  current.seq)`, `hlc = max(row.hlc, current.h)` (never the restored version's own `h`), `dirty = 1`, `deleted = 0`, `rev + 1`,
+  the batch; `base_json` untouched. A stale tombstone row on the new local key moves to its own synthetic key. Deletes are
+  ordinary triggered deletes (FK cascades tracked) and every row that became a dirty tombstone is stamped with the batch; with
+  no local row a synthetic tombstone row is created. Skip reasons: `missing-parent`, `unknown-type`, `failed`,
+  `sync-writing-off`. Then `afterApply` / `onApplied` and a debounced push.
+
+**Sync my writing (design section 13 and 14 A)**
+
+- **Writing category** (`RecordCodec.category`, rows tagged `cat`): `user_note`, `user_commentary`, `note_verse_link`,
+  `content_verse_link`, `verse_link` with a note/document/journal/prayer source, `journal_entry`, `prayer_item`,
+  `prayer_update`, `pinned_item` with `item_type = 'note'`, desktop `bn.file`, and conflict copies of those. Everything else
+  (highlights, bookmarks, cross references, collections, reading plans, Memory, extension data) is general and always syncs.
+- **Setting record.** Engine-owned natural-key record `t = 'acct.settings'`, id `deriveRecordId(idk, 'acct.settings', 'v1')`,
+  `d = { syncWriting, purgeGen }`, LWW by HLC, kept in `sync_state`, handled in `applyOne` before any codec lookup. An account
+  with no record is off (default **off**; the sign-up checkbox writes it).
+- **Off.** Push leaves writing rows out (they stay dirty, counted in `SyncStatus.localOnly`); pulls still apply everything.
+  `setSyncWriting(false)` writes and pushes the record, then, after the pull has resolved the setting (our own off accepted or
+  a remote off applied), runs a **purge pass**: `POST records/purge` for every writing record id this device knows with a
+  server seq (live or tombstone) plus writing items in `sync_pending`, 500 per call (`PURGE_BATCH`). Then it detaches the rows
+  locally: `server_seq = NULL, dirty = 1, rev + 1, batch = SYSTEM`; `base_json` and `hlc` are kept, so a later re-upload of
+  identical content is a replay, not a conflict copy. Every device that applies an off record runs the same idempotent pass.
+  Writing tombstones made while off are kept locally and pushed as new tombstones on turn-on (a newer delete wins by HLC).
+- **No tombstones.** A purge produces no change in any pull: other devices keep their local copies and nothing reaches the
+  brake. A purged record can come back only as a fresh upload (`baseSeq null`).
+- **purgeGen.** `account.purge_gen` is bumped by every `records/purge`, returned in `PullResponse.purgeGen` and copied into
+  the settings record. A device that sees a higher value than its stored `purge_gen` detaches all its writing rows (they
+  re-upload when the setting is on, and the purge pass removes them when it is off), whatever the setting says: this heals a
+  missed off-on cycle and a purge made with a stolen session.
+- **Turn-on.** `setSyncWriting(true)` stamps held-back writing rows SYSTEM; they upload as "Initial upload". A stale
+  `server_seq` (from a purge the device missed) meets the synthetic "no such row" conflict and is re-sent as new.
+- `HistoryClient` and `restoreVersions` skip writing types while the setting is off (`sync-writing-off`).
+- **Limit.** Opaque records cannot be categorised and stay on the server.
+
+**HistoryClient (`history/HistoryClient.ts`)**
+
+- Deps: `api` (`history`), `cipher.open`, `engine` (`syncNow`, `restoreVersions`, `allowBatch`, `getSyncWriting`,
+  `recordCategory`), `status` (the engine's store), `tracker.lookupByRecordId`, `codecs.byType`, optional `deviceName`,
+  `now`, `random`, `confirmAtDeletes`.
+- Reads: `deleted({ before })` (Recently deleted), `versions(id)` (newest first), `activity({ before })` (batches grouped by
+  the server tag, newest first; the sealed `b` of the after-version is checked where present and a mismatch marks the item
+  `unverified`, excluded from Undo). Times are epoch ms.
+- Writes: `restore(ids, { withLinks = true, confirm })` (a note brings back items deleted in the same batch that reference it
+  through a codec FK), `restoreVersion(id, versionId)`, `undo(batchId, { force, confirm })` (each record goes back to
+  `before`, or is deleted when `before` is null; records with `currentSeq != afterSeq`, a dirty local row or an unverified
+  item are skipped as `changed-later` unless `force`). Above `confirmAtDeletes` deletes the report has `needsConfirm: n` and
+  nothing is written until called again with `confirm: true`.
+- Every restore and undo first runs `syncNow()` and refuses unless the engine is idle (`HistoryError('not_idle')`);
+  `system_batch`, `unknown_batch` and `failed` are the other codes. Skip reasons: `changed-later`, `unverified`,
+  `unreadable`, `sync-writing-off`, `not-found`, `missing-parent`, `unknown-type`, `failed`. Never call it from `onApplied`.
+
+**AccountClient additions (section 9)**
+
+`signUp({ email?, username?, password, private?, syncWriting?, ... })`, `signIn(login, pw)`, `signInWithRecoveryCode(login,
+code, newPw)`, `setMode(mode, pw, { purgeHistory })`, `mode()`, `rotateKeys` (fresh escrow wrap in Recoverable mode),
+`addOrChangeEmail`, `removeEmail`, `setUsername`, `profile()`, `resetMode(token)`, `restoreWithEmailLink(token, pw, { signIn })`,
+`startOver(token, pw, email?)`, `currentAuthKeyFor(pw)`, `deleteHistory(pw)`. New dep `beforeKeyChange?()`: the host stops the
+engine and awaits its run before `setMode` / `rotateKeys`. Going "Only I can unlock" rotates the account key, drops the
+escrow wrap and signs out other devices; the server keeps no usable escrow copy. After `signIn` / `resume` the host calls
+`profile()` for the email (the status holds none). Username-only accounts have `emailVerified` false: never gate sync on it
+when `hasUsername`.
+
 ---
 
 ## 1. `packages/core/src/Sync/types.ts` — shared primitives

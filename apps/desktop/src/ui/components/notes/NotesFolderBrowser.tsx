@@ -5,6 +5,7 @@ import { RecentFile } from '../../stores/useFileNotesStore';
 import { BreadcrumbSegment } from './NotesBreadcrumb';
 import { useI18n } from '../../contexts/useI18n';
 import PointerMenu from '../shared/PointerMenu';
+import { noteHistoryEntry, useNoteHistoryAvailable } from '../../services/noteHistoryEntry';
 import { deleteKey, revealKey } from '../../utils/platformLabels';
 import PaneEmptyState from '../onboarding/PaneEmptyState';
 import { entryDisplayName as entryDisplayNameFor } from './verseNoteName';
@@ -74,6 +75,7 @@ const NotesFolderBrowser: React.FC<NotesFolderBrowserProps> = ({
   onCompileFolder,
 }) => {
   const { t, localizer } = useI18n();
+  const canHistory = useNoteHistoryAvailable();
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; entry: FileEntry } | null>(null);
   const [dragOverFolder, setDragOverFolder] = useState<string | null>(null);
   const [filterQuery, setFilterQuery] = useState('');
@@ -713,6 +715,17 @@ const NotesFolderBrowser: React.FC<NotesFolderBrowserProps> = ({
               className="w-full px-4 py-1.5 text-sm text-start hover:bg-background-hover"
             >
               {t('userNotesPane.moveToLabel')}
+            </button>
+          )}
+          {canHistory && !contextMenu.entry.isDirectory && contextMenu.entry.path.endsWith('.bn') && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => noteHistoryEntry.open(contextMenu.entry.path)}
+              className="w-full px-4 py-1.5 text-sm text-start hover:bg-background-hover"
+              data-testid="menu-note-history"
+            >
+              {t('notesFolderBrowser.menuHistory')}
             </button>
           )}
           {onCompileFolder && isVerseNotesFolder && contextMenu.entry.isDirectory && isCompilableFolder(contextMenu.entry) && (

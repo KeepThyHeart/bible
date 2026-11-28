@@ -82,7 +82,11 @@ describe('export', () => {
       format: 'kth-sync-export', version: 1,
       account: { ...acct.body, accountId: a.c.accountId, kdf: a.c.material.kdf },
       devices: devs.body.devices, keysets: a.c.material.keysets, records: pulled.body.records,
+      profileSealed: null, mode: 'private',
+      // y was replaced by its tombstone: its live version is retained as history.
+      history: [expect.objectContaining({ id: y, deleted: false, replacedBySeq: 3 })],
     });
+    expect(res.body.account).not.toHaveProperty('email');
     expect(res.body.records).toHaveLength(2);
     expect(res.body.records.some((r: { deleted: boolean }) => r.deleted)).toBe(true);
     const text = JSON.stringify(res.body);

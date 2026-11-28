@@ -14,22 +14,27 @@
  * Browser-safe: no Node imports, nothing runs at module load.
  */
 import {
-  AuthError, KdfParamsError, b64urlEncode, defaultRandom, kdfParamsFromJson, utf8Decode, utf8Encode, validateKdfParams,
+  AuthError, KdfParamsError, b64urlDecode, b64urlEncode, defaultRandom, kdfParamsFromJson, utf8Decode, utf8Encode,
+  validateKdfParams,
 } from '../../Crypto';
-import type { KdfParams, RandomSource } from '../../Crypto';
+import type { KdfParams, KdfParamsJson, RandomSource } from '../../Crypto';
 import type { DeviceId } from '../types';
 import {
   createAccountMaterial, derivePasswordKeys, maxEpoch, newRecoveryWrap, parseRecoveryCode, recoveryAuthKeyFor,
-  rewrapForNewPassword, rotateAccountKey, sealDeviceName, unlockWithPassword, unlockWithRecoveryCode,
+  rewrapForNewPassword, rotateAccountKey, sealDeviceName, unlockWithAccountKey, unlockWithPassword,
+  unlockWithRecoveryCode,
 } from '../crypto/keys';
 import type { UnlockedAccount } from '../crypto/keys';
-import type { DeviceWire, ResetConfirmRequest, SessionResponse, SignupRequest } from '../api';
+import { makeEscrowWrap, openProfile, parseEscrowPublicKey, sealProfile } from '../crypto/escrow';
+import type { AccountProfile } from '../crypto/escrow';
+import { loginKind, normaliseUsername } from '../api';
+import type { AccountResponse, DeviceWire, ResetConfirmRequest, SessionResponse, SignupRequest } from '../api';
 import type { SyncApiClient } from '../engine/SyncApiClient';
 import { deserializeUnlocked, serializeUnlocked } from '../engine/ISecretStore';
 import type { ISecretStore } from '../engine/ISecretStore';
 import { SyncHttpError } from '../engine/ISyncTransport';
 import type { SyncStatusStore } from '../engine/SyncStatus';
-import { emailUserInputs, passwordStrength } from '../password';
+import { identityUserInputs, passwordStrength } from '../password';
 
 type KdfFn = (password: string, params: KdfParams) => Promise<Uint8Array>;
 
@@ -61,6 +66,22 @@ export interface AccountClientDeps {
    * `signOut({ wipeLocal: true })` and `deleteAccount`. Hosts delete the user DB / OPFS / IndexedDB data.
    */
   onWipe?: () => Promise<void>;
+  /**
+   * 0235 D7. Called (awaited) before the account key changes (`setMode('private')`, `rotateKeys`): the host stops the
+   * SyncEngine and waits for any running run, so no old-epoch push is in flight. If the key change then fails, the
+   * client calls `onUnlocked` with the unchanged account so the host can restart the engine.
+   */
+  beforeKeyChange?: () => Promise<void>;
+}
+
+/** Options of the object form of `signUp` (0235 D1, D6, section 13). */
+export interface SignUpOptions {
+  /** At least one of `email` / `username`. */
+  email?: string; username?: string; password: string; consent: SignupRequest['consent'];
+  /** "Only I can unlock": no escrow wrap. Forced when there is no email or the server offers no escrow. */
+  private?: boolean;
+  /** The sign-up checkbox "Sync my writing" (default false). The engine owns the setting record; see the result. */
+  syncWriting?: boolean;
 }
 
 export class WeakPasswordError extends Error {
@@ -79,9 +100,16 @@ export class WeakPasswordError extends Error {
  * - `unsafe_kdf`: the server offered Argon2id parameters below the floor (refused before any Argon2 work).
  * - `invalid_recovery_code`: the recovery code is not 32 base32 characters.
  * - `not_signed_in`: the flow needs an unlocked account and there is none.
+ * - `invalid_username` / `invalid_email` / `identifier_required`: the identifier is malformed or missing (sign-up,
+ *   add email, set username).
+ * - `unsupported_auth`: the server's prelogin names an auth version (D21) this client does not speak.
+ * - `conflict_username`: the server answered 409 `conflict_username` (the name is taken).
+ * - `escrow_unavailable`: Recoverable mode needs the server's escrow key and it offers none (or an unusable one).
  */
 export type AccountErrorCode =
-  | 'invalid_credentials' | 'damaged_keys' | 'unsafe_kdf' | 'invalid_recovery_code' | 'not_signed_in';
+  | 'invalid_credentials' | 'damaged_keys' | 'unsafe_kdf' | 'invalid_recovery_code' | 'not_signed_in'
+  | 'invalid_username' | 'invalid_email' | 'identifier_required' | 'unsupported_auth' | 'conflict_username'
+  | 'escrow_unavailable';
 
 const ACCOUNT_ERROR_MESSAGES: Record<AccountErrorCode, string> = {
   invalid_credentials: 'Email, password or recovery code is incorrect',
@@ -89,6 +117,12 @@ const ACCOUNT_ERROR_MESSAGES: Record<AccountErrorCode, string> = {
   unsafe_kdf: 'The server offered unsafe password settings',
   invalid_recovery_code: 'A recovery code has 32 characters',
   not_signed_in: 'Not signed in',
+  invalid_username: 'A username has 3 to 32 letters, digits, dots, dashes or underscores',
+  invalid_email: 'Enter a valid email address',
+  identifier_required: 'Enter an email address or a username',
+  unsupported_auth: 'This server uses a sign-in method this app does not support',
+  conflict_username: 'That username is taken',
+  escrow_unavailable: 'The server does not offer email recovery',
 };
 
 export class AccountError extends Error {
@@ -126,6 +160,12 @@ function mapCredentialError(e: unknown): unknown {
   return s === 401 || s === 403 ? new AccountError('invalid_credentials') : e;
 }
 
+/** Sign-up and username changes: 409 `conflict_username`, else the credential mapping. */
+function mapNameError(e: unknown): unknown {
+  if (e instanceof SyncHttpError && e.body?.error === 'conflict_username') return new AccountError('conflict_username');
+  return mapCredentialError(e);
+}
+
 /** Unwrap failures become `damaged_keys`; the AuthError (and its message) is dropped. */
 function mapUnlockError(e: unknown): unknown {
   return e instanceof AuthError ? new AccountError('damaged_keys') : e;
@@ -136,6 +176,9 @@ export class AccountClient {
   private readonly random: RandomSource;
   private current: UnlockedAccount | null = null;
   private email: string | null = null;
+  /** The identifier used to sign in (in memory only); prelogin fallback when the server gives no `kdf`. */
+  private login: string | null = null;
+  private profileCache: { sealed: string; profile: AccountProfile } | null = null;
   private reencrypt = false;
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -167,34 +210,74 @@ export class AccountClient {
     return r;
   }
 
-  /** Returns the recovery code: the UI MUST show it and require re-typing 4 random characters before continuing. */
-  signUp(email: string, password: string, consent: SignupRequest['consent']): Promise<{ recoveryCode: string }> {
+  /**
+   * Returns the recovery code (the UI MUST show it and require re-typing 4 random characters before continuing) and
+   * the sign-up checkbox value `syncWriting` (the host passes it to `engine.setSyncWriting`; the engine owns the
+   * setting record, 0235 section 13).
+   *
+   * Object form: at least one of `email` / `username` (D1). Recoverable mode (an escrow wrap of the account key, D6/D8)
+   * is set up when an email is given, the server offers escrow and `private` is not set. The legacy form
+   * `signUp(email, password, consent)` is kept.
+   */
+  signUp(opts: SignUpOptions): Promise<{ recoveryCode: string; syncWriting: boolean }>;
+  signUp(email: string, password: string, consent: SignupRequest['consent']):
+    Promise<{ recoveryCode: string; syncWriting: boolean }>;
+  signUp(a: SignUpOptions | string, password?: string, consent?: SignupRequest['consent']):
+    Promise<{ recoveryCode: string; syncWriting: boolean }> {
+    const o: SignUpOptions = typeof a === 'string' ? { email: a, password: password ?? '', consent: consent! } : a;
     return this.serial(async () => {
-      const addr = email.trim();
-      await this.checkStrength(password, emailUserInputs(addr));
+      const email = o.email?.trim() || undefined;
+      let username: string | undefined;
+      if (o.username !== undefined && o.username.trim() !== '') {
+        username = normaliseUsername(o.username) ?? undefined;
+        if (!username) throw new AccountError('invalid_username');
+      }
+      if (!email && !username) throw new AccountError('identifier_required');
+      if (email && loginKind(email) !== 'email') throw new AccountError('invalid_email');
+      await this.checkStrength(o.password, identityUserInputs(email, username));
       const { accountId, material, unlocked, recoveryCode } = await createAccountMaterial({
-        password, random: this.random, kdf: this.d.kdf, kdfCost: this.d.kdfCost,
+        password: o.password, random: this.random, kdf: this.d.kdf, kdfCost: this.d.kdfCost,
       });
+      // Recoverable mode needs an email, a server escrow key and the user not opting out.
+      if (email && !o.private) {
+        const escrow = await this.serverEscrow();
+        if (escrow) material.escrowWrap = await makeEscrowWrap(unlocked, escrow, this.random);
+      }
+      // With a username the address is not the login: it is pending until verified (emailRev passes pendingRev 0,
+      // then profile() promotes it); an email-only account keeps `email` (its login, with the verify banner).
+      const profile: AccountProfile = {
+        ...(email && !username ? { email } : {}),
+        ...(email && username ? { emailPending: email, pendingRev: 0 } : {}),
+        ...(username ? { username } : {}),
+      };
+      const profileSealed = await sealProfile(unlocked, profile, this.random);
       // The server answers an already-registered address exactly like a new one (and mails the owner), so success
       // here does not prove the account exists; the first authenticated call then fails with 401 ('locked').
-      const res = await this.d.api.signup({
-        email: addr, accountId, material, device: await this.device(unlocked), consent, ...this.tokenFlag(),
-      });
-      await this.establish(unlocked, addr, res);
-      return { recoveryCode };
+      let res: SessionResponse;
+      try {
+        res = await this.d.api.signup({
+          ...(email ? { email } : {}), ...(username ? { username } : {}), accountId, material,
+          device: await this.device(unlocked), consent: o.consent, profileSealed, ...this.tokenFlag(),
+        });
+      } catch (e) {
+        throw mapNameError(e);
+      }
+      await this.establish(unlocked, username ? null : email ?? null, res, username ?? email ?? null);
+      this.profileCache = { sealed: profileSealed, profile };
+      return { recoveryCode, syncWriting: o.syncWriting === true };
     });
   }
 
-  /** Refuses KDF params below floor (before any Argon2 work). */
-  signIn(email: string, password: string): Promise<void> {
+  /** `login` is an email or a username (an `@` means email). Refuses KDF params below floor and unknown auth versions. */
+  signIn(login: string, password: string): Promise<void> {
     return this.serial(async () => {
-      const addr = email.trim();
-      const { authKey, kek } = await this.deriveFor(addr, password);
+      const id = this.normaliseLogin(login);
+      const { authKey, kek } = await this.deriveFor(id, password);
       try {
         let res: SessionResponse;
         try {
           res = await this.d.api.login({
-            email: addr, authKey: b64urlEncode(authKey), device: this.placeholderDevice(), ...this.tokenFlag(),
+            login: id, authKey: b64urlEncode(authKey), device: this.placeholderDevice(), ...this.tokenFlag(),
           });
         } catch (e) {
           throw mapCredentialError(e);
@@ -207,7 +290,7 @@ export class AccountClient {
           throw mapUnlockError(e);
         }
         await this.checkEpochFloor(u);
-        await this.establish(u, addr, res);
+        await this.establish(u, loginKind(id) === 'email' ? id : null, res, id);
         // The login had to carry a placeholder name (no account key yet); store the real sealed one. Best effort.
         try { await this.d.api.setDeviceName({ nameSealed: (await this.device(u)).nameSealed }); } catch { /* cosmetic */ }
       } finally {
@@ -219,23 +302,23 @@ export class AccountClient {
 
   /**
    * Recovery: `recover` opens a recovery session, the code unwraps the account key, then ONE `PUT keys` sets the
-   * new password and a NEW recovery code (the used code is spent). The server then drops every session of the
-   * account (the recovery one too), so we sign in normally with the new password's auth key (no second Argon2).
+   * new password and a NEW recovery code (the used code is spent) and carries this device, so the server answers a
+   * normal session (0235 D9a) and no second Argon2 or identifier is needed. `login` is an email or a username.
    */
-  signInWithRecoveryCode(email: string, code: string, newPassword: string): Promise<{ recoveryCode: string }> {
+  signInWithRecoveryCode(login: string, code: string, newPassword: string): Promise<{ recoveryCode: string }> {
     return this.serial(async () => {
-      const addr = email.trim();
+      const id = this.normaliseLogin(login);
       try {
         parseRecoveryCode(code).fill(0);
       } catch {
         throw new AccountError('invalid_recovery_code');
       }
-      await this.checkStrength(newPassword, emailUserInputs(addr));
+      await this.checkStrength(newPassword, identityUserInputs(id));
       const recoveryAuthKey = await recoveryAuthKeyFor(code);
       let rec: SessionResponse;
       try {
         rec = await this.d.api.recover({
-          email: addr, recoveryAuthKey, device: this.placeholderDevice(), ...this.tokenFlag(),
+          login: id, recoveryAuthKey, device: this.placeholderDevice(), ...this.tokenFlag(),
         });
       } catch (e) {
         throw mapCredentialError(e);
@@ -258,26 +341,28 @@ export class AccountClient {
       }
       const pw = await rewrapForNewPassword(u, newPassword, this.kdfOpts());
       const next = await newRecoveryWrap(u, this.random);
+      let res: SessionResponse | void;
       try {
-        await this.d.api.keys({
+        res = await this.d.api.keys({
           kind: 'password', currentAuthKey: recoveryAuthKey, kdf: pw.kdf, authKey: pw.authKey,
           wrappedAkPassword: pw.wrappedAkPassword, signOutOthers: true,
           recoveryAuthKey: next.recoveryAuthKey, wrappedAkRecovery: next.wrappedAkRecovery,
+          device: await this.device(u), ...this.tokenFlag(),
         });
       } finally {
         // Spent either way: the server dropped the recovery session on success.
         await this.d.secrets.delete('sync.token');
       }
-      let res: SessionResponse;
-      try {
-        res = await this.d.api.login({
-          email: addr, authKey: pw.authKey, device: await this.device(u), ...this.tokenFlag(),
-        });
-      } catch (e) {
-        throw mapCredentialError(e);
+      if (!res) {
+        // A server that does not answer a session here (pre-0235): sign in with the new password's auth key.
+        try {
+          res = await this.d.api.login({ login: id, authKey: pw.authKey, device: await this.device(u), ...this.tokenFlag() });
+        } catch (e) {
+          throw mapCredentialError(e);
+        }
       }
       if (res.accountId !== u.accountId) throw new AccountError('damaged_keys');
-      await this.establish(u, addr, res);
+      await this.establish(u, loginKind(id) === 'email' ? id : null, res, id);
       return { recoveryCode: next.recoveryCode };
     });
   }
@@ -322,9 +407,10 @@ export class AccountClient {
   changePassword(current: string, next: string, signOutOthers: boolean): Promise<void> {
     return this.serial(async () => {
       const u = this.requireUnlocked();
-      const email = await this.accountEmail();
-      await this.checkStrength(next, emailUserInputs(email));
-      const currentAuthKey = await this.currentAuthKey(email, current);
+      const acct = await this.d.api.account();
+      await this.checkStrength(next, identityUserInputs(this.login, this.email, this.profileCache?.profile.email,
+        this.profileCache?.profile.username));
+      const currentAuthKey = await this.currentAuthKey(current, acct);
       const pw = await rewrapForNewPassword(u, next, this.kdfOpts());
       try {
         await this.d.api.keys({
@@ -341,7 +427,7 @@ export class AccountClient {
   regenerateRecoveryCode(currentPassword: string): Promise<{ recoveryCode: string }> {
     return this.serial(async () => {
       const u = this.requireUnlocked();
-      const currentAuthKey = await this.currentAuthKey(await this.accountEmail(), currentPassword);
+      const currentAuthKey = await this.currentAuthKey(currentPassword);
       const next = await newRecoveryWrap(u, this.random);
       try {
         await this.d.api.keys({
@@ -357,46 +443,306 @@ export class AccountClient {
   /**
    * Suspected compromise: new account key and epoch, new password slot (same password, fresh salt) and a new
    * recovery code; the server revokes every other session. Sets `needsReencrypt`: the engine then re-encrypts
-   * everything under the new epoch.
+   * everything under the new epoch. In Recoverable mode a fresh escrow wrap (for the NEW account key) and the
+   * re-sealed profile go in the same request, so rotating keeps the mode (0235 D7). Awaits `beforeKeyChange` first.
    */
   rotateKeys(currentPassword: string): Promise<{ recoveryCode: string }> {
     return this.serial(async () => {
       const u = this.requireUnlocked();
-      const currentAuthKey = await this.currentAuthKey(await this.accountEmail(), currentPassword);
-      const r = await rotateAccountKey(u, currentPassword, this.random, { kdf: this.d.kdf, kdfCost: this.d.kdfCost });
+      const acct = await this.d.api.account();
+      const currentAuthKey = await this.currentAuthKey(currentPassword, acct);
+      const escrow = acct.mode === 'recoverable' ? await this.requireEscrow() : null;
+      const profile = await this.readProfile(u, acct);
+      await this.d.beforeKeyChange?.();
       try {
-        await this.d.api.keys({ kind: 'rotate', currentAuthKey, material: r.material });
+        const r = await rotateAccountKey(u, currentPassword, this.random, { kdf: this.d.kdf, kdfCost: this.d.kdfCost });
+        const profileSealed = await sealProfile(r.unlocked, profile, this.random);
+        const escrowWrap = escrow ? await makeEscrowWrap(r.unlocked, escrow, this.random) : undefined;
+        try {
+          await this.d.api.keys({
+            kind: 'rotate', currentAuthKey, material: r.material, profileSealed, ...(escrowWrap ? { escrowWrap } : {}),
+          });
+        } catch (e) {
+          zeroUnlocked(r.unlocked);
+          throw mapCredentialError(e);
+        }
+        await this.adoptRotated(r.unlocked, profileSealed, profile);
+        return { recoveryCode: r.recoveryCode };
       } catch (e) {
-        throw mapCredentialError(e);
+        await this.d.onUnlocked?.(u);   // restart the engine the host stopped; the keys did not change
+        throw e;
       }
-      this.reencrypt = true;
-      await this.persist(r.unlocked);
-      this.current = r.unlocked;
-      await this.d.onUnlocked?.(r.unlocked);
-      return { recoveryCode: r.recoveryCode };
     });
   }
 
   /**
-   * Reset-by-email ("start over"): brand-new keys for the same account; the server wipes its records. Sets
-   * `needsReencrypt` so the engine re-uploads this device's data under the new keys.
+   * 0235 D7/D8. `'private'` ("Only I can unlock"): awaits `beforeKeyChange`, rotates the account key and sends
+   * `PUT keys {kind:'rotate', escrowWrap:null, profileSealed}` (the server drops the escrow); returns the NEW recovery
+   * code, sets `needsReencrypt` and signs out the other devices. `purgeHistory` (default true) also deletes the
+   * server's history in the same transaction. `'recoverable'`: `PUT keys {kind:'escrow'}` with a wrap of the current
+   * account key (needs a verified email; the server decides); no new code. Already in that mode: nothing happens.
    */
-  startOver(token: string, password: string): Promise<{ recoveryCode: string }> {
+  setMode(mode: 'private' | 'recoverable', password: string, opts: { purgeHistory?: boolean } = {}):
+    Promise<{ recoveryCode?: string }> {
     return this.serial(async () => {
-      await this.checkStrength(password, this.email ? emailUserInputs(this.email) : []);
+      const u = this.requireUnlocked();
+      const acct = await this.d.api.account();
+      if (mode === 'recoverable') {
+        // A stale wrap (the account key changed since) is refreshed by choosing Recoverable again.
+        if (acct.mode === 'recoverable' && acct.escrowStale !== true) return {};
+        const escrow = await this.requireEscrow();
+        const currentAuthKey = await this.currentAuthKey(password, acct);
+        const escrowWrap = await makeEscrowWrap(u, escrow, this.random);
+        try {
+          await this.d.api.keys({ kind: 'escrow', currentAuthKey, escrowWrap });
+        } catch (e) {
+          throw mapCredentialError(e);
+        }
+        return {};
+      }
+      // A stored escrow wrap (even while the mode reads private, e.g. an unverified email) must still be dropped.
+      if (acct.mode === 'private' && acct.escrowStored !== true) return {};
+      const currentAuthKey = await this.currentAuthKey(password, acct);
+      const profile = await this.readProfile(u, acct);
+      await this.d.beforeKeyChange?.();
+      try {
+        const r = await rotateAccountKey(u, password, this.random, { kdf: this.d.kdf, kdfCost: this.d.kdfCost });
+        const profileSealed = await sealProfile(r.unlocked, profile, this.random);
+        try {
+          await this.d.api.keys({
+            kind: 'rotate', currentAuthKey, material: r.material, escrowWrap: null, profileSealed,
+            purgeHistory: opts.purgeHistory ?? true,
+          });
+        } catch (e) {
+          zeroUnlocked(r.unlocked);
+          throw mapCredentialError(e);
+        }
+        await this.adoptRotated(r.unlocked, profileSealed, profile);
+        return { recoveryCode: r.recoveryCode };
+      } catch (e) {
+        await this.d.onUnlocked?.(u);
+        throw e;
+      }
+    });
+  }
+
+  /**
+   * The mode the server reports for this account (`recoverable` only while its escrow wrap is current and the email
+   * verified; `escrowStale` means a re-wrap is on offer via `setMode('recoverable')`).
+   */
+  mode(): Promise<{ mode: 'recoverable' | 'private'; escrowStale: boolean; escrowStored: boolean }> {
+    return this.serial(async () => {
+      this.requireUnlocked();
+      const a = await this.d.api.account();
+      return { mode: a.mode ?? 'private', escrowStale: a.escrowStale === true, escrowStored: a.escrowStored === true };
+    });
+  }
+
+  /**
+   * Add or change the email: the server mails a verification link; the profile records `emailPending` plus
+   * `pendingRev = account().emailRev`, and `profile()` promotes it once the server's `emailRev` is higher (D4).
+   */
+  addOrChangeEmail(email: string, password: string): Promise<void> {
+    return this.serial(async () => {
+      const u = this.requireUnlocked();
+      const addr = email.trim();
+      if (loginKind(addr) !== 'email') throw new AccountError('invalid_email');
+      const acct = await this.d.api.account();
+      const currentAuthKey = await this.currentAuthKey(password, acct);
+      const profile = await this.readProfile(u, acct);
+      try {
+        await this.d.api.addEmail({ email: addr, currentAuthKey });
+      } catch (e) {
+        throw mapCredentialError(e);
+      }
+      const after = await this.d.api.account();
+      await this.writeProfile(u, { ...profile, emailPending: addr, pendingRev: after.emailRev ?? 0 });
+    });
+  }
+
+  /** Mails the pending email's verification link again (session auth, no password; the pending address comes from the sealed profile). */
+  resendEmailVerification(): Promise<void> {
+    return this.serial(async () => {
+      const u = this.requireUnlocked();
+      const profile = await this.readProfile(u, await this.d.api.account());
+      if (!profile.emailPending) return;
+      await this.d.api.resendEmailVerification(profile.emailPending);
+    });
+  }
+
+  /** Removes the email (the server requires private mode first, D8) and clears it from the profile. */
+  removeEmail(password: string): Promise<void> {
+    return this.serial(async () => {
+      const u = this.requireUnlocked();
+      const acct = await this.d.api.account();
+      const currentAuthKey = await this.currentAuthKey(password, acct);
+      const profile = await this.readProfile(u, acct);
+      try {
+        await this.d.api.removeEmail({ currentAuthKey });
+      } catch (e) {
+        throw mapCredentialError(e);
+      }
+      const { email: _e, emailPending: _p, pendingRev: _r, ...rest } = profile;
+      await this.writeProfile(u, rest);
+    });
+  }
+
+  /** Sets (or changes) the username and records it in the profile. */
+  setUsername(name: string, password: string): Promise<void> {
+    return this.serial(async () => {
+      const u = this.requireUnlocked();
+      const username = normaliseUsername(name);
+      if (!username) throw new AccountError('invalid_username');
+      const acct = await this.d.api.account();
+      const currentAuthKey = await this.currentAuthKey(password, acct);
+      const profile = await this.readProfile(u, acct);
+      try {
+        await this.d.api.setUsername({ username, currentAuthKey });
+      } catch (e) {
+        throw mapNameError(e);
+      }
+      await this.writeProfile(u, { ...profile, username });
+    });
+  }
+
+  /**
+   * The account's sealed profile (email, pending email, username), opened with the account key and cached. When the
+   * server's `emailRev` has passed `pendingRev` the pending address is promoted to `email` (and the profile
+   * re-sealed). An account without a sealed profile (pre-0235 server) yields its legacy `email` field.
+   */
+  profile(): Promise<AccountProfile> {
+    return this.serial(async () => {
+      const u = this.requireUnlocked();
+      const acct = await this.d.api.account();
+      const p = await this.readProfile(u, acct);
+      if (p.emailPending !== undefined && acct.emailRev !== undefined && acct.emailRev > (p.pendingRev ?? 0)) {
+        const { emailPending, pendingRev: _r, ...rest } = p;
+        const promoted: AccountProfile = { ...rest, email: emailPending };
+        try {
+          await this.writeProfile(u, promoted);
+        } catch {
+          // Offline or refused: show the promoted value anyway; the next call tries again.
+        }
+        this.noteEmail(promoted.email);
+        return promoted;
+      }
+      this.noteEmail(p.email);
+      return p;
+    });
+  }
+
+  /**
+   * The password's auth key (b64url), for host calls that need `currentAuthKey` themselves, e.g. a user-initiated
+   * "Sync my writing" turn-off (`records/purge`, 0235 section 14 A3). Never log or store it.
+   */
+  currentAuthKeyFor(password: string): Promise<string> {
+    return this.serial(async () => {
+      this.requireUnlocked();
+      return this.currentAuthKey(password);
+    });
+  }
+
+  /** Deletes the server's history (30-day versions) for this account; the password is re-checked there. */
+  deleteHistory(password: string): Promise<void> {
+    return this.serial(async () => {
+      this.requireUnlocked();
+      const currentAuthKey = await this.currentAuthKey(password);
+      try {
+        await this.d.api.deleteHistory({ currentAuthKey });
+      } catch (e) {
+        throw mapCredentialError(e);
+      }
+    });
+  }
+
+  /** What the reset link will do (does not consume the token): `recoverable` = restore by email, else start over. */
+  resetMode(token: string): Promise<'recoverable' | 'private'> {
+    return this.serial(async () => (await this.d.api.resetCheck(token)).mode);
+  }
+
+  /**
+   * Restore by email link (Recoverable mode, 0235 D9): `reset/restore` consumes the token and hands back a recovery
+   * session plus the account key; one `PUT keys {kind:'password'}` then sets the new password and a new recovery
+   * code. With `signIn` the request carries this device and the answer is a normal session; otherwise the local keys
+   * are dropped and the user signs in later. Returns the new recovery code (the UI MUST show it).
+   */
+  restoreWithEmailLink(token: string, newPassword: string, opts: { signIn: boolean }): Promise<{ recoveryCode: string }> {
+    return this.serial(async () => {
+      await this.checkStrength(newPassword, identityUserInputs(this.login, this.email));
+      const res = await this.d.api.resetRestore({ token, device: this.placeholderDevice(), ...this.tokenFlag() });
+      // The recovery session is only good for PUT keys; the bearer client reads its token from the store.
+      if (res.token) await this.d.secrets.set('sync.token', utf8Encode(res.token));
+      let u: UnlockedAccount;
+      let ak: Uint8Array | null = null;
+      try {
+        ak = b64urlDecode(res.accountKey);
+        u = await unlockWithAccountKey(res.accountId, ak, res.wrappedRecordIdKey, res.keysets, res.currentEpoch);
+        await this.checkEpochFloor(u);
+      } catch (e) {
+        await this.d.secrets.delete('sync.token');
+        throw mapUnlockError(e);
+      } finally {
+        ak?.fill(0);
+      }
+      const pw = await rewrapForNewPassword(u, newPassword, this.kdfOpts());
+      const next = await newRecoveryWrap(u, this.random);
+      let session: SessionResponse | void;
+      try {
+        session = await this.d.api.keys({
+          kind: 'password', currentAuthKey: pw.authKey, kdf: pw.kdf, authKey: pw.authKey,
+          wrappedAkPassword: pw.wrappedAkPassword, signOutOthers: true,
+          recoveryAuthKey: next.recoveryAuthKey, wrappedAkRecovery: next.wrappedAkRecovery,
+          ...(opts.signIn ? { device: await this.device(u), ...this.tokenFlag() } : {}),
+        });
+      } catch (e) {
+        zeroUnlocked(u);
+        throw mapCredentialError(e);
+      } finally {
+        await this.d.secrets.delete('sync.token');
+      }
+      if (!opts.signIn) {
+        zeroUnlocked(u);
+        await this.dropStoredSecrets();
+        return { recoveryCode: next.recoveryCode };
+      }
+      if (!session || session.accountId !== u.accountId) {
+        zeroUnlocked(u);
+        throw new AccountError(session ? 'damaged_keys' : 'not_signed_in');
+      }
+      this.reencrypt = true;
+      await this.establish(u, null, session, null);
+      return { recoveryCode: next.recoveryCode };
+    });
+  }
+
+  /**
+   * Reset-by-email without a usable escrow ("start over", D9c): brand-new keys for the same account; the server wipes
+   * its records. `email` is the address retyped by the user (the server compares its HMAC; it lets the client seal its
+   * profile). Sets `needsReencrypt` so the engine re-uploads this device's data under the new keys.
+   */
+  startOver(token: string, password: string, email?: string): Promise<{ recoveryCode: string }> {
+    return this.serial(async () => {
+      const addr = email?.trim() || undefined;
+      if (addr && loginKind(addr) !== 'email') throw new AccountError('invalid_email');
+      const username = this.profileCache?.profile.username
+        ?? (this.login && loginKind(this.login) === 'user' ? this.login : undefined);
+      await this.checkStrength(password, identityUserInputs(addr, this.email, username));
       const { accountId, material, unlocked, recoveryCode } = await createAccountMaterial({
         password, random: this.random, kdf: this.d.kdf, kdfCost: this.d.kdfCost,
       });
+      const profile: AccountProfile = { ...(addr ? { email: addr } : {}), ...(username ? { username } : {}) };
+      const profileSealed = await sealProfile(unlocked, profile, this.random);
       // The material is bound (AAD) to the NEW account id, so the request carries it and the server re-keys the
       // account under it (its records are wiped anyway).
       const req: ResetConfirmRequest = {
-        token, accountId, material, device: await this.device(unlocked), ...this.tokenFlag(),
+        token, accountId, material, device: await this.device(unlocked), ...(addr ? { email: addr } : {}), profileSealed,
+        ...this.tokenFlag(),
       };
       const res = await this.d.api.resetConfirm(req);
       if (res.accountId !== accountId) throw new AccountError('damaged_keys');
-      const u = unlocked;
       this.reencrypt = true;
-      await this.establish(u, this.email, res);
+      await this.establish(unlocked, addr ?? this.email, res, this.login);
+      this.profileCache = { sealed: profileSealed, profile };
       return { recoveryCode };
     });
   }
@@ -416,7 +762,7 @@ export class AccountClient {
   /** Deletes the account on the server (password re-checked there), then wipes this device. */
   deleteAccount(password: string): Promise<void> {
     return this.serial(async () => {
-      const authKey = await this.currentAuthKey(await this.accountEmail(), password);
+      const authKey = await this.currentAuthKey(password);
       try {
         await this.d.api.deleteAccount({ authKey });
       } catch (e) {
@@ -463,9 +809,18 @@ export class AccountClient {
     return { id: this.d.deviceId, nameSealed: UNSEALED_DEVICE_NAME };
   }
 
-  /** prelogin → parse + floor check (KdfParamsError → unsafe_kdf, before Argon2) → derive. */
-  private async deriveFor(email: string, password: string): Promise<{ authKey: Uint8Array; kek: Uint8Array }> {
-    const { kdf } = await this.d.api.prelogin({ email });
+  /** Email: trimmed. Username: NFKC + lower-case (a malformed one cannot exist, so it is a credentials failure). */
+  private normaliseLogin(login: string): string {
+    const l = login.trim();
+    if (l === '') throw new AccountError('identifier_required');
+    if (loginKind(l) === 'email') return l;
+    const n = normaliseUsername(l);
+    if (!n) throw new AccountError('invalid_credentials');
+    return n;
+  }
+
+  /** KdfParamsError → unsafe_kdf, before any Argon2 work. */
+  private async deriveFromKdf(kdf: KdfParamsJson, password: string): Promise<{ authKey: Uint8Array; kek: Uint8Array }> {
     let params: KdfParams;
     try {
       params = kdfParamsFromJson(kdf);
@@ -477,21 +832,82 @@ export class AccountClient {
     return derivePasswordKeys(password, params, this.d.kdf);
   }
 
-  /** The current password's auth key (b64url) for `currentAuthKey` / `deleteAccount`; the KEK is discarded. */
-  private async currentAuthKey(email: string, password: string): Promise<string> {
-    const { authKey, kek } = await this.deriveFor(email, password);
+  /** prelogin → refuse an unknown auth version (D21) → parse + floor check → derive. */
+  private async deriveFor(login: string, password: string): Promise<{ authKey: Uint8Array; kek: Uint8Array }> {
+    const pre = await this.d.api.prelogin({ login });
+    if ((pre.auth?.v ?? 1) !== 1) throw new AccountError('unsupported_auth');
+    return this.deriveFromKdf(pre.kdf, password);
+  }
+
+  /**
+   * The current password's auth key (b64url) for `currentAuthKey` / `deleteAccount`; the KEK is discarded. The salt
+   * and cost come from `account().kdf` when the server gives them (no identifier needed after a resume), else from a
+   * prelogin with the remembered login.
+   */
+  private async currentAuthKey(password: string, account?: AccountResponse): Promise<string> {
+    const acct = account ?? await this.d.api.account();
+    let keys: { authKey: Uint8Array; kek: Uint8Array };
+    if (acct.kdf) {
+      keys = await this.deriveFromKdf(acct.kdf, password);
+    } else {
+      const login = this.login ?? this.email ?? acct.email ?? null;
+      if (!login) throw new AccountError('not_signed_in');
+      keys = await this.deriveFor(login, password);
+    }
     try {
-      return b64urlEncode(authKey);
+      return b64urlEncode(keys.authKey);
     } finally {
-      authKey.fill(0);
-      kek.fill(0);
+      keys.authKey.fill(0);
+      keys.kek.fill(0);
     }
   }
 
-  /** Cached from sign-in/up; after `resume` it is fetched once from the server. */
-  private async accountEmail(): Promise<string> {
-    this.email ??= (await this.d.api.account()).email;
-    return this.email;
+  /** The server's escrow key (as advertised) when it is usable, else null. */
+  private async serverEscrow(): Promise<NonNullable<Awaited<ReturnType<SyncApiClient['info']>>['escrow']> | null> {
+    const { escrow } = await this.d.api.info();
+    return escrow && await parseEscrowPublicKey(escrow) ? escrow : null;
+  }
+
+  private async requireEscrow(): Promise<NonNullable<Awaited<ReturnType<SyncApiClient['info']>>['escrow']>> {
+    const e = await this.serverEscrow();
+    if (!e) throw new AccountError('escrow_unavailable');
+    return e;
+  }
+
+  /** The opened profile (cached by its sealed form). No sealed profile: the legacy `email` field, else empty. */
+  private async readProfile(u: UnlockedAccount, acct: AccountResponse): Promise<AccountProfile> {
+    if (!acct.profileSealed) return acct.email ? { email: acct.email } : {};
+    if (this.profileCache?.sealed === acct.profileSealed) return { ...this.profileCache.profile };
+    let profile: AccountProfile;
+    try {
+      profile = await openProfile(u, acct.profileSealed);
+    } catch (e) {
+      throw mapUnlockError(e);
+    }
+    this.profileCache = { sealed: acct.profileSealed, profile };
+    return { ...profile };
+  }
+
+  /** Seal under the current key, store on the server, cache, publish the email in the status. */
+  private async writeProfile(u: UnlockedAccount, profile: AccountProfile): Promise<void> {
+    const profileSealed = await sealProfile(u, profile, this.random);
+    await this.d.api.setProfile({ profileSealed });
+    this.profileCache = { sealed: profileSealed, profile };
+    this.noteEmail(profile.email);
+  }
+
+  private noteEmail(email: string | undefined): void {
+    this.email = email ?? null;
+    this.d.status.set({ accountEmail: email });
+  }
+
+  /** After a successful `PUT keys {kind:'rotate'}`: persist and activate the new keys, then tell the host. */
+  private async adoptRotated(next: UnlockedAccount, profileSealed: string, profile: AccountProfile): Promise<void> {
+    this.reencrypt = true;
+    await this.persist(next);
+    this.current = next;
+    this.profileCache = { sealed: profileSealed, profile };
+    await this.d.onUnlocked?.(next);
   }
 
   /** Best effort: a store that cannot read a value may not delete it either; the next sign-in overwrites it. */
@@ -545,12 +961,14 @@ export class AccountClient {
     }
   }
 
-  /** Store keys (+ token), publish status, notify the host. */
-  private async establish(u: UnlockedAccount, email: string | null, res: SessionResponse): Promise<void> {
+  /** Store keys (+ token), publish status, notify the host. `login` is only remembered in memory (prelogin fallback). */
+  private async establish(u: UnlockedAccount, email: string | null, res: SessionResponse, login: string | null): Promise<void> {
     await this.persist(u);
     if (res.token) await this.d.secrets.set('sync.token', utf8Encode(res.token));
     this.current = u;
     this.email = email;
+    this.login = login;
+    this.profileCache = null;
     this.d.status.set({ state: 'idle', accountEmail: email ?? undefined, error: undefined });
     await this.d.onUnlocked?.(u);
   }
@@ -561,6 +979,8 @@ export class AccountClient {
     const dropped = this.current;
     this.current = null;
     this.email = null;
+    this.login = null;
+    this.profileCache = null;
     this.reencrypt = false;
     this.d.status.set({ state: 'signed-out', accountEmail: undefined, lastSyncedAt: undefined, error: undefined, pending: 0, opaque: 0 });
     try {

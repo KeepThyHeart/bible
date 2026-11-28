@@ -11,6 +11,8 @@ import { recordRoutes } from './routes/records';
 import { deviceRoutes } from './routes/devices';
 import { privacyRoutes } from './routes/privacy';
 import { emailFlowRoutes } from './routes/emailFlows';
+import { identityRoutes } from './routes/identity';
+import { historyRoutes } from './routes/history';
 
 export function buildRouter(ctx: ServerContext): Router {
   const r = Router();
@@ -30,10 +32,11 @@ export function buildRouter(ctx: ServerContext): Router {
   const pushJson = express.json({ limit: ctx.opts.maxPushBodyBytes, strict: true });
   r.use((req, res, next) => (req.path === '/push' ? pushJson : smallJson)(req, res, next));
 
-  // Email flows first: they register the verification mail on ctx.onAccountCreated before any signup.
-  r.use(emailFlowRoutes(ctx));   // POST verify-email, reset, reset/confirm
+  r.use(emailFlowRoutes(ctx));   // POST verify-email, resend-verification, reset, reset/check, reset/restore, reset/confirm
   r.use(accountRoutes(ctx));
+  r.use(identityRoutes(ctx));    // POST|DELETE account/email, PUT account/username, PUT account/profile
   r.use(recordRoutes(ctx));      // GET changes, POST push
+  r.use(historyRoutes(ctx));     // GET|DELETE history, POST records/purge
   r.use(deviceRoutes(ctx));      // GET devices, DELETE devices/:id
   r.use(privacyRoutes(ctx));     // GET export, DELETE account
 

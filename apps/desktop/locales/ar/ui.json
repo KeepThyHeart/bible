@@ -703,6 +703,7 @@
   "notesFolderBrowser.filterPlaceholderHome": "البحث عن ملاحظات في /Home",
   "notesFolderBrowser.menuDelete": "حذف (سلة المحذوفات)",
   "notesFolderBrowser.menuDeleteTrash": "حذف (سلة المهملات)",
+  "notesFolderBrowser.menuHistory": "السجل",
   "notesFolderBrowser.menuExport": "تصدير إلى...",
   "notesFolderBrowser.menuOpen": "فتح",
   "notesFolderBrowser.menuRename": "إعادة تسمية",

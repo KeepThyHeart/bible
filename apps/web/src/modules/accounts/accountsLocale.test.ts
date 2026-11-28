@@ -18,7 +18,7 @@ function flatten(node: unknown, prefix: string, out: Record<string, string> = {}
   return out;
 }
 const of = (c: unknown) => flatten((c as { accounts: unknown }).accounts, 'accounts');
-const params = (s: string) => [...s.matchAll(/\{(\w+)(?:,|\})/g)].map((m) => m[1]).sort();
+const params = (s: string) => [...new Set([...s.matchAll(/\{(\w+)(?:,|\})/g)].map((m) => m[1]))].sort();
 
 describe('accounts locale keys', () => {
   const english = of(en);
@@ -36,6 +36,13 @@ describe('accounts locale keys', () => {
 
   it('has a string for every shared component label', () => {
     for (const key of accountLabelKeys()) expect(english, key).toHaveProperty([key]);
+  });
+
+  it('has the review 2 plural, retention and backup strings (the code builds some keys at run time)', () => {
+    for (const k of ['pending', 'opaque', 'tooLarge', 'localOnly']) expect(english, k).toHaveProperty([`accounts.accountPanel.${k}Count`]);
+    for (const k of ['recentlyDeleted.introDays', 'mode.pendingVerify', 'syncStatus.waitingVerify', 'backups.title', 'backups.intro',
+      'backups.empty', 'backups.daily', 'backups.event', 'backups.download', 'signUp.recoverableNote']) expect(english, k).toHaveProperty([`accounts.${k}`]);
+    for (const [k, v] of Object.entries(english)) if (/accountPanel\.\w+Count$|introDays$/.test(k)) expect(v, k).toMatch(/\{count, plural,/);
   });
 
   it('has a message for every failure token and feedback key', () => {

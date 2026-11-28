@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { DEFAULT_ACCOUNT_PANEL_LABELS } from './labels';
 import { SyncStatusBadge } from './SyncStatusBadge';
 import type { AccountPanelProps } from './types';
 import { fill, formatBytes, formatDateTime } from './util';
 
-export function AccountPanel({ email, status, usage, devices, onSyncNow, onRevoke, onChangePassword, onNewRecoveryCode, onSignOut, labels }: AccountPanelProps) {
+export function AccountPanel({ email, username, mode, emailVerified = true, escrowStale = false, tCount, status, usage, devices, lastRecoveryAt, onDismissRecoveryNotice, rotateRecommended, onRotate, localOnly, syncWriting, onSyncWriting, onIdentity, onMode, onTrash, onActivity, onSyncNow, onRevoke, onChangePassword, onNewRecoveryCode, onSignOut, labels }: AccountPanelProps) {
   const l = { ...DEFAULT_ACCOUNT_PANEL_LABELS, ...labels };
+  const swId = useId();
   const [signingOut, setSigningOut] = useState(false);
   const [working, setWorking] = useState<string | null>(null);
   const pct = usage.quotaBytes > 0 ? Math.min(100, Math.round((usage.bytesUsed / usage.quotaBytes) * 100)) : 0;
@@ -20,8 +21,26 @@ export function AccountPanel({ email, status, usage, devices, onSyncNow, onRevok
       <h2 className="kth-account__title">{l.title}</h2>
       <p className="kth-account__row">
         <span className="kth-account__muted">{l.signedInAs}</span>{' '}
-        <strong className="kth-account__email">{email}</strong>
+        <strong className="kth-account__email">{email ?? username ?? l.noEmail}</strong>
       </p>
+      {username && email ? <p className="kth-account__row"><span className="kth-account__muted">{l.username}</span> <strong>{username}</strong></p> : null}
+      {mode ? (
+        <p className="kth-account__row">
+          <span className="kth-account__muted">{l.mode}</span> <span>{mode !== 'recoverable' ? l.modePrivate : !emailVerified ? l.modeRecoverablePending : escrowStale ? l.modeRecoveryPaused : l.modeRecoverable}</span>
+        </p>
+      ) : null}
+      {lastRecoveryAt ? (
+        <div className="kth-account__notice" role="status">
+          <p>{fill(l.recoveredNotice, { time: formatDateTime(lastRecoveryAt) })}</p>
+          {onDismissRecoveryNotice ? <button type="button" className="kth-btn kth-btn--sm" onClick={onDismissRecoveryNotice}>{l.dismiss}</button> : null}
+        </div>
+      ) : null}
+      {rotateRecommended ? (
+        <div className="kth-account__notice" role="alert">
+          <p>{l.rotateRecommended}</p>
+          {onRotate ? <button type="button" className="kth-btn kth-btn--sm" onClick={onRotate}>{l.rotateNow}</button> : null}
+        </div>
+      ) : null}
       <div className="kth-account__row kth-account__row--wrap">
         <SyncStatusBadge status={status} />
         <button type="button" className="kth-btn kth-btn--sm" onClick={onSyncNow} disabled={status.state === 'syncing' || status.state === 'signed-out'}>{l.syncNow}</button>
@@ -29,13 +48,21 @@ export function AccountPanel({ email, status, usage, devices, onSyncNow, onRevok
       <p className="kth-account__muted">
         {l.lastSynced}: {status.lastSyncedAt ? formatDateTime(status.lastSyncedAt) : l.never}
       </p>
-      {status.pending > 0 ? <p className="kth-account__muted">{fill(l.pending, { n: status.pending })}</p> : null}
+      {status.pending > 0 ? <p className="kth-account__muted">{tCount?.('pending', status.pending) ?? fill(l.pending, { n: status.pending })}</p> : null}
       {status.tooLarge ? (
         <p className="kth-account__notice" role="status">
-          {fill(l.tooLarge, { n: status.tooLarge, size: formatBytes(Math.ceil((status.tooLargeLimit ?? 0) / 1024) * 1024) })}
+          {(() => { const size = formatBytes(Math.ceil((status.tooLargeLimit ?? 0) / 1024) * 1024); return tCount?.('tooLarge', status.tooLarge, { size }) ?? fill(l.tooLarge, { n: status.tooLarge, size }); })()}
         </p>
       ) : null}
-      {status.opaque > 0 ? <p className="kth-account__notice">{fill(l.opaque, { n: status.opaque })}</p> : null}
+      {status.opaque > 0 ? <p className="kth-account__notice">{tCount?.('opaque', status.opaque) ?? fill(l.opaque, { n: status.opaque })}</p> : null}
+
+      {localOnly && localOnly > 0 ? <p className="kth-account__muted">{tCount?.('localOnly', localOnly) ?? fill(l.localOnly, { n: localOnly })}</p> : null}
+      {onSyncWriting && syncWriting !== undefined ? (
+        <div className="kth-account__check">
+          <input id={swId} type="checkbox" role="switch" checked={syncWriting} onChange={() => onSyncWriting()} />
+          <label htmlFor={swId}>{l.syncWriting}</label>
+        </div>
+      ) : null}
 
       <div className="kth-account__section">
         <div className="kth-account__row kth-account__row--between">
@@ -66,6 +93,10 @@ export function AccountPanel({ email, status, usage, devices, onSyncNow, onRevok
       </div>
 
       <div className="kth-account__actions">
+        {onIdentity ? <button type="button" className="kth-btn" onClick={onIdentity}>{l.identity}</button> : null}
+        {onMode ? <button type="button" className="kth-btn" onClick={onMode}>{l.changeMode}</button> : null}
+        {onTrash ? <button type="button" className="kth-btn" onClick={onTrash}>{l.recentlyDeleted}</button> : null}
+        {onActivity ? <button type="button" className="kth-btn" onClick={onActivity}>{l.activity}</button> : null}
         <button type="button" className="kth-btn" onClick={onChangePassword}>{l.changePassword}</button>
         <button type="button" className="kth-btn" onClick={onNewRecoveryCode}>{l.newRecoveryCode}</button>
         {signingOut ? null : <button type="button" className="kth-btn kth-btn--ghost" onClick={() => setSigningOut(true)}>{l.signOut}</button>}

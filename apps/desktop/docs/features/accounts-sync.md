@@ -1,6 +1,6 @@
 # Accounts & Sync (desktop)
 
-**Last verified:** 2026-10-12
+**Last verified:** 0235-accounts-ready (2026-11-28)
 
 Optional accounts with end-to-end encrypted sync of personal content (notes, highlights, bookmarks, study data, `.bn` file notes and opted-in extension data) between devices. The server only ever sees ciphertext. The protocol, record codecs, merge rules and crypto live in core: [Sync contracts](../../../../packages/core/docs/features/sync-contracts.md) and [Extension sync](../../../../packages/core/docs/features/extension-sync.md). This page covers what the desktop app adds. The feature is off by default and invisible until its flag is on.
 
@@ -20,7 +20,7 @@ Optional accounts with end-to-end encrypted sync of personal content (notes, hig
 
 | File | Description |
 |---|---|
-| `electron/services/sync/DesktopSyncService.ts` | The brain, free of Electron imports (everything arrives through `DesktopSyncDeps`). One `AccountClient` per server URL; on unlock it installs the change tracker on the user DB and starts a `SyncEngine` with the core codecs plus the `.bn` adapter. Sign-in, sign-up, recovery, password change, key rotation, devices, delete account, server export. `toAccountsError` maps failures to tokens |
+| `electron/services/sync/DesktopSyncService.ts` | The brain, free of Electron imports (everything arrives through `DesktopSyncDeps`). One `AccountClient` per server URL; on unlock it installs the change tracker on the user DB and starts a `SyncEngine` with the core codecs plus the `.bn` adapter (`syncWritingDefault: false`, `onBackup` wired to the automatic backups). Sign-in, sign-up, recovery, password change, key rotation, devices, delete account, server export; 0235: identity, mode, Sync my writing, brake actions, history calls (delegated to core `HistoryClient`), automatic backups. `toAccountsError` maps failures to tokens |
 | `electron/services/sync/syncSettings.ts` | Non-secret settings file and `normalizeServerUrl` |
 | `electron/services/sync/SafeStorageSecretStore.ts` | Keys and token encrypted with Electron `safeStorage`; refuses weak backends |
 | `electron/services/sync/gatewayFetch.ts` | A `fetch` over `NetworkGateway.fetchBuffered` for the sync client |
@@ -58,7 +58,7 @@ Enable both sides, or the renderer shows no section while the main process serve
 | `serverUrl` | The sync server; `''` until set |
 | `askPasswordEachLaunch` | Keep keys in memory only (see below) |
 | `deviceId` | 16 lowercase hex characters, made once on first read and never changed |
-| `email` | The remembered account email, or null |
+| `email` | The remembered sign-in login, or null (an email or a username: whatever the user signed in with; the display email comes from `profile()`) |
 | `signedIn` | Lets a launch show "locked" when the keys are not available |
 
 No key, password or token is ever stored here. A damaged file is replaced by defaults with a new device id. Sibling files: `<userData>/sync/bn-state.json` (the `.bn` scan state, removed on sign-out) and `<userData>/secrets/sync-sync.unlocked.enc`, `sync-sync.token.enc` (the encrypted secrets).
@@ -90,6 +90,24 @@ Desktop never wipes the person's data. **Sign out** (with or without "wipe local
 ## Extension key-value opt-in
 
 Only an extension's key-value rows (`extension_storage`) sync, and only when its manifest sets `userData.sync: true` and it is enabled (`kvSyncOptIn` in `electron/main.ts`, passed to `createCoreCodecs({ extKvSyncs })`). Rows of other extensions never reach the server. See [Extension sync](../../../../packages/core/docs/features/extension-sync.md).
+
+## What the user sees (0235)
+
+Checked against the renderer panels and the en strings in task 0235.
+
+- **Email is optional; a username works too.** Sign-up takes an optional email and an optional username (at least one; the server may refuse username-only). Sign-in has one field, "Email or username" (a value with `@` is an email). Usernames are 3 to 32 characters of `a-z 0-9 . _ -`. Without an email there is no email recovery: only the recovery code can recover the account (the sign-up form says so). A username-only account syncs at once; an email-only account must verify its address first. Add, change or remove the email, and set the username, from the account panel (password asked).
+- **Two modes.** *Recoverable* ("Encrypted, and we can help you recover it"): the account key is also wrapped for the server's escrow key, so a verified-email link can restore the account (and the operator could technically read the data). *Only I can unlock*: no escrow; with a lost password and recovery code nobody can recover it. The default is Recoverable when an email is given and the server offers escrow; the sign-up checkbox "Only I can unlock" is locked on when there is no email or no escrow. Switching is in the account panel with the password; going to Only I can unlock signs out the other devices, shows a new recovery code, and offers "also clear server history" (default on). The reset link from the email opens a web page; in the app, "I have a reset link" takes the pasted link (or its code) and offers restore (Recoverable) or start over (Only I can unlock). A "recovered by email on ..." notice shows until dismissed. A key rotation the operator recommends (`rotateRecommended`) shows a prompt. The mode reads "Recoverable once your email is verified" while the email is unverified (the server reports `mode` recoverable whenever a wrap is stored, plus `escrowStored`). A username sign-up with an email keeps it pending until verified; Resend posts `account/email/resend {email}`. An email-only account that is not verified shows "Waiting for email verification", not a sync error. A 401 during the Sync my writing switch means signed out; a refused purge (403) leaves the server copies, removed on the next sync.
+- **Sync my writing: off by default.** Notes, `.bn` file notes, journal and prayer entries stay on the device unless the switch is on; highlights, bookmarks, reading plans and Memory always sync (the writing category list is in [Sync contracts](../../../../packages/core/docs/features/sync-contracts.md)). Turning it off asks for the password and removes the server copies and their history; each device keeps its own. The panel shows "N items kept on this device only" while off. Turning it on uploads them as one "Initial upload".
+- **Recently deleted.** Lists deletions held on the server for the history period (`historyDays` from the server, 30 by default; the screen is hidden when it is 0), with Restore (a note brings back its links). Needs a signed-in, synced account.
+- **Note history.** Previous versions of a note with a line diff against the current one and Restore this version.
+- **Activity.** Recent changes grouped by action and device, each with Undo (confirmation when it would delete many items; items edited later are skipped unless forced). The first upload is shown as "Initial upload" and cannot be undone.
+- **The brake banner.** When one sync would delete more than 25 items, or at least 5 and over 10 % of a kind, sync pauses and a banner asks. Sending side: *Send the deletes* (confirm) or *Keep deleted items* (restore them from their last synced copy). Receiving side: *Apply the deletes* (confirm) or *Keep mine* (the page applies, but your copies stay and sync back). A backup is made first when the receiving side trips (verify banner wording).
+- **Automatic backups.** Plain zips (no password; the folder is in the user's own profile; extension data is included) in `<userData>/backups/auto/`, named `kth-auto-daily-*` or `kth-auto-event-*`. One daily backup at launch and every 6 hours while signed in when the newest daily is over 24 hours old; one event backup before the first sync of a new account and when the receive brake trips. The newest 7 daily and 5 event ones are kept. Sign out with "wipe local", and account deletion, remove them. A failed backup shows a warning (`backup_failed`) and never blocks sync. **Open backups folder** in the account panel opens the folder (verify placement). Restoring one uses the normal Backup & Restore flow ([Backup & Restore](backup-restore.md)).
+- **Deferred:** Recently deleted, note history and Activity come from the server's history, so they work only while signed in. A local 30-day trash for signed-out users is a follow-up task (the change tracker is removed on sign-out, so it needs its own triggers, storage and UI).
+
+### Main-process API (0235)
+
+`AccountsApi` (`electron/modules/accounts/types.ts`) gains `profile`, `addOrChangeEmail`, `removeEmail`, `setUsername`, `mode`, `setMode` (returns a new recovery code when going private), `deleteHistory`, `resetMode`, `restoreWithEmailLink`, `startOver`, `getSyncWriting`, `setSyncWriting` (password needed to turn off), `confirmDeletes`, `keepMine`, `keepDeleted`, `historyDeleted`, `historyVersions`, `historyActivity`, `historyRestore`, `historyRestoreVersion`, `historyUndo` and `openBackupsFolder`. The status carries `paused`, `localOnly` and `warning` from core. Failure tokens add `conflict_username`, `invalid_username`, `invalid_email`, `identifier_required`, `escrow_unavailable`, `not_idle`, `system_batch`, `unknown_batch`, `history_failed`, `password_required`.
 
 ## Gotchas
 

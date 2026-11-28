@@ -3,7 +3,7 @@
  * (safeStorage, the user database, the network gateway, the Argon2 worker, dialogs). Loaded lazily by `./index.ts`
  * on the first call, so a launch that never uses accounts pays nothing.
  */
-import { app, dialog, powerMonitor, safeStorage } from 'electron';
+import { app, dialog, powerMonitor, safeStorage, shell } from 'electron';
 import { hostname } from 'os';
 import { dirname, join } from 'path';
 import { mkdirSync, writeFileSync } from 'fs';
@@ -14,6 +14,8 @@ import { getNetworkGateway } from '../../services/NetworkGateway';
 import { getSharedModuleMetadataRepo } from '../../services/sharedMainDb';
 import { getSharedUserDb } from '../../services/sharedUserDb';
 import { createWorkerKdf } from '../../services/backup/workerKdf';
+import { createPlainExport } from '../../services/BackupService';
+import { buildBackupContext } from '../../ipc/backupHandlers';
 import { DesktopSyncService, type SaveTextFileRequest } from '../../services/sync/DesktopSyncService';
 import { createGatewayFetch } from '../../services/sync/gatewayFetch';
 import { createModuleRefResolver } from '../../services/sync/moduleRefResolver';
@@ -56,6 +58,13 @@ export function createAccountsService(deps: MainModuleDeps): DesktopSyncService 
     extKvSyncs: (id) => deps.getExtensions?.()?.kvSyncOptIn?.(id) ?? false,
     scheduler: createDesktopScheduler({ powerMonitor, isConnected: () => getNetworkGateway().isConnected() }),
     saveTextFile,
+    backupsDir: join(userData, 'backups', 'auto'),
+    // The existing backup service writes the zip (no password: the folder is in the user's own profile, like the
+    // database), from the same context as a manual backup, so extension data is included.
+    createBackup: async (destPath) => {
+      await createPlainExport(await buildBackupContext(), { destinationPath: destPath, includeHistory: false });
+    },
+    openPath: (p) => shell.openPath(p),
     deviceName: () => hostname() || 'Desktop',
     log: deps.log,
   });

@@ -705,6 +705,7 @@
   "notesFolderBrowser.filterPlaceholderHome": "在 /Home 中查找笔记",
   "notesFolderBrowser.menuDelete": "删除（回收站）",
   "notesFolderBrowser.menuDeleteTrash": "删除（废纸篓）",
+  "notesFolderBrowser.menuHistory": "历史记录",
   "notesFolderBrowser.menuExport": "导出到...",
   "notesFolderBrowser.menuOpen": "打开",
   "notesFolderBrowser.menuRename": "重命名",

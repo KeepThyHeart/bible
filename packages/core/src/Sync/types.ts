@@ -37,6 +37,11 @@ export interface RecordPlaintext {
    * tombstone only when its blob opens to a plaintext with `del: true`; absent/false = a live version.
    */
   del?: boolean;
+  /**
+   * Change batch (0235 D11): 16 hex, the user action that wrote this version; `0000000000000000` = a system push
+   * (initial upload, reset). Optional; older clients ignore it.
+   */
+  b?: string;
 }
 
 /** What the server stores and returns per record. */

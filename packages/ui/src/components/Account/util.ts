@@ -28,3 +28,11 @@ export function safeLinkUrl(url: string | undefined | null): string | undefined 
   if (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) return u.href;
   return undefined;
 }
+
+/** Same rule as Sync.USERNAME_RE / normaliseUsername in @bible/core (kept local so this package has no runtime dependency on core). */
+export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
+/** NFKC, trim, lower-case; null when it does not match USERNAME_RE. */
+export function normaliseUsername(v: string): string | null {
+  const n = v.normalize('NFKC').trim().toLowerCase();
+  return USERNAME_RE.test(n) ? n : null;
+}

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
-import { mkdtempSync, rmSync, statSync, existsSync, readFileSync } from 'fs';
+import { mkdtempSync, rmSync, existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { createRequire } from 'module';
@@ -11,7 +11,7 @@ import { clearRouteRegistry } from '../routes/routeRegistry';
 import { validateBuiltinManifest } from '../core';
 import { authCookieValue, createPasswordGate, hashPassword } from '../middleware/passwordGate';
 import type { AccountsSettings } from '../SiteConfig';
-import { loadOrCreateServerSecret, syncStateDir, SECRET_FILE } from './accounts/serverSecret';
+import { syncStateDir } from './accounts/serverSecret';
 import { allowedOriginsFor, buildEmailSender, consoleMailAllowed, cookieSecureFor, parsePublicUrl, AccountsConfigError } from './accounts/syncOptions';
 
 // Generous: CI and shared dev machines can be heavily loaded.
@@ -24,13 +24,19 @@ const SETTINGS: AccountsSettings = {
   email: { kind: 'smtp', host: 'mail.example.org', from: 'Bible <noreply@example.org>' },
 };
 
+const TEST_MASTER = Buffer.alloc(32, 5).toString('base64');
 let stateDir: string;
+let savedKey: string | undefined;
 beforeEach(() => {
+  savedKey = process.env.KTH_ACCOUNTS_MASTER_KEY;
+  process.env.KTH_ACCOUNTS_MASTER_KEY = TEST_MASTER;
   clearRouteRegistry();
   vi.resetModules();
   stateDir = mkdtempSync(join(tmpdir(), 'accounts-module-'));
 });
 afterEach(async () => {
+  if (savedKey === undefined) delete process.env.KTH_ACCOUNTS_MASTER_KEY;
+  else process.env.KTH_ACCOUNTS_MASTER_KEY = savedKey;
   try {
     (await import('./accounts/routes')).resetAccountsInstance();
   } catch {
@@ -189,16 +195,13 @@ describe('accounts server module', () => {
     expect(res.body.message).toContain('console');
   });
 
-  it('keeps the sync database (WAL) and the secret under plugin-data/sync, secret mode 0600, stable across restarts', async () => {
+  it('keeps the sync database under plugin-data/sync and does not create server-secret.key; stable across restarts', async () => {
     const first = await buildApp(true);
     await request(first.app).get('/api/sync/v1/info');
     const dir = syncStateDir(stateDir);
     expect(dir).toBe(join(stateDir, 'plugin-data', 'sync'));
     expect(existsSync(join(dir, 'sync.db'))).toBe(true);
-    const secretFile = join(dir, SECRET_FILE);
-    expect(statSync(secretFile).mode & 0o777).toBe(0o600);
-    const secret1 = readFileSync(secretFile);
-    expect(secret1.length).toBe(32);
+    expect(existsSync(join(dir, 'server-secret.key'))).toBe(false);
 
     // Restart: a fresh module graph and a new app over the same state directory.
     (await import('./accounts/routes')).resetAccountsInstance();
@@ -207,27 +210,50 @@ describe('accounts server module', () => {
     const second = await buildApp(true);
     const res = await request(second.app).get('/api/sync/v1/info');
     expect(res.status).toBe(200);
-    expect(readFileSync(secretFile).equals(secret1)).toBe(true);
-  });
-});
-
-describe('server secret', () => {
-  it('is generated once with mode 0600 and read back unchanged', () => {
-    const dir = join(stateDir, 'x');
-    const a = loadOrCreateServerSecret(dir);
-    const b = loadOrCreateServerSecret(dir);
-    expect(a.length).toBe(32);
-    expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
-    expect(statSync(join(dir, SECRET_FILE)).mode & 0o777).toBe(0o600);
   });
 
-  it('refuses a truncated file instead of regenerating it, without printing the content', async () => {
-    const { writeFileSync, mkdirSync } = await import('fs');
-    const dir = join(stateDir, 'y');
+  it('without a master key the API answers 503 naming the setting, never a key', async () => {
+    delete process.env.KTH_ACCOUNTS_MASTER_KEY;
+    const { app } = await buildApp(true);
+    const res = await request(app).get('/api/sync/v1/info');
+    expect(res.status).toBe(503);
+    expect(res.body.message).toContain('KTH_ACCOUNTS_MASTER_KEY');
+  });
+
+  it('a wrong-length master key answers 503', async () => {
+    process.env.KTH_ACCOUNTS_MASTER_KEY = Buffer.alloc(16, 1).toString('base64');
+    const { app } = await buildApp(true);
+    const res = await request(app).get('/api/sync/v1/info');
+    expect(res.status).toBe(503);
+    expect(res.body.message).toContain('32 bytes');
+  });
+
+  it('a test-era v1 database with accounts answers 503 and logs how to move it aside', async () => {
+    const dir = syncStateDir(stateDir);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, SECRET_FILE), 'short');
-    expect(() => loadOrCreateServerSecret(dir)).toThrow(/shorter than 32 bytes/);
-    try { loadOrCreateServerSecret(dir); } catch (e) { expect(String(e)).not.toContain('short\n'); }
+    const { default: Database } = await import('better-sqlite3');
+    const db = new Database(join(dir, 'sync.db'));
+    db.exec("CREATE TABLE account (id TEXT PRIMARY KEY); INSERT INTO account (id) VALUES ('a'); PRAGMA user_version = 1;");
+    db.close();
+    const { createAccounts } = await import('./accounts/createAccounts');
+    const lines: string[] = [];
+    expect(() => createAccounts({ settings: SETTINGS, appStateDir: stateDir, trustProxy: 1, log: (_l, m) => lines.push(m) })).toThrow(/older test-era/);
+    expect(lines.join('\n')).toMatch(/move sync\.db/);
+    const { app } = await buildApp(true);
+    const res = await request(app).get('/api/sync/v1/info');
+    expect(res.status).toBe(503);
+  });
+
+  it('console mail on a public host needs allowConsoleOnPublicHost and then warns once at start', async () => {
+    const { createAccounts } = await import('./accounts/createAccounts');
+    const lines: string[] = [];
+    const log = (_l: string, m: string) => lines.push(m);
+    const consoleSettings = { ...SETTINGS, email: { kind: 'console' as const } };
+    expect(() => createAccounts({ settings: consoleSettings, appStateDir: stateDir, trustProxy: 1, log })).toThrow(/console/);
+    const inst = createAccounts({ settings: { ...consoleSettings, email: { kind: 'console', allowConsoleOnPublicHost: true } }, appStateDir: stateDir, trustProxy: 1, log });
+    inst.close();
+    expect(lines.filter((l) => l.includes('allowConsoleOnPublicHost'))).toHaveLength(1);
+    expect(lines.some((l) => l.startsWith('keys:'))).toBe(true);
   });
 });
 

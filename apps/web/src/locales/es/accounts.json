@@ -20,7 +20,20 @@
       "ageConfirm": "Tengo al menos {age} años.",
       "noRecoveryWarning": "Tus notas y subrayados se cifran con tu contraseña. Si la olvidas, solo tu código de recuperación puede desbloquearlos; no podemos restablecerla por ti.",
       "submit": "Crear cuenta",
-      "busy": "Creando cuenta..."
+      "busy": "Creando cuenta...",
+      "username": "Nombre de usuario",
+      "usernameHint": "De 3 a 32 letras, dígitos, puntos, guiones o guiones bajos. Otros pueden saber si un nombre está en uso, así que evita tu nombre real.",
+      "usernameInvalid": "Usa de 3 a 32 caracteres: letras a-z, dígitos, punto, guion o guion bajo, empezando por una letra o un dígito.",
+      "usernameTaken": "Ese nombre de usuario ya está en uso. Elige otro.",
+      "usernameOrEmailRequired": "Introduce un correo electrónico o un nombre de usuario.",
+      "emailExplainer": "Tu correo solo se usa para ayudarte a recuperar la cuenta. La recuperación por correo solo funciona cuando «Solo yo puedo desbloquear mis datos» está desactivado. Sin correo, solo tu código de recuperación puede recuperarla.",
+      "emailOptional": "Correo electrónico (opcional)",
+      "privateMode": "Solo yo puedo desbloquear mis datos",
+      "privateModeHint": "Si pierdes tu contraseña y tu código de recuperación, nadie podrá recuperar tus datos.",
+      "privateModeForced": "Sin un correo electrónico (o sin compatibilidad del servidor), solo tú puedes desbloquear tus datos.",
+      "syncWriting": "Sincronizar mis escritos (notas, diario, oraciones)",
+      "syncWritingHint": "Los subrayados, marcadores, planes de lectura y Memorización siempre se sincronizan. Tus notas, diario y oraciones permanecen en este dispositivo salvo que actives esto. En ambos casos están cifrados de extremo a extremo.",
+      "recoverableNote": "Tus notas y subrayados están cifrados, y podemos ayudarte a recuperarlos por correo si olvidas tu contraseña (el operador podría, en principio, leerlos). Elige «Solo yo puedo desbloquear mis datos» para evitarlo."
     },
     "recoveryCode": {
       "title": "Guarda tu código de recuperación",
@@ -42,7 +55,8 @@
       "rememberHint": "Úsalo solo en un dispositivo de confianza.",
       "forgot": "¿Olvidaste tu contraseña?",
       "submit": "Iniciar sesión",
-      "busy": "Iniciando sesión..."
+      "busy": "Iniciando sesión...",
+      "login": "Correo electrónico o nombre de usuario"
     },
     "recover": {
       "title": "Recuperar tu cuenta",
@@ -60,7 +74,8 @@
       "startOverIntro": "Sin el código, tus datos sincronizados no se pueden descifrar. Puedes empezar de nuevo con una cuenta vacía.",
       "startOverWarning": "Empezar de nuevo elimina de forma permanente los datos guardados en el servidor para esta cuenta.",
       "startOver": "Enviarme por correo un enlace para empezar de nuevo",
-      "startOverSent": "Si existe una cuenta con esa dirección, te llegará un correo."
+      "startOverSent": "Si existe una cuenta con esa dirección, te llegará un correo.",
+      "login": "Correo electrónico o nombre de usuario"
     },
     "accountPanel": {
       "title": "Cuenta",
@@ -82,7 +97,29 @@
       "signOutKeep": "Cerrar sesión y conservar mis datos en este navegador",
       "signOutWipe": "Cerrar sesión y borrar mis datos de este navegador",
       "signOutWipeWarning": "Tus notas, subrayados y otros datos de este navegador se eliminan. Lo ya sincronizado permanece en tu cuenta y vuelve al iniciar sesión de nuevo; lo que aún no se haya sincronizado se pierde.",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "noEmail": "Sin correo electrónico",
+      "username": "Nombre de usuario",
+      "mode": "Protección",
+      "modeRecoverable": "Cifrado, y podemos ayudarte a recuperarlo",
+      "modePrivate": "Solo yo puedo desbloquear",
+      "recoveredNotice": "Tu cuenta se recuperó por correo el {time}. Si no fuiste tú, cambia tu contraseña y crea un nuevo código de recuperación.",
+      "dismiss": "Descartar",
+      "rotateRecommended": "Por seguridad, crea ahora nuevas claves de cuenta.",
+      "rotateNow": "Crear claves nuevas",
+      "localOnly": "{n} elementos se conservan solo en este dispositivo",
+      "syncWriting": "Sincronizar mis escritos (notas, diario, oraciones)",
+      "yourAccount": "Tu cuenta",
+      "identity": "Correo electrónico y nombre de usuario",
+      "changeMode": "Cambiar la protección",
+      "recentlyDeleted": "Eliminados recientemente",
+      "activity": "Actividad reciente",
+      "modeRecoverablePending": "Recuperable cuando se verifique tu correo",
+      "modeRecoveryPaused": "La recuperación por correo está en pausa",
+      "pendingCount": "{count, plural, one {# cambio esperando sincronizarse} other {# cambios esperando sincronizarse}}",
+      "opaqueCount": "{count, plural, one {# elemento de una versión más reciente se guarda de forma segura, pero no se muestra aquí.} other {# elementos de una versión más reciente se guardan de forma segura, pero no se muestran aquí.}}",
+      "tooLargeCount": "{count, plural, one {# nota es demasiado grande para sincronizarse (más de {size}) y queda solo en este dispositivo.} other {# notas son demasiado grandes para sincronizarse (más de {size}) y quedan solo en este dispositivo.}}",
+      "localOnlyCount": "{count, plural, one {# elemento guardado solo en este dispositivo} other {# elementos guardados solo en este dispositivo}}"
     },
     "changePassword": {
       "title": "Cambiar contraseña",
@@ -120,7 +157,8 @@
       "offline": "Sin conexión",
       "error": "Problema de sincronización",
       "pending": "{n} en espera",
-      "lastSynced": "Última sincronización: {time}"
+      "lastSynced": "Última sincronización: {time}",
+      "waitingVerify": "Esperando la verificación del correo"
     },
     "title": "Cuenta y sincronización",
     "intro": "Inicia sesión para sincronizar tus notas y subrayados entre tus dispositivos. Todo se cifra en este navegador antes de enviarse.",
@@ -189,7 +227,17 @@
       "network": "No se puede conectar con el servidor de sincronización.",
       "unavailable": "La sincronización de cuenta no está disponible ahora en este navegador.",
       "internal": "Algo salió mal.",
-      "leader_changed": "Otra pestaña tomó el control mientras esto se ejecutaba. Revisa tu cuenta y vuelve a intentarlo si hace falta."
+      "leader_changed": "Otra pestaña tomó el control mientras esto se ejecutaba. Revisa tu cuenta y vuelve a intentarlo si hace falta.",
+      "conflict_username": "Ese nombre de usuario ya está en uso. Elige otro.",
+      "unsupported_auth": "Este servidor usa un método de inicio de sesión que esta aplicación no admite.",
+      "invalid_username": "Usa de 3 a 32 caracteres: letras a-z, dígitos, punto, guion o guion bajo, empezando por una letra o un dígito.",
+      "invalid_email": "Introduce un correo electrónico válido.",
+      "identifier_required": "Introduce un correo electrónico o un nombre de usuario.",
+      "escrow_unavailable": "El servidor no ofrece recuperación por correo.",
+      "not_idle": "La sincronización está ocupada. Inténtalo de nuevo en un momento.",
+      "system_batch": "Ese cambio no se puede deshacer.",
+      "unknown_batch": "Ese cambio ya no está disponible.",
+      "failed": "No funcionó. Inténtalo de nuevo."
     },
     "feedback": {
       "straightRow": "Las filas seguidas de teclas son fáciles de adivinar.",
@@ -220,6 +268,217 @@
       "noNeed": "Puedes tener una contraseña segura sin símbolos, números ni mayúsculas.",
       "repeated": "Evita palabras y caracteres repetidos.",
       "associatedYears": "Evita los años asociados contigo."
+    },
+    "identity": {
+      "title": "Correo electrónico y nombre de usuario",
+      "email": "Correo electrónico",
+      "noEmail": "Sin correo electrónico",
+      "pendingEmail": "Esperando a que confirmes la nueva dirección:",
+      "addEmail": "Añadir un correo electrónico",
+      "changeEmail": "Cambiar el correo electrónico",
+      "newEmail": "Nueva dirección de correo electrónico",
+      "removeEmail": "Quitar el correo electrónico",
+      "removeEmailBlocked": "Para quitar tu correo necesitas un nombre de usuario y la opción «Solo yo puedo desbloquear».",
+      "username": "Nombre de usuario",
+      "noUsername": "Sin nombre de usuario",
+      "setUsername": "Elegir un nombre de usuario",
+      "changeUsername": "Cambiar el nombre de usuario",
+      "newUsername": "Nuevo nombre de usuario",
+      "usernameInvalid": "Usa de 3 a 32 caracteres: letras a-z, dígitos, punto, guion o guion bajo, empezando por una letra o un dígito.",
+      "currentPassword": "Contraseña actual",
+      "save": "Guardar",
+      "busy": "Guardando...",
+      "cancel": "Cancelar",
+      "verifyHint": "Enviamos un enlace a la nueva dirección. El cambio se aplica cuando lo abras.",
+      "resend": "Reenviar el enlace",
+      "resent": "Enlace reenviado."
+    },
+    "mode": {
+      "title": "Quién puede desbloquear tus datos",
+      "recoverable": "Cifrado, y podemos ayudarte a recuperarlo",
+      "recoverableHint": "Abrir el enlace de restablecimiento de tu correo puede devolverte el acceso, incluso sin tu código de recuperación.",
+      "private": "Solo yo puedo desbloquear",
+      "privateHint": "Cifrados; si pierdes tu contraseña y tu código de recuperación, nadie podrá recuperarlos.",
+      "signsOutOthers": "Pasar a privado cierra la sesión en tus otros dispositivos.",
+      "clearHistory": "Borrar también el historial de {days, plural, one {# día} other {# días}} guardado en el servidor",
+      "clearHistoryHint": "Las versiones antiguas estaban protegidas por el ajuste anterior. Lo más seguro es borrarlas.",
+      "password": "Tu contraseña",
+      "escrowStale": "La clave del servidor cambió, por lo que la recuperación por correo está en pausa. Elige «Cifrado, y podemos ayudarte a recuperarlo» para reactivarla.",
+      "needsEmail": "Esto requiere un correo electrónico verificado.",
+      "noEscrow": "Este servidor no ofrece recuperación por correo.",
+      "submit": "Cambiar el ajuste",
+      "busy": "Procesando...",
+      "cancel": "Cancelar",
+      "current": "Ajuste actual",
+      "pendingVerify": "Recuperable cuando se verifique tu correo."
+    },
+    "syncWriting": {
+      "title": "Notas, diario y oraciones",
+      "label": "Sincronizar mis escritos (notas, diario, oraciones)",
+      "hint": "Los subrayados, marcadores, planes de lectura y Memorización siempre se sincronizan. Tus notas, diario y oraciones permanecen en este dispositivo salvo que actives esto. En ambos casos están cifrados de extremo a extremo.",
+      "confirmOff": "Tus notas se eliminarán del servidor y de su historial de {days, plural, one {# día} other {# días}}. Cada dispositivo conserva su propia copia.",
+      "password": "Tu contraseña",
+      "turnOff": "Desactivar y eliminar del servidor",
+      "turnOn": "Activar",
+      "cancel": "Cancelar",
+      "busy": "Procesando..."
+    },
+    "startOver": {
+      "title": "Empezar de cero",
+      "intro": "Elige una contraseña nueva para una cuenta vacía.",
+      "warning": "Empezar de nuevo elimina de forma permanente los datos almacenados en el servidor para esta cuenta.",
+      "email": "Vuelve a escribir el correo electrónico de tu cuenta",
+      "newPassword": "Contraseña nueva",
+      "confirmPassword": "Confirmar contraseña nueva",
+      "passwordsDiffer": "Las contraseñas no coinciden.",
+      "strength": "Seguridad de la contraseña",
+      "tooWeak": "Elige una contraseña más segura.",
+      "submit": "Empezar de nuevo",
+      "busy": "Procesando..."
+    },
+    "restore": {
+      "title": "Restaurar tu cuenta",
+      "intro": "Tus datos se pueden restaurar desde el enlace de tu correo. Elige una contraseña nueva.",
+      "newPassword": "Contraseña nueva",
+      "confirmPassword": "Confirmar contraseña nueva",
+      "passwordsDiffer": "Las contraseñas no coinciden.",
+      "strength": "Seguridad de la contraseña",
+      "tooWeak": "Elige una contraseña más segura.",
+      "noSignIn": "Solo establecer la contraseña nueva, sin iniciar sesión aquí",
+      "submit": "Restaurar mi cuenta",
+      "busy": "Restaurando...",
+      "startFresh": "Mejor empezar de cero",
+      "privateIntro": "Esta cuenta está configurada como «Solo yo puedo desbloquear», así que el correo no puede restaurarla. Puedes usar tu código de recuperación o empezar de cero."
+    },
+    "recentlyDeleted": {
+      "title": "Eliminados recientemente",
+      "intro": "Los elementos eliminados se conservan durante 30 días.",
+      "empty": "No se eliminó nada recientemente.",
+      "selectAll": "Seleccionar todo",
+      "selectNone": "No seleccionar nada",
+      "restoreSelected": "Restaurar seleccionados ({n})",
+      "restore": "Restaurar",
+      "deleted": "Eliminado",
+      "restoredCount": "{n} elementos restaurados.",
+      "skippedTitle": "No se pudieron restaurar estos elementos",
+      "busy": "Restaurando...",
+      "introDays": "{count, plural, one {Los elementos eliminados se conservan # día.} other {Los elementos eliminados se conservan # días.}}"
+    },
+    "itemHistory": {
+      "title": "Historial de versiones",
+      "empty": "No hay versiones anteriores.",
+      "versions": "Versiones",
+      "current": "Actual",
+      "deleted": "Eliminado",
+      "device": "Dispositivo",
+      "diffTitle": "Cambios respecto a ahora",
+      "noChange": "Igual que ahora.",
+      "restore": "Restaurar esta versión",
+      "busy": "Restaurando...",
+      "added": "Añadido desde entonces",
+      "removed": "Quitado desde entonces"
+    },
+    "activity": {
+      "title": "Actividad reciente",
+      "empty": "No hay cambios recientes.",
+      "system": "Subida inicial",
+      "undo": "Deshacer",
+      "undone": "Deshecho",
+      "opAdd": "Añadido",
+      "opEdit": "Editado",
+      "opDelete": "Eliminado",
+      "skippedTitle": "Estos elementos se dejaron como estaban",
+      "busy": "Procesando...",
+      "device": "Dispositivo",
+      "more": "{n} más",
+      "partial": "{n}+ elementos en este cambio"
+    },
+    "type": {
+      "user_note": "Nota",
+      "user_commentary": "Comentario",
+      "collection": "Colección",
+      "pinned_item": "Marcador",
+      "note_verse_link": "Enlace de versículo",
+      "content_verse_link": "Enlace de versículo",
+      "verse_link": "Enlace de versículo",
+      "user_text_markup": "Resaltado",
+      "user_cross_reference": "Referencia cruzada",
+      "reading_plan": "Plan de lectura",
+      "reading_plan_day": "Día del plan de lectura",
+      "reading_plan_passage": "Pasaje del plan de lectura",
+      "user_reading_progress": "Progreso de lectura",
+      "prayer_item": "Oración",
+      "prayer_update": "Actualización de oración",
+      "journal_entry": "Entrada del diario",
+      "user_data_item": "Datos guardados",
+      "memory_collection": "Colección de memorización",
+      "memory_passage": "Versículo de memoria",
+      "memory_card": "Tarjeta de memoria",
+      "memory_attempt": "Intento de memorización",
+      "memory_recite_detail": "Detalle de recitación",
+      "memory_setting": "Ajuste de memorización",
+      "memory_resume_state": "Progreso de memorización",
+      "ext_kv": "Datos de extensión",
+      "bn_file": "Archivo de nota",
+      "other": "Elemento"
+    },
+    "syncPaused": {
+      "sendTitle": "Sincronización en pausa: muchas eliminaciones",
+      "receiveTitle": "Sincronización en pausa: muchas eliminaciones desde otro dispositivo",
+      "sendBody": "Este dispositivo está a punto de eliminar estos elementos de tu cuenta:",
+      "receiveBody": "Otro dispositivo eliminó estos elementos. Siguen en este dispositivo:",
+      "continue": "Continuar",
+      "keepThem": "Conservarlos",
+      "keepMine": "Conservar los míos",
+      "busy": "Procesando..."
+    },
+    "confirmDeletes": {
+      "title": "¿Eliminar {n} elementos?",
+      "body": "Esto eliminaría {n} elementos.",
+      "confirm": "Sí, continuar",
+      "cancel": "Cancelar"
+    },
+    "history": {
+      "title": "Historial",
+      "loading": "Cargando...",
+      "more": "No se muestran los elementos más antiguos.",
+      "needPassword": "Tu contraseña"
+    },
+    "rotate": {
+      "title": "Crear nuevas claves de cuenta",
+      "submit": "Crear claves nuevas",
+      "password": "Tu contraseña"
+    },
+    "deleteHistory": {
+      "title": "Eliminar el historial del servidor",
+      "intro": "Esto elimina del servidor el historial de {days, plural, one {# día} other {# días}} de tus cambios. Tus datos actuales no se tocan, y Eliminados recientemente y Deshacer ya no tendrán nada que ofrecer del pasado.",
+      "password": "Tu contraseña",
+      "submit": "Eliminar historial",
+      "link": "Eliminar el historial del servidor"
+    },
+    "backupFailed": {
+      "text": "No se pudo hacer la última copia de seguridad automática. Tus datos están a salvo en este dispositivo, pero quizá quieras exportar una copia ahora."
+    },
+    "localOnlyNote": {
+      "text": "Las notas, el diario y las oraciones permanecen en este dispositivo mientras «Sincronizar mis escritos» esté desactivado."
+    },
+    "resetLink": {
+      "checking": "Comprobando tu enlace..."
+    },
+    "pausedConfirm": {
+      "title": "¿Eliminar {n} elementos?",
+      "body": "Esto eliminaría {n} elementos."
+    },
+    "login": {
+      "rememberedAs": "Bloqueado. Sesión iniciada como"
+    },
+    "backups": {
+      "title": "Copias de seguridad en este dispositivo",
+      "intro": "Tu navegador guarda aquí copias de seguridad automáticas de tus datos. Nada sale de este dispositivo a menos que descargues una.",
+      "empty": "Aún no hay copias de seguridad automáticas.",
+      "daily": "Copia diaria",
+      "event": "Copia antes de un cambio grande",
+      "download": "Descargar"
     }
   }
 }

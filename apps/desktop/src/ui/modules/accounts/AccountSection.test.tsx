@@ -32,7 +32,7 @@ const idle: Sync.SyncStatus = { state: 'idle', accountEmail: 'me@example.org', p
 
 function makeInfo(over: Partial<AccountsInfo> = {}, settings: Partial<AccountsInfo['settings']> = {}): AccountsInfo {
   return {
-    settings: { serverUrl: 'https://sync.example.org', askPasswordEachLaunch: false, secretStoreWeak: false, networkAllowed: true, ...settings },
+    settings: { serverUrl: 'https://sync.example.org', askPasswordEachLaunch: false, secretStoreWeak: false, networkAllowed: true, recoveryDismissedAt: null, ...settings },
     server: SERVER, account: null, email: null, bnWarnings: [], ...over,
   };
 }
@@ -42,7 +42,10 @@ type Fn = (...args: unknown[]) => Promise<unknown>;
 const api: Record<string, ReturnType<typeof vi.fn<Fn>>> = {};
 const methods = ['status', 'info', 'signUp', 'signIn', 'unlock', 'recover', 'signOut', 'changePassword', 'newRecoveryCode', 'devices',
   'revokeDevice', 'syncNow', 'setServerUrl', 'setAskPasswordEachLaunch', 'requestStartOver', 'resendVerification',
-  'saveRecoveryCode', 'deleteAccount', 'exportServerData'];
+  'saveRecoveryCode', 'deleteAccount', 'exportServerData',
+  'profile', 'addOrChangeEmail', 'removeEmail', 'setUsername', 'mode', 'setMode', 'deleteHistory', 'resetMode', 'rotate',
+  'restoreWithEmailLink', 'startOver', 'getSyncWriting', 'setSyncWriting', 'confirmDeletes', 'keepMine', 'keepDeleted',
+  'historyDeleted', 'historyVersions', 'historyActivity', 'historyRestore', 'historyRestoreVersion', 'historyUndo', 'openBackupsFolder'];
 
 const bridge = {
   invoke: (_ns: string, method: string, ...args: unknown[]) =>
@@ -60,7 +63,13 @@ beforeEach(() => {
   api.status!.mockImplementation(async () => state.status);
   api.info!.mockImplementation(async () => state.info);
   api.devices!.mockResolvedValue([]);
-  useAccountsStore.setState({ status: null, info: null, devices: [], busy: false, error: null, pendingRecoveryCode: null });
+  api.profile!.mockResolvedValue({});
+  api.mode!.mockResolvedValue({ mode: 'private', escrowStale: false });
+  api.getSyncWriting!.mockResolvedValue({ enabled: false });
+  useAccountsStore.setState({
+    status: null, info: null, devices: [], busy: false, error: null, pendingRecoveryCode: null,
+    profile: null, mode: null, syncWriting: false, noteHistoryId: null, resetFlow: null,
+  });
   (window as unknown as { electron: unknown }).electron = { modules: bridge };
 });
 
@@ -98,17 +107,17 @@ describe('AccountSection', () => {
 
   it('signs in with the remember choice (offered when the keyring is secure)', async () => {
     render(<AccountSection />);
-    await userEvent.type(await screen.findByLabelText('Email address'), 'me@example.org');
+    await userEvent.type(await screen.findByLabelText('Email or username'), 'me@example.org');
     await userEvent.type(screen.getByLabelText('Password'), 'correct horse');
     await userEvent.click(screen.getByLabelText('Keep me signed in on this device'));
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(api.signIn).toHaveBeenCalledWith({ email: 'me@example.org', password: 'correct horse', remember: true });
+    expect(api.signIn).toHaveBeenCalledWith({ login: 'me@example.org', password: 'correct horse', remember: true });
   });
 
   it('hides "remember" and warns when the keyring is weak', async () => {
     state.info = makeInfo({}, { secretStoreWeak: true });
     render(<AccountSection />);
-    await screen.findByLabelText('Email address');
+    await screen.findByLabelText('Email or username');
     expect(screen.queryByLabelText('Keep me signed in on this device')).not.toBeInTheDocument();
     expect(screen.getByTestId('accounts-weak-keyring')).toBeInTheDocument();
   });
@@ -116,7 +125,7 @@ describe('AccountSection', () => {
   it('shows a failed sign-in as localised text', async () => {
     api.signIn!.mockRejectedValue(Object.assign(new Error('unauthorized'), { code: 'unauthorized' }));
     render(<AccountSection />);
-    await userEvent.type(await screen.findByLabelText('Email address'), 'me@example.org');
+    await userEvent.type(await screen.findByLabelText('Email or username'), 'me@example.org');
     await userEvent.type(screen.getByLabelText('Password'), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText(catalog['accounts.error.unauthorized']!)).toBeInTheDocument();
@@ -127,7 +136,7 @@ describe('AccountSection', () => {
     state.info = makeInfo();
     render(<AccountSection />);
     await userEvent.click(await screen.findByRole('button', { name: 'Create an account' }));
-    await userEvent.type(await screen.findByLabelText('Email address'), 'new@example.org');
+    await userEvent.type(await screen.findByLabelText('Email address (optional)'), 'new@example.org');
     await userEvent.type(screen.getByLabelText('Password'), 'a very long unusual passphrase');
     await userEvent.type(screen.getByLabelText('Confirm password'), 'a very long unusual passphrase');
     const boxes = screen.getAllByRole('checkbox');
@@ -136,7 +145,9 @@ describe('AccountSection', () => {
     await waitFor(() => expect(create).toBeEnabled());
     await userEvent.click(create);
     expect(await screen.findByText('Save your recovery code')).toBeInTheDocument();
-    expect(api.signUp).toHaveBeenCalledWith({ email: 'new@example.org', password: 'a very long unusual passphrase', consent: { terms: true, ageConfirmed: true } });
+    expect(api.signUp).toHaveBeenCalledWith(expect.objectContaining({
+      email: 'new@example.org', password: 'a very long unusual passphrase', consent: { terms: true, ageConfirmed: true }, private: true, syncWriting: true,
+    }));
     await userEvent.click(screen.getByRole('button', { name: 'Download' }));
     expect(api.saveRecoveryCode).toHaveBeenCalledWith({ code: 'ABCD-EFGH-JKLM-NPQR-STUV-WXYZ-2345-6789' });
     expect(screen.getByText('Save your recovery code')).toBeInTheDocument();
@@ -151,6 +162,7 @@ describe('AccountSection', () => {
         email: 'me@example.org',
         account: { email: 'me@example.org', emailVerified: false, bytesUsed: 100, quotaBytes: 1000, createdAt: '2026-01-01T00:00:00Z', recordCount: 3 },
       });
+      api.profile!.mockResolvedValue({ email: 'me@example.org' });
       api.devices!.mockResolvedValue([
         { id: 'd1', name: 'Laptop', createdAt: '2026-01-01T00:00:00Z', lastSeenAt: '2026-01-02T00:00:00Z', userAgent: null, current: true },
         { id: 'd2', name: 'Phone', createdAt: '2026-01-01T00:00:00Z', lastSeenAt: '2026-01-02T00:00:00Z', userAgent: null, current: false },

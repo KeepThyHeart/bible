@@ -15,6 +15,9 @@
  *   dirty        INTEGER NOT NULL DEFAULT 1,
  *   deleted      INTEGER NOT NULL DEFAULT 0,
  *   base_json    TEXT,                 -- RecordPlaintext.d as last synced (3-way merge base)
+ *   batch        TEXT,                 -- 0235 D11: change batch (16 hex) assigned before push; NULL after every change
+ *   reseal       INTEGER NOT NULL DEFAULT 0, -- 0235 D11b: dirty only to re-seal the same content (reencryptAll)
+ *   cat          TEXT,                 -- 0235 section 13/14 A1: 'w' (writing) | 'g' (general); NULL = not yet categorised
  *   PRIMARY KEY (table_name, local_key)
  * );
  * CREATE INDEX IF NOT EXISTS sync_record_dirty ON sync_record(dirty) WHERE dirty = 1;
@@ -25,11 +28,23 @@
  * -- sync_state keys: 'device_id', 'account_id', 'idk_fp' (record-id key fingerprint), 'epoch_max' (highest key epoch
  * --   seen for account_id), 'cursor' (last pulled seq), 'hlc_last', 'applying' ('1' while applying remote changes).
  * --   'account_id' / 'idk_fp' / 'epoch_max' are written by the engine (0150 R1 H2/M4).
+ * -- 0235: 'first_backup_done' ('1' after the first successful automatic backup), 'writing_off' ('1' while "Sync my
+ * --   writing" is off: dirty() / pendingCount() leave cat = 'w' rows out), 'purge_gen' (highest purge generation seen),
+ * --   'settings_json' / 'settings_seq' / 'settings_hlc' / 'settings_dirty' (the engine-owned acct.settings record).
  * ```
+ *
+ * 0235 rules (design D11, section 13, section 14 A7/B3):
+ * - The triggers and `touch` set `batch = NULL, reseal = 0` on every change; insert/update also reset `cat` (a type
+ *   column may have changed), deletes keep it. `install` enrolment and `resetForNewAccount` set `batch = SYSTEM_BATCH`.
+ * - `markSynced` clears `batch` and `reseal` on its clean path only; the `expectRev` mismatch path (also the engine's
+ *   rebase) clears `reseal` and keeps `batch`.
+ * - A delete forgets a row only when the server never had it AND it never carried an HLC (`server_seq IS NULL AND hlc
+ *   IS NULL`); a detached row (section 14 A2) keeps its HLC, so its delete stays as a local tombstone.
  */
 import type { ISql } from '../../Data/Core/ISql';
 import type { HlcString, RecordId, RecordPlaintext } from '../types';
 import { USER_TABLES, isSyncedContentTable } from '../../Backup/Registry';
+import { SYSTEM_BATCH } from '../api';
 
 export interface TrackedTable {
   table: string;                  // e.g. 'user_note'
@@ -43,7 +58,14 @@ export interface DirtyRow {
   /** Bumped by every local change to the row; pass it back to `markSynced` as `expectRev`. */
   rev: number;
   serverSeq: number | null; deleted: boolean; baseJson: string | null;
+  /** 0235 D11: the persisted change batch (null until `assignBatches`). */
+  batch?: string | null;
+  /** 0235 D11b: dirty only to re-seal the same content. */
+  reseal?: boolean;
 }
+
+/** 0235 section 13: a row's category; 'w' rows do not sync while "Sync my writing" is off. */
+export type RowCategory = 'w' | 'g';
 
 export interface ChangeTracker {
   /** Idempotent: create sync_* tables and AFTER INSERT/UPDATE/DELETE triggers for `tables`.
@@ -51,9 +73,31 @@ export interface ChangeTracker {
   install(tables: TrackedTable[]): void;
   /** Drop triggers and sync_* tables (sign-out). Local user data is untouched. */
   uninstall(): void;
+  /** Dirty rows in `changed_ms` order; leaves `cat = 'w'` rows out while sync_state.writing_off = '1'. */
   dirty(limit: number): DirtyRow[];
+  /** Dirty rows that will be pushed (same filter as `dirty`). */
   pendingCount(): number;
-  /** After a successful push or an applied pull. */
+  /** 0235: live dirty writing rows kept on this device only (0 unless writing_off = '1'). */
+  localOnlyCount(): number;
+  /** 0235 D11: set `batch` on these rows (restore / undo deletes, turn-on). */
+  stampBatch(rows: ReadonlyArray<{ kind: string; localKey: string }>, batch: string): void;
+  /**
+   * 0235 D11: give every dirty row with no batch (and not a reseal, and not a held-back writing row) a persisted batch
+   * id, in `changed_ms` order: a row within `gapMs` of the previous row of this pass adopts its id, and one batch spans
+   * at most `spanMs`. Returns the number of rows assigned.
+   */
+  assignBatches(gapMs: number, spanMs: number, newId: () => string): number;
+  /** 0235 section 14 A1: fill `cat` for every row where it is NULL (any dirty state). Returns the number of rows set. */
+  categorise(fn: (row: { kind: string; localKey: string; deleted: boolean; baseJson: string | null }) => RowCategory): number;
+  /** 0235 section 13: record ids of writing rows (live or tombstone) the server has (`server_seq IS NOT NULL`). */
+  writingRecordIds(): RecordId[];
+  /**
+   * 0235 section 14 A2: detach writing rows from the server (all attached ones, or only `ids`): `server_seq = NULL,
+   * dirty = 1, rev + 1, batch = SYSTEM, reseal = 0`; `base_json`, `hlc` and `deleted` are kept. Returns the count.
+   */
+  detachWriting(ids?: readonly RecordId[]): number;
+  /** 0235 section 14 A6: stamp `batch` on every dirty writing row (turn-on uploads go out as SYSTEM). */
+  stampWriting(batch: string): void;
   /**
    * After a successful push or an applied pull. With `expectRev` (the `rev` of the DirtyRow that was pushed) the dirty flag
    * is cleared ONLY if the row has not changed locally since it was read; otherwise the server version is recorded as the
@@ -75,7 +119,8 @@ export interface ChangeTracker {
    * record-id key). In ONE transaction: forget every tombstone; make every remaining row a dirty, never-synced record
    * (server_seq, base_json and hlc NULL, rev bumped); clear record_id for `naturalKinds` (derived ids are re-derived
    * under the new record-id key; random ids are kept); clear sync_opaque and sync_pending; cursor = 0. Local user
-   * data is untouched. (0150 R1 H2)
+   * data is untouched. (0150 R1 H2) 0235: every row gets `batch = SYSTEM`; `first_backup_done` and `purge_gen` are
+   * cleared; the acct.settings record (if any) is kept, its seq cleared and marked dirty.
    */
   resetForNewAccount(naturalKinds: readonly string[]): void;
   /** Runs `fn` in one transaction with sync_state.applying = '1'; restores '0' even if fn throws (rollback). */
@@ -108,6 +153,9 @@ const SYNC_DDL: readonly string[] = [
   dirty        INTEGER NOT NULL DEFAULT 1,
   deleted      INTEGER NOT NULL DEFAULT 0,
   base_json    TEXT,
+  batch        TEXT,
+  reseal       INTEGER NOT NULL DEFAULT 0,
+  cat          TEXT,
   PRIMARY KEY (table_name, local_key)
 )`,
   'CREATE INDEX IF NOT EXISTS sync_record_dirty ON sync_record(dirty) WHERE dirty = 1',
@@ -120,6 +168,13 @@ const SYNC_DDL: readonly string[] = [
 /** Wall-clock milliseconds, evaluated by SQLite (3.42+ for 'subsec'). */
 const NOW_MS = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
 const NOT_APPLYING = "COALESCE((SELECT value FROM sync_state WHERE key = 'applying'), '0') <> '1'";
+/** Columns `install` adds to a sync_record created before 0235. */
+const ADDED_COLUMNS: ReadonlyArray<[string, string]> = [
+  ['batch', 'TEXT'], ['reseal', 'INTEGER NOT NULL DEFAULT 0'], ['cat', 'TEXT'],
+];
+/** Rows that are pushed: everything except writing rows while "Sync my writing" is off. */
+const PUSHABLE = "NOT (cat IS 'w' AND COALESCE((SELECT value FROM sync_state WHERE key = 'writing_off'), '0') = '1')";
+const SYSTEM = `'${SYSTEM_BATCH}'`;
 const TRIGGER_PREFIX = 'sync_trg_';
 
 function quoteIdent(name: string): string {
@@ -144,13 +199,17 @@ function triggerNames(table: string): { ai: string; au: string; ad: string } {
 function touchSql(kind: string, key: string): string {
   return `INSERT INTO sync_record (table_name, local_key, changed_ms, dirty, deleted)
     VALUES (${kind}, ${key}, ${NOW_MS}, 1, 0)
-    ON CONFLICT (table_name, local_key) DO UPDATE SET changed_ms = excluded.changed_ms, rev = rev + 1, dirty = 1, deleted = 0;`;
+    ON CONFLICT (table_name, local_key) DO UPDATE SET changed_ms = excluded.changed_ms, rev = rev + 1, dirty = 1, deleted = 0,
+      batch = NULL, reseal = 0, cat = NULL;`;
 }
 
-/** A deleted key: forget it if the server never had it, otherwise leave a dirty tombstone. `cond` narrows both. */
+/**
+ * A deleted key: forget it if the server never had it and it never carried an HLC (0235 section 14 A7), otherwise
+ * leave a dirty tombstone. `cond` narrows both.
+ */
 function removeSql(kind: string, key: string, cond = ''): string {
-  return `DELETE FROM sync_record WHERE table_name = ${kind} AND local_key = ${key} AND server_seq IS NULL${cond};
-    UPDATE sync_record SET deleted = 1, dirty = 1, rev = rev + 1, changed_ms = ${NOW_MS}
+  return `DELETE FROM sync_record WHERE table_name = ${kind} AND local_key = ${key} AND server_seq IS NULL AND hlc IS NULL${cond};
+    UPDATE sync_record SET deleted = 1, dirty = 1, rev = rev + 1, changed_ms = ${NOW_MS}, batch = NULL, reseal = 0
       WHERE table_name = ${kind} AND local_key = ${key}${cond};`;
 }
 
@@ -179,6 +238,7 @@ function triggerDdl(t: TrackedTable): string[] {
 interface RecordRow {
   table_name: string; local_key: string; record_id: string | null; changed_ms: number; rev: number; hlc: string | null;
   server_seq: number | null; dirty: number; deleted: number; base_json: string | null;
+  batch: string | null; reseal: number; cat: string | null;
 }
 
 function toBytes(blob: unknown): Uint8Array | null {
@@ -205,6 +265,10 @@ export function createChangeTracker(sql: ISql): ChangeTracker {
     install(tables: TrackedTable[]): void {
       sql.transaction(() => {
         for (const statement of SYNC_DDL) sql.execute(statement);
+        const have = new Set(sql.queryAll<{ name: string }>('PRAGMA table_info(sync_record)').map((r) => r.name));
+        for (const [col, type] of ADDED_COLUMNS) {
+          if (!have.has(col)) sql.execute(`ALTER TABLE sync_record ADD COLUMN ${col} ${type}`);
+        }
         sql.execute("INSERT OR IGNORE INTO sync_state (key, value) VALUES ('applying', '0')");
         for (const t of tables) {
           if (!tableExists(t.table)) continue;
@@ -214,8 +278,8 @@ export function createChangeTracker(sql: ISql): ChangeTracker {
           for (const statement of triggerDdl(t)) sql.execute(statement);
           // Enrol existing rows for the first upload; rows already tracked keep their record.
           sql.execute(
-            `INSERT OR IGNORE INTO sync_record (table_name, local_key, changed_ms, dirty, deleted)
-             SELECT ?, ${keyExpr(t.pk, '')}, ${NOW_MS}, 1, 0 FROM ${quoteIdent(t.table)}`,
+            `INSERT OR IGNORE INTO sync_record (table_name, local_key, changed_ms, dirty, deleted, batch)
+             SELECT ?, ${keyExpr(t.pk, '')}, ${NOW_MS}, 1, 0, ${SYSTEM} FROM ${quoteIdent(t.table)}`,
             [t.kind],
           );
         }
@@ -235,7 +299,7 @@ export function createChangeTracker(sql: ISql): ChangeTracker {
 
     dirty(limit: number): DirtyRow[] {
       return sql.queryAll<RecordRow>(
-        `SELECT * FROM sync_record WHERE dirty = 1 ORDER BY changed_ms, table_name, local_key LIMIT ?`,
+        `SELECT * FROM sync_record WHERE dirty = 1 AND ${PUSHABLE} ORDER BY changed_ms, table_name, local_key LIMIT ?`,
         [limit],
       ).map((r) => ({
         kind: r.table_name,
@@ -246,11 +310,82 @@ export function createChangeTracker(sql: ISql): ChangeTracker {
         serverSeq: r.server_seq,
         deleted: r.deleted === 1,
         baseJson: r.base_json,
+        batch: r.batch,
+        reseal: r.reseal === 1,
       }));
     },
 
     pendingCount(): number {
-      return sql.queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM sync_record WHERE dirty = 1')!.n;
+      return sql.queryOne<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_record WHERE dirty = 1 AND ${PUSHABLE}`)!.n;
+    },
+
+    localOnlyCount(): number {
+      if (getState('writing_off') !== '1') return 0;
+      return sql.queryOne<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM sync_record WHERE dirty = 1 AND deleted = 0 AND cat = 'w'")!.n;
+    },
+
+    stampBatch(rows, batch): void {
+      if (rows.length === 0) return;
+      sql.transaction(() => {
+        for (const r of rows) {
+          sql.execute('UPDATE sync_record SET batch = ? WHERE table_name = ? AND local_key = ?', [batch, r.kind, r.localKey]);
+        }
+      });
+    },
+
+    assignBatches(gapMs, spanMs, newId): number {
+      return sql.transaction(() => {
+        const rows = sql.queryAll<{ table_name: string; local_key: string; changed_ms: number }>(
+          `SELECT table_name, local_key, changed_ms FROM sync_record
+           WHERE dirty = 1 AND batch IS NULL AND reseal = 0 AND ${PUSHABLE}
+           ORDER BY changed_ms, table_name, local_key`);
+        let cur: { id: string; start: number; last: number } | null = null;
+        for (const r of rows) {
+          const t = r.changed_ms;
+          if (!cur || t - cur.last > gapMs || t - cur.start > spanMs) cur = { id: newId(), start: t, last: t };
+          else cur.last = t;
+          sql.execute('UPDATE sync_record SET batch = ? WHERE table_name = ? AND local_key = ?', [cur.id, r.table_name, r.local_key]);
+        }
+        return rows.length;
+      });
+    },
+
+    categorise(fn): number {
+      const rows = sql.queryAll<{ table_name: string; local_key: string; deleted: number; base_json: string | null }>(
+        'SELECT table_name, local_key, deleted, base_json FROM sync_record WHERE cat IS NULL');
+      if (rows.length === 0) return 0;
+      sql.transaction(() => {
+        for (const r of rows) {
+          const cat = fn({ kind: r.table_name, localKey: r.local_key, deleted: r.deleted === 1, baseJson: r.base_json });
+          sql.execute('UPDATE sync_record SET cat = ? WHERE table_name = ? AND local_key = ?', [cat, r.table_name, r.local_key]);
+        }
+      });
+      return rows.length;
+    },
+
+    writingRecordIds(): RecordId[] {
+      return sql.queryAll<{ record_id: string }>(
+        "SELECT record_id FROM sync_record WHERE cat = 'w' AND server_seq IS NOT NULL AND record_id IS NOT NULL ORDER BY record_id",
+      ).map((r) => r.record_id);
+    },
+
+    detachWriting(ids): number {
+      const set = `server_seq = NULL, dirty = 1, rev = rev + 1, batch = ${SYSTEM}, reseal = 0`;
+      if (ids === undefined) {
+        return sql.execute(`UPDATE sync_record SET ${set} WHERE cat = 'w' AND server_seq IS NOT NULL`).changes;
+      }
+      return sql.transaction(() => {
+        let n = 0;
+        for (const id of ids) {
+          n += sql.execute(`UPDATE sync_record SET ${set} WHERE record_id = ? AND cat = 'w' AND server_seq IS NOT NULL`, [id]).changes;
+        }
+        return n;
+      });
+    },
+
+    stampWriting(batch): void {
+      sql.execute("UPDATE sync_record SET batch = ? WHERE dirty = 1 AND cat = 'w' AND reseal = 0", [batch]);
     },
 
     markSynced(kind, localKey, v): void {
@@ -270,19 +405,22 @@ export function createChangeTracker(sql: ISql): ChangeTracker {
               return;
             }
           } else if (cur.rev !== v.expectRev) {
+            // The row keeps its new state (and batch); a merge or rebase is no longer a pure reseal (14 B3).
             sql.execute(
-              `UPDATE sync_record SET record_id = ?, hlc = ?, server_seq = ?, base_json = ?
+              `UPDATE sync_record SET record_id = ?, hlc = ?, server_seq = ?, base_json = ?, reseal = 0
                WHERE table_name = ? AND local_key = ?`,
               [v.recordId, v.hlc, v.serverSeq, v.baseJson, kind, localKey],
             );
             return;
           }
         }
+        // Clean path: batch and reseal are done with; a live row is re-categorised (its type column may have changed).
         sql.execute(
           `INSERT INTO sync_record (table_name, local_key, record_id, changed_ms, hlc, server_seq, dirty, deleted, base_json)
            VALUES (?, ?, ?, ${NOW_MS}, ?, ?, 0, ?, ?)
            ON CONFLICT (table_name, local_key) DO UPDATE SET record_id = excluded.record_id, hlc = excluded.hlc,
-             server_seq = excluded.server_seq, dirty = 0, deleted = excluded.deleted, base_json = excluded.base_json`,
+             server_seq = excluded.server_seq, dirty = 0, deleted = excluded.deleted, base_json = excluded.base_json,
+             batch = NULL, reseal = 0, cat = CASE WHEN excluded.deleted = 1 THEN cat ELSE NULL END`,
           [kind, localKey, v.recordId, v.hlc, v.serverSeq, v.deleted ? 1 : 0, v.baseJson],
         );
       });
@@ -296,16 +434,18 @@ export function createChangeTracker(sql: ISql): ChangeTracker {
     touch(kind, localKey, opts): void {
       if (opts?.deleted) {
         sql.transaction(() => {
-          sql.execute('DELETE FROM sync_record WHERE table_name = ? AND local_key = ? AND server_seq IS NULL', [kind, localKey]);
+          sql.execute('DELETE FROM sync_record WHERE table_name = ? AND local_key = ? AND server_seq IS NULL AND hlc IS NULL',
+            [kind, localKey]);
           sql.execute(
-            `UPDATE sync_record SET deleted = 1, dirty = 1, rev = rev + 1, changed_ms = ${NOW_MS}
+            `UPDATE sync_record SET deleted = 1, dirty = 1, rev = rev + 1, changed_ms = ${NOW_MS}, batch = NULL, reseal = 0
              WHERE table_name = ? AND local_key = ?`, [kind, localKey]);
         });
         return;
       }
       sql.execute(
         `INSERT INTO sync_record (table_name, local_key, changed_ms, dirty, deleted) VALUES (?, ?, ${NOW_MS}, 1, 0)
-         ON CONFLICT (table_name, local_key) DO UPDATE SET changed_ms = excluded.changed_ms, rev = rev + 1, dirty = 1, deleted = 0`,
+         ON CONFLICT (table_name, local_key) DO UPDATE SET changed_ms = excluded.changed_ms, rev = rev + 1, dirty = 1, deleted = 0,
+           batch = NULL, reseal = 0, cat = NULL`,
         [kind, localKey]);
     },
 
@@ -327,7 +467,8 @@ export function createChangeTracker(sql: ISql): ChangeTracker {
     resetForNewAccount(naturalKinds): void {
       sql.transaction(() => {
         sql.execute('DELETE FROM sync_record WHERE deleted = 1');
-        sql.execute(`UPDATE sync_record SET server_seq = NULL, base_json = NULL, hlc = NULL, dirty = 1, rev = rev + 1`);
+        sql.execute(`UPDATE sync_record SET server_seq = NULL, base_json = NULL, hlc = NULL, dirty = 1, rev = rev + 1,
+          batch = ${SYSTEM}, reseal = 0`);
         if (naturalKinds.length > 0) {
           sql.execute(`UPDATE sync_record SET record_id = NULL WHERE table_name IN (${naturalKinds.map(() => '?').join(', ')})`,
             [...naturalKinds]);
@@ -335,6 +476,8 @@ export function createChangeTracker(sql: ISql): ChangeTracker {
         sql.execute('DELETE FROM sync_opaque');
         sql.execute('DELETE FROM sync_pending');
         setState('cursor', '0');
+        sql.execute("DELETE FROM sync_state WHERE key IN ('first_backup_done', 'purge_gen', 'settings_seq')");
+        if (getState('settings_json') !== undefined) setState('settings_dirty', '1');
       });
     },
 

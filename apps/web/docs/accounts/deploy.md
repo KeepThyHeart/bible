@@ -1,6 +1,6 @@
 # Deploying the web server with accounts
 
-**Last verified:** 0150-web-accounts (2026-10-12)
+**Last verified:** 0235-accounts-ready (2026-11-28)
 
 How to run the web server in production with accounts and sync turned on. For the settings themselves see [operator.md](operator.md); for what users are told see [privacy-notes.md](privacy-notes.md) and [user-guide.md](user-guide.md). Example files live in `apps/web/deploy/`: `litestream.yml`, `systemd/kth-web.service`, `Caddyfile.example` and `nginx.conf.example`. They use `example.org` and placeholder paths; replace them with your own and never commit real hostnames or credentials.
 
@@ -32,12 +32,37 @@ Start from `apps/web/config/site-config.example.json`. The settings that matter 
     "termsUrl": "https://bible.example.org/terms",
     "privacyUrl": "https://bible.example.org/privacy",
     "allowedOrigins": [],
+    "masterKeyFile": "/etc/kth-bible/accounts-master.key",
+    "recoverable": true,
+    "allowUsernameOnly": true,
+    "historyDays": 30,
     "email": { "kind": "smtp", "host": "smtp.example.org", "port": 587, "user": "bible", "pass": "set-me", "from": "Bible <noreply@example.org>" }
   }
 }
 ```
 
 Keep `site-config.json` readable only by the service user (it holds the SMTP password).
+
+### The master secret
+
+The server will not start accounts without a 32-byte master secret (the API answers 503 and the log names the setting). Provide it before the first start:
+
+```sh
+umask 077
+openssl rand -base64 32 > /etc/kth-bible/accounts-master.key   # then set accounts.masterKeyFile to this path
+chown kth-web /etc/kth-bible/accounts-master.key
+```
+
+or put the same value in `KTH_ACCOUNTS_MASTER_KEY` (a systemd `EnvironmentFile=` readable only by the service user). Rules (details in [operator.md](operator.md#the-master-secret)):
+
+- Keep the key file **outside `apps/web/data`**; the server refuses a file inside `plugin-data/sync`.
+- Back it up separately from the database, with the same protection, and **never inside the database backup set** (Litestream bucket, `.backup` copies). A database copy plus the secret opens Recoverable accounts.
+- Losing it is fatal for logins. Recovery: move `sync.db` (and `-wal`, `-shm`) aside, start with a new secret; users sign up again and their devices upload their data again.
+- Rotation is offline, with the server stopped: see "Rotating the master secret" in operator.md. The rotated key file also carries identity subkeys; keep it whole.
+
+### Test site recipe
+
+For a test site that must work without SMTP: `features.localUserDb` and `features.accounts` on, `server.trustProxy` a hop count, `accounts.publicUrl` the https origin, `accounts.recoverable: true`, the master secret as above, and `"email": { "kind": "console", "allowConsoleOnPublicHost": true }` (links go to the server log; a warning is logged at start). On desktop: Preferences > Account, set the server URL to `publicUrl` and turn "Allow web requests" on. A leftover pre-release `sync.db` makes the API answer 503 until you move it aside.
 
 ## Reverse proxy and `server.trustProxy`
 
@@ -69,7 +94,7 @@ Other proxy requirements:
 
 ## TLS
 
-Use certificates from a public CA (Let's Encrypt via Caddy or certbot is fine) and renew automatically. Redirect http to https. Do not point `publicUrl` at an `http://` address in production: the module only accepts that for loopback development, and the console mail sender is only allowed there.
+Use certificates from a public CA (Let's Encrypt via Caddy or certbot is fine) and renew automatically. Redirect http to https. Do not point `publicUrl` at an `http://` address in production: the module only accepts that for loopback development, and the console mail sender is only allowed there (or with `accounts.email.allowConsoleOnPublicHost` on a test site).
 
 ## Email (SMTP)
 
@@ -80,27 +105,27 @@ Accounts need working email: verification links (valid 24 hours), password reset
 - Use a dedicated sender address on a domain you control, and publish SPF, DKIM and DMARC records for it, or reset mails will land in spam.
 - Use a credential that can only send mail.
 - The sync server rate-limits mail sending (per address and overall) so a stranger cannot use your sender to flood a mailbox.
-- `"console"` prints links (which are credentials) to the server log. It is accepted only for a loopback http `publicUrl` and is for development.
+- `"console"` prints links (which are credentials) to the server log, never the address. It is accepted for a loopback http `publicUrl` (development), or for a test site with `accounts.email.allowConsoleOnPublicHost: true` (a warning is logged at start).
 - Test after deploying: sign up with a real address, check the mail arrives and the link opens. Mail is sent after the HTTP response, so a delivery failure shows in the server log, not in the user's browser.
 
 ## Backups and Litestream
 
-The sync database is the SQLite file `apps/web/data/plugin-data/sync/sync.db` (WAL mode, so also `-wal` and `-shm` files). The directory also holds `server-secret.key`. Back up both. The `apps/web/data` directory is the state directory, so the path is relative to the `apps/web` package, whatever the working directory.
+The sync database is the SQLite file `apps/web/data/plugin-data/sync/sync.db` (WAL mode, so also `-wal` and `-shm` files). The old `server-secret.key` is no longer used. The master secret is **not** in this directory and is **not** part of this backup (see above). The `apps/web/data` directory is the state directory, so the path is relative to the `apps/web` package, whatever the working directory.
 
-Everything in a backup is ciphertext, email addresses and password-verification material. Treat backups like the account database itself: encrypted storage, restricted access, bounded retention.
+Everything in a backup is ciphertext, keyed hashes of emails and usernames (no clear addresses) and password-verification material; sealed key wraps and escrow open only with the master secret. Treat backups like the account database itself: encrypted storage, restricted access, bounded retention.
 
 ### Litestream
 
 `apps/web/deploy/litestream.yml` replicates the file continuously (every 10 seconds) to object storage. Run it as a second systemd service next to the web server, for example `litestream replicate -config /etc/litestream.yml`. Give it credentials through its environment file, not the YAML. Litestream and the web server must run on the same host with access to the same file. Do not run two web servers against one database.
 
-Back up `server-secret.key` separately (it never changes), to storage with the same protection.
+The master secret is backed up separately (it only changes when you rotate), to storage with the same protection, never into the Litestream bucket.
 
 ### Restore
 
 1. Stop the web server (`systemctl stop kth-web`).
 2. Move the damaged `sync.db`, `sync.db-wal` and `sync.db-shm` aside.
 3. Restore: `litestream restore -config /etc/litestream.yml -o /opt/kth-bible/apps/web/data/plugin-data/sync/sync.db /opt/kth-bible/apps/web/data/plugin-data/sync/sync.db`. Add `-timestamp` to restore to a point in time.
-4. Put `server-secret.key` back next to it, mode 0600, owned by the service user.
+4. Make sure the server gets the master secret the backup was made under (`KTH_ACCOUNTS_MASTER_KEY` or `accounts.masterKeyFile`). A different secret cannot open the restored data.
 5. Start the server and sign in with a test account.
 
 Clients that synced after the restore point simply push their newer records again. If you did not use Litestream, `sqlite3 sync.db ".backup 'copy.db'"` makes a consistent copy of a live database; a plain `cp` of a live WAL database can be corrupt.
@@ -132,18 +157,21 @@ Migrations only move forward. A server refuses to start on a database written by
 
 ## Routine operation
 
-- An hourly job deletes expired sessions (90 days after the last sign-in; 30 minutes for recovery sessions), expired email tokens, and unverified accounts after 7 days. It logs only on failure.
+- An hourly job deletes expired sessions (90 days after the last sign-in; 30 minutes for recovery sessions), expired email tokens, unverified accounts after 7 days and history past `accounts.historyDays`, then compacts the database (deleted data is zeroed with `secure_delete` and the WAL is truncated). It logs only on failure.
+- At start the server logs key counts (accounts per key id, escrow wraps, `rotate_recommended`) and nothing else about keys.
+- A pre-release `sync.db` (schema v1) that holds accounts is refused with a 503; move it aside (see operator.md).
 - Deleting an account (the user does this in the app) removes all of its rows in one transaction. Backups still hold it until they expire: keep backup retention short and say so in the privacy policy.
 - Watch disk space: each account may use up to `quotaMB` of encrypted records.
 - `signupOpen: false` closes sign-up and leaves existing accounts working.
+- `recoverable: false` is destructive and one-way: at every start the server deletes all stored escrow wraps, so users lose email recovery for good (their mode then reads Only I can unlock). `historyDays: 0` turns history off and the apps hide Recently deleted, Activity and note history.
 
 ## What you cannot do for users
 
-The server holds no key that opens user data.
+The server holds no key that opens user data in Private mode. In Recoverable mode the escrow, sealed under the master secret, does open it: the operator could in principle read that data.
 
-- **Forgotten password.** You cannot reset it and keep the data. A user who has the recovery code can set a new password from it. A user who has neither uses "start over" from the emailed link: the account (the same email address) is emptied and re-keyed, and every old encrypted record is deleted. Devices that are still signed in keep their local copies and upload them again.
+- **Forgotten password.** You cannot reset it and keep the data in Private mode. In Recoverable mode (`accounts.recoverable: true`) a user whose email is verified can recover through the escrow. A user who has the recovery code can set a new password from it. A user who has neither uses "start over" from the emailed link: the account (the same email address) is emptied and re-keyed, and every old encrypted record is deleted. Devices that are still signed in keep their local copies and upload them again.
 - **Lost recovery code.** It cannot be shown again, only replaced by a new one while signed in.
-- **Reading, searching or moving a user's data.** Not possible. Support can see the email address, counts, sizes and times; device names are sealed on the device.
+- **Reading, searching or moving a user's data.** Not possible. Support cannot see the email address or username (only keyed hashes), only counts, sizes and times; device names are sealed on the device.
 - **Restoring one user's data from a backup** does not help them if they lost their keys; it restores ciphertext.
 
 Say this up front in your support notes.

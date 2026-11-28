@@ -20,7 +20,20 @@
       "ageConfirm": "我至少 {age} 岁。",
       "noRecoveryWarning": "您的笔记和高亮内容使用您的密码加密。如果忘记密码，只有恢复码可以解锁；我们无法为您重置。",
       "submit": "创建账户",
-      "busy": "正在创建账户..."
+      "busy": "正在创建账户...",
+      "username": "用户名",
+      "usernameHint": "3 到 32 个字母、数字、点、短横线或下划线。其他人可能会发现某个名称已被占用，因此请避免使用真实姓名。",
+      "usernameInvalid": "请使用 3 到 32 个字符：字母 a-z、数字、点、短横线或下划线，并以字母或数字开头。",
+      "usernameTaken": "该用户名已被占用。请换一个。",
+      "usernameOrEmailRequired": "请输入电子邮件地址或用户名。",
+      "emailExplainer": "您的电子邮件仅用于帮助您恢复账户。只有在“只有我能解锁我的数据”关闭时，才能通过电子邮件恢复。没有电子邮件时，只有恢复码可以恢复账户。",
+      "emailOptional": "电子邮件地址（可选）",
+      "privateMode": "只有我能解锁我的数据",
+      "privateModeHint": "如果您丢失了密码和恢复码，任何人都无法恢复您的数据。",
+      "privateModeForced": "没有电子邮件地址（或服务器不支持）时，只有您自己能解锁您的数据。",
+      "syncWriting": "同步我的文字内容（笔记、日记、祷告）",
+      "syncWritingHint": "高亮、书签、读经计划和背诵始终会同步。除非您开启此项，否则您的笔记、日记和祷告只保留在此设备上。两种情况下它们都经过端到端加密。",
+      "recoverableNote": "您的笔记和高亮内容已加密；如果忘记密码，我们可以通过电子邮件帮您恢复（运营方原则上可以读取）。若要避免这一点，请选择“只有我能解锁我的数据”。"
     },
     "recoveryCode": {
       "title": "请保存您的恢复码",
@@ -42,7 +55,8 @@
       "rememberHint": "仅在您信任的设备上使用此选项。",
       "forgot": "忘记密码？",
       "submit": "登录",
-      "busy": "正在登录..."
+      "busy": "正在登录...",
+      "login": "电子邮件或用户名"
     },
     "recover": {
       "title": "恢复您的账户",
@@ -60,7 +74,8 @@
       "startOverIntro": "没有恢复码，您已同步的数据将无法解密。您可以用一个空账户重新开始。",
       "startOverWarning": "重新开始将永久删除服务器上为此账户存储的数据。",
       "startOver": "通过电子邮件发送重新开始的链接",
-      "startOverSent": "如果该地址对应有账户，邮件即将发出。"
+      "startOverSent": "如果该地址对应有账户，邮件即将发出。",
+      "login": "电子邮件或用户名"
     },
     "accountPanel": {
       "title": "账户",
@@ -82,7 +97,29 @@
       "signOutKeep": "退出登录并在此浏览器中保留我的数据",
       "signOutWipe": "退出登录并从此浏览器删除我的数据",
       "signOutWipeWarning": "此浏览器中的笔记、高亮和其他数据将被删除。已同步的内容仍保留在您的账户中，重新登录后会恢复；尚未同步的内容将丢失。",
-      "cancel": "取消"
+      "cancel": "取消",
+      "noEmail": "无电子邮件",
+      "username": "用户名",
+      "mode": "保护方式",
+      "modeRecoverable": "已加密，我们可以帮您恢复",
+      "modePrivate": "只有我能解锁",
+      "recoveredNotice": "您的账户已于 {time} 通过电子邮件恢复。如果这不是您本人操作，请更改密码并创建新的恢复码。",
+      "dismiss": "忽略",
+      "rotateRecommended": "为了安全，请立即创建新的账户密钥。",
+      "rotateNow": "创建新密钥",
+      "localOnly": "{n} 个项目仅保留在此设备上",
+      "syncWriting": "同步我的文字内容（笔记、日记、祷告）",
+      "yourAccount": "您的账户",
+      "identity": "电子邮件和用户名",
+      "changeMode": "更改保护方式",
+      "recentlyDeleted": "最近删除",
+      "activity": "最近活动",
+      "modeRecoverablePending": "电子邮件验证后即可恢复",
+      "modeRecoveryPaused": "电子邮件恢复已暂停",
+      "pendingCount": "{count, plural, other {# 项更改等待同步}}",
+      "opaqueCount": "{count, plural, other {来自较新版本的 # 个项目已安全保存，但不会在此显示。}}",
+      "tooLargeCount": "{count, plural, other {# 条笔记过大，无法同步（超过 {size}），仅保留在此设备上。}}",
+      "localOnlyCount": "{count, plural, other {# 个项目仅保存在此设备上}}"
     },
     "changePassword": {
       "title": "更改密码",
@@ -120,7 +157,8 @@
       "offline": "离线",
       "error": "同步出错",
       "pending": "{n} 项待同步",
-      "lastSynced": "上次同步 {time}"
+      "lastSynced": "上次同步 {time}",
+      "waitingVerify": "等待电子邮件验证"
     },
     "title": "账户与同步",
     "intro": "登录后可在您的设备之间同步笔记和高亮内容。所有内容在发送前都会在此浏览器中加密。",
@@ -189,7 +227,17 @@
       "network": "无法连接到同步服务器。",
       "unavailable": "此浏览器目前无法使用账户同步。",
       "internal": "出了点问题。",
-      "leader_changed": "操作进行时另一个标签页接管了。请检查你的账户，如有需要请重试。"
+      "leader_changed": "操作进行时另一个标签页接管了。请检查你的账户，如有需要请重试。",
+      "conflict_username": "该用户名已被占用。请换一个。",
+      "unsupported_auth": "此服务器使用的登录方式不受此应用支持。",
+      "invalid_username": "请使用 3 到 32 个字符：字母 a-z、数字、点、短横线或下划线，并以字母或数字开头。",
+      "invalid_email": "请输入有效的电子邮件地址。",
+      "identifier_required": "请输入电子邮件地址或用户名。",
+      "escrow_unavailable": "服务器不提供电子邮件恢复。",
+      "not_idle": "同步正忙。请稍后再试。",
+      "system_batch": "该更改无法撤销。",
+      "unknown_batch": "该更改已不可用。",
+      "failed": "操作未成功。请重试。"
     },
     "feedback": {
       "straightRow": "键盘上连续的按键很容易被猜到。",
@@ -220,6 +268,217 @@
       "noNeed": "不使用符号、数字或大写字母，也可以拥有强密码。",
       "repeated": "避免重复的单词和字符。",
       "associatedYears": "避免使用与您相关的年份。"
+    },
+    "identity": {
+      "title": "电子邮件和用户名",
+      "email": "电子邮件",
+      "noEmail": "无电子邮件",
+      "pendingEmail": "正在等待您确认新地址：",
+      "addEmail": "添加电子邮件",
+      "changeEmail": "更改电子邮件",
+      "newEmail": "新电子邮件地址",
+      "removeEmail": "移除电子邮件",
+      "removeEmailBlocked": "要移除电子邮件，您需要有用户名并采用“只有我能解锁”设置。",
+      "username": "用户名",
+      "noUsername": "无用户名",
+      "setUsername": "选择用户名",
+      "changeUsername": "更改用户名",
+      "newUsername": "新用户名",
+      "usernameInvalid": "请使用 3 到 32 个字符：字母 a-z、数字、点、短横线或下划线，并以字母或数字开头。",
+      "currentPassword": "当前密码",
+      "save": "保存",
+      "busy": "正在保存...",
+      "cancel": "取消",
+      "verifyHint": "我们已向新地址发送了链接。打开链接后更改才会生效。",
+      "resend": "重新发送链接",
+      "resent": "链接已重新发送。"
+    },
+    "mode": {
+      "title": "谁可以解锁您的数据",
+      "recoverable": "已加密，我们可以帮您恢复",
+      "recoverableHint": "打开电子邮件中的重置链接即可恢复访问，即使没有恢复码也可以。",
+      "private": "只有我能解锁",
+      "privateHint": "已加密；如果您丢失了密码和恢复码，任何人都无法恢复。",
+      "signsOutOthers": "切换为私密会让您的其他设备退出登录。",
+      "clearHistory": "同时清除服务器上保留的 {days} 天历史记录",
+      "clearHistoryHint": "旧版本受之前的设置保护。清除它们最为安全。",
+      "password": "您的密码",
+      "escrowStale": "服务器密钥已更改，因此电子邮件恢复已暂停。选择“已加密，我们可以帮您恢复”即可重新开启。",
+      "needsEmail": "这需要已验证的电子邮件地址。",
+      "noEscrow": "此服务器不提供电子邮件恢复。",
+      "submit": "更改设置",
+      "busy": "处理中...",
+      "cancel": "取消",
+      "current": "当前设置",
+      "pendingVerify": "电子邮件验证后即可恢复。"
+    },
+    "syncWriting": {
+      "title": "笔记、日记和祷告",
+      "label": "同步我的文字内容（笔记、日记、祷告）",
+      "hint": "高亮、书签、读经计划和背诵始终会同步。除非您开启此项，否则您的笔记、日记和祷告只保留在此设备上。两种情况下它们都经过端到端加密。",
+      "confirmOff": "您的笔记将从服务器及其 {days} 天历史记录中移除。每台设备都会保留各自的副本。",
+      "password": "您的密码",
+      "turnOff": "关闭并从服务器移除",
+      "turnOn": "开启",
+      "cancel": "取消",
+      "busy": "处理中..."
+    },
+    "startOver": {
+      "title": "重新开始",
+      "intro": "为空账户选择新密码。",
+      "warning": "重新开始会永久删除服务器上为此账户存储的数据。",
+      "email": "请重新输入您的账户电子邮件地址",
+      "newPassword": "新密码",
+      "confirmPassword": "确认新密码",
+      "passwordsDiffer": "两次输入的密码不一致。",
+      "strength": "密码强度",
+      "tooWeak": "请选择更强的密码。",
+      "submit": "重新开始",
+      "busy": "处理中..."
+    },
+    "restore": {
+      "title": "恢复您的账户",
+      "intro": "您的数据可通过电子邮件中的链接恢复。请选择新密码。",
+      "newPassword": "新密码",
+      "confirmPassword": "确认新密码",
+      "passwordsDiffer": "两次输入的密码不一致。",
+      "strength": "密码强度",
+      "tooWeak": "请选择更强的密码。",
+      "noSignIn": "只设置新密码，不在此处登录",
+      "submit": "恢复我的账户",
+      "busy": "正在恢复...",
+      "startFresh": "改为重新开始",
+      "privateIntro": "此账户设为“只有我能解锁”，因此无法通过电子邮件恢复。您可以使用恢复码，或重新开始。"
+    },
+    "recentlyDeleted": {
+      "title": "最近删除",
+      "intro": "已删除的项目会保留 30 天。",
+      "empty": "最近没有删除任何内容。",
+      "selectAll": "全选",
+      "selectNone": "全不选",
+      "restoreSelected": "恢复所选项目（{n}）",
+      "restore": "恢复",
+      "deleted": "已删除",
+      "restoredCount": "已恢复 {n} 个项目。",
+      "skippedTitle": "无法恢复这些项目",
+      "busy": "正在恢复...",
+      "introDays": "{count, plural, other {已删除的项目会保留 # 天。}}"
+    },
+    "itemHistory": {
+      "title": "版本历史",
+      "empty": "没有更早的版本。",
+      "versions": "版本",
+      "current": "当前",
+      "deleted": "已删除",
+      "device": "设备",
+      "diffTitle": "与现在相比的更改",
+      "noChange": "与现在相同。",
+      "restore": "恢复此版本",
+      "busy": "正在恢复...",
+      "added": "此后新增",
+      "removed": "此后移除"
+    },
+    "activity": {
+      "title": "最近活动",
+      "empty": "最近没有更改。",
+      "system": "初次上传",
+      "undo": "撤销",
+      "undone": "已撤销",
+      "opAdd": "已添加",
+      "opEdit": "已编辑",
+      "opDelete": "已删除",
+      "skippedTitle": "这些项目保持原样",
+      "busy": "处理中...",
+      "device": "设备",
+      "more": "还有 {n} 项",
+      "partial": "此更改包含 {n}+ 项"
+    },
+    "type": {
+      "user_note": "笔记",
+      "user_commentary": "注释",
+      "collection": "收藏集",
+      "pinned_item": "书签",
+      "note_verse_link": "经文链接",
+      "content_verse_link": "经文链接",
+      "verse_link": "经文链接",
+      "user_text_markup": "高亮",
+      "user_cross_reference": "交叉引用",
+      "reading_plan": "读经计划",
+      "reading_plan_day": "读经计划日",
+      "reading_plan_passage": "读经计划经文",
+      "user_reading_progress": "阅读进度",
+      "prayer_item": "祷告",
+      "prayer_update": "祷告更新",
+      "journal_entry": "日记条目",
+      "user_data_item": "已保存数据",
+      "memory_collection": "背诵集",
+      "memory_passage": "背诵经文",
+      "memory_card": "背诵卡片",
+      "memory_attempt": "背诵尝试",
+      "memory_recite_detail": "背诵详情",
+      "memory_setting": "背诵设置",
+      "memory_resume_state": "背诵进度",
+      "ext_kv": "扩展数据",
+      "bn_file": "笔记文件",
+      "other": "项目"
+    },
+    "syncPaused": {
+      "sendTitle": "同步已暂停：删除过多",
+      "receiveTitle": "同步已暂停：另一台设备删除过多",
+      "sendBody": "此设备即将从您的账户中删除这些项目：",
+      "receiveBody": "另一台设备删除了这些项目。它们仍保留在此设备上：",
+      "continue": "继续",
+      "keepThem": "保留它们",
+      "keepMine": "保留我的",
+      "busy": "处理中..."
+    },
+    "confirmDeletes": {
+      "title": "要删除 {n} 个项目吗？",
+      "body": "这将删除 {n} 个项目。",
+      "confirm": "是，继续",
+      "cancel": "取消"
+    },
+    "history": {
+      "title": "历史记录",
+      "loading": "正在加载...",
+      "more": "不显示更早的项目。",
+      "needPassword": "您的密码"
+    },
+    "rotate": {
+      "title": "创建新的账户密钥",
+      "submit": "创建新密钥",
+      "password": "您的密码"
+    },
+    "deleteHistory": {
+      "title": "删除服务器历史记录",
+      "intro": "这会从服务器上移除您更改的 {days} 天历史记录。您当前的数据不受影响，而“最近删除”和“撤销”将无法再提供过去的内容。",
+      "password": "您的密码",
+      "submit": "删除历史记录",
+      "link": "删除服务器历史记录"
+    },
+    "backupFailed": {
+      "text": "无法进行最近一次自动备份。您的数据在此设备上是安全的，但您可能想现在导出一份副本。"
+    },
+    "localOnlyNote": {
+      "text": "“同步我的文字内容”关闭时，笔记、日记和祷告只保留在此设备上。"
+    },
+    "resetLink": {
+      "checking": "正在检查您的链接..."
+    },
+    "pausedConfirm": {
+      "title": "要删除 {n} 个项目吗？",
+      "body": "这将删除 {n} 个项目。"
+    },
+    "login": {
+      "rememberedAs": "已锁定。当前登录身份："
+    },
+    "backups": {
+      "title": "此设备上的备份",
+      "intro": "浏览器会在此保存您数据的自动备份。除非您下载，否则不会有任何内容离开此设备。",
+      "empty": "还没有自动备份。",
+      "daily": "每日备份",
+      "event": "大量更改前的备份",
+      "download": "下载"
     }
   }
 }

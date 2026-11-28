@@ -703,6 +703,7 @@
   "notesFolderBrowser.filterPlaceholderHome": "Buscar notas en /Home",
   "notesFolderBrowser.menuDelete": "Eliminar (papelera de reciclaje)",
   "notesFolderBrowser.menuDeleteTrash": "Eliminar (papelera)",
+  "notesFolderBrowser.menuHistory": "Historial",
   "notesFolderBrowser.menuExport": "Exportar a...",
   "notesFolderBrowser.menuOpen": "Abrir",
   "notesFolderBrowser.menuRename": "Cambiar el nombre",

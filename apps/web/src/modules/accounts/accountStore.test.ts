@@ -105,7 +105,7 @@ describe('sign-up flow', () => {
     expect(await store.signUp({ email: 'a@b.c', password: 'correct horse battery' })).toBe(true);
     expect(store.getSnapshot().dialog).toBe('recovery');
     expect(store.getSnapshot().recoveryCode).toBe('AAAA-BBBB');
-    expect(requests).toContainEqual({ op: 'sync', action: 'account', method: 'signUp', args: ['a@b.c', 'correct horse battery', { terms: true, ageConfirmed: true }] });
+    expect(requests).toContainEqual({ op: 'sync', action: 'account', method: 'signUp', args: [{ email: 'a@b.c', username: undefined, password: 'correct horse battery', private: false, syncWriting: false }, { terms: true, ageConfirmed: true }] });
     store.close(); // refused while the code is unconfirmed
     expect(store.getSnapshot().dialog).toBe('recovery');
     store.confirmRecoveryCode();
@@ -134,7 +134,7 @@ describe('sign-in', () => {
   it('persists a changed remember choice and sends setRemember (not configure) before signing in', async () => {
     const { store, storage, requests } = setup();
     await store.start();
-    await store.signIn({ email: 'a@b.c', password: 'pw', remember: true });
+    await store.signIn({ login: 'a@b.c', password: 'pw', remember: true });
     expect(storage.data[REMEMBER_KEY]).toBe('true');
     const order = requests.filter((r) => r.op === 'sync').map((r) => (r as { action: string }).action);
     expect(order.slice(0, 3)).toEqual(['configure', 'setRemember', 'account']);
@@ -192,7 +192,7 @@ describe('sign-in', () => {
 describe('recovery, reset and handoffs', () => {
   it('recover with a code leads to a fresh recovery code', async () => {
     const { store, requests } = setup();
-    await store.recover({ email: 'a@b.c', code: 'CODE', newPassword: 'new' });
+    await store.recover({ login: 'a@b.c', code: 'CODE', newPassword: 'new' });
     expect(requests).toContainEqual({ op: 'sync', action: 'account', method: 'signInWithRecoveryCode', args: ['a@b.c', 'CODE', 'new'] });
     expect(store.getSnapshot().dialog).toBe('recovery');
   });
@@ -207,8 +207,8 @@ describe('recovery, reset and handoffs', () => {
     const { store, requests } = setup();
     store.beginReset('tok');
     expect(store.getSnapshot().dialog).toBe('resetPassword');
-    await store.resetPassword('new-pass');
-    expect(requests).toContainEqual({ op: 'sync', action: 'account', method: 'startOver', args: ['tok', 'new-pass'] });
+    await store.resetPassword({ newPassword: 'new-pass' });
+    expect(requests).toContainEqual({ op: 'sync', action: 'account', method: 'startOver', args: ['tok', 'new-pass', undefined] });
     expect(store.getSnapshot().dialog).toBe('recovery');
   });
 
@@ -314,5 +314,237 @@ describe('failureToken', () => {
     expect(failureToken(codeError('weird'))).toBe('internal');
     expect(failureToken(new Error('x'))).toBe('internal');
     expect(failureToken('rate_limited')).toBe('rate_limited');
+  });
+});
+
+
+describe('0235: usernames, mode, sync writing, history', () => {
+  const answer = (over: Record<string, unknown> = {}) => (req: UserDbRequest): unknown => {
+    if (req.op !== 'sync') return null;
+    if (req.action === 'configure' || req.action === 'status') return SIGNED_OUT;
+    const key = req.action === 'account' || req.action === 'engine' || req.action === 'history' || req.action === 'api'
+      ? `${req.action}.${req.method}` : req.action;
+    if (key in over) { const v = over[key]; return typeof v === 'function' ? (v as (r: UserDbRequest) => unknown)(req) : v; }
+    if (key === 'account.signUp') return { recoveryCode: 'AAAA-BBBB' };
+    return null;
+  };
+
+  it('signs in by username: the login goes to the worker unchanged', async () => {
+    const { store, requests } = setup({}, answer());
+    await store.signIn({ login: 'alice_1', password: 'pw', remember: false });
+    expect(requests).toContainEqual({ op: 'sync', action: 'account', method: 'signIn', args: ['alice_1', 'pw'] });
+  });
+
+  it('unlock uses the remembered login (a username when there is no email)', async () => {
+    const { store, requests } = setup({}, answer({ login: 'alice_1' }));
+    await store.start();
+    await store.loadLogin();
+    await store.unlock('pw');
+    expect(requests).toContainEqual({ op: 'sync', action: 'account', method: 'signIn', args: ['alice_1', 'pw'] });
+  });
+
+  it('flags a taken username on conflict_username', async () => {
+    const { store } = setup({}, answer({ 'account.signUp': () => codeError('conflict_username') }));
+    expect(await store.signUp({ username: 'alice_1', password: 'pw' })).toBe(false);
+    expect(store.getSnapshot().usernameTaken).toBe(true);
+    expect(store.getSnapshot().error).toEqual({ scope: 'signUp', token: 'conflict_username' });
+  });
+
+  it('the sync-writing switch: on sends no password; off sends the password to the worker only', async () => {
+    const { store, requests } = setup({}, answer({ 'engine.getSyncWriting': false }));
+    expect(await store.setSyncWriting({ enabled: true })).toBe(true);
+    expect(await store.setSyncWriting({ enabled: false, password: 'pw' })).toBe(true);
+    const calls = requests.filter((r) => r.op === 'sync' && r.action === 'engine' && (r as { method: string }).method === 'setSyncWriting');
+    expect(calls).toEqual([
+      { op: 'sync', action: 'engine', method: 'setSyncWriting', args: [true, undefined] },
+      { op: 'sync', action: 'engine', method: 'setSyncWriting', args: [false, 'pw'] },
+    ]);
+    expect(JSON.stringify(requests)).not.toContain('currentAuthKey');
+  });
+
+  it('going private shows the new recovery code', async () => {
+    const { store } = setup({}, answer({ 'account.setMode': { recoveryCode: 'NEW-CODE' } }));
+    expect(await store.setMode({ mode: 'private', password: 'pw', clearHistory: true })).toBe(true);
+    expect(store.getSnapshot().recoveryCode).toBe('NEW-CODE');
+    expect(store.getSnapshot().dialog).toBe('recovery');
+  });
+
+  it('a reset link asks resetMode and offers restore by email when recoverable', async () => {
+    const { store, requests } = setup({}, answer({ 'account.resetMode': { mode: 'recoverable' }, 'account.restoreWithEmailLink': { recoveryCode: 'R-1' } }));
+    store.beginReset('tok');
+    await vi.waitFor(() => expect(store.getSnapshot().resetMode).toBe('recoverable'));
+    await store.restoreWithEmailLink({ newPassword: 'np', signIn: true });
+    expect(requests).toContainEqual({ op: 'sync', action: 'account', method: 'restoreWithEmailLink', args: ['tok', 'np', { signIn: true }] });
+    expect(store.getSnapshot().recoveryCode).toBe('R-1');
+  });
+
+  it('restore asks first when the HistoryClient wants a confirmation, then repeats with confirm', async () => {
+    let n = 0;
+    const { store, requests } = setup({}, answer({
+      'history.restore': () => (n++ === 0 ? { restored: [], deleted: [], skipped: [], needsConfirm: 9 } : { restored: ['a'], deleted: [], skipped: [] }),
+      'history.deleted': { items: [], more: false },
+    }));
+    await store.restoreDeleted(['a']);
+    expect(store.getSnapshot().confirm).toEqual({ kind: 'restore', ids: ['a'], count: 9 });
+    await store.acceptConfirm();
+    const restores = requests.filter((r) => r.op === 'sync' && r.action === 'history' && (r as { method: string }).method === 'restore');
+    expect((restores[1] as { args: unknown[] }).args[1]).toMatchObject({ confirm: true });
+  });
+
+  it('undo confirms with confirm:true and names skipped items from the list it holds', async () => {
+    const { store } = setup({}, answer({
+      'history.activity': { batches: [{ id: 'b1', at: 1, system: false, undoDeletes: 0, items: [{ id: 'x', typeLabel: 'Notes', summary: 'My note', op: 'edit' }] }], more: false },
+      'history.undo': { skipped: [{ id: 'x', reason: 'changed-later' }] },
+    }));
+    await store.loadActivity();
+    expect(await store.undo('b1')).toEqual({ skipped: [{ id: 'x', summary: 'My note', reason: 'changed-later' }] });
+  });
+
+  it('the brake: Continue asks first, then confirmDeletes(direction)', async () => {
+    const { store, requests } = setup({}, answer());
+    store.askContinueDeletes('receive', 30);
+    expect(store.getSnapshot().confirm).toEqual({ kind: 'brake', direction: 'receive', count: 30 });
+    await store.acceptConfirm();
+    expect(requests).toContainEqual({ op: 'sync', action: 'engine', method: 'confirmDeletes', args: ['receive'] });
+  });
+});
+
+describe('0235: openNoteHistory', () => {
+  const mk = (status: unknown, recordFor: unknown) => {
+    const requests: UserDbRequest[] = [];
+    const store = new AccountStore({
+      connect: async () => ({
+        async request(req: UserDbRequest) {
+          requests.push(req);
+          if (req.op === 'sync' && (req.action === 'configure' || req.action === 'status')) return status;
+          if (req.op === 'sync' && req.action === 'history' && req.method === 'recordFor') return recordFor;
+          if (req.op === 'sync' && req.action === 'history' && req.method === 'versions') return [];
+          return null;
+        },
+        onEvent: () => () => {},
+      }) as never,
+    });
+    return { store, requests };
+  };
+
+  it('resolves the note to its record and opens the history dialog', async () => {
+    const { store, requests } = mk({ state: 'idle', pending: 0, opaque: 0 }, 'rec1');
+    await store.start();
+    await store.openNoteHistory(7);
+    expect(requests).toContainEqual({ op: 'sync', action: 'history', method: 'recordFor', args: ['user_note', '7'] });
+    expect(store.getSnapshot().dialog).toBe('history');
+    expect(store.getSnapshot().historyId).toBe('rec1');
+  });
+
+  it('shows the empty state without a record id', async () => {
+    const { store } = mk({ state: 'idle', pending: 0, opaque: 0 }, null);
+    await store.start();
+    await store.openNoteHistory(7);
+    expect(store.getSnapshot().dialog).toBe('history');
+    expect(store.getSnapshot().versions).toEqual([]);
+  });
+
+  it('does not ask the worker when signed out', async () => {
+    const { store, requests } = mk({ state: 'signed-out', pending: 0, opaque: 0 }, 'x');
+    await store.start();
+    await store.openNoteHistory(7);
+    expect(requests.some((r) => r.op === 'sync' && r.action === 'history')).toBe(false);
+    expect(store.getSnapshot().versions).toEqual([]);
+  });
+});
+
+describe('review 1 fixes', () => {
+  it('the recovery notice dismissal is stored per lastRecoveryAt on this device (#7)', () => {
+    const { store, storage } = setup();
+    expect(store.recoveryNoticeDismissed('2026-01-01T00:00:00Z')).toBe(false);
+    expect(store.recoveryNoticeDismissed(null)).toBe(true);
+    store.dismissRecoveryNotice('2026-01-01T00:00:00Z');
+    expect(store.recoveryNoticeDismissed('2026-01-01T00:00:00Z')).toBe(true);
+    expect(store.recoveryNoticeDismissed('2026-02-02T00:00:00Z')).toBe(false);   // a newer recovery shows again
+    const again = setup({ storage }).store;                                       // "next launch"
+    expect(again.recoveryNoticeDismissed('2026-01-01T00:00:00Z')).toBe(true);
+    const broken = setup({ storage: { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); } } }).store;
+    expect(broken.recoveryNoticeDismissed('2026-01-01T00:00:00Z')).toBe(false);
+    expect(() => broken.dismissRecoveryNotice('2026-01-01T00:00:00Z')).not.toThrow();
+  });
+
+  it('resendEmail calls the worker method with no address (#8)', async () => {
+    const { store, requests } = setup();
+    await store.start();
+    expect(await store.resendEmail()).toBe(true);
+    expect(requests).toContainEqual(expect.objectContaining({ op: 'sync', action: 'account', method: 'resendEmailVerification' }));
+    expect(store.getSnapshot().notice?.id).toBe('resent');
+  });
+});
+
+describe('review 2: automatic backups on this device', () => {
+  const rows = [{ name: 'kth-daily-1700000000000.zip', kind: 'daily', at: 1700000000000, size: 2048 }];
+  const handler = (req: UserDbRequest): unknown => {
+    if (req.op !== 'sync') return null;
+    if (req.action === 'configure' || req.action === 'status') return { state: 'idle', pending: 0, opaque: 0 };
+    if (req.action === 'backups') return req.method === 'list' ? rows : new Uint8Array([1, 2, 3]);
+    if (req.action === 'api' && req.method === 'info') return { apiVersion: 1, signupOpen: true, quotaBytes: 1, minKdf: { m: 1, t: 1 }, minAge: 13, historyDays: 0 };
+    return null;
+  };
+
+  it('lists them, and a Download reads the bytes by listed name only and saves them', async () => {
+    const savedBytes: Array<{ name: string; bytes: Uint8Array }> = [];
+    const { store, requests } = setup({ saveBytes: (name, _m, bytes) => { savedBytes.push({ name, bytes }); } }, handler);
+    await store.start();
+    await store.loadBackups();
+    expect(store.getSnapshot().backups).toEqual(rows);
+    expect(await store.downloadBackup(rows[0].name)).toBe(true);
+    expect(savedBytes).toEqual([{ name: rows[0].name, bytes: new Uint8Array([1, 2, 3]) }]);
+    expect(requests.filter((r) => r.op === 'sync' && r.action === 'backups' && r.method === 'read')).toHaveLength(1);
+    // a name that was not in the list never reaches the worker
+    expect(await store.downloadBackup('../x.zip')).toBe(false);
+    expect(requests.filter((r) => r.op === 'sync' && r.action === 'backups' && r.method === 'read')).toHaveLength(1);
+    expect(store.getSnapshot().error?.scope).toBe('account');
+  });
+
+  it('reads the retention (historyDays) once signed in, without opening a dialog', async () => {
+    const { store, emit } = setup({}, handler);
+    await store.start();
+    emit({ event: 'syncStatus', status: { state: 'idle', pending: 0, opaque: 0 } });
+    await vi.waitFor(() => expect(store.getSnapshot().info?.historyDays).toBe(0));
+  });
+
+  it('refreshes the backups when the sync brake pauses (a backup was just written)', async () => {
+    let listed = 0;
+    const h = (req: UserDbRequest): unknown => {
+      if (req.op !== 'sync') return null;
+      if (req.action === 'configure' || req.action === 'status') return { state: 'idle', pending: 0, opaque: 0 };
+      if (req.action === 'backups') { listed++; return rows; }
+      if (req.action === 'api' && req.method === 'info') return { apiVersion: 1, signupOpen: true, quotaBytes: 1, minKdf: { m: 1, t: 1 }, minAge: 13, historyDays: 0 };
+      return null;
+    };
+    const { store, emit } = setup({}, h);
+    await store.start();
+    emit({ event: 'syncStatus', status: { state: 'idle', pending: 0, opaque: 0 } });
+    emit({ event: 'syncStatus', status: { state: 'paused', pending: 0, opaque: 0, paused: { direction: 'send', deletes: 9, byKind: {} } } as never });
+    await vi.waitFor(() => expect(listed).toBe(1));
+    expect(store.getSnapshot().backups).toEqual(rows);
+  });
+
+  it('asks for the info once at a time and backs off for a minute after a failure', async () => {
+    let infoCalls = 0;
+    let now = 1_000_000;
+    const h = (req: UserDbRequest): unknown => {
+      if (req.op !== 'sync') return null;
+      if (req.action === 'configure' || req.action === 'status') return { state: 'idle', pending: 0, opaque: 0 };
+      if (req.action === 'api' && req.method === 'info') { infoCalls++; throw new Error('offline'); }
+      return null;
+    };
+    const { store, emit } = setup({ now: () => now }, h);
+    await store.start();
+    for (let i = 0; i < 5; i++) emit({ event: 'syncStatus', status: { state: 'idle', pending: i, opaque: 0 } });
+    await vi.waitFor(() => expect(infoCalls).toBe(1));
+    await new Promise((r) => setTimeout(r, 0));
+    emit({ event: 'syncStatus', status: { state: 'idle', pending: 9, opaque: 0 } });
+    await Promise.resolve();
+    expect(infoCalls).toBe(1);
+    now += 61_000;
+    emit({ event: 'syncStatus', status: { state: 'idle', pending: 10, opaque: 0 } });
+    await vi.waitFor(() => expect(infoCalls).toBe(2));
   });
 });

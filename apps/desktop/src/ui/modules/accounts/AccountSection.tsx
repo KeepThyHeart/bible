@@ -10,16 +10,20 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Sync } from '@bible/core/browser';
 import {
-  AccountPanel, ChangePasswordForm, PrivacyPanel, RecoverForm, RecoveryCodeStep, SignInForm, SignUpForm, SyncStatusBadge,
+  AccountPanel, ChangePasswordForm, IdentityPanel, ModeSetting, PrivacyPanel, RecoverForm, RecoveryCodeStep, SignInForm,
+  SignUpForm, SyncStatusBadge, SyncWritingSetting,
 } from '@bible/ui';
 import { useI18n } from '../../contexts/useI18n';
 import { useBackupStore } from '../../stores/useBackupStore';
 import { useModuleNamespace } from '../host/useModuleNamespace';
 import { failureKey } from './errors';
+import { ActivityPanel, NoteHistoryPanel, PausedBanner, RecentlyDeletedPanel, ResetFlowPanel } from './AccountPanels';
 import { accountLabels } from './labels';
 import { useAccountsStore, type AccountsErrorScope } from './useAccountsStore';
 
-type SignedOutMode = 'signIn' | 'signUp' | 'recover';
+type SignedOutMode = 'signIn' | 'signUp' | 'recover' | 'resetLink';
+/** The panel opened under the account panel when signed in. */
+type AccountView = 'identity' | 'mode' | 'syncWriting' | 'trash' | 'activity' | 'rotate' | 'deleteHistory';
 
 /** zxcvbn-ts feedback keys that have an `accounts.feedback.<key>` string; others are dropped. */
 const FEEDBACK_KEYS = new Set([
@@ -84,13 +88,23 @@ function AccountSectionBody() {
   const [changing, setChanging] = useState(false);
   const [askingNewCode, setAskingNewCode] = useState(false);
   const [resent, setResent] = useState(false);
+  const [view, setView] = useState<AccountView | null>(null);
+  const [historyDone, setHistoryDone] = useState(false);
+    const noteHistoryId = useAccountsStore((s) => s.noteHistoryId);
+  const resetFlow = useAccountsStore((s) => s.resetFlow);
+  const { profile, mode: accountMode, syncWriting } = store;
 
-  const labels = useMemo(() => accountLabels(t), [t]);
+  const historyDaysNow = useAccountsStore((st) => st.info?.server?.historyDays);
+  const labels = useMemo(() => accountLabels(t, historyDaysNow), [t, historyDaysNow]);
   const errorFor = (...scopes: AccountsErrorScope[]): string | undefined =>
     error && scopes.includes(error.scope) ? t(failureKey(error.token)) : undefined;
 
-  const email = status?.accountEmail ?? info?.email ?? '';
-  const userInputs = useMemo(() => Sync.emailUserInputs(email), [email]);
+  // The login (email or username) the status carries; the real email comes from the sealed profile.
+  const email = profile?.email ?? status?.accountEmail ?? info?.email ?? '';
+  const userInputs = useMemo(
+    () => [...Sync.emailUserInputs(email), ...(profile?.username ? [profile.username] : [])],
+    [email, profile?.username],
+  );
   const checkStrength = useCallback(
     async (pw: string) => {
       const r = await Sync.passwordStrength(pw, userInputs);
@@ -107,6 +121,9 @@ function AccountSectionBody() {
   }
 
   const { settings, server, account } = info;
+  // The operator keeps no history when historyDays is 0: Recently deleted, Activity and Delete history have nothing to offer.
+  const historyOn = server?.historyDays !== 0;
+  const tCount = (key: string, n: number, extra?: { size?: string }): string => t(`accounts.accountPanel.${key}Count`, { count: n, ...extra });
   const weakNotice = settings.secretStoreWeak ? (
     <p className="kth-account__notice" data-testid="accounts-weak-keyring">{t('accounts.weakKeyring')}</p>
   ) : null;
@@ -147,9 +164,23 @@ function AccountSectionBody() {
 
   let body;
   if (signedIn) {
-    const unverified = account && !account.emailVerified;
+    // A username-only account has no email to verify: never gate or nag it (0235 host-api).
+    const unverified = account && !account.emailVerified && account.hasUsername !== true && account.hasEmail !== false;
+    const close = () => { setView(null); store.clearError(); };
+    const closeButton = (
+      <button type="button" className="kth-btn kth-btn--sm" onClick={close}>{t('accounts.close')}</button>
+    );
+    const hasVerifiedEmail = !!profile?.email && account?.emailVerified !== false;
+    const recoveredAt = account?.lastRecoveryAt && account.lastRecoveryAt !== settings.recoveryDismissedAt ? account.lastRecoveryAt : null;
     body = (
       <>
+        {status.paused ? <PausedBanner paused={status.paused} labels={labels} /> : null}
+        {status.warning?.code === 'backup_failed' ? (
+          <div className="kth-account__notice" role="status" data-testid="accounts-backup-failed">
+            <p>{t('accounts.backups.failed')}</p>
+            <button type="button" className="kth-btn kth-btn--sm" onClick={() => { void store.openBackupsFolder(); }}>{t('accounts.backups.open')}</button>
+          </div>
+        ) : null}
         {unverified ? (
           <div className="kth-account__notice" role="status" data-testid="accounts-unverified">
             <p>{t('accounts.unverified')}</p>
@@ -160,7 +191,23 @@ function AccountSectionBody() {
           </div>
         ) : null}
         <AccountPanel
-          email={email}
+          email={profile?.email}
+          username={profile?.username}
+          mode={accountMode?.mode}
+          emailVerified={account?.emailVerified !== false}
+          escrowStale={accountMode?.escrowStale === true}
+          tCount={tCount}
+          lastRecoveryAt={recoveredAt}
+          onDismissRecoveryNotice={() => { if (account?.lastRecoveryAt) void store.dismissRecoveryNotice(account.lastRecoveryAt); }}
+          rotateRecommended={account?.rotateRecommended === true}
+          onRotate={() => { setView('rotate'); store.clearError(); }}
+          localOnly={status.localOnly}
+          syncWriting={syncWriting}
+          onSyncWriting={() => { setView((v) => (v === 'syncWriting' ? null : 'syncWriting')); store.clearError(); }}
+          onIdentity={() => { setView('identity'); store.clearError(); }}
+          onMode={() => { setView('mode'); store.clearError(); }}
+          onTrash={historyOn ? () => { setView('trash'); store.clearError(); } : undefined}
+          onActivity={historyOn ? () => { setView('activity'); store.clearError(); } : undefined}
           status={status}
           usage={{ bytesUsed: account?.bytesUsed ?? 0, quotaBytes: account?.quotaBytes ?? server?.quotaBytes ?? 0 }}
           devices={devices.map((d) => ({ id: d.id, name: d.name, lastSeenAt: d.lastSeenAt, current: d.current }))}
@@ -172,6 +219,57 @@ function AccountSectionBody() {
           onSignOut={(wipe) => store.signOut(wipe)}
         />
         {errorFor('account') ? <p className="kth-account__error" role="alert">{errorFor('account')}</p> : null}
+        {view === 'identity' ? (
+          <IdentityPanel
+            email={profile?.email} emailPending={profile?.emailPending} username={profile?.username}
+            mode={accountMode?.mode ?? 'private'} escrowStored={accountMode?.escrowStored} escrowStale={accountMode?.escrowStale === true}
+            emailVerified={account?.emailVerified !== false} busy={busy} error={errorFor('identity')} labels={labels.identity}
+            onSetEmail={(v) => store.addOrChangeEmail(v)}
+            onRemoveEmail={(v) => store.removeEmail(v.password)}
+            onSetUsername={(v) => store.setUsername(v)}
+            onResendEmail={() => store.resendEmail()}
+            onClose={close}
+          />
+        ) : null}
+        {view === 'mode' ? (
+          <ModeSetting
+            mode={accountMode?.mode ?? 'private'} hasVerifiedEmail={hasVerifiedEmail} escrowAvailable={!!server?.escrow}
+            escrowStale={accountMode?.escrowStale} escrowStored={accountMode?.escrowStored} busy={busy} error={errorFor('mode')} labels={labels.mode}
+            onSetMode={async (v) => { await store.setMode(v); setView(null); }}
+            onCancel={close}
+          />
+        ) : null}
+        {view === 'syncWriting' ? (
+          <SyncWritingSetting
+            enabled={syncWriting} busy={busy} error={errorFor('syncWriting')} labels={labels.syncWriting}
+            onChange={async (v) => { await store.setSyncWriting(v); setView(null); }}
+          />
+        ) : null}
+        {view === 'rotate' ? (
+          <SingleFieldForm
+            label={t('accounts.rotate.password')} type="password" autoComplete="current-password"
+            submitLabel={t('accounts.rotate.submit')} busy={busy} error={errorFor('rotate')}
+            onSubmit={async (pw) => { await store.rotate(pw); if (!useAccountsStore.getState().error) setView(null); }} // allow-getstate: after await
+            secondary={{ label: t('accounts.cancel'), onClick: close }}
+          />
+        ) : null}
+        {view === 'deleteHistory' ? (
+          <div className="kth-account__stack">
+            <p className="kth-account__muted">{t('accounts.deleteHistory.intro', { days: historyDaysNow && historyDaysNow > 0 ? historyDaysNow : 30 })}</p>
+            <SingleFieldForm
+              label={t('accounts.deleteHistory.password')} type="password" autoComplete="current-password"
+              submitLabel={t('accounts.deleteHistory.submit')} busy={busy} error={errorFor('deleteHistory')}
+              onSubmit={async (pw) => { if (await store.deleteHistory(pw)) { setHistoryDone(true); setView(null); } }}
+              secondary={{ label: t('accounts.cancel'), onClick: close }}
+            />
+          </div>
+        ) : null}
+        {view === 'trash' ? <><RecentlyDeletedPanel labels={labels} />{closeButton}</> : null}
+        {view === 'activity' ? <><ActivityPanel labels={labels} />{closeButton}</> : null}
+        {noteHistoryId ? (
+          <NoteHistoryPanel noteId={noteHistoryId} labels={labels} onClose={() => store.closeNoteHistory()} />
+        ) : null}
+        {historyDone ? <p className="kth-account__muted" role="status">{t('accounts.deleteHistory.done')}</p> : null}
         {changing ? (
           <ChangePasswordForm
             labels={labels.changePassword} checkStrength={checkStrength} busy={busy} error={errorFor('changePassword')}
@@ -196,6 +294,14 @@ function AccountSectionBody() {
           />
           <span>{t('accounts.askEachLaunch')}</span>
         </label>
+        <div className="kth-account__section" data-testid="accounts-backups">
+          <h3 className="kth-account__subtitle">{t('accounts.backups.title')}</h3>
+          <p className="kth-account__muted">{t('accounts.backups.intro')}</p>
+          <div className="kth-account__actions">
+            <button type="button" className="kth-btn kth-btn--sm" onClick={() => { void store.openBackupsFolder(); }}>{t('accounts.backups.open')}</button>
+            {historyOn ? <button type="button" className="kth-btn kth-btn--sm" onClick={() => { setView('deleteHistory'); setHistoryDone(false); store.clearError(); }}>{t('accounts.deleteHistory.button')}</button> : null}
+          </div>
+        </div>
         {info.bnWarnings.length > 0 ? (
           <div className="kth-account__section" data-testid="accounts-bn-warnings">
             <h3 className="kth-account__subtitle">{t('accounts.bnWarnings.title', { count: info.bnWarnings.length })}</h3>
@@ -261,18 +367,40 @@ function AccountSectionBody() {
         ) : null}
         {mode === 'signUp' && server ? (
           <SignUpForm
-            labels={labels.signUp} checkStrength={checkStrength} busy={busy} error={errorFor('signUp')}
+            labels={labels.signUp} checkStrength={checkStrength} busy={busy}
+            error={error?.token === 'conflict_username' ? undefined : errorFor('signUp')}
             minAge={server.minAge} termsUrl={server.termsUrl} privacyUrl={server.privacyUrl}
-            onSubmit={(v) => store.signUp({ email: v.email, password: v.password, consent: { terms: true, ageConfirmed: true } })}
+            escrowAvailable={!!server.escrow} allowUsernameOnly={server.allowUsernameOnly !== false}
+            usernameTaken={error?.scope === 'signUp' && error.token === 'conflict_username'}
+            onSubmit={(v) => store.signUp({
+              email: v.email, username: v.username, password: v.password, consent: { terms: true, ageConfirmed: true },
+              private: v.private, syncWriting: v.syncWriting,
+            })}
           />
         ) : null}
-        {mode === 'recover' ? (
+        {mode === 'recover' && !resetFlow ? (
           <RecoverForm
             labels={labels.recover} checkStrength={checkStrength} busy={busy} error={errorFor('recover')}
             onRecover={(v) => store.recover(v)} onStartOver={(e) => store.requestStartOver(e)}
           />
         ) : null}
+        {mode === 'resetLink' && !resetFlow ? (
+          <SingleFieldForm
+            title={t('accounts.reset.title')} label={t('accounts.reset.field')} hint={t('accounts.reset.hint')} type="text"
+            submitLabel={t('accounts.reset.submit')} busy={busy}
+            error={errorFor('reset') ? (error?.token === 'bad_request' || error?.token === 'not_found' ? t('accounts.reset.invalid') : errorFor('reset')) : undefined}
+            onSubmit={async (text) => { await store.checkResetLink(text); }}
+            secondary={{ label: t('accounts.cancel'), onClick: () => { setMode('signIn'); store.clearError(); } }}
+          />
+        ) : null}
+        {resetFlow ? (
+          <ResetFlowPanel
+            labels={labels} checkStrength={checkStrength} busy={busy}
+            error={errorFor('reset')}
+          />
+        ) : null}
         <div className="kth-account__links">
+          {mode !== 'resetLink' && !resetFlow ? <button type="button" className="kth-account__link" onClick={() => { setMode('resetLink'); store.clearError(); }}>{t('accounts.reset.link')}</button> : null}
           {mode !== 'signIn' ? <button type="button" className="kth-account__link" onClick={() => { setMode('signIn'); store.clearError(); }}>{t('accounts.haveAccount')}</button> : null}
           {mode !== 'signUp' && signupOpen && server ? <button type="button" className="kth-account__link" onClick={() => { setMode('signUp'); store.clearError(); }}>{t('accounts.createAccount')}</button> : null}
           {server && !signupOpen ? <span className="kth-account__muted">{t('accounts.signupClosed')}</span> : null}

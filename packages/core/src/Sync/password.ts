@@ -47,6 +47,27 @@ export function emailUserInputs(email: string): string[] {
   return [...new Set(parts.filter((p) => p.length >= 3))];
 }
 
+/** Words a password should not be built from, taken from a username: the name and its pieces split on `. _ -`. */
+export function usernameUserInputs(username: string): string[] {
+  const u = username.trim().normalize('NFKC').toLowerCase();
+  if (!u) return [];
+  const parts = [u, u.replace(/[._-]+/g, ''), ...u.split(/[._-]+/)];
+  return [...new Set(parts.filter((p) => p.length >= 3))];
+}
+
+/**
+ * User inputs for a sign-in identifier that may be an email, a username, or both (an `@` makes it an email, 0235 D1).
+ * Empty or missing values are skipped.
+ */
+export function identityUserInputs(...identifiers: Array<string | null | undefined>): string[] {
+  const out: string[] = [];
+  for (const id of identifiers) {
+    if (!id || !id.trim()) continue;
+    out.push(...(id.includes('@') ? emailUserInputs(id) : usernameUserInputs(id)));
+  }
+  return [...new Set(out)];
+}
+
 /** Score 0-4 (zxcvbn) plus feedback keys. `userInputs` are words specific to this user (email parts, name). */
 export async function passwordStrength(pw: string, userInputs?: string[]): Promise<{ score: PasswordScore; feedback: string[] }> {
   const zxcvbn = await loadEstimator();

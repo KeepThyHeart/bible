@@ -3,8 +3,15 @@ import type { EncryptedRecord, RecordId } from '../types';
 import type { ApiError, PushRecord } from '../api';
 
 export interface ISyncTransport {
-  pull(since: number, limit: number, signal?: AbortSignal): Promise<{ records: EncryptedRecord[]; next: number; more: boolean }>;
+  /** `purgeGen` (0235 section 14 A3): the account's purge generation; absent from older servers (treat as 0). */
+  pull(since: number, limit: number, signal?: AbortSignal): Promise<{ records: EncryptedRecord[]; next: number; more: boolean; purgeGen?: number }>;
   push(records: PushRecord[], signal?: AbortSignal): Promise<{ accepted: Array<{ id: RecordId; seq: number }>; conflicts: Array<{ id: RecordId; current: EncryptedRecord }> }>;
+  /**
+   * 0235 section 13: POST records/purge - removes records and their history from the server WITHOUT tombstones
+   * (at most LIMITS.maxPushRecords ids per call). `currentAuthKey` only for the user-initiated turn-off. Optional so
+   * test transports need not implement it; the engine treats a missing method as "purge unsupported" (status error).
+   */
+  purge?(ids: RecordId[], opts?: { currentAuthKey?: string; signal?: AbortSignal }): Promise<{ purged: number; purgeGen: number }>;
 }
 
 /**

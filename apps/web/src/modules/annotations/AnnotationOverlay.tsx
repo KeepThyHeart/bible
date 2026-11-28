@@ -9,6 +9,7 @@ import { HighlightSwatch } from '@bible/ui';
 import type { HighlightSwatchProps } from '@bible/ui';
 import type { HighlightColor } from '@bible/core/browser';
 import { useStore } from '../../hooks/useStore';
+import { noteHistory } from '../accounts/noteHistoryEntry';
 import { annotationUi } from './annotationUi';
 import type { HighlightPopoverState, NoteDialogState } from './annotationUi';
 import { annotationStore } from './instance';
@@ -124,6 +125,14 @@ function NoteDialog({ state }: { state: NoteDialogState }) {
   const [opener] = useState<Element | null>(() => document.activeElement);
   const close = () => annotationUi.closeNote();
   useEscape(close);
+  const canHistory = useStore(noteHistory, () => noteHistory.available());
+  const restorableDays = useStore(noteHistory, () => noteHistory.restorableDays());
+  const showHistory = () => {
+    if (!current) return;
+    const id = current.id;
+    close();
+    noteHistory.open(id);
+  };
 
   useEffect(() => {
     textRef.current?.focus();
@@ -239,12 +248,17 @@ function NoteDialog({ state }: { state: NoteDialogState }) {
               />
             </label>
             {failed && <p class="kth-annot-error" role="alert">{t('annotations.error')}</p>}
-            {confirmDelete && <p class="kth-annot-error" role="alert">{t('annotations.note.confirmDelete')}</p>}
+            {confirmDelete && <p class="kth-annot-error" role="alert">{restorableDays !== undefined ? t('annotations.note.confirmDeleteRestorable', { days: restorableDays }) : t('annotations.note.confirmDelete')}</p>}
           </div>
           <div class="kth-annot-dialog__actions">
             {current && (
               <button type="button" class="kth-annot-btn kth-annot-btn--danger" onClick={remove} disabled={busy}>
                 {confirmDelete ? t('annotations.note.deleteConfirm') : t('annotations.note.delete')}
+              </button>
+            )}
+            {current && canHistory && (
+              <button type="button" class="kth-annot-btn kth-annot-btn--quiet" onClick={showHistory} disabled={busy}>
+                <i class="fa-solid fa-clock-rotate-left" aria-hidden="true" /> {t('annotations.note.history')}
               </button>
             )}
             <span class="kth-annot-dialog__spacer" />

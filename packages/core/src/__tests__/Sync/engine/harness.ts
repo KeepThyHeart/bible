@@ -1,6 +1,7 @@
 /**
  * Engine test harness (task 0150 W3-A): an in-memory server that follows the contracts §7 rules, and "devices" that
- * each own a real user DB (better-sqlite3), tracker, codecs, cipher and engine.
+ * each own a real user DB (better-sqlite3), tracker, codecs, cipher and engine. Devices default to
+ * `syncWritingDefault: true` (the pre-0235 behaviour the older tests assume); 0235 tests pass `false`.
  */
 import { b64urlDecode, deterministicRandom, hexEncode, type RandomSource } from '../../../Crypto';
 import { TestSqliteProvider } from '../../helpers/TestSqliteProvider';
@@ -37,6 +38,13 @@ export class FakeServer {
   readonly bumpOnPush = new Set<RecordId>();
   /** 413 too_large when a record's blob exceeds this many bytes (the whole push is rejected, like the real server). */
   maxRecordBytes: number = LIMITS.maxRecordBytes;
+  /** 0235 section 13: bumped by every purge; returned by pull. */
+  purgeGen = 0;
+  /** Return an error to throw from a purge instead of answering (review 1 #2). */
+  failPurge?: () => Error | undefined;
+  readonly purgeCalls: Array<{ ids: RecordId[]; currentAuthKey?: string }> = [];
+  /** Purged record ids (gone without a tombstone). */
+  readonly purged = new Set<RecordId>();
 
   /** Another client (or a hostile server, with `deleted` and a null blob) wrote this version. */
   put(id: RecordId, blob: Uint8Array | null, deleted = false): number {
@@ -61,7 +69,8 @@ export class FakeServer {
         const all = [...this.rows.entries()].filter(([, r]) => r.seq > since).sort((a, b) => a[1].seq - b[1].seq);
         const page = all.slice(0, limit);
         const records: EncryptedRecord[] = page.map(([id, r]) => ({ id, seq: r.seq, deleted: r.deleted, blob: r.blob ? r.blob.slice() : null }));
-        return { records, next: records.length > 0 ? records[records.length - 1].seq : since, more: all.length > limit };
+        return { records, next: records.length > 0 ? records[records.length - 1].seq : since, more: all.length > limit,
+          purgeGen: this.purgeGen };
       },
       push: async (records, signal) => {
         this.pushCalls.push(records.map((r) => ({ ...r })));
@@ -93,6 +102,19 @@ export class FakeServer {
           accepted.push({ id: r.id, seq });
         }
         return { accepted, conflicts };
+      },
+      purge: async (ids, opts) => {
+        this.purgeCalls.push({ ids: [...ids], currentAuthKey: opts?.currentAuthKey });
+        await Promise.resolve();
+        const pe = this.failPurge?.();
+        if (pe) throw pe;
+        if (ids.length > LIMITS.maxPushRecords) throw new SyncHttpError(400, { error: 'bad_request' });
+        let purged = 0;
+        for (const id of ids) {
+          if (this.rows.delete(id)) { purged++; this.purged.add(id); }
+        }
+        this.purgeGen++;
+        return { purged, purgeGen: this.purgeGen };
       },
     };
   }
@@ -188,7 +210,7 @@ export function makeDevice(server: FakeServer, n: number, u: UnlockedAccount = t
   const timers = new FakeTimers();
   const engine = new SyncEngine({
     sql: db, tracker, codecs: createCodecRegistry(createCoreCodecs({ extKvSyncs: () => true })), cipher, transport: server.transport(), unlocked: u,
-    hlc, status, modules: MODULES, random: seededRandom(1000 + n), timers, ...extra,
+    hlc, status, modules: MODULES, random: seededRandom(1000 + n), timers, syncWritingDefault: true, ...extra,
   });
   return { db, tracker, cipher, hlc, status, engine, unlocked: u, timers };
 }
@@ -202,7 +224,7 @@ export function reopenDevice(server: FakeServer, d: Device, n: number, u: Unlock
   const status = createSyncStatusStore({ state: 'idle' });
   const engine = new SyncEngine({
     sql: d.db, tracker: d.tracker, codecs: createCodecRegistry(createCoreCodecs({ extKvSyncs: () => true })), cipher, transport: server.transport(),
-    unlocked: u, hlc, status, modules: MODULES, random: seededRandom(2000 + n), timers: d.timers, ...extra,
+    unlocked: u, hlc, status, modules: MODULES, random: seededRandom(2000 + n), timers: d.timers, syncWritingDefault: true, ...extra,
   });
   return { ...d, cipher, hlc, status, engine, unlocked: u };
 }

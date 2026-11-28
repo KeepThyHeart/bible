@@ -5,6 +5,7 @@
  * Extensions (M3): `sync` = the sync host (S4), `import` = the one-shot `kth-user-data` copy (S1). After a wipe the
  * IndexedDB stores `kth-secrets` and `kth-user-data` are deleted too.
  */
+import { createAutoBackupStore } from './autoBackups';
 import { handleBackup } from './backupExport';
 import { createUserDbHandler } from './handler';
 import { importKthUserData } from './importKthUserData';
@@ -15,14 +16,16 @@ import { wipeBrowserStores } from './wipeStores';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 
-const sync = createSyncHost({ fetch: scope.fetch.bind(scope), indexedDB: scope.indexedDB, origin: scope.location.origin });
+const backups = createAutoBackupStore();
+const sync = createSyncHost({ backups, fetch: scope.fetch.bind(scope), indexedDB: scope.indexedDB, origin: scope.location.origin });
 
 const handler = createUserDbHandler({
   open: openUserDb,
   emit: (event: UserDbEvent) => scope.postMessage(event),
   extensions: { backup: handleBackup, sync: (req, ctx) => sync.handle(req, ctx), import: importKthUserData },
   onLocalWrite: (tables) => sync.notifyLocalChange(tables),
-  onWipe: () => wipeBrowserStores(scope.indexedDB),
+  // The automatic backups hold the wiped data: they go too (0235).
+  onWipe: async () => { await backups.clear(); await wipeBrowserStores(scope.indexedDB); },
 });
 
 scope.onmessage = (e: MessageEvent<UserDbRequestMessage>) => {

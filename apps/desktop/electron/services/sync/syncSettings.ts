@@ -18,9 +18,11 @@ export interface StoredSyncSettings {
   deviceId: string;
   email: string | null;
   signedIn: boolean;
+  /** The `lastRecoveryAt` whose "recovered by email" notice the user dismissed (0235 review 1 #7). */
+  recoveryDismissedAt: string | null;
 }
 
-export type SyncSettingsPatch = Partial<Pick<StoredSyncSettings, 'serverUrl' | 'askPasswordEachLaunch' | 'email' | 'signedIn'>>;
+export type SyncSettingsPatch = Partial<Pick<StoredSyncSettings, 'serverUrl' | 'askPasswordEachLaunch' | 'email' | 'signedIn' | 'recoveryDismissedAt'>>;
 
 export interface SyncSettingsStore {
   get(): StoredSyncSettings;
@@ -60,7 +62,7 @@ export function normalizeServerUrl(raw: unknown): string | null {
 const HEX16 = /^[0-9a-f]{16}$/;
 
 function defaults(deviceId: string): StoredSyncSettings {
-  return { v: 1, serverUrl: '', askPasswordEachLaunch: false, deviceId, email: null, signedIn: false };
+  return { v: 1, serverUrl: '', askPasswordEachLaunch: false, deviceId, email: null, signedIn: false, recoveryDismissedAt: null };
 }
 
 function parse(text: string, makeId: () => string): { value: StoredSyncSettings; changed: boolean } {
@@ -80,6 +82,7 @@ function parse(text: string, makeId: () => string): { value: StoredSyncSettings;
     deviceId,
     email: typeof o.email === 'string' && o.email !== '' ? o.email : null,
     signedIn: o.signedIn === true,
+    recoveryDismissedAt: typeof o.recoveryDismissedAt === 'string' && o.recoveryDismissedAt.length <= 64 ? o.recoveryDismissedAt : null,
   };
   return { value, changed: url === null || deviceId !== o.deviceId };
 }

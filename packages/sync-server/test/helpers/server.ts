@@ -28,11 +28,11 @@ export interface TestServer {
 }
 
 export function makeServer(over: Partial<SyncServerOptions> = {}): TestServer {
-  const sql = new TestSql();
+  const sql = (over.sql as TestSql | undefined) ?? new TestSql();
   const c = clock();
   const logs: TestServer['logs'] = [];
   const server = createSyncServer({
-    sql, serverSecret: new Uint8Array(32).fill(7), publicUrl: 'https://bible.example',
+    sql, masterKey: new Uint8Array(32).fill(7), publicUrl: 'https://bible.example',
     email: { send: async () => {} }, allowedOrigins: [ORIGIN], now: c.now,
     log: (level, msg, meta) => { logs.push({ level, msg, meta }); },
     ...over,

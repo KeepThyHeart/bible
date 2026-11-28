@@ -17,6 +17,20 @@ export function saveTextFile(name: string, mime: string, text: string): void {
   }
 }
 
+export function saveBytesFile(name: string, mime: string, bytes: Uint8Array): void {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+}
+
 export const accountStore = new AccountStore({
   connect: async () => {
     const { getUserDbClient } = await import('../../userdb/client');
@@ -27,6 +41,7 @@ export const accountStore = new AccountStore({
     subscribe: (cb) => moduleStore.subscribe(cb),
   },
   saveFile: saveTextFile,
+  saveBytes: saveBytesFile,
   backup: async (password) => {
     const [{ downloadWorkerBackup }, { getUserDbClient }] = await Promise.all([
       import('../../userdata/backupFiles'),

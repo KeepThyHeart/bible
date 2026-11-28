@@ -16,7 +16,9 @@ import { IDBFactory } from 'fake-indexeddb';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { createSyncServer, type SyncServer } from '@bible/sync-server';
 import { Sync } from '@bible/core/browser';
+import { createAutoBackupStore } from '../../autoBackups';
 import { createWasmSql } from '../../createWasmSql';
+import { createFakeOpfs, type FakeOpfs } from '../../__testing__/fakeOpfs';
 import { toWireError, type WireError } from '../../errors';
 import { createUserDbHandler } from '../../handler';
 import { finishOpen } from '../../openUserDb';
@@ -90,7 +92,7 @@ export async function startWorld(sqlite3: Sqlite3): Promise<World> {
   const serverSql = createWasmSql(new sqlite3.oo1.DB(':memory:'), ':memory:');
   const mail: Mail[] = [];
   const server = createSyncServer({
-    sql: serverSql as never, serverSecret: new Uint8Array(32).fill(7), publicUrl: origin,
+    sql: serverSql as never, masterKey: new Uint8Array(32).fill(7), publicUrl: origin,
     email: { send: async (m) => { mail.push(m); } }, allowedOrigins: [origin], cookieSecure: false,
   });
   app.use(Sync.SYNC_API_PREFIX, server.router);
@@ -128,6 +130,8 @@ export interface Browser {
   fetch: typeof fetch;
   /** The user DB (OPFS stand-in): survives a "leader change" (a new worker), not a wipe. */
   db: { handle: unknown | null };
+  /** The origin's OPFS stand-in (only `kth-backups` is used); survives a leader change. */
+  opfs: FakeOpfs;
   /** Every value a worker of this browser answered, every event and every wire error (structured-cloned). */
   seen: unknown[];
   /** Route suffixes (e.g. `/logout`) whose requests fail like a dropped connection. */
@@ -155,7 +159,7 @@ export function createBrowser(w: World, name: string): Browser {
     }
     return res;
   }) as typeof fetch;
-  return { name, origin: w.origin, indexedDB: new IDBFactory(), cookies, fetch: doFetch, db: { handle: null }, seen: [], blocked };
+  return { name, origin: w.origin, indexedDB: new IDBFactory(), cookies, fetch: doFetch, db: { handle: null }, opfs: createFakeOpfs(), seen: [], blocked };
 }
 
 export interface Worker {
@@ -193,7 +197,7 @@ export function startWorker(sqlite3: Sqlite3, b: Browser, o: { engineDebounceMs?
   let current: Sync.ISql | null = null;
   const host = createSyncHost({
     fetch: b.fetch, indexedDB: b.indexedDB, origin: b.origin, timers, online, userAgent: FIREFOX_UA,
-    account: { kdfCost: FLOOR_KDF }, engine: { debounceMs: o.engineDebounceMs ?? 1000 },
+    account: { kdfCost: FLOOR_KDF }, backups: createAutoBackupStore({ root: async () => b.opfs }), engine: { debounceMs: o.engineDebounceMs ?? 1000 },
   });
   const worker: Worker = {
     host, timers, online, events, wipes: 0, storeWipes: 0,
@@ -261,9 +265,12 @@ let counter = 0;
 export function freshEmail(): string { return `web${++counter}-${Date.now().toString(36)}@example.com`; }
 
 /** Configure + sign up + verify the address (pushing needs a verified account). Returns the recovery-code result. */
-export async function signUpVerified(w: World, worker: Worker, email: string, remember = true): Promise<unknown> {
+export async function signUpVerified(
+  w: World, worker: Worker, email: string, remember = true, syncWriting = true,
+): Promise<unknown> {
   await worker.configure({ remember });
-  const res = await worker.account('signUp', email, PASSWORD, CONSENT);
+  // The 0235 object form; "Sync my writing" is on here so the notes these tests use travel (it is off by default).
+  const res = await worker.account('signUp', { email, password: PASSWORD, syncWriting }, CONSENT);
   await worker.api('verifyEmail', await mailToken(w, email, /Confirm/i));
   return res;
 }

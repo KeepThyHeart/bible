@@ -707,6 +707,7 @@
   "notesFolderBrowser.filterPlaceholderHome": "‏Find notes in /Home‏",
   "notesFolderBrowser.menuDelete": "‏Delete (Recycle Bin)‏",
   "notesFolderBrowser.menuDeleteTrash": "‏Delete (Trash)‏",
+  "notesFolderBrowser.menuHistory": "‏History‏",
   "notesFolderBrowser.menuExport": "‏Export To...‏",
   "notesFolderBrowser.menuOpen": "‏Open‏",
   "notesFolderBrowser.menuRename": "‏Rename‏",

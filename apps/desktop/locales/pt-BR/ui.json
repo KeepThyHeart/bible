@@ -705,6 +705,7 @@
   "notesFolderBrowser.filterPlaceholderHome": "Encontrar notas em /Home",
   "notesFolderBrowser.menuDelete": "Excluir (lixeira)",
   "notesFolderBrowser.menuDeleteTrash": "Excluir (lixeira)",
+  "notesFolderBrowser.menuHistory": "Histórico",
   "notesFolderBrowser.menuExport": "Exportar para...",
   "notesFolderBrowser.menuOpen": "Abrir",
   "notesFolderBrowser.menuRename": "Renomear",

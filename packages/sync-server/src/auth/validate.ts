@@ -2,7 +2,7 @@
  * Request validation for the account routes. Each check throws `ApiHttpError('bad_request')` with a short,
  * secret-free message (never echoing the offending value).
  */
-import { Crypto, type Sync } from '@bible/core';
+import { Crypto, Sync } from '@bible/core';
 import { ApiHttpError } from '../http';
 import { b64urlToBytes } from './tokens';
 import { canonicalKdf } from './prelogin';
@@ -44,6 +44,42 @@ export function normaliseEmail(v: unknown): string | undefined {
 
 export function email(v: unknown): string {
   return normaliseEmail(v) ?? bad('invalid email');
+}
+
+/** A sign-in identifier (D1): `login` (new) or `email` (legacy). `@` = email, anything else a username. */
+export interface LoginId { kind: 'email' | 'user'; normalised: string }
+
+export function login(body: Record<string, unknown>): LoginId {
+  const raw = body.login ?? body.email;
+  if (typeof raw !== 'string') bad('invalid login');
+  if (Sync.loginKind(raw) === 'email') {
+    const e = normaliseEmail(raw);
+    return e ? { kind: 'email', normalised: e } : bad('invalid login');
+  }
+  const u = Sync.normaliseUsername(raw);
+  return u ? { kind: 'user', normalised: u } : bad('invalid login');
+}
+
+export function username(v: unknown): string {
+  return Sync.normaliseUsername(v) ?? bad('invalid username');
+}
+
+const HEX16_RE = /^[0-9a-f]{16}$/;
+export function batchId(v: unknown): string | undefined {
+  if (v === undefined || v === null) return undefined;
+  return typeof v === 'string' && HEX16_RE.test(v) ? v : bad('invalid batch');
+}
+
+const MAX_PROFILE = 4096;
+export function profileSealed(v: unknown): string {
+  if (typeof v !== 'string' || v.length === 0 || v.length > MAX_PROFILE || !b64urlToBytes(v)) bad('invalid profile');
+  return v as string;
+}
+
+/** An escrow wrap on the wire: b64url of exactly ESCROW_WRAP_LEN bytes (its contents are checked by escrow.ts). */
+export function escrowWrapWire(v: unknown): string {
+  const b = b64urlToBytes(v);
+  return b && b.length === Sync.ESCROW_WRAP_LEN ? (v as string) : bad('invalid escrowWrap');
 }
 
 export function accountId(v: unknown): string {
@@ -114,6 +150,7 @@ export function material(v: unknown): Sync.AccountKeyMaterial {
     wrappedRecordIdKey: wrappedKey(m.wrappedRecordIdKey, 'wrappedRecordIdKey'),
     keysets: keysets(m.keysets, currentEpoch),
     currentEpoch,
+    ...(m.escrowWrap !== undefined && m.escrowWrap !== null ? { escrowWrap: escrowWrapWire(m.escrowWrap) } : {}),
   };
 }
 

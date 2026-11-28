@@ -1,6 +1,6 @@
 /**
  * Turns the site config's `accounts` block into sync-server options. Pure (no I/O) so it is easy to test.
- * Nothing here logs: the SMTP password and the server secret pass through untouched.
+ * Nothing here logs: the SMTP password and the master key pass through untouched.
  */
 
 import type { AccountsSettings } from '../../SiteConfig.js';
@@ -52,9 +52,12 @@ export function allowedOriginsFor(settings: Pick<AccountsSettings, 'allowedOrigi
   return [...out];
 }
 
-/** Console mail is allowed only for a loopback http `publicUrl` (development). */
-export function consoleMailAllowed(publicUrl: URL): boolean {
-  return !cookieSecureFor(publicUrl);
+/**
+ * Console mail is allowed for a loopback http `publicUrl` (development), or when the operator opts in with
+ * `accounts.email.allowConsoleOnPublicHost` (a test site without SMTP, D16).
+ */
+export function consoleMailAllowed(publicUrl: URL, optIn = false): boolean {
+  return optIn || !cookieSecureFor(publicUrl);
 }
 
 export interface EmailFactories {
@@ -69,7 +72,7 @@ export interface EmailFactories {
 export function buildEmailSender(email: AccountsSettings['email'], f: EmailFactories, allowConsole = false): EmailSender {
   if (email.kind !== 'smtp') {
     if (!allowConsole) {
-      throw new AccountsConfigError('accounts.email.kind "console" writes reset links to the server log and is only allowed for a local http publicUrl; configure kind "smtp"');
+      throw new AccountsConfigError('accounts.email.kind "console" writes reset links to the server log and is only allowed for a local http publicUrl (or with accounts.email.allowConsoleOnPublicHost); configure kind "smtp"');
     }
     return f.console();
   }
@@ -94,9 +97,23 @@ export function maxRecordBytesFor(kb: number): number {
   return kb * 1024 + 64;
 }
 
+const MIB = 1024 * 1024;
+
+/** `accounts.historyDays`: integer >= 0 (0 = history off). */
+export function historyDaysFor(days: number): number {
+  if (!Number.isInteger(days) || days < 0) throw new AccountsConfigError('accounts.historyDays must be an integer of 0 or more (0 = off)');
+  return days;
+}
+
+/** `accounts.historyMB` to the server's history byte budget. */
+export function historyBytesFor(mb: number): number {
+  if (typeof mb !== 'number' || !Number.isFinite(mb) || mb <= 0) throw new AccountsConfigError('accounts.historyMB must be a number above 0');
+  return Math.floor(mb * MIB);
+}
+
 export function buildSyncOptions(
   settings: AccountsSettings,
-  parts: Pick<SyncServerOptions, 'sql' | 'serverSecret' | 'email'> & Partial<Pick<SyncServerOptions, 'log'>>,
+  parts: Pick<SyncServerOptions, 'sql' | 'masterKey' | 'email'> & Partial<Pick<SyncServerOptions, 'log' | 'identityKeys'>>,
 ): { options: SyncServerOptions; publicUrl: URL } {
   const publicUrl = parsePublicUrl(settings.publicUrl);
   return {
@@ -105,6 +122,17 @@ export function buildSyncOptions(
       ...parts,
       publicUrl: publicUrl.origin + publicUrl.pathname.replace(/\/+$/, ''),
       signupOpen: settings.signupOpen,
+      recoverable: settings.recoverable !== false,
+      allowUsernameOnly: settings.allowUsernameOnly !== false,
+      ...(settings.historyDays !== undefined || settings.historyMB !== undefined
+        ? {
+            history: {
+              ...(settings.historyDays !== undefined ? { days: historyDaysFor(settings.historyDays) } : {}),
+              // Unset: the server defaults the budget to the account quota (accounts.quotaMB).
+              ...(settings.historyMB !== undefined ? { bytes: historyBytesFor(settings.historyMB) } : {}),
+            },
+          }
+        : {}),
       ...(settings.quotaBytes !== undefined ? { quotaBytes: settings.quotaBytes } : {}),
       ...(settings.maxRecordKB !== undefined ? { maxRecordBytes: maxRecordBytesFor(settings.maxRecordKB) } : {}),
       ...(settings.minAge !== undefined ? { minAge: settings.minAge } : {}),

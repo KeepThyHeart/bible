@@ -289,7 +289,8 @@ describe('email adapters', () => {
   it('console adapter writes the message and nothing else', async () => {
     const lines: string[] = [];
     await consoleEmailSender((l) => lines.push(l)).send({ to: 'a@b.c', subject: 'Hi', text: 'body link' });
-    expect(lines.join('\n')).toContain('a@b.c');
+    // The address is never printed (0235 D16).
+    expect(lines.join('\n')).not.toContain('a@b.c');
     expect(lines.join('\n')).toContain('Hi');
     expect(lines.join('\n')).toContain('body link');
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});

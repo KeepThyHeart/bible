@@ -28,6 +28,10 @@
     "minAge": 16,
     "termsUrl": "",
     "privacyUrl": "",
+    "masterKeyFile": "/etc/kth-bible/accounts-master.key",
+    "recoverable": true,
+    "allowUsernameOnly": true,
+    "historyDays": 30,
     "email": { "kind": "console" }
   },
   "audio": {

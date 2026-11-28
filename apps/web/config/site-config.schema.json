@@ -519,10 +519,40 @@
           },
           "description": "Extra origins allowed to make cookie-authenticated writes (besides publicUrl's)."
         },
+        "masterKeyFile": {
+          "type": "string",
+          "description": "Path of the master key file (JSON {\"master\": base64, \"identity\"?: {...}} or a bare base64 key), used when the KTH_ACCOUNTS_MASTER_KEY environment variable is not set. Must be outside apps/web/data. Back it up apart from the database."
+        },
+        "recoverable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Recoverable mode: the server keeps an escrow wrap of each account key, so the operator could in principle read user data and a forgotten password plus recovery code can still be recovered through the mailbox. false: private mode for new accounts."
+        },
+        "allowUsernameOnly": {
+          "type": "boolean",
+          "default": true,
+          "description": "Allow sign-up with a username and no email address (no email reset is possible for those accounts)."
+        },
+        "historyDays": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 30,
+          "description": "Days of server-side version history (undo and restore). 0 turns history off."
+        },
+        "historyMB": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Version-history budget per account in MB (default: the same as quotaMB)."
+        },
         "email": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "allowConsoleOnPublicHost": {
+              "type": "boolean",
+              "default": false,
+              "description": "Allow kind \"console\" with a publicUrl that is not loopback http (a test site without SMTP). Sign-in and reset links go to the server log; a warning is logged at start."
+            },
             "kind": {
               "enum": [
                 "console",

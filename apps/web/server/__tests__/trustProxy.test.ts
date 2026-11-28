@@ -84,7 +84,9 @@ describe('accounts settings', () => {
   it('defaults: console email, signup open, no overrides', () => {
     expect(configWith({}).accounts).toEqual({
       publicUrl: '', signupOpen: true, quotaBytes: undefined, minAge: undefined, termsUrl: undefined,
-      privacyUrl: undefined, allowedOrigins: [], email: { kind: 'console', host: undefined, port: undefined, secure: undefined, user: undefined, pass: undefined, from: undefined },
+      privacyUrl: undefined, allowedOrigins: [], email: { kind: 'console', host: undefined, port: undefined, secure: undefined, user: undefined, pass: undefined, from: undefined, allowConsoleOnPublicHost: false },
+      // 0235
+      allowUsernameOnly: true, recoverable: true, historyDays: undefined, historyMB: undefined, masterKeyFile: undefined, maxRecordKB: undefined,
     });
   });
 
@@ -99,7 +101,7 @@ describe('accounts settings', () => {
     }));
     const a = new SiteConfig(dir).accounts;
     expect(a).toMatchObject({ publicUrl: 'https://b.example.org', signupOpen: false, quotaBytes: 10 * 1024 * 1024, minAge: 13, allowedOrigins: ['https://www.example.org'] });
-    expect(a.email).toEqual({ kind: 'smtp', host: 'h', port: 587, secure: false, user: 'u', pass: 'p', from: 'f@example.org' });
+    expect(a.email).toEqual({ kind: 'smtp', host: 'h', port: 587, secure: false, user: 'u', pass: 'p', from: 'f@example.org', allowConsoleOnPublicHost: false });
   });
 
   it('the client config never carries the accounts block', () => {
