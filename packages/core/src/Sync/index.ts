@@ -82,3 +82,6 @@ export type { AccountClientDeps, AccountErrorCode, SignUpOptions } from './accou
 export { AccountClient, WeakPasswordError, AccountError, UNSEALED_DEVICE_NAME, loadSyncToken } from './account/AccountClient';
 export type { PasswordScore } from './password';
 export { passwordStrength, emailUserInputs, usernameUserInputs, identityUserInputs } from './password';
+
+// history (0235 section 5)
+export * from './history';
