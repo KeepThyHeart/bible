@@ -15,8 +15,13 @@ export type { PasswordKeys, UnlockedAccount, WrappedKey, KeysetWire, AccountKeyM
 export {
   derivePasswordKeys, createAccountMaterial, unlockWithPassword, unlockWithRecoveryCode, rewrapForNewPassword,
   newRecoveryWrap, rotateAccountKey, generateRecoveryCode, parseRecoveryCode, deriveRecordId, sealDeviceName,
-  openDeviceName, validateKdfParams, recoveryAuthKeyFor,
+  openDeviceName, validateKdfParams, recoveryAuthKeyFor, unlockWithAccountKey,
 } from './crypto/keys';
+export type { EscrowPublicKey, EscrowRecipient, AccountProfile } from './crypto/escrow';
+export {
+  ESCROW_WRAP_LEN, ESCROW_PUB_LEN, escrowKeyId, parseEscrowPublicKey, makeEscrowWrap, escrowWrapKeyId, openEscrowWrap,
+  sealProfile, openProfile,
+} from './crypto/escrow';
 export type { RecordCipher } from './crypto/RecordCipher';
 export {
   RECORD_BLOB_VERSION, MAX_RECORD_JSON, maxJsonFor, maxPaddedFor, RecordTooLargeError, UnknownEpochError, createRecordCipher,
@@ -42,12 +47,17 @@ export {
 } from './merge/MergePolicy';
 
 // server API
-export { SYNC_API_PREFIX, LIMITS, RECORD_LIMIT_MIN, RECORD_LIMIT_MAX, isValidMaxRecordBytes } from './api';
+export {
+  SYNC_API_PREFIX, LIMITS, RECORD_LIMIT_MIN, RECORD_LIMIT_MAX, isValidMaxRecordBytes, SYSTEM_BATCH, USERNAME_RE,
+  normaliseUsername, loginKind,
+} from './api';
 export type {
   ApiError, ApiErrorCode, InfoResponse, DeviceWire, PreloginRequest, PreloginResponse, SignupRequest, SessionResponse,
   LoginRequest, RecoverRequest, VerifyEmailRequest, ResetRequest, ResendVerificationRequest, DeviceNameRequest, ResetConfirmRequest, KeysRequest, PullResponse,
   EncryptedRecordWire, PushRecord, PushRequest, PushResponse, AccountResponse, DevicesResponse, DeleteAccountRequest,
-  ServerExport,
+  ServerExport, ResetCheckRequest, ResetCheckResponse, ResetRestoreRequest, ResetRestoreResponse, RecoveryPasswordExtras,
+  EmailChangeRequest, AuthOnlyRequest, UsernameRequest, ProfileRequest, PurgeRecordsRequest, PurgeRecordsResponse,
+  HistoryKind, HistoryQuery, HistoryWire, HistoryItem, HistoryResponse,
 } from './api';
 
 // engine

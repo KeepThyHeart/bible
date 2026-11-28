@@ -490,7 +490,8 @@ export class AccountClient {
 
   /** Cached from sign-in/up; after `resume` it is fetched once from the server. */
   private async accountEmail(): Promise<string> {
-    this.email ??= (await this.d.api.account()).email;
+    this.email ??= (await this.d.api.account()).email ?? null;
+    if (!this.email) throw new AccountError('not_signed_in');
     return this.email;
   }
 

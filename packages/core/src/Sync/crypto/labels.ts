@@ -12,4 +12,6 @@ export const LABELS = {
   deviceName: 'kth-devname-v1',           // AAD prefix of encrypted device names
   backupAccountSlot: 'kth-backup-wrap-v1',// accountKey -> KEK of a .bbk "account" key slot (W4-C)
   backupRecoverySlot: 'kth-backup-recovery-v1', // recovery code bytes -> KEK of a .bbk "recovery" key slot (W4-C)
+  escrow: 'kth-escrow-v1',                // HKDF info + AAD of the recoverable-mode escrow wrap (0235 D6)
+  profile: 'kth-profile-v1',              // accountKey -> profile key; AAD prefix of the sealed account profile (0235 D4)
 } as const;

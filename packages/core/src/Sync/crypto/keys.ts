@@ -50,6 +50,8 @@ export interface AccountKeyMaterial {
   wrappedRecordIdKey: WrappedKey;  // under accountKey, AAD = idkWrap || accountId(16)
   keysets: KeysetWire[];           // AAD = dkWrap || accountId(16) || u32be(epoch)
   currentEpoch: number;
+  /** Recoverable mode (0235 D6): the account key wrapped to the server's escrow key; absent = private. */
+  escrowWrap?: string;
 }
 
 type KdfFn = (password: string, params: KdfParams) => Promise<Uint8Array>;
@@ -238,6 +240,26 @@ export async function unlockWithRecoveryCode(accountId: AccountId, code: string,
     }
   } finally {
     wipe(raw, wrap, auth);
+  }
+}
+
+const ESCROW_UNLOCK_FAILED = 'The recovered account key does not open this account';
+
+/**
+ * Unlock with a raw account key (0235 D9: the server returned it from the escrow wrap after an email restore). Same
+ * checks as the other unlock paths, including the epoch floor (the current epoch must be the highest keyset).
+ * `accountKey` is copied; the caller may wipe its own buffer.
+ */
+export async function unlockWithAccountKey(accountId: AccountId, accountKey: Uint8Array, wrappedIdk: WrappedKey,
+  keysets: KeysetWire[], currentEpoch: number): Promise<UnlockedAccount> {
+  const acct = id16(accountId, 'account id');
+  checkKey32(accountKey, 'Account key');
+  const ak = accountKey.slice();
+  try {
+    return await unlockRest(accountId, acct, ak, wrappedIdk, keysets, currentEpoch, ESCROW_UNLOCK_FAILED);
+  } catch (e) {
+    wipe(ak);
+    throw e;
   }
 }
 
