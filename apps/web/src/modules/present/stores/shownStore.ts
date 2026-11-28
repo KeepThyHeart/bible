@@ -3,9 +3,9 @@ import type { PresentItem } from '../lib/protocol';
 import { describeItem } from '../study/usePresenter';
 
 /**
- * Items put on the screen from somewhere other than the notes or plan (the
- * command box, a picker, a search result), newest first, so one can be shown
- * again or added to the notes. Memory only; capped; de-duplicated by item.
+ * The history of everything shown, from anywhere (command box, item dialog,
+ * notes, plan), newest first, so one can be shown again or added to the notes.
+ * Memory only; capped; de-duplicated by item (showing it again moves it to the top).
  */
 export interface ShownEntry { id: string; item: PresentItem; label: string }
 

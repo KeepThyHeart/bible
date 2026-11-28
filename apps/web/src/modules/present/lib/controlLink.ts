@@ -19,6 +19,10 @@
  */
 
 import type { ControllerSession } from '../stores/presentStore';
+import { parsePairLink, buildPairLink } from './screenLink';
+
+// The pairing link lives in screenLink.ts (the canonical place, shared with the light viewer bundle).
+export { parsePairLink, buildPairLink };
 
 // The Presenter's deep link (`formatAppLink('present')`, once core exports it). Kept local so this
 // module does not import `apps/present/route.ts` (and its popstate listeners) into the entry.
@@ -169,4 +173,21 @@ export function buildWatchLink(origin?: string): string {
 export function typedWatchAddress(origin?: string): string {
   const base = origin ?? (typeof window !== 'undefined' ? window.location.origin : '');
   return `${base.replace(/^[a-z]+:\/\//i, '')}/watch`;
+}
+
+/**
+ * Take a screen's pairing code out of `/present/p/<code>` and scrub the address
+ * bar, like `takeControlLinkFromUrl`. The code is no secret, but leaving it in
+ * the URL would re-link on every reload.
+ */
+export function takePairLinkFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const code = parsePairLink(window.location.pathname);
+  if (!code) return null;
+  try {
+    window.history.replaceState(null, '', `/${PRESENTER_HASH}`);
+  } catch {
+    // The code stays visible; linking still works.
+  }
+  return code;
 }

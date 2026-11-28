@@ -24,6 +24,7 @@ export type { PlanItem } from './planOps';
 import { getServiceStore, type Service } from './services/serviceStore';
 import type { DetectResult, NoteHighlight, NotesItem, NotesSuggestion, PinAttrs, VerseText } from './types';
 import { selectionWatch } from './selectionWatch';
+import { itemDialogStore } from '../items/itemDialogStore';
 
 /** Detection runs this long after the last keystroke. */
 const DETECT_DELAY_MS = 150;
@@ -85,6 +86,8 @@ class NotesStore extends Store {
   hymns: HymnSummary[] = [];
   /** The item the wall is showing, as found in the notes; drives the green Play marker. */
   playItemId: string | null = null;
+  /** True once a service is open (`load` ran): the editor must not mount before, or `load` would replace what was typed. */
+  initialized = false;
   chooser: ChooserTarget | null = null;
   /** The plannable items in document order (derived from `detection`); the Plan view and the server plan read this. */
   planItems: PlanItem[] = [];
@@ -161,6 +164,7 @@ class NotesStore extends Store {
     if (withIds !== service.doc) getServiceStore().save(service.id, withIds);
     this.serviceId = service.id;
     this.serviceName = service.name;
+    this.initialized = true;
     this.doc = withIds;
     this.detection = null;
     this.planItems = [];
@@ -645,16 +649,23 @@ class NotesStore extends Store {
   // Chooser
   // -------------------------------------------------------------------------
 
-  private onItemClick(id: string, el: HTMLElement): void {
-    const item = this.detection?.items.find((i) => i.id === id);
-    if (!item) return;
-    // Only things that may need a decision open the chooser: amber items and hymns.
-    if (item.status === 'choose' || item.kind === 'hymn') {
-      this.openChooser({ mode: 'item', id, anchor: el.getBoundingClientRect() });
-    }
+  /** An auto-link was clicked in the Raw notes: edit that item in the item dialog. */
+  private onItemClick(id: string, _el: HTMLElement): void {
+    if (!this.itemById(id)) return;
+    itemDialogStore.open({ mode: 'edit', itemId: id });
   }
 
+  /**
+   * The chooser popover now only serves highlights; the item modes (`item`, `insert`, `selection`) are
+   * redirected to the item dialog, which owns hymn / verse / quote editing.
+   */
   openChooser(target: ChooserTarget): void {
+    if (target.mode === 'item') { itemDialogStore.open({ mode: 'edit', itemId: target.id }); return; }
+    if (target.mode === 'insert') { itemDialogStore.open({ mode: 'new', destination: 'plan', kind: 'hymn' }); return; }
+    if (target.mode === 'selection') {
+      itemDialogStore.open({ mode: 'selection', from: target.from, to: target.to, query: target.query, kind: 'hymn' });
+      return;
+    }
     this.chooser = target;
     this.notify();
   }

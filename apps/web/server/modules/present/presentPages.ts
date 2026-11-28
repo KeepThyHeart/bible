@@ -37,6 +37,8 @@ registerRoute({
     const pwaEnabled = (deps.extra.pwaEnabled as (() => boolean) | undefined) ?? (() => false);
     if (!clientDir || !existsSync(clientDir)) return router;
     router.get('/v/:joinCode', pageRoute(join(clientDir, 'present', 'viewer.html'), 'Projection viewer is not built', pwaEnabled));
+    // The same page in setup mode: a screen waiting for a controller (design 4a).
+    router.get('/screen', pageRoute(join(clientDir, 'present', 'viewer.html'), 'Projection viewer is not built', pwaEnabled));
     router.get('/solo', pageRoute(join(clientDir, 'present', 'solo.html'), 'The solo viewer is not built', pwaEnabled));
     return router;
   },

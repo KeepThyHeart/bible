@@ -9,9 +9,10 @@ import { presenterSend, usePresenterState } from '../presenterSink';
 import { HelpTip } from './HelpTip';
 
 /**
- * The settings sections of the hamburger menu: Screen (theme, text size, clicker keys), Join and share, and Hand off.
- * Carried over from the old `PresentPanelBody`, with its `present-panel__*`
- * classes (they live in modules/present/present.scss).
+ * The sections of the Settings and Displays tabs: Screen (theme, text size,
+ * clicker keys), Join and share, and Hand off. Carried over from the old
+ * hamburger menu, with its `present-panel__*` classes (they live in
+ * modules/present/present.scss).
  */
 
 /** `execCommand('copy')` through a throwaway textarea, for when the async clipboard is refused (or absent). */
@@ -34,7 +35,7 @@ function legacyCopy(text: string): boolean {
   }
 }
 
-function useCopy() {
+export function useCopy() {
   const [copied, setCopied] = useState<'viewer' | 'control' | null>(null);
   const copy = async (text: string, which: 'viewer' | 'control'): Promise<void> => {
     let ok = false;
@@ -151,6 +152,9 @@ export function JoinSection(props: { session: ControllerSession }) {
   return (
     <section class="present-panel__menu-section">
       <h2 class="present-panel__menu-heading">{t('present.joining')}</h2>
+      <p class="present-panel__hint">
+        {t('present.displays.joinHint', { defaultValue: 'On another device, scan this code or open the address and type the code.' })}
+      </p>
       <img
         class="present-panel__qr"
         src={`${API_BASE}/api/present/j/${encodeURIComponent(session.joinCode)}/qr.svg`}

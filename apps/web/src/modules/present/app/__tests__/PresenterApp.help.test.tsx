@@ -45,6 +45,14 @@ vi.mock('../../lib/command', async () => {
     },
   };
 });
+vi.mock('../../binding', () => ({ presentBoot: { pairCode: null, adopted: null, followCode: null, taken: true } }));
+vi.mock('../../lib/screenLink', () => ({ linkScreen: vi.fn(async () => 'ok') }));
+vi.mock('../session/ensureSession', () => ({ ensureControllerSession: vi.fn(async () => ({ phase: 'idle', error: null })) }));
+vi.mock('../session/sameBrowser', () => ({ useSameBrowserNotice: () => false }));
+vi.mock('../session/DisplaysTab', () => ({ DisplaysTab: () => <div id="displays" /> }));
+vi.mock('../session/SettingsTab', () => ({ SettingsTab: () => <div id="settings" /> }));
+vi.mock('../items/ItemDialog', () => ({ ItemDialog: () => null }));
+vi.mock('../items/itemDialogStore', () => ({ itemDialogStore: { target: null, subscribe: () => () => {}, close: () => {} } }));
 vi.mock('../control/ControlPane', () => ({ ControlPane: () => null }));
 vi.mock('../notes/NotesPane', () => ({ NotesPane: () => null }));
 vi.mock('../notes/services/ServiceMenu', () => ({ ServiceMenu: () => null }));
@@ -58,18 +66,42 @@ vi.mock('../notes/notesStore', () => ({
 
 import { fireEvent } from '@testing-library/preact';
 import { PresenterApp } from '../PresenterApp';
+import { deviceRoleStore } from '../setup/deviceRole';
 
 // The app bar's Help button opens the help dialog.
 describe('PresenterApp help button', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); deviceRoleStore.set('controller'); });
 
   it('opens the help dialog', async () => {
     const root = document.createElement('div');
     document.body.appendChild(root);
     await act(async () => { render(<PresenterApp />, root); });
     expect(root.querySelector('#help')).toBeNull();
-    const button = root.querySelector<HTMLButtonElement>('button[aria-label="present.help"]')!;
+    const button = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.trim() === 'present.helpButton')!;
     await act(async () => { fireEvent.click(button); });
     expect(root.querySelector('#help')).not.toBeNull();
+  });
+});
+
+describe('PresenterApp role gate', () => {
+  it('shows the role chooser until a role is chosen, then the tabs', async () => {
+    deviceRoleStore.clear();
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    await act(async () => { render(<PresenterApp />, root); });
+    expect(root.querySelector('.pz-role')).not.toBeNull();
+    expect(root.querySelector('[role="tablist"]')).toBeNull();
+    await act(async () => { fireEvent.click(root.querySelector<HTMLButtonElement>('[data-role="controller"]')!); });
+    expect(root.querySelector('.pz-role')).toBeNull();
+    expect(root.querySelector('[role="tablist"]')).not.toBeNull();
+  });
+
+  it('keeps the app reachable on a viewer device with a notice', async () => {
+    deviceRoleStore.set('viewer');
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    await act(async () => { render(<PresenterApp />, root); });
+    expect(root.querySelector('.pz-notice')).not.toBeNull();
+    expect(root.querySelector('[role="tablist"]')).not.toBeNull();
   });
 });

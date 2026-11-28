@@ -13,6 +13,7 @@ import type { PresentTheme } from './protocol';
 import { MAX_FONT_STEP, MIN_FONT_STEP } from './protocol';
 import { MAX_OVERSCAN } from './viewerChrome';
 import { buildFollowLink } from './controlLink';
+import { writeMenuHidden, type HoverMenuMode } from './viewerChrome';
 
 const THEMES: Array<{ value: PresentTheme; label: string }> = [
   { value: 'light', label: 'Light' },
@@ -21,7 +22,8 @@ const THEMES: Array<{ value: PresentTheme; label: string }> = [
 ];
 
 export function ScreenMenu(props: {
-  visible: boolean;
+  /** `peek`: only the small "Settings" button, for a screen whose settings are hidden. */
+  mode: HoverMenuMode;
   theme: PresentTheme;
   fontStep: number;
   hasOverride: boolean;
@@ -34,8 +36,17 @@ export function ScreenMenu(props: {
   onToggleFullscreen(): void;
   /** Omitted in the controller's preview, which is not a real screen to switch away from. */
   joinCode?: string;
+  /** Given when this screen was linked by pairing (`/present/screen`): shows "Unlink this screen". */
+  onUnlink?(): void;
 }): preact.JSX.Element | null {
-  if (!props.visible) return null;
+  if (props.mode === 'none') return null;
+  if (props.mode === 'peek') {
+    return (
+      <button type="button" class="pv-peek" onClick={() => writeMenuHidden(false)}>
+        Settings
+      </button>
+    );
+  }
 
   return (
     <div class="pv-menu" role="toolbar" aria-label="Screen options">
@@ -112,6 +123,15 @@ export function ScreenMenu(props: {
             Follow along instead
           </a>
         )}
+
+        {props.onUnlink && (
+          <button type="button" class="pv-menu-btn pv-menu-btn--wide" onClick={props.onUnlink}>
+            Unlink this screen
+          </button>
+        )}
+        <button type="button" class="pv-menu-btn pv-menu-btn--wide" onClick={() => writeMenuHidden(true)}>
+          Hide settings
+        </button>
       </div>
 
       <div class="pv-menu-row pv-menu-row--status">

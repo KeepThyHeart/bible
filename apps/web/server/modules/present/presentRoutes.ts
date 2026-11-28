@@ -29,6 +29,7 @@ import { qrSvg } from '../../../src/modules/present/lib/qr.js';
 import { applyIntent, validateIntent, validatePlan, LIMITS } from './reducer.js';
 import type { IntentContext } from './reducer.js';
 import { isValidSessionId, normalizeJoinCode, verifyControlToken } from './tokens.js';
+import { ScreenPairs } from './screenPairs.js';
 import { HymnLibrary } from './hymns/HymnLibrary.js';
 import { sharedHymnLibrary } from './hymnRoutes.js';
 import type { PresentSessionRow } from './PresentStore.js';
@@ -62,6 +63,8 @@ export interface PresentRouteOptions {
   store?: PresentStore;
   hub?: PresentHub;
   library?: HymnLibrary;
+  /** Overridable for tests (injected clock). */
+  screenPairs?: ScreenPairs;
 }
 
 export function createPresentRoutes(options: PresentRouteOptions): Router {
@@ -362,6 +365,69 @@ export function createPresentRoutes(options: PresentRouteOptions): Router {
   });
 
   // ---------------------------------------------------------------------------
+  // Screen pairing (design 4a)
+  // ---------------------------------------------------------------------------
+
+  const screenPairs = options.screenPairs ?? new ScreenPairs();
+
+  // A screen that opened /present/screen first asks for a code; the controller
+  // links it. A screen never holds a control token: all it can ever learn here
+  // is a join code, which every viewer already has, so a guessed pair code can
+  // point a screen at a session but never drive one.
+  const SCREEN_REQUEST_LIMIT = 30;
+  const SCREEN_REQUEST_WINDOW_MS = 10 * 60_000;
+  const screenRequests = new Map<string, Attempts>();
+
+  router.post('/screens', (req, res): void => {
+    const ip = clientIp(req);
+    const record = screenRequests.get(ip);
+    if (!record || Date.now() - record.first > SCREEN_REQUEST_WINDOW_MS) {
+      screenRequests.set(ip, { count: 1, first: Date.now() });
+    } else if (record.count >= SCREEN_REQUEST_LIMIT) {
+      res.setHeader('Retry-After', String(Math.ceil(SCREEN_REQUEST_WINDOW_MS / 1000)));
+      sendError(res, 429, ErrorCodes.RATE_LIMITED, 'Too many screen requests');
+      return;
+    } else {
+      record.count++;
+    }
+
+    const created = screenPairs.create();
+    if (!created) {
+      sendError(res, 503, ErrorCodes.INTERNAL_ERROR, 'Too many waiting screens');
+      return;
+    }
+    res.status(201).json(created);
+  });
+
+  router.get('/screens/:pairCode', (req, res): void => {
+    const read = screenPairs.read(String(req.params.pairCode).toUpperCase());
+    if (!read) {
+      sendError(res, 404, ErrorCodes.NOT_FOUND, 'Screen code not found');
+      return;
+    }
+    res.json(read);
+  });
+
+  router.post('/s/:sessionId/screens', (req, res): void => {
+    if (joinThrottled(req)) {
+      res.setHeader('Retry-After', String(Math.ceil(JOIN_ATTEMPT_WINDOW_MS / 1000)));
+      sendError(res, 429, ErrorCodes.RATE_LIMITED, 'Too many attempts');
+      return;
+    }
+    const row = resolveControl(req, res);
+    if (!row) return;
+
+    const pairCode = typeof req.body?.pairCode === 'string' ? req.body.pairCode.toUpperCase() : '';
+    if (!screenPairs.link(pairCode, row.joinCode)) {
+      // Guessing codes is throttled exactly like guessing join codes.
+      recordFailedJoin(req);
+      sendError(res, 404, ErrorCodes.NOT_FOUND, 'Screen code not found');
+      return;
+    }
+    res.json({ joinCode: row.joinCode });
+  });
+
+  // ---------------------------------------------------------------------------
   // Writing: control token required
   // ---------------------------------------------------------------------------
 
@@ -498,6 +564,9 @@ export function createPresentRoutes(options: PresentRouteOptions): Router {
 // The notes route carries a document up to 256 KB (the route enforces the cap),
 // so it gets its own parser ahead of the server's general 100 KB one.
 registerBodyParser({ path: '/api/present/s/:sessionId/notes', limit: '300kb' });
+
+// POST /screens and /s/:sessionId/screens carry tiny JSON bodies; the server's
+// general JSON parser already covers them, so no registerBodyParser is needed.
 
 registerRoute({
   path: '/api/present',

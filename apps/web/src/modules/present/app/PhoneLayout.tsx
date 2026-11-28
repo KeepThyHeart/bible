@@ -6,12 +6,9 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useStore } from '../../../hooks/useStore';
-import { describeItem } from '../study/usePresenter';
+import { describeItem, usePresenter } from '../study/usePresenter';
 import { CommandBox, CommandSearchResults } from '../lib/command';
 import type { PresentItem } from '../lib/protocol';
-import { presentStore } from '../stores/presentStore';
-import { ControlMenu } from './control/ControlMenu';
-import { StatusRow } from './control/StatusRow';
 import { Transport } from './control/Transport';
 import { shownStore } from '../stores/shownStore';
 import { OnScreenCard } from './phone/OnScreenCard';
@@ -22,6 +19,9 @@ import { presenterSend, presenterSettled, presenterShow, usePresenterState } fro
 import { PlanRow } from './phone/PlanRow';
 import { PhoneAddRow, type PickerKind } from './phone/PhoneAddRow';
 import { WordSheet } from './phone/WordSheet';
+import { Sheet } from './phone/Sheet';
+import { DisplaysTab } from './session/DisplaysTab';
+import { SettingsTab } from './session/SettingsTab';
 import { adoptShown, moveTarget, newestItem, rangeOnWall } from './phone/planLogic';
 import './phone/phone.css';
 
@@ -29,7 +29,8 @@ const ADD_FALLBACK_MS = 2000;
 
 /**
  * Below 760 px. No Notes/Control/Preview tabs and no rich-text editor:
- *  - frozen top: status line, transport, and the Verse / Hymn / Quote buttons.
+ *  - frozen top: a compact row (screens count, Displays and Settings buttons that
+ *    open those tabs in a sheet), transport, and the Verse / Hymn / Quote buttons.
  *    Choosing one appends it to the end of the plan, shows it, and scrolls to it.
  *  - the plan list scrolls beneath, drag-reorderable by its handle, the item on
  *    screen in green, each verse's highlight phrases as chips under it.
@@ -43,10 +44,10 @@ export function PhoneLayout(props: {
 }) {
   const { t } = useTranslation();
   const state = usePresenterState();
-  const session = useStore(presentStore, () => presentStore.session);
+  const view = usePresenter();
   const planItems: PlanItem[] = useStore(notesStore, () => notesStore.planItems) ?? [];
   const liveId = useStore(notesStore, () => notesStore.livePlanItemId);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [sheet, setSheet] = useState<'displays' | 'settings' | null>(null);
   const [picker, setPicker] = useState<PickerKind | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const removed = useStore(notesStore, () => notesStore.removed);
@@ -85,14 +86,17 @@ export function PhoneLayout(props: {
     if (pending.current) clearTimeout(pending.current.timer);
   }, []);
 
-  // Anything shown ad hoc (Show buttons, command bar) joins the plan as a row.
+  // Anything shown ad hoc (Show buttons, command bar) joins the plan as a row. `shownStore` is the
+  // history of every show now, so a newly shown item is told apart by its id, not by being present:
+  // re-showing a plan row records the same id again and so never loops back here.
   const shown = useStore(shownStore, () => shownStore.items) ?? [];
-  const adopted = useRef(false);
+  const seenShown = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (!adopted.current) { adopted.current = true; shownStore.clear(); return; }
-    if (shown.length === 0) return;
-    const [newest, ...older] = shown;
-    for (const e of [newest, ...older]) shownStore.remove(e.id);
+    const newest = shown[0];
+    // The history from before this screen opened is not adopted.
+    if (seenShown.current === undefined) { seenShown.current = newest?.id ?? null; return; }
+    if (!newest || newest.id === seenShown.current) return;
+    seenShown.current = newest.id;
     const decision = adoptShown(newest.item, planItems);
     if (decision.action === 'reuse') {
       notesStore.showPlanItem(decision.id);
@@ -137,9 +141,18 @@ export function PhoneLayout(props: {
   return (
     <div class="pz-phone pzp-root" aria-label={t('present.app.phoneLabel')}>
       <div class="pzp-top">
-        <div class="pz-control__top pzp-status">
-          <StatusRow menuOpen={menuOpen} onToggleMenu={() => setMenuOpen(open => !open)} />
-          {menuOpen && <ControlMenu session={session} onClose={() => setMenuOpen(false)} onOpenHelp={props.onOpenHelp} />}
+        <div class="pz-phone-bar pzp-status">
+          <span class="pz-screens-chip" role="status">
+            <i class="fa-solid fa-tv" aria-hidden="true" />
+            {t('present.displays.chip', { count: view.connection === 'live' ? view.viewers : '…', defaultValue: '{count} screens' })}
+          </span>
+          <span class="pz-phone-bar__spacer" />
+          <button type="button" class="pz-btn" onClick={() => setSheet('displays')} aria-haspopup="dialog">
+            {t('present.displays.tab', { defaultValue: 'Displays' })}
+          </button>
+          <button type="button" class="pz-btn" onClick={() => setSheet('settings')} aria-haspopup="dialog">
+            {t('present.settings.tab', { defaultValue: 'Settings' })}
+          </button>
         </div>
         <div class="pzp-controls">
           <OnScreenCard />
@@ -194,6 +207,14 @@ export function PhoneLayout(props: {
       </div>
 
       {editingEntry && <WordSheet entry={editingEntry} onClose={() => setEditing(null)} />}
+      {sheet && (
+        <Sheet
+          title={sheet === 'displays' ? t('present.displays.tab', { defaultValue: 'Displays' }) : t('present.settings.tab', { defaultValue: 'Settings' })}
+          onClose={() => setSheet(null)}
+        >
+          {sheet === 'displays' ? <DisplaysTab /> : <SettingsTab />}
+        </Sheet>
+      )}
     </div>
   );
 }

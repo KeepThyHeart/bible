@@ -30,13 +30,15 @@ describe('layoutPrefs', () => {
     expect(controlFractionFromDrag(5000, 800)).toBe(0.9);
   });
 
-  it('sizes the preview to 16:9 at column width by default, Control taking the rest', () => {
-    const rows = rightRows(640, 900, null);
-    expect(rows.previewHeight).toBeCloseTo(360);
-    expect(rows.controlHeight).toBeCloseTo(540);
+  it('splits the right column 50/50 by default, whatever its width', () => {
+    for (const width of [400, 640, 1200]) {
+      const rows = rightRows(width, 900, null);
+      expect(rows.controlHeight).toBeCloseTo(450);
+      expect(rows.previewHeight).toBeCloseTo(450);
+    }
   });
 
-  it('keeps Control usable when the column is short', () => {
+  it('keeps the tabs usable when the column is short', () => {
     const rows = rightRows(1000, 400, null);
     expect(rows.controlHeight).toBeGreaterThanOrEqual(140);
     expect(rows.controlHeight + rows.previewHeight).toBeCloseTo(400);

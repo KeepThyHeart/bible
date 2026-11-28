@@ -7,6 +7,7 @@ import { scanReferences, type ScannedReference } from '../../lib/referenceScan';
 import type { PresentItem } from '../../lib/protocol';
 import { notesDecoKey } from './decorations';
 import { notesStore } from './notesStore';
+import { itemDialogStore } from '../items/itemDialogStore';
 import { selectionWatch } from './selectionWatch';
 import './suggest.css';
 
@@ -174,25 +175,10 @@ export function SelectionPopup() {
   }
 
   const { verse } = current.actions;
-  const pinVerse = () => {
-    if (!verse) return;
-    const item: PresentItem = { kind: 'passage', module: notesStore.module, book: verse.book, chapter: verse.chapter };
-    if (verse.verseStart !== undefined) item.verseStart = verse.verseStart;
-    if (verse.verseEnd !== undefined) item.verseEnd = verse.verseEnd;
-    notesStore.pinRange(current.from, current.to, item);
+  // All three open the item dialog seeded with the selected text; saving pins `from`..`to`.
+  const makeItem = (kind: 'passage' | 'hymn' | 'quote') => () => {
+    itemDialogStore.open({ mode: 'selection', from: current.from, to: current.to, query: current.text.replace(/\s+/g, ' '), kind });
   };
-  const chooseHymn = () => {
-    const start = view.coordsAtPos(current.from);
-    const end = view.coordsAtPos(current.to);
-    notesStore.openChooser({
-      mode: 'selection',
-      from: current.from,
-      to: current.to,
-      query: current.text.replace(/\s+/g, ' '),
-      anchor: new DOMRect(start.left, start.top, Math.max(0, end.right - start.left), end.bottom - start.top),
-    });
-  };
-  const pinQuote = () => notesStore.pinRange(current.from, current.to, quoteFromText(current.text));
 
   return (
     <div
@@ -204,14 +190,14 @@ export function SelectionPopup() {
       onMouseDown={(e) => e.preventDefault()}
     >
       {verse && (
-        <button type="button" class="pz-btn pn-selpop__btn" title={verse.matchedText} onClick={pinVerse}>
+        <button type="button" class="pz-btn pn-selpop__btn" title={verse.matchedText} onClick={makeItem('passage')}>
           {t('present.notes.select.verse', { defaultValue: 'Make a verse item' })}
         </button>
       )}
-      <button type="button" class="pz-btn pn-selpop__btn" onClick={chooseHymn}>
+      <button type="button" class="pz-btn pn-selpop__btn" onClick={makeItem('hymn')}>
         {t('present.notes.select.hymn', { defaultValue: 'Make a hymn item' })}
       </button>
-      <button type="button" class="pz-btn pn-selpop__btn" onClick={pinQuote}>
+      <button type="button" class="pz-btn pn-selpop__btn" onClick={makeItem('quote')}>
         {t('present.notes.select.quote', { defaultValue: 'Make a quote item' })}
       </button>
     </div>

@@ -16,6 +16,8 @@ export const PHONE_MAX_WIDTH = 760;
 
 export const DEFAULT_NOTES_FRACTION = 0.5;
 export const NARROW_NOTES_FRACTION = 0.42;
+/** Tabs and Preview share the right column half and half. */
+export const DEFAULT_CONTROL_FRACTION = 0.5;
 
 const MIN_NOTES = 0.25;
 const MAX_NOTES = 0.75;
@@ -25,7 +27,7 @@ const MIN_PREVIEW_PX = 90;
 export interface LayoutPrefs {
   /** Notes column share of the width, or null for "the default for this width". */
   notesFraction: number | null;
-  /** Control's share of the right column's height, or null for "Preview is 16:9". */
+  /** The tabs' share of the right column's height, or null for the 50/50 default. */
   controlFraction: number | null;
 }
 
@@ -85,21 +87,17 @@ export function notesFractionFromDrag(x: number, gridWidth: number): number {
 export interface RightRows { controlHeight: number; previewHeight: number }
 
 /**
- * Split the right column's height between Control (top) and Preview (bottom).
- * With no remembered split the Preview is a 16:9 screen at the column's width
- * and Control takes the rest; a remembered split gives Control that share, and
- * the Preview then fits inside whatever is left.
+ * Split the right column's height between the tabs (top) and Preview (bottom):
+ * half and half unless the user dragged the splitter. Widening the column never
+ * changes the split (it used to follow the width so the Preview stayed 16:9;
+ * the Preview now fits a 16:9 screen inside whatever height it gets).
+ * `_width` is kept so callers stay as they were.
  */
-export function rightRows(width: number, height: number, controlFraction: number | null): RightRows {
+export function rightRows(_width: number, height: number, controlFraction: number | null): RightRows {
   const usable = Math.max(0, height);
   const controlMin = Math.min(MIN_CONTROL_PX, usable / 2);
-  let controlHeight: number;
-  if (controlFraction === null) {
-    controlHeight = usable - (width * 9) / 16;
-  } else {
-    controlHeight = usable * controlFraction;
-  }
-  controlHeight = clamp(controlHeight, controlMin, Math.max(controlMin, usable - Math.min(MIN_PREVIEW_PX, usable / 2)));
+  const fraction = controlFraction ?? DEFAULT_CONTROL_FRACTION;
+  const controlHeight = clamp(usable * fraction, controlMin, Math.max(controlMin, usable - Math.min(MIN_PREVIEW_PX, usable / 2)));
   return { controlHeight, previewHeight: usable - controlHeight };
 }
 
