@@ -17,7 +17,9 @@ import type { AccountHandoff } from './binding';
 import { AccountDialog } from './AccountDialog';
 import { HeaderSyncBadge } from './HeaderSyncBadge';
 import { accountStore } from './instance';
+import { isSignedIn } from './accountStore';
 import type { AccountStore } from './accountStore';
+import { noteHistory } from './noteHistoryEntry';
 
 /** Act on a taken handoff once the store is connected. */
 export async function applyHandoff(store: AccountStore, h: AccountHandoff): Promise<void> {
@@ -31,12 +33,18 @@ export function activate(ctx: FeatureModuleContext): void {
     headerItems.register(HeaderSyncBadge),
     shellOverlays.register(AccountDialog),
   );
+  noteHistory.set({
+    signedIn: () => isSignedIn(accountStore.getSnapshot().status),
+    open: (id) => { void accountStore.openNoteHistory(id); },
+    subscribe: (cb) => accountStore.subscribe(cb),
+  });
   const onVisible = () => {
     if (document.visibilityState === 'visible') accountStore.onVisible();
   };
   document.addEventListener('visibilitychange', onVisible);
   ctx.subscriptions.push({
     dispose() {
+      noteHistory.set(null);
       document.removeEventListener('visibilitychange', onVisible);
       accountStore.dispose();
     },

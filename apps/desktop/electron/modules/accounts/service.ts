@@ -15,7 +15,7 @@ import { getSharedModuleMetadataRepo } from '../../services/sharedMainDb';
 import { getSharedUserDb } from '../../services/sharedUserDb';
 import { createWorkerKdf } from '../../services/backup/workerKdf';
 import { createPlainExport } from '../../services/BackupService';
-import { APP_CONFIG } from '../../config/appConfig';
+import { buildBackupContext } from '../../ipc/backupHandlers';
 import { DesktopSyncService, type SaveTextFileRequest } from '../../services/sync/DesktopSyncService';
 import { createGatewayFetch } from '../../services/sync/gatewayFetch';
 import { createModuleRefResolver } from '../../services/sync/moduleRefResolver';
@@ -60,13 +60,9 @@ export function createAccountsService(deps: MainModuleDeps): DesktopSyncService 
     saveTextFile,
     backupsDir: join(userData, 'backups', 'auto'),
     // The existing backup service writes the zip (no password: the folder is in the user's own profile, like the
-    // database). Extension data is not included (its port is only available to the backup IPC handlers).
+    // database), from the same context as a manual backup, so extension data is included.
     createBackup: async (destPath) => {
-      await createPlainExport({
-        sql: await getSharedUserDb(),
-        appInfo: { name: APP_CONFIG.productName, version: APP_CONFIG.appVersion, platform: `desktop-${process.platform}` },
-        notesDir: getFileNotesService()?.getNotesDir(),
-      }, { destinationPath: destPath, includeHistory: false });
+      await createPlainExport(await buildBackupContext(), { destinationPath: destPath, includeHistory: false });
     },
     openPath: (p) => shell.openPath(p),
     deviceName: () => hostname() || 'Desktop',

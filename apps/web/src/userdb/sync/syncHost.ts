@@ -111,7 +111,7 @@ const ACCOUNT_METHODS: ReadonlySet<string> = new Set<keyof AccountClientMethods>
   'deleteHistory',
 ]);
 const HISTORY_METHODS: ReadonlySet<string> = new Set<HistoryMethod>([
-  'deleted', 'versions', 'activity', 'restore', 'restoreVersion', 'undo',
+  'deleted', 'versions', 'activity', 'restore', 'restoreVersion', 'undo', 'recordFor',
 ]);
 const ENGINE_METHODS: ReadonlySet<string> = new Set<EngineMethod>([
   'setSyncWriting', 'getSyncWriting', 'confirmDeletes', 'keepMine', 'keepDeleted',
@@ -780,6 +780,12 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
     if (!HISTORY_METHODS.has(method)) throw new SyncHostError('unknown_method', 'Unknown history method');
     const h = s.history;
     if (!h || !s.engine) throw new Sync.AccountError('not_signed_in');
+    // 0235: a local note -> its sync record id (null when it was never synced), for the note's History entry.
+    if (method === 'recordFor') {
+      const kind = str(args[0], 'kind');
+      if (!TABLE_OF_KIND.has(kind)) bad('kind');
+      return s.tracker?.lookupByLocal(kind, str(args[1], 'key'))?.recordId ?? null;
+    }
     const opt = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? v as Record<string, unknown> : {});
     switch (method as HistoryMethod) {
       case 'deleted': {

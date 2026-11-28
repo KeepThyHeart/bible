@@ -579,6 +579,22 @@ export class AccountStore {
     void this.loadVersions();
   }
 
+  /**
+   * A local note's History: resolves the note to its sync record id (the worker's tracker) and opens the history
+   * dialog. No record id (never synced) or not signed in: the dialog opens on its empty "no history" state.
+   */
+  async openNoteHistory(noteId: string | number, kind = 'user_note'): Promise<void> {
+    let recordId: string | null = null;
+    if (isSignedIn(this.state.status)) {
+      try {
+        const r = await this.historyCall('recordFor', kind, String(noteId));
+        recordId = typeof r === 'string' ? r : null;
+      } catch { recordId = null; }
+    }
+    if (recordId) { this.openHistory(recordId); return; }
+    this.set({ historyId: undefined, versions: [], dialog: 'history', error: undefined });
+  }
+
   async loadVersions(): Promise<void> {
     const id = this.state.historyId;
     if (!id) return;

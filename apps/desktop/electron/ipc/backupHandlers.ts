@@ -83,6 +83,18 @@ const kdf = createWorkerKdf();
 const pickedPaths = new Set<string>();
 const MAX_PICKED = 20;
 
+/** The deps given to `registerBackupHandlers`: the extension port exists only there (main.ts owns the host). */
+let registeredDeps: BackupHandlerDeps | undefined;
+
+/**
+ * The backup context the IPC handlers use (user DB, notes dir, extension data, modules, KDF). Other main-process
+ * callers (the automatic backups of the accounts module) use it so their zips match the manual ones. Without
+ * `deps` it uses the ones registered with `registerBackupHandlers`; before that no extension data is included.
+ */
+export async function buildBackupContext(deps: BackupHandlerDeps | undefined = registeredDeps): Promise<BackupContext> {
+  return buildContext(deps ?? { getExtensionPort: () => undefined });
+}
+
 async function buildContext(deps: BackupHandlerDeps): Promise<BackupContext> {
   const sql: ISql = await getSharedUserDb();
   const notesDir = getFileNotesService()?.getNotesDir();
@@ -113,6 +125,7 @@ const stamp = (): string => new Date().toISOString().slice(0, 10);
  * Register all backup/restore IPC handlers
  */
 export function registerBackupHandlers(deps: BackupHandlerDeps): void {
+  registeredDeps = deps;
   log.info('[BackupHandlers] Registering backup handlers');
 
   ipcHandler<[{ password: string; includeHistory: boolean }], BackupSummary | null>('backup:create', async (options) => {

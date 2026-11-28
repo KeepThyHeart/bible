@@ -17,6 +17,7 @@ vi.mock('./instance', () => ({ annotationStore: store }));
 
 import { AnnotationOverlay } from './AnnotationOverlay';
 import { annotationUi } from './annotationUi';
+import { noteHistory } from '../accounts/noteHistoryEntry';
 
 const note = { id: 9, start: 5, end: 5, title: 'T', content: '<p>a &lt;b&gt;</p><p>second</p>', modified: 'm', conflict: false };
 
@@ -226,5 +227,30 @@ describe('several notes on one verse', () => {
     act(() => annotationUi.openNote({ start: 5, end: 5, reference: 'r', note }));
     await screen.findByLabelText('annotations.note.textLabel');
     expect(screen.queryByRole('button', { name: 'annotations.note.next' })).toBeNull();
+  });
+});
+
+describe('note History entry (0235)', () => {
+  const open = vi.fn();
+  const entry = (signedIn: boolean) => ({ signedIn: () => signedIn, open, subscribe: () => () => {} });
+  const showNote = () => act(() => annotationUi.openNote({ reference: 'John 3:16', start: 5, end: 5, note }));
+  beforeEach(() => open.mockReset());
+  afterEach(() => noteHistory.set(null));
+
+  it('is hidden without the accounts module or when signed out', () => {
+    render(<AnnotationOverlay />);
+    showNote();
+    expect(screen.queryByText('annotations.note.history')).toBeNull();
+    act(() => noteHistory.set(entry(false)));
+    expect(screen.queryByText('annotations.note.history')).toBeNull();
+  });
+
+  it('is shown when signed in and opens the note history, closing the dialog', () => {
+    noteHistory.set(entry(true));
+    render(<AnnotationOverlay />);
+    showNote();
+    fireEvent.click(screen.getByText('annotations.note.history'));
+    expect(open).toHaveBeenCalledWith(9);
+    expect(annotationUi.note).toBeNull();
   });
 });

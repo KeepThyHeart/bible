@@ -156,6 +156,21 @@ describe('0235 history actions', () => {
   }, T);
 });
 
+describe('0235 note -> record id', () => {
+  it('maps a local note to its sync record id; unknown notes and kinds answer null / bad_request', async () => {
+    const w = await setup();
+    const a = startWorker(sqlite3, createBrowser(w, 'A'));
+    await signUpVerified(w, a, freshEmail());
+    const sql = await a.sql();
+    const noteId = addNote(sql, 'a verse reflection');
+    await a.sync('syncNow');
+    await until(async () => typeof (await hist(a, 'recordFor', 'user_note', String(noteId))) === 'string', 'record id');
+    expect(await hist(a, 'recordFor', 'user_note', '99999')).toBeNull();
+    expect(await code(hist(a, 'recordFor', 'not_a_kind', '1'))).toBe('bad_request');
+    expect(await code(hist(a, 'recordFor', 'user_note'))).toBe('bad_request');
+  }, T);
+});
+
 describe('0235 automatic backups', () => {
   it('writes an event backup before the first sync, never an unsanitised name, and clears it on wipe', async () => {
     const w = await setup();

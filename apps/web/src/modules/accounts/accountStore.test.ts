@@ -408,3 +408,47 @@ describe('0235: usernames, mode, sync writing, history', () => {
     expect(requests).toContainEqual({ op: 'sync', action: 'engine', method: 'confirmDeletes', args: ['receive'] });
   });
 });
+
+describe('0235: openNoteHistory', () => {
+  const mk = (status: unknown, recordFor: unknown) => {
+    const requests: UserDbRequest[] = [];
+    const store = new AccountStore({
+      connect: async () => ({
+        async request(req: UserDbRequest) {
+          requests.push(req);
+          if (req.op === 'sync' && (req.action === 'configure' || req.action === 'status')) return status;
+          if (req.op === 'sync' && req.action === 'history' && req.method === 'recordFor') return recordFor;
+          if (req.op === 'sync' && req.action === 'history' && req.method === 'versions') return [];
+          return null;
+        },
+        onEvent: () => () => {},
+      }) as never,
+    });
+    return { store, requests };
+  };
+
+  it('resolves the note to its record and opens the history dialog', async () => {
+    const { store, requests } = mk({ state: 'idle', pending: 0, opaque: 0 }, 'rec1');
+    await store.start();
+    await store.openNoteHistory(7);
+    expect(requests).toContainEqual({ op: 'sync', action: 'history', method: 'recordFor', args: ['user_note', '7'] });
+    expect(store.getSnapshot().dialog).toBe('history');
+    expect(store.getSnapshot().historyId).toBe('rec1');
+  });
+
+  it('shows the empty state without a record id', async () => {
+    const { store } = mk({ state: 'idle', pending: 0, opaque: 0 }, null);
+    await store.start();
+    await store.openNoteHistory(7);
+    expect(store.getSnapshot().dialog).toBe('history');
+    expect(store.getSnapshot().versions).toEqual([]);
+  });
+
+  it('does not ask the worker when signed out', async () => {
+    const { store, requests } = mk({ state: 'signed-out', pending: 0, opaque: 0 }, 'x');
+    await store.start();
+    await store.openNoteHistory(7);
+    expect(requests.some((r) => r.op === 'sync' && r.action === 'history')).toBe(false);
+    expect(store.getSnapshot().versions).toEqual([]);
+  });
+});

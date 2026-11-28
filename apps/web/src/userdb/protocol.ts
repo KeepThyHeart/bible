@@ -23,7 +23,7 @@ export type SyncApiMethod = 'info' | 'account' | 'devices' | 'revokeDevice' | 'e
   | 'resendVerification' | 'verifyEmail' | 'setDeviceName';
 
 /** 0235: the allow-listed `HistoryClient` methods behind `{op:'sync', action:'history'}`. */
-export type HistoryMethod = 'deleted' | 'versions' | 'activity' | 'restore' | 'restoreVersion' | 'undo';
+export type HistoryMethod = 'deleted' | 'versions' | 'activity' | 'restore' | 'restoreVersion' | 'undo' | 'recordFor';
 
 /** 0235: the allow-listed engine calls behind `{op:'sync', action:'engine'}`. */
 export type EngineMethod = 'setSyncWriting' | 'getSyncWriting' | 'confirmDeletes' | 'keepMine' | 'keepDeleted';
