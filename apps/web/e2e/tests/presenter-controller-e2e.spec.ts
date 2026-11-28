@@ -242,7 +242,11 @@ test.describe('The Presenter on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('present-device-role', 'controller'));
+    await page.addInitScript(() => {
+      localStorage.setItem('present-device-role', 'controller');
+      // Past the first-visit Displays sheet, which covers the controls.
+      localStorage.setItem('present-howto-seen', '1');
+    });
   });
 
   test('shows the controls, Verse/Hymn/Quote row, plan list and command bar', async ({ page }) => {
