@@ -80,6 +80,7 @@ describe('finding 3: a stored escrow wrap reads recoverable', () => {
     const off = makeServer({ sql: t.sql, recoverable: false });
     expect(t.sql.queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM account WHERE escrow_wrap IS NOT NULL OR escrow_key_id IS NOT NULL')!.n).toBe(0);
     const log = off.logs.find((l) => /escrow wraps cleared/.test(l.msg));
+    expect(log?.level).toBe('warn');
     expect(log?.meta).toEqual({ count: 1 });
     const body = (await request(off.app).get(`${PREFIX}/account`).set(a.auth)).body;
     expect(body).toMatchObject({ mode: 'private', escrowStored: false });
@@ -106,6 +107,26 @@ describe('finding 8: POST account/email/resend', () => {
     expect((await post(t, '/account/email/resend', { email: 'pending@example.com' }, a.auth)).status).toBe(204);
     await tick();
     expect(t.mail.sent).toEqual([]);
+  });
+
+  it('a verified account that changes its email can resend for the new address; the old one stays verified', async () => {
+    const t = makeMailServer();
+    const a = await realAccount(t, { email: 'old@example.com', username: 'changer' });
+    expect(await getAcct(t, a)).toMatchObject({ emailVerified: true });
+    expect((await post(t, '/account/email', { email: 'fresh@example.com', currentAuthKey: a.material.authKey }, a.auth)).status).toBe(204);
+    await tick();
+    t.mail.sent.length = 0;
+    expect((await post(t, '/account/email/resend', {}, a.auth)).status).toBe(204);
+    expect((await post(t, '/account/email/resend', { email: 'old@example.com' }, a.auth)).status).toBe(204);
+    expect((await post(t, '/account/email/resend', { email: 'other@example.com' }, a.auth)).status).toBe(204);
+    await tick();
+    expect(t.mail.sent).toEqual([]);
+    expect(await getAcct(t, a)).toMatchObject({ emailVerified: true });
+    expect((await post(t, '/account/email/resend', { email: 'fresh@example.com' }, a.auth)).status).toBe(204);
+    await tick();
+    expect(t.mail.sent.map((m) => [m.to, m.subject])).toEqual([['fresh@example.com', 'Confirm your email address']]);
+    expect((await post(t, '/verify-email', { token: tokenIn(t.mail.sent[0]) })).status).toBe(204);
+    expect((await post(t, '/login', { login: 'fresh@example.com', authKey: a.material.authKey, device: a.device })).status).toBe(200);
   });
 
   it('needs a session and is rate limited per account', async () => {

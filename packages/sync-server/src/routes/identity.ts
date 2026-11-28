@@ -68,8 +68,9 @@ export function identityRoutes(ctx: ServerContext): Router {
     const lookup = ring.lookup('email', email);
     after(ctx, () => {
       const fresh = store.accounts.byId(account.id);
-      if (!fresh || fresh.emailVerified) return;
-      const pending = store.emailTokens.pendingEmailHash(fresh.id) ?? fresh.emailHash;
+      if (!fresh) return;
+      // The pending verify token wins even on a verified account (an address change leaves the old address verified).
+      const pending = store.emailTokens.pendingEmailHash(fresh.id) ?? (fresh.emailVerified ? null : fresh.emailHash);
       if (!pending || !macEquals(pending, lookup)) return;
       const owner = store.accounts.byEmailHash(lookup);
       if (owner && owner.id !== fresh.id) return;

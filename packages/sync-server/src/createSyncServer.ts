@@ -68,7 +68,7 @@ export function createSyncServer(o: SyncServerOptions): SyncServer {
   if (!opts.recoverable) {
     // Recoverable mode is off: no wrap may stay openable by this server (review 1, finding 3).
     const n = store.accounts.clearEscrowWraps();
-    if (n > 0) opts.log('info', 'sync-server: escrow wraps cleared (recoverable mode is off)', { count: n });
+    if (n > 0) opts.log('warn', 'sync-server: escrow wraps cleared (recoverable mode is off)', { count: n });
   }
   const ctx: ServerContext = { store, opts, ring, escrow, limiter: createRateLimiter(opts.now) };
   const router = buildRouter(ctx);
