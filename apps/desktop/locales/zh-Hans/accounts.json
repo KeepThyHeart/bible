@@ -295,7 +295,7 @@
   "accounts.itemHistory.title": "版本历史",
   "accounts.itemHistory.empty": "没有更早的版本。",
   "accounts.itemHistory.versions": "版本",
-  "accounts.itemHistory.current": "现在",
+  "accounts.itemHistory.current": "当前",
   "accounts.itemHistory.deleted": "已删除",
   "accounts.itemHistory.device": "设备",
   "accounts.itemHistory.diffTitle": "与现在相比的更改",
@@ -397,5 +397,15 @@
   "accounts.historyLoading": "正在加载...",
   "accounts.unreadable": "无法读取 {n} 个项目。",
   "accounts.noteHistory.missing": "此笔记还没有已同步的历史记录。",
-  "accounts.noteHistory": "显示笔记的版本历史"
+  "accounts.noteHistory": "显示笔记的版本历史",
+  "accounts.signUp.recoverableNote": "您的笔记和高亮内容已加密；如果忘记密码，我们可以通过电子邮件帮您恢复（运营方原则上可以读取）。若要避免这一点，请选择“只有我能解锁我的数据”。",
+  "accounts.accountPanel.modeRecoverablePending": "电子邮件验证后即可恢复",
+  "accounts.accountPanel.modeRecoveryPaused": "电子邮件恢复已暂停",
+  "accounts.accountPanel.pendingCount": "{count, plural, other {# 项更改等待同步}}",
+  "accounts.accountPanel.opaqueCount": "{count, plural, other {来自较新版本的 # 个项目已安全保存，但不会在此显示。}}",
+  "accounts.accountPanel.tooLargeCount": "{count, plural, other {# 条笔记过大，无法同步（超过 {size}），仅保留在此设备上。}}",
+  "accounts.accountPanel.localOnlyCount": "{count, plural, other {# 个项目仅保存在此设备上}}",
+  "accounts.mode.pendingVerify": "电子邮件验证后即可恢复。",
+  "accounts.syncStatus.waitingVerify": "等待电子邮件验证",
+  "accounts.recentlyDeleted.introDays": "{count, plural, other {已删除的项目会保留 # 天。}}"
 }

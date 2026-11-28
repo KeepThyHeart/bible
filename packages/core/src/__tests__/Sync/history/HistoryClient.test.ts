@@ -326,6 +326,22 @@ describe('undo', () => {
   });
 });
 
+describe('activity: a batch bigger than one page', () => {
+  it('is one entry with the whole count, and the next page continues after it', async () => {
+    const items = [];
+    for (let n = 1; n <= 5; n++) items.push(await item(rid(n), { before: null, after: [n, { t: 'collection', d: { name: `c${n}` }, b: B1 }] }));
+    const other = await item(rid(9), { batch: B2, before: null, after: [1, { t: 'collection', d: { name: 'z' }, b: B2 }], cursor: 1 });
+    const { client } = make({ activity: [...items, other], batch: items }, { pageSize: 2 });
+    const p1 = await client.activity();
+    expect(p1.batches).toHaveLength(1);
+    expect(p1.batches[0].items).toHaveLength(5);
+    expect(p1.batches[0].undoDeletes).toBe(5);
+    expect(p1.more).toBe(true);
+    const p2 = await client.activity({ before: p1.before });
+    expect(p2.batches.map((b) => b.id)).toEqual([B2]);
+  });
+});
+
 describe('restoreVersion', () => {
   it('restores an older version over the live one', async () => {
     const id = rid(5);

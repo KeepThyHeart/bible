@@ -295,7 +295,7 @@
   "accounts.itemHistory.title": "‏Version history‏",
   "accounts.itemHistory.empty": "‏No earlier versions.‏",
   "accounts.itemHistory.versions": "‏Versions‏",
-  "accounts.itemHistory.current": "‏Now‏",
+  "accounts.itemHistory.current": "‏Current‏",
   "accounts.itemHistory.deleted": "‏Deleted‏",
   "accounts.itemHistory.device": "‏Device‏",
   "accounts.itemHistory.diffTitle": "‏Changes compared with now‏",
@@ -397,5 +397,15 @@
   "accounts.historyLoading": "‏Loading...‏",
   "accounts.unreadable": "‏{n} items could not be read.‏",
   "accounts.noteHistory.missing": "‏This note has no synced history yet.‏",
-  "accounts.noteHistory": "‏Show version history of a note‏"
+  "accounts.noteHistory": "‏Show version history of a note‏",
+  "accounts.signUp.recoverableNote": "‏Your notes and highlights are encrypted, and we can help you recover them by email if you forget your password (the operator could in principle read them). Choose \"Only I can unlock my data\" to prevent that.‏",
+  "accounts.accountPanel.modeRecoverablePending": "‏Recoverable once your email is verified‏",
+  "accounts.accountPanel.modeRecoveryPaused": "‏Email recovery is paused‏",
+  "accounts.accountPanel.pendingCount": "‏{count, plural, one {# change waiting to sync} other {# changes waiting to sync}}‏",
+  "accounts.accountPanel.opaqueCount": "‏{count, plural, one {# item from a newer version is stored safely but not shown here.} other {# items from a newer version are stored safely but not shown here.}}‏",
+  "accounts.accountPanel.tooLargeCount": "‏{count, plural, one {# note is too large to sync (over {size}) and stays only on this device.} other {# notes are too large to sync (over {size}) and stay only on this device.}}‏",
+  "accounts.accountPanel.localOnlyCount": "‏{count, plural, one {# item kept on this device only} other {# items kept on this device only}}‏",
+  "accounts.mode.pendingVerify": "‏Recoverable once your email is verified.‏",
+  "accounts.syncStatus.waitingVerify": "‏Waiting for email verification‏",
+  "accounts.recentlyDeleted.introDays": "‏{count, plural, one {Deleted items are kept for # day.} other {Deleted items are kept for # days.}}‏"
 }

@@ -53,6 +53,8 @@ export class FakeServer {
   verifyAtOnce = false;
   /** Test hook (review 1 #3): mode reads private while a wrap is stored; `escrowStored` tells. */
   escrowStoredOnly = false;
+  /** Test hook (review 2 #5): report the stored wrap as stale (mode stays recoverable). */
+  escrowStale = false;
   /** Names taken (409 conflict_username). */
   readonly takenUsernames = new Set<string>();
   /** Hostile-server hook: rewrite every session response (login, recover, signup, reset/confirm) before it is sent. */
@@ -125,6 +127,7 @@ export class FakeServer {
           keysets: m.keysets, currentEpoch: m.currentEpoch, devices: new Map(),
           username: r.username, hasEmail: !!email, emailRev: 0, profileSealed: r.profileSealed ?? null,
           escrowWrap: m.escrowWrap ?? null, purgeHistory: false,
+          ...(email && r.username ? { pendingEmail: r.email } : {}),
         };
         srv.accounts.set(key, a);
         return issue(a, 'normal', r.device, r.wantToken);
@@ -185,7 +188,7 @@ export class FakeServer {
         return {
           emailVerified: true, bytesUsed: 0, quotaBytes: 1,
           createdAt: '2026-01-01T00:00:00Z', recordCount: 0, hasEmail: a.hasEmail, hasUsername: !!a.username,
-          emailRev: a.emailRev, mode: a.escrowWrap && !srv.escrowStoredOnly ? 'recoverable' as const : 'private' as const, escrowStale: false,
+          emailRev: a.emailRev, mode: a.escrowWrap && !srv.escrowStoredOnly ? 'recoverable' as const : 'private' as const, escrowStale: srv.escrowStale,
           ...(srv.escrowStoredOnly ? { escrowStored: !!a.escrowWrap } : {}),
           profileSealed: a.profileSealed, kdf: a.kdf, lastRecoveryAt: null,
         };

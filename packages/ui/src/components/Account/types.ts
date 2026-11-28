@@ -15,7 +15,9 @@ export interface SignUpFormLabels {
   consentTerms: string; termsLink: string; privacyLink: string;
   /** `{age}` is replaced with `minAge`. */
   ageConfirm: string;
-  noRecoveryWarning: string; submit: string; busy: string;
+  noRecoveryWarning: string;
+  /** Shown instead of `noRecoveryWarning` when the account will be Recoverable (email + server escrow + not private). */
+  recoverableNote: string; submit: string; busy: string;
   username: string; usernameHint: string; usernameInvalid: string; usernameTaken: string; usernameOrEmailRequired: string;
   /** The section 6 explainer about what the email is for. */
   emailExplainer: string; emailOptional: string;
@@ -44,6 +46,8 @@ export interface AccountPanelLabels {
   changePassword: string; newRecoveryCode: string; signOut: string; signOutKeep: string; signOutWipe: string;
   signOutWipeWarning: string; cancel: string;
   noEmail: string; username: string; mode: string; modeRecoverable: string; modePrivate: string;
+  /** A wrap is stored but the email is not verified yet. */ modeRecoverablePending: string;
+  /** A wrap is stored but stale (the server key changed): email recovery is paused. */ modeRecoveryPaused: string;
   /** `{time}` is replaced with the formatted time. */
   recoveredNotice: string; dismiss: string; rotateRecommended: string; rotateNow: string;
   /** `{n}` is replaced with the count. */
@@ -60,6 +64,7 @@ export interface PrivacyPanelLabels {
   deleteAccount: string; busy: string;
 }
 export interface SyncStatusLabels {
+  /** Neutral state: an email-only account that has not verified its address yet (not an error). */ waitingVerify: string;
   signedOut: string; locked: string; idle: string; syncing: string; offline: string; error: string;
   /** `{n}` is replaced with the pending count. */
   pending: string;
@@ -90,7 +95,12 @@ export interface SignInFormProps { onSubmit(v: { login: string; password: string
 export interface RecoverFormProps { onRecover(v: { login: string; code: string; newPassword: string }): Promise<void>;
   onStartOver(login: string): Promise<void>; checkStrength: SignUpFormProps['checkStrength']; busy?: boolean; error?: string; labels?: Partial<RecoverFormLabels> }
 export type AccountMode = 'recoverable' | 'private';
+/** Count strings (`pending`, `opaque`, `tooLarge`, `localOnly`) the host formats with its plural rules; undefined = use the label. */
+export type CountLabel = (key: 'pending' | 'opaque' | 'tooLarge' | 'localOnly', n: number, extra?: { size?: string }) => string | undefined;
 export interface AccountPanelProps { email?: string; username?: string; mode?: AccountMode;
+  /** The address is verified (default true). With `mode` recoverable and false the panel says recovery starts once it is. */ emailVerified?: boolean;
+  /** The stored escrow wrap is stale: email recovery is paused. */ escrowStale?: boolean;
+  /** The host's plural-aware formatter for the count strings. */ tCount?: CountLabel;
   status: SyncStatus; usage: { bytesUsed: number; quotaBytes: number };
   devices: Array<{ id: string; name: string; lastSeenAt: string; current: boolean }>;
   /** ISO time of an email recovery the user has not dismissed yet; shows the notice. */
@@ -122,6 +132,8 @@ export type IdentityPanelLabels = L<'title' | 'email' | 'noEmail' | 'pendingEmai
   | 'save' | 'busy' | 'cancel' | 'verifyHint' | 'resend' | 'resent'>;
 export interface IdentityPanelProps {
   email?: string; /** A new address waiting for its verification link. */ emailPending?: string; username?: string; mode: AccountMode;
+  /** The address is verified (default true) and the stored wrap is current: with all of these email recovery works. */
+  emailVerified?: boolean; escrowStale?: boolean; escrowStored?: boolean;
   onSetEmail(v: { email: string; password: string }): Promise<void>;
   onRemoveEmail(v: { password: string }): Promise<void>;
   onSetUsername(v: { username: string; password: string }): Promise<void>;
@@ -130,7 +142,7 @@ export interface IdentityPanelProps {
   onClose?(): void; busy?: boolean; error?: string; labels?: Partial<IdentityPanelLabels> }
 
 export type ModeSettingLabels = L<'title' | 'recoverable' | 'recoverableHint' | 'private' | 'privateHint' | 'signsOutOthers' | 'clearHistory'
-  | 'clearHistoryHint' | 'password' | 'escrowStale' | 'needsEmail' | 'noEscrow' | 'submit' | 'busy' | 'cancel' | 'current'>;
+  | 'clearHistoryHint' | 'password' | 'escrowStale' | 'needsEmail' | 'noEscrow' | 'submit' | 'busy' | 'cancel' | 'current' | 'pendingVerify'>;
 export interface ModeSettingProps {
   mode: AccountMode; /** A verified email exists (needed for Recoverable). */ hasVerifiedEmail: boolean; escrowAvailable: boolean;
   /** The server escrow key changed: the account reads as private until the wrap is added again. */ escrowStale?: boolean;
@@ -163,10 +175,11 @@ export interface RestoreReport { restored: number; skipped: SkippedItem[] }
 export type RecentlyDeletedLabels = L<'title' | 'intro' | 'empty' | 'selectAll' | 'selectNone' | 'restoreSelected' | 'restore' | 'deleted'
   | 'restoredCount' | 'skippedTitle' | 'busy'>;
 export interface RecentlyDeletedProps {
+  /** Replaces the default retention text (the host knows the server's `historyDays`). */ intro?: string;
   items: DeletedItem[]; onRestore(ids: string[]): Promise<RestoreReport | void>; busy?: boolean; error?: string;
   labels?: Partial<RecentlyDeletedLabels> }
 
-export interface ItemVersion { id: string; at: string; device: string; text: string; deleted?: boolean }
+export interface ItemVersion { id: string; at: string; device: string; text: string; deleted?: boolean; /** The live version: marked, and not restorable. */ current?: boolean }
 export type ItemHistoryLabels = L<'title' | 'empty' | 'versions' | 'current' | 'deleted' | 'device' | 'diffTitle' | 'noChange' | 'restore' | 'busy' | 'added' | 'removed'>;
 export interface ItemHistoryProps {
   /** Newest first. */ versions: ItemVersion[]; /** The item's text now. */ current: string;

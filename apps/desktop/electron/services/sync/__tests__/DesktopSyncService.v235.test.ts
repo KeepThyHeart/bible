@@ -146,6 +146,17 @@ describe('DesktopSyncService (0235)', () => {
       expect(set).not.toHaveBeenCalled();
     });
 
+    it('an expired session (401) is not_signed_in, not a wrong password (review 2 #8)', async () => {
+      const svc = make();
+      await svc.setServerUrl('http://127.0.0.1:9');
+      priv(svc).client().account.currentAuthKeyFor = vi.fn(async () => 'KEY');
+      (priv(svc).bundle!.api as Record<string, unknown>).purgeRecords = vi.fn(async () => { throw new Sync.SyncHttpError(401, { error: 'unauthorized' }); });
+      const set = vi.fn(async () => ({}));
+      priv(svc).engine = { stop() {}, getSyncWriting: () => true, setSyncWriting: set };
+      await expect(svc.setSyncWriting({ enabled: false, password: 'pw' })).rejects.toMatchObject({ code: 'not_signed_in' });
+      expect(set).not.toHaveBeenCalled();
+    });
+
     it('without an engine (signed out) it refuses', async () => {
       const svc = make();
       await expect(svc.setSyncWriting({ enabled: true })).rejects.toMatchObject({ failure: 'unauthorized' });

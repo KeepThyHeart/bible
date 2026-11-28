@@ -7,14 +7,16 @@ import { normaliseUsername } from './util';
 
 type Editing = null | 'email' | 'username' | 'remove';
 
-export function IdentityPanel({ email, emailPending, username, mode, onSetEmail, onRemoveEmail, onSetUsername, onResendEmail, onClose, busy = false, error, labels }: IdentityPanelProps) {
+export function IdentityPanel({ email, emailPending, username, mode, emailVerified = true, escrowStale = false, escrowStored, onSetEmail, onRemoveEmail, onSetUsername, onResendEmail, onClose, busy = false, error, labels }: IdentityPanelProps) {
   const l = { ...DEFAULT_IDENTITY_LABELS, ...labels };
   const [editing, setEditing] = useState<Editing>(null);
   const [value, setValue] = useState('');
   const [password, setPassword] = useState('');
   const [resent, setResent] = useState(false);
   const [resending, setResending] = useState(false);
-  const canRemove = !!email && !!username && mode === 'private';
+  // Email recovery (a stored, current wrap and a verified address) must be switched off before the address can go.
+  const recoveryWorks = (escrowStored ?? mode === 'recoverable') && emailVerified && !escrowStale;
+  const canRemove = !!email && !!username && !recoveryWorks;
   const usernameValue = editing === 'username' ? normaliseUsername(value) : null;
   const usernameBad = editing === 'username' && value.trim() !== '' && usernameValue === null;
   const valueOk = editing === 'email' ? value.trim() !== '' : editing === 'username' ? usernameValue !== null : true;

@@ -189,6 +189,13 @@ export class HistoryClient {
     if (res.more && groups.length > 1 && groups[groups.length - 1].tag !== null) {
       const held = groups.pop()!;
       before = held.items[0].cursor + 1;
+    } else if (res.more && groups.length === 1 && groups[0].tag !== null) {
+      // One tagged batch fills the page (it may be bigger): read it whole so it is one entry with the full count.
+      const all = (await this.pages({ kind: 'batch', batch: groups[0].tag })).slice().sort((a, b) => b.cursor - a.cursor);
+      if (all.length > groups[0].items.length) {
+        groups[0].items = all;
+        before = Math.min(...all.map((i) => i.cursor));
+      }
     }
     const batches: Batch[] = [];
     for (const g of groups) {

@@ -13,7 +13,12 @@ vi.mock('../../contexts/useI18n', () => ({
     locale: 'en',
     t: (key: string, params?: Record<string, unknown>) => {
       let s = catalog[key] ?? key;
-      for (const [k, v] of Object.entries(params ?? {})) if (v !== `{${k}}`) s = s.replace(`{${k}}`, String(v));
+      // A minimal ICU plural: `{count, plural, one {..} other {..}}` (the real catalog uses i18next-icu).
+      const count = typeof params?.count === 'number' ? params.count : undefined;
+      if (count !== undefined) {
+        s = s.replace(/\{count, plural, one \{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\} other \{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\}/, (_m, one: string, other: string) => (count === 1 ? one : other).replace(/#/g, String(count)));
+      }
+      for (const [k, v] of Object.entries(params ?? {})) if (v !== `{${k}}`) s = s.split(`{${k}}`).join(String(v));
       return s;
     },
   }),
@@ -337,5 +342,85 @@ describe('signed in (0235)', () => {
     signedIn({ status: { localOnly: 4 } });
     render(<AccountSection />);
     expect(await screen.findByText('4 items kept on this device only')).toBeInTheDocument();
+  });
+});
+
+describe('review 2 fixes (desktop)', () => {
+  it('#7 counts are pluralised: 1 change, 2 changes', async () => {
+    signedIn({ status: { pending: 1, localOnly: 1 } });
+    const { unmount } = render(<AccountSection />);
+    expect(await screen.findByText('1 change waiting to sync')).toBeInTheDocument();
+    expect(screen.getByText('1 item kept on this device only')).toBeInTheDocument();
+    unmount();
+    signedIn({ status: { pending: 2 } });
+    render(<AccountSection />);
+    expect(await screen.findByText('2 changes waiting to sync')).toBeInTheDocument();
+  });
+
+  it('#7 an unverified account that cannot upload shows a neutral waiting badge, not "Sync problem"', async () => {
+    signedIn({ account: { hasUsername: false, hasEmail: true }, profile: { email: 'me@example.org' },
+      status: { state: 'error', error: { code: 'email_unverified', message: 'x' } } });
+    const { container } = render(<AccountSection />);
+    expect((await screen.findAllByText('Waiting for email verification')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Sync problem')).not.toBeInTheDocument();
+    expect(container.querySelector('.kth-account__badge--waiting')).not.toBeNull();
+    expect(container.querySelector('.kth-account__badge--error')).toBeNull();
+  });
+
+  it('#6 a stored wrap with an unverified email reads "Recoverable once your email is verified"', async () => {
+    signedIn({ account: { hasUsername: true, hasEmail: true, emailVerified: false }, profile: { username: 'neo', emailPending: 'n@example.org' } });
+    api.mode!.mockResolvedValue({ mode: 'recoverable', escrowStale: false, escrowStored: true });
+    render(<AccountSection />);
+    expect(await screen.findByText('Recoverable once your email is verified')).toBeInTheDocument();
+    expect(screen.queryByText('Encrypted, and we can help you recover it')).not.toBeInTheDocument();
+  });
+
+  it('#6 removal of the email is blocked only while email recovery really works', async () => {
+    signedIn({ account: { hasUsername: true, hasEmail: true, emailVerified: true }, profile: { username: 'neo', email: 'n@example.org' } });
+    api.mode!.mockResolvedValue({ mode: 'recoverable', escrowStale: false, escrowStored: true });
+    const a = render(<AccountSection />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Email and username' }));
+    expect(await screen.findByRole('button', { name: 'Remove email' })).toBeDisabled();
+    a.unmount();
+    useAccountsStore.setState({ status: null, info: null, profile: null, mode: null });
+    signedIn({ account: { hasUsername: true, hasEmail: true, emailVerified: false }, profile: { username: 'neo', email: 'n@example.org' } });
+    render(<AccountSection />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Email and username' }));
+    expect(await screen.findByRole('button', { name: 'Remove email' })).toBeEnabled();
+  });
+
+  it('#11 the retention text and the history entry points follow historyDays', async () => {
+    signedIn();
+    state.info = makeInfo({ account: ACCOUNT, server: { ...SERVER, historyDays: 7 } });
+    api.historyDeleted!.mockResolvedValue({ items: [], more: false, unreadable: 0 });
+    const { unmount } = render(<AccountSection />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Recently deleted' }));
+    expect(await screen.findByText('Deleted items are kept for 7 days.')).toBeInTheDocument();
+    unmount();
+    useAccountsStore.setState({ status: null, info: null, profile: null, mode: null });
+    state.info = makeInfo({ account: ACCOUNT, server: { ...SERVER, historyDays: 0 } });
+    render(<AccountSection />);
+    await screen.findByText('neo');
+    expect(screen.queryByRole('button', { name: 'Recently deleted' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Recent activity' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: catalog['accounts.deleteHistory.button']! })).not.toBeInTheDocument();
+  });
+
+  it('nit 04: the current version is marked and Restore is disabled while it is selected', async () => {
+    signedIn();
+    api.historyVersions!.mockResolvedValue({
+      id: 'REC',
+      versions: [
+        { id: '9', at: 1_700_000_100_000, device: 'Laptop', deleted: false, text: 'new text', current: true },
+        { id: '5', at: 1_700_000_000_000, device: 'Phone', deleted: false, text: 'old text', current: false },
+      ],
+    });
+    render(<AccountSection />);
+    await screen.findByText('neo');
+    act(() => useAccountsStore.getState().openNoteHistory('note-42')); // allow-getstate: test
+    const panel = await screen.findByTestId('accounts-note-history');
+    expect(within(panel).getByText('Current')).toBeInTheDocument();
+    await userEvent.click(within(panel).getAllByRole('option')[0]!.querySelector('button')!);
+    expect(within(panel).getByRole('button', { name: 'Restore this version' })).toBeDisabled();
   });
 });

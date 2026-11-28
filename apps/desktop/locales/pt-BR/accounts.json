@@ -295,7 +295,7 @@
   "accounts.itemHistory.title": "Histórico de versões",
   "accounts.itemHistory.empty": "Nenhuma versão anterior.",
   "accounts.itemHistory.versions": "Versões",
-  "accounts.itemHistory.current": "Agora",
+  "accounts.itemHistory.current": "Atual",
   "accounts.itemHistory.deleted": "Excluído",
   "accounts.itemHistory.device": "Dispositivo",
   "accounts.itemHistory.diffTitle": "Alterações em relação a agora",
@@ -397,5 +397,15 @@
   "accounts.historyLoading": "Carregando...",
   "accounts.unreadable": "Não foi possível ler {n} itens.",
   "accounts.noteHistory.missing": "Esta nota ainda não tem histórico sincronizado.",
-  "accounts.noteHistory": "Mostrar o histórico de versões de uma nota"
+  "accounts.noteHistory": "Mostrar o histórico de versões de uma nota",
+  "accounts.signUp.recoverableNote": "Suas notas e destaques são criptografados, e podemos ajudar você a recuperá-los por e-mail se esquecer a senha (o operador poderia, em princípio, lê-los). Escolha \"Só eu posso desbloquear meus dados\" para evitar isso.",
+  "accounts.accountPanel.modeRecoverablePending": "Recuperável depois que seu e-mail for verificado",
+  "accounts.accountPanel.modeRecoveryPaused": "A recuperação por e-mail está pausada",
+  "accounts.accountPanel.pendingCount": "{count, plural, one {# alteração aguardando sincronização} other {# alterações aguardando sincronização}}",
+  "accounts.accountPanel.opaqueCount": "{count, plural, one {# item de uma versão mais recente está guardado com segurança, mas não aparece aqui.} other {# itens de uma versão mais recente estão guardados com segurança, mas não aparecem aqui.}}",
+  "accounts.accountPanel.tooLargeCount": "{count, plural, one {# nota é grande demais para sincronizar (mais de {size}) e fica só neste dispositivo.} other {# notas são grandes demais para sincronizar (mais de {size}) e ficam só neste dispositivo.}}",
+  "accounts.accountPanel.localOnlyCount": "{count, plural, one {# item mantido só neste dispositivo} other {# itens mantidos só neste dispositivo}}",
+  "accounts.mode.pendingVerify": "Recuperável depois que seu e-mail for verificado.",
+  "accounts.syncStatus.waitingVerify": "Aguardando a verificação do e-mail",
+  "accounts.recentlyDeleted.introDays": "{count, plural, one {Os itens excluídos são mantidos por # dia.} other {Os itens excluídos são mantidos por # dias.}}"
 }

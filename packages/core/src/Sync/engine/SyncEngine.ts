@@ -656,7 +656,7 @@ export class SyncEngine {
         if (this.purgeAuthKey !== undefined && e instanceof SyncHttpError
           && e.status === 403) {
           this.purgeAuthKey = undefined;
-          run.error = { code: 'forbidden', message: 'The password was not accepted, so your writing was not removed from the server' };
+          run.error = { code: 'forbidden', message: 'The password was not accepted. Your writing is still on the server and will be removed on the next sync' };
           return;
         }
         throw e;

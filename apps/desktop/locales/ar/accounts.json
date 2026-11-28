@@ -295,7 +295,7 @@
   "accounts.itemHistory.title": "سجل الإصدارات",
   "accounts.itemHistory.empty": "لا توجد إصدارات أقدم.",
   "accounts.itemHistory.versions": "الإصدارات",
-  "accounts.itemHistory.current": "الآن",
+  "accounts.itemHistory.current": "الحالي",
   "accounts.itemHistory.deleted": "محذوف",
   "accounts.itemHistory.device": "الجهاز",
   "accounts.itemHistory.diffTitle": "التغييرات مقارنةً بالآن",
@@ -397,5 +397,15 @@
   "accounts.historyLoading": "جارٍ التحميل...",
   "accounts.unreadable": "تعذّرت قراءة {n} عنصرًا.",
   "accounts.noteHistory.missing": "ليس لهذه الملاحظة سجل متزامن بعد.",
-  "accounts.noteHistory": "عرض سجل إصدارات ملاحظة"
+  "accounts.noteHistory": "عرض سجل إصدارات ملاحظة",
+  "accounts.signUp.recoverableNote": "ملاحظاتك وتمييزاتك مشفّرة، ويمكننا مساعدتك في استردادها عبر البريد الإلكتروني إذا نسيت كلمة مرورك (يمكن للمشغّل نظريًا قراءتها). اختر «أنا وحدي من يستطيع فتح بياناتي» لمنع ذلك.",
+  "accounts.accountPanel.modeRecoverablePending": "قابل للاسترداد بعد توثيق بريدك الإلكتروني",
+  "accounts.accountPanel.modeRecoveryPaused": "استرداد البريد الإلكتروني متوقف مؤقتًا",
+  "accounts.accountPanel.pendingCount": "{count, plural, one {# تغيير ينتظر المزامنة} other {# تغييرات تنتظر المزامنة}}",
+  "accounts.accountPanel.opaqueCount": "{count, plural, one {# عنصر من إصدار أحدث محفوظ بأمان لكنه غير معروض هنا.} other {# عناصر من إصدار أحدث محفوظة بأمان لكنها غير معروضة هنا.}}",
+  "accounts.accountPanel.tooLargeCount": "{count, plural, one {# ملاحظة أكبر من أن تُزامَن (أكثر من {size}) وتبقى على هذا الجهاز فقط.} other {# ملاحظات أكبر من أن تُزامَن (أكثر من {size}) وتبقى على هذا الجهاز فقط.}}",
+  "accounts.accountPanel.localOnlyCount": "{count, plural, one {# عنصر محفوظ على هذا الجهاز فقط} other {# عناصر محفوظة على هذا الجهاز فقط}}",
+  "accounts.mode.pendingVerify": "قابل للاسترداد بعد توثيق بريدك الإلكتروني.",
+  "accounts.syncStatus.waitingVerify": "بانتظار توثيق البريد الإلكتروني",
+  "accounts.recentlyDeleted.introDays": "{count, plural, one {تُحفظ العناصر المحذوفة لمدة # يوم.} other {تُحفظ العناصر المحذوفة لمدة # أيام.}}"
 }

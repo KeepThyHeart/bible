@@ -18,7 +18,7 @@ export interface AutoBackupEntry { name: string; kind: AutoBackupKind; at: numbe
 
 /** The slice of the OPFS handle API used here (so tests can pass a small fake). */
 export interface BackupFileHandle {
-  getFile(): Promise<{ size: number }>;
+  getFile(): Promise<{ size: number; arrayBuffer?(): Promise<ArrayBuffer> }>;
   createWritable?(): Promise<{ write(data: Uint8Array): Promise<void>; close(): Promise<void> }>;
   createSyncAccessHandle?(): Promise<{ write(data: Uint8Array, o?: { at: number }): number; truncate(n: number): void; flush(): void; close(): void }>;
 }
@@ -37,6 +37,8 @@ export interface AutoBackupStore {
   /** Writes one backup and prunes. Throws on failure (a partial file is removed). */
   write(kind: AutoBackupKind, bytes: Uint8Array): Promise<AutoBackupEntry>;
   list(): Promise<AutoBackupEntry[]>;
+  /** The bytes of one automatic backup. `name` must be one this store wrote (checked against its own name pattern); throws otherwise. */
+  read(name: string): Promise<Uint8Array>;
   /** The time of the newest daily backup, or null. */
   newestDailyAt(): Promise<number | null>;
   /** A daily backup when none is under 24 h old; `make` builds the bytes. Returns whether one was written. */
@@ -156,6 +158,15 @@ export function createAutoBackupStore(o: AutoBackupOptions = {}): AutoBackupStor
       return { name, kind, at, size: bytes.length };
     },
     list: async () => listIn(await dir(false)),
+    async read(name) {
+      // Only names this store produces: no path separators, nothing outside `kth-backups/`.
+      if (typeof name !== 'string' || !NAME.test(name)) throw new Error('Unknown backup');
+      const d = await dir(false);
+      if (!d) throw new Error('Unknown backup');
+      const f = await (await d.getFileHandle(name)).getFile();
+      if (!f.arrayBuffer) throw new Error('OPFS files are not readable here');
+      return new Uint8Array(await f.arrayBuffer());
+    },
     async newestDailyAt() {
       const first = (await store.list()).find((e) => e.kind === 'daily');
       return first ? first.at : null;

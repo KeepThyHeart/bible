@@ -295,7 +295,7 @@
   "accounts.itemHistory.title": "היסטוריית גרסאות",
   "accounts.itemHistory.empty": "אין גרסאות קודמות.",
   "accounts.itemHistory.versions": "גרסאות",
-  "accounts.itemHistory.current": "עכשיו",
+  "accounts.itemHistory.current": "נוכחי",
   "accounts.itemHistory.deleted": "נמחקו",
   "accounts.itemHistory.device": "מכשיר",
   "accounts.itemHistory.diffTitle": "שינויים לעומת עכשיו",
@@ -397,5 +397,15 @@
   "accounts.historyLoading": "טוען...",
   "accounts.unreadable": "לא ניתן היה לקרוא {n} פריטים.",
   "accounts.noteHistory.missing": "להערה הזו עדיין אין היסטוריה מסונכרנת.",
-  "accounts.noteHistory": "הצגת היסטוריית הגרסאות של הערה"
+  "accounts.noteHistory": "הצגת היסטוריית הגרסאות של הערה",
+  "accounts.signUp.recoverableNote": "ההערות וההדגשות שלכם מוצפנות, ואנחנו יכולים לעזור לכם לשחזר אותן באימייל אם תשכחו את הסיסמה (המפעיל יכול, באופן עקרוני, לקרוא אותן). בחרו ב\"רק אני יכול/ה לפתוח את הנתונים שלי\" כדי למנוע זאת.",
+  "accounts.accountPanel.modeRecoverablePending": "ניתן לשחזור לאחר אימות האימייל שלכם",
+  "accounts.accountPanel.modeRecoveryPaused": "השחזור באימייל מושהה",
+  "accounts.accountPanel.pendingCount": "{count, plural, one {שינוי # ממתין לסנכרון} other {# שינויים ממתינים לסנכרון}}",
+  "accounts.accountPanel.opaqueCount": "{count, plural, one {פריט # מגרסה חדשה יותר נשמר בבטחה אך אינו מוצג כאן.} other {# פריטים מגרסה חדשה יותר נשמרו בבטחה אך אינם מוצגים כאן.}}",
+  "accounts.accountPanel.tooLargeCount": "{count, plural, one {הערה # גדולה מדי לסנכרון (מעל {size}) ונשארת במכשיר זה בלבד.} other {# הערות גדולות מדי לסנכרון (מעל {size}) ונשארות במכשיר זה בלבד.}}",
+  "accounts.accountPanel.localOnlyCount": "{count, plural, one {פריט # נשמר במכשיר זה בלבד} other {# פריטים נשמרים במכשיר זה בלבד}}",
+  "accounts.mode.pendingVerify": "ניתן לשחזור לאחר אימות האימייל שלכם.",
+  "accounts.syncStatus.waitingVerify": "ממתין לאימות האימייל",
+  "accounts.recentlyDeleted.introDays": "{count, plural, one {פריטים שנמחקו נשמרים למשך יום #.} other {פריטים שנמחקו נשמרים למשך # ימים.}}"
 }

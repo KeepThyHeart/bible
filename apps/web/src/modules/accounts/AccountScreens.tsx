@@ -95,6 +95,7 @@ function SingleFieldForm(props: {
 /** Components await a promise and reset their form on success: failures must reject so the form stays open. */
 const must = async (p: Promise<boolean>): Promise<void> => { if (!(await p)) throw new Error('failed'); };
 const when = (ms: number): string => new Date(ms).toLocaleString();
+const formatBytes = (n: number): string => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /** Signed-in view: banners (paused, backup warning, unverified), the account panel and the links to the other screens. */
 export function SignedInView({ store = accountStore }: { store?: AccountStore }) {
@@ -103,7 +104,12 @@ export function SignedInView({ store = accountStore }: { store?: AccountStore })
   const labels = useMemo(() => accountLabels(t), [t]);
   // A username account has no verified email by design: never gate or nag it (0235 Req 3).
   const unverified = s.account && !s.account.emailVerified && s.account.hasUsername !== true && s.account.hasEmail !== false;
-  const err = s.error?.scope === 'account' ? t(failureKey(s.error.token)) : s.status.error ? t(failureKey(failureToken(s.status.error.code))) : undefined;
+  // An unverified email-only account is waiting for the user, not failing: the banner and the badge say so, no red error.
+  const waitingVerify = s.status.error?.code === 'email_unverified';
+  const err = s.error?.scope === 'account' ? t(failureKey(s.error.token))
+    : s.status.error && !waitingVerify ? t(failureKey(failureToken(s.status.error.code))) : undefined;
+  const historyOn = s.info?.historyDays !== 0;
+  const tCount = (key: string, n: number, extra?: { size?: string }): string => t(`accounts.accountPanel.${key}Count`, { count: n, ...extra });
   const paused = s.status.paused;
   const pausedTotal = paused?.deletes ?? 0;
   return (
@@ -132,6 +138,9 @@ export function SignedInView({ store = accountStore }: { store?: AccountStore })
         email={s.profile?.email ?? s.status.accountEmail}
         username={s.profile?.username}
         mode={s.accountMode?.mode}
+        emailVerified={s.account?.emailVerified !== false}
+        escrowStale={s.accountMode?.escrowStale === true}
+        tCount={tCount}
         status={s.status}
         usage={{ bytesUsed: s.account?.bytesUsed ?? 0, quotaBytes: s.account?.quotaBytes ?? s.info?.quotaBytes ?? 0 }}
         devices={s.devices}
@@ -143,8 +152,8 @@ export function SignedInView({ store = accountStore }: { store?: AccountStore })
         localOnly={s.syncWriting === false ? s.status.localOnly : undefined}
         onIdentity={() => store.openDialog('identity')}
         onMode={() => store.openDialog('mode')}
-        onTrash={() => store.openDialog('trash')}
-        onActivity={() => store.openDialog('activity')}
+        onTrash={historyOn ? () => store.openDialog('trash') : undefined}
+        onActivity={historyOn ? () => store.openDialog('activity') : undefined}
         onSyncNow={() => { void store.syncNow(); }}
         onRevoke={async (id) => { await store.revokeDevice(id); }}
         onChangePassword={() => store.openDialog('changePassword')}
@@ -159,13 +168,41 @@ export function SignedInView({ store = accountStore }: { store?: AccountStore })
         />
       ) : null}
       {err ? <p class="kth-account__error" role="alert">{err}</p> : null}
+      <BackupsList store={store} />
       <p class="kth-account__links">
         <button type="button" class="kth-account__link" onClick={() => store.openDialog('privacy')}>{t('accounts.privacy.title')}</button>
-        {' '}
-        <button type="button" class="kth-account__link" onClick={() => store.openDialog('deleteHistory')}>{t('accounts.deleteHistory.link')}</button>
+        {historyOn ? <>{' '}<button type="button" class="kth-account__link" onClick={() => store.openDialog('deleteHistory')}>{t('accounts.deleteHistory.link')}</button></> : null}
       </p>
       {s.confirm?.kind === 'brake' ? <ConfirmFor store={store} /> : null}
     </div>
+  );
+}
+
+const BACKUP_KIND_KEY = { daily: 'accounts.backups.daily', event: 'accounts.backups.event' } as const;
+
+/** The automatic backups kept in this browser, each with a Download button (the worker hands over bytes only on that click). */
+export function BackupsList({ store = accountStore }: { store?: AccountStore }) {
+  const { t } = useTranslation();
+  const s = useAccountState(store);
+  if (s.backups === undefined) return null;
+  return (
+    <section class="kth-account__section" data-testid="accounts-backups">
+      <h3 class="kth-account__subtitle">{t('accounts.backups.title')}</h3>
+      <p class="kth-account__muted">{t('accounts.backups.intro')}</p>
+      {s.backups.length === 0 ? <p class="kth-account__muted">{t('accounts.backups.empty')}</p> : (
+        <ul class="kth-account__devices">
+          {s.backups.map((b) => (
+            <li key={b.name} class="kth-account__device">
+              <div class="kth-account__device-info">
+                <span class="kth-account__device-name">{t(BACKUP_KIND_KEY[b.kind])}</span>
+                <span class="kth-account__muted">{when(b.at)} - {formatBytes(b.size)}</span>
+              </div>
+              <button type="button" class="kth-btn kth-btn--sm" disabled={s.busy} onClick={() => { void store.downloadBackup(b.name); }}>{t('accounts.backups.download')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -337,7 +374,8 @@ export function AccountScreen({ dialog, store = accountStore }: { dialog: Accoun
         <div class="kth-account__stack">
           <Identity
             email={s.profile?.email} emailPending={s.profile?.emailPending} username={s.profile?.username}
-            mode={s.accountMode?.mode ?? 'private'} busy={s.busy} error={errorFor('identity')} labels={labels.identity}
+            mode={s.accountMode?.mode ?? 'private'} escrowStored={s.accountMode?.escrowStored} escrowStale={s.accountMode?.escrowStale === true}
+            emailVerified={s.account?.emailVerified !== false} busy={s.busy} error={errorFor('identity')} labels={labels.identity}
             onSetEmail={(v) => must(store.setEmail(v))} onRemoveEmail={(v) => must(store.removeEmail(v))}
             onSetUsername={(v) => must(store.setUsername(v))} onResendEmail={() => must(store.resendEmail())} onClose={() => store.openDialog('account')}
           />
@@ -382,6 +420,7 @@ export function AccountScreen({ dialog, store = accountStore }: { dialog: Accoun
                 return { id: d.id, type: d.type, typeLabel, summary: describeSummary(d.summary, typeLabel), deletedAt: when(d.deletedAt) };
               })}
               busy={s.busy} error={errorFor('history')} labels={labels.recentlyDeleted}
+              intro={typeof s.info?.historyDays === 'number' && s.info.historyDays > 0 ? t('accounts.recentlyDeleted.introDays', { count: s.info.historyDays }) : undefined}
               onRestore={async (ids) => {
                 const r = await store.restoreDeleted(ids);
                 return r;
@@ -397,7 +436,7 @@ export function AccountScreen({ dialog, store = accountStore }: { dialog: Accoun
         <div class="kth-account__stack">
           {s.versions ? (
             <History
-              versions={s.versions.map((v) => ({ id: v.id, at: when(v.at), device: v.device, text: v.text, deleted: v.deleted }))}
+              versions={s.versions.map((v) => ({ id: v.id, at: when(v.at), device: v.device, text: v.text, deleted: v.deleted, current: v.current }))}
               current={s.versions.find((v) => v.current)?.text ?? ''}
               busy={s.busy} error={errorFor('history')} labels={labels.itemHistory}
               onRestore={(id) => must(store.restoreVersion(id))}

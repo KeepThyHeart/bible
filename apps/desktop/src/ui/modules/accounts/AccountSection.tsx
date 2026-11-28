@@ -120,6 +120,9 @@ function AccountSectionBody() {
   }
 
   const { settings, server, account } = info;
+  // The operator keeps no history when historyDays is 0: Recently deleted, Activity and Delete history have nothing to offer.
+  const historyOn = server?.historyDays !== 0;
+  const tCount = (key: string, n: number, extra?: { size?: string }): string => t(`accounts.accountPanel.${key}Count`, { count: n, ...extra });
   const weakNotice = settings.secretStoreWeak ? (
     <p className="kth-account__notice" data-testid="accounts-weak-keyring">{t('accounts.weakKeyring')}</p>
   ) : null;
@@ -190,6 +193,9 @@ function AccountSectionBody() {
           email={profile?.email}
           username={profile?.username}
           mode={accountMode?.mode}
+          emailVerified={account?.emailVerified !== false}
+          escrowStale={accountMode?.escrowStale === true}
+          tCount={tCount}
           lastRecoveryAt={recoveredAt}
           onDismissRecoveryNotice={() => { if (account?.lastRecoveryAt) void store.dismissRecoveryNotice(account.lastRecoveryAt); }}
           rotateRecommended={account?.rotateRecommended === true}
@@ -199,8 +205,8 @@ function AccountSectionBody() {
           onSyncWriting={() => { setView((v) => (v === 'syncWriting' ? null : 'syncWriting')); store.clearError(); }}
           onIdentity={() => { setView('identity'); store.clearError(); }}
           onMode={() => { setView('mode'); store.clearError(); }}
-          onTrash={() => { setView('trash'); store.clearError(); }}
-          onActivity={() => { setView('activity'); store.clearError(); }}
+          onTrash={historyOn ? () => { setView('trash'); store.clearError(); } : undefined}
+          onActivity={historyOn ? () => { setView('activity'); store.clearError(); } : undefined}
           status={status}
           usage={{ bytesUsed: account?.bytesUsed ?? 0, quotaBytes: account?.quotaBytes ?? server?.quotaBytes ?? 0 }}
           devices={devices.map((d) => ({ id: d.id, name: d.name, lastSeenAt: d.lastSeenAt, current: d.current }))}
@@ -215,7 +221,8 @@ function AccountSectionBody() {
         {view === 'identity' ? (
           <IdentityPanel
             email={profile?.email} emailPending={profile?.emailPending} username={profile?.username}
-            mode={accountMode?.mode ?? 'private'} busy={busy} error={errorFor('identity')} labels={labels.identity}
+            mode={accountMode?.mode ?? 'private'} escrowStored={accountMode?.escrowStored} escrowStale={accountMode?.escrowStale === true}
+            emailVerified={account?.emailVerified !== false} busy={busy} error={errorFor('identity')} labels={labels.identity}
             onSetEmail={(v) => store.addOrChangeEmail(v)}
             onRemoveEmail={(v) => store.removeEmail(v.password)}
             onSetUsername={(v) => store.setUsername(v)}
@@ -291,7 +298,7 @@ function AccountSectionBody() {
           <p className="kth-account__muted">{t('accounts.backups.intro')}</p>
           <div className="kth-account__actions">
             <button type="button" className="kth-btn kth-btn--sm" onClick={() => { void store.openBackupsFolder(); }}>{t('accounts.backups.open')}</button>
-            <button type="button" className="kth-btn kth-btn--sm" onClick={() => { setView('deleteHistory'); setHistoryDone(false); store.clearError(); }}>{t('accounts.deleteHistory.button')}</button>
+            {historyOn ? <button type="button" className="kth-btn kth-btn--sm" onClick={() => { setView('deleteHistory'); setHistoryDone(false); store.clearError(); }}>{t('accounts.deleteHistory.button')}</button> : null}
           </div>
         </div>
         {info.bnWarnings.length > 0 ? (

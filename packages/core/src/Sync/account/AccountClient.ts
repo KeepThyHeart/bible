@@ -243,7 +243,13 @@ export class AccountClient {
         const escrow = await this.serverEscrow();
         if (escrow) material.escrowWrap = await makeEscrowWrap(unlocked, escrow, this.random);
       }
-      const profile: AccountProfile = { ...(email ? { email } : {}), ...(username ? { username } : {}) };
+      // With a username the address is not the login: it is pending until verified (emailRev passes pendingRev 0,
+      // then profile() promotes it); an email-only account keeps `email` (its login, with the verify banner).
+      const profile: AccountProfile = {
+        ...(email && !username ? { email } : {}),
+        ...(email && username ? { emailPending: email, pendingRev: 0 } : {}),
+        ...(username ? { username } : {}),
+      };
       const profileSealed = await sealProfile(unlocked, profile, this.random);
       // The server answers an already-registered address exactly like a new one (and mails the owner), so success
       // here does not prove the account exists; the first authenticated call then fails with 401 ('locked').
@@ -482,7 +488,8 @@ export class AccountClient {
       const u = this.requireUnlocked();
       const acct = await this.d.api.account();
       if (mode === 'recoverable') {
-        if (acct.mode === 'recoverable') return {};
+        // A stale wrap (the account key changed since) is refreshed by choosing Recoverable again.
+        if (acct.mode === 'recoverable' && acct.escrowStale !== true) return {};
         const escrow = await this.requireEscrow();
         const currentAuthKey = await this.currentAuthKey(password, acct);
         const escrowWrap = await makeEscrowWrap(u, escrow, this.random);

@@ -39,6 +39,8 @@ export type PendingConfirm =
   | { kind: 'brake'; direction: 'send' | 'receive'; count: number }
   | { kind: 'restore'; ids: string[]; count: number };
 
+/** One automatic backup kept in this browser (`kth-backups/` in OPFS): its file name, kind, time (ms) and size. */
+export interface BackupRow { name: string; kind: 'daily' | 'event'; at: number; size: number }
 export interface DeviceRow { id: string; name: string; lastSeenAt: string; current: boolean }
 
 export type NoticeId = 'verified' | 'verifyFailed' | 'resent' | 'exported' | 'signedOut';
@@ -68,6 +70,8 @@ export interface AccountState {
   usernameTaken?: boolean;
   /** What the reset link offers (`resetMode`): restore by email (recoverable) or start over (private). */
   resetMode?: 'recoverable' | 'private';
+  /** The automatic backups on this device (listed by name only; bytes are read on an explicit Download). */
+  backups?: BackupRow[];
   deleted?: DeletedRow[];
   deletedMore?: boolean;
   /** The record whose history is open, its versions and its current text. */
@@ -93,6 +97,8 @@ export interface AccountStoreDeps {
   now?: () => number;
   /** Save a file the user asked for (a Blob download in the page). */
   saveFile?(name: string, mime: string, text: string): void;
+  /** Save bytes the user asked for (a Blob download: object URL, then revoked). */
+  saveBytes?(name: string, mime: string, bytes: Uint8Array): void;
   /** The full export of the worker database (instance.ts asks the user-DB worker for it and downloads the file). */
   backup?(password?: string): Promise<unknown>;
 }
@@ -228,8 +234,10 @@ export class AccountStore {
     const wasSignedIn = isSignedIn(this.state.status);
     const nowSignedIn = isSignedIn(status);
     this.set({ status });
+    // The retention days (info.historyDays) decide which history screens show: read them once signed in.
+    if (nowSignedIn && !this.state.info) void this.loadInfo();
     if (nowSignedIn && !wasSignedIn && this.state.dialog === 'account') void this.loadAccount();
-    if (!nowSignedIn && wasSignedIn) this.set({ account: undefined, devices: [], profile: undefined, accountMode: undefined, syncWriting: undefined, deleted: undefined, activity: undefined, versions: undefined });
+    if (!nowSignedIn && wasSignedIn) this.set({ account: undefined, devices: [], profile: undefined, accountMode: undefined, syncWriting: undefined, backups: undefined, deleted: undefined, activity: undefined, versions: undefined });
     if (status.state === 'locked' && !this.state.login) void this.loadLogin();
   }
 
@@ -254,6 +262,12 @@ export class AccountStore {
     await this.start();
     if (!this.transport) throw { code: 'unavailable' };
     return this.transport.request({ op: 'sync', action: 'account', method, args });
+  }
+
+  private async backupsCall(method: 'list' | 'read', ...args: unknown[]): Promise<unknown> {
+    await this.start();
+    if (!this.transport) throw { code: 'unavailable' };
+    return this.transport.request({ op: 'sync', action: 'backups', method, args });
   }
 
   private async engineCall(method: Extract<UserDbRequest, { action: 'engine' }>['method'], ...args: unknown[]): Promise<unknown> {
@@ -321,7 +335,7 @@ export class AccountStore {
     if (!isSignedIn(this.state.status)) return;
     await this.loadInfo();
     try { this.set({ account: (await this.api('account')) as Sync.AccountResponse }); } catch { /* shown without usage */ }
-    await Promise.all([this.loadDevices(), this.loadProfile(), this.loadSyncWriting()]);
+    await Promise.all([this.loadDevices(), this.loadProfile(), this.loadSyncWriting(), this.loadBackups()]);
   }
 
   /** The remembered login, for the unlock screen. */
@@ -340,6 +354,20 @@ export class AccountStore {
       const accountMode = (await this.accountCall('mode')) as { mode: 'recoverable' | 'private'; escrowStale: boolean; escrowStored?: boolean };
       this.set({ profile, accountMode });
     } catch { /* shown without them */ }
+  }
+
+  /** The automatic backups kept on this device (names, times, sizes; no content). */
+  async loadBackups(): Promise<void> {
+    try { this.set({ backups: (await this.backupsCall('list')) as BackupRow[] }); } catch { /* no list shown */ }
+  }
+
+  /** Download one automatic backup the user picked: the worker reads it by name, the page saves the bytes. */
+  downloadBackup(name: string): Promise<boolean> {
+    return this.run('account', async () => {
+      if (!this.state.backups?.some((b) => b.name === name)) throw { code: 'not_found' };
+      const bytes = (await this.backupsCall('read', name)) as Uint8Array;
+      this.deps.saveBytes?.(name, 'application/zip', bytes);
+    });
   }
 
   async loadSyncWriting(): Promise<void> {

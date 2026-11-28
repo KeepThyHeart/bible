@@ -32,7 +32,8 @@
       "privateModeHint": "Si pierdes tu contraseña y tu código de recuperación, nadie podrá recuperar tus datos.",
       "privateModeForced": "Sin un correo electrónico (o sin compatibilidad del servidor), solo tú puedes desbloquear tus datos.",
       "syncWriting": "Sincronizar mis escritos (notas, diario, oraciones)",
-      "syncWritingHint": "Los subrayados, marcadores, planes de lectura y Memorización siempre se sincronizan. Tus notas, diario y oraciones permanecen en este dispositivo salvo que actives esto. En ambos casos están cifrados de extremo a extremo."
+      "syncWritingHint": "Los subrayados, marcadores, planes de lectura y Memorización siempre se sincronizan. Tus notas, diario y oraciones permanecen en este dispositivo salvo que actives esto. En ambos casos están cifrados de extremo a extremo.",
+      "recoverableNote": "Tus notas y subrayados están cifrados, y podemos ayudarte a recuperarlos por correo si olvidas tu contraseña (el operador podría, en principio, leerlos). Elige «Solo yo puedo desbloquear mis datos» para evitarlo."
     },
     "recoveryCode": {
       "title": "Guarda tu código de recuperación",
@@ -112,7 +113,13 @@
       "identity": "Correo electrónico y nombre de usuario",
       "changeMode": "Cambiar la protección",
       "recentlyDeleted": "Eliminados recientemente",
-      "activity": "Actividad reciente"
+      "activity": "Actividad reciente",
+      "modeRecoverablePending": "Recuperable cuando se verifique tu correo",
+      "modeRecoveryPaused": "La recuperación por correo está en pausa",
+      "pendingCount": "{count, plural, one {# cambio esperando sincronizarse} other {# cambios esperando sincronizarse}}",
+      "opaqueCount": "{count, plural, one {# elemento de una versión más reciente se guarda de forma segura, pero no se muestra aquí.} other {# elementos de una versión más reciente se guardan de forma segura, pero no se muestran aquí.}}",
+      "tooLargeCount": "{count, plural, one {# nota es demasiado grande para sincronizarse (más de {size}) y queda solo en este dispositivo.} other {# notas son demasiado grandes para sincronizarse (más de {size}) y quedan solo en este dispositivo.}}",
+      "localOnlyCount": "{count, plural, one {# elemento guardado solo en este dispositivo} other {# elementos guardados solo en este dispositivo}}"
     },
     "changePassword": {
       "title": "Cambiar contraseña",
@@ -150,7 +157,8 @@
       "offline": "Sin conexión",
       "error": "Problema de sincronización",
       "pending": "{n} en espera",
-      "lastSynced": "Última sincronización: {time}"
+      "lastSynced": "Última sincronización: {time}",
+      "waitingVerify": "Esperando la verificación del correo"
     },
     "title": "Cuenta y sincronización",
     "intro": "Inicia sesión para sincronizar tus notas y subrayados entre tus dispositivos. Todo se cifra en este navegador antes de enviarse.",
@@ -301,7 +309,8 @@
       "submit": "Cambiar el ajuste",
       "busy": "Procesando...",
       "cancel": "Cancelar",
-      "current": "Ajuste actual"
+      "current": "Ajuste actual",
+      "pendingVerify": "Recuperable cuando se verifique tu correo."
     },
     "syncWriting": {
       "title": "Notas, diario y oraciones",
@@ -352,13 +361,14 @@
       "deleted": "Eliminado",
       "restoredCount": "{n} elementos restaurados.",
       "skippedTitle": "No se pudieron restaurar estos elementos",
-      "busy": "Restaurando..."
+      "busy": "Restaurando...",
+      "introDays": "{count, plural, one {Los elementos eliminados se conservan # día.} other {Los elementos eliminados se conservan # días.}}"
     },
     "itemHistory": {
       "title": "Historial de versiones",
       "empty": "No hay versiones anteriores.",
       "versions": "Versiones",
-      "current": "Ahora",
+      "current": "Actual",
       "deleted": "Eliminado",
       "device": "Dispositivo",
       "diffTitle": "Cambios respecto a ahora",
@@ -460,6 +470,14 @@
     },
     "login": {
       "rememberedAs": "Bloqueado. Sesión iniciada como"
+    },
+    "backups": {
+      "title": "Copias de seguridad en este dispositivo",
+      "intro": "Tu navegador guarda aquí copias de seguridad automáticas de tus datos. Nada sale de este dispositivo a menos que descargues una.",
+      "empty": "Aún no hay copias de seguridad automáticas.",
+      "daily": "Copia diaria",
+      "event": "Copia antes de un cambio grande",
+      "download": "Descargar"
     }
   }
 }

@@ -40,6 +40,8 @@ export function activate(ctx: FeatureModuleContext): void {
       const days = st.info?.historyDays;
       return isSignedIn(st.status) && st.syncWriting === true && typeof days === 'number' && days > 0 ? days : undefined;
     },
+    // historyDays 0 means the operator keeps no history: there is nothing to show (info loads after sign-in).
+    historyEnabled: () => accountStore.getSnapshot().info?.historyDays !== 0,
     open: (id) => { void accountStore.openNoteHistory(id); },
     subscribe: (cb) => accountStore.subscribe(cb),
   });

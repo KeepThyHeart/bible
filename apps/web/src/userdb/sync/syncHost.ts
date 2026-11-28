@@ -22,7 +22,7 @@
 import { Sync } from '@bible/core/browser';
 import type { ExtCtx } from '../handler';
 import { IndexedDbSecretStore } from '../IndexedDbSecretStore';
-import { createAutoBackupStore, type AutoBackupStore } from '../autoBackups';
+import { createAutoBackupStore, parseBackupName, type AutoBackupStore } from '../autoBackups';
 import { exportBackup } from '../backupExport';
 import type {
   AccountClientMethods, AccountResult, EngineMethod, HistoryMethod, ModuleRef, SyncApiMethod, UserDbRequest,
@@ -838,7 +838,8 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
         try {
           await bundle.api.purgeRecords({ ids: [], currentAuthKey });
         } catch (e) {
-          if (e instanceof Sync.SyncHttpError && (e.status === 401 || e.status === 403)) throw new Sync.AccountError('invalid_credentials');
+          if (e instanceof Sync.SyncHttpError && e.status === 401) throw new Sync.AccountError('not_signed_in');
+          if (e instanceof Sync.SyncHttpError && e.status === 403) throw new Sync.AccountError('invalid_credentials');
           throw e;
         }
         await engine.setSyncWriting(false, { currentAuthKey });
@@ -950,6 +951,14 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
       case 'engine':
         await s.ready;
         return engineCall(s, String(req.method), Array.isArray(req.args) ? req.args : []);
+      case 'backups': {
+        await s.ready;
+        if (req.method === 'list') return backups.list();
+        if (req.method !== 'read') throw new SyncHostError('unknown_method', 'Unknown backups method');
+        const name = str(Array.isArray(req.args) ? req.args[0] : undefined, 'name');
+        if (!parseBackupName(name)) bad('name');
+        try { return await backups.read(name); } catch { throw new SyncHostError('not_found', 'That backup is not on this device'); }
+      }
       case 'login':
         return readSetting(s.sql, K.email);
       default:

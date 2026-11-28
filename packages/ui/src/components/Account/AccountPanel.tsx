@@ -4,7 +4,7 @@ import { SyncStatusBadge } from './SyncStatusBadge';
 import type { AccountPanelProps } from './types';
 import { fill, formatBytes, formatDateTime } from './util';
 
-export function AccountPanel({ email, username, mode, status, usage, devices, lastRecoveryAt, onDismissRecoveryNotice, rotateRecommended, onRotate, localOnly, syncWriting, onSyncWriting, onIdentity, onMode, onTrash, onActivity, onSyncNow, onRevoke, onChangePassword, onNewRecoveryCode, onSignOut, labels }: AccountPanelProps) {
+export function AccountPanel({ email, username, mode, emailVerified = true, escrowStale = false, tCount, status, usage, devices, lastRecoveryAt, onDismissRecoveryNotice, rotateRecommended, onRotate, localOnly, syncWriting, onSyncWriting, onIdentity, onMode, onTrash, onActivity, onSyncNow, onRevoke, onChangePassword, onNewRecoveryCode, onSignOut, labels }: AccountPanelProps) {
   const l = { ...DEFAULT_ACCOUNT_PANEL_LABELS, ...labels };
   const swId = useId();
   const [signingOut, setSigningOut] = useState(false);
@@ -26,7 +26,7 @@ export function AccountPanel({ email, username, mode, status, usage, devices, la
       {username ? <p className="kth-account__row"><span className="kth-account__muted">{l.username}</span> <strong>{username}</strong></p> : null}
       {mode ? (
         <p className="kth-account__row">
-          <span className="kth-account__muted">{l.mode}</span> <span>{mode === 'recoverable' ? l.modeRecoverable : l.modePrivate}</span>
+          <span className="kth-account__muted">{l.mode}</span> <span>{mode !== 'recoverable' ? l.modePrivate : !emailVerified ? l.modeRecoverablePending : escrowStale ? l.modeRecoveryPaused : l.modeRecoverable}</span>
         </p>
       ) : null}
       {lastRecoveryAt ? (
@@ -48,15 +48,15 @@ export function AccountPanel({ email, username, mode, status, usage, devices, la
       <p className="kth-account__muted">
         {l.lastSynced}: {status.lastSyncedAt ? formatDateTime(status.lastSyncedAt) : l.never}
       </p>
-      {status.pending > 0 ? <p className="kth-account__muted">{fill(l.pending, { n: status.pending })}</p> : null}
+      {status.pending > 0 ? <p className="kth-account__muted">{tCount?.('pending', status.pending) ?? fill(l.pending, { n: status.pending })}</p> : null}
       {status.tooLarge ? (
         <p className="kth-account__notice" role="status">
-          {fill(l.tooLarge, { n: status.tooLarge, size: formatBytes(Math.ceil((status.tooLargeLimit ?? 0) / 1024) * 1024) })}
+          {(() => { const size = formatBytes(Math.ceil((status.tooLargeLimit ?? 0) / 1024) * 1024); return tCount?.('tooLarge', status.tooLarge, { size }) ?? fill(l.tooLarge, { n: status.tooLarge, size }); })()}
         </p>
       ) : null}
-      {status.opaque > 0 ? <p className="kth-account__notice">{fill(l.opaque, { n: status.opaque })}</p> : null}
+      {status.opaque > 0 ? <p className="kth-account__notice">{tCount?.('opaque', status.opaque) ?? fill(l.opaque, { n: status.opaque })}</p> : null}
 
-      {localOnly && localOnly > 0 ? <p className="kth-account__muted">{fill(l.localOnly, { n: localOnly })}</p> : null}
+      {localOnly && localOnly > 0 ? <p className="kth-account__muted">{tCount?.('localOnly', localOnly) ?? fill(l.localOnly, { n: localOnly })}</p> : null}
       {onSyncWriting && syncWriting !== undefined ? (
         <div className="kth-account__check">
           <input id={swId} type="checkbox" role="switch" checked={syncWriting} onChange={() => onSyncWriting()} />

@@ -745,7 +745,8 @@ export class DesktopSyncService {
         try {
           await bundle.api.purgeRecords({ ids: [], currentAuthKey });
         } catch (e) {
-          if (e instanceof Sync.SyncHttpError && (e.status === 401 || e.status === 403)) throw new Sync.AccountError('invalid_credentials');
+          if (e instanceof Sync.SyncHttpError && e.status === 401) throw new Sync.AccountError('not_signed_in');
+          if (e instanceof Sync.SyncHttpError && e.status === 403) throw new Sync.AccountError('invalid_credentials');
           throw e;
         }
         await engine.setSyncWriting(false, { currentAuthKey });

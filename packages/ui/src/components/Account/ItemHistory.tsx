@@ -7,9 +7,9 @@ import { formatDateTime } from './util';
 
 export function ItemHistory({ versions, current, onRestore, busy = false, error, labels }: ItemHistoryProps) {
   const l = { ...DEFAULT_ITEM_HISTORY_LABELS, ...labels };
-  const [selId, setSelId] = useState<string | null>(versions[0]?.id ?? null);
+  const [selId, setSelId] = useState<string | null>((versions.find((v) => !v.current) ?? versions[0])?.id ?? null);
   const [working, setWorking] = useState(false);
-  const sel = versions.find((v) => v.id === selId) ?? versions[0];
+  const sel = versions.find((v) => v.id === selId) ?? versions.find((v) => !v.current) ?? versions[0];
   // From the chosen version to now: "del" lines are in that version only, "add" lines were added since.
   const ops = useMemo(() => (sel ? diffLines(sel.deleted ? '' : sel.text, current) : []), [sel, current]);
   const changed = ops.some((o) => o.op !== 'same');
@@ -35,6 +35,7 @@ export function ItemHistory({ versions, current, onRestore, busy = false, error,
                 </button>
                 <span className="kth-account__muted">{l.device}: {v.device}</span>
                 {v.deleted ? <span className="kth-account__tag">{l.deleted}</span> : null}
+                {v.current ? <span className="kth-account__tag">{l.current}</span> : null}
               </li>
             ))}
           </ul>
@@ -51,7 +52,7 @@ export function ItemHistory({ versions, current, onRestore, busy = false, error,
             </pre>
           ) : <p className="kth-account__muted">{l.noChange}</p>}
           <div className="kth-account__actions">
-            <button type="button" className="kth-btn kth-btn--primary" disabled={disabled || !sel} aria-busy={working || undefined} onClick={() => { void restore(); }}>
+            <button type="button" className="kth-btn kth-btn--primary" disabled={disabled || !sel || sel.current === true} aria-busy={working || undefined} onClick={() => { void restore(); }}>
               {working ? l.busy : l.restore}
             </button>
           </div>

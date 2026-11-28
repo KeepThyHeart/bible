@@ -295,7 +295,7 @@
   "accounts.itemHistory.title": "संस्करण इतिहास",
   "accounts.itemHistory.empty": "कोई पुराना संस्करण नहीं।",
   "accounts.itemHistory.versions": "संस्करण",
-  "accounts.itemHistory.current": "अभी",
+  "accounts.itemHistory.current": "वर्तमान",
   "accounts.itemHistory.deleted": "हटाए गए",
   "accounts.itemHistory.device": "डिवाइस",
   "accounts.itemHistory.diffTitle": "अभी की तुलना में बदलाव",
@@ -397,5 +397,15 @@
   "accounts.historyLoading": "लोड हो रहा है...",
   "accounts.unreadable": "{n} आइटम पढ़े नहीं जा सके।",
   "accounts.noteHistory.missing": "इस टिप्पणी का अभी कोई सिंक किया हुआ इतिहास नहीं है।",
-  "accounts.noteHistory": "किसी टिप्पणी का संस्करण इतिहास दिखाएँ"
+  "accounts.noteHistory": "किसी टिप्पणी का संस्करण इतिहास दिखाएँ",
+  "accounts.signUp.recoverableNote": "आपके नोट्स और हाइलाइट एन्क्रिप्टेड हैं, और पासवर्ड भूल जाने पर हम ईमेल से उन्हें वापस पाने में आपकी मदद कर सकते हैं (ऑपरेटर सिद्धांत रूप में उन्हें पढ़ सकता है)। इससे बचने के लिए \"केवल मैं अनलॉक कर सकता हूँ\" चुनें।",
+  "accounts.accountPanel.modeRecoverablePending": "ईमेल सत्यापित होने के बाद पुनर्प्राप्त किया जा सकेगा",
+  "accounts.accountPanel.modeRecoveryPaused": "ईमेल से पुनर्प्राप्ति रुकी हुई है",
+  "accounts.accountPanel.pendingCount": "{count, plural, one {# बदलाव सिंक होने की प्रतीक्षा में} other {# बदलाव सिंक होने की प्रतीक्षा में}}",
+  "accounts.accountPanel.opaqueCount": "{count, plural, one {नए संस्करण का # आइटम सुरक्षित रखा गया है, पर यहाँ नहीं दिखाया गया।} other {नए संस्करण के # आइटम सुरक्षित रखे गए हैं, पर यहाँ नहीं दिखाए गए।}}",
+  "accounts.accountPanel.tooLargeCount": "{count, plural, one {# नोट सिंक के लिए बहुत बड़ा है ({size} से अधिक) और केवल इस डिवाइस पर रहता है।} other {# नोट सिंक के लिए बहुत बड़े हैं ({size} से अधिक) और केवल इस डिवाइस पर रहते हैं।}}",
+  "accounts.accountPanel.localOnlyCount": "{count, plural, one {# आइटम केवल इस डिवाइस पर रखा गया} other {# आइटम केवल इस डिवाइस पर रखे गए}}",
+  "accounts.mode.pendingVerify": "ईमेल सत्यापित होने के बाद पुनर्प्राप्त किया जा सकेगा।",
+  "accounts.syncStatus.waitingVerify": "ईमेल सत्यापन की प्रतीक्षा",
+  "accounts.recentlyDeleted.introDays": "{count, plural, one {हटाए गए आइटम # दिन तक रखे जाते हैं।} other {हटाए गए आइटम # दिनों तक रखे जाते हैं।}}"
 }

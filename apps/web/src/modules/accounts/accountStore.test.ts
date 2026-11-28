@@ -476,3 +476,36 @@ describe('review 1 fixes', () => {
     expect(store.getSnapshot().notice?.id).toBe('resent');
   });
 });
+
+describe('review 2: automatic backups on this device', () => {
+  const rows = [{ name: 'kth-daily-1700000000000.zip', kind: 'daily', at: 1700000000000, size: 2048 }];
+  const handler = (req: UserDbRequest): unknown => {
+    if (req.op !== 'sync') return null;
+    if (req.action === 'configure' || req.action === 'status') return { state: 'idle', pending: 0, opaque: 0 };
+    if (req.action === 'backups') return req.method === 'list' ? rows : new Uint8Array([1, 2, 3]);
+    if (req.action === 'api' && req.method === 'info') return { apiVersion: 1, signupOpen: true, quotaBytes: 1, minKdf: { m: 1, t: 1 }, minAge: 13, historyDays: 0 };
+    return null;
+  };
+
+  it('lists them, and a Download reads the bytes by listed name only and saves them', async () => {
+    const savedBytes: Array<{ name: string; bytes: Uint8Array }> = [];
+    const { store, requests } = setup({ saveBytes: (name, _m, bytes) => { savedBytes.push({ name, bytes }); } }, handler);
+    await store.start();
+    await store.loadBackups();
+    expect(store.getSnapshot().backups).toEqual(rows);
+    expect(await store.downloadBackup(rows[0].name)).toBe(true);
+    expect(savedBytes).toEqual([{ name: rows[0].name, bytes: new Uint8Array([1, 2, 3]) }]);
+    expect(requests.filter((r) => r.op === 'sync' && r.action === 'backups' && r.method === 'read')).toHaveLength(1);
+    // a name that was not in the list never reaches the worker
+    expect(await store.downloadBackup('../x.zip')).toBe(false);
+    expect(requests.filter((r) => r.op === 'sync' && r.action === 'backups' && r.method === 'read')).toHaveLength(1);
+    expect(store.getSnapshot().error?.scope).toBe('account');
+  });
+
+  it('reads the retention (historyDays) once signed in, without opening a dialog', async () => {
+    const { store, emit } = setup({}, handler);
+    await store.start();
+    emit({ event: 'syncStatus', status: { state: 'idle', pending: 0, opaque: 0 } });
+    await vi.waitFor(() => expect(store.getSnapshot().info?.historyDays).toBe(0));
+  });
+});

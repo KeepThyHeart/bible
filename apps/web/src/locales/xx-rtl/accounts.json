@@ -32,7 +32,8 @@
       "privateModeHint": "‏If you lose your password and recovery code, no one can recover your data.‏",
       "privateModeForced": "‏Without an email address (or without server support), only you can unlock your data.‏",
       "syncWriting": "‏Sync my writing (notes, journal, prayers)‏",
-      "syncWritingHint": "‏Highlights, bookmarks, reading plans and Memory always sync. Your notes, journal and prayers stay on this device unless you turn this on. They are end-to-end encrypted either way.‏"
+      "syncWritingHint": "‏Highlights, bookmarks, reading plans and Memory always sync. Your notes, journal and prayers stay on this device unless you turn this on. They are end-to-end encrypted either way.‏",
+      "recoverableNote": "‏Your notes and highlights are encrypted, and we can help you recover them by email if you forget your password (the operator could in principle read them). Choose \"Only I can unlock my data\" to prevent that.‏"
     },
     "recoveryCode": {
       "title": "‏Save your recovery code‏",
@@ -112,7 +113,13 @@
       "identity": "‏Email and username‏",
       "changeMode": "‏Change protection‏",
       "recentlyDeleted": "‏Recently deleted‏",
-      "activity": "‏Recent activity‏"
+      "activity": "‏Recent activity‏",
+      "modeRecoverablePending": "‏Recoverable once your email is verified‏",
+      "modeRecoveryPaused": "‏Email recovery is paused‏",
+      "pendingCount": "‏{count, plural, one {# change waiting to sync} other {# changes waiting to sync}}‏",
+      "opaqueCount": "‏{count, plural, one {# item from a newer version is stored safely but not shown here.} other {# items from a newer version are stored safely but not shown here.}}‏",
+      "tooLargeCount": "‏{count, plural, one {# note is too large to sync (over {size}) and stays only on this device.} other {# notes are too large to sync (over {size}) and stay only on this device.}}‏",
+      "localOnlyCount": "‏{count, plural, one {# item kept on this device only} other {# items kept on this device only}}‏"
     },
     "changePassword": {
       "title": "‏Change password‏",
@@ -150,7 +157,8 @@
       "offline": "‏Offline‏",
       "error": "‏Sync problem‏",
       "pending": "‏{n} waiting‏",
-      "lastSynced": "‏Last synced {time}‏"
+      "lastSynced": "‏Last synced {time}‏",
+      "waitingVerify": "‏Waiting for email verification‏"
     },
     "title": "‏Account & sync‏",
     "intro": "‏Sign in to sync your notes and highlights between your devices. Everything is encrypted in this browser before it is sent.‏",
@@ -301,7 +309,8 @@
       "submit": "‏Change setting‏",
       "busy": "‏Working...‏",
       "cancel": "‏Cancel‏",
-      "current": "‏Current setting‏"
+      "current": "‏Current setting‏",
+      "pendingVerify": "‏Recoverable once your email is verified.‏"
     },
     "syncWriting": {
       "title": "‏Notes, journal and prayers‏",
@@ -352,13 +361,14 @@
       "deleted": "‏Deleted‏",
       "restoredCount": "‏{n} items restored.‏",
       "skippedTitle": "‏These items could not be restored‏",
-      "busy": "‏Restoring...‏"
+      "busy": "‏Restoring...‏",
+      "introDays": "‏{count, plural, one {Deleted items are kept for # day.} other {Deleted items are kept for # days.}}‏"
     },
     "itemHistory": {
       "title": "‏Version history‏",
       "empty": "‏No earlier versions.‏",
       "versions": "‏Versions‏",
-      "current": "‏Now‏",
+      "current": "‏Current‏",
       "deleted": "‏Deleted‏",
       "device": "‏Device‏",
       "diffTitle": "‏Changes compared with now‏",
@@ -460,6 +470,14 @@
     },
     "login": {
       "rememberedAs": "‏Locked. Signed in as‏"
+    },
+    "backups": {
+      "title": "‏Backups on this device‏",
+      "intro": "‏Your browser keeps automatic backups of your data here. Nothing leaves this device unless you download one.‏",
+      "empty": "‏No automatic backups yet.‏",
+      "daily": "‏Daily backup‏",
+      "event": "‏Backup before a big change‏",
+      "download": "‏Download‏"
     }
   }
 }

@@ -29,7 +29,7 @@ export function createFakeOpfs(): FakeOpfs {
             d.set(file, new Uint8Array());
           }
           const h: BackupFileHandle = {
-            getFile: async () => ({ size: d.get(file)?.length ?? 0 }),
+            getFile: async () => ({ size: d.get(file)?.length ?? 0, arrayBuffer: async () => (d.get(file) ?? new Uint8Array()).slice().buffer }),
             createWritable: async () => ({
               write: async (data) => {
                 if (fake.failWrites) throw new Error('disk full');

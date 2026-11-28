@@ -32,7 +32,8 @@
       "privateModeHint": "如果您丢失了密码和恢复码，任何人都无法恢复您的数据。",
       "privateModeForced": "没有电子邮件地址（或服务器不支持）时，只有您自己能解锁您的数据。",
       "syncWriting": "同步我的文字内容（笔记、日记、祷告）",
-      "syncWritingHint": "高亮、书签、读经计划和背诵始终会同步。除非您开启此项，否则您的笔记、日记和祷告只保留在此设备上。两种情况下它们都经过端到端加密。"
+      "syncWritingHint": "高亮、书签、读经计划和背诵始终会同步。除非您开启此项，否则您的笔记、日记和祷告只保留在此设备上。两种情况下它们都经过端到端加密。",
+      "recoverableNote": "您的笔记和高亮内容已加密；如果忘记密码，我们可以通过电子邮件帮您恢复（运营方原则上可以读取）。若要避免这一点，请选择“只有我能解锁我的数据”。"
     },
     "recoveryCode": {
       "title": "请保存您的恢复码",
@@ -112,7 +113,13 @@
       "identity": "电子邮件和用户名",
       "changeMode": "更改保护方式",
       "recentlyDeleted": "最近删除",
-      "activity": "最近活动"
+      "activity": "最近活动",
+      "modeRecoverablePending": "电子邮件验证后即可恢复",
+      "modeRecoveryPaused": "电子邮件恢复已暂停",
+      "pendingCount": "{count, plural, other {# 项更改等待同步}}",
+      "opaqueCount": "{count, plural, other {来自较新版本的 # 个项目已安全保存，但不会在此显示。}}",
+      "tooLargeCount": "{count, plural, other {# 条笔记过大，无法同步（超过 {size}），仅保留在此设备上。}}",
+      "localOnlyCount": "{count, plural, other {# 个项目仅保存在此设备上}}"
     },
     "changePassword": {
       "title": "更改密码",
@@ -150,7 +157,8 @@
       "offline": "离线",
       "error": "同步出错",
       "pending": "{n} 项待同步",
-      "lastSynced": "上次同步 {time}"
+      "lastSynced": "上次同步 {time}",
+      "waitingVerify": "等待电子邮件验证"
     },
     "title": "账户与同步",
     "intro": "登录后可在您的设备之间同步笔记和高亮内容。所有内容在发送前都会在此浏览器中加密。",
@@ -301,7 +309,8 @@
       "submit": "更改设置",
       "busy": "处理中...",
       "cancel": "取消",
-      "current": "当前设置"
+      "current": "当前设置",
+      "pendingVerify": "电子邮件验证后即可恢复。"
     },
     "syncWriting": {
       "title": "笔记、日记和祷告",
@@ -352,13 +361,14 @@
       "deleted": "已删除",
       "restoredCount": "已恢复 {n} 个项目。",
       "skippedTitle": "无法恢复这些项目",
-      "busy": "正在恢复..."
+      "busy": "正在恢复...",
+      "introDays": "{count, plural, other {已删除的项目会保留 # 天。}}"
     },
     "itemHistory": {
       "title": "版本历史",
       "empty": "没有更早的版本。",
       "versions": "版本",
-      "current": "现在",
+      "current": "当前",
       "deleted": "已删除",
       "device": "设备",
       "diffTitle": "与现在相比的更改",
@@ -460,6 +470,14 @@
     },
     "login": {
       "rememberedAs": "已锁定。当前登录身份："
+    },
+    "backups": {
+      "title": "此设备上的备份",
+      "intro": "浏览器会在此保存您数据的自动备份。除非您下载，否则不会有任何内容离开此设备。",
+      "empty": "还没有自动备份。",
+      "daily": "每日备份",
+      "event": "大量更改前的备份",
+      "download": "下载"
     }
   }
 }

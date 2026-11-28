@@ -12,8 +12,8 @@ export function ModeSetting({ mode, hasVerifiedEmail, escrowAvailable, escrowSta
   const [password, setPassword] = useState('');
   const canRecoverable = hasVerifiedEmail && escrowAvailable;
   const goingPrivate = choice === 'private' && (mode === 'recoverable' || escrowStored);
-  // A stale escrow reads as private: choosing Recoverable again re-adds the wrap.
-  const changed = choice !== mode || (choice === 'private' && escrowStored);
+  // Choosing Recoverable while the stored wrap is stale re-adds a fresh one; choosing private drops a stored wrap.
+  const changed = choice !== mode || (choice === 'private' && escrowStored) || (choice === 'recoverable' && escrowStale);
   const canSubmit = !busy && changed && password !== '' && (choice === 'private' || canRecoverable);
 
   function submit(e: FormEvent) {
@@ -28,7 +28,7 @@ export function ModeSetting({ mode, hasVerifiedEmail, escrowAvailable, escrowSta
       <div className="kth-account__check">
         <input id={id} type="radio" name={name} value={value} checked={choice === value} disabled={disabled || busy} onChange={() => setChoice(value)} aria-describedby={`${id}-hint`} />
         <div>
-          <label htmlFor={id}>{text}{mode === value ? <span className="kth-account__tag">{l.current}</span> : null}</label>
+          <label htmlFor={id}>{text}{mode === value && !(value === 'recoverable' && !hasVerifiedEmail) ? <>{' '}<span className="kth-account__tag">{l.current}</span></> : null}</label>
           <p id={`${id}-hint`} className="kth-field__hint">{hint}</p>
         </div>
       </div>
@@ -44,6 +44,7 @@ export function ModeSetting({ mode, hasVerifiedEmail, escrowAvailable, escrowSta
         {option('private', l.private, l.privateHint, false)}
       </div>
       {!escrowAvailable ? <p className="kth-account__muted">{l.noEscrow}</p> : !hasVerifiedEmail ? <p className="kth-account__muted">{l.needsEmail}</p> : null}
+      {mode === 'recoverable' && !hasVerifiedEmail ? <p className="kth-account__muted">{l.pendingVerify}</p> : null}
       {goingPrivate ? (
         <>
           <p className="kth-account__notice">{l.signsOutOthers}</p>

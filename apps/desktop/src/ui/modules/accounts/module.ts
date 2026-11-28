@@ -20,8 +20,11 @@ export async function activate(ctx: FeatureModuleContext): Promise<void> {
   ctx.subscriptions.push({ dispose: unsubscribe });
   // The notes UI's History item (a note's context menu): shown while signed in; runs `accounts.noteHistory`.
   noteHistoryEntry.register({ open: (noteId) => { void openNoteHistory(noteId); } });
-  noteHistoryEntry.setSignedIn(signedIn(useAccountsStore.getState().status)); // allow-getstate: activation
-  const offStore = useAccountsStore.subscribe((st) => noteHistoryEntry.setSignedIn(signedIn(st.status)));
+  // Also hidden when the operator keeps no history (historyDays 0): there is nothing to show.
+  const entryOn = (st: { status: { state: string } | null; info: { server: { historyDays?: number } | null } | null }): boolean =>
+    signedIn(st.status) && st.info?.server?.historyDays !== 0;
+  noteHistoryEntry.setSignedIn(entryOn(useAccountsStore.getState())); // allow-getstate: activation
+  const offStore = useAccountsStore.subscribe((st) => noteHistoryEntry.setSignedIn(entryOn(st)));
   ctx.subscriptions.push({ dispose: () => { offStore(); noteHistoryEntry.register(null); } });
   await useAccountsStore.getState().refreshStatus(); // allow-getstate: activation, outside render
 }

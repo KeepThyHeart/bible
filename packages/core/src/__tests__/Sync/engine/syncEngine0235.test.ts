@@ -511,7 +511,7 @@ describe('SyncEngine 0235: "Sync my writing" (section 13, 14 A1-A9)', () => {
     await a.engine.setSyncWriting(false, { currentAuthKey: 'wrong' });
     expect(server.purgeCalls).toHaveLength(1);
     expect(server.purgeCalls[0].currentAuthKey).toBe('wrong');
-    expect(a.status.getSnapshot()).toMatchObject({ state: 'error', error: { code: 'forbidden' } });
+    expect(a.status.getSnapshot()).toMatchObject({ state: 'error', error: { code: 'forbidden', message: expect.stringContaining('removed on the next sync') } });
     expect(JSON.stringify(a.status.getSnapshot())).not.toContain('wrong');
     await a.engine.syncNow();                      // the wrong key is gone: the next pass sends none
     expect(server.purgeCalls).toHaveLength(2);

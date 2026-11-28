@@ -295,7 +295,7 @@
   "accounts.itemHistory.title": "تاریخچهٔ نسخه‌ها",
   "accounts.itemHistory.empty": "نسخهٔ قدیمی‌تری وجود ندارد.",
   "accounts.itemHistory.versions": "نسخه‌ها",
-  "accounts.itemHistory.current": "اکنون",
+  "accounts.itemHistory.current": "فعلی",
   "accounts.itemHistory.deleted": "حذف‌شده",
   "accounts.itemHistory.device": "دستگاه",
   "accounts.itemHistory.diffTitle": "تغییرات در مقایسه با اکنون",
@@ -397,5 +397,15 @@
   "accounts.historyLoading": "در حال بارگذاری...",
   "accounts.unreadable": "خواندن {n} مورد ممکن نشد.",
   "accounts.noteHistory.missing": "این یادداشت هنوز تاریخچهٔ همگام‌شده ندارد.",
-  "accounts.noteHistory": "نمایش تاریخچهٔ نسخه‌های یک یادداشت"
+  "accounts.noteHistory": "نمایش تاریخچهٔ نسخه‌های یک یادداشت",
+  "accounts.signUp.recoverableNote": "یادداشت‌ها و برجسته‌سازی‌های شما رمزگذاری شده‌اند و اگر گذرواژه‌تان را فراموش کنید می‌توانیم از طریق ایمیل در بازیابی آن‌ها کمک کنیم (اپراتور از نظر فنی می‌تواند آن‌ها را بخواند). برای جلوگیری از این، «فقط من می‌توانم داده‌هایم را باز کنم» را انتخاب کنید.",
+  "accounts.accountPanel.modeRecoverablePending": "پس از تأیید ایمیل شما قابل بازیابی می‌شود",
+  "accounts.accountPanel.modeRecoveryPaused": "بازیابی از طریق ایمیل متوقف شده است",
+  "accounts.accountPanel.pendingCount": "{count, plural, one {# تغییر در انتظار همگام‌سازی} other {# تغییر در انتظار همگام‌سازی}}",
+  "accounts.accountPanel.opaqueCount": "{count, plural, one {# مورد از نسخهٔ جدیدتر به‌صورت ایمن ذخیره شده اما در اینجا نمایش داده نمی‌شود.} other {# مورد از نسخهٔ جدیدتر به‌صورت ایمن ذخیره شده‌اند اما در اینجا نمایش داده نمی‌شوند.}}",
+  "accounts.accountPanel.tooLargeCount": "{count, plural, one {# یادداشت برای همگام‌سازی بیش از حد بزرگ است (بیش از {size}) و فقط در این دستگاه می‌ماند.} other {# یادداشت برای همگام‌سازی بیش از حد بزرگ هستند (بیش از {size}) و فقط در این دستگاه می‌مانند.}}",
+  "accounts.accountPanel.localOnlyCount": "{count, plural, one {# مورد فقط روی این دستگاه نگه داشته می‌شود} other {# مورد فقط روی این دستگاه نگه داشته می‌شوند}}",
+  "accounts.mode.pendingVerify": "پس از تأیید ایمیل شما قابل بازیابی می‌شود.",
+  "accounts.syncStatus.waitingVerify": "در انتظار تأیید ایمیل",
+  "accounts.recentlyDeleted.introDays": "{count, plural, one {موارد حذف‌شده # روز نگه داشته می‌شوند.} other {موارد حذف‌شده # روز نگه داشته می‌شوند.}}"
 }

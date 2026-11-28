@@ -51,6 +51,11 @@ export type UserDbRequest =
   | { op: 'sync'; action: 'history'; method: HistoryMethod; args: unknown[] }
   /** 0235: "Sync my writing" and the delete brake (engine calls). `setSyncWriting(false)` takes the password as args[1]. */
   | { op: 'sync'; action: 'engine'; method: EngineMethod; args: unknown[] }
+  /**
+   * 0235 review 2: the automatic backups kept in OPFS. `list` -> `AutoBackupEntry[]` (name, kind, time, size; never bytes);
+   * `read` (args[0] = a name from the list) -> the backup's bytes, only on the user's explicit Download.
+   */
+  | { op: 'sync'; action: 'backups'; method: 'list' | 'read'; args?: unknown[] }
   /** 0235: the login (email or username) this device remembers for the unlock screen; null when none. */
   | { op: 'sync'; action: 'login' }
   | { op: 'backup'; action: 'exportPlain' | 'exportEncrypted'; password?: string }

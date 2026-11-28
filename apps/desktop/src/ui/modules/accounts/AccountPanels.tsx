@@ -54,6 +54,7 @@ export function RecentlyDeletedPanel({ labels }: { labels: AccountLabelSets }) {
   const loadDeleted = useAccountsStore((s) => s.loadDeleted);
   const restoreDeleted = useAccountsStore((s) => s.restoreDeleted);
   const error = useScopedError('history');
+  const historyDays = useAccountsStore((s) => s.info?.server?.historyDays);
   const [items, setItems] = useState<TrashItemDto[]>([]);
   const [more, setMore] = useState<number | null>(null);
   const [unreadable, setUnreadable] = useState(0);
@@ -84,7 +85,10 @@ export function RecentlyDeletedPanel({ labels }: { labels: AccountLabelSets }) {
   if (!loaded) return <p className="kth-account__muted">{t('accounts.historyLoading')}</p>;
   return (
     <div className="kth-account__stack" data-testid="accounts-trash">
-      <RecentlyDeleted items={shown} onRestore={onRestore} error={error} labels={labels.recentlyDeleted} />
+      <RecentlyDeleted
+        items={shown} onRestore={onRestore} error={error} labels={labels.recentlyDeleted}
+        intro={typeof historyDays === 'number' && historyDays > 0 ? t('accounts.recentlyDeleted.introDays', { count: historyDays }) : undefined}
+      />
       {unreadable > 0 ? <p className="kth-account__muted">{t('accounts.unreadable', { n: unreadable })}</p> : null}
       <LoadMore show={more !== null} onClick={() => { if (more !== null) void load(more); }} />
     </div>
@@ -163,7 +167,7 @@ export function NoteHistoryPanel({ noteId, labels, onClose }: { noteId: string; 
     );
   }
   const versions: ItemVersion[] = state.versions.map((v) => ({
-    id: v.id, at: time(v.at), device: v.device ?? '', text: v.text, deleted: v.deleted,
+    id: v.id, at: time(v.at), device: v.device ?? '', text: v.text, deleted: v.deleted, current: v.current,
   }));
   const current = state.versions.find((v) => v.current)?.text ?? '';
   const onRestore = async (versionId: string): Promise<void> => {

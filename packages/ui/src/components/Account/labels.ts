@@ -20,6 +20,8 @@ export const DEFAULT_SIGN_UP_LABELS: SignUpFormLabels = {
   ageConfirm: 'I am at least {age} years old.',
   noRecoveryWarning:
     'Your notes and highlights are encrypted with your password. If you forget it, only your recovery code can unlock them; we cannot reset it for you.',
+  recoverableNote:
+    'Your notes and highlights are encrypted, and we can help you recover them by email if you forget your password (the operator could in principle read them). Choose "Only I can unlock my data" to prevent that.',
   submit: 'Create account',
   busy: 'Creating account...',
   username: 'Username',
@@ -108,6 +110,8 @@ export const DEFAULT_ACCOUNT_PANEL_LABELS: AccountPanelLabels = {
   mode: 'Protection',
   modeRecoverable: 'Encrypted, and we can help you recover it',
   modePrivate: 'Only I can unlock',
+  modeRecoverablePending: 'Recoverable once your email is verified',
+  modeRecoveryPaused: 'Email recovery is paused',
   recoveredNotice: 'Your account was recovered by email on {time}. If that was not you, change your password and create a new recovery code.',
   dismiss: 'Dismiss',
   rotateRecommended: 'For safety, please create new account keys now.',
@@ -151,6 +155,7 @@ export const DEFAULT_PRIVACY_LABELS: PrivacyPanelLabels = {
 };
 
 export const DEFAULT_SYNC_STATUS_LABELS: SyncStatusLabels = {
+  waitingVerify: 'Waiting for email verification',
   signedOut: 'Not signed in',
   locked: 'Locked',
   idle: 'Synced',
@@ -203,6 +208,7 @@ export const DEFAULT_MODE_LABELS: ModeSettingLabels = {
   busy: 'Working...',
   cancel: 'Cancel',
   current: 'Current setting',
+  pendingVerify: 'Recoverable once your email is verified.',
 };
 
 export const DEFAULT_SYNC_WRITING_LABELS: SyncWritingLabels = {
@@ -264,7 +270,7 @@ export const DEFAULT_ITEM_HISTORY_LABELS: ItemHistoryLabels = {
   title: 'Version history',
   empty: 'No earlier versions.',
   versions: 'Versions',
-  current: 'Now',
+  current: 'Current',
   deleted: 'Deleted',
   device: 'Device',
   diffTitle: 'Changes compared with now',

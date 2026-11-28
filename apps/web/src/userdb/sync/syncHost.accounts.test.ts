@@ -196,6 +196,25 @@ describe('0235 automatic backups', () => {
     expect(browser.opfs.hasDir()).toBe(false);
   }, T);
 
+  it('lists the backups (names only) and hands over bytes only for a listed name (review 2 #2)', async () => {
+    const w = await setup();
+    const browser = createBrowser(w, 'A');
+    const a = startWorker(sqlite3, browser);
+    await signUpVerified(w, a, freshEmail());
+    await until(() => browser.opfs.files().size > 0, 'first backup');
+    const list = (await a.request({ op: 'sync', action: 'backups', method: 'list' })) as Array<{ name: string; kind: string; at: number; size: number }>;
+    expect(list.length).toBeGreaterThan(0);
+    expect(Object.keys(list[0]).sort()).toEqual(['at', 'kind', 'name', 'size']);
+    const bytes = (await a.request({ op: 'sync', action: 'backups', method: 'read', args: [list[0].name] })) as Uint8Array;
+    expect(bytes.length).toBe(list[0].size);
+    expect(bytes[0]).toBe(0x50);   // a zip ("PK")
+    const read = (...args: unknown[]) => a.request({ op: 'sync', action: 'backups', method: 'read', args });
+    expect(await code(read('../etc/passwd'))).toBe('bad_request');
+    expect(await code(read('kth-event-0000000000001.zip'))).toBe('not_found');
+    expect(await code(read(42))).toBe('bad_request');
+    expect(await code(a.request({ op: 'sync', action: 'backups', method: 'delete' as never }))).toBe('unknown_method');
+  }, T);
+
   it('a failed backup sets the backup_failed warning and does not stop sync', async () => {
     const w = await setup();
     const browser = createBrowser(w, 'A');

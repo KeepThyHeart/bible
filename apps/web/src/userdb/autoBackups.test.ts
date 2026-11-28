@@ -49,6 +49,15 @@ describe('automatic backups in OPFS kth-backups', () => {
     expect(opfs.files().size).toBe(0);
   });
 
+  it('read returns the bytes of a backup this store wrote, and refuses any other name', async () => {
+    const { store } = setup();
+    const e = await store.write('event', new Uint8Array([7, 8, 9]));
+    expect([...(await store.read(e.name))]).toEqual([7, 8, 9]);
+    for (const bad of ['../kth-event-1700000000000.zip', 'notes.zip', 'kth-event-1700000000000.zip/..', 'kth-event-1.zip', '', 'kth-daily-1700000000000.zip']) {
+      await expect(store.read(bad), bad).rejects.toThrow();
+    }
+  });
+
   it('clear removes the directory, and a missing directory is fine', async () => {
     const { store, opfs } = setup();
     await store.clear();

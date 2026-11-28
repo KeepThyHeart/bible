@@ -295,7 +295,7 @@
   "accounts.itemHistory.title": "⟦Ṽéŕšîøñ ĥîšţøŕý ····⟧",
   "accounts.itemHistory.empty": "⟦Ñø éåŕļîéŕ ṽéŕšîøñš. ······⟧",
   "accounts.itemHistory.versions": "⟦Ṽéŕšîøñš ··⟧",
-  "accounts.itemHistory.current": "⟦Ñøŵ ··⟧",
+  "accounts.itemHistory.current": "⟦Çüŕŕéñţ ··⟧",
   "accounts.itemHistory.deleted": "⟦Ðéļéţéð ··⟧",
   "accounts.itemHistory.device": "⟦Ðéṽîçé ··⟧",
   "accounts.itemHistory.diffTitle": "⟦Çĥåñĝéš çøɱþåŕéð ŵîţĥ ñøŵ ·······⟧",
@@ -397,5 +397,15 @@
   "accounts.historyLoading": "⟦Ļøåðîñĝ... ···⟧",
   "accounts.unreadable": "⟦{n} îţéɱš çøüļð ñøţ ƀé ŕéåð. ·······⟧",
   "accounts.noteHistory.missing": "⟦Ţĥîš ñøţé ĥåš ñø šýñçéð ĥîšţøŕý ýéţ. ··········⟧",
-  "accounts.noteHistory": "⟦Šĥøŵ ṽéŕšîøñ ĥîšţøŕý øƒ å ñøţé ·········⟧"
+  "accounts.noteHistory": "⟦Šĥøŵ ṽéŕšîøñ ĥîšţøŕý øƒ å ñøţé ·········⟧",
+  "accounts.signUp.recoverableNote": "⟦Ýøüŕ ñøţéš åñð ĥîĝĥļîĝĥţš åŕé éñçŕýþţéð, åñð ŵé çåñ ĥéļþ ýøü ŕéçøṽéŕ ţĥéɱ ƀý éɱåîļ îƒ ýøü ƒøŕĝéţ ýøüŕ þåššŵøŕð (ţĥé øþéŕåţøŕ çøüļð îñ þŕîñçîþļé ŕéåð ţĥéɱ). Çĥøøšé \"Øñļý Î çåñ üñļøçķ ɱý ðåţå\" ţø þŕéṽéñţ ţĥåţ. ······························································⟧",
+  "accounts.accountPanel.modeRecoverablePending": "⟦Ŕéçøṽéŕåƀļé øñçé ýøüŕ éɱåîļ îš ṽéŕîƒîéð ···········⟧",
+  "accounts.accountPanel.modeRecoveryPaused": "⟦Éɱåîļ ŕéçøṽéŕý îš þåüšéð ·······⟧",
+  "accounts.accountPanel.pendingCount": "⟦{count, plural, one {# change waiting to sync} other {# changes waiting to sync}} ··⟧",
+  "accounts.accountPanel.opaqueCount": "⟦{count, plural, one {# item from a newer version is stored safely but not shown here.} other {# items from a newer version are stored safely but not shown here.}} ··⟧",
+  "accounts.accountPanel.tooLargeCount": "⟦{count, plural, one {# note is too large to sync (over {size}) and stays only on this device.} other {# notes are too large to sync (over {size}) and stay only on this device.}} ·····················⟧",
+  "accounts.accountPanel.localOnlyCount": "⟦{count, plural, one {# item kept on this device only} other {# items kept on this device only}} ··⟧",
+  "accounts.mode.pendingVerify": "⟦Ŕéçøṽéŕåƀļé øñçé ýøüŕ éɱåîļ îš ṽéŕîƒîéð. ············⟧",
+  "accounts.syncStatus.waitingVerify": "⟦Ŵåîţîñĝ ƒøŕ éɱåîļ ṽéŕîƒîçåţîøñ ·········⟧",
+  "accounts.recentlyDeleted.introDays": "⟦{count, plural, one {Deleted items are kept for # day.} other {Deleted items are kept for # days.}} ··⟧"
 }

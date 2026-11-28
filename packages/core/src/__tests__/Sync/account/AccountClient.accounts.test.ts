@@ -111,7 +111,22 @@ describe('signUp (0235)', () => {
     const both = setup({ deviceId: 'bbbbbbbbbbbbbbbb' }, server);
     await both.client.signUp({ email: 'q@example.org', username: 'queue.one', password: PW, consent: CONSENT });
     const p = await openProfile(both.client.unlocked!, server.find('queue.one')!.profileSealed!);
-    expect(p).toEqual({ email: 'q@example.org', username: 'queue.one' });
+    // review 2 #1b: with a username the address is pending until verified (Resend works, no false "set")
+    expect(p).toEqual({ emailPending: 'q@example.org', pendingRev: 0, username: 'queue.one' });
+  });
+
+  it('username + email: the address is pending, so Resend works and the promotion follows emailRev (review 2 #1b)', async () => {
+    const t = setup();
+    await t.client.signUp({ email: 'r@example.org', username: 'rose.two', password: PW, consent: CONSENT });
+    expect(await t.client.profile()).toEqual({ emailPending: 'r@example.org', pendingRev: 0, username: 'rose.two' });
+    await t.client.resendEmailVerification();
+    expect(t.server.bodies.filter((b) => b.route === 'resendEmailVerification').map((b) => b.raw)).toEqual([{ email: 'r@example.org' }]);
+    t.server.find('rose.two')!.emailRev = 1;
+    expect(await t.client.profile()).toEqual({ username: 'rose.two', email: 'r@example.org' });
+    // email only: the address stays the login, never "pending"
+    const e = setup();
+    await e.client.signUp({ email: 's@example.org', password: PW, consent: CONSENT });
+    expect(await e.client.profile()).toEqual({ email: 's@example.org' });
   });
 });
 
@@ -182,7 +197,7 @@ describe('modes', () => {
     const a = t.server.find(EMAIL)!;
     expect(a.escrowWrap).toBeNull();
     expect(a.purgeHistory).toBe(true);
-    expect(await openProfile(u, a.profileSealed!)).toEqual({ email: EMAIL, username: 'alice.r' });
+    expect(await openProfile(u, a.profileSealed!)).toEqual({ emailPending: EMAIL, pendingRev: 0, username: 'alice.r' });
     const body = JSON.parse(t.server.bodies.filter((b) => b.route === 'keys').pop()!.json);
     expect(body).toMatchObject({ kind: 'rotate', escrowWrap: null, purgeHistory: true });
     expect(t.server.bodies.filter((b) => b.route === 'keys')).toHaveLength(1);
@@ -204,12 +219,25 @@ describe('modes', () => {
   });
 
   it('resendEmailVerification sends the pending address from the profile, and nothing without one', async () => {
-    const t = await recoverable();
-    await t.client.resendEmailVerification();                      // nothing pending: no call
-    expect(t.server.bodies.some((b) => b.route === 'resendEmailVerification')).toBe(false);
+    const t = await recoverable();                                 // sign-up with a username: the address is pending
     await t.client.addOrChangeEmail('new@example.com', PW);
     await t.client.resendEmailVerification();
     expect(t.server.bodies.filter((b) => b.route === 'resendEmailVerification').map((b) => b.raw)).toEqual([{ email: 'new@example.com' }]);
+    const none = setup();
+    await none.client.signUp({ username: 'plain.one', password: PW, consent: CONSENT });
+    await none.client.resendEmailVerification();                   // nothing pending: no call
+    expect(none.server.bodies.some((b) => b.route === 'resendEmailVerification')).toBe(false);
+  });
+
+  it("setMode('recoverable') refreshes a stale wrap while the mode reads recoverable (review 2 #5)", async () => {
+    const t = await recoverable();
+    expect(await t.client.setMode('recoverable', PW)).toEqual({});
+    const before = t.server.bodies.filter((b) => b.route === 'keys').length;
+    t.server.escrowStale = true;
+    await t.client.setMode('recoverable', PW);
+    const keys = t.server.bodies.filter((b) => b.route === 'keys');
+    expect(keys.length).toBe(before + 1);
+    expect(JSON.parse(keys[keys.length - 1].json).kind).toBe('escrow');
   });
 
   it("setMode('recoverable'): PUT keys escrow with a wrap of the current account key; a failure restarts the engine", async () => {
@@ -246,7 +274,7 @@ describe('modes', () => {
     expect(before).toHaveBeenCalledTimes(1);
     const a = t.server.find(EMAIL)!;
     expect(hexEncode(await openEscrowWrap(a.escrowWrap!, a.id, t.rcp.r))).toBe(hexEncode(t.client.unlocked!.accountKey));
-    expect(await openProfile(t.client.unlocked!, a.profileSealed!)).toMatchObject({ email: EMAIL });
+    expect(await openProfile(t.client.unlocked!, a.profileSealed!)).toMatchObject({ emailPending: EMAIL });
     await t.client.setMode('private', PW);
     await t.client.rotateKeys(PW);
     const body = JSON.parse(t.server.bodies.filter((b) => b.route === 'keys').pop()!.json);

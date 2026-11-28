@@ -469,3 +469,94 @@ describe('SyncPausedBanner and ConfirmDeletesDialog', () => {
     expect(onConfirm).toHaveBeenCalled();
   });
 });
+
+describe('review 2 fixes', () => {
+  const idle = { state: 'idle' as const, pending: 0, opaque: 0 };
+  const panel = { status: idle, usage: { bytesUsed: 1, quotaBytes: 10 }, devices: [], onSyncNow: vi.fn(), onRevoke: ok, onChangePassword: vi.fn(), onNewRecoveryCode: vi.fn(), onSignOut: ok };
+
+  it('#3 sign-up: the "we cannot reset it" warning only shows for a private account', async () => {
+    const user = userEvent.setup();
+    render(<SignUpForm onSubmit={ok} checkStrength={strong} minAge={13} />);
+    expect(screen.getByText(/we cannot reset it for you/)).toBeInTheDocument();           // no email: forced private
+    await user.type(screen.getByLabelText(/Email address/), 'a@b.co');
+    expect(screen.queryByText(/we cannot reset it for you/)).toBeNull();
+    expect(screen.getByText(/we can help you recover them by email/)).toBeInTheDocument();
+    await user.click(screen.getByLabelText(/Only I can unlock my data/));
+    expect(screen.getByText(/we cannot reset it for you/)).toBeInTheDocument();
+  });
+
+  it('#5 stale wrap: choosing Recoverable again is a change while the mode reads recoverable', async () => {
+    const user = userEvent.setup();
+    const onSetMode = vi.fn(ok);
+    render(<ModeSetting mode="recoverable" hasVerifiedEmail escrowAvailable escrowStale onSetMode={onSetMode} />);
+    await user.type(screen.getByLabelText('Your password'), 'pw');
+    await user.click(screen.getByRole('button', { name: 'Change setting' }));
+    expect(onSetMode).toHaveBeenCalledWith({ mode: 'recoverable', password: 'pw', clearHistory: false });
+  });
+
+  it('#6 unverified: no "Current setting" on Recoverable, a "once verified" note, and honest panel text', () => {
+    const m = render(<ModeSetting mode="recoverable" hasVerifiedEmail={false} escrowAvailable onSetMode={ok} />);
+    expect(m.container.querySelector('.kth-account__tag')).toBeNull();
+    expect(screen.getByText('Recoverable once your email is verified.')).toBeInTheDocument();
+    m.unmount();
+    const p = render(<AccountPanel {...panel} mode="recoverable" emailVerified={false} />);
+    expect(screen.getByText('Recoverable once your email is verified')).toBeInTheDocument();
+    expect(screen.queryByText('Encrypted, and we can help you recover it')).toBeNull();
+    p.unmount();
+    const q = render(<AccountPanel {...panel} mode="recoverable" escrowStale />);
+    expect(screen.getByText('Email recovery is paused')).toBeInTheDocument();
+    q.unmount();
+    render(<AccountPanel {...panel} mode="recoverable" emailVerified />);
+    expect(screen.getByText('Encrypted, and we can help you recover it')).toBeInTheDocument();
+  });
+
+  it('#6 removal is blocked only while recovery really works (verified, stored, current)', () => {
+    const props = { email: 'a@b.co', username: 'pilgrim', onSetEmail: ok, onRemoveEmail: ok, onSetUsername: ok };
+    const a = render(<IdentityPanel {...props} mode="recoverable" escrowStored emailVerified />);
+    expect(screen.getByRole('button', { name: 'Remove email' })).toBeDisabled();
+    a.unmount();
+    const b = render(<IdentityPanel {...props} mode="recoverable" escrowStored emailVerified={false} />);
+    expect(screen.getByRole('button', { name: 'Remove email' })).toBeEnabled();
+    b.unmount();
+    render(<IdentityPanel {...props} mode="recoverable" escrowStored emailVerified escrowStale />);
+    expect(screen.getByRole('button', { name: 'Remove email' })).toBeEnabled();
+  });
+
+  it('#7 an unverified email-only account shows a neutral waiting badge, not "Sync problem"', () => {
+    const { container } = render(<AccountPanel {...panel} status={{ state: 'error', pending: 1, opaque: 0, error: { code: 'email_unverified', message: 'x' } }}
+      tCount={(k, n) => (k === 'pending' ? `${n} change waiting to sync` : undefined)} />);
+    expect(screen.getByText('Waiting for email verification')).toBeInTheDocument();
+    expect(screen.queryByText('Sync problem')).toBeNull();
+    expect(container.querySelector('.kth-account__badge--waiting')).not.toBeNull();
+    expect(container.querySelector('.kth-account__badge--error')).toBeNull();
+    expect(screen.getByText('1 change waiting to sync')).toBeInTheDocument();
+  });
+
+  it('#7 counts use the host formatter when given', () => {
+    render(<AccountPanel {...panel} status={{ ...idle, pending: 2 }} localOnly={1} tCount={(k, n) => `${k}:${n}`} />);
+    expect(screen.getByText('pending:2')).toBeInTheDocument();
+    expect(screen.getByText('localOnly:1')).toBeInTheDocument();
+  });
+
+  it('#11 the retention text comes from the host', () => {
+    render(<RecentlyDeleted items={[]} onRestore={ok} intro="Deleted items are kept for 7 days." />);
+    expect(screen.getByText('Deleted items are kept for 7 days.')).toBeInTheDocument();
+  });
+
+  it('nit: space before the Current setting tag; the current version is marked and not restorable', async () => {
+    const user = userEvent.setup();
+    const m = render(<ModeSetting mode="private" hasVerifiedEmail escrowAvailable onSetMode={ok} />);
+    expect(m.container.querySelector('label[for$="-private"]')!.textContent).toBe('Only I can unlock Current setting');
+    m.unmount();
+    const versions = [
+      { id: 'v2', at: '2026-11-02T10:00:00Z', device: 'Phone', text: 'two', current: true },
+      { id: 'v1', at: '2026-11-01T10:00:00Z', device: 'Laptop', text: 'one' },
+    ];
+    const onRestore = vi.fn(ok);
+    render(<ItemHistory versions={versions} current="two" onRestore={onRestore} />);
+    expect(screen.getByText('Current')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Restore this version' })).toBeEnabled();   // opens on the older version
+    await user.click(within(screen.getAllByRole('option')[0]).getByRole('button'));
+    expect(screen.getByRole('button', { name: 'Restore this version' })).toBeDisabled();
+  });
+});

@@ -66,7 +66,7 @@ export function SignUpForm({ onSubmit, checkStrength, minScore = 3, minAge, term
       <CheckField checked={age} onChange={setAge} disabled={busy}>{fill(l.ageConfirm, { age: minAge })}</CheckField>
       <CheckField checked={isPrivate} onChange={setPrivateOpt} disabled={busy || forcedPrivate} hint={forcedPrivate ? l.privateModeForced : l.privateModeHint}>{l.privateMode}</CheckField>
       <CheckField checked={syncWriting} onChange={setSyncWriting} disabled={busy} hint={l.syncWritingHint}>{l.syncWriting}</CheckField>
-      <p className="kth-account__notice">{l.noRecoveryWarning}</p>
+      <p className="kth-account__notice">{isPrivate ? l.noRecoveryWarning : l.recoverableNote}</p>
       <ErrorLine text={error} />
       <div className="kth-account__actions">
         <button type="submit" className="kth-btn kth-btn--primary" disabled={!canSubmit} aria-busy={busy || undefined}>

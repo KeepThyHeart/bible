@@ -5,7 +5,7 @@ import { SkippedReport } from './SkippedReport';
 import type { RecentlyDeletedProps, RestoreReport } from './types';
 import { fill, formatDateTime } from './util';
 
-export function RecentlyDeleted({ items, onRestore, busy = false, error, labels }: RecentlyDeletedProps) {
+export function RecentlyDeleted({ items, onRestore, busy = false, error, labels, intro }: RecentlyDeletedProps) {
   const l = { ...DEFAULT_RECENTLY_DELETED_LABELS, ...labels };
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [working, setWorking] = useState(false);
@@ -35,7 +35,7 @@ export function RecentlyDeleted({ items, onRestore, busy = false, error, labels 
   return (
     <section className="kth-account">
       <h2 className="kth-account__title">{l.title}</h2>
-      <p className="kth-account__intro">{l.intro}</p>
+      <p className="kth-account__intro">{intro ?? l.intro}</p>
       {items.length === 0 ? <p className="kth-account__muted">{l.empty}</p> : (
         <div className="kth-account__actions">
           <button type="button" className="kth-btn kth-btn--sm" disabled={disabled} onClick={() => setSelected(new Set(items.map((i) => i.id)))}>{l.selectAll}</button>

@@ -162,3 +162,6 @@ button.kth-account__badge { cursor: pointer; }
   background: var(--kth-bg-subtle);
 }
 .kth-account__group { margin-block-start: var(--kth-space-2); }
+
+/* Review 2: waiting for email verification is neutral (not an error) */
+.kth-account__badge-dot--waiting { background: var(--kth-text-muted); }
