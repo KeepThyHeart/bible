@@ -36,6 +36,8 @@ export interface DeviceOptions {
   extraCodecs?: Sync.RecordCodec[];
   trackedExtra?: Sync.TrackedTable[];
   pushLimits?: { maxRecords?: number; maxBodyBytes?: number };
+  /** Engine default for "sync my writing" without an account setting record (default true here). */
+  syncWritingDefault?: boolean;
   /** Extension key-value opt-in predicate for the core ext.kv codec (default: no extension syncs). */
   extKvSyncs?: (extensionId: string) => boolean;
 }
@@ -123,6 +125,8 @@ export class Device {
       codecs: Sync.createCodecRegistry([...Sync.createCoreCodecs(this.opts.extKvSyncs ? { extKvSyncs: this.opts.extKvSyncs } : undefined), ...(this.opts.extraCodecs ?? [])]),
       cipher: Sync.createRecordCipher(u), transport: this.api.transport(), unlocked: u,
       hlc: Sync.createHlc(this.deviceId), status: this.status, modules: this.opts.modules ?? MODULES,
+      // Section 13: writing (notes) stays on the device unless the account setting is on; these scenarios sync it.
+      syncWritingDefault: this.opts.syncWritingDefault ?? true,
       ...(this.opts.pageSize ? { pageSize: this.opts.pageSize } : {}),
       ...(this.opts.pushLimits ? { pushLimits: this.opts.pushLimits } : {}),
     });

@@ -96,7 +96,7 @@ describe('M5: export', () => {
     }
     const ex = await request(t.app).get(`${PREFIX}/export`).set(a.auth);
     expect(ex.status).toBe(200);
-    expect(Object.keys(ex.body)).toEqual(['format', 'version', 'account', 'devices', 'keysets', 'records']);
+    expect(Object.keys(ex.body)).toEqual(['format', 'version', 'account', 'devices', 'keysets', 'profileSealed', 'mode', 'records', 'history']);
     expect(ex.body.records).toHaveLength(300);
     const all: unknown[] = [];
     let since = 0;
@@ -199,8 +199,8 @@ describe('L7: email validation', () => {
   });
 });
 
-describe('L13: security notification mails', () => {
-  it('mails the owner after a password change, recovery regeneration and a reset, without secrets', async () => {
+describe('L13 (D5): no unprompted security mails', () => {
+  it('sends no security notice after a password change, recovery regeneration or a reset (the only mail is the one asked for)', async () => {
     const t = makeMailServer();
     const a = await account(t);
     await tick();
@@ -211,12 +211,7 @@ describe('L13: security notification mails', () => {
       wrappedAkPassword: b64(60), signOutOthers: false })).status).toBe(204);
     expect((await put({ kind: 'recovery', currentAuthKey: newKey, recoveryAuthKey: b64(32), wrappedAkRecovery: b64(60) })).status).toBe(204);
     await tick();
-    expect(t.mail.sent.map((m) => m.subject)).toEqual(['Your password was changed', 'Your recovery code was regenerated']);
-    for (const m of t.mail.sent) {
-      expect(m.to).toBe(a.c.email);
-      expect(m.text).not.toMatch(/#token=/);
-      expect(m.text).not.toContain(newKey);
-    }
+    expect(t.mail.sent).toEqual([]);
     t.mail.sent.length = 0;
     await request(t.app).post(`${PREFIX}/reset`).send({ email: a.c.email });
     await tick();
@@ -225,10 +220,10 @@ describe('L13: security notification mails', () => {
     expect((await request(t.app).post(`${PREFIX}/reset/confirm`)
       .send({ token, accountId: n.accountId, material: n.material, device: n.device })).status).toBe(200);
     await tick();
-    expect(t.mail.sent.map((m) => m.subject)).toEqual(['Reset your password', 'Your password was reset']);
+    expect(t.mail.sent.map((m) => m.subject)).toEqual(['Reset your password']);
   });
 
-  it('mails after a key rotation', async () => {
+  it('sends no mail after a key rotation', async () => {
     const t = makeMailServer();
     const a = await account(t);
     await tick();
@@ -239,6 +234,6 @@ describe('L13: security notification mails', () => {
     const r = await request(t.app).put(`${PREFIX}/keys`).set(a.auth).send({ kind: 'rotate', currentAuthKey: a.c.material.authKey, material: m });
     expect(r.status).toBe(204);
     await tick();
-    expect(t.mail.sent.map((x) => x.subject)).toEqual(['Your encryption keys were rotated']);
+    expect(t.mail.sent).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@
  * constant-time comparisons. Nothing here logs or returns a secret except `newToken`, whose plain value goes
  * to the client exactly once.
  */
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
 export const TOKEN_BYTES = 32;
 /** b64url of 32 bytes, no padding. */
@@ -42,30 +42,4 @@ export function hashPresentedToken(token: unknown): Uint8Array | undefined {
   if (typeof token !== 'string' || !TOKEN_RE.test(token)) return undefined;
   const raw = b64urlToBytes(token);
   return raw && raw.length === TOKEN_BYTES ? sha256(raw) : undefined;
-}
-
-/**
- * Constant-time equality of two SHA-256 digests. Inputs of another length never match, but are still compared
- * against a same-length dummy so the time does not depend on them.
- */
-export function digestEquals(a: Uint8Array, b: Uint8Array): boolean {
-  const ok = a.length === 32 && b.length === 32;
-  const x = ok ? a : new Uint8Array(32);
-  const y = ok ? b : new Uint8Array(32);
-  return timingSafeEqual(x, y) && ok;
-}
-
-/** A dummy digest to compare against when the account does not exist (keeps the work equal). */
-export const DUMMY_DIGEST = sha256('kth-sync-dummy-auth-hash');
-
-/**
- * Checks a client auth key (b64url of 32 bytes) against a stored SHA-256. Always hashes and compares once, even
- * for a malformed key or a missing account, so timing does not reveal which case failed.
- */
-export function checkAuthKey(presented: unknown, stored: Uint8Array | undefined): boolean {
-  const raw = b64urlToBytes(presented);
-  const wellFormed = raw !== undefined && raw.length === 32;
-  const digest = sha256(wellFormed ? raw : new Uint8Array(32));
-  const match = digestEquals(digest, stored ?? DUMMY_DIGEST);
-  return match && wellFormed && stored !== undefined;
 }

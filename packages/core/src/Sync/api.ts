@@ -137,7 +137,9 @@ export interface AccountResponse {
   // 0235 (optional so a pre-0235 server still parses)
   hasEmail?: boolean; hasUsername?: boolean; emailRev?: number;
   mode?: 'recoverable' | 'private'; escrowStale?: boolean;
-  profileSealed?: string | null; kdf?: KdfParamsJson; lastRecoveryAt?: string | null; historyBytes?: number }
+  profileSealed?: string | null; kdf?: KdfParamsJson; lastRecoveryAt?: string | null; historyBytes?: number;
+  /** 0235 D23: a compromise-flagged master-key rotation asks the client to rotate its account keys. */
+  rotateRecommended?: boolean }
 /** 0235: POST account/email (always 204), DELETE account/email, PUT account/username, DELETE history. */
 export interface EmailChangeRequest { email: string; currentAuthKey: string }
 export interface AuthOnlyRequest { currentAuthKey: string }

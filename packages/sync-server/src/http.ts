@@ -12,6 +12,9 @@ import type { AccountRow, SessionRow } from './store/SyncStore';
 import type { SqliteSyncStore } from './store/SqliteSyncStore';
 import type { RateLimiter } from './rateLimit';
 import { hashPresentedToken } from './auth/tokens';
+import type { KeyRing } from './auth/serverKeys';
+import type { EscrowKeys } from './auth/escrow';
+import type { HistoryOptions } from './store/SyncStore';
 
 export const COOKIE_NAME = 'kth_sync';
 export const COOKIE_PATH = '/api/sync/v1';
@@ -25,7 +28,6 @@ const TOUCH_INTERVAL_MS = 60 * 1000;
 
 /** Options with defaults applied. */
 export interface ResolvedOptions {
-  serverSecret: Uint8Array;
   publicUrl: string;
   email: SyncServerOptions['email'];
   signupOpen: boolean;
@@ -44,6 +46,10 @@ export interface ResolvedOptions {
   privacyUrl?: string;
   allowedOrigins: ReadonlySet<string>;
   cookieSecure: boolean;
+  /** Recoverable mode (escrow) is offered. */
+  recoverable: boolean;
+  allowUsernameOnly: boolean;
+  history: HistoryOptions;
   now: () => number;
   random: (n: number) => Uint8Array;
   log: (level: 'info' | 'warn' | 'error', msg: string, meta?: object) => void;
@@ -54,8 +60,9 @@ export interface ServerContext {
   store: SqliteSyncStore;
   opts: ResolvedOptions;
   limiter: RateLimiter;
-  /** Called after an account is created (W2-D: send the verification email). Failures are logged, not thrown. */
-  onAccountCreated: Array<(account: AccountRow) => void | Promise<void>>;
+  ring: KeyRing;
+  /** The escrow key pair, or null when Recoverable mode is off. */
+  escrow: EscrowKeys | null;
 }
 
 /** The authenticated session attached by `requireSession`. */

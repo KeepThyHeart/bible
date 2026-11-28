@@ -1,4 +1,4 @@
-/** Builds the sync server (contracts 0063 §11; W1-F: store, auth, router). */
+/** Builds the sync server (contracts 0063 §11; W1-F: store, auth, router; 0235: key ring, escrow, history). */
 import { randomBytes } from 'node:crypto';
 import { Crypto, Sync } from '@bible/core';
 import type { SyncServer, SyncServerOptions } from './types';
@@ -6,24 +6,29 @@ import type { ResolvedOptions, ServerContext } from './http';
 import { createSqliteSyncStore } from './store/SqliteSyncStore';
 import { createRateLimiter } from './rateLimit';
 import { buildRouter } from './router';
+import { createKeyRing } from './auth/serverKeys';
+import { deriveEscrowKeys } from './auth/escrow';
+import { DEFAULT_HISTORY } from './store/SyncStore';
 
 const DEFAULT_MIN_AGE = 16;
 
 function resolveOptions(o: SyncServerOptions): ResolvedOptions {
-  if (!(o.serverSecret instanceof Uint8Array) || o.serverSecret.length < 32) {
-    throw new Error('createSyncServer: serverSecret must be at least 32 bytes');
-  }
   const maxRecordBytes = o.maxRecordBytes ?? Sync.LIMITS.maxRecordBytes;
   if (!Sync.isValidMaxRecordBytes(maxRecordBytes)) {
     throw new Error(`createSyncServer: maxRecordBytes must be an integer between ${Sync.RECORD_LIMIT_MIN} and ${Sync.RECORD_LIMIT_MAX}`);
   }
+  const h = o.history ?? {};
+  const intIn = (v: number | undefined, d: number, what: string): number => {
+    if (v === undefined) return d;
+    if (!Number.isSafeInteger(v) || v < 0) throw new Error(`createSyncServer: history.${what} must be a non-negative integer`);
+    return v;
+  };
   // Room for one max-size record as base64 JSON plus 64 KiB of envelope, never below the 8 MiB default.
   const maxPushBodyBytes = Math.max(Sync.LIMITS.maxPushBodyBytes, Math.ceil((maxRecordBytes * 4) / 3) + 64 * 1024);
   return {
     maxRecordBytes,
     maxPushBodyBytes,
     maxPullBytes: maxPushBodyBytes,
-    serverSecret: o.serverSecret,
     publicUrl: o.publicUrl,
     email: o.email,
     signupOpen: o.signupOpen ?? true,
@@ -35,6 +40,14 @@ function resolveOptions(o: SyncServerOptions): ResolvedOptions {
     privacyUrl: o.privacyUrl,
     allowedOrigins: new Set(o.allowedOrigins),
     cookieSecure: o.cookieSecure !== false,
+    recoverable: o.recoverable !== false,
+    allowUsernameOnly: o.allowUsernameOnly !== false,
+    history: {
+      days: intIn(h.days, DEFAULT_HISTORY.days, 'days'),
+      coalesceMs: intIn(h.coalesceMs, DEFAULT_HISTORY.coalesceMs, 'coalesceMs'),
+      maxVersions: Math.max(1, intIn(h.maxVersions, DEFAULT_HISTORY.maxVersions, 'maxVersions')),
+      ...(h.bytes !== undefined ? { bytes: intIn(h.bytes, 0, 'bytes') } : {}),
+    },
     now: o.now ?? Date.now,
     random: o.random ?? ((n: number) => new Uint8Array(randomBytes(n))),
     log: o.log ?? (() => {}),
@@ -43,24 +56,30 @@ function resolveOptions(o: SyncServerOptions): ResolvedOptions {
 
 /**
  * Creates the server over `o.sql` (migrated on creation). The server owns `o.sql` from here on: `close()`
- * closes it.
+ * closes it. Throws `MasterKeyError` for a bad master key and `SyncDbOutdatedError` for a pre-release database
+ * that holds accounts (the host answers 503 and tells the operator to move sync.db aside).
  */
 export function createSyncServer(o: SyncServerOptions): SyncServer {
   const opts = resolveOptions(o);
-  const store = createSqliteSyncStore(o.sql);
+  const ring = createKeyRing({ masterKey: o.masterKey, identityKeys: o.identityKeys });
+  const store = createSqliteSyncStore(o.sql, ring, { history: opts.history, now: opts.now, log: opts.log });
   store.migrate();
-  const ctx: ServerContext = { store, opts, limiter: createRateLimiter(opts.now), onAccountCreated: [] };
+  const escrow = opts.recoverable ? deriveEscrowKeys(ring.escrowSeed) : null;
+  const ctx: ServerContext = { store, opts, ring, escrow, limiter: createRateLimiter(opts.now) };
   const router = buildRouter(ctx);
   let closed = false;
   return {
     router,
-    purgeExpired(): Promise<{ accounts: number; tokens: number; sessions: number }> {
+    purgeExpired() {
       try {
         ctx.limiter.sweep();
         return Promise.resolve(store.purgeExpired(opts.now()));
       } catch (e) {
         return Promise.reject(e);
       }
+    },
+    keysStatus() {
+      return { ...store.keyStats(escrow?.keyId ?? null), escrowKeyId: escrow?.keyId ?? null, sealKeyId: ring.keyId };
     },
     close(): void {
       if (closed) return;

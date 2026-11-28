@@ -53,7 +53,12 @@ function parsePushRecord(raw: unknown, maxRecordBytes: number): Sync.PushRecord 
   if (!bytes) v.bad('invalid blob encoding');
   if (bytes.length > maxRecordBytes) throw new ApiHttpError(413, 'too_large', 'Record too large');
   if (!isV1BlobShape(bytes, Sync.maxPaddedFor(maxRecordBytes))) v.bad('invalid blob');
-  return { id: o.id, baseSeq: baseSeq as number | null, deleted, blob: o.blob };
+  const batch = v.batchId(o.batch);
+  if (o.reseal !== undefined && o.reseal !== true) v.bad('invalid reseal');
+  return {
+    id: o.id, baseSeq: baseSeq as number | null, deleted, blob: o.blob,
+    ...(batch !== undefined ? { batch } : {}), ...(o.reseal === true ? { reseal: true as const } : {}),
+  };
 }
 
 export function recordRoutes(ctx: ServerContext): Router {
@@ -66,14 +71,15 @@ export function recordRoutes(ctx: ServerContext): Router {
     const limit = Math.min(queryInt(req.query.limit, 'limit', Sync.LIMITS.maxPullLimit, 1), Sync.LIMITS.maxPullLimit);
     const { records, more } = store.records.changesPage(account.id, since, limit, opts.maxPullBytes);
     const body: Sync.PullResponse = {
-      records, next: records.length > 0 ? records[records.length - 1].seq : since, more,
+      records, next: records.length > 0 ? records[records.length - 1].seq : since, more, purgeGen: account.purgeGen,
     };
     res.json(body);
   }));
 
   r.post('/push', requireSession(ctx), handler((req, res) => {
     const { account } = authOf(res);
-    if (!account.emailVerified) {
+    // A username account may sync before any email is verified; an email-only account must verify first.
+    if (!account.emailVerified && account.usernameHash === null) {
       throw new ApiHttpError(403, 'email_unverified', 'Verify your email address to sync');
     }
     const declared = Number(req.headers['content-length']);

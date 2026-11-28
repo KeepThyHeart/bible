@@ -64,23 +64,18 @@ export function duplicateSignupMail(to: string, publicUrl: string): Mail {
   };
 }
 
-export type SecurityChange = 'password-reset' | 'password-changed' | 'recovery-regenerated' | 'keys-rotated';
-
-const SECURITY_LEAD: Record<SecurityChange, [string, string]> = {
-  'password-reset': ['Your password was reset', 'The password of your Bible sync account was just reset.'],
-  'password-changed': ['Your password was changed', 'The password of your Bible sync account was just changed.'],
-  'recovery-regenerated': ['Your recovery code was regenerated',
-    'The recovery code of your Bible sync account was just regenerated. The old one no longer works.'],
-  'keys-rotated': ['Your encryption keys were rotated', 'The encryption keys of your Bible sync account were just rotated.'],
-};
-
-/** Generic security notice (no tokens, no secrets): something about the account's credentials changed. */
-export function securityChangeMail(to: string, publicUrl: string, change: SecurityChange): Mail {
-  const [subject, lead] = SECURITY_LEAD[change];
+/** Sent when someone adds or changes an account's address to one that another account already uses (D5). */
+export function addressInUseMail(to: string, publicUrl: string): Mail {
   const link = `${base(publicUrl)}/account`;
-  const tail = 'If this was you, no action is needed. If it was not, reset your password right away and sign out '
-    + 'your other devices.';
-  return { to, subject, text: `${lead}\n\n${tail}\n\n${link}\n`, html: html([lead, tail], link) };
+  const lead = 'Someone tried to add your address to a Bible account, but an account with it already exists. '
+    + 'Nothing was changed.';
+  const tail = 'If it was you, sign in to that account, or reset its password if you have forgotten it. If it was not, '
+    + 'you can ignore this message.';
+  return {
+    to, subject: 'Your address is already in use',
+    text: `${lead}\n\n${tail}\n\n${link}\n`,
+    html: html([lead, tail], link),
+  };
 }
 
 /**
