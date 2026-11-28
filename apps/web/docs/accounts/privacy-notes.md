@@ -25,7 +25,7 @@ Per account (the SQLite tables `account`, `keyset`, `device`, `session`, `record
 | Record ids | Opaque | Derived on the device with a key the server does not have. |
 | Record count, sizes, version numbers, change order | Yes | Needed to sync and enforce the quota. A record's size and when it changed are visible. |
 | Whether a record was deleted | Yes | The deleted marker; its content is sealed. |
-| History (table `record_version`) | Ciphertext only | Older versions of records, kept up to 30 days (see Retention). The server sees the ciphertext, its size, when each version was replaced, and a random per-action batch tag that groups the changes made by one user action. |
+| History (table `record_version`) | Ciphertext only | Older versions of records, kept for `accounts.historyDays` (default 30; see Retention). The server sees the ciphertext, its size, when each version was replaced, and a random per-action batch tag that groups the changes made by one user action. |
 | Purge generation, last recovery time | Yes | A counter bumped when records are purged (see "Sync my writing"), and the time of the last restore by email. |
 | Devices | Partly | Device id and creation time are visible. The device name is sealed on the device. |
 | Sessions | Yes | A hash of the session token, device id, creation, last-seen and expiry times, and the browser's User-Agent string (cut to 256 characters). |
@@ -45,15 +45,15 @@ The master secret (`KTH_ACCOUNTS_MASTER_KEY` or `accounts.masterKeyFile`) is kep
 Everything is encrypted on the device first, in both modes. The difference is whether the server holds a way to recover the key.
 
 - **Recoverable** (the default when the account has an email). Encrypted on the device, **and** the server keeps a copy of the account key wrapped to a server-held escrow key (derived from the master secret). So the operator, or anyone holding the database plus the master secret, could in principle read this user's data. Also, whoever controls the user's mailbox can use the emailed link to restore the account and read the data. A restore signs out every other device, and the app shows the user a notice ("Your account was recovered by email on ...") until dismissed.
-- **Only I can unlock** (forced when there is no email). Zero-knowledge as before: the server holds no copy of the key. If the user loses both password and recovery code, nobody can recover the data.
+- **Only I can unlock** (forced when there is no email; also what an account reads when the operator sets `accounts.recoverable: false`, which deletes every stored escrow copy at the next server start). Zero-knowledge as before: the server holds no copy of the key. If the user loses both password and recovery code, nobody can recover the data.
 
-Switching to **Only I can unlock** rotates the account key and deletes the escrow copy, and signs out the other devices. It protects what is written **after** the switch. Data written before it stays readable to someone who holds an old database backup plus the master secret, because the old escrow copy opens the old key. That includes up to 30 days of history, unless the user chose "also clear history" (on by default), which deletes the history at once. The record-id key is not rotated, so record ids stay stable.
+Switching to **Only I can unlock** rotates the account key and deletes the escrow copy, and signs out the other devices. It protects what is written **after** the switch. Data written before it stays readable to someone who holds an old database backup plus the master secret, because the old escrow copy opens the old key. That includes the retained history (up to `accounts.historyDays`, default 30), unless the user chose "also clear history" (on by default), which deletes the history at once. The record-id key is not rotated, so record ids stay stable.
 
 ## Sync my writing
 
 Off by default. When it is off, these never leave the device: notes, user commentaries, journal entries, prayer items and updates, notes saved as files (desktop), the links of notes to verses and note-to-content links, and bookmarks of notes. (Highlights, other bookmarks, collections, cross references, reading plans, Memory and extension data sync as always, encrypted.)
 
-Turning it off from a device removes those records and their history from the server. It does not tell other devices to delete anything: no deletion is propagated, and each device keeps its own copy. A purge generation counter on the server tells other devices the purge happened. The purge is the one case where a record leaves the server without a deletion marker. Compaction clears the freed pages at once.
+Turning it off from a device removes those records and their history from the server. It does not tell other devices to delete anything: no deletion is propagated, and each device keeps its own copy. A purge generation counter on the server tells other devices the purge happened. The purge is the one case where a record leaves the server without a deletion marker. If a device's purge is refused (wrong password), the server copies stay for the moment and are removed on that device's next sync. Compaction clears the freed pages at once.
 
 Limit: records the app cannot read (opaque ones, for example from a newer client) cannot be sorted into a category and stay on the server.
 
@@ -88,12 +88,12 @@ Whether these exceptions apply to a given incident is a legal judgement for you 
 | Data | Kept |
 |---|---|
 | Account and records | Until the user deletes the account |
-| History of replaced and deleted records | 30 days after replacement (`accounts.historyDays`, default 30; 0 turns history off). Also capped per record and by an allowance (`accounts.historyMB`); the oldest go first. |
+| History of replaced and deleted records | `accounts.historyDays` after replacement (default 30; 0 turns history off, and the apps then hide the history screens). Also capped per record and by an allowance (`accounts.historyMB`); the oldest go first. |
 | Unverified account (never confirmed by email) | Deleted after 7 days |
 | Sessions | 90 days after sign-in; recovery sessions 30 minutes |
 | Verify and reset links | 24 hours and 1 hour; single use |
 | Rate-limit counters | In memory only; lost on restart |
-| Automatic local backups on devices | Not on the server. 7 daily and 5 event backups per device. Removed on sign-out with wipe and on account deletion. |
+| Automatic local backups on devices | Not on the server. 7 daily and 5 event backups per device (on the web, listed under "Backups on this device" with a Download button). Removed on sign-out with wipe and on account deletion. |
 | Backups of the server (for example Litestream) | As long as you configure; a deleted account stays in older backups until they expire |
 | Reverse proxy and server logs | As long as you configure |
 

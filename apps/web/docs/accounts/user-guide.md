@@ -14,7 +14,7 @@ Your data is encrypted on your device before it is sent. The server stores the s
 
 1. Open Settings, Account, "Create account".
 2. Choose how you will sign in. An email is optional.
-   - **With an email:** it is used only to verify the address and to send you links when you ask for them (verify, reset, restore). It is the only mail we send.
+   - **With an email:** it is used only to verify the address and to send you links when you ask for them (verify, reset, restore). It is the only mail we send. Recovery by email works once the address is verified: until then the mode reads "Recoverable once your email is verified", and an account with only an email shows "Waiting for email verification" and does not sync. If you also chose a username, you can sync right away and the address stays pending until you open the link (use Resend if it did not arrive).
    - **Without an email:** choose a username. It is 3 to 32 characters: a-z, 0-9, dot, underscore or hyphen. **Do not use your real name.** Someone can check whether a username exists, so pick something that is not you. Without an email, your recovery code is the only way back in.
 3. Enter a strong password. Use one you use nowhere else.
 4. Choose the mode (below) and whether to turn on "Sync my writing".
@@ -28,7 +28,7 @@ Your data is encrypted on your device in both modes.
 - **"Encrypted, and we can help you recover it"** (Recoverable). This is the default when you give an email. If you forget your password, you can restore your account with a link sent to your email. Because that is possible, the site operator could in principle read your data, and so could anyone who controls your mailbox. Keep your email account safe.
 - **"Encrypted; if you lose your password and recovery code, no one can recover it"** (Only I can unlock). The mode is fixed when there is no email. Nobody but you can open your data.
 
-You can change the mode later under Account, "Mode". Choosing **Only I can unlock** changes your encryption keys and **signs out your other devices**; sign in again on each. It protects what you write from then on. Older versions the server may still hold (up to 30 days of history) stay as they were, so the app offers to clear history as you switch (on by default). Choosing Recoverable again needs a verified email.
+You can change the mode later under Account, "Mode". Choosing **Only I can unlock** changes your encryption keys and **signs out your other devices**; sign in again on each. It protects what you write from then on. Older versions the server may still hold (the history the server still holds, 30 days unless the operator changed it) stay as they were, so the app offers to clear history as you switch (on by default). Choosing Recoverable again needs a verified email.
 
 ## The recovery code
 
@@ -46,13 +46,13 @@ Off by default. Your **notes, commentaries you wrote, journal, prayers, note lin
 
 You can change it under Account, "Sync my writing", on any device. The account shows "N items kept on this device only".
 
-Turning it off asks you to confirm and your password. It removes your notes and the like, and their history, from the server. **Each device keeps its own copy**; nothing is deleted on your devices. Turning it on uploads them again. A few items the app cannot read (for example from a newer version) may stay on the server.
+Turning it off asks you to confirm and your password. It removes your notes and the like, and their history, from the server. **Each device keeps its own copy**; nothing is deleted on your devices. Turning it on uploads them again. A few items the app cannot read (for example from a newer version) may stay on the server. If the password check is refused, nothing is removed yet; the server copies are removed on the next sync. If the switch tells you that you are signed out, sign in again and retry.
 
 ## Email and username
 
 Under Account, "Email and username":
 
-- **Add or change an email.** Enter it and your password; we send a verification link. Until you open it, nothing changes. If the address is already in use, you get a notice mail instead.
+- **Add or change an email.** Enter it and your password; we send a verification link. Until you open it, nothing changes (the account shows the address as pending, with a Resend button that mails the link again). If the address is already in use, you get a notice mail instead.
 - **Remove your email.** You need a username and the mode **Only I can unlock** first. Recovery then works only with your recovery code.
 - **Add or change a username**, with your password. If you add a username to an unverified email-only account, the email waits for verification.
 
@@ -77,11 +77,11 @@ Account lists every device that is signed in, with the last time each synced. Re
 
 ## Recently deleted and note history
 
-Under Account, "Recently deleted", you can see what you deleted in the last **30 days**, per type, and restore one, several or all. Restoring a note also brings back the links that were deleted with it.
+Under Account, "Recently deleted", you can see what you deleted in the last **30 days** (the operator can change this), per type, and restore one, several or all. Restoring a note also brings back the links that were deleted with it.
 
 Open a note's history to see its earlier versions, **compare** a version with the current text and **restore** it. A restore is saved as a new edit, so it syncs to your other devices.
 
-History is kept for 30 days (the operator can change this) and a limited number of versions per note. Very quick edits within about 10 minutes are kept as one version.
+History is kept for 30 days (the operator can change this; if history is turned off, Recently deleted, Activity and note history are hidden) and a limited number of versions per note. Very quick edits within about 10 minutes are kept as one version.
 
 You can clear history under Account, "Privacy". It removes the older versions from the server at once.
 
@@ -91,6 +91,7 @@ Activity lists what changed, grouped by action: for example "deleted 3 notes". C
 
 - Items you **changed again afterwards** are skipped and listed, so you do not lose later work. You can choose to undo them anyway.
 - Rapid edits within about 10 minutes are combined, so undoing the action goes back to before the burst of edits.
+- Known limit: if you change a note and then, within those 10 minutes, change it again by another action (for example adding links), Undo of the second action restores the note to before the first one, so it also brings back the links the first action added. Undo them one at a time from Activity, or restore the version you want from note history.
 - The first upload when you sign in ("Initial upload") cannot be undone.
 - Undoing many deletions at once asks you to confirm (see the next section).
 
@@ -101,7 +102,7 @@ If a sync would delete a lot at once (more than about 25 items, or more than 10%
 - **Sending** your deletes to the server: **Continue** sends them. **Keep them** restores the items on this device and does not send the delete.
 - **Receiving** deletes from another device: **Continue** applies them. **Keep mine** keeps your items here; they are then sent back so the other devices get them again.
 
-Nothing else is held back while the app waits. If you did not expect the deletes, choose the "keep" option and look at Activity.
+While the app waits, **syncing pauses in both directions** (nothing is sent or received) until you answer. If you did not expect the deletes, choose the "keep" option and look at Activity.
 
 ## Automatic backups
 
@@ -114,7 +115,7 @@ The app makes backups on its own, on your device:
 It keeps the newest 7 daily and 5 of the others. They are removed when you sign out and wipe the device, and when you delete the account.
 
 - **Desktop:** in the app's data folder, `<userData>/backups/auto`. Account has an "Open folder" button.
-- **Web:** under Settings, Account, list and **download** a backup. The web app cannot restore one itself; use the file with the desktop app or ask the operator for help.
+- **Web:** under Settings, Account, "Backups on this device" lists them, each with a **Download** button. The web app cannot restore one itself; use the file with the desktop app or ask the operator for help.
 
 ## Signing out
 

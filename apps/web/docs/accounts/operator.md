@@ -56,7 +56,7 @@ Give it to the server in one of two ways (the environment variable wins when bot
 - `KTH_ACCOUNTS_MASTER_KEY`: the base64 value in the server's environment (for systemd, an `EnvironmentFile` readable only by the service user).
 - `accounts.masterKeyFile`: the path of a key file, mode `0600`. It is either the bare base64 value, or the JSON the rotation tool writes: `{"master": "<base64>", "identity": {"lookup": "...", "auth": "...", "prelogin": "..."}}`. Keep the `identity` part if it is there (see Rotation).
 
-The server refuses to start accounts (503, with a log line naming the setting) when the key is missing, is not 32 bytes of base64, or when `accounts.masterKeyFile` resolves to a place inside the sync state directory (`apps/web/data/plugin-data/sync`, symlinks resolved): a key next to the database would travel with every database backup. The key, its path and file contents are never logged. The old `server-secret.key` is no longer created or read; an existing one can be deleted.
+The server refuses to start accounts (503, with a log line naming the setting) when the key is missing, is not 32 bytes of base64, or when `accounts.masterKeyFile` resolves to a place inside the app data directory (`apps/web/data`, or `BIBLE_DATA_DIR`; symlinks resolved): a key next to the database would travel with every database backup. The key, its path and file contents are never logged. The old `server-secret.key` is no longer created or read; an existing one can be deleted.
 
 **Back it up** to a password manager or other protected storage **outside `apps/web/data`**, with the same protection as your database backups, and never inside the database backup set. **Losing it is fatal for logins**: no password verifier, key wrap or email/username lookup works without it, and reset mail cannot find accounts. The recovery path is blunt: stop the server, move `sync.db` (with `-wal` and `-shm`) aside, start with a new master secret, users sign up again and their devices upload their local data again. Data that lived only on the server (a user whose devices were all gone) is lost.
 
@@ -71,7 +71,7 @@ The server refuses to start accounts (503, with a log line naming the setting) w
 ### The two modes: `accounts.recoverable`
 
 - `accounts.recoverable: true` (the default, "Recoverable"): each account key is also wrapped to a key derived from the master secret, so a user who forgot their password and lost the recovery code can still get their data back through the verified mailbox. The price: the operator could in principle read that user's data (database plus master secret), and anyone who controls the user's mailbox can reset into the account. Say so in your privacy policy.
-- `accounts.recoverable: false` ("Private"): no escrow is kept for accounts created from now on. A user who loses both password and recovery code loses their data. Users can also switch their own account to Private in the app; going private protects only writes made afterwards.
+- `accounts.recoverable: false` ("Private"): no escrow is kept. **Setting it to false is destructive and one-way:** at every start the server deletes every stored escrow wrap (and logs the count at warn level, no identities). Users who relied on email recovery lose it for good, their mode then reads "Only I can unlock", and switching back to `true` does not bring the wraps back; each user must choose Recoverable again in the app, signed in with a verified email. A user who loses both password and recovery code loses their data. Users can also switch their own account to Private in the app; going private protects only writes made afterwards.
 
 ### Username-only sign-ups: `accounts.allowUsernameOnly`
 
@@ -79,7 +79,7 @@ With `accounts.allowUsernameOnly: true` (the default) a reader may sign up with 
 
 ### Version history: `accounts.historyDays`, `accounts.historyMB`
 
-The server keeps recent versions of each record, so a user can undo a change or restore a deleted note. `accounts.historyDays` (default 30, `0` = history off) is how long versions are kept; `accounts.historyMB` (default: the same as `accounts.quotaMB`) is the per-account budget for them. Older versions are dropped first when the budget is full, and bursts of edits are coalesced into one version. History is encrypted like the records, and it counts as stored data: when a user deletes a note's history, the account or all data, it is erased.
+The server keeps recent versions of each record, so a user can undo a change or restore a deleted note. `accounts.historyDays` (default 30, `0` = history off) is how long versions are kept (the apps read it from `GET info`: with `0` they hide Recently deleted, Activity and note history, and the "kept for N days" text follows the setting); `accounts.historyMB` (default: the same as `accounts.quotaMB`) is the per-account budget for them. Older versions are dropped first when the budget is full, and bursts of edits are coalesced into one version. History is encrypted like the records, and it counts as stored data: when a user deletes a note's history, the account or all data, it is erased.
 
 ### Deleted means deleted (`secure_delete` and compaction)
 
@@ -102,7 +102,7 @@ npx tsx server/modules/accounts/rotateMasterKey.ts rotate \
 npx tsx server/modules/accounts/rotateMasterKey.ts rotate --old-key-file ... --out-key-file ... --compromise
 ```
 
-`--new-master` takes a base64 value or a file; `--state-dir` points at another state directory (default `BIBLE_APP_STATE_DIR` or `apps/web/data`); with no `--old-key-file`/`--key-file` the tool reads `KTH_ACCOUNTS_MASTER_KEY`. The tool works on `sync.db` directly, so **stop the server first** and take a backup. It writes the new key file (mode `0600`, never overwriting, never inside the sync state directory) before touching the database, then re-seals every stored wrap under the new master and re-wraps every escrow wrap to the new escrow key, in one transaction. It prints counts only.
+`--new-master` takes a base64 value or a file; `--state-dir` points at another state directory (default `BIBLE_APP_STATE_DIR` or `apps/web/data`); with no `--old-key-file`/`--key-file` the tool reads `KTH_ACCOUNTS_MASTER_KEY`. The tool works on `sync.db` directly, so **stop the server first** and take a backup. It writes the new key file (mode `0600`, never overwriting, never inside the app data directory) before touching the database, then re-seals every stored wrap under the new master and re-wraps every escrow wrap to the new escrow key, in one transaction. It prints counts only.
 
 - **The identity keys must be kept.** The lookup, verifier and fake-salt subkeys do not rotate (they would force a change to every login and lookup). The new key file therefore carries the identity subkeys of the old master in its `identity` object. Use that file as `accounts.masterKeyFile` from now on (the bare environment variable cannot carry them), and back it up. Without the `identity` object, logins stop working.
 - **Routine rotation** protects the stored data against a later leak of the old secret by itself.

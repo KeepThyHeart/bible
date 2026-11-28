@@ -50,14 +50,14 @@ wire except the v2 server database, so a pre-0235 client still talks to a 0235 s
 - **Sign-up.** `SignupRequest` has `email?`, `username?` (at least one; `allowUsernameOnly` off requires the email),
   `profileSealed?` and `material.escrowWrap?` (only with an email). A taken username answers `409 conflict_username`
   (checked first). A taken email keeps the decoy 201 and mails the owner. An email given together with a username stays
-  pending in its verify token until verified; an email-only account is unverified (cannot push) and is purged after 7 days.
+  pending in its verify token until verified (the client seals it as `emailPending`, `pendingRev` 0); an email-only account is unverified (cannot push) and is purged after 7 days.
   A username account may push before any email is verified.
 - **`GET info`** adds `escrow` (`{ key, keyId }` or null), `historyDays`, `allowUsernameOnly`. **`PreloginResponse.auth`** is
   `{ v: 1 }` (fake answers for unknown logins carry it too); a client refuses another `v` with
   `AccountError('unsupported_auth')`. `v: 1` = Argon2id authKey, verified by an HMAC under a server subkey, so a copied
   database cannot test guesses.
 - **`AccountResponse`** (all optional, so an old server still parses): `hasEmail`, `hasUsername`, `emailRev`, `mode`
-  (`recoverable` only when the escrow wrap matches the server's current key id AND the email is verified), `escrowStale`,
+  (`recoverable` whenever an escrow wrap is stored, even a stale one or with an unverified email; `escrowStored` says a wrap exists, `escrowStale` that its key id is not the server's current one; recovery by email works only when the wrap is current AND the email is verified, which clients show as "Recoverable once your email is verified" otherwise), `escrowStale`,
   `profileSealed`, `kdf` (the salt source for `currentAuthKey`), `lastRecoveryAt`, `historyBytes`, `rotateRecommended`.
   `email` is deprecated and no longer sent. `ServerExport` carries no email; the export head adds `profileSealed` and `mode`, and `history[]`
   holds the retained history ciphertext.
@@ -83,7 +83,7 @@ wire except the v2 server database, so a pre-0235 client still talks to a 0235 s
   `reset/confirm` (start over) also takes `email` (retyped; compared by HMAC with the account's, else the bad-link 400) and
   `profileSealed`, and `material.escrowWrap?`. Reset tokens are dropped when the email changes.
 - **Identity routes** (all need `currentAuthKey`, refused to recovery sessions): `POST account/email {email}` (always 204;
-  a verify mail, or an "address already in use" mail), `DELETE account/email` (needs a username and private mode),
+  a verify mail, or an "address already in use" mail), `POST account/email/resend {email}` (session only, always 204, 5 per hour per account (`emailResend`); mails again only when `email` matches the pending verify token, else the unverified account address, so it also works after changing a verified email; an empty body is a no-op), `DELETE account/email` (needs a username and private mode),
   `PUT account/username` (409 `conflict_username`), `PUT account/profile {profileSealed}` (session only, no key).
   `DELETE history {currentAuthKey}` clears server history. `verify-email` copies the address hash from the token row and
   bumps `email_rev`.
@@ -91,7 +91,7 @@ wire except the v2 server database, so a pre-0235 client still talks to a 0235 s
   same content: no history version, the row keeps its batch (ignored when either side is a tombstone).
 - **Pull.** `PullResponse.purgeGen?` (bumped by every `records/purge`; absent on older servers).
 - **`POST records/purge {ids (<=500, 32 hex), currentAuthKey?}`** -> `{ purged, purgeGen }`. Normal sessions only, rate
-  limited, logs only a count. Deletes the `record` rows and all `record_version` rows of those ids, recomputes `bytes_used`
+  limited, logs only a count. An empty `ids` list is a password check and does not bump `purge_gen`. A 403 (wrong `currentAuthKey`) purges nothing; the client keeps the purge due, so the next run purges with the session alone (a 401 means signed out). Deletes the `record` rows and all `record_version` rows of those ids, recomputes `bytes_used`
   and `history_bytes`, issues no seq and writes no tombstone, then compacts the database. The only way a record leaves the
   server without a tombstone. `currentAuthKey` is sent by the first pass of a user-initiated turn-off.
 - **`GET history?kind=deleted|record|activity|batch&record=&batch=&before=&limit=`** -> `HistoryResponse { items, more,
@@ -118,7 +118,7 @@ wire except the v2 server database, so a pre-0235 client still talks to a 0235 s
   are sealed under a master-key subkey (`s1.<keyId>.<...>`); the master secret is `KTH_ACCOUNTS_MASTER_KEY` or a key file
   (operator docs). A v1 database that holds accounts is refused (no migration).
 - New columns: `account.{email_rev, auth_v, key_id, escrow_wrap, escrow_key_id, profile_sealed, last_recovery_at,
-  rotate_recommended, purge_gen, history_bytes}`; `record.{batch, written_at, first, born_seq}`; `email_token.email_hash`.
+  rotate_recommended, purge_gen, history_bytes, history_floor_seq}` (`history_floor_seq` is set by a rotate that clears history: rows written before it get no version row); `record.{batch, written_at, first, born_seq}`; `email_token.email_hash`.
 - `record_version` holds replaced versions (ciphertext). Rules in `push`: a reseal writes no version; a live-to-live edit
   within `coalesceMs` (10 min) of the previous version's replacement joins it and the **new** batch owns the change; else
   the old row is inserted; at most `maxVersions` (50) per record, then the oldest go; `history_bytes` over `history.bytes`

@@ -163,14 +163,15 @@ Migrations only move forward. A server refuses to start on a database written by
 - Deleting an account (the user does this in the app) removes all of its rows in one transaction. Backups still hold it until they expire: keep backup retention short and say so in the privacy policy.
 - Watch disk space: each account may use up to `quotaMB` of encrypted records.
 - `signupOpen: false` closes sign-up and leaves existing accounts working.
+- `recoverable: false` is destructive and one-way: at every start the server deletes all stored escrow wraps, so users lose email recovery for good (their mode then reads Only I can unlock). `historyDays: 0` turns history off and the apps hide Recently deleted, Activity and note history.
 
 ## What you cannot do for users
 
 The server holds no key that opens user data in Private mode. In Recoverable mode the escrow, sealed under the master secret, does open it: the operator could in principle read that data.
 
-- **Forgotten password.** You cannot reset it and keep the data in Private mode. In Recoverable mode (`accounts.recoverable: true`) a user who verifies their mailbox can recover through the escrow. A user who has the recovery code can set a new password from it. A user who has neither uses "start over" from the emailed link: the account (the same email address) is emptied and re-keyed, and every old encrypted record is deleted. Devices that are still signed in keep their local copies and upload them again.
+- **Forgotten password.** You cannot reset it and keep the data in Private mode. In Recoverable mode (`accounts.recoverable: true`) a user whose email is verified can recover through the escrow. A user who has the recovery code can set a new password from it. A user who has neither uses "start over" from the emailed link: the account (the same email address) is emptied and re-keyed, and every old encrypted record is deleted. Devices that are still signed in keep their local copies and upload them again.
 - **Lost recovery code.** It cannot be shown again, only replaced by a new one while signed in.
-- **Reading, searching or moving a user's data.** Not possible. Support can see the email address, counts, sizes and times; device names are sealed on the device.
+- **Reading, searching or moving a user's data.** Not possible. Support cannot see the email address or username (only keyed hashes), only counts, sizes and times; device names are sealed on the device.
 - **Restoring one user's data from a backup** does not help them if they lost their keys; it restores ciphertext.
 
 Say this up front in your support notes.
