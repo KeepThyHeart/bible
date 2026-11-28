@@ -75,13 +75,28 @@ describe('DisplaysTab', () => {
     const input = container.querySelector('input.pz-link-input') as HTMLInputElement;
     await act(async () => { fireEvent.input(input, { target: { value: 'abc 123' } }); });
     await act(async () => { fireEvent.submit(input.closest('form')!); });
+    await act(async () => { await new Promise(r => setTimeout(r, 0)); });
     expect(h.link).toHaveBeenCalledWith(h.store.session, 'ABC123');
     expect(container.textContent).toContain('Screen linked');
 
     await act(async () => { fireEvent.input(input, { target: { value: 'zz' } }); });
     await act(async () => { fireEvent.submit(input.closest('form')!); });
+    await act(async () => { await new Promise(r => setTimeout(r, 0)); });
     expect(h.link).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain('That code did not work');
+  });
+
+  it('starts a fresh session and links again when the saved one has ended', async () => {
+    h.link.mockResolvedValueOnce('ended').mockResolvedValueOnce('ok');
+    const { container } = render(<DisplaysTab />);
+    const input = container.querySelector('input.pz-link-input') as HTMLInputElement;
+    await act(async () => { fireEvent.input(input, { target: { value: 'abc123' } }); });
+    await act(async () => { fireEvent.submit(input.closest('form')!); });
+    await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+    expect(h.store.leave).toHaveBeenCalledTimes(1);
+    expect(h.retry).toHaveBeenCalledTimes(1);
+    expect(h.link).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain('Screen linked');
   });
 
   it('asks before ending the presentation', async () => {
@@ -104,11 +119,14 @@ describe('DisplaysTab', () => {
       h.link.mockResolvedValue(outcome);
       await act(async () => { fireEvent.input(input, { target: { value: 'abc123' } }); });
       await act(async () => { fireEvent.submit(input.closest('form')!); });
+    await act(async () => { await new Promise(r => setTimeout(r, 0)); });
     };
     await submit('unknown');
     expect(container.textContent).toContain('That code is unknown or has expired');
     await submit('ended');
     expect(container.textContent).toContain('This presentation has ended');
+    await submit('throttled');
+    expect(container.textContent).toContain('Too many tries');
     await submit('error');
     expect(container.textContent).toContain('Could not reach the server');
   });

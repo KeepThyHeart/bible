@@ -108,11 +108,19 @@ describe('ItemDialog', () => {
     expect(h.unlinkItem).toHaveBeenCalledWith('n1');
   });
 
-  it('edit mode: Display now shows through the notes (green marker)', async () => {
+  it('edit mode: Save and display saves first, then shows through the notes (green marker)', async () => {
     h.itemById.mockReturnValue({ id: 'n1', kind: 'quote', label: 'q', status: 'ok', item: { kind: 'quote', text: 'Old' } });
+    const order: string[] = [];
+    h.pinItem.mockImplementation(() => { order.push('pin'); });
+    h.showItem.mockImplementation(() => { order.push('show'); });
     render(<ItemDialog target={{ mode: 'edit', itemId: 'n1' }} onClose={() => {}} />);
-    await act(async () => { fireEvent.click(btn('Display now')!); });
-    expect(h.showItem).toHaveBeenCalledWith({ kind: 'quote', text: 'Old' }, 'n1');
+    expect(btn('Display now')).toBeUndefined();
+    const ta = document.querySelector('textarea') as HTMLTextAreaElement;
+    await act(async () => { fireEvent.input(ta, { target: { value: 'New' } }); });
+    await act(async () => { fireEvent.click(btn('Save and display')!); });
+    expect(h.pinItem).toHaveBeenCalledWith('n1', { kind: 'quote', text: 'New' });
+    expect(h.showItem).toHaveBeenCalledWith({ kind: 'quote', text: 'New' }, 'n1', 0);
+    expect(order).toEqual(['pin', 'show']);
     expect(h.show).not.toHaveBeenCalled();
     expect(document.querySelector('[role="tabpanel"]')).toBeNull();
   });

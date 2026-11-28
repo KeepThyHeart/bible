@@ -145,6 +145,9 @@ export function ScreenApp(): preact.JSX.Element {
   const phaseRef = useRef<Phase>('checking');
   // The ref moves with the state at once: a lobby reply can arrive before the re-render.
   const goPhase = useCallback((next: Phase) => { phaseRef.current = next; setPhase(next); }, []);
+  // Read inside the lobby subscription below, so it must exist before that effect.
+  const pairCodeRef = useRef<string | null>(null);
+  pairCodeRef.current = pairCode;
   const { isFullscreen, toggle } = useFullscreen();
 
   if (!lobbyRef.current) lobbyRef.current = openLobby();
@@ -194,8 +197,6 @@ export function ScreenApp(): preact.JSX.Element {
       }
     });
   }, [follow, screenId]);
-  const pairCodeRef = useRef<string | null>(null);
-  pairCodeRef.current = pairCode;
 
   // Boot: ?join=<code>, then the remembered link, then same-browser controllers.
   useEffect(() => {

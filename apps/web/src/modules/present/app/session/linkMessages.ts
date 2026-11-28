@@ -15,6 +15,8 @@ export function linkOutcomeText(t: T, outcome: LinkOutcome | 'start-failed'): st
       return t('present.displays.linkUnknown', { defaultValue: 'That code is unknown or has expired' });
     case 'ended':
       return t('present.displays.linkEnded', { defaultValue: 'This presentation has ended. Start a new presentation and try again' });
+    case 'throttled':
+      return t('present.displays.linkThrottled', { defaultValue: 'Too many tries. Wait a few minutes and try again.' });
     case 'start-failed':
       return t('present.displays.linkStartFailed', { defaultValue: 'Could not start a presentation to link the screen to' });
     default:

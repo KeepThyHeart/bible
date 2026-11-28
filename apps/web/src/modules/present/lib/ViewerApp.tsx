@@ -609,7 +609,7 @@ function Lobby(props: {
           <span>Join code appears when you go live</span>
         </div>
       )}
-      <p class="pv-lobby-hint">Waiting for the presenter.</p>
+      <p class="pv-lobby-hint">{props.isPreview ? 'Nothing on screen yet.' : 'Waiting for the presenter.'}</p>
       {/*
         For a phone with no working camera, or someone who would rather type
         than scan: a short address to key in by hand, plus the code already on

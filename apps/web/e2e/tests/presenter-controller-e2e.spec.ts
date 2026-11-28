@@ -33,7 +33,7 @@ async function startSession(page: Page): Promise<string> {
   await page.getByRole('tab', { name: 'Displays' }).click();
   const code = page.locator('.pz-tabbody .present-panel__code');
   await expect(code).toBeVisible({ timeout: 10000 });
-  return (await code.textContent())!.trim();
+  return (await code.textContent())!.replace(/\s/g, '');
 }
 
 async function openWall(context: BrowserContext, joinCode: string): Promise<Page> {

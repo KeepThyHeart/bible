@@ -1,4 +1,6 @@
+import { useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
+import { presentStore } from '../../stores/presentStore';
 import { clearDeviceRole, deviceRoleStore } from '../setup/deviceRole';
 import { useStore } from '../../../../hooks/useStore';
 import { ScreenSection } from '../control/sections';
@@ -13,6 +15,15 @@ export const SIMPLE_VIEWER_PATH = '/present/solo';
 export function SettingsTab(props: { onResetLayout?: () => void }) {
   const { t } = useTranslation();
   const role = useStore(deviceRoleStore, () => deviceRoleStore.role);
+  const session = useStore(presentStore, () => presentStore.session);
+  const [confirmRole, setConfirmRole] = useState(false);
+
+  // Leaving a role while a session exists would silently abandon the presentation: ask first.
+  const changeRole = (): void => {
+    if (session) presentStore.leave();
+    setConfirmRole(false);
+    clearDeviceRole();
+  };
 
   return (
     <div class="pz-tabbody" data-tab="settings">
@@ -45,10 +56,26 @@ export function SettingsTab(props: { onResetLayout?: () => void }) {
                 : t('present.role.controller', { defaultValue: 'Controller' })}
             </strong>
           </span>
-          <button type="button" class="pz-btn" onClick={clearDeviceRole}>
-            {t('present.settings.changeRole', { defaultValue: 'Change' })}
-          </button>
+          {!confirmRole && (
+            <button type="button" class="pz-btn" onClick={() => (session ? setConfirmRole(true) : changeRole())}>
+              {t('present.settings.changeRole', { defaultValue: 'Change' })}
+            </button>
+          )}
         </div>
+        {confirmRole && (
+          <div
+            class="pz-tabbody__row"
+            role="alertdialog"
+            aria-label={t('present.settings.changeRoleTitle', { defaultValue: 'Change role' })}
+            onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setConfirmRole(false); } }}
+          >
+            <span>{t('present.settings.changeRoleConfirm', { defaultValue: 'Changing the role stops controlling the presentation from this device.' })}</span>
+            <button type="button" class="pz-btn pz-btn--danger" onClick={changeRole}>
+              {t('present.settings.changeRoleYes', { defaultValue: 'Change role' })}
+            </button>
+            <button type="button" class="pz-btn" autofocus onClick={() => setConfirmRole(false)}>{t('common.cancel')}</button>
+          </div>
+        )}
       </section>
     </div>
   );

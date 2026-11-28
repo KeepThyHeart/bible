@@ -260,7 +260,8 @@
         "editHint": "编辑此项目",
         "emptyHint": "尚无计划内容。点击上方的“+ 添加”来添加圣经经文、诗歌或引文。",
         "show": "在屏幕上显示",
-        "showFor": "显示 {label}"
+        "showFor": "显示 {label}",
+        "verses": "诗节 {order}"
       },
       "viewsLabel": "笔记视图",
       "show": {
@@ -313,7 +314,8 @@
       "empty": "您的计划为空。请在上方添加经文、诗歌或引文。",
       "planLabel": "计划",
       "removed": "已移除 {label}",
-      "undo": "撤销"
+      "undo": "撤销",
+      "editItem": "编辑"
     },
     "hymnAddToNotesFor": "将 {title} 添加到笔记",
     "viewersLabel": "屏幕",
@@ -349,8 +351,8 @@
       "failedHint": "您可以继续准备；预览无需连接即可使用。",
       "followHint": "供用自己手机跟随的人使用的链接。",
       "followTitle": "跟随",
-      "howto1": "打开一个屏幕：本电脑上的窗口，或在另一台设备上扫描二维码。",
-      "howto2": "选择要显示的内容：在输入框中输入，或点击计划中的卡片。",
+      "howto1": "打开屏幕：在此电脑上打开窗口，在另一台设备上扫描二维码，或输入等待中的屏幕显示的代码。",
+      "howto2": "选择要显示的内容：在框中输入，或点按计划中卡片上的 ▶。",
       "howto3": "用“下一个”和“上一个”继续，或使用翻页笔按键。",
       "howtoGotIt": "知道了",
       "howtoTitle": "如何演示",
@@ -373,7 +375,8 @@
       "tryAgain": "重试",
       "linkUnknown": "该代码无效或已过期",
       "linkEnded": "此演示已结束。请开始新的演示后再试",
-      "linkStartFailed": "无法开始用于连接屏幕的演示"
+      "linkStartFailed": "无法开始用于连接屏幕的演示",
+      "linkThrottled": "尝试次数过多。请等待几分钟后再试。"
     },
     "helpButton": "帮助",
     "history": {
@@ -410,7 +413,8 @@
       "titleEdit": "编辑项目",
       "verse": "第 {n} 节",
       "view": "查看",
-      "viewWholeChapter": "查看整章"
+      "viewWholeChapter": "查看整章",
+      "saveAndDisplay": "保存并显示"
     },
     "role": {
       "controller": "控制器",
@@ -425,7 +429,10 @@
     "settings": {
       "changeRole": "更改",
       "device": "此设备：",
-      "tab": "设置"
+      "tab": "设置",
+      "changeRoleConfirm": "更改角色后，此设备将不再控制演示。",
+      "changeRoleYes": "更改角色",
+      "changeRoleTitle": "更改角色"
     }
   }
 }

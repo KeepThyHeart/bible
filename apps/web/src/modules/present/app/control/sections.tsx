@@ -143,6 +143,11 @@ export function ScreenSection() {
   );
 }
 
+/** `RHPD 7M50`: the 8-character join code in 4+4 groups, as the wall shows it. The copied link stays unformatted. */
+function formatJoinCode(code: string): string {
+  return code.length === 8 ? `${code.slice(0, 4)} ${code.slice(4)}` : code;
+}
+
 export function JoinSection(props: { session: ControllerSession }) {
   const { t } = useTranslation();
   const state = usePresenterState();
@@ -161,7 +166,7 @@ export function JoinSection(props: { session: ControllerSession }) {
         alt={t('present.qrAlt', { code: session.joinCode })}
       />
       <div class="present-panel__join-detail">
-        <p class="present-panel__code">{session.joinCode}</p>
+        <p class="present-panel__code">{formatJoinCode(session.joinCode)}</p>
         <p class="present-panel__link">{buildViewerLink(session.joinCode)}</p>
         <p class="present-panel__hint present-panel__typed-hint">
           {t('present.joinTypedHint')} <strong>{typedWatchAddress()}</strong>

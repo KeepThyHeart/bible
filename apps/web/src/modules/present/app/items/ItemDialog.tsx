@@ -52,9 +52,12 @@ export function ItemDialog(props: { target: ItemDialogTarget; onClose(): void })
   const finish = () => onClose();
   const display = () => {
     if (!out) return;
-    // Editing a note: show it through the notes, so the plan row turns green.
-    if (target.mode === 'edit') notesStore.showItem(out.item, target.itemId);
-    else presenterShow(out.item, out.index);
+    // Editing a note: save first (so the plan and the screen agree), then show it through the notes so
+    // the plan row turns green, at the verse the panel chose.
+    if (target.mode === 'edit') {
+      notesStore.pinItem(target.itemId, out.item);
+      notesStore.showItem(out.item, target.itemId, out.index);
+    } else presenterShow(out.item, out.index);
     finish();
   };
   const addToPlan = () => {
@@ -83,7 +86,7 @@ export function ItemDialog(props: { target: ItemDialogTarget; onClose(): void })
   let secondary: { label: string; run: () => void };
   if (target.mode === 'edit') {
     primary = { label: saveLabel, run: save };
-    secondary = { label: showLabel, run: display };
+    secondary = { label: String(t('present.item.saveAndDisplay', { defaultValue: 'Save and display' })), run: display };
   } else if (target.mode === 'new' && target.destination === 'display') {
     primary = { label: showLabel, run: display };
     secondary = { label: planLabel, run: addToPlan };

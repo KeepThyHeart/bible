@@ -18,7 +18,6 @@ import {
   notesFractionFromDrag, rightRows, savePrefs, type LayoutPrefs,
 } from './layoutPrefs';
 import { presentBoot } from '../binding';
-import { linkScreen } from '../lib/screenLink';
 import { ItemDialog } from './items/ItemDialog';
 import { itemDialogStore } from './items/itemDialogStore';
 import { NotesPane } from './notes/NotesPane';
@@ -33,6 +32,7 @@ import { DisplaysTab } from './session/DisplaysTab';
 import { SettingsTab } from './session/SettingsTab';
 import { ensureControllerSession } from './session/ensureSession';
 import { linkOutcomeText } from './session/linkMessages';
+import { linkScreenWithRetry } from './session/linkWithRetry';
 import { useSameBrowserNotice } from './session/sameBrowser';
 import { deviceRoleStore, SCREEN_PATH, setDeviceRole } from './setup/deviceRole';
 import { RoleChooser } from './setup/RoleChooser';
@@ -127,8 +127,7 @@ export function PresenterApp() {
     setDeviceRole('controller');
     void (async () => {
       await ensureControllerSession();
-      const held = presentStore.session;
-      const outcome = held ? await linkScreen(held, code) : 'start-failed';
+      const outcome = await linkScreenWithRetry(code);
       setNotice({ ok: outcome === 'ok', text: linkOutcomeText(t, outcome) });
     })();
   }, []);
@@ -233,11 +232,13 @@ export function PresenterApp() {
           <i class="fa-solid fa-chevron-left" aria-hidden="true" />
           {t('present.app.back')}
         </button>
-        <ServiceMenu
-          currentId={notesStore.currentServiceId}
-          onSelect={s => void notesStore.openService(s.id)}
-          onDeleted={id => void notesStore.onServiceDeleted(id)}
-        />
+        {role === 'controller' && (
+          <ServiceMenu
+            currentId={notesStore.currentServiceId}
+            onSelect={s => void notesStore.openService(s.id)}
+            onDeleted={id => void notesStore.onServiceDeleted(id)}
+          />
+        )}
         <span class="pz-appbar__spacer" />
         {role === 'controller' && layout !== 'phone' && session && (
           <button

@@ -101,7 +101,7 @@ export async function readScreenCode(code: string, screenSecret: string): Promis
   }
 }
 
-export type LinkOutcome = 'ok' | 'unknown' | 'ended' | 'error';
+export type LinkOutcome = 'ok' | 'unknown' | 'ended' | 'throttled' | 'error';
 
 /** Point a waiting screen at this controller's session. */
 export async function linkScreen(session: ControllerSession, pairCode: string): Promise<LinkOutcome> {
@@ -114,6 +114,7 @@ export async function linkScreen(session: ControllerSession, pairCode: string): 
     if (res.ok) return 'ok';
     // 404 is an unknown, expired or already-linked code; 410 is a session that ended or expired.
     if (res.status === 410) return 'ended';
+    if (res.status === 429) return 'throttled';
     return res.status === 404 ? 'unknown' : 'error';
   } catch {
     return 'error';

@@ -4,10 +4,11 @@ import { useStore } from '../../../../hooks/useStore';
 import { presentStore } from '../../stores/presentStore';
 import { usePresenter } from '../../study/usePresenter';
 import { buildFollowLink } from '../../lib/controlLink';
-import { linkScreen, normalizePairCode, type LinkOutcome } from '../../lib/screenLink';
+import { normalizePairCode, type LinkOutcome } from '../../lib/screenLink';
 import { HandoffSection, JoinSection, useCopy } from '../control/sections';
 import { endPresentation, ensureControllerSession, retryControllerSession, useSessionStatus } from './ensureSession';
 import { linkOutcomeText } from './linkMessages';
+import { linkScreenWithRetry } from './linkWithRetry';
 
 export const HOWTO_SEEN_KEY = 'present-howto-seen';
 
@@ -32,8 +33,8 @@ function HowTo() {
   return (
     <div class="pz-tabbody__section">
       <ol class="pz-howto" aria-label={t('present.displays.howtoTitle', { defaultValue: 'How to present' })}>
-        <li>{t('present.displays.howto1', { defaultValue: 'Open a screen: a window on this computer, or scan the code on another device.' })}</li>
-        <li>{t('present.displays.howto2', { defaultValue: 'Choose what to show: type in the box, or press a card in your plan.' })}</li>
+        <li>{t('present.displays.howto1', { defaultValue: 'Open a screen: a window on this computer, scan the code on another device, or type the code a waiting screen shows.' })}</li>
+        <li>{t('present.displays.howto2', { defaultValue: 'Choose what to show: type in the box, or press ▶ on a card in your plan.' })}</li>
         <li>{t('present.displays.howto3', { defaultValue: 'Move on with Next and Back, or your clicker keys.' })}</li>
       </ol>
       <div>
@@ -46,10 +47,10 @@ function HowTo() {
 }
 
 /** Type the 6-character code a waiting screen shows (the phone-controller path). */
-function LinkScreen(props: { session: NonNullable<typeof presentStore.session> }) {
+function LinkScreen() {
   const { t } = useTranslation();
   const [value, setValue] = useState('');
-  const [result, setResult] = useState<LinkOutcome | 'bad' | null>(null);
+  const [result, setResult] = useState<LinkOutcome | 'start-failed' | 'bad' | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: Event): Promise<void> => {
@@ -57,7 +58,7 @@ function LinkScreen(props: { session: NonNullable<typeof presentStore.session> }
     const code = normalizePairCode(value);
     if (!code) { setResult('bad'); return; }
     setBusy(true);
-    const outcome = await linkScreen(props.session, code);
+    const outcome = await linkScreenWithRetry(code);
     setBusy(false);
     setResult(outcome);
     if (outcome === 'ok') setValue('');
@@ -178,8 +179,8 @@ export function DisplaysTab() {
         </p>
       </div>
 
+      <LinkScreen />
       <JoinSection session={session} />
-      <LinkScreen session={session} />
 
       <section class="present-panel__menu-section">
         <h2 class="present-panel__menu-heading">{t('present.displays.followTitle', { defaultValue: 'Follow along' })}</h2>

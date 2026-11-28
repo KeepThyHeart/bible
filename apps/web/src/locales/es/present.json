@@ -260,7 +260,8 @@
         "editHint": "Editar este elemento",
         "emptyHint": "Todavía no hay nada planeado. Pulse «+ Añadir» arriba para añadir un pasaje bíblico, un himno o una cita.",
         "show": "Mostrar en pantalla",
-        "showFor": "Mostrar {label}"
+        "showFor": "Mostrar {label}",
+        "verses": "Estrofas {order}"
       },
       "viewsLabel": "Vistas de notas",
       "show": {
@@ -313,7 +314,8 @@
       "empty": "Su plan está vacío. Añada arriba un versículo, un himno o una cita.",
       "planLabel": "Plan",
       "removed": "Se quitó {label}",
-      "undo": "Deshacer"
+      "undo": "Deshacer",
+      "editItem": "Editar"
     },
     "hymnAddToNotesFor": "Añadir {title} a las notas",
     "viewersLabel": "Pantallas",
@@ -349,8 +351,8 @@
       "failedHint": "Puede seguir preparando; la vista previa funciona sin conexión.",
       "followHint": "Un enlace para quienes siguen desde su propio teléfono.",
       "followTitle": "Seguir la presentación",
-      "howto1": "Abra una pantalla: una ventana en este equipo, o escanee el código en otro dispositivo.",
-      "howto2": "Elija qué mostrar: escriba en el cuadro o pulse una tarjeta de su plan.",
+      "howto1": "Abre una pantalla: una ventana en este ordenador, escanea el código en otro dispositivo o escribe el código que muestra una pantalla en espera.",
+      "howto2": "Elige qué mostrar: escribe en el cuadro o pulsa ▶ en una tarjeta de tu plan.",
       "howto3": "Avance con Siguiente y Atrás, o con las teclas de su control remoto.",
       "howtoGotIt": "Entendido",
       "howtoTitle": "Cómo presentar",
@@ -373,7 +375,8 @@
       "tryAgain": "Reintentar",
       "linkUnknown": "Ese código no existe o ha caducado",
       "linkEnded": "Esta presentación ha terminado. Empieza una nueva presentación y vuelve a intentarlo",
-      "linkStartFailed": "No se pudo iniciar una presentación a la que vincular la pantalla"
+      "linkStartFailed": "No se pudo iniciar una presentación a la que vincular la pantalla",
+      "linkThrottled": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
     },
     "helpButton": "Ayuda",
     "history": {
@@ -410,7 +413,8 @@
       "titleEdit": "Editar elemento",
       "verse": "Versículo {n}",
       "view": "Ver",
-      "viewWholeChapter": "Ver el capítulo completo"
+      "viewWholeChapter": "Ver el capítulo completo",
+      "saveAndDisplay": "Guardar y mostrar"
     },
     "role": {
       "controller": "Controlador",
@@ -425,7 +429,10 @@
     "settings": {
       "changeRole": "Cambiar",
       "device": "Este dispositivo:",
-      "tab": "Ajustes"
+      "tab": "Ajustes",
+      "changeRoleConfirm": "Al cambiar el rol, este dispositivo deja de controlar la presentación.",
+      "changeRoleYes": "Cambiar rol",
+      "changeRoleTitle": "Cambiar rol"
     }
   }
 }

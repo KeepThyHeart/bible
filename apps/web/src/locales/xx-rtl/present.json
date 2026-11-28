@@ -260,7 +260,8 @@
         "editHint": "‏Edit this item‏",
         "emptyHint": "‏Nothing planned yet. Press “+ Add” above to add a Bible passage, a hymn or a quote.‏",
         "show": "‏Show on screen‏",
-        "showFor": "‏Show {label}‏"
+        "showFor": "‏Show {label}‏",
+        "verses": "‏Verses {order}‏"
       },
       "viewsLabel": "‏Notes views‏",
       "show": {
@@ -313,7 +314,8 @@
       "empty": "‏Your plan is empty. Add a verse, hymn or quote above.‏",
       "planLabel": "‏Plan‏",
       "removed": "‏Removed {label}‏",
-      "undo": "‏Undo‏"
+      "undo": "‏Undo‏",
+      "editItem": "‏Edit‏"
     },
     "hymnAddToNotesFor": "‏Add {title} to notes‏",
     "viewersLabel": "‏Screens‏",
@@ -349,8 +351,8 @@
       "failedHint": "‏You can keep preparing; the preview works without a connection.‏",
       "followHint": "‏A link for people who follow on their own phone.‏",
       "followTitle": "‏Follow along‏",
-      "howto1": "‏Open a screen: a window on this computer, or scan the code on another device.‏",
-      "howto2": "‏Choose what to show: type in the box, or press a card in your plan.‏",
+      "howto1": "‏Open a screen: a window on this computer, scan the code on another device, or type the code a waiting screen shows.‏",
+      "howto2": "‏Choose what to show: type in the box, or press ▶ on a card in your plan.‏",
       "howto3": "‏Move on with Next and Back, or your clicker keys.‏",
       "howtoGotIt": "‏Got it‏",
       "howtoTitle": "‏How to present‏",
@@ -373,7 +375,8 @@
       "tryAgain": "‏Try again‏",
       "linkUnknown": "‏That code is unknown or has expired‏",
       "linkEnded": "‏This presentation has ended. Start a new presentation and try again‏",
-      "linkStartFailed": "‏Could not start a presentation to link the screen to‏"
+      "linkStartFailed": "‏Could not start a presentation to link the screen to‏",
+      "linkThrottled": "‏Too many tries. Wait a few minutes and try again.‏"
     },
     "helpButton": "‏Help‏",
     "history": {
@@ -410,7 +413,8 @@
       "titleEdit": "‏Edit item‏",
       "verse": "‏Verse {n}‏",
       "view": "‏View‏",
-      "viewWholeChapter": "‏View whole chapter‏"
+      "viewWholeChapter": "‏View whole chapter‏",
+      "saveAndDisplay": "‏Save and display‏"
     },
     "role": {
       "controller": "‏Controller‏",
@@ -425,7 +429,10 @@
     "settings": {
       "changeRole": "‏Change‏",
       "device": "‏This device:‏",
-      "tab": "‏Settings‏"
+      "tab": "‏Settings‏",
+      "changeRoleConfirm": "‏Changing the role stops controlling the presentation from this device.‏",
+      "changeRoleYes": "‏Change role‏",
+      "changeRoleTitle": "‏Change role‏"
     }
   }
 }

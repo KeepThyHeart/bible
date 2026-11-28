@@ -20,7 +20,7 @@ import { PlanRow } from './phone/PlanRow';
 import { PhoneAddRow } from './phone/PhoneAddRow';
 import { WordSheet } from './phone/WordSheet';
 import { Sheet } from './phone/Sheet';
-import { DisplaysTab } from './session/DisplaysTab';
+import { DisplaysTab, HOWTO_SEEN_KEY } from './session/DisplaysTab';
 import { SettingsTab } from './session/SettingsTab';
 import { adoptShown, moveTarget, newestItem, rangeOnWall, sameItem } from './phone/planLogic';
 import './phone/phone.css';
@@ -47,7 +47,11 @@ export function PhoneLayout(props: {
   const view = usePresenter();
   const planItems: PlanItem[] = useStore(notesStore, () => notesStore.planItems) ?? [];
   const liveId = useStore(notesStore, () => notesStore.livePlanItemId);
-  const [sheet, setSheet] = useState<'displays' | 'settings' | null>(null);
+  // A first-time controller is shown the Displays sheet (how to open or link a screen) once,
+  // until its how-to is dismissed.
+  const [sheet, setSheet] = useState<'displays' | 'settings' | null>(() => {
+    try { return localStorage.getItem(HOWTO_SEEN_KEY) === '1' ? null : 'displays'; } catch { return null; }
+  });
   const [editing, setEditing] = useState<string | null>(null);
   const removed = useStore(notesStore, () => notesStore.removed);
   const listRef = useRef<HTMLUListElement>(null);

@@ -94,6 +94,9 @@ function PlanCard(props: { p: PlanItem; index: number; count: number; live: bool
         onClick={() => itemDialogStore.open({ mode: 'edit', itemId: p.id })}
       >
         <span class="pn-plan__ref">{p.label}</span>
+        {p.item?.kind === 'hymn' && p.item.verseOrder && p.item.verseOrder.length > 0 && (
+          <span class="pn-plan__hl">{t('present.notes.plan.verses', { order: p.item.verseOrder.join(' '), defaultValue: 'Verses {order}' })}</span>
+        )}
         {reason && <span class="pn-plan__reason">{reason}</span>}
         {p.highlights.length > 0 && (
           <span class="pn-plan__hl">{t('present.notes.plan.highlights', { count: p.highlights.length })}</span>

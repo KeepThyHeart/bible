@@ -638,6 +638,9 @@ body {
 .pv-menu-btn {
   font: inherit;
   color: inherit;
+  /* Also used on an <a> (Follow along instead): look like the other buttons. */
+  text-decoration: none;
+  display: inline-block;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 0.4em;

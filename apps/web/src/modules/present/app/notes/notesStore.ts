@@ -314,9 +314,9 @@ class NotesStore extends Store {
   }
 
   /** Show `item` on the wall (from the notes), remembering which note it was. */
-  showItem(item: PresentItem, itemId?: string): void {
+  showItem(item: PresentItem, itemId?: string, index?: number): void {
     if (itemId) this.lastShownId = itemId;
-    presenterShowFromNotes(item, item.kind === 'passage' ? item.verseStart : undefined);
+    presenterShowFromNotes(item, index ?? (item.kind === 'passage' ? item.verseStart : undefined));
     if (itemId) {
       this.playItemId = itemId;
       this.pushMeta({ playItemId: itemId });
