@@ -10,6 +10,8 @@ import { createBeaconQueue } from './beacon';
 import type { BeaconQueue } from './beacon';
 import { browserAsksNotToTrack, isOptedOut, onOptOutChange } from './optOut';
 import { setUsageSink } from './signal';
+import { bibleStore } from '../../stores/bibleStore';
+import { appHost } from '../../host/appHost';
 
 const FEATURE_ID = /^[a-z][a-z0-9-]{0,31}$/;
 const TRANSLATION = /^[A-Za-z0-9_.-]{1,24}$/;
@@ -38,9 +40,34 @@ function feature(id: unknown): void {
   if (k && queue) queue.push({ t: 'feature', k });
 }
 
-export async function activate(ctx: FeatureModuleContext): Promise<void> {
-  if (browserAsksNotToTrack() || isOptedOut()) return;
+/** Seeds (current chapter / app at activation) so the late-activating module neither misses nor double counts them. */
+let seedChapter: string | null = null;
+let seedApp: string | null = null;
 
+function seedFromState(): void {
+  try {
+    const tab = bibleStore.getActiveTab();
+    if (tab && tab.book && tab.chapter && tab.moduleAbbr) {
+      const ok = chapterEvent(tab.book, tab.chapter, tab.moduleAbbr);
+      if (ok) seedChapter = `${tab.moduleAbbr}:${tab.book}:${tab.chapter}`;
+    }
+  } catch { /* store not ready: the hook will report later chapters */ }
+  try {
+    const id = appHost.getSnapshot().activeId;
+    if (id) {
+      seedApp = id;
+      feature(id);
+    }
+  } catch { /* host not ready */ }
+}
+
+function chapterEvent(book: number, chapter: number, module: string): boolean {
+  if (!queue || !TRANSLATION.test(module) || book < 1 || book > 66 || chapter < 1 || chapter > 150) return false;
+  queue.push({ t: 'chapter', b: book, c: chapter, tr: module });
+  return true;
+}
+
+function start(): BeaconQueue {
   const q = createBeaconQueue({ getLang: () => i18n.language || 'en' });
   queue = q;
   setUsageSink({
@@ -50,33 +77,69 @@ export async function activate(ctx: FeatureModuleContext): Promise<void> {
   q.push({ t: 'view' });
   const ref = referrerHost();
   if (ref) q.setRef(ref);
+  seedFromState();
+  return q;
+}
+
+function stop(q: BeaconQueue): void {
+  setUsageSink(null);
+  q.clear();
+  q.stop();
+  if (queue === q) queue = null;
+  seedChapter = null;
+  seedApp = null;
+}
+
+export async function activate(ctx: FeatureModuleContext): Promise<void> {
+  if (browserAsksNotToTrack()) return;
+
+  let q: BeaconQueue | null = isOptedOut() ? null : start();
 
   const subs = ctx.subscriptions;
   subs.push({ dispose: eventBus.on('pane:open', ({ paneId }) => feature(paneId)) });
-  // Opting out at runtime: drop everything and stop.
+  // Opting out at runtime drops everything and stops; opting back in restarts sending.
   subs.push({
     dispose: onOptOutChange((out) => {
-      if (!out) return;
-      setUsageSink(null);
-      q.clear();
-      q.stop();
-      queue = null;
+      if (out) {
+        if (q) stop(q);
+        q = null;
+      } else if (!q) {
+        q = start();
+      }
     }),
   });
   subs.push({
     dispose() {
+      if (!q) return;
+      const last = q;
       setUsageSink(null);
-      q.flush();
-      q.stop();
-      if (queue === q) queue = null;
+      last.flush();
+      last.stop();
+      if (queue === last) queue = null;
+      q = null;
     },
   });
 }
 
 export const hooks: FeatureModuleExports['hooks'] = {
   'reader.chapterRendered': ({ book, chapter, module }) => {
-    if (!queue || !TRANSLATION.test(module) || book < 1 || book > 66 || chapter < 1 || chapter > 150) return;
-    queue.push({ t: 'chapter', b: book, c: chapter, tr: module });
+    if (!queue) return;
+    const key = `${module}:${book}:${chapter}`;
+    if (seedChapter !== null) {
+      const seeded = seedChapter === key;
+      seedChapter = null;
+      if (seeded) return; // already counted from the seed
+    }
+    chapterEvent(book, chapter, module);
   },
-  'app.didActivate': ({ appId }) => feature(appId),
+  'app.didActivate': ({ appId }) => {
+    if (!queue) return;
+    if (seedApp !== null) {
+      const seeded = seedApp === appId;
+      seedApp = null;
+      if (seeded) return;
+    }
+    queue.push({ t: 'view' }); // an app switch is a view too
+    feature(appId);
+  },
 };

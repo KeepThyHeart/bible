@@ -15,7 +15,13 @@ function qs(params: Record<string, string | boolean | undefined>): string {
   return s ? `?${s}` : '';
 }
 
-export function createApi(base = '/stats/api', fetchFn: typeof fetch = (...a) => fetch(...a)): StatsApi {
+/** `BASE_URL` carries any BASE_PATH prefix the app is served under. */
+export function defaultApiBase(): string {
+  const b = (import.meta.env?.BASE_URL as string | undefined) ?? '/';
+  return `${b.endsWith('/') ? b : `${b}/`}stats/api`;
+}
+
+export function createApi(base = defaultApiBase(), fetchFn: typeof fetch = (...a) => fetch(...a)): StatsApi {
   async function get<T>(path: string, params: Record<string, string | boolean | undefined> = {}): Promise<T> {
     const res = await fetchFn(`${base}/${path}${qs(params)}`, { credentials: 'same-origin', headers: { accept: 'application/json' } });
     if (res.status === 401) throw new UnauthorizedError();

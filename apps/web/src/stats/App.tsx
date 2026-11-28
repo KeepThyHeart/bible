@@ -8,7 +8,7 @@ import { Passages } from './components/Passages';
 import { BarPanel, SetupSection, setupLabels } from './components/Panels';
 import { useData } from './useData';
 import {
-  PRESETS, dayCount, delta, fmtLong, fmtNum, fmtRange, fmtShort, presetRange, type Preset,
+  PRESETS, addDays, dayCount, delta, fmtLong, fmtNum, fmtRange, fmtShort, presetRange, type Preset,
 } from './format';
 import type { GeoRow, Session, StatsApi } from './types';
 
@@ -54,22 +54,24 @@ export function App({ api }: { api: StatsApi }) {
 function Dashboard({ api, session, onSignOut, onAuthLost }: {
   api: StatsApi; session: Session; onSignOut: () => void; onAuthLost: () => void;
 }) {
-  const today = session.today;
+  const latest = session.latest ?? addDays(session.today, -1);
   const [preset, setPreset] = useState<Preset>('30d');
-  const [custom, setCustom] = useState(() => presetRange('30d', today));
+  const [custom, setCustom] = useState(() => presetRange('30d', latest));
   const [compare, setCompare] = useState(true);
   const [metric, setMetric] = useState<Metric>('visitors');
   const [path, setPath] = useState<GeoPath>({});
   const [note, setNote] = useState<string | null>(null);
   const [passCountry, setPassCountry] = useState('');
 
-  const range = preset === 'custom' ? custom : presetRange(preset, today);
+  const range = preset === 'custom' ? custom : presetRange(preset, latest);
   const valid = range.from <= range.to && dayCount(range.from, range.to) <= 400;
   const rk = `${range.from}|${range.to}|${compare ? 1 : 0}`;
   const q = { ...range, compare };
   const n = dayCount(range.from, range.to);
 
   const summary = useData(() => api.summary(q), rk, onAuthLost, valid);
+  // The server clamps the range to the last closed day; show what it actually answered.
+  const shown = summary.data?.range ?? range;
   const geo = useData(() => api.geo({ ...q, country: path.country?.code, region: path.region }), `${rk}|${path.country?.code ?? ''}|${path.region ?? ''}`, onAuthLost, valid);
   const worldGeo = useData(() => api.geo(q), rk, onAuthLost, valid && !!path.country);
   const site = useData(() => api.breakdown(q), rk, onAuthLost, valid);
@@ -124,7 +126,7 @@ function Dashboard({ api, session, onSignOut, onAuthLost }: {
           </div>
           <div role="group" aria-label="Date range" class="presets">
             {PRESETS.map(([id, label]) => (
-              <button key={id} type="button" class={`pill${preset === id ? ' on' : ''}`} aria-pressed={preset === id} onClick={() => { setPreset(id); if (id === 'custom') setCustom(presetRange('30d', today)); }}>{label}</button>
+              <button key={id} type="button" class={`pill${preset === id ? ' on' : ''}`} aria-pressed={preset === id} onClick={() => { setPreset(id); if (id === 'custom') setCustom(presetRange('30d', latest)); }}>{label}</button>
             ))}
           </div>
           <div class="row gap12 center wrap">
@@ -132,10 +134,10 @@ function Dashboard({ api, session, onSignOut, onAuthLost }: {
               <span class="row gap6 center small">
                 <input type="date" aria-label="From date" value={custom.from} max={custom.to} onChange={(e) => setCustom({ ...custom, from: (e.currentTarget as HTMLInputElement).value || custom.from })} />
                 <span aria-hidden="true">–</span>
-                <input type="date" aria-label="To date" value={custom.to} min={custom.from} max={today} onChange={(e) => setCustom({ ...custom, to: (e.currentTarget as HTMLInputElement).value || custom.to })} />
+                <input type="date" aria-label="To date" value={custom.to} min={custom.from} max={latest} onChange={(e) => setCustom({ ...custom, to: (e.currentTarget as HTMLInputElement).value || custom.to })} />
               </span>
             ) : (
-              <span class="rangebox" data-testid="range-text">{fmtRange(range.from, range.to)}</span>
+              <span class="rangebox" data-testid="range-text">{fmtRange(shown.from, shown.to)}</span>
             )}
             <label class="row gap6 center small"><input type="checkbox" checked={compare} onChange={(e) => setCompare((e.currentTarget as HTMLInputElement).checked)} /> Compare to previous period</label>
             <button type="button" class="btn" onClick={onSignOut}>Sign out</button>
@@ -146,6 +148,7 @@ function Dashboard({ api, session, onSignOut, onAuthLost }: {
       <main class="main">
         <div class="row gap8 center small muted">
           <span>All figures are daily totals. No IPs, visitor IDs or search text are stored.</span>
+          <span data-testid="today-note">Today is not shown: figures appear after the day closes.</span>
         </div>
         {!valid && <div role="alert" class="error">Choose a range of at most 400 days, starting before it ends.</div>}
         {err && <div role="alert" class="error">{err}</div>}

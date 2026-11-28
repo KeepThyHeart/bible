@@ -31,14 +31,15 @@ export function dayCount(from: string, to: string): number {
   return Math.round((ms(to) - ms(from)) / DAY) + 1;
 }
 
-export type Preset = 'today' | '7d' | '30d' | '90d' | 'custom';
+export type Preset = 'yesterday' | '7d' | '30d' | '90d' | 'custom';
 export const PRESETS: Array<[Preset, string]> = [
-  ['today', 'Today'], ['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days'], ['custom', 'Custom…'],
+  ['yesterday', 'Yesterday'], ['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days'], ['custom', 'Custom…'],
 ];
-const PRESET_DAYS: Record<Exclude<Preset, 'custom'>, number> = { today: 1, '7d': 7, '30d': 30, '90d': 90 };
+const PRESET_DAYS: Record<Exclude<Preset, 'custom'>, number> = { yesterday: 1, '7d': 7, '30d': 30, '90d': 90 };
 
-export function presetRange(p: Exclude<Preset, 'custom'>, today: string): { from: string; to: string } {
-  return { from: addDays(today, 1 - PRESET_DAYS[p]), to: today };
+/** Ranges end on `latest` (yesterday): the server never returns a day that is still open. */
+export function presetRange(p: Exclude<Preset, 'custom'>, latest: string): { from: string; to: string } {
+  return { from: addDays(latest, 1 - PRESET_DAYS[p]), to: latest };
 }
 
 export interface Delta { text: string; dir: 'up' | 'down' | 'flat' }

@@ -660,6 +660,13 @@ export function SettingsPanel({ isOpen, onClose, scrollToSection }: SettingsPane
                   <p class="settings-panel__about-text" data-testid="about-credits">
                     {t('settings.about.credits')}
                   </p>
+                  {isEnabled('usageStats') && (
+                    <p class="settings-panel__about-text" data-testid="about-geoip-credit">
+                      <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer" class="settings-panel__about-link">
+                        {t('settings.about.geoipCredit')}
+                      </a>
+                    </p>
+                  )}
                   <p class="settings-panel__about-text">
                     {t('settings.about.licenseDetails')}
                     {repoUrl && (

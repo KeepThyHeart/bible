@@ -7,6 +7,10 @@ import { OPT_OUT_KEY } from '../optOut';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 
+const seed = vi.hoisted(() => ({ tab: undefined as any, appId: null as string | null }));
+vi.mock('../../../stores/bibleStore', () => ({ bibleStore: { getActiveTab: () => seed.tab } }));
+vi.mock('../../../host/appHost', () => ({ appHost: { getSnapshot: () => ({ activeId: seed.appId }) } }));
+
 async function body(blob: Blob): Promise<any> {
   return JSON.parse(await blob.text());
 }
@@ -141,12 +145,57 @@ describe('module activate', () => {
     ['opt-out', () => localStorage.setItem(OPT_OUT_KEY, '1')],
   ])('does nothing with %s', async (_n, setup) => {
     setup();
-    const { subs } = await run();
+    const { mod } = await run();
     const sig = await import('../signal');
     sig.noteSearch('keyword');
+    mod.hooks!['reader.chapterRendered']!({ book: 43, chapter: 3, module: 'KJV' });
     window.dispatchEvent(new Event('pagehide'));
-    expect(subs).toHaveLength(0);
     expect(sendBeacon).not.toHaveBeenCalled();
+  });
+
+  it('opting back in during the session restarts sending', async () => {
+    const { mod, subs } = await run();
+    const oo = await import('../optOut');
+    oo.setOptedOut(true);
+    sendBeacon.mockClear();
+    mod.hooks!['reader.chapterRendered']!({ book: 1, chapter: 1, module: 'KJV' });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(sendBeacon).not.toHaveBeenCalled();
+    oo.setOptedOut(false);
+    mod.hooks!['reader.chapterRendered']!({ book: 1, chapter: 2, module: 'KJV' });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(sendBeacon).toHaveBeenCalled();
+    const blob = (sendBeacon.mock.calls.at(-1) as any)[1] as Blob;
+    const events = JSON.parse(await blob.text()).events;
+    expect(events).toContainEqual({ t: 'chapter', b: 1, c: 2, tr: 'KJV' });
+    subs.forEach((s) => s.dispose());
+  });
+
+  it('an app switch counts a view and a feature', async () => {
+    const { mod } = await run();
+    sendBeacon.mockClear();
+    mod.hooks!['app.didActivate']!({ appId: 'quiz' } as any);
+    window.dispatchEvent(new Event('pagehide'));
+    const blob = (sendBeacon.mock.calls[0] as any)[1] as Blob;
+    expect(JSON.parse(await blob.text()).events).toEqual([{ t: 'view' }, { t: 'feature', k: 'quiz' }]);
+  });
+
+  it('seeds the current chapter and app, without double counting the later hooks', async () => {
+    seed.tab = { moduleAbbr: 'KJV', book: 43, chapter: 3 };
+    seed.appId = 'study';
+    const mod = await import('../module');
+    await mod.activate({ subscriptions: [] } as any);
+    mod.hooks!['reader.chapterRendered']!({ book: 43, chapter: 3, module: 'KJV' });
+    mod.hooks!['app.didActivate']!({ appId: 'study' } as any);
+    window.dispatchEvent(new Event('pagehide'));
+    const blob = (sendBeacon.mock.calls[0] as any)[1] as Blob;
+    expect(JSON.parse(await blob.text()).events).toEqual([
+      { t: 'view' },
+      { t: 'chapter', b: 43, c: 3, tr: 'KJV' },
+      { t: 'feature', k: 'study' },
+    ]);
+    seed.tab = undefined;
+    seed.appId = null;
   });
 
   it('chapter hook queues chapter with translation only', async () => {

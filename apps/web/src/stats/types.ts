@@ -4,7 +4,8 @@ export interface DateRange { from: string; to: string }
 export interface Kpis { visitors: number; views: number; chapters: number; searches: number }
 export interface SeriesPoint { date: string; visitors: number; views: number }
 
-export interface Session { ok: true; site: string; k: number; today: string }
+/** `latest` is the last closed day (yesterday); ranges end there. */
+export interface Session { ok: true; site: string; k: number; today: string; latest?: string }
 
 export interface SummaryResponse {
   range: DateRange;

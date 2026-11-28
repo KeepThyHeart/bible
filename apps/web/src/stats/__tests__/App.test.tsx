@@ -14,9 +14,11 @@ describe('dashboard against the mock API', () => {
     expect(screen.getByText('Usage stats')).toBeTruthy();
     expect(screen.getByText(/bible\.example\.org · operator view · aggregates only/)).toBeTruthy();
     expect(screen.getByText('All figures are daily totals. No IPs, visitor IDs or search text are stored.')).toBeTruthy();
-    for (const l of ['Today', '7 days', '30 days', '90 days', 'Custom…']) expect(screen.getByRole('button', { name: l })).toBeTruthy();
+    for (const l of ['Yesterday', '7 days', '30 days', '90 days', 'Custom…']) expect(screen.getByRole('button', { name: l })).toBeTruthy();
     await waitFor(() => expect(screen.getAllByText(/vs previous 30 days/).length).toBe(4));
-    expect(screen.getByTestId('range-text').textContent).toBe('Oct 30 – Nov 28, 2026');
+    expect(screen.getByTestId('range-text').textContent).toBe('Oct 29 – Nov 27, 2026');
+    expect(screen.getByTestId('today-note').textContent).toMatch(/Today is not shown/);
+    expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
     const link = screen.getByRole('link', { name: 'IP Geolocation by DB-IP' }) as HTMLAnchorElement;
     expect(link.href).toContain('https://db-ip.com');
     // compare off hides the deltas
@@ -159,6 +161,25 @@ describe('sign-in against fetch', () => {
     }) as unknown as typeof fetch;
     render(<App api={createApi('/stats/api', f)} />);
     await screen.findByText('Operator token');
+  });
+});
+
+describe('api base and range', () => {
+  it('defaults the API base from BASE_URL', async () => {
+    const urls: string[] = [];
+    const f = vi.fn(async (url: string) => { urls.push(url); return new Response('{}', { status: 401 }); }) as unknown as typeof fetch;
+    await createApi(undefined, f).session();
+    expect(urls[0]).toBe(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}stats/api/session`);
+  });
+
+  it('limits custom dates to yesterday and shows the clamped range', async () => {
+    render(<App api={createMockApi()} />);
+    await screen.findByText('Unique visitors (sum of daily)');
+    fireEvent.click(screen.getByRole('button', { name: 'Custom…' }));
+    expect((screen.getByLabelText('To date') as HTMLInputElement).max).toBe('2026-11-27');
+    const api = createMockApi();
+    const s = await api.summary({ from: '2026-11-20', to: '2026-11-28', compare: false });
+    expect(s.range.to).toBe('2026-11-27');
   });
 });
 

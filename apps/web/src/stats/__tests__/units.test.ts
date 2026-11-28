@@ -68,9 +68,9 @@ describe('ISO map', () => {
 });
 
 describe('format', () => {
-  it('presets end today', () => {
-    expect(presetRange('7d', '2026-11-28')).toEqual({ from: '2026-11-22', to: '2026-11-28' });
-    expect(presetRange('today', '2026-11-28')).toEqual({ from: '2026-11-28', to: '2026-11-28' });
+  it('presets end on the last closed day', () => {
+    expect(presetRange('7d', '2026-11-27')).toEqual({ from: '2026-11-21', to: '2026-11-27' });
+    expect(presetRange('yesterday', '2026-11-27')).toEqual({ from: '2026-11-27', to: '2026-11-27' });
   });
   it('formats ranges and deltas', () => {
     expect(fmtRange('2026-11-22', '2026-11-28')).toBe('Nov 22 – Nov 28, 2026');

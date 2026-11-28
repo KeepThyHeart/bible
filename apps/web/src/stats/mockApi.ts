@@ -9,6 +9,8 @@ const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 export const MOCK_TODAY = '2026-11-28';
+/** Yesterday: the last closed day; the real server clamps every range to it. */
+export const MOCK_LATEST = '2026-11-27';
 
 function series(from: string, to: string, phase: number, scale: number): SeriesPoint[] {
   const out: SeriesPoint[] = [];
@@ -25,7 +27,8 @@ function days(q: RangeQuery): number {
 
 const sumOf = (s: SeriesPoint[], k: 'visitors' | 'views') => s.reduce((a, p) => a + p[k], 0);
 
-export function mockSummary(q: RangeQuery): SummaryResponse {
+export function mockSummary(q0: RangeQuery): SummaryResponse {
+  const q = { ...q0, to: q0.to > MOCK_LATEST ? MOCK_LATEST : q0.to };
   const n = days(q);
   const cur = series(q.from, q.to, 0, 1);
   const kp = (s: SeriesPoint[], f: number) => ({
@@ -124,7 +127,7 @@ export function createMockApi(delayMs = 0): StatsApi {
   const wait = <T,>(v: T): Promise<T> => (delayMs ? new Promise((r) => setTimeout(() => r(v), delayMs)) : Promise.resolve(v));
   let signedIn = true;
   return {
-    session: () => wait(signedIn ? { ok: true as const, site: 'bible.example.org', k: 10, today: MOCK_TODAY } : null),
+    session: () => wait(signedIn ? { ok: true as const, site: 'bible.example.org', k: 10, today: MOCK_TODAY, latest: MOCK_LATEST } : null),
     login: async () => { signedIn = true; return 'ok'; },
     logout: async () => { signedIn = false; },
     summary: (q) => wait(mockSummary(q)),
