@@ -316,6 +316,7 @@
   "accounts.activity.busy": "מבצע...",
   "accounts.activity.device": "מכשיר",
   "accounts.activity.more": "עוד {n}",
+  "accounts.activity.partial": "{n}+ פריטים בשינוי זה",
   "accounts.syncPaused.sendTitle": "הסנכרון מושהה: מחיקות רבות",
   "accounts.syncPaused.receiveTitle": "הסנכרון מושהה: מחיקות רבות ממכשיר אחר",
   "accounts.syncPaused.sendBody": "המכשיר הזה עומד למחוק את הפריטים האלה מהחשבון שלכם:",

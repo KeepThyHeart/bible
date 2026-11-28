@@ -316,6 +316,7 @@
   "accounts.activity.busy": "Processando...",
   "accounts.activity.device": "Dispositivo",
   "accounts.activity.more": "mais {n}",
+  "accounts.activity.partial": "{n}+ itens nesta alteração",
   "accounts.syncPaused.sendTitle": "Sincronização pausada: muitas exclusões",
   "accounts.syncPaused.receiveTitle": "Sincronização pausada: muitas exclusões vindas de outro dispositivo",
   "accounts.syncPaused.sendBody": "Este dispositivo está prestes a excluir estes itens da sua conta:",

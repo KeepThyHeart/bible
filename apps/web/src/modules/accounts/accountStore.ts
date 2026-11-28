@@ -31,7 +31,7 @@ export interface ProfileView { email?: string; emailPending?: string; username?:
 export interface DeletedRow { id: string; type: string; typeLabel: string; summary: string; deletedAt: number }
 export interface VersionRow { id: string; at: number; device: string; text: string; deleted: boolean; current: boolean }
 export interface ActivityRow {
-  id: string; at: number; device: string; system: boolean; undoDeletes: number;
+  id: string; at: number; device: string; system: boolean; undoDeletes: number; partial?: boolean;
   items: Array<{ id: string; type: string; summary: string; op: 'add' | 'edit' | 'delete' }>;
 }
 /** A confirmation the user must give before a mass delete / restore goes on. */
@@ -121,6 +121,8 @@ export class AccountStore {
   private offEvents: (() => void) | null = null;
   private offModules: (() => void) | null = null;
   private lastVisibleSync = -Infinity;
+  private infoInFlight: Promise<void> | null = null;
+  private infoRetryAt = 0;
   private resetToken: string | null = null;
   private lastEmail = '';
   /** Titles of the lists the host last showed, to name skipped items (never sent anywhere). */
@@ -233,9 +235,12 @@ export class AccountStore {
   private onStatus(status: Sync.SyncStatus): void {
     const wasSignedIn = isSignedIn(this.state.status);
     const nowSignedIn = isSignedIn(status);
+    const wasPaused = !!this.state.status.paused;
     this.set({ status });
     // The retention days (info.historyDays) decide which history screens show: read them once signed in.
-    if (nowSignedIn && !this.state.info) void this.loadInfo();
+    if (nowSignedIn && !this.state.info) void this.loadInfo(true);
+    // A brake / pause is where an automatic backup is written: refresh the list on the way in.
+    if (nowSignedIn && status.paused && !wasPaused) void this.loadBackups();
     if (nowSignedIn && !wasSignedIn && this.state.dialog === 'account') void this.loadAccount();
     if (!nowSignedIn && wasSignedIn) this.set({ account: undefined, devices: [], profile: undefined, accountMode: undefined, syncWriting: undefined, backups: undefined, deleted: undefined, activity: undefined, versions: undefined });
     if (status.state === 'locked' && !this.state.login) void this.loadLogin();
@@ -326,9 +331,19 @@ export class AccountStore {
 
   // --- loading -------------------------------------------------------------------------------------------------
 
-  async loadInfo(): Promise<void> {
-    if (this.state.info) return;
-    try { this.set({ info: (await this.api('info')) as Sync.InfoResponse }); } catch { /* the forms still work */ }
+  /** `quiet`: called from status updates, so after a failure it waits `SYNC_THROTTLE_MS` before asking again. */
+  loadInfo(quiet = false): Promise<void> {
+    if (this.state.info) return Promise.resolve();
+    if (this.infoInFlight) return this.infoInFlight;
+    const now = (this.deps.now ?? Date.now)();
+    if (quiet && now < this.infoRetryAt) return Promise.resolve();
+    const run = (async () => {
+      try { this.set({ info: (await this.api('info')) as Sync.InfoResponse }); } catch {
+        this.infoRetryAt = (this.deps.now ?? Date.now)() + SYNC_THROTTLE_MS; // the forms still work
+      } finally { this.infoInFlight = null; }
+    })();
+    this.infoInFlight = run;
+    return run;
   }
 
   async loadAccount(): Promise<void> {
@@ -674,22 +689,24 @@ export class AccountStore {
   async loadActivity(): Promise<void> {
     await this.run('history', async () => {
       const page = (await this.historyCall('activity')) as {
-        batches: Array<{ id: string; at: number; device?: string; system: boolean; undoDeletes: number; items: Array<{ id: string; type: string; summary: string; op: 'add' | 'edit' | 'delete' }> }>;
+        batches: Array<{ id: string; at: number; device?: string; system: boolean; undoDeletes: number; partial?: boolean; items: Array<{ id: string; type: string; summary: string; op: 'add' | 'edit' | 'delete' }> }>;
         more: boolean;
       };
       for (const b of page.batches) for (const i of b.items) this.summaries.set(i.id, i.summary);
       this.set({
-        activity: page.batches.map((b) => ({ id: b.id, at: b.at, device: b.device ?? '', system: b.system, undoDeletes: b.undoDeletes, items: b.items })),
+        activity: page.batches.map((b) => ({ id: b.id, at: b.at, device: b.device ?? '', system: b.system, undoDeletes: b.undoDeletes, ...(b.partial ? { partial: true } : {}), items: b.items })),
         activityMore: page.more,
       });
     });
   }
 
   /** Undo one batch. The component has already asked when it deletes `CONFIRM_DELETES_AT` or more. */
-  async undo(batchId: string): Promise<{ skipped: Array<{ id: string; summary: string; reason: string }> } | undefined> {
-    let out: { skipped: Array<{ id: string; summary: string; reason: string }> } | undefined;
+  async undo(batchId: string, confirm = true): Promise<{ skipped: Array<{ id: string; summary: string; reason: string }>; needsConfirm?: number } | undefined> {
+    let out: { skipped: Array<{ id: string; summary: string; reason: string }>; needsConfirm?: number } | undefined;
     await this.run('history', async () => {
-      const r = (await this.historyCall('undo', batchId, { confirm: true })) as { skipped: Array<{ id: string; reason: string }> };
+      const r = (await this.historyCall('undo', batchId, { confirm })) as { skipped: Array<{ id: string; reason: string }>; needsConfirm?: number };
+      // `confirm: false` (a partial batch): the host counted the whole batch and says what it would delete.
+      if (!confirm && r.needsConfirm !== undefined) { out = { skipped: [], needsConfirm: r.needsConfirm }; return; }
       out = { skipped: r.skipped.map((x) => ({ id: x.id, summary: this.summaryOf(x.id), reason: x.reason })) };
       await this.loadActivity();
     });

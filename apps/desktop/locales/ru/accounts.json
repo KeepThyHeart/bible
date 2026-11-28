@@ -316,6 +316,7 @@
   "accounts.activity.busy": "Выполнение...",
   "accounts.activity.device": "Устройство",
   "accounts.activity.more": "Ещё {n}",
+  "accounts.activity.partial": "{n}+ элементов в этом изменении",
   "accounts.syncPaused.sendTitle": "Синхронизация приостановлена: много удалений",
   "accounts.syncPaused.receiveTitle": "Синхронизация приостановлена: много удалений с другого устройства",
   "accounts.syncPaused.sendBody": "Это устройство собирается удалить из вашей учётной записи следующие элементы:",

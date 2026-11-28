@@ -262,7 +262,7 @@ export class AccountClient {
       } catch (e) {
         throw mapNameError(e);
       }
-      await this.establish(unlocked, email ?? null, res, email ?? username ?? null);
+      await this.establish(unlocked, username ? null : email ?? null, res, username ?? email ?? null);
       this.profileCache = { sealed: profileSealed, profile };
       return { recoveryCode, syncWriting: o.syncWriting === true };
     });

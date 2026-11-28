@@ -95,7 +95,7 @@ export interface AccountsState {
   loadVersions(ref: { noteId: string } | { id: string }): Promise<{ id: string; versions: VersionDto[] } | undefined>;
   restoreDeleted(ids: string[]): Promise<HistoryReportDto | undefined>;
   restoreVersion(id: string, versionId: string): Promise<HistoryReportDto | undefined>;
-  undo(batchId: string): Promise<HistoryReportDto | undefined>;
+  undo(batchId: string, confirm?: boolean): Promise<HistoryReportDto | undefined>;
   checkResetLink(text: string): Promise<boolean>;
   restoreWithEmailLink(v: { newPassword: string; signIn: boolean }): Promise<void>;
   startOver(v: { newPassword: string; email?: string }): Promise<void>;
@@ -316,7 +316,7 @@ export const useAccountsStore = create<AccountsState>((set, get) => {
     // The UI asked for confirmation first (Activity's own dialog), so the main side is told it is confirmed.
     restoreDeleted: (ids) => run('history', () => accountsClient.historyRestore({ ids, withLinks: true, confirm: true }), { rethrow: true }),
     restoreVersion: (id, versionId) => run('history', () => accountsClient.historyRestoreVersion({ id, versionId }), { rethrow: true }),
-    undo: (batchId) => run('history', () => accountsClient.historyUndo({ batchId, confirm: true }), { rethrow: true }),
+    undo: (batchId, confirm = true) => run('history', () => accountsClient.historyUndo({ batchId, confirm }), { rethrow: true }),
 
     async checkResetLink(text) {
       const token = tokenFromLink(text);

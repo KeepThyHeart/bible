@@ -316,6 +316,7 @@
   "accounts.activity.busy": "در حال انجام...",
   "accounts.activity.device": "دستگاه",
   "accounts.activity.more": "{n} مورد دیگر",
+  "accounts.activity.partial": "{n}+ مورد در این تغییر",
   "accounts.syncPaused.sendTitle": "همگام‌سازی متوقف شد: حذف‌های زیاد",
   "accounts.syncPaused.receiveTitle": "همگام‌سازی متوقف شد: حذف‌های زیاد از دستگاهی دیگر",
   "accounts.syncPaused.sendBody": "این دستگاه می‌خواهد این موارد را از حساب شما حذف کند:",

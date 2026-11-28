@@ -6,6 +6,7 @@ describe('summarize (0235 history)', () => {
     expect(summarize('bn.file', { path: 'Sermons/Grace.bn', bn: { title: 'Amazing grace' }, mtime: 'x' })).toBe('Amazing grace');
     expect(summarize('bn.file', { path: 'Sermons/Grace notes.bn', bn: { title: '  ' }, mtime: 'x' })).toBe('Grace notes');
     expect(summarize('bn.file', { path: 'Plain.bn', bn: {}, mtime: 'x' })).toBe('Plain');
+    expect(summarize('bn.file', { path: 'C:\\Notes\\Win note.bn', bn: {}, mtime: 'x' })).toBe('Win note');
   });
 
   it('user_note adds the verse reference token when the note has a verse range', () => {

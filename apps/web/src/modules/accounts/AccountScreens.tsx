@@ -3,7 +3,7 @@
  * dialog id shows, wires callbacks to the `AccountStore` and localizes every string (`accounts.*`, labels from
  * `labels.ts`). Used by the dialog (`AccountDialog.tsx`) and by Settings > Account (`AccountSettingsView.tsx`).
  */
-import { useCallback, useMemo, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import { useSyncExternalStore } from 'preact/compat';
 import type { ComponentType } from 'preact';
 import { useTranslation } from 'react-i18next';
@@ -135,7 +135,7 @@ export function SignedInView({ store = accountStore }: { store?: AccountStore })
         </div>
       ) : null}
       <Panel
-        email={s.profile?.email ?? s.status.accountEmail}
+        email={s.profile?.email}
         username={s.profile?.username}
         mode={s.accountMode?.mode}
         emailVerified={s.account?.emailVerified !== false}
@@ -184,6 +184,8 @@ const BACKUP_KIND_KEY = { daily: 'accounts.backups.daily', event: 'accounts.back
 export function BackupsList({ store = accountStore }: { store?: AccountStore }) {
   const { t } = useTranslation();
   const s = useAccountState(store);
+  // The list is read when the section is shown (and again on a brake / pause), so a new backup appears.
+  useEffect(() => { void store.loadBackups(); }, [store]);
   if (s.backups === undefined) return null;
   return (
     <section class="kth-account__section" data-testid="accounts-backups">
@@ -453,7 +455,7 @@ export function AccountScreen({ dialog, store = accountStore }: { dialog: Accoun
           ) : (
             <ActivityList
               batches={s.activity.map((b) => ({
-                id: b.id, at: when(b.at), device: b.device, system: b.system, undoDeletes: b.undoDeletes,
+                id: b.id, at: when(b.at), device: b.device, system: b.system, undoDeletes: b.undoDeletes, ...(b.partial ? { partial: true } : {}),
                 items: b.items.map((i) => {
                   const typeLabel = recordTypeLabel(i.type, t);
                   return { id: i.id, op: i.op, typeLabel, summary: describeSummary(i.summary, typeLabel) };
@@ -461,7 +463,7 @@ export function AccountScreen({ dialog, store = accountStore }: { dialog: Accoun
               }))}
               confirmThreshold={CONFIRM_DELETES_AT - 1}
               busy={s.busy} error={errorFor('history')} labels={labels.activity} confirmLabels={labels.confirmDeletes}
-              onUndo={async (id) => store.undo(id)}
+              onUndo={async (id, o) => store.undo(id, o?.confirm !== false)}
             />
           )}
           <p class="kth-account__links">{link('account', 'accounts.back')}</p>

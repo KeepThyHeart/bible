@@ -10,19 +10,24 @@ export function Activity({ batches, onUndo, confirmThreshold = 10, maxItemsShown
   const l = { ...DEFAULT_ACTIVITY_LABELS, ...labels };
   const [working, setWorking] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<ActivityBatch | null>(null);
+  const [exactDeletes, setExactDeletes] = useState<number | null>(null);
   const [reports, setReports] = useState<Record<string, UndoReport>>({});
   const opLabel: Record<ActivityOp, string> = { add: l.opAdd, edit: l.opEdit, delete: l.opDelete };
 
-  async function undo(b: ActivityBatch) {
+  async function undo(b: ActivityBatch, probe = false) {
     setConfirming(null);
     setWorking(b.id);
     try {
-      const r = await onUndo(b.id);
-      if (r) setReports((s) => ({ ...s, [b.id]: r }));
+      // A partial batch's delete count is unknown here: the host counts the whole batch first (`confirm: false`).
+      const r = probe ? await onUndo(b.id, { confirm: false }) : await onUndo(b.id);
+      if (r && r.needsConfirm !== undefined) { setExactDeletes(r.needsConfirm); setConfirming(b); }
+      else if (r) setReports((s) => ({ ...s, [b.id]: r }));
     } catch { /* the host reports failures */ } finally { setWorking(null); }
   }
   function ask(b: ActivityBatch) {
-    if ((b.undoDeletes ?? 0) > confirmThreshold) setConfirming(b);
+    setExactDeletes(null);
+    if (b.partial) void undo(b, true);
+    else if ((b.undoDeletes ?? 0) > confirmThreshold) setConfirming(b);
     else void undo(b);
   }
 
@@ -52,7 +57,9 @@ export function Activity({ batches, onUndo, confirmThreshold = 10, maxItemsShown
                     <span className={`kth-account__op kth-account__op--${it.op}`}>{opLabel[it.op]}</span> {it.typeLabel}: {it.summary}
                   </li>
                 ))}
-                {b.items.length > maxItemsShown ? <li className="kth-account__muted">{fill(l.more, { n: b.items.length - maxItemsShown })}</li> : null}
+                {b.partial
+                  ? <li className="kth-account__muted" data-testid="activity-partial">{fill(l.partial, { n: b.items.length })}</li>
+                  : b.items.length > maxItemsShown ? <li className="kth-account__muted">{fill(l.more, { n: b.items.length - maxItemsShown })}</li> : null}
               </ul>
             )}
             {reports[b.id] ? <SkippedReport title={l.skippedTitle} items={reports[b.id].skipped} /> : null}
@@ -60,7 +67,7 @@ export function Activity({ batches, onUndo, confirmThreshold = 10, maxItemsShown
         ))}
       </ul>
       {confirming ? (
-        <ConfirmDeletesDialog count={confirming.undoDeletes ?? 0} labels={confirmLabels} onCancel={() => setConfirming(null)} onConfirm={() => { void undo(confirming); }} />
+        <ConfirmDeletesDialog count={exactDeletes ?? confirming.undoDeletes ?? 0} labels={confirmLabels} onCancel={() => setConfirming(null)} onConfirm={() => { void undo(confirming); }} />
       ) : null}
       <ErrorLine text={error} />
     </section>

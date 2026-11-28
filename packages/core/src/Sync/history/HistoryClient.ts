@@ -85,6 +85,8 @@ export interface BatchItem {
 }
 export interface Batch {
   id: string; at: number; device: string | undefined; system: boolean; items: BatchItem[];
+  /** The batch is bigger than what was read for display: `items` is a lower bound ("N+ items"). Undo still counts all. */
+  partial?: boolean;
   /** How many items an Undo would delete (creations still live). */
   undoDeletes: number;
 }
@@ -96,6 +98,8 @@ export interface UndoOptions { force?: boolean; confirm?: boolean }
 /** Link rows a note re-creates on every save (hidden under their note; they come back with it on restore). */
 const LINK_TYPES: ReadonlySet<string> = new Set(['note_verse_link', 'content_verse_link', 'verse_link']);
 const PAGE_CAP = 50;
+/** Pages of a huge batch read for the Activity display (undo reads it whole). */
+const DISPLAY_PAGES = 5;
 const HEX16 = /^[0-9a-f]{16}$/;
 const hex16 = (): string => {
   const b = new Uint8Array(8);
@@ -107,6 +111,7 @@ interface Opened { it: HistoryItem; before: RecordPlaintext | null; after: Recor
 
 export class HistoryClient {
   private readonly trash = new Map<RecordId, { it: HistoryItem; before: RecordPlaintext }>();
+  private readonly partialTags = new Set<string>();
   private readonly untagged = new Map<string, { id: RecordId; cursor: number }>();
   private readonly rnd: () => string;
   private readonly confirmAt: number;
@@ -186,15 +191,23 @@ export class HistoryClient {
     }
     // A tagged batch may continue on the next page: hold the last group back and re-read it there.
     let before = res.before;
+    // The rest of a batch cut short on an earlier page must not show up again as a second entry.
+    if (q.before !== undefined) {
+      while (groups.length > 0 && groups[0].tag !== null && this.partialTags.has(groups[0].tag)) groups.shift();
+    }
+    let partialTag: string | null = null;
     if (res.more && groups.length > 1 && groups[groups.length - 1].tag !== null) {
       const held = groups.pop()!;
       before = held.items[0].cursor + 1;
     } else if (res.more && groups.length === 1 && groups[0].tag !== null) {
       // One tagged batch fills the page (it may be bigger): read it whole so it is one entry with the full count.
-      const all = (await this.pages({ kind: 'batch', batch: groups[0].tag })).slice().sort((a, b) => b.cursor - a.cursor);
+      // Bounded: a huge batch (a first upload) is shown from its first pages as "N+ items", not fetched whole.
+      const got = await this.pagesBounded({ kind: 'batch', batch: groups[0].tag }, DISPLAY_PAGES);
+      const all = got.items.slice().sort((a, b) => b.cursor - a.cursor);
       if (all.length > groups[0].items.length) {
         groups[0].items = all;
         before = Math.min(...all.map((i) => i.cursor));
+        if (got.more) { partialTag = groups[0].tag; this.partialTags.add(partialTag); }
       }
     }
     const batches: Batch[] = [];
@@ -232,7 +245,8 @@ export class HistoryClient {
       const first = g.items[0];
       const id = g.tag ?? `u-${first.cursor}-${first.id}`;
       if (g.tag === null) this.untagged.set(id, { id: first.id, cursor: first.cursor });
-      batches.push({ id, at: first.at, device, system: g.tag === SYSTEM_BATCH, items: rows, undoDeletes });
+      batches.push({ id, at: first.at, device, system: g.tag === SYSTEM_BATCH, items: rows, undoDeletes,
+        ...(partialTag !== null && g.tag === partialTag ? { partial: true } : {}) });
     }
     return { batches, more: res.more, ...(before !== undefined ? { before } : {}), unreadable };
   }
@@ -386,15 +400,22 @@ export class HistoryClient {
   }
 
   private async pages(q: Omit<HistoryQuery, 'before'>, maxPages = PAGE_CAP): Promise<HistoryItem[]> {
+    return (await this.pagesBounded(q, maxPages)).items;
+  }
+
+  /** Like `pages`, also saying whether the server still had more when the page cap was reached. */
+  private async pagesBounded(q: Omit<HistoryQuery, 'before'>, maxPages: number): Promise<{ items: HistoryItem[]; more: boolean }> {
     const out: HistoryItem[] = [];
     let before: number | undefined;
+    let more = false;
     for (let i = 0; i < maxPages; i++) {
       const res = await this.d.api.history({ ...q, ...(before !== undefined ? { before } : {}) });
       out.push(...res.items);
-      if (!res.more || res.before === undefined || res.before === before) break;
+      more = res.more && res.before !== undefined && res.before !== before;
+      if (!more) break;
       before = res.before;
     }
-    return out;
+    return { items: out, more };
   }
 
   private async batchItems(batchId: string): Promise<HistoryItem[]> {

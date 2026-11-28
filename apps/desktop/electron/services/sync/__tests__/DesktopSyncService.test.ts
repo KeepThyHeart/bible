@@ -220,6 +220,33 @@ describe('DesktopSyncService', () => {
     expect(second.status.getSnapshot().state).not.toBe('locked');
   });
 
+  it('username + email sign-up remembers the username (the address is pending), so a restart still unlocks', async () => {
+    const first = make({ weak: true });
+    await first.setServerUrl('http://127.0.0.1:9');
+    await first.signUp({ username: 'pilgrim.two', email: 'p2@example.com', password: PASSWORD, consent: CONSENT });
+    expect(JSON.parse(readFileSync(settingsFile(), 'utf-8'))).toMatchObject({ signedIn: true, email: 'pilgrim.two' });
+    expect(first.status.getSnapshot().accountEmail).toBeUndefined();
+    first.close();
+    const second = make({ weak: true });
+    await second.resumeIfSignedIn();
+    await second.unlock({ password: PASSWORD });
+    expect(second.status.getSnapshot().state).not.toBe('locked');
+  });
+
+  it('a mistyped sign-in is not remembered; a failed recover is not either', async () => {
+    const svc = make();
+    await svc.setServerUrl('http://127.0.0.1:9');
+    const { recoveryCode } = await svc.signUp({ email: 'good@example.com', password: PASSWORD, consent: CONSENT });
+    await svc.signOut({ wipeLocal: false });
+    await expect(svc.signIn({ login: 'god@example.com', password: 'not-the-password-1', remember: true })).rejects.toBeTruthy();
+    expect(createSyncSettingsStore(settingsFile()).get().email).toBeNull();
+    // (the test server has no recovery route, so this one fails too: a failed recover must not remember its login)
+    await expect(svc.recover({ login: 'god@example.com', code: recoveryCode, newPassword: PASSWORD + 'x' })).rejects.toBeTruthy();
+    expect(createSyncSettingsStore(settingsFile()).get().email).toBeNull();
+    await svc.signIn({ login: 'good@example.com', password: PASSWORD, remember: true });
+    expect(createSyncSettingsStore(settingsFile()).get()).toMatchObject({ signedIn: true, email: 'good@example.com' });
+  });
+
   it('weak keyring: keys stay in memory, the next launch is locked, unlock resumes with zero re-enrolment', async () => {
     const first = make({ weak: true });
     expect((await first.info()).settings.secretStoreWeak).toBe(true);

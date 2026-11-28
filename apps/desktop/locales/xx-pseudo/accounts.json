@@ -316,6 +316,7 @@
   "accounts.activity.busy": "⟦Ŵøŕķîñĝ... ···⟧",
   "accounts.activity.device": "⟦Ðéṽîçé ··⟧",
   "accounts.activity.more": "⟦{n} ɱøŕé ··⟧",
+  "accounts.activity.partial": "⟦{n}+ îţéɱš îñ ţĥîš çĥåñĝé ······⟧",
   "accounts.syncPaused.sendTitle": "⟦Šýñç þåüšéð: ɱåñý ðéļéţîøñš ········⟧",
   "accounts.syncPaused.receiveTitle": "⟦Šýñç þåüšéð: ɱåñý ðéļéţîøñš ƒŕøɱ åñøţĥéŕ ðéṽîçé ··············⟧",
   "accounts.syncPaused.sendBody": "⟦Ţĥîš ðéṽîçé îš åƀøüţ ţø ðéļéţé ţĥéšé îţéɱš ƒŕøɱ ýøüŕ åççøüñţ: ··················⟧",

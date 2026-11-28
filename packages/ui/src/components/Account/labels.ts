@@ -294,6 +294,7 @@ export const DEFAULT_ACTIVITY_LABELS: ActivityLabels = {
   busy: 'Working...',
   device: 'Device',
   more: '{n} more',
+  partial: '{n}+ items in this change',
 };
 
 export const DEFAULT_SYNC_PAUSED_LABELS: SyncPausedLabels = {

@@ -190,11 +190,13 @@ export interface ActivityBatch {
   id: string; at: string; device: string; /** Initial upload etc.: no Undo. */ system?: boolean; undone?: boolean;
   items: Array<{ id: string; summary: string; typeLabel: string; op: ActivityOp }>;
   /** How many items undoing this batch would delete (the host knows); over `confirmThreshold` asks first. */ undoDeletes?: number;
+  /** A huge batch shown from its first pages only: `items.length` is a lower bound ("N+ items") and `undoDeletes` is not final. */ partial?: boolean;
 }
-export interface UndoReport { skipped: SkippedItem[] }
-export type ActivityLabels = L<'title' | 'empty' | 'system' | 'undo' | 'undone' | 'opAdd' | 'opEdit' | 'opDelete' | 'skippedTitle' | 'busy' | 'device' | 'more'>;
+/** `needsConfirm`: the undo did not run; it would delete this many items (only answered when `confirm: false` was passed). */
+export interface UndoReport { skipped: SkippedItem[]; needsConfirm?: number }
+export type ActivityLabels = L<'title' | 'empty' | 'system' | 'undo' | 'undone' | 'opAdd' | 'opEdit' | 'opDelete' | 'skippedTitle' | 'busy' | 'device' | 'more' | 'partial'>;
 export interface ActivityProps {
-  batches: ActivityBatch[]; onUndo(batchId: string): Promise<UndoReport | void>; confirmThreshold?: number; maxItemsShown?: number;
+  batches: ActivityBatch[]; onUndo(batchId: string, opts?: { confirm?: boolean }): Promise<UndoReport | void>; confirmThreshold?: number; maxItemsShown?: number;
   busy?: boolean; error?: string; labels?: Partial<ActivityLabels>; confirmLabels?: Partial<ConfirmDeletesLabels> }
 
 export type SyncPausedLabels = L<'sendTitle' | 'receiveTitle' | 'sendBody' | 'receiveBody' | 'continue' | 'keepThem' | 'keepMine' | 'busy'>;

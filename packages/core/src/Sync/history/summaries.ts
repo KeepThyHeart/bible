@@ -57,7 +57,7 @@ function bnSummary(d: Record<string, unknown>): string {
   const title = clipped(bn.title);
   if (title) return title;
   const p = typeof d.path === 'string' ? d.path : '';
-  const base = p.split('/').pop()!.replace(/\.bn$/i, '').trim();
+  const base = p.split(/[\\/]/).pop()!.replace(/\.bn$/i, '').trim();
   return base ? clip(base, SUMMARY_MAX) : '';
 }
 

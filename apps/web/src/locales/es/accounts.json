@@ -390,7 +390,8 @@
       "skippedTitle": "Estos elementos se dejaron como estaban",
       "busy": "Procesando...",
       "device": "Dispositivo",
-      "more": "{n} más"
+      "more": "{n} más",
+      "partial": "{n}+ elementos en este cambio"
     },
     "type": {
       "user_note": "Nota",

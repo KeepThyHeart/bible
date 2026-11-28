@@ -316,6 +316,7 @@
   "accounts.activity.busy": "جارٍ التنفيذ...",
   "accounts.activity.device": "الجهاز",
   "accounts.activity.more": "{n} أخرى",
+  "accounts.activity.partial": "{n}+ عنصر في هذا التغيير",
   "accounts.syncPaused.sendTitle": "توقفت المزامنة: حذف كثير",
   "accounts.syncPaused.receiveTitle": "توقفت المزامنة: حذف كثير من جهاز آخر",
   "accounts.syncPaused.sendBody": "هذا الجهاز على وشك حذف هذه العناصر من حسابك:",

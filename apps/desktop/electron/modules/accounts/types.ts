@@ -47,7 +47,7 @@ export interface TrashItemDto { id: string; type: string; typeLabel: string; del
 export interface DeletedPageDto { items: TrashItemDto[]; more: boolean; before?: number; unreadable: number }
 export interface VersionDto { id: string; at: number; device?: string; deleted: boolean; text: string; current: boolean }
 export interface ActivityItemDto { id: string; type: string; typeLabel: string; summary: string; op: 'add' | 'edit' | 'delete'; unverified: boolean }
-export interface ActivityBatchDto { id: string; at: number; device?: string; system: boolean; undoDeletes: number; items: ActivityItemDto[] }
+export interface ActivityBatchDto { id: string; at: number; device?: string; system: boolean; undoDeletes: number; partial?: boolean; items: ActivityItemDto[] }
 export interface ActivityPageDto { batches: ActivityBatchDto[]; more: boolean; before?: number; unreadable: number }
 export interface HistoryReportDto {
   restored: number; deleted: number; skipped: Array<{ id: string; reason: string }>;

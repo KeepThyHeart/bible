@@ -168,6 +168,25 @@ describe('activity', () => {
   });
 });
 
+describe('activity of a huge batch', () => {
+  it('shows a bounded read as a partial entry and does not repeat the rest; undo counts all', async () => {
+    const mk = (n: number) => item(rid(n), { batch: B1, before: null, after: [n, { t: 'collection', d: { name: String(n) }, b: B1 }], cursor: 1000 - n });
+    const items = [];
+    for (let n = 1; n <= 40; n++) items.push(await mk(n));
+    const { client, api } = make({ activity: items, batch: items }, { pageSize: 4 });
+    const p1 = await client.activity();
+    expect(p1.batches).toHaveLength(1);
+    expect(p1.batches[0].partial).toBe(true);
+    expect(p1.batches[0].items.length).toBe(20);
+    expect(api.calls.filter((c) => c.kind === 'batch').length).toBe(5);
+    expect(p1.more).toBe(true);
+    const p2 = await client.activity({ before: p1.before });
+    expect(p2.batches).toHaveLength(0);
+    const r = await client.undo(B1);
+    expect(r.needsConfirm).toBe(40);
+  });
+});
+
 describe('restore', () => {
   async function trashed() {
     const note = rid(1), link = rid(2), other = rid(3);

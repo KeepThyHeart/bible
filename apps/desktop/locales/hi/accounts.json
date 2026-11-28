@@ -316,6 +316,7 @@
   "accounts.activity.busy": "काम हो रहा है...",
   "accounts.activity.device": "डिवाइस",
   "accounts.activity.more": "{n} और",
+  "accounts.activity.partial": "इस बदलाव में {n}+ आइटम",
   "accounts.syncPaused.sendTitle": "सिंक रुका: बहुत सारे हटाव",
   "accounts.syncPaused.receiveTitle": "सिंक रुका: दूसरे डिवाइस से बहुत सारे हटाव",
   "accounts.syncPaused.sendBody": "यह डिवाइस आपके खाते से ये आइटम हटाने वाला है:",

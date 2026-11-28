@@ -673,7 +673,7 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
           if (consent?.terms !== true || consent.ageConfirmed !== true) bad('consent');
           const email = f.email === undefined || f.email === '' ? undefined : str(f.email, 'email');
           const username = f.username === undefined || f.username === '' ? undefined : str(f.username, 'username');
-          s.pendingLogin = (email ?? username ?? '').trim() || undefined;
+          s.pendingLogin = (username ?? email ?? '').trim() || undefined;
           r = await a.signUp({
             ...(email ? { email } : {}), ...(username ? { username } : {}), password: str(f.password, 'password'),
             consent: { terms: true, ageConfirmed: true },

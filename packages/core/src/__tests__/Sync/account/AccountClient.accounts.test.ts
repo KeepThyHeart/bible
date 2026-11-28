@@ -119,6 +119,8 @@ describe('signUp (0235)', () => {
     const t = setup();
     await t.client.signUp({ email: 'r@example.org', username: 'rose.two', password: PW, consent: CONSENT });
     expect(await t.client.profile()).toEqual({ emailPending: 'r@example.org', pendingRev: 0, username: 'rose.two' });
+    // the pending address is never the remembered login nor shown as the account email (review 4 #1)
+    expect(t.deps.status.getSnapshot().accountEmail).toBeUndefined();
     await t.client.resendEmailVerification();
     expect(t.server.bodies.filter((b) => b.route === 'resendEmailVerification').map((b) => b.raw)).toEqual([{ email: 'r@example.org' }]);
     t.server.find('rose.two')!.emailRev = 1;

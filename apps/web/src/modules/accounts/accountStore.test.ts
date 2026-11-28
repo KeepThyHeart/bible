@@ -508,4 +508,43 @@ describe('review 2: automatic backups on this device', () => {
     emit({ event: 'syncStatus', status: { state: 'idle', pending: 0, opaque: 0 } });
     await vi.waitFor(() => expect(store.getSnapshot().info?.historyDays).toBe(0));
   });
+
+  it('refreshes the backups when the sync brake pauses (a backup was just written)', async () => {
+    let listed = 0;
+    const h = (req: UserDbRequest): unknown => {
+      if (req.op !== 'sync') return null;
+      if (req.action === 'configure' || req.action === 'status') return { state: 'idle', pending: 0, opaque: 0 };
+      if (req.action === 'backups') { listed++; return rows; }
+      if (req.action === 'api' && req.method === 'info') return { apiVersion: 1, signupOpen: true, quotaBytes: 1, minKdf: { m: 1, t: 1 }, minAge: 13, historyDays: 0 };
+      return null;
+    };
+    const { store, emit } = setup({}, h);
+    await store.start();
+    emit({ event: 'syncStatus', status: { state: 'idle', pending: 0, opaque: 0 } });
+    emit({ event: 'syncStatus', status: { state: 'paused', pending: 0, opaque: 0, paused: { direction: 'send', deletes: 9, byKind: {} } } as never });
+    await vi.waitFor(() => expect(listed).toBe(1));
+    expect(store.getSnapshot().backups).toEqual(rows);
+  });
+
+  it('asks for the info once at a time and backs off for a minute after a failure', async () => {
+    let infoCalls = 0;
+    let now = 1_000_000;
+    const h = (req: UserDbRequest): unknown => {
+      if (req.op !== 'sync') return null;
+      if (req.action === 'configure' || req.action === 'status') return { state: 'idle', pending: 0, opaque: 0 };
+      if (req.action === 'api' && req.method === 'info') { infoCalls++; throw new Error('offline'); }
+      return null;
+    };
+    const { store, emit } = setup({ now: () => now }, h);
+    await store.start();
+    for (let i = 0; i < 5; i++) emit({ event: 'syncStatus', status: { state: 'idle', pending: i, opaque: 0 } });
+    await vi.waitFor(() => expect(infoCalls).toBe(1));
+    await new Promise((r) => setTimeout(r, 0));
+    emit({ event: 'syncStatus', status: { state: 'idle', pending: 9, opaque: 0 } });
+    await Promise.resolve();
+    expect(infoCalls).toBe(1);
+    now += 61_000;
+    emit({ event: 'syncStatus', status: { state: 'idle', pending: 10, opaque: 0 } });
+    await vi.waitFor(() => expect(infoCalls).toBe(2));
+  });
 });

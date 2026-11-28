@@ -316,6 +316,7 @@
   "accounts.activity.busy": "Procesando...",
   "accounts.activity.device": "Dispositivo",
   "accounts.activity.more": "{n} más",
+  "accounts.activity.partial": "{n}+ elementos en este cambio",
   "accounts.syncPaused.sendTitle": "Sincronización en pausa: muchas eliminaciones",
   "accounts.syncPaused.receiveTitle": "Sincronización en pausa: muchas eliminaciones desde otro dispositivo",
   "accounts.syncPaused.sendBody": "Este dispositivo está a punto de eliminar estos elementos de tu cuenta:",

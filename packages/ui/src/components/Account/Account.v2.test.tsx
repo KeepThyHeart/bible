@@ -407,6 +407,19 @@ describe('ItemHistory', () => {
   });
 });
 
+describe('Activity partial batch', () => {
+  it('shows "N+ items" and asks for the whole batch count before undoing', async () => {
+    const user = userEvent.setup();
+    const onUndo = vi.fn(async (_id: string, o?: { confirm?: boolean }) => (o?.confirm === false ? { skipped: [], needsConfirm: 5000 } : { skipped: [] }));
+    const items = [{ id: 'i1', summary: 'a', typeLabel: 'Notes', op: 'add' as const }];
+    render(<Activity batches={[{ id: 'p1', at: '2026-11-02T10:00:00Z', device: 'Phone', items, undoDeletes: 1, partial: true }]} onUndo={onUndo} />);
+    expect(screen.getByText('1+ items in this change')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(onUndo).toHaveBeenCalledWith('p1', { confirm: false });
+    expect((await screen.findAllByText(/5000|5,000/)).length).toBeGreaterThan(0);
+  });
+});
+
 describe('Activity', () => {
   const batches: ActivityBatch[] = [
     { id: 'b1', at: '2026-11-02T10:00:00Z', device: 'Phone', items: [{ id: 'i1', summary: 'Romans note', typeLabel: 'Notes', op: 'edit' }, { id: 'i2', summary: 'Gen 1:1', typeLabel: 'Highlights', op: 'delete' }], undoDeletes: 0 },

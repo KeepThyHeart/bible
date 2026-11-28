@@ -379,7 +379,7 @@ export class DesktopSyncService {
       now: this.d.now,
     });
     this.d.settings.update({ signedIn: true, email: email ?? null });
-    if (email) this.status.set({ accountEmail: email });
+    if (email?.includes('@')) this.status.set({ accountEmail: email });
     // A key rotation asks for a re-encrypt once; keep the request until the engine actually runs (R3 M-1).
     if (bundle.account.consumeReencrypt()) this.pendingReencrypt = true;
     if (this.paused) {
@@ -553,11 +553,18 @@ export class DesktopSyncService {
     email?: string; username?: string; password: string; consent: Sync.SignupRequest['consent'];
     private?: boolean; syncWriting?: boolean;
   }): Promise<{ recoveryCode: string }> {
-    this.pendingLogin = v.email?.trim() || v.username?.trim() || undefined;
-    const res = await this.net(() => this.client().account.signUp({
-      email: v.email, username: v.username, password: v.password, consent: v.consent,
-      private: v.private === true, syncWriting: v.syncWriting === true,
-    }));
+    // With a username the address is only pending until verified, so the username is the login to remember.
+    this.pendingLogin = v.username?.trim() || v.email?.trim() || undefined;
+    let res: { recoveryCode: string; syncWriting: boolean };
+    try {
+      res = await this.net(() => this.client().account.signUp({
+        email: v.email, username: v.username, password: v.password, consent: v.consent,
+        private: v.private === true, syncWriting: v.syncWriting === true,
+      }));
+    } catch (err) {
+      this.pendingLogin = undefined; // a failed attempt (a typo) must not be remembered as the login
+      throw err;
+    }
     this.rememberLogin(this.pendingLogin);
     // The account exists now: a failure to record the checkbox must not lose the recovery code (the user can switch later).
     try { await this.engine?.setSyncWriting(res.syncWriting); } catch (err) {
@@ -576,6 +583,7 @@ export class DesktopSyncService {
       await this.net(() => this.client().account.signIn(v.login, v.password));
       this.rememberLogin(this.pendingLogin);
     } catch (err) {
+      this.pendingLogin = undefined;
       if (!this.d.settings.get().signedIn) {
         this.d.settings.update({ askPasswordEachLaunch: before });
         await this.secrets.useMemory(before || this.persistent.persistence === 'memory');
@@ -591,7 +599,25 @@ export class DesktopSyncService {
   }
 
   async recover(v: { login: string; code: string; newPassword: string }): Promise<{ recoveryCode: string }> {
-    return this.net(() => this.client().account.signInWithRecoveryCode(v.login, v.code, v.newPassword));
+    this.pendingLogin = v.login?.trim() || undefined;
+    try {
+      const r = await this.net(() => this.client().account.signInWithRecoveryCode(v.login, v.code, v.newPassword));
+      this.rememberLogin(this.pendingLogin);
+      return r;
+    } catch (err) {
+      this.pendingLogin = undefined;
+      throw err;
+    }
+  }
+
+  /** After a restore / start-over the login is not known here: read it from the sealed profile (username, else verified email). */
+  private async fillLoginFromProfile(): Promise<void> {
+    if (this.pendingLogin || this.d.settings.get().email) return;
+    try {
+      const p = await this.client().account.profile();
+      const login = p.username ?? p.email;
+      if (login) this.rememberLogin(login);
+    } catch { /* cosmetic */ }
   }
 
   async signOut(v: { wipeLocal: boolean }): Promise<void> {
@@ -727,11 +753,15 @@ export class DesktopSyncService {
   }
 
   async restoreWithEmailLink(v: { token: string; newPassword: string; signIn: boolean }): Promise<{ recoveryCode: string }> {
-    return this.net(() => this.client().account.restoreWithEmailLink(String(v.token).trim(), v.newPassword, { signIn: v.signIn === true }));
+    const r = await this.net(() => this.client().account.restoreWithEmailLink(String(v.token).trim(), v.newPassword, { signIn: v.signIn === true }));
+    if (v.signIn === true) await this.fillLoginFromProfile();
+    return r;
   }
 
   async startOver(v: { token: string; password: string; email?: string }): Promise<{ recoveryCode: string }> {
-    return this.net(() => this.client().account.startOver(String(v.token).trim(), v.password, v.email?.trim() || undefined));
+    const r = await this.net(() => this.client().account.startOver(String(v.token).trim(), v.password, v.email?.trim() || undefined));
+    await this.fillLoginFromProfile();
+    return r;
   }
 
   // --- 0235: "Sync my writing", the brake ------------------------------------------------------------------------
@@ -837,7 +867,7 @@ export class DesktopSyncService {
     const page = await this.net(() => this.requireHistory().activity(v.before !== undefined ? { before: v.before } : {}));
     return {
       batches: page.batches.map((b) => ({
-        id: b.id, at: b.at, ...(b.device !== undefined ? { device: b.device } : {}), system: b.system, undoDeletes: b.undoDeletes,
+        id: b.id, at: b.at, ...(b.device !== undefined ? { device: b.device } : {}), system: b.system, undoDeletes: b.undoDeletes, ...(b.partial ? { partial: true } : {}),
         items: b.items.map((i) => ({ id: i.id, type: i.type, typeLabel: i.typeLabel, summary: i.summary, op: i.op, unverified: i.unverified })),
       })),
       more: page.more, ...(page.before !== undefined ? { before: page.before } : {}), unreadable: page.unreadable,

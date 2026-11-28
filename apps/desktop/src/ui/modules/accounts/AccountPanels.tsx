@@ -117,16 +117,17 @@ export function ActivityPanel({ labels }: { labels: AccountLabelSets }) {
   useEffect(() => { void load(undefined, true); }, [load]);
 
   const shown: ActivityBatch[] = batches.map((b) => ({
-    id: b.id, at: time(b.at), device: b.device ?? '', system: b.system, undone: undone.has(b.id), undoDeletes: b.undoDeletes,
+    id: b.id, at: time(b.at), device: b.device ?? '', system: b.system, undone: undone.has(b.id), undoDeletes: b.undoDeletes, ...(b.partial ? { partial: true } : {}),
     items: b.items.map((i) => {
       const label = typeLabel(i.type);
       return { id: i.id, summary: describeSummary(i.summary, label), typeLabel: label, op: i.op };
     }),
   }));
-  const onUndo = async (batchId: string): Promise<UndoReport> => {
+  const onUndo = async (batchId: string, opts?: { confirm?: boolean }): Promise<UndoReport> => {
     const summaries = new Map(batches.flatMap((b) => b.items.map((i) => [i.id, i.summary] as const)));
-    const report = await undo(batchId);
+    const report = await undo(batchId, opts?.confirm !== false);
     if (!report) return { skipped: [] };
+    if (report.needsConfirm !== undefined) return { skipped: [], needsConfirm: report.needsConfirm };
     setUndone((cur) => new Set(cur).add(batchId));
     return { skipped: skippedOf(report, summaries, t) };
   };

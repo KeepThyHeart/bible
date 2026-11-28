@@ -316,6 +316,7 @@
   "accounts.activity.busy": "‏Working...‏",
   "accounts.activity.device": "‏Device‏",
   "accounts.activity.more": "‏{n} more‏",
+  "accounts.activity.partial": "‏{n}+ items in this change‏",
   "accounts.syncPaused.sendTitle": "‏Sync paused: many deletions‏",
   "accounts.syncPaused.receiveTitle": "‏Sync paused: many deletions from another device‏",
   "accounts.syncPaused.sendBody": "‏This device is about to delete these items from your account:‏",

@@ -390,7 +390,8 @@
       "skippedTitle": "These items were left as they are",
       "busy": "Working...",
       "device": "Device",
-      "more": "{n} more"
+      "more": "{n} more",
+      "partial": "{n}+ items in this change"
     },
     "type": {
       "user_note": "Note",
