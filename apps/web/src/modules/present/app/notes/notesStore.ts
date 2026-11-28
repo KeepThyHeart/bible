@@ -17,7 +17,7 @@ import { appendPinnedParagraph, insertItemText, insertPinned, setChoiceMarks } f
 import { withBlockIds } from './editor/blockIds';
 import { docToBlocks } from './editor/docToBlocks';
 import { docFromJSON, notesSchema, type ProseMirrorJSON } from './editor/schema';
-import { addBoldLine, appendTextParagraph, derivePlanItems, deriveServerPlan, docKey, isBlankDoc, moveSection, removeHighlightInDoc, samePlan, unlinkItemInDoc, type PlanItem } from './planOps';
+import { addBoldLine, appendTextParagraph, derivePlanItems, deriveServerPlan, docKey, isBlankDoc, moveSection, pinItemInDoc, removeHighlightInDoc, samePlan, unlinkItemInDoc, type PlanItem } from './planOps';
 import { createNotesDetector } from './detect';
 export { buildVerseOrder } from './verseOrder';
 export type { PlanItem } from './planOps';
@@ -124,6 +124,8 @@ class NotesStore extends Store {
 
   /** The plan item currently on screen (green in the Plan view), or null. */
   get livePlanItemId(): string | null { return this.playItemId; }
+  /** The plan item most recently shown from the notes (the phone uses it to tell its own shows apart). */
+  get lastShownItemId(): string | null { return this.lastShownId; }
 
   /** The presenter's translation for bare references: the service's own, else the reader's. */
   get module(): string {
@@ -692,15 +694,23 @@ class NotesStore extends Store {
   /** Save the chooser's choice: pin the item's text to exactly `item`. */
   pinItem(id: string, item: PresentItem): void {
     const span = this.spanOf(id);
-    if (this.view && span) setChoiceMarks(this.view, span.from, span.to, { pin: { item } });
+    if (this.view) { if (span) setChoiceMarks(this.view, span.from, span.to, { pin: { item } }); }
+    else this.applyItemEdit(id, (doc, it) => pinItemInDoc(doc, it, { item })); // Plan view: no editor mounted
     this.closeChooser();
     this.scheduleDetect(0);
+  }
+
+  /** Rewrite the document around item `id` without an editor (the Plan view). */
+  private applyItemEdit(id: string, edit: (doc: ProseMirrorJSON | null, item: NotesItem) => ProseMirrorJSON): void {
+    const item = this.itemById(id);
+    if (item) this.applyDoc(edit(this.currentDoc(), item), true);
   }
 
   /** "Not a hymn" / "Not a reference": the text stops being an item. */
   unlinkItem(id: string): void {
     const span = this.spanOf(id);
-    if (this.view && span) setChoiceMarks(this.view, span.from, span.to, 'unlink');
+    if (this.view) { if (span) setChoiceMarks(this.view, span.from, span.to, 'unlink'); }
+    else this.applyItemEdit(id, unlinkItemInDoc);
     this.closeChooser();
     this.scheduleDetect(0);
   }

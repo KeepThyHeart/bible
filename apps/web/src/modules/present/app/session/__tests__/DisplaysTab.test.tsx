@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   retry: vi.fn(),
   end: vi.fn(),
   link: vi.fn(),
+  ensure: vi.fn(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -28,6 +29,7 @@ vi.mock('../ensureSession', () => ({
   useSessionStatus: () => h.status,
   retryControllerSession: h.retry,
   endPresentation: h.end,
+  ensureControllerSession: h.ensure,
 }));
 vi.mock('../../../lib/screenLink', () => ({
   normalizePairCode: (v: string) => (/^[A-Z0-9]{6}$/i.test(v.replace(/[\s-]/g, '')) ? v.replace(/[\s-]/g, '').toUpperCase() : null),
@@ -51,7 +53,7 @@ beforeEach(() => {
 describe('DisplaysTab', () => {
   it('shows the screens count, the join section and the how-to until dismissed', () => {
     const { container } = render(<DisplaysTab />);
-    expect(container.textContent).toContain('2 screens connected');
+    expect(container.textContent).toContain('Screens connected: 2');
     expect(container.querySelector('#join')).not.toBeNull();
     expect(container.querySelector('.pz-howto')).not.toBeNull();
     fireEvent.click(byText(container, 'Got it'));
@@ -88,6 +90,38 @@ describe('DisplaysTab', () => {
     expect(h.end).not.toHaveBeenCalled();
     await act(async () => { fireEvent.click(byText(container, 'present.endYes')); });
     expect(h.end).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts or restores the session when it opens', () => {
+    render(<DisplaysTab />);
+    expect(h.ensure).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives each linking failure its own message', async () => {
+    const { container } = render(<DisplaysTab />);
+    const input = container.querySelector('input.pz-link-input') as HTMLInputElement;
+    const submit = async (outcome: string): Promise<void> => {
+      h.link.mockResolvedValue(outcome);
+      await act(async () => { fireEvent.input(input, { target: { value: 'abc123' } }); });
+      await act(async () => { fireEvent.submit(input.closest('form')!); });
+    };
+    await submit('unknown');
+    expect(container.textContent).toContain('That code is unknown or has expired');
+    await submit('ended');
+    expect(container.textContent).toContain('This presentation has ended');
+    await submit('error');
+    expect(container.textContent).toContain('Could not reach the server');
+  });
+
+  it('moves focus into the End confirmation, Escape cancels, and focus returns to End', async () => {
+    const { container } = render(<DisplaysTab />);
+    fireEvent.click(byText(container, 'End presentation'));
+    await act(async () => {});
+    const cancel = byText(container, 'common.cancel');
+    expect(document.activeElement).toBe(cancel);
+    await act(async () => { fireEvent.keyDown(cancel, { key: 'Escape' }); });
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.activeElement).toBe(byText(container, 'End presentation'));
   });
 
   it('offers a new presentation when there is no session', () => {

@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { useStore } from '../../../../hooks/useStore';
 import { API_BASE } from '../../../../utils/apiUrl';
 import { moduleStore } from '../../../../stores/moduleStore';
-import { settingsStore } from '../../../../stores/settingsStore';
 import { parseCommand, type CommandContext } from '../../lib/command/command';
 import { buildCommandContext } from '../../lib/command/commandContext';
 import type { PresentPassageItem } from '../../lib/protocol';
 import { tokenizeVerse } from '../../lib/tokenize';
+import { notesStore } from '../notes/notesStore';
 import type { PanelOutput } from './types';
 
 /** Verses of context shown on each side of the range unless "View whole chapter" is on. */
@@ -36,7 +36,7 @@ export function PassagePanel(props: { seed?: PresentPassageItem; query?: string;
   const { t } = useTranslation();
   const { seed } = props;
   const bibles = useStore(moduleStore, () => moduleStore.getBibleModules());
-  const [module, setModule] = useState(() => seed?.module ?? settingsStore.getDefaultBible());
+  const [module, setModule] = useState(() => seed?.module ?? notesStore.module);
   const ctx = useMemo(() => buildCommandContext({ defaultModule: module, modules: bibles.map((b) => b.abbreviation) }), [module, bibles.length]);
   const [text, setText] = useState(() => (seed ? refText(buildCommandContext({ defaultModule: seed.module }), seed) : props.query ?? ''));
   const [whole, setWhole] = useState(false);

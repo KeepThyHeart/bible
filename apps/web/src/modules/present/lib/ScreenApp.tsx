@@ -18,7 +18,9 @@ import { API_BASE } from '../../../utils/apiUrl';
 import { ViewerApp } from './ViewerApp';
 import { useFullscreen } from './viewerChrome';
 import { qrSvg } from './qr';
-import { buildPairLink, formatPairCode, readScreenCode, requestScreenCode, SCREEN_LINK_KEY } from './screenLink';
+import {
+  buildPairLink, formatPairCode, normalizeJoinCode, readScreenCode, requestScreenCode, SCREEN_LINK_KEY,
+} from './screenLink';
 import { openLobby, type Lobby } from './transport/lobbyChannel';
 
 const UNLINKED_KEY = 'present-screen-unlinked';
@@ -27,6 +29,10 @@ export const LOBBY_WAIT_MS = 600;
 export const NOTICE_MS = 6000;
 export const CLOSED_BACK_MS = 5000;
 const POLL_MS = 2000;
+/** After a network error the poll backs off (2s, 4s, 8s ...) up to this. */
+const MAX_BACKOFF_MS = 30_000;
+/** The code on the wall and its secret survive a reload of this tab (never localStorage: it is a bearer secret). */
+const PAIR_KEY = 'present-screen-pair';
 
 type Phase = 'checking' | 'lobby' | 'setup' | 'linked';
 
@@ -72,13 +78,59 @@ function writeRemembered(code: string | null): void {
   }
 }
 
-async function sessionExists(code: string): Promise<boolean> {
+/** `gone` only for a definite 404 or 410; a network error or a 5xx says nothing about the session. */
+async function sessionExists(code: string): Promise<'ok' | 'gone' | 'error'> {
   try {
     const response = await fetch(`${API_BASE}/api/present/j/${encodeURIComponent(code)}/state`);
-    return response.status === 200;
+    if (response.status === 200) return 'ok';
+    return response.status === 404 || response.status === 410 ? 'gone' : 'error';
   } catch {
-    return false;
+    return 'error';
   }
+}
+
+interface StoredPair {
+  pairCode: string;
+  screenSecret: string;
+}
+
+function readStoredPair(): StoredPair | null {
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(PAIR_KEY) ?? 'null') as Partial<StoredPair> | null;
+    return parsed && typeof parsed.pairCode === 'string' && typeof parsed.screenSecret === 'string'
+      ? { pairCode: parsed.pairCode, screenSecret: parsed.screenSecret }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredPair(pair: StoredPair | null): void {
+  try {
+    if (pair) sessionStorage.setItem(PAIR_KEY, JSON.stringify(pair));
+    else sessionStorage.removeItem(PAIR_KEY);
+  } catch {
+    // Kept in memory only.
+  }
+}
+
+/**
+ * `?join=<code>` is a one-shot hand-off: read it, drop it from the address so a
+ * reload after Unlink does not pull the screen back in, and fold it to the
+ * canonical 8-character code (null when it is not one).
+ */
+function takeJoinParam(): string | null {
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('join');
+  if (raw === null) return null;
+  params.delete('join');
+  const query = params.toString();
+  try {
+    window.history.replaceState(window.history.state, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
+  } catch {
+    // The address stays as it is.
+  }
+  return normalizeJoinCode(raw);
 }
 
 export function ScreenApp(): preact.JSX.Element {
@@ -91,7 +143,8 @@ export function ScreenApp(): preact.JSX.Element {
   // Bumped to restart the setup (new code) after an unlink or a session end.
   const [round, setRound] = useState(0);
   const phaseRef = useRef<Phase>('checking');
-  phaseRef.current = phase;
+  // The ref moves with the state at once: a lobby reply can arrive before the re-render.
+  const goPhase = useCallback((next: Phase) => { phaseRef.current = next; setPhase(next); }, []);
   const { isFullscreen, toggle } = useFullscreen();
 
   if (!lobbyRef.current) lobbyRef.current = openLobby();
@@ -100,21 +153,23 @@ export function ScreenApp(): preact.JSX.Element {
 
   const follow = useCallback((code: string, notice: boolean) => {
     writeRemembered(code);
+    writeStoredPair(null);
     setLinked({ code, notice });
     setNoticeOn(notice);
-    setPhase('linked');
+    goPhase('linked');
     lobbyRef.current?.post({ type: 'screen-linked', screenId, joinCode: code });
-  }, [screenId]);
+  }, [screenId, goPhase]);
 
   const backToSetup = useCallback((code: string | null) => {
     if (code) rememberUnlinked(code);
     writeRemembered(null);
+    writeStoredPair(null);
     setLinked(null);
     setNoticeOn(false);
     setPairCode(null);
-    setPhase('setup');
+    goPhase('setup');
     setRound(r => r + 1);
-  }, []);
+  }, [goPhase]);
 
   const unlink = useCallback(() => {
     const code = linked?.code ?? null;
@@ -122,80 +177,102 @@ export function ScreenApp(): preact.JSX.Element {
     backToSetup(code);
   }, [linked, screenId, backToSetup]);
 
+  // Hear the controllers of this browser. Subscribed once, on mount and before anything is
+  // posted: a reply to `who-is-there` or `screen-waiting` can come back before any later effect
+  // would have subscribed. What a message means depends on the phase (a ref, so it is current).
+  useEffect(() => {
+    const lobby = lobbyRef.current;
+    if (!lobby) return undefined;
+    return lobby.subscribe(message => {
+      const current = phaseRef.current;
+      if (current === 'linked' || current === 'checking') return;
+      if (message.type === 'controller-here') {
+        if (readUnlinked().includes(message.joinCode)) return;
+        follow(message.joinCode, true);
+      } else if (message.type === 'who-is-there' && current === 'setup') {
+        lobby.post({ type: 'screen-waiting', screenId, pairCode: pairCodeRef.current ?? undefined });
+      }
+    });
+  }, [follow, screenId]);
+  const pairCodeRef = useRef<string | null>(null);
+  pairCodeRef.current = pairCode;
+
   // Boot: ?join=<code>, then the remembered link, then same-browser controllers.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const direct = new URLSearchParams(window.location.search).get('join');
-      if (direct) {
-        follow(direct.trim(), false);
+      const direct = takeJoinParam();
+      if (direct && !readUnlinked().includes(direct)) {
+        follow(direct, false);
         return;
       }
       const remembered = readRemembered();
       if (remembered) {
-        if (await sessionExists(remembered)) {
-          if (!cancelled) follow(remembered, false);
+        const exists = await sessionExists(remembered);
+        if (cancelled) return;
+        // Only a definite "gone" forgets the link. When the network is down the wall keeps
+        // following it: the viewer retries on its own and reports the end of the session.
+        if (exists !== 'gone') {
+          follow(remembered, false);
           return;
         }
         writeRemembered(null);
-        if (cancelled) return;
       }
-      setPhase('lobby');
+      goPhase('lobby');
       lobbyRef.current?.post({ type: 'who-is-there' });
       await new Promise(resolve => setTimeout(resolve, LOBBY_WAIT_MS));
       // A controller-here during the wait has already moved the phase on.
-      if (!cancelled && phaseRef.current === 'lobby') setPhase('setup');
+      if (!cancelled && phaseRef.current === 'lobby') goPhase('setup');
     })();
     return () => { cancelled = true; };
-  }, [follow]);
-
-  // While not linked: a controller in this browser links us automatically.
-  useEffect(() => {
-    if (phase === 'linked' || phase === 'checking') return;
-    const lobby = lobbyRef.current;
-    return lobby?.subscribe(message => {
-      if (message.type === 'controller-here') {
-        if (readUnlinked().includes(message.joinCode)) return;
-        follow(message.joinCode, true);
-      } else if (message.type === 'who-is-there' && phaseRef.current === 'setup') {
-        lobby.post({ type: 'screen-waiting', screenId, pairCode: pairCodeRef.current ?? undefined });
-      }
-    });
-  }, [phase, follow, screenId]);
-  const pairCodeRef = useRef<string | null>(null);
-  pairCodeRef.current = pairCode;
+  }, [follow, goPhase]);
 
   // Setup: get a pairing code and watch for a controller to claim it.
   useEffect(() => {
     if (phase !== 'setup') return;
     let cancelled = false;
-    let code: string | null = null;
+    let pair: StoredPair | null = readStoredPair();
     let busy = false;
+    let failures = 0;
+    let nextAt = 0;
+    if (pair) setPairCode(pair.pairCode);
+
+    /** A network error keeps the code on the wall and retries later, 2s then 4s, 8s ... */
+    const backOff = (): void => {
+      failures++;
+      nextAt = Date.now() + Math.min(POLL_MS * 2 ** failures, MAX_BACKOFF_MS);
+    };
 
     const fresh = async (): Promise<void> => {
       const made = await requestScreenCode();
       if (cancelled) return;
       if (!made) {
-        code = null;
+        pair = null;
+        writeStoredPair(null);
         setPairCode(null);
-        return; // the next tick tries again
+        backOff();
+        return;
       }
-      code = made.pairCode;
-      setPairCode(code);
-      lobbyRef.current?.post({ type: 'screen-waiting', screenId, pairCode: code });
+      failures = 0;
+      pair = { pairCode: made.pairCode, screenSecret: made.screenSecret };
+      writeStoredPair(pair);
+      setPairCode(pair.pairCode);
+      lobbyRef.current?.post({ type: 'screen-waiting', screenId, pairCode: pair.pairCode });
     };
     const tick = async (): Promise<void> => {
-      if (busy) return;
+      if (busy || Date.now() < nextAt) return;
       busy = true;
       try {
-        if (!code) {
+        if (!pair) {
           await fresh();
           return;
         }
-        const result = await readScreenCode(code);
+        const result = await readScreenCode(pair.pairCode, pair.screenSecret);
         if (cancelled) return;
-        if (result === null) await fresh(); // expired or the server restarted
+        if (result.status === 'gone') await fresh(); // expired, or the server restarted
+        else if (result.status === 'error') backOff(); // keep the code on the wall
         else if (result.status === 'linked') follow(result.joinCode, false);
+        else failures = 0;
       } finally {
         busy = false;
       }

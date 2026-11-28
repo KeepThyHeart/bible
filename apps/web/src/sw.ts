@@ -140,6 +140,8 @@ const GAMES_PLAY_URL = new URL('games/play.html', self.location.href).href;
 /** The precache key of the page a navigation to `pathname` should get offline, else the app shell. */
 export function offlinePageFor(pathname: string): string {
   if (/(^|\/)present\/v\/[^/]+\/?$/.test(pathname)) return VIEWER_URL;
+  // The pairing screen is the viewer's page too (`ScreenApp` picks itself from the path).
+  if (/(^|\/)present\/screen\/?$/.test(pathname)) return VIEWER_URL;
   if (/(^|\/)present\/solo\/?$/.test(pathname)) return SOLO_URL;
   if (/(^|\/)watch\/?$/.test(pathname)) return WATCH_URL;
   if (/(^|\/)games\/(play|screen|solo)(\/.*)?$/.test(pathname)) return GAMES_PLAY_URL;

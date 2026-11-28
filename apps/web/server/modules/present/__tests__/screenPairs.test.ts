@@ -26,29 +26,29 @@ describe('ScreenPairs', () => {
   });
 
   it('reads waiting, then linked, and refuses a second link', () => {
-    const { pairCode } = pairs.create()!;
-    expect(pairs.read(pairCode)).toEqual({ status: 'waiting' });
+    const { pairCode, screenSecret } = pairs.create()!;
+    expect(pairs.read(pairCode, screenSecret)).toEqual({ status: 'waiting' });
     expect(pairs.link(pairCode, 'ABCD2345')).toBe(true);
-    expect(pairs.read(pairCode)).toEqual({ status: 'linked', joinCode: 'ABCD2345' });
+    expect(pairs.read(pairCode, screenSecret)).toEqual({ status: 'linked', joinCode: 'ABCD2345' });
     expect(pairs.link(pairCode, 'ZZZZ2345')).toBe(false);
   });
 
   it('expires waiting codes after 30 minutes', () => {
-    const { pairCode } = pairs.create()!;
+    const { pairCode, screenSecret } = pairs.create()!;
     t += PAIR_TTL_MS;
-    expect(pairs.read(pairCode)).toBeNull();
+    expect(pairs.read(pairCode, screenSecret)).toBeNull();
     expect(pairs.link(pairCode, 'ABCD2345')).toBe(false);
     expect(pairs.size).toBe(0);
   });
 
   it('keeps linked entries readable for 10 more minutes', () => {
-    const { pairCode } = pairs.create()!;
+    const { pairCode, screenSecret } = pairs.create()!;
     t += PAIR_TTL_MS - 1000;
     pairs.link(pairCode, 'ABCD2345');
     t += LINKED_GRACE_MS - 1;
-    expect(pairs.read(pairCode)).not.toBeNull();
+    expect(pairs.read(pairCode, screenSecret)).not.toBeNull();
     t += 2;
-    expect(pairs.read(pairCode)).toBeNull();
+    expect(pairs.read(pairCode, screenSecret)).toBeNull();
   });
 
   it('caps pending codes, and linked ones do not count', () => {
@@ -63,8 +63,16 @@ describe('ScreenPairs', () => {
     expect(pairs.create()).not.toBeNull();
   });
 
+  it('refuses a read without the screen secret, or with a wrong one', () => {
+    const { pairCode, screenSecret } = pairs.create()!;
+    expect(screenSecret.length).toBeGreaterThanOrEqual(22); // 128 bits, base64url
+    expect(pairs.read(pairCode, undefined)).toBeNull();
+    expect(pairs.read(pairCode, 'wrong')).toBeNull();
+    expect(pairs.read(pairCode, screenSecret)).toEqual({ status: 'waiting' });
+  });
+
   it('answers unknown codes with null', () => {
-    expect(pairs.read('AAAAAA')).toBeNull();
+    expect(pairs.read('AAAAAA', 'x')).toBeNull();
     expect(pairs.link('AAAAAA', 'ABCD2345')).toBe(false);
   });
 });
@@ -98,9 +106,13 @@ describe('screen pairing routes', () => {
   it('pairs a waiting screen with a controller session', async () => {
     const created = await request(app).post('/api/present/screens').send({});
     expect(created.status).toBe(201);
-    const { pairCode } = created.body as { pairCode: string };
+    const { pairCode, screenSecret } = created.body as { pairCode: string; screenSecret: string };
+    const read = (): request.Test => request(app).get(`/api/present/screens/${pairCode}`).set('X-Screen-Secret', screenSecret);
 
-    expect((await request(app).get(`/api/present/screens/${pairCode}`)).body).toEqual({ status: 'waiting' });
+    expect((await read()).body).toEqual({ status: 'waiting' });
+    // No secret, no answer: pair codes cannot be walked to collect join codes.
+    expect((await request(app).get(`/api/present/screens/${pairCode}`)).status).toBe(404);
+    expect((await request(app).get(`/api/present/screens/${pairCode}`).set('X-Screen-Secret', 'nope')).status).toBe(404);
 
     const s = await session();
     const linked = await request(app)
@@ -110,10 +122,10 @@ describe('screen pairing routes', () => {
     expect(linked.status).toBe(200);
     expect(linked.body).toEqual({ joinCode: s.joinCode });
 
-    const read = await request(app).get(`/api/present/screens/${pairCode}`);
-    expect(read.body).toEqual({ status: 'linked', joinCode: s.joinCode });
+    const after = await read();
+    expect(after.body).toEqual({ status: 'linked', joinCode: s.joinCode });
     // The screen's view never carries a control token.
-    expect(JSON.stringify(read.body)).not.toContain(s.controlToken);
+    expect(JSON.stringify(after.body)).not.toContain(s.controlToken);
   });
 
   it('refuses a link without the control token', async () => {
@@ -132,9 +144,15 @@ describe('screen pairing routes', () => {
       .post(`/api/present/s/${s.sessionId}/screens`)
       .set('X-Present-Token', s.controlToken)
       .send({ pairCode });
-    expect((await request(app).get('/api/present/screens/AAAAAA')).status).toBe(404);
-    for (let i = 0; i < 10; i++) expect((await link('AAAAAA')).status).toBe(404);
+    expect((await request(app).get('/api/present/screens/AAAAAA').set('X-Screen-Secret', 'x')).status).toBe(404);
+    for (let i = 0; i < 9; i++) expect((await link('AAAAAA')).status).toBe(404);
     expect((await link('AAAAAA')).status).toBe(429);
+  });
+
+  it('throttles guessing on the read route too', async () => {
+    let last = 0;
+    for (let i = 0; i < 15; i++) last = (await request(app).get('/api/present/screens/AAAAAA')).status;
+    expect(last).toBe(429);
   });
 
   it('rate limits screen requests per address', async () => {

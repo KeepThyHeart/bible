@@ -378,7 +378,17 @@ export function createPresentRoutes(options: PresentRouteOptions): Router {
   const SCREEN_REQUEST_WINDOW_MS = 10 * 60_000;
   const screenRequests = new Map<string, Attempts>();
 
+  /** Drop expired per-address records so the map cannot grow without bound. */
+  function pruneScreenRequests(): void {
+    if (screenRequests.size < 256) return;
+    const now = Date.now();
+    for (const [ip, r] of screenRequests) {
+      if (now - r.first > SCREEN_REQUEST_WINDOW_MS) screenRequests.delete(ip);
+    }
+  }
+
   router.post('/screens', (req, res): void => {
+    pruneScreenRequests();
     const ip = clientIp(req);
     const record = screenRequests.get(ip);
     if (!record || Date.now() - record.first > SCREEN_REQUEST_WINDOW_MS) {
@@ -400,8 +410,16 @@ export function createPresentRoutes(options: PresentRouteOptions): Router {
   });
 
   router.get('/screens/:pairCode', (req, res): void => {
-    const read = screenPairs.read(String(req.params.pairCode).toUpperCase());
+    // Reading needs the screen's own secret, so join codes cannot be collected by walking pair codes.
+    if (joinThrottled(req)) {
+      res.setHeader('Retry-After', String(Math.ceil(JOIN_ATTEMPT_WINDOW_MS / 1000)));
+      sendError(res, 429, ErrorCodes.RATE_LIMITED, 'Too many attempts');
+      return;
+    }
+    const secret = req.get('X-Screen-Secret');
+    const read = screenPairs.read(String(req.params.pairCode).toUpperCase(), secret);
     if (!read) {
+      recordFailedJoin(req);
       sendError(res, 404, ErrorCodes.NOT_FOUND, 'Screen code not found');
       return;
     }

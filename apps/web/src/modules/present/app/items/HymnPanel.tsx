@@ -64,16 +64,19 @@ export function HymnPanel(props: { seed?: PresentHymnItem; query?: string; onCha
     const order = seed && seed.hymnId === knownId ? seed.verseOrder : undefined;
     const verses = order ? order.filter((tok) => /^\d+$/.test(tok)).map(Number) : [];
     setSelected(verses.length ? [...new Set(verses)] : Array.from({ length: knownCount }, (_, i) => i + 1));
-    setRefrain(order ? order.includes('R') : false);
+    setRefrain(order ? order.includes('R') : !!chosen?.hasRefrain);
     setOpen(new Set());
   }, [knownId, knownCount]);
 
   const texts = useMemo(() => sectionTexts(detail && detail.id === knownId ? detail : null), [detail, knownId]);
 
-  const order = chosen && selected.length > 0 ? buildVerseOrder(chosen.verseCount, chosen.hasRefrain, selected, refrain) : undefined;
-  const orderPreview = chosen
-    ? (order ?? [...selected].sort((a, b) => a - b).map(String)).join(' ')
-    : '';
+  // All verses with the refrain off would give `undefined` (the hymn's own order, often with its refrain),
+  // so for a hymn that has a refrain spell the plain order out: what the preview shows is what is used.
+  const plain = [...selected].sort((a, b) => a - b).map(String);
+  const order = chosen && selected.length > 0
+    ? buildVerseOrder(chosen.verseCount, chosen.hasRefrain, selected, refrain) ?? (chosen.hasRefrain ? plain : undefined)
+    : undefined;
+  const orderPreview = chosen ? (order ?? plain).join(' ') : '';
 
   useEffect(() => {
     if (!chosen || selected.length === 0) { props.onChange(null); return; }

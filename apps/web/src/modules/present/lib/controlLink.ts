@@ -19,10 +19,21 @@
  */
 
 import type { ControllerSession } from '../stores/presentStore';
-import { parsePairLink, buildPairLink } from './screenLink';
 
-// The pairing link lives in screenLink.ts (the canonical place, shared with the light viewer bundle).
-export { parsePairLink, buildPairLink };
+/** `/present/p/<pairCode>`: a waiting screen's one-time pairing code (see `screenLink.ts`). */
+const PAIR_PATH = /^\/present\/p\/([0-9A-HJKMNP-TV-Z]{6})\/?$/;
+
+/** The URL a controller opens by scanning a waiting screen's QR. Nothing privileged. */
+export function buildPairLink(pairCode: string, origin?: string): string {
+  const base = origin ?? (typeof window !== 'undefined' ? window.location.origin : '');
+  return `${base}/present/p/${pairCode}`;
+}
+
+/** The pairing code in a `/present/p/<code>` path, if this is one. */
+export function parsePairLink(pathname: string): string | null {
+  const match = PAIR_PATH.exec(pathname);
+  return match ? match[1] : null;
+}
 
 // The Presenter's deep link (`formatAppLink('present')`, once core exports it). Kept local so this
 // module does not import `apps/present/route.ts` (and its popstate listeners) into the entry.

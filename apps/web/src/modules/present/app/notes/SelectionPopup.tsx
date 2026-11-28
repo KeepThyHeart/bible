@@ -177,7 +177,7 @@ export function SelectionPopup() {
   const { verse } = current.actions;
   // All three open the item dialog seeded with the selected text; saving pins `from`..`to`.
   const makeItem = (kind: 'passage' | 'hymn' | 'quote') => () => {
-    itemDialogStore.open({ mode: 'selection', from: current.from, to: current.to, query: current.text.replace(/\s+/g, ' '), kind });
+    itemDialogStore.open({ mode: 'selection', from: current.from, to: current.to, query: (kind === 'passage' && verse ? verse.matchedText : current.text).replace(/\s+/g, ' '), kind });
   };
 
   return (

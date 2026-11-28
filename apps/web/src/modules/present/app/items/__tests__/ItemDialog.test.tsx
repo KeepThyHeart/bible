@@ -4,7 +4,7 @@ import { render, fireEvent as rtlFireEvent, act, waitFor } from '@testing-librar
 const fireEvent = rtlFireEvent as unknown as { click(el: Element, init?: Record<string, unknown>): void; input(el: Element, init: Record<string, unknown>): void };
 
 const h = vi.hoisted(() => ({
-  show: vi.fn(), addItem: vi.fn(), pinItem: vi.fn(), pinRange: vi.fn(), unlinkItem: vi.fn(), itemById: vi.fn(),
+  show: vi.fn(), showItem: vi.fn(), addItem: vi.fn(), pinItem: vi.fn(), pinRange: vi.fn(), unlinkItem: vi.fn(), itemById: vi.fn(),
 }));
 
 // The @bible/ui barrel pulls in the whole kit (and core); the dialog only needs these two components.
@@ -24,7 +24,7 @@ vi.mock('../../../../../utils/apiUrl', () => ({ API_BASE: '' }));
 vi.mock('../../presenterSink', () => ({ presenterShow: h.show }));
 vi.mock('../../notes/notesStore', () => ({
   notesStore: {
-    addItem: h.addItem, pinItem: h.pinItem, pinRange: h.pinRange, unlinkItem: h.unlinkItem, itemById: h.itemById,
+    addItem: h.addItem, pinItem: h.pinItem, pinRange: h.pinRange, unlinkItem: h.unlinkItem, itemById: h.itemById, showItem: h.showItem, module: 'KJV',
     labelFor: (item: { kind: string; text?: string }) => (item.kind === 'quote' ? `Quote: ${item.text}` : 'x'),
     hymnById: () => undefined,
   },
@@ -106,6 +106,15 @@ describe('ItemDialog', () => {
     expect(h.pinItem).toHaveBeenCalledWith('n1', { kind: 'quote', text: 'New' });
     await act(async () => { fireEvent.click(btn('Not a reference')!); });
     expect(h.unlinkItem).toHaveBeenCalledWith('n1');
+  });
+
+  it('edit mode: Display now shows through the notes (green marker)', async () => {
+    h.itemById.mockReturnValue({ id: 'n1', kind: 'quote', label: 'q', status: 'ok', item: { kind: 'quote', text: 'Old' } });
+    render(<ItemDialog target={{ mode: 'edit', itemId: 'n1' }} onClose={() => {}} />);
+    await act(async () => { fireEvent.click(btn('Display now')!); });
+    expect(h.showItem).toHaveBeenCalledWith({ kind: 'quote', text: 'Old' }, 'n1');
+    expect(h.show).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="tabpanel"]')).toBeNull();
   });
 
   it('selection mode pins the range', async () => {

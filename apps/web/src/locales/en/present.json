@@ -343,7 +343,6 @@
       "fewer": "Show fewer"
     },
     "displays": {
-      "chip": "{count} screens",
       "copyFollow": "Copy follow-along link",
       "end": "End presentation",
       "ended": "The presentation has ended for every screen.",
@@ -367,11 +366,14 @@
       "openWindow": "Open a screen window",
       "openWindowHint": "For a second monitor or projector on this computer.",
       "sameBrowserLinked": "A screen in this browser was linked",
-      "screens": "{count} screens connected",
+      "screens": "Screens connected: {count}",
       "startNew": "Start a new presentation",
       "starting": "Starting the presentation…",
       "tab": "Displays",
-      "tryAgain": "Try again"
+      "tryAgain": "Try again",
+      "linkUnknown": "That code is unknown or has expired",
+      "linkEnded": "This presentation has ended. Start a new presentation and try again",
+      "linkStartFailed": "Could not start a presentation to link the screen to"
     },
     "helpButton": "Help",
     "history": {

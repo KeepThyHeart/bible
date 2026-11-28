@@ -32,6 +32,7 @@ import { Splitter } from './Splitter';
 import { DisplaysTab } from './session/DisplaysTab';
 import { SettingsTab } from './session/SettingsTab';
 import { ensureControllerSession } from './session/ensureSession';
+import { linkOutcomeText } from './session/linkMessages';
 import { useSameBrowserNotice } from './session/sameBrowser';
 import { deviceRoleStore, SCREEN_PATH, setDeviceRole } from './setup/deviceRole';
 import { RoleChooser } from './setup/RoleChooser';
@@ -64,9 +65,11 @@ function loadRightTab(): RightTab {
  * stores, so moving it into the app host later is a registration.
  *
  * The right column is Control | Displays | Settings tabs over the Preview
- * (50/50 by default). A device first picks its role (`RoleChooser`); a
- * controller always has a session (`ensureControllerSession`), so there is no
- * "go live" step.
+ * (50/50 by default). A device first picks its role (`RoleChooser`). There is no "go live" step, but the
+ * session is not started just because the Presenter opened: it starts (or a
+ * saved one is restored) when the Displays tab opens, a pair code is linked, or
+ * a screen in this browser waits. Until then everything runs on the local
+ * session and the preview.
  *
  * Plug-in points:
  *  - `NotesPane` (notes/NotesPane.tsx) is the whole Notes column.
@@ -112,25 +115,23 @@ export function PresenterApp() {
     try { localStorage.setItem(RIGHT_TAB_KEY, next); } catch { /* not remembered */ }
   };
 
-  // A controller always has a session. A pairing code from a scanned screen QR
-  // (`/present/p/<code>`, read at boot) makes this device a controller and links that screen.
+  // Boot hand-offs, once. A pairing code from a scanned screen QR (`/present/p/<code>`) makes
+  // this device a controller, starts the session and links that screen. A control link
+  // (`presentBoot.adopted`) also makes it a controller: such a device has no role yet and
+  // must not be shown the role chooser. Nothing else starts a session here (see the header).
   useEffect(() => {
     const code = presentBoot.pairCode;
-    if (code) {
-      presentBoot.pairCode = null;
-      setDeviceRole('controller');
-      void (async () => {
-        await ensureControllerSession();
-        const held = presentStore.session;
-        const outcome = held ? await linkScreen(held, code) : 'error';
-        setNotice(outcome === 'ok'
-          ? { ok: true, text: t('present.displays.linked', { defaultValue: 'Screen linked' }) }
-          : { ok: false, text: t('present.displays.linkBad', { defaultValue: 'That code did not work' }) });
-      })();
-      return;
-    }
-    if (role === 'controller') void ensureControllerSession();
-  }, [role]);
+    if (presentBoot.adopted && deviceRoleStore.role !== 'controller') setDeviceRole('controller');
+    if (!code) return;
+    presentBoot.pairCode = null;
+    setDeviceRole('controller');
+    void (async () => {
+      await ensureControllerSession();
+      const held = presentStore.session;
+      const outcome = held ? await linkScreen(held, code) : 'start-failed';
+      setNotice({ ok: outcome === 'ok', text: linkOutcomeText(t, outcome) });
+    })();
+  }, []);
 
   useEffect(() => {
     const onResize = (): void => setWidth(window.innerWidth);
@@ -246,7 +247,7 @@ export function PresenterApp() {
             title={t('present.viewersTooltip')}
           >
             <i class="fa-solid fa-tv" aria-hidden="true" />
-            {t('present.displays.chip', { count: connected ? view.viewers : '…', defaultValue: '{count} screens' })}
+            {t('present.viewersCount', { count: connected ? view.viewers : '…', defaultValue: 'Screens: {count}' })}
           </button>
         )}
         {/* Shows on the phone layout and when the wide-screen rail is off. */}
@@ -285,7 +286,7 @@ export function PresenterApp() {
         </div>
       )}
 
-      {role === null ? (
+      {role === 'viewer' ? null : role === null ? (
         <RoleChooser />
       ) : layout === 'phone' ? (
         <PhoneLayout onOpenHelp={() => setHelpOpen(true)} onAddToNotes={onAddToNotes} />

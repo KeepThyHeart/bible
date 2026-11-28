@@ -99,12 +99,14 @@ describe('PresenterApp role gate', () => {
     expect(root.querySelector('[role="tablist"]')).not.toBeNull();
   });
 
-  it('keeps the app reachable on a viewer device with a notice', async () => {
+  it('shows a viewer device only the notice and the header, not the controller grid', async () => {
     deviceRoleStore.set('viewer');
     const root = document.createElement('div');
     document.body.appendChild(root);
     await act(async () => { render(<PresenterApp />, root); });
     expect(root.querySelector('.pz-notice')).not.toBeNull();
-    expect(root.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(root.querySelector('.pz-appbar')).not.toBeNull();
+    expect(root.querySelector('[role="tablist"]')).toBeNull();
+    expect(root.querySelector('.pz-grid')).toBeNull();
   });
 });

@@ -343,7 +343,6 @@
       "fewer": "הצגת פחות"
     },
     "displays": {
-      "chip": "{count} מסכים",
       "copyFollow": "העתקת קישור למעקב",
       "end": "סיום המצגת",
       "ended": "המצגת הסתיימה בכל המסכים.",
@@ -367,11 +366,14 @@
       "openWindow": "פתיחת חלון מסך",
       "openWindowHint": "למסך שני או למקרן במחשב הזה.",
       "sameBrowserLinked": "מסך בדפדפן הזה קושר",
-      "screens": "{count} מסכים מחוברים",
+      "screens": "מסכים מחוברים: {count}",
       "startNew": "התחלת מצגת חדשה",
       "starting": "המצגת מתחילה…",
       "tab": "מסכים",
-      "tryAgain": "נסו שוב"
+      "tryAgain": "נסו שוב",
+      "linkUnknown": "הקוד הזה לא מוכר או שפג תוקפו",
+      "linkEnded": "המצגת הזו הסתיימה. התחילו מצגת חדשה ונסו שוב",
+      "linkStartFailed": "לא ניתן היה להתחיל מצגת לקישור המסך"
     },
     "helpButton": "עזרה",
     "history": {

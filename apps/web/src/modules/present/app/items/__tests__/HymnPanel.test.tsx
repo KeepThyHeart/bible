@@ -20,7 +20,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../../../utils/apiUrl', () => ({ API_BASE: '' }));
 vi.mock('../../presenterSink', () => ({ presenterShow: h.show }));
 vi.mock('../../notes/notesStore', () => ({
-  notesStore: { addItem: h.addItem, pinItem: vi.fn(), pinRange: vi.fn(), unlinkItem: vi.fn(), itemById: vi.fn(), labelFor: () => '' },
+  notesStore: { addItem: h.addItem, pinItem: vi.fn(), pinRange: vi.fn(), unlinkItem: vi.fn(), itemById: vi.fn(), showItem: vi.fn(), module: 'KJV', labelFor: () => '' },
 }));
 
 import { ItemDialog } from '../ItemDialog';
@@ -61,9 +61,11 @@ describe('HymnPanel', () => {
     await pickHymn();
     const boxes = document.querySelectorAll<HTMLInputElement>('.pz-item-dialog__verse input[type="checkbox"]');
     await act(async () => { fireEvent.click(boxes[2]); }); // verse 3 off
+    // The refrain defaults on (the hymn has one), so un-ticking a verse keeps it.
+    expect(document.querySelector('.pz-item-dialog__order')!.textContent).toContain('1 R 2 R 4 R');
+    await act(async () => { fireEvent.click(document.querySelector('.pz-item-dialog__refrain input')!); });
     expect(document.querySelector('.pz-item-dialog__order')!.textContent).toContain('1 2 4');
     await act(async () => { fireEvent.click(document.querySelector('.pz-item-dialog__refrain input')!); });
-    expect(document.querySelector('.pz-item-dialog__order')!.textContent).toContain('1 R 2 R 4 R');
     await act(async () => { fireEvent.click(btn('Add to plan')); });
     expect(h.addItem).toHaveBeenCalledWith(
       { kind: 'hymn', hymnId: 'amazing-grace', verseOrder: ['1', 'R', '2', 'R', '4', 'R'] }, 'Amazing Grace');
@@ -78,6 +80,6 @@ describe('HymnPanel', () => {
     await act(async () => { fireEvent.click(views[1]); });
     expect(document.querySelector('.pz-item-dialog__verse pre')!.textContent).toBe('Twas grace two');
     await act(async () => { fireEvent.click(btn('Display now')); });
-    expect(h.show).toHaveBeenCalledWith({ kind: 'hymn', hymnId: 'amazing-grace' }, 0);
+    expect(h.show).toHaveBeenCalledWith({ kind: 'hymn', hymnId: 'amazing-grace', verseOrder: ['1', 'R', '2', 'R', '3', 'R', '4', 'R'] }, 0);
   });
 });

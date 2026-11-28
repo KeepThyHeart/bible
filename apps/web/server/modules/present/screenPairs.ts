@@ -17,7 +17,7 @@
  * restart just makes the waiting screen request a new one (it sees a 404).
  */
 
-import { randomInt } from 'crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
 
 /** Crockford base32: no I, L, O, U. */
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -29,11 +29,15 @@ export const LINKED_GRACE_MS = 10 * 60_000;
 export const MAX_PENDING = 500;
 
 interface Entry {
+  /** SHA-256 of the screen's secret: only the screen that made the code may read it. */
+  secretHash: Buffer;
   expiresAt: number;
   joinCode: string | null;
   /** When it was linked; readable until `linkedAt + LINKED_GRACE_MS`. */
   linkedAt: number | null;
 }
+
+const hashSecret = (secret: string): Buffer => createHash('sha256').update(secret).digest();
 
 export type PairRead = { status: 'waiting' } | { status: 'linked'; joinCode: string };
 
@@ -68,22 +72,24 @@ export class ScreenPairs {
   }
 
   /** A new waiting code, or null when the pending cap is reached. */
-  create(): { pairCode: string; expiresAt: string } | null {
+  create(): { pairCode: string; expiresAt: string; screenSecret: string } | null {
     this.sweep();
     if (this.pendingCount() >= MAX_PENDING) return null;
 
     let code = ScreenPairs.newCode();
     while (this.entries.has(code)) code = ScreenPairs.newCode();
     const expiresAt = this.now() + PAIR_TTL_MS;
-    this.entries.set(code, { expiresAt, joinCode: null, linkedAt: null });
-    return { pairCode: code, expiresAt: new Date(expiresAt).toISOString() };
+    // 128 bits: reading a code (and so its join code) needs it, so codes cannot be enumerated.
+    const screenSecret = randomBytes(16).toString('base64url');
+    this.entries.set(code, { secretHash: hashSecret(screenSecret), expiresAt, joinCode: null, linkedAt: null });
+    return { pairCode: code, expiresAt: new Date(expiresAt).toISOString(), screenSecret };
   }
 
-  /** What a screen sees; null when unknown or expired. */
-  read(code: string): PairRead | null {
+  /** What a screen sees; null when unknown, expired, or the secret is missing or wrong (constant-time compare). */
+  read(code: string, secret: string | undefined): PairRead | null {
     this.sweep();
     const e = this.entries.get(code);
-    if (!e) return null;
+    if (!e || typeof secret !== 'string' || !timingSafeEqual(hashSecret(secret), e.secretHash)) return null;
     return e.joinCode !== null ? { status: 'linked', joinCode: e.joinCode } : { status: 'waiting' };
   }
 

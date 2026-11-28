@@ -1,12 +1,13 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../../../hooks/useStore';
 import { presentStore } from '../../stores/presentStore';
 import { usePresenter } from '../../study/usePresenter';
 import { buildFollowLink } from '../../lib/controlLink';
-import { linkScreen, normalizePairCode } from '../../lib/screenLink';
+import { linkScreen, normalizePairCode, type LinkOutcome } from '../../lib/screenLink';
 import { HandoffSection, JoinSection, useCopy } from '../control/sections';
-import { endPresentation, retryControllerSession, useSessionStatus } from './ensureSession';
+import { endPresentation, ensureControllerSession, retryControllerSession, useSessionStatus } from './ensureSession';
+import { linkOutcomeText } from './linkMessages';
 
 export const HOWTO_SEEN_KEY = 'present-howto-seen';
 
@@ -48,7 +49,7 @@ function HowTo() {
 function LinkScreen(props: { session: NonNullable<typeof presentStore.session> }) {
   const { t } = useTranslation();
   const [value, setValue] = useState('');
-  const [result, setResult] = useState<'ok' | 'bad' | 'error' | null>(null);
+  const [result, setResult] = useState<LinkOutcome | 'bad' | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: Event): Promise<void> => {
@@ -58,7 +59,7 @@ function LinkScreen(props: { session: NonNullable<typeof presentStore.session> }
     setBusy(true);
     const outcome = await linkScreen(props.session, code);
     setBusy(false);
-    setResult(outcome === 'ok' ? 'ok' : outcome === 'unknown' ? 'bad' : 'error');
+    setResult(outcome);
     if (outcome === 'ok') setValue('');
   };
 
@@ -85,9 +86,9 @@ function LinkScreen(props: { session: NonNullable<typeof presentStore.session> }
         </button>
       </div>
       <p role="status" class={result && result !== 'ok' ? 'pz-tabbody__error' : 'present-panel__hint'}>
-        {result === 'ok' && t('present.displays.linked', { defaultValue: 'Screen linked' })}
-        {result === 'bad' && t('present.displays.linkBad', { defaultValue: 'That code did not work' })}
-        {result === 'error' && t('present.displays.linkError', { defaultValue: 'Could not reach the server' })}
+        {result === 'bad'
+          ? t('present.displays.linkBad', { defaultValue: 'That code did not work' })
+          : result && linkOutcomeText(t, result)}
       </p>
     </form>
   );
@@ -108,6 +109,20 @@ export function DisplaysTab() {
   const { copied, copy } = useCopy();
   const [confirmEnd, setConfirmEnd] = useState(false);
   const connected = view.connection === 'live';
+
+  // The session starts (or a saved one is restored) when this tab is opened, not when the
+  // Presenter is: until someone sets up screens, everything runs on the local session.
+  useEffect(() => { void ensureControllerSession(); }, []);
+
+  // The End confirmation is a dialog: focus goes to Cancel when it opens and back to End when it closes.
+  const endRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmWasOpen = useRef(false);
+  useEffect(() => {
+    if (confirmEnd) cancelRef.current?.focus();
+    else if (confirmWasOpen.current) endRef.current?.focus();
+    confirmWasOpen.current = confirmEnd;
+  }, [confirmEnd]);
 
   if (!session) {
     return (
@@ -144,7 +159,7 @@ export function DisplaysTab() {
     <div class="pz-tabbody" data-tab="displays">
       <p class="pz-screens-chip" role="status">
         <i class="fa-solid fa-tv" aria-hidden="true" />
-        {t('present.displays.screens', { count: connected ? view.viewers : 0, defaultValue: '{count} screens connected' })}
+        {t('present.displays.screens', { count: connected ? view.viewers : 0, defaultValue: 'Screens connected: {count}' })}
       </p>
 
       <HowTo />
@@ -183,19 +198,24 @@ export function DisplaysTab() {
             {t('present.leave')}
           </button>
           {!confirmEnd && (
-            <button type="button" class="pz-btn" onClick={() => setConfirmEnd(true)}>
+            <button type="button" class="pz-btn" ref={endRef} onClick={() => setConfirmEnd(true)}>
               {t('present.displays.end', { defaultValue: 'End presentation' })}
             </button>
           )}
         </div>
         <p class="present-panel__hint">{t('present.leaveHint')}</p>
         {confirmEnd && (
-          <div class="pz-tabbody__row" role="alertdialog" aria-label={t('present.displays.end', { defaultValue: 'End presentation' })}>
+          <div
+            class="pz-tabbody__row"
+            role="alertdialog"
+            aria-label={t('present.displays.end', { defaultValue: 'End presentation' })}
+            onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setConfirmEnd(false); } }}
+          >
             <span>{t('present.endConfirm')}</span>
             <button type="button" class="pz-btn pz-btn--danger" onClick={() => { setConfirmEnd(false); void endPresentation(); }}>
               {t('present.endYes')}
             </button>
-            <button type="button" class="pz-btn" onClick={() => setConfirmEnd(false)}>{t('common.cancel')}</button>
+            <button type="button" class="pz-btn" ref={cancelRef} onClick={() => setConfirmEnd(false)}>{t('common.cancel')}</button>
           </div>
         )}
       </section>

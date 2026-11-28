@@ -17,12 +17,12 @@ import type { PlanItem } from './notes/notesStore';
 import type { NoteHighlight } from './notes/types';
 import { presenterSend, presenterSettled, presenterShow, usePresenterState } from './presenterSink';
 import { PlanRow } from './phone/PlanRow';
-import { PhoneAddRow, type PickerKind } from './phone/PhoneAddRow';
+import { PhoneAddRow } from './phone/PhoneAddRow';
 import { WordSheet } from './phone/WordSheet';
 import { Sheet } from './phone/Sheet';
 import { DisplaysTab } from './session/DisplaysTab';
 import { SettingsTab } from './session/SettingsTab';
-import { adoptShown, moveTarget, newestItem, rangeOnWall } from './phone/planLogic';
+import { adoptShown, moveTarget, newestItem, rangeOnWall, sameItem } from './phone/planLogic';
 import './phone/phone.css';
 
 const ADD_FALLBACK_MS = 2000;
@@ -48,7 +48,6 @@ export function PhoneLayout(props: {
   const planItems: PlanItem[] = useStore(notesStore, () => notesStore.planItems) ?? [];
   const liveId = useStore(notesStore, () => notesStore.livePlanItemId);
   const [sheet, setSheet] = useState<'displays' | 'settings' | null>(null);
-  const [picker, setPicker] = useState<PickerKind | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const removed = useStore(notesStore, () => notesStore.removed);
   const listRef = useRef<HTMLUListElement>(null);
@@ -97,6 +96,10 @@ export function PhoneLayout(props: {
     if (seenShown.current === undefined) { seenShown.current = newest?.id ?? null; return; }
     if (!newest || newest.id === seenShown.current) return;
     seenShown.current = newest.id;
+    // A show made from the notes (a plan row, the item dialog's edit mode) is already a plan row:
+    // adopting it would show it a second time, scroll, and maybe mark the wrong row.
+    const fromNotes = planItems.find((p) => p.id === notesStore.lastShownItemId || p.id === notesStore.livePlanItemId);
+    if (fromNotes && sameItem(fromNotes.item, newest.item)) return;
     const decision = adoptShown(newest.item, planItems);
     if (decision.action === 'reuse') {
       notesStore.showPlanItem(decision.id);
@@ -107,7 +110,6 @@ export function PhoneLayout(props: {
   }, [shown]);
 
   const addToPlan = (item: PresentItem, label?: string, show = true): void => {
-    setPicker(null);
     if (pending.current) clearTimeout(pending.current.timer);
     // If detection never yields a plan entry for it, at least put it on screen.
     const timer = setTimeout(() => {
@@ -144,7 +146,7 @@ export function PhoneLayout(props: {
         <div class="pz-phone-bar pzp-status">
           <span class="pz-screens-chip" role="status">
             <i class="fa-solid fa-tv" aria-hidden="true" />
-            {t('present.displays.chip', { count: view.connection === 'live' ? view.viewers : '…', defaultValue: '{count} screens' })}
+            {t('present.viewersCount', { count: view.connection === 'live' ? view.viewers : '…', defaultValue: 'Screens: {count}' })}
           </span>
           <span class="pz-phone-bar__spacer" />
           <button type="button" class="pz-btn" onClick={() => setSheet('displays')} aria-haspopup="dialog">
@@ -157,7 +159,7 @@ export function PhoneLayout(props: {
         <div class="pzp-controls">
           <OnScreenCard />
           <Transport />
-          <PhoneAddRow open={picker} onOpen={setPicker} onAdd={addToPlan} />
+          <PhoneAddRow />
         </div>
       </div>
 

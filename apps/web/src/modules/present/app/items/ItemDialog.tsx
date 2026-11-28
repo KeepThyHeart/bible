@@ -52,7 +52,9 @@ export function ItemDialog(props: { target: ItemDialogTarget; onClose(): void })
   const finish = () => onClose();
   const display = () => {
     if (!out) return;
-    presenterShow(out.item, out.index);
+    // Editing a note: show it through the notes, so the plan row turns green.
+    if (target.mode === 'edit') notesStore.showItem(out.item, target.itemId);
+    else presenterShow(out.item, out.index);
     finish();
   };
   const addToPlan = () => {
@@ -117,7 +119,8 @@ export function ItemDialog(props: { target: ItemDialogTarget; onClose(): void })
     </>
   );
 
-  const panelProps = tabPanelProps(ID_PREFIX, kind);
+  // Edit mode renders no Tabs, so the panel has no tab to be labelled by.
+  const panelProps = target.mode === 'edit' ? {} : tabPanelProps(ID_PREFIX, kind);
   return (
     <Dialog open onClose={finish} size="lg" title={title} footer={footer} className="pz-item-dialog">
       {target.mode !== 'edit' && (

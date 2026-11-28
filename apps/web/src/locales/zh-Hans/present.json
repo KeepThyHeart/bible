@@ -343,7 +343,6 @@
       "fewer": "收起"
     },
     "displays": {
-      "chip": "{count} 个屏幕",
       "copyFollow": "复制跟随链接",
       "end": "结束演示",
       "ended": "所有屏幕上的演示已结束。",
@@ -367,11 +366,14 @@
       "openWindow": "打开屏幕窗口",
       "openWindowHint": "用于本电脑的第二台显示器或投影仪。",
       "sameBrowserLinked": "已链接此浏览器中的一个屏幕",
-      "screens": "已连接 {count} 个屏幕",
+      "screens": "已连接的屏幕：{count}",
       "startNew": "开始新的演示",
       "starting": "正在开始演示…",
       "tab": "屏幕",
-      "tryAgain": "重试"
+      "tryAgain": "重试",
+      "linkUnknown": "该代码无效或已过期",
+      "linkEnded": "此演示已结束。请开始新的演示后再试",
+      "linkStartFailed": "无法开始用于连接屏幕的演示"
     },
     "helpButton": "帮助",
     "history": {

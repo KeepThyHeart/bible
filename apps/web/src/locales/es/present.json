@@ -343,7 +343,6 @@
       "fewer": "Mostrar menos"
     },
     "displays": {
-      "chip": "{count} pantallas",
       "copyFollow": "Copiar enlace para seguir",
       "end": "Terminar la presentación",
       "ended": "La presentación ha terminado en todas las pantallas.",
@@ -367,11 +366,14 @@
       "openWindow": "Abrir una ventana de pantalla",
       "openWindowHint": "Para un segundo monitor o proyector de este equipo.",
       "sameBrowserLinked": "Se vinculó una pantalla de este navegador",
-      "screens": "{count} pantallas conectadas",
+      "screens": "Pantallas conectadas: {count}",
       "startNew": "Iniciar una nueva presentación",
       "starting": "Iniciando la presentación…",
       "tab": "Pantallas",
-      "tryAgain": "Reintentar"
+      "tryAgain": "Reintentar",
+      "linkUnknown": "Ese código no existe o ha caducado",
+      "linkEnded": "Esta presentación ha terminado. Empieza una nueva presentación y vuelve a intentarlo",
+      "linkStartFailed": "No se pudo iniciar una presentación a la que vincular la pantalla"
     },
     "helpButton": "Ayuda",
     "history": {
