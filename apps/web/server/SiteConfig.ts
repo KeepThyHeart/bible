@@ -149,7 +149,18 @@ interface AccountsBlockConfig {
   privacyUrl?: string;
   /** Extra origins allowed to make cookie-authenticated writes, besides the origin of `publicUrl`. */
   allowedOrigins?: string[];
+  /** Key file for the master secret (alternative to the `KTH_ACCOUNTS_MASTER_KEY` environment variable); must be outside `apps/web/data`. */
+  masterKeyFile?: string;
+  /** Recoverable mode (default true): the server keeps an escrow wrap of each account key. */
+  recoverable?: boolean;
+  /** Allow sign-up with a username and no email (default true). */
+  allowUsernameOnly?: boolean;
+  /** Days of server-side version history (default 30; 0 = off). */
+  historyDays?: number;
+  /** Version-history budget per account in MB (default: the quota). */
+  historyMB?: number;
   email?: {
+    allowConsoleOnPublicHost?: boolean;
     kind?: string;
     host?: string;
     port?: number;
@@ -177,7 +188,15 @@ export interface AccountsSettings {
   termsUrl?: string;
   privacyUrl?: string;
   allowedOrigins: string[];
+  /** Path of the master key file (not a secret itself; the key is). */
+  masterKeyFile?: string;
+  recoverable?: boolean;
+  allowUsernameOnly?: boolean;
+  historyDays?: number;
+  historyMB?: number;
   email: {
+    /** Console mail with a non-loopback `publicUrl` (test sites; logs a warning at start). */
+    allowConsoleOnPublicHost?: boolean;
     kind: 'console' | 'smtp';
     host?: string;
     port?: number;
@@ -395,7 +414,13 @@ export class SiteConfig {
       allowedOrigins: Array.isArray(a.allowedOrigins)
         ? a.allowedOrigins.filter((o): o is string => typeof o === 'string' && !!o.trim()).map((o) => o.trim())
         : [],
+      masterKeyFile: str(a.masterKeyFile),
+      recoverable: a.recoverable !== false,
+      allowUsernameOnly: a.allowUsernameOnly !== false,
+      historyDays: typeof a.historyDays === 'number' ? a.historyDays : undefined,
+      historyMB: typeof a.historyMB === 'number' ? a.historyMB : undefined,
       email: {
+        allowConsoleOnPublicHost: e.allowConsoleOnPublicHost === true,
         kind: e.kind === 'smtp' ? 'smtp' : 'console',
         host: str(e.host),
         port: typeof e.port === 'number' ? e.port : undefined,
