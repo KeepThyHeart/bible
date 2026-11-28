@@ -7,7 +7,6 @@ import { AccountClient, AccountError, WeakPasswordError } from '../../../Sync/ac
 import type { AccountClientDeps } from '../../../Sync/account/AccountClient';
 import { openEscrowWrap, openProfile } from '../../../Sync/crypto/escrow';
 import type { EscrowRecipient } from '../../../Sync/crypto/escrow';
-import { LABELS } from '../../../Sync/crypto/labels';
 import { MemorySecretStore } from '../../../Sync/engine/ISecretStore';
 import type { SyncStatus, SyncStatusStore } from '../../../Sync/engine/SyncStatus';
 import { FLOOR } from '../crypto/fixtures';
@@ -190,7 +189,7 @@ describe('modes', () => {
     expect(await t.client.mode()).toEqual({ mode: 'private', escrowStale: false });
     // already private: nothing happens
     expect(await t.client.setMode('private', PW)).toEqual({});
-    noLeaks(t.server, PW, r.recoveryCode);
+    noLeaks(t.server, PW, r.recoveryCode!);
   });
 
   it("setMode('recoverable'): PUT keys escrow with a wrap of the current account key; a failure restarts the engine", async () => {
@@ -307,7 +306,7 @@ describe('reset links', () => {
   }
 
   it('resetMode reports the link kind without consuming it', async () => {
-    const { server, t } = await recoverableAccount();
+    const { server } = await recoverableAccount();
     const other = setup({ deviceId: 'fedcba9876543210' }, server);
     expect(await other.client.resetMode('tok-restore')).toBe('recoverable');
     expect(await other.client.resetMode('tok-restore')).toBe('recoverable');

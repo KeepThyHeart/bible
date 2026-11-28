@@ -1,11 +1,12 @@
 /** SyncApiClient (contracts 0063 §7/§8, task 0150 W3-A) against a fake fetch. */
 import { describe, it, expect, vi } from 'vitest';
 import { b64urlEncode } from '../../../Crypto';
+import type { KdfParamsJson } from '../../../Crypto';
 import { SyncApiClient } from '../../../Sync/engine/SyncApiClient';
 import { SyncHttpError, SyncNetworkError, SyncResponseError } from '../../../Sync/engine/ISyncTransport';
 
 const ID = 'ab'.repeat(16);
-const KDF = { id: 'argon2id', v: 19, m: 19456, t: 2, p: 1, salt: 'c2FsdA' };
+const KDF: KdfParamsJson = { id: 'argon2id', v: 19, m: 19456, t: 2, p: 1, salt: 'c2FsdA' };
 const SESSION = { accountId: ID, emailVerified: true, wrappedAk: 'w1', wrappedRecordIdKey: 'w2', keysets: [{ epoch: 1, wrappedDataKey: 'w3' }], currentEpoch: 1 };
 const ACCOUNT = { email: 'a@b.c', emailVerified: true, bytesUsed: 10, quotaBytes: 100, createdAt: '2026-01-01', recordCount: 1 };
 const DEVICE = { id: '0123456789abcdef', nameSealed: 'n', createdAt: 'c', lastSeenAt: 'l', userAgent: null, current: true };

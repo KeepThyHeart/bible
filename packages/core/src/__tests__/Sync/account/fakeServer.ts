@@ -254,6 +254,7 @@ export class FakeServer {
           });
           dropAll(a.id, s.token);
         }
+        return undefined;
       },
       async devices() { throw new Error('unused'); },
       async revokeDevice() { throw new Error('unused'); },
