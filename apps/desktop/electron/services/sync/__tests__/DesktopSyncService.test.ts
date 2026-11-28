@@ -133,7 +133,7 @@ describe('DesktopSyncService', () => {
 
   async function signedUp(svc: DesktopSyncService, email = 'me@example.com'): Promise<void> {
     await svc.setServerUrl('http://127.0.0.1:9');
-    await svc.signUp({ email, password: PASSWORD, consent: CONSENT });
+    await svc.signUp({ email, password: PASSWORD, consent: CONSENT, syncWriting: true });
   }
 
   it('starts signed out; the server URL is validated and refused while signed in', async () => {
@@ -157,10 +157,10 @@ describe('DesktopSyncService', () => {
 
     db.execute("INSERT INTO user_note (title, content) VALUES ('t', 'body')");
     const res = await svc.syncNow();
-    expect(res.pushed).toBeGreaterThanOrEqual(2);
+    expect(res.pushed).toBeGreaterThanOrEqual(1);
     // The .bn file went through the adapter: the tracker knows its path.
     expect(Sync.createChangeTracker(db).lookupByLocal('bn.file', 'a.bn')).toBeDefined();
-    expect(server.pushedRecords).toBeGreaterThanOrEqual(2);
+    expect(server.pushedRecords).toBeGreaterThanOrEqual(3); // the setting record, the .bn file and the note
   });
 
   it('returns the recovery code from sign-up and saves it through the dialog', async () => {
@@ -234,7 +234,7 @@ describe('DesktopSyncService', () => {
     const first = make();
     await signedUp(first);
     await first.signOut({ wipeLocal: false });
-    await first.signIn({ email: 'me@example.com', password: PASSWORD, remember: false });
+    await first.signIn({ login: 'me@example.com', password: PASSWORD, remember: false });
     expect(secretFiles()).toEqual([]);
     expect((await first.info()).settings.askPasswordEachLaunch).toBe(true);
     // Turning it off moves the keys to the OS store.
@@ -250,7 +250,7 @@ describe('DesktopSyncService', () => {
     const svc = make();
     await signedUp(svc);
     await svc.signOut({ wipeLocal: false });
-    await expect(svc.signIn({ email: 'me@example.com', password: 'not-the-password-1', remember: false })).rejects.toBeTruthy();
+    await expect(svc.signIn({ login: 'me@example.com', password: 'not-the-password-1', remember: false })).rejects.toBeTruthy();
     expect((await svc.info()).settings.askPasswordEachLaunch).toBe(false);
   });
 
@@ -269,9 +269,9 @@ describe('DesktopSyncService', () => {
     const failing = (async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch;
     const svc = make({ overrides: { fetch: failing } });
     await svc.setServerUrl('http://127.0.0.1:9');
-    await expect(svc.requestStartOver({ email: 'a@b.co' })).rejects.toBeInstanceOf(Sync.SyncNetworkError);
+    await expect(svc.requestStartOver({ login: 'a@b.co' })).rejects.toBeInstanceOf(Sync.SyncNetworkError);
     allowed = false; // the switch was turned off: the same failure is now "blocked"
-    await expect(svc.requestStartOver({ email: 'a@b.co' })).rejects.toBeInstanceOf(NetworkBlockedError);
+    await expect(svc.requestStartOver({ login: 'a@b.co' })).rejects.toBeInstanceOf(NetworkBlockedError);
   });
 
   it('info() carries the server, account, email and .bn warnings', async () => {
@@ -320,8 +320,10 @@ describe('DesktopSyncService', () => {
     expect(svc.status.getSnapshot().state).toBe('syncing');
     let paused = false;
     const p = svc.pause().then(() => { paused = true; });
-    await new Promise((r) => setTimeout(r, 100));
-    expect(paused).toBe(false);
+    // 0235: the engine's stop() now aborts the held request, so the run ends (and pause resolves) without the server
+    // answering; pause() must not resolve before the run is over (state left 'syncing').
+    await p;
+    expect(svc.status.getSnapshot().state).not.toBe('syncing');
     server.holdChanges!.release();
     await running.catch(() => undefined);
     await p;

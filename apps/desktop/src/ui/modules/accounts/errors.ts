@@ -6,7 +6,8 @@
 export const ACCOUNTS_FAILURES = [
   'bad_request', 'unauthorized', 'forbidden', 'not_found', 'conflict_email', 'email_unverified', 'quota_exceeded',
   'too_large', 'rate_limited', 'signup_closed', 'server_error', 'weak_password', 'crypto', 'network', 'network_blocked',
-  'internal',
+  'internal', 'conflict_username', 'unsupported_auth', 'invalid_username', 'invalid_email', 'identifier_required',
+  'escrow_unavailable', 'not_idle', 'system_batch', 'unknown_batch', 'history_failed', 'password_required',
 ] as const;
 export type AccountsFailureToken = (typeof ACCOUNTS_FAILURES)[number];
 
