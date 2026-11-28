@@ -7,7 +7,7 @@ import { describeItem } from '../study/usePresenter';
  * notes, plan), newest first, so one can be shown again or added to the notes.
  * Memory only; capped; de-duplicated by item (showing it again moves it to the top).
  */
-export interface ShownEntry { id: string; item: PresentItem; label: string }
+export interface ShownEntry { id: string; item: PresentItem; label: string; /** Where it was shown (a verse of a whole-chapter item), if said. */ index?: number }
 
 const CAP = 20;
 
@@ -15,17 +15,18 @@ function itemKey(item: PresentItem): string {
   return JSON.stringify(item);
 }
 
-function defaultLabel(item: PresentItem): string {
-  const index = item.kind === 'passage' ? item.verseStart ?? 0 : 0;
+function defaultLabel(item: PresentItem, at?: number): string {
+  // A whole chapter shown at a verse ("John 3:16" from the command box) reads as that verse.
+  const index = item.kind === 'passage' ? item.verseStart ?? at ?? 0 : 0;
   return describeItem(item, index) || (item.kind === 'quote' ? 'Quote' : item.kind);
 }
 
 class ShownStore extends Store {
   items: ShownEntry[] = [];
 
-  record(item: PresentItem, label?: string): void {
+  record(item: PresentItem, label?: string, index?: number): void {
     const id = itemKey(item);
-    const entry: ShownEntry = { id, item, label: label || defaultLabel(item) };
+    const entry: ShownEntry = { id, item, label: label || defaultLabel(item, index), ...(index !== undefined ? { index } : {}) };
     this.items = [entry, ...this.items.filter((e) => e.id !== id)].slice(0, CAP);
     this.notify();
   }

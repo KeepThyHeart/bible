@@ -24,7 +24,7 @@ export function HistoryList() {
           <li key={entry.id}>
             <button type="button" class="pz-history__item" title={entry.label}
               aria-label={t('present.history.showAria', { defaultValue: 'Show {label} again', label: entry.label })}
-              onClick={() => { void presenterShow(entry.item, entry.item.kind === 'passage' ? entry.item.verseStart : undefined); }}>
+              onClick={() => { void presenterShow(entry.item, entry.index ?? (entry.item.kind === 'passage' ? entry.item.verseStart : undefined)); }}>
               {entry.label}
             </button>
           </li>

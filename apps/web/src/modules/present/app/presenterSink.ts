@@ -51,7 +51,7 @@ export function presenterSettled(): Promise<unknown> {
 
 /** Send an intent to the live session, or, before going live, to the local one. Returns the live promise. */
 export function presenterSend(intent: PresentIntent): void | Promise<unknown> {
-  if (intent.type === 'show') shownStore.record(intent.item);
+  if (intent.type === 'show') shownStore.record(intent.item, undefined, intent.index);
   return sendUnrecorded(intent);
 }
 
@@ -71,7 +71,7 @@ export function presenterShow(item: PresentItem, index?: number): void | Promise
 
 /** Put an item up from the notes or plan: same as `presenterShow`; every show is history. */
 export function presenterShowFromNotes(item: PresentItem, index?: number): void | Promise<unknown> {
-  shownStore.record(item);
+  shownStore.record(item, undefined, index);
   return sendUnrecorded({ type: 'show', item, index });
 }
 
