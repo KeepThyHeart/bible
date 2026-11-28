@@ -23,6 +23,7 @@ import { perfRequestStart, perfScreenEnd, perfScreenStart, perfStartLongTasks } 
 import type { VerseSelectorPort } from './verseSelectorPort';
 import type { PanelHost } from './host';
 import { WordMeasurer } from './measure';
+import { renderFirstLook } from './firstLook';
 import { PracticeView } from './practiceView';
 import { renderToday } from './todayView';
 import { renderHome } from './homeView';
@@ -422,7 +423,24 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
     shell.setTab(nav.tab);
     shell.setChip(null);
     shell.setContent(holder);
-    practice.mount(holder);
+    const view = practice;
+    if (session.firstLook) {
+      const ctx = await requestVia(api, { type: 'getContext', passageId: session.passageId });
+      if (disposed) return false;
+      if (ctx.ok && (ctx.data as RequestMap['getContext']).verses.length > 0) {
+        holder.appendChild(
+          renderFirstLook(ctx.data as RequestMap['getContext'], () => {
+            if (practice !== view) return;
+            holder.replaceChildren();
+            view.mount(holder);
+          }),
+        );
+      } else {
+        view.mount(holder);
+      }
+    } else {
+      view.mount(holder);
+    }
     perfScreenEnd('practice');
     lastPainted = nav.view;
     scrollToTop();

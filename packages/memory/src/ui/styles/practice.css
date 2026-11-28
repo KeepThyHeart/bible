@@ -140,3 +140,23 @@
   background: var(--sm-success-soft);
   color: var(--sm-success-text);
 }
+
+/* First look: the whole verse before the first activity */
+.sm-app .sm-firstlook {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sm-s3);
+  max-inline-size: 42rem;
+}
+.sm-app .sm-firstlook-text {
+  padding: var(--sm-s3) var(--sm-s4);
+  border: 1px solid var(--sm-border);
+  border-radius: var(--sm-radius-lg);
+  background: var(--sm-surface-raised);
+  font-size: 1.15em;
+  line-height: 1.6;
+}
+.sm-app .sm-firstlook-verse { margin: 0 0 var(--sm-s2); }
+.sm-app .sm-firstlook-verse:last-child { margin-block-end: 0; }
+.sm-app .sm-firstlook-label { color: var(--sm-text-dim); font-size: 0.7em; }
+.sm-app .sm-firstlook-actions { display: flex; gap: var(--sm-s2); }

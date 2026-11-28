@@ -693,5 +693,12 @@
   "memory.ui.starters.listHasAll": "⟦{list} åļŕéåðý ĥåš åļļ øƒ ţĥéšé ṽéŕšéš. ·········⟧",
   "memory.ui.starters.addedToListSomeThere": "⟦Åððéð {added, plural, one {# verse} other {# verses}} ţø {list}; {existing, plural, one {# was} other {# were}} åļŕéåðý ţĥéŕé. ············⟧",
   "memory.ui.starters.addedToList": "⟦Åððéð {added, plural, one {# verse} other {# verses}} ţø {list}. ·····⟧",
-  "memory.ui.starters.addedToListFailedNote": "⟦ {failed, plural, one {# reference} other {# references}} ƒåîļéð. ·····⟧"
+  "memory.ui.starters.addedToListFailedNote": "⟦ {failed, plural, one {# reference} other {# references}} ƒåîļéð. ·····⟧",
+  "memory.ui.firstLook.start": "Start practicing",
+  "memory.ui.firstLook.hint": "Read this verse through first. Then you will practice it.",
+  "memory.ui.home.listVerses": "Verses",
+  "memory.ui.home.listVersesAria": "Show the verses in {name}",
+  "memory.ui.verses.practiceAnyway": "Practice anyway",
+  "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
+  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
 }

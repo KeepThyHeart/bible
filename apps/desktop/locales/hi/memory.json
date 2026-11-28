@@ -693,5 +693,12 @@
   "memory.ui.starters.listHasAll": "{list} में ये सभी पद पहले से हैं।",
   "memory.ui.starters.addedToListSomeThere": "{list} में {added, plural, one {# पद जोड़ा गया} other {# पद जोड़े गए}}; {existing, plural, one {# पहले से था} other {# पहले से थे}}।",
   "memory.ui.starters.addedToList": "{list} में {added, plural, one {# पद जोड़ा गया} other {# पद जोड़े गए}}।",
-  "memory.ui.starters.addedToListFailedNote": " {failed, plural, one {# संदर्भ विफल रहा} other {# संदर्भ विफल रहे}}।"
+  "memory.ui.starters.addedToListFailedNote": " {failed, plural, one {# संदर्भ विफल रहा} other {# संदर्भ विफल रहे}}।",
+  "memory.ui.firstLook.start": "Start practicing",
+  "memory.ui.firstLook.hint": "Read this verse through first. Then you will practice it.",
+  "memory.ui.home.listVerses": "Verses",
+  "memory.ui.home.listVersesAria": "Show the verses in {name}",
+  "memory.ui.verses.practiceAnyway": "Practice anyway",
+  "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
+  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
 }

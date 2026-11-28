@@ -179,7 +179,7 @@ export function nextFlowTarget(
       return first ? { passageId: first.passageId, rung: first.rung } : null;
     }
     case 'anyway': {
-      const first = anywayOrder(plan.passages, now, new Set(flow.visited))[0];
+      const first = anywayOrder(plan.passages, now, new Set(flow.visited), flow.all === true)[0];
       return first ? { passageId: first.passageId, rung: first.rung } : null;
     }
     case 'mixed': {
@@ -242,7 +242,7 @@ export function flowRemaining(plan: PlanView, flow: Flow, now: number, opts: Flo
     case 'today':
       return todayQueue(plan.passages, now, queueOpts(flow.skipped, opts)).items.length;
     case 'anyway':
-      return anywayOrder(plan.passages, now, new Set(flow.visited)).length;
+      return anywayOrder(plan.passages, now, new Set(flow.visited), flow.all === true).length;
     default:
       return null;
   }

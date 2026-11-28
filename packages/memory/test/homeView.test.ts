@@ -209,10 +209,24 @@ describe('Home: list tiles', () => {
     expect(t[2]!.querySelector('.kth-progress-tile__actions')).toBeNull();
   });
 
-  it('the title opens My verses filtered to that list', () => {
+  it('the Verses button opens My verses filtered to that list', () => {
+    const root = mount(twoLists());
+    tiles(root)[1]!.querySelector<HTMLButtonElement>('button.sm-home-tile-verses')!.click();
+    expect(host.navigations).toEqual([{ type: 'goVerses', list: 2 }]);
+  });
+
+  it('the title practises a list with work to do', () => {
     const root = mount(twoLists());
     tiles(root)[1]!.querySelector<HTMLButtonElement>('button.kth-link.kth-progress-tile__title')!.click();
-    expect(host.navigations).toEqual([{ type: 'goVerses', list: 2 }]);
+    expect(host.navigations).toEqual([]);
+    expect(host.flows.length).toBe(1);
+    expect(host.flows[0]!.kind === 'today' || host.flows[0]!.kind === 'anyway').toBe(true);
+  });
+
+  it('the title opens the verse list when there is nothing to practise', () => {
+    const root = mount(twoLists());
+    tiles(root)[2]!.querySelector<HTMLButtonElement>('button.kth-link.kth-progress-tile__title')!.click();
+    expect(host.navigations).toEqual([{ type: 'goVerses', list: 3 }]);
   });
 
   it('tags the practice focus list', () => {

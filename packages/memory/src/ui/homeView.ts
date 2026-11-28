@@ -267,16 +267,32 @@ function renderListTile(host: PanelHost, list: ListSummary, passages: readonly P
     );
   }
 
+  const versesBtn = flow ? button(
+    tr('memory.ui.home.listVerses', 'Verses'),
+    () => host.go({ type: 'goVerses', list: list.id }),
+    {
+      class: 'kth-btn kth-btn--sm sm-home-tile-verses',
+      attrs: { 'aria-label': tr('memory.ui.home.listVersesAria', 'Show the verses in {name}', { name: list.name }) },
+    },
+  ) : null;
+
   return progressTile({
     value: st.percent,
     ringLabel: tr('memory.ui.home.listRingLabel', '{name}: progress', { name: list.name }),
     ringTone: learned ? 'success' : 'accent',
     title: list.name,
-    onTitleClick: () => host.go({ type: 'goVerses', list: list.id }),
+    // Click the list: practise it when anything is due or outstanding, else open its verses.
+    onTitleClick: () => {
+      if (flow && action) runFlow(host, flow, action);
+      else host.go({ type: 'goVerses', list: list.id });
+    },
+    titleAria: flow
+      ? tr('memory.ui.home.listOpenPracticeAria', '{name}: start practicing', { name: list.name })
+      : tr('memory.ui.home.listVersesAria', 'Show the verses in {name}', { name: list.name }),
     badge: isFocus ? el('span', { class: 'sm-home-tag', text: tr('memory.ui.lists.focusTag', 'Practice focus') }) : null,
     status,
     statusTone: tone,
-    actions: [action],
+    actions: [action, versesBtn],
     className: `sm-home-tile${isFocus ? ' sm-home-tile-focus' : ''}`,
   });
 }

@@ -319,6 +319,7 @@ export function anywayOrder(
   passages: readonly PassageView[],
   now: number,
   visited: ReadonlySet<number>,
+  includeLearned = false,
 ): TodayItem[] {
   const dayStart = startOfLocalDay(now);
   const entries: Entry[] = passages
@@ -332,5 +333,9 @@ export function anywayOrder(
     .sort((a, b) => b.done - a.done || byPosition(a.e, b.e))
     .map((x) => x.e);
   const fresh = mergeNewByList(entries.filter((e) => e.info.status === 'new'));
-  return [...due, ...learning].map((e) => toItem(e, 'review')).concat(fresh.map((e) => toItem(e, 'new')));
+  // "Practice anyway" (a list's own button): learned verses not yet due come last, soonest review first.
+  const rest = includeLearned
+    ? entries.filter((e) => e.info.status !== 'new' && e.info.status !== 'learning' && !e.info.dueNow).sort(byDueThenAdded)
+    : [];
+  return [...due, ...learning, ...rest].map((e) => toItem(e, 'review')).concat(fresh.map((e) => toItem(e, 'new')));
 }

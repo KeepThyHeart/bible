@@ -47,7 +47,7 @@ export type View =
  */
 export type Flow =
   | { kind: 'today'; skipped: readonly number[]; startTotal?: number; list?: number }
-  | { kind: 'anyway'; visited: readonly number[]; startTotal?: number; list?: number }
+  | { kind: 'anyway'; visited: readonly number[]; startTotal?: number; list?: number; all?: boolean }
   | { kind: 'mixed'; visited: readonly number[]; startTotal?: number }
   | { kind: 'activity'; rung: Rung; visited: readonly number[]; startTotal?: number }
   | { kind: 'verse'; passageId: number };

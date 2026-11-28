@@ -977,6 +977,22 @@ describe('verse labels', () => {
     expect((view.step as { verses: { label: string }[] }).verses[0]?.label).toBe('3:35');
   });
 
+  it('flags the first session of a verse as a first look, once', async () => {
+    const start = verseId(JOHN, 3, 35);
+    const end = verseId(JOHN, 3, 36);
+    const { db, svc } = await activateForLabels([start, end]);
+    const passageId = await insertPassage(db, { startVerseId: start, endVerseId: end, reference: 'John 3:35-36', verseCount: 2 });
+    await db.run(
+      `INSERT INTO memory_card (passage_id, rung, state, interval_step, due_at, streak, last_score)
+       VALUES (?, 'blanks', 'new', -1, NULL, 0, NULL)`,
+      [passageId],
+    );
+    const first = await svc.startSession({ passageId, rung: 'blanks', restart: false });
+    expect(first.firstLook).toBe(true);
+    const again = await svc.startSession({ passageId, rung: 'blanks', restart: false });
+    expect(again.firstLook).toBeUndefined();
+  });
+
   // Kept last in this file: `verseIdEncodingTrusted` is only ever downgraded to
   // `false` by `verifyVerseIdEncoding`, never back (per service now, so this
   // ordering is no longer load-bearing).

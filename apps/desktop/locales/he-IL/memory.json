@@ -693,5 +693,12 @@
   "memory.ui.starters.listHasAll": "ברשימה {list} כבר יש את כל הפסוקים האלה.",
   "memory.ui.starters.addedToListSomeThere": "{added, plural, one {נוסף פסוק אחד} other {נוספו # פסוקים}} לרשימה {list}; {existing, plural, one {פסוק אחד כבר היה בה} other {# כבר היו בה}}.",
   "memory.ui.starters.addedToList": "{added, plural, one {נוסף פסוק אחד} other {נוספו # פסוקים}} לרשימה {list}.",
-  "memory.ui.starters.addedToListFailedNote": " {failed, plural, one {הפניה אחת נכשלה} other {# הפניות נכשלו}}."
+  "memory.ui.starters.addedToListFailedNote": " {failed, plural, one {הפניה אחת נכשלה} other {# הפניות נכשלו}}.",
+  "memory.ui.firstLook.start": "Start practicing",
+  "memory.ui.firstLook.hint": "Read this verse through first. Then you will practice it.",
+  "memory.ui.home.listVerses": "Verses",
+  "memory.ui.home.listVersesAria": "Show the verses in {name}",
+  "memory.ui.verses.practiceAnyway": "Practice anyway",
+  "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
+  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
 }

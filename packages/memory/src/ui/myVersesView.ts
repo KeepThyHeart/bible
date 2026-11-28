@@ -78,6 +78,18 @@ export function renderMyVerses(
   root.appendChild(
     el('div', { class: 'sm-verses-head' }, [
       renderPicker(host, plan, filter),
+      ...(typeof filter === 'number' && shown.length > 0
+        ? [button(tr('memory.ui.verses.practiceAnyway', 'Practice anyway'), () => {
+            void host.startFlow({ kind: 'anyway', visited: [], list: filter, all: true });
+          }, {
+            class: 'sm-btn sm-verses-practice-btn',
+            attrs: {
+              'aria-label': tr('memory.ui.verses.practiceAnywayAria', 'Practice {name} now, even if nothing is due', {
+                name: listName.get(filter) ?? '',
+              }),
+            },
+          })]
+        : []),
       button(tr('memory.ui.verses.addVerse', 'Add verse'), addVerse, { class: 'sm-btn sm-btn-primary sm-verses-add-btn' }),
     ]),
   );

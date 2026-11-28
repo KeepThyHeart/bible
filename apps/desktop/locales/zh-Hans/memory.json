@@ -693,5 +693,12 @@
   "memory.ui.starters.listHasAll": "{list}已包含所有这些经文。",
   "memory.ui.starters.addedToListSomeThere": "已将 {added} 节经文添加到{list}；{existing} 节已在其中。",
   "memory.ui.starters.addedToList": "已将 {added} 节经文添加到{list}。",
-  "memory.ui.starters.addedToListFailedNote": " {failed} 个出处添加失败。"
+  "memory.ui.starters.addedToListFailedNote": " {failed} 个出处添加失败。",
+  "memory.ui.firstLook.start": "Start practicing",
+  "memory.ui.firstLook.hint": "Read this verse through first. Then you will practice it.",
+  "memory.ui.home.listVerses": "Verses",
+  "memory.ui.home.listVersesAria": "Show the verses in {name}",
+  "memory.ui.verses.practiceAnyway": "Practice anyway",
+  "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
+  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
 }

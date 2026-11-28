@@ -135,3 +135,16 @@
 .sm-app .sm-home-tip {
   margin: 0;
 }
+
+/* Tiles: room for long list names (wrap instead of cutting them off) */
+.sm-app .sm-home-tile {
+  padding-block: var(--sm-s3);
+  padding-inline: var(--sm-s4);
+  gap: var(--sm-s3);
+  min-inline-size: min(16rem, 100%);
+}
+.sm-app .sm-home-tile .kth-progress-tile__body > .kth-progress-tile__title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
