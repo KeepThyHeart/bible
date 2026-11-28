@@ -19,7 +19,6 @@ export function useData<T>(load: () => Promise<T>, key: string, onUnauthorized: 
       },
     );
     return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled]);
   return state;
 }

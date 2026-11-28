@@ -8,7 +8,6 @@ import { featureIso2 } from '../isoNumeric';
 import { fmtNum } from '../format';
 import type { GeoMarker, GeoRow } from '../types';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 interface Shape { type: 'Feature'; id?: string | number; properties: { name?: string }; geometry: any }
 
 const W = 640;
