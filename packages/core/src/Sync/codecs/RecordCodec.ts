@@ -95,7 +95,21 @@ export interface RecordCodec {
   remove(localKey: string, ctx: CodecContext): void;
   /** Natural-key records get a derived id; others random. */
   naturalKey?(d: Record<string, unknown>): { scope: string; key: string } | null;
+  /**
+   * 0235 section 13: the row's category ('writing' does not sync while "Sync my writing" is off). Without this hook a
+   * kind is 'general' (the engine treats the desktop adapter kind 'bn.file' as writing).
+   */
+  category?(localKey: string, ctx: CodecContext): RecordCategory;
+  /** The same rule over a payload (`d` or `base_json`; `{}` when unknown, e.g. a tombstone). */
+  categoryOf?(d: Record<string, unknown>): RecordCategory;
+  /** 0235 section 14 B1: record ids of the parents this payload references through foreign keys (the brake's root test). */
+  parentIds?(d: Record<string, unknown>): RecordId[];
+  /** 0235 section 14 B1: the payload fields that hold a foreign key (HistoryClient's "restore with links"). */
+  fkFields?: readonly string[];
 }
+
+/** 0235 section 13. */
+export type RecordCategory = 'writing' | 'general';
 
 export interface CodecRegistry {
   byType(t: string): RecordCodec | undefined;

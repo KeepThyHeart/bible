@@ -30,12 +30,12 @@ export {
 // tracking
 export type { HlcClock } from './tracking/Hlc';
 export { createHlc, compareHlc, parseHlc } from './tracking/Hlc';
-export type { TrackedTable, DirtyRow, ChangeTracker } from './tracking/ChangeTracker';
+export type { TrackedTable, DirtyRow, ChangeTracker, RowCategory } from './tracking/ChangeTracker';
 export { createChangeTracker, coreTrackedTables } from './tracking/ChangeTracker';
 
 // codecs and merge
 export type {
-  ModuleRefResolver, CodecContext, CodecNote, DecodeResult, RecordCodec, CodecRegistry,
+  ModuleRefResolver, CodecContext, CodecNote, DecodeResult, RecordCodec, CodecRegistry, RecordCategory,
 } from './codecs/RecordCodec';
 export { createCoreCodecs, createCodecRegistry, RecordDecodeError } from './codecs/RecordCodec';
 export type {
@@ -68,8 +68,14 @@ export { SyncHttpError, SyncNetworkError, SyncResponseError } from './engine/ISy
 export { SyncApiClient } from './engine/SyncApiClient';
 export type { SyncStatus, SyncStatusStore } from './engine/SyncStatus';
 export { createSyncStatusStore } from './engine/SyncStatus';
-export type { SyncEngineOptions, SyncAdapter, SyncResult, SyncScheduler, SyncTimers, ChangedRow } from './engine/SyncEngine';
-export { SyncEngine, SEAL_LIMIT, SYNC_INTERVAL_MS, DEBOUNCE_MS, MAX_CONFLICT_RETRIES } from './engine/SyncEngine';
+export type {
+  SyncEngineOptions, SyncAdapter, SyncResult, SyncScheduler, SyncTimers, ChangedRow, AccountSettings, RestoreItem,
+  RestoreSkipReason, RestoreReport, KeepDeletedReport, BackupReason,
+} from './engine/SyncEngine';
+export {
+  SyncEngine, SEAL_LIMIT, SYNC_INTERVAL_MS, DEBOUNCE_MS, MAX_CONFLICT_RETRIES, SETTINGS_TYPE, BN_FILE_KIND, BATCH_GAP_MS,
+  BATCH_SPAN_MS, BRAKE_LIMITS, PURGE_BATCH,
+} from './engine/SyncEngine';
 
 // account
 export type { AccountClientDeps, AccountErrorCode, SignUpOptions } from './account/AccountClient';

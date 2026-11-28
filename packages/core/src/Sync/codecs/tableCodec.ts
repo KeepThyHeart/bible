@@ -47,6 +47,25 @@ const ADOPT_BY: Readonly<Record<string, readonly string[]>> = {
   reading_plan_day: ['plan_id', 'day_number'],
 };
 
+/**
+ * 0235 section 13: the "Sync my writing" category of each table. Tables not listed are 'general'. A function decides
+ * per row from a type column (`row` is a DB row or a payload; both use the registry column names).
+ */
+const WRITING_SOURCE_TYPES: readonly string[] = ['note', 'document', 'journal', 'prayer'];
+export const CATEGORY_RULES: Readonly<Record<string, 'writing' | ((row: Row) => 'writing' | 'general')>> = {
+  user_note: 'writing',
+  user_commentary: 'writing',
+  note_verse_link: 'writing',
+  content_verse_link: 'writing',
+  journal_entry: 'writing',
+  prayer_item: 'writing',
+  prayer_update: 'writing',
+  verse_link: (row) => (typeof row.source_type === 'string' && WRITING_SOURCE_TYPES.includes(row.source_type) ? 'writing' : 'general'),
+  pinned_item: (row) => (row.item_type === 'note' ? 'writing' : 'general'),
+};
+/** The column a per-row rule reads. */
+const CATEGORY_COLUMN: Readonly<Record<string, string>> = { verse_link: 'source_type', pinned_item: 'item_type' };
+
 export type ColumnRole = 'localId' | 'data' | 'fk' | 'module' | 'localOnly';
 
 export interface ColumnPlan {
@@ -273,6 +292,29 @@ export function createTableCodec(spec: TableSpec): RecordCodec {
   }
 
   const codec: RecordCodec = { type: spec.name, kind: spec.name, version: 1, encode, decode, upsert, remove };
+
+  const rule = CATEGORY_RULES[spec.name];
+  codec.categoryOf = (d) => (rule === undefined ? 'general' : rule === 'writing' ? 'writing' : rule(d));
+  codec.category = (localKey, ctx) => {
+    if (rule === undefined) return 'general';
+    if (rule === 'writing') return 'writing';
+    const parts = splitKey(spec, localKey);
+    const col = CATEGORY_COLUMN[spec.name];
+    const row = parts && col ? ctx.sql.queryOne<Row>(`SELECT ${q(col)} FROM ${q(spec.name)} WHERE ${where}`, parts) : undefined;
+    return row ? rule(row) : 'general';
+  };
+  codec.fkFields = spec.fks.map((f) => f.column);
+  codec.parentIds = (d) => {
+    const out: string[] = [];
+    for (const fk of spec.fks) {
+      const v = d[fk.column];
+      if (typeof v !== 'string' || !RECORD_ID.test(v)) continue;
+      const target = fkTarget(fk, 'typeColumn' in fk ? d[fk.typeColumn] : undefined);
+      if (target === null || target === undefined) continue;
+      if (!out.includes(v)) out.push(v);
+    }
+    return out;
+  };
   if (natural) {
     codec.naturalKey = (d) => {
       const parts: string[] = [];
