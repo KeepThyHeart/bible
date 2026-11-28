@@ -16,6 +16,11 @@ export interface SignUpFormLabels {
   /** `{age}` is replaced with `minAge`. */
   ageConfirm: string;
   noRecoveryWarning: string; submit: string; busy: string;
+  username: string; usernameHint: string; usernameInvalid: string; usernameTaken: string; usernameOrEmailRequired: string;
+  /** The section 6 explainer about what the email is for. */
+  emailExplainer: string; emailOptional: string;
+  privateMode: string; privateModeHint: string; privateModeForced: string;
+  syncWriting: string; syncWritingHint: string;
 }
 export interface RecoveryCodeLabels {
   title: string; intro: string; warning: string; download: string; copy: string; copied: string;
@@ -23,11 +28,11 @@ export interface RecoveryCodeLabels {
   confirmPrompt: string; confirmCharacter: string; mismatch: string; confirm: string;
 }
 export interface SignInFormLabels {
-  title: string; email: string; password: string; remember: string; rememberHint: string; forgot: string;
+  title: string; /** The "Email or username" field. */ login: string; password: string; remember: string; rememberHint: string; forgot: string;
   submit: string; busy: string;
 }
 export interface RecoverFormLabels {
-  title: string; intro: string; email: string; code: string; newPassword: string; confirmPassword: string;
+  title: string; intro: string; /** The "Email or username" field. */ login: string; code: string; newPassword: string; confirmPassword: string;
   passwordsDiffer: string; strength: string; tooWeak: string; submit: string; busy: string;
   noCodeTitle: string; startOverIntro: string; startOverWarning: string; startOver: string; startOverSent: string;
 }
@@ -38,6 +43,12 @@ export interface AccountPanelLabels {
   tooLarge: string; devices: string; thisDevice: string; lastSeen: string; revoke: string;
   changePassword: string; newRecoveryCode: string; signOut: string; signOutKeep: string; signOutWipe: string;
   signOutWipeWarning: string; cancel: string;
+  noEmail: string; username: string; mode: string; modeRecoverable: string; modePrivate: string;
+  /** `{time}` is replaced with the formatted time. */
+  recoveredNotice: string; dismiss: string; rotateRecommended: string; rotateNow: string;
+  /** `{n}` is replaced with the count. */
+  localOnly: string; syncWriting: string; yourAccount: string;
+  identity: string; changeMode: string; recentlyDeleted: string; activity: string;
 }
 export interface ChangePasswordLabels {
   title: string; current: string; next: string; confirm: string; passwordsDiffer: string; strength: string;
@@ -56,17 +67,39 @@ export interface SyncStatusLabels {
   lastSynced: string;
 }
 
-export interface SignUpFormProps { onSubmit(v: { email: string; password: string; consentTerms: boolean; ageConfirmed: boolean }): Promise<void>;
+export interface SignUpValues {
+  email?: string; username?: string; password: string; consentTerms: boolean; ageConfirmed: boolean;
+  /** "Only I can unlock" (private mode). Always true without an email. */
+  private: boolean;
+  /** "Sync my writing (notes, journal, prayers)"; default false. */
+  syncWriting: boolean;
+}
+export interface SignUpFormProps { onSubmit(v: SignUpValues): Promise<void>;
   checkStrength(pw: string): Promise<PasswordStrength>; minScore?: number; minAge: number; termsUrl?: string; privacyUrl?: string;
+  /** False when the server offers no escrow: "Only I can unlock" is then checked and locked. Default true. */
+  escrowAvailable?: boolean;
+  /** False when the server refuses username-only accounts: an email is then required. Default true. */
+  allowUsernameOnly?: boolean;
+  /** Set by the host after a 409 conflict_username answer, shown under the username field. */
+  usernameTaken?: boolean;
   busy?: boolean; error?: string; labels?: Partial<SignUpFormLabels> }
 /** Shows the code, asks for 4 characters at random positions; onConfirmed only after they match. */
 export interface RecoveryCodeStepProps { code: string; /* 8 groups */ onConfirmed(): void; onDownload?(): void; labels?: Partial<RecoveryCodeLabels> }
-export interface SignInFormProps { onSubmit(v: { email: string; password: string; remember: boolean }): Promise<void>;
+export interface SignInFormProps { onSubmit(v: { login: string; password: string; remember: boolean }): Promise<void>;
   onForgot(): void; showRemember: boolean; busy?: boolean; error?: string; labels?: Partial<SignInFormLabels> }
-export interface RecoverFormProps { onRecover(v: { email: string; code: string; newPassword: string }): Promise<void>;
-  onStartOver(email: string): Promise<void>; checkStrength: SignUpFormProps['checkStrength']; busy?: boolean; error?: string; labels?: Partial<RecoverFormLabels> }
-export interface AccountPanelProps { email: string; status: SyncStatus; usage: { bytesUsed: number; quotaBytes: number };
+export interface RecoverFormProps { onRecover(v: { login: string; code: string; newPassword: string }): Promise<void>;
+  onStartOver(login: string): Promise<void>; checkStrength: SignUpFormProps['checkStrength']; busy?: boolean; error?: string; labels?: Partial<RecoverFormLabels> }
+export type AccountMode = 'recoverable' | 'private';
+export interface AccountPanelProps { email?: string; username?: string; mode?: AccountMode;
+  status: SyncStatus; usage: { bytesUsed: number; quotaBytes: number };
   devices: Array<{ id: string; name: string; lastSeenAt: string; current: boolean }>;
+  /** ISO time of an email recovery the user has not dismissed yet; shows the notice. */
+  lastRecoveryAt?: string | null; onDismissRecoveryNotice?(): void;
+  /** The server says the master key may be compromised: prompts the user to rotate (onNewRecoveryCode / onRotate). */
+  rotateRecommended?: boolean; onRotate?(): void;
+  /** Items kept on this device only (writing while "Sync my writing" is off). */
+  localOnly?: number; syncWriting?: boolean; onSyncWriting?(): void;
+  onIdentity?(): void; onMode?(): void; onTrash?(): void; onActivity?(): void;
   onSyncNow(): void; onRevoke(id: string): Promise<void>; onChangePassword(): void; onNewRecoveryCode(): void;
   onSignOut(wipeLocal: boolean): Promise<void>; labels?: Partial<AccountPanelLabels> }
 export interface ChangePasswordFormProps { onSubmit(v: { current: string; next: string; signOutOthers: boolean }): Promise<void>;
@@ -75,3 +108,87 @@ export interface ChangePasswordFormProps { onSubmit(v: { current: string; next: 
 export interface PrivacyPanelProps { onExportPlain(): Promise<void>; onExportEncrypted(): Promise<void>; onExportServerData(): Promise<void>;
   onDeleteAccount(password: string): Promise<void>; serverSees: string[]; labels?: Partial<PrivacyPanelLabels> }
 export interface SyncStatusBadgeProps { status: SyncStatus; onClick?(): void; labels?: Partial<SyncStatusLabels> }
+
+/* ---- Task 0235: identity, mode, history, activity ---- */
+type L<K extends string> = Record<K, string>;
+type Check = (pw: string) => Promise<PasswordStrength>;
+
+/** One item the host could not restore or undo (and why). Never carries content. */
+export interface SkippedItem { id?: string; summary: string; reason: string }
+export interface ItemRef { id: string; /** Machine type, e.g. 'user_note'. */ type: string; /** Human type label, e.g. 'Notes'. */ typeLabel: string; summary: string }
+
+export type IdentityPanelLabels = L<'title' | 'email' | 'noEmail' | 'pendingEmail' | 'addEmail' | 'changeEmail' | 'newEmail' | 'removeEmail'
+  | 'removeEmailBlocked' | 'username' | 'noUsername' | 'setUsername' | 'changeUsername' | 'newUsername' | 'usernameInvalid' | 'currentPassword'
+  | 'save' | 'busy' | 'cancel' | 'verifyHint'>;
+export interface IdentityPanelProps {
+  email?: string; /** A new address waiting for its verification link. */ emailPending?: string; username?: string; mode: AccountMode;
+  onSetEmail(v: { email: string; password: string }): Promise<void>;
+  onRemoveEmail(v: { password: string }): Promise<void>;
+  onSetUsername(v: { username: string; password: string }): Promise<void>;
+  onClose?(): void; busy?: boolean; error?: string; labels?: Partial<IdentityPanelLabels> }
+
+export type ModeSettingLabels = L<'title' | 'recoverable' | 'recoverableHint' | 'private' | 'privateHint' | 'signsOutOthers' | 'clearHistory'
+  | 'clearHistoryHint' | 'password' | 'escrowStale' | 'needsEmail' | 'noEscrow' | 'submit' | 'busy' | 'cancel' | 'current'>;
+export interface ModeSettingProps {
+  mode: AccountMode; /** A verified email exists (needed for Recoverable). */ hasVerifiedEmail: boolean; escrowAvailable: boolean;
+  /** The server escrow key changed: the account reads as private until the wrap is added again. */ escrowStale?: boolean;
+  onSetMode(v: { mode: AccountMode; password: string; clearHistory: boolean }): Promise<void>;
+  onCancel?(): void; busy?: boolean; error?: string; labels?: Partial<ModeSettingLabels> }
+
+export type SyncWritingLabels = L<'title' | 'label' | 'hint' | 'confirmOff' | 'password' | 'turnOff' | 'turnOn' | 'cancel' | 'busy'>;
+export interface SyncWritingSettingProps {
+  enabled: boolean; onChange(v: { enabled: boolean; password?: string }): Promise<void>; busy?: boolean; error?: string;
+  labels?: Partial<SyncWritingLabels> }
+
+export type StartOverFormLabels = L<'title' | 'intro' | 'warning' | 'email' | 'newPassword' | 'confirmPassword' | 'passwordsDiffer' | 'strength'
+  | 'tooWeak' | 'submit' | 'busy'>;
+export interface StartOverFormProps {
+  /** The account has an email: the user retypes it (the server compares it with its hash). */ hasEmail: boolean;
+  checkStrength: Check; onSubmit(v: { newPassword: string; email?: string }): Promise<void>; busy?: boolean; error?: string;
+  labels?: Partial<StartOverFormLabels> }
+
+export type RestoreFormLabels = L<'title' | 'intro' | 'newPassword' | 'confirmPassword' | 'passwordsDiffer' | 'strength' | 'tooWeak'
+  | 'noSignIn' | 'submit' | 'busy' | 'startFresh' | 'privateIntro'>;
+export interface RestoreFormProps {
+  /** Answer of reset/check. `private` accounts can only start fresh. */ mode: AccountMode; checkStrength: Check;
+  onRestore(v: { newPassword: string; signIn: boolean }): Promise<void>;
+  onStartFresh(v: { newPassword: string; email?: string }): Promise<void>; hasEmail?: boolean;
+  busy?: boolean; error?: string; labels?: Partial<RestoreFormLabels>; startOverLabels?: Partial<StartOverFormLabels> }
+
+export interface DeletedItem extends ItemRef { deletedAt: string }
+export interface RestoreReport { restored: number; skipped: SkippedItem[] }
+export type RecentlyDeletedLabels = L<'title' | 'intro' | 'empty' | 'selectAll' | 'selectNone' | 'restoreSelected' | 'restore' | 'deleted'
+  | 'restoredCount' | 'skippedTitle' | 'busy'>;
+export interface RecentlyDeletedProps {
+  items: DeletedItem[]; onRestore(ids: string[]): Promise<RestoreReport | void>; busy?: boolean; error?: string;
+  labels?: Partial<RecentlyDeletedLabels> }
+
+export interface ItemVersion { id: string; at: string; device: string; text: string; deleted?: boolean }
+export type ItemHistoryLabels = L<'title' | 'empty' | 'versions' | 'current' | 'deleted' | 'device' | 'diffTitle' | 'noChange' | 'restore' | 'busy' | 'added' | 'removed'>;
+export interface ItemHistoryProps {
+  /** Newest first. */ versions: ItemVersion[]; /** The item's text now. */ current: string;
+  onRestore(versionId: string): Promise<void>; busy?: boolean; error?: string; labels?: Partial<ItemHistoryLabels> }
+
+export type ActivityOp = 'add' | 'edit' | 'delete';
+export interface ActivityBatch {
+  id: string; at: string; device: string; /** Initial upload etc.: no Undo. */ system?: boolean; undone?: boolean;
+  items: Array<{ id: string; summary: string; typeLabel: string; op: ActivityOp }>;
+  /** How many items undoing this batch would delete (the host knows); over `confirmThreshold` asks first. */ undoDeletes?: number;
+}
+export interface UndoReport { skipped: SkippedItem[] }
+export type ActivityLabels = L<'title' | 'empty' | 'system' | 'undo' | 'undone' | 'opAdd' | 'opEdit' | 'opDelete' | 'skippedTitle' | 'busy' | 'device' | 'more'>;
+export interface ActivityProps {
+  batches: ActivityBatch[]; onUndo(batchId: string): Promise<UndoReport | void>; confirmThreshold?: number; maxItemsShown?: number;
+  busy?: boolean; error?: string; labels?: Partial<ActivityLabels>; confirmLabels?: Partial<ConfirmDeletesLabels> }
+
+export type SyncPausedLabels = L<'sendTitle' | 'receiveTitle' | 'sendBody' | 'receiveBody' | 'continue' | 'keepThem' | 'keepMine' | 'busy'>;
+export interface SyncPausedBannerProps {
+  /** send: this device is about to delete things on the server; receive: other devices deleted things that are still here. */
+  direction: 'send' | 'receive'; deletes: Array<{ typeLabel: string; count: number }>;
+  onContinue(): Promise<void> | void; /** send: keep them (restore); receive: keep mine. */ onKeep(): Promise<void> | void;
+  busy?: boolean; labels?: Partial<SyncPausedLabels> }
+
+export type ConfirmDeletesLabels = L<'title' | 'body' | 'confirm' | 'cancel'>;
+export interface ConfirmDeletesDialogProps {
+  /** `{n}` in the body is replaced with the total. */ count: number; byType?: Array<{ typeLabel: string; count: number }>;
+  onConfirm(): void; onCancel(): void; labels?: Partial<ConfirmDeletesLabels> }

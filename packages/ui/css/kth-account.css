@@ -134,3 +134,31 @@ button.kth-account__badge { cursor: pointer; }
 .kth-account__badge-dot--syncing { background: var(--kth-accent); }
 .kth-account__badge-dot--offline { background: var(--kth-warning); }
 .kth-account__badge-dot--error { background: var(--kth-danger); }
+
+/* Task 0235: history, activity, paused-sync banner, dialog */
+.kth-account__diff {
+  margin: 0;
+  padding: var(--kth-space-2);
+  border: 1px solid var(--kth-border);
+  border-radius: 4px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.85em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 20rem;
+  overflow: auto;
+}
+.kth-account__diff-line { display: block; }
+.kth-account__diff-line--add { background: color-mix(in srgb, var(--kth-success) 20%, transparent); }
+.kth-account__diff-line--del { background: color-mix(in srgb, var(--kth-danger) 20%, transparent); }
+.kth-account__sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.kth-account__op { padding: 0 var(--kth-space-2); border-radius: 999px; background: var(--kth-accent-soft); font-size: 0.8em; }
+.kth-account__op--delete { background: color-mix(in srgb, var(--kth-danger) 20%, transparent); }
+.kth-account__op--add { background: color-mix(in srgb, var(--kth-success) 20%, transparent); }
+.kth-account__banner, .kth-account__dialog {
+  padding: var(--kth-space-3);
+  border: 1px solid var(--kth-warning);
+  border-radius: 6px;
+  background: var(--kth-bg-subtle);
+}
+.kth-account__group { margin-block-start: var(--kth-space-2); }

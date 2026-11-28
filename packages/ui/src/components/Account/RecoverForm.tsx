@@ -10,7 +10,7 @@ const MIN_SCORE = 3;
 /** RecoverFormLabels has no score names (frozen types), so the meter shows the bar and feedback only. */
 export function RecoverForm({ onRecover, onStartOver, checkStrength, busy = false, error, labels }: RecoverFormProps) {
   const l = { ...DEFAULT_RECOVER_LABELS, ...labels };
-  const [email, setEmail] = useState('');
+  const [login, setLogin] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -19,18 +19,18 @@ export function RecoverForm({ onRecover, onStartOver, checkStrength, busy = fals
   const [sending, setSending] = useState(false);
   const strength = usePasswordStrength(password, checkStrength);
   const differ = confirm !== '' && confirm !== password;
-  const canSubmit = !busy && email.trim() !== '' && code.trim() !== '' && strength !== null && strength.score >= MIN_SCORE && password === confirm;
+  const canSubmit = !busy && login.trim() !== '' && code.trim() !== '' && strength !== null && strength.score >= MIN_SCORE && password === confirm;
 
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!canSubmit) return;
-    onRecover({ email: email.trim(), code: code.trim(), newPassword: password }).catch(() => undefined);
+    onRecover({ login: login.trim(), code: code.trim(), newPassword: password }).catch(() => undefined);
   }
 
   async function startOver() {
     setSending(true);
     try {
-      await onStartOver(email.trim());
+      await onStartOver(login.trim());
       setSent(true);
     } catch {
       // The host reports failures through `error`.
@@ -43,7 +43,7 @@ export function RecoverForm({ onRecover, onStartOver, checkStrength, busy = fals
     <form className="kth-account" onSubmit={submit} noValidate>
       <h2 className="kth-account__title">{l.title}</h2>
       <p className="kth-account__intro">{l.intro}</p>
-      <TextField label={l.email} type="email" value={email} onChange={setEmail} autoComplete="username" disabled={busy} />
+      <TextField label={l.login} value={login} onChange={setLogin} autoComplete="username" disabled={busy} />
       <TextField label={l.code} value={code} onChange={setCode} autoComplete="off" mono disabled={busy} />
       <TextField label={l.newPassword} type="password" value={password} onChange={setPassword} autoComplete="new-password" disabled={busy} />
       <PasswordStrengthMeter strength={strength} label={l.strength} scoreLabels={[]} minScore={MIN_SCORE} tooWeak={l.tooWeak} active={password !== ''} />
@@ -67,7 +67,7 @@ export function RecoverForm({ onRecover, onStartOver, checkStrength, busy = fals
               <p role="status">{l.startOverSent}</p>
             ) : (
               <div className="kth-account__actions">
-                <button type="button" className="kth-btn kth-btn--danger" disabled={sending || email.trim() === ''} onClick={() => { void startOver(); }}>
+                <button type="button" className="kth-btn kth-btn--danger" disabled={sending || login.trim() === ''} onClick={() => { void startOver(); }}>
                   {l.startOver}
                 </button>
               </div>

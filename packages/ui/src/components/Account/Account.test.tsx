@@ -13,7 +13,7 @@ const score = (n: 0 | 1 | 2 | 3 | 4) => async (): Promise<PasswordStrength> => (
 const ok = async () => undefined;
 
 async function fillSignUp(user: ReturnType<typeof userEvent.setup>, pw = 'correct horse', confirm = pw) {
-  await user.type(screen.getByLabelText('Email address'), 'a@b.co');
+  await user.type(screen.getByLabelText('Email address (optional)'), 'a@b.co');
   await user.type(screen.getByLabelText('Password'), pw);
   await user.type(screen.getByLabelText('Confirm password'), confirm);
 }
@@ -32,7 +32,7 @@ describe('SignUpForm', () => {
     await user.click(screen.getByLabelText('I am at least 16 years old.'));
     expect(submit).toBeEnabled();
     await user.click(submit);
-    expect(onSubmit).toHaveBeenCalledWith({ email: 'a@b.co', password: 'correct horse', consentTerms: true, ageConfirmed: true });
+    expect(onSubmit).toHaveBeenCalledWith({ email: 'a@b.co', password: 'correct horse', consentTerms: true, ageConfirmed: true, private: false, syncWriting: false });
     expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', 'https://example.org/t');
   });
 
@@ -140,13 +140,13 @@ describe('SignInForm', () => {
     render(<SignInForm onSubmit={onSubmit} onForgot={() => undefined} showRemember />);
     const box = screen.getByLabelText(/Keep me signed in/);
     expect(box).not.toBeChecked();
-    await user.type(screen.getByLabelText('Email address'), 'a@b.co');
+    await user.type(screen.getByLabelText('Email or username'), 'a@b.co');
     await user.type(screen.getByLabelText('Password'), 'pw');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(onSubmit).toHaveBeenLastCalledWith({ email: 'a@b.co', password: 'pw', remember: false });
+    expect(onSubmit).toHaveBeenLastCalledWith({ login: 'a@b.co', password: 'pw', remember: false });
     await user.click(box);
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(onSubmit).toHaveBeenLastCalledWith({ email: 'a@b.co', password: 'pw', remember: true });
+    expect(onSubmit).toHaveBeenLastCalledWith({ login: 'a@b.co', password: 'pw', remember: true });
   });
 
   it('calls onForgot and shows the error', async () => {
@@ -163,14 +163,14 @@ describe('RecoverForm', () => {
     const user = userEvent.setup();
     const onRecover = vi.fn(ok);
     render(<RecoverForm onRecover={onRecover} onStartOver={ok} checkStrength={strong} />);
-    await user.type(screen.getByLabelText('Email address'), 'a@b.co');
+    await user.type(screen.getByLabelText('Email or username'), 'a@b.co');
     await user.type(screen.getByLabelText('Recovery code'), 'ABCD-EFGH');
     await user.type(screen.getByLabelText('New password'), 'correct horse');
     await user.type(screen.getByLabelText('Confirm new password'), 'correct horse');
     const submit = screen.getByRole('button', { name: 'Recover account' });
     await waitFor(() => expect(submit).toBeEnabled());
     await user.click(submit);
-    expect(onRecover).toHaveBeenCalledWith({ email: 'a@b.co', code: 'ABCD-EFGH', newPassword: 'correct horse' });
+    expect(onRecover).toHaveBeenCalledWith({ login: 'a@b.co', code: 'ABCD-EFGH', newPassword: 'correct horse' });
   });
 
   it('start over needs an email and shows the sent notice', async () => {
@@ -180,7 +180,7 @@ describe('RecoverForm', () => {
     await user.click(screen.getByRole('button', { name: /don't have my recovery code/ }));
     const start = screen.getByRole('button', { name: 'Email me a link to start over' });
     expect(start).toBeDisabled();
-    await user.type(screen.getByLabelText('Email address'), 'a@b.co');
+    await user.type(screen.getByLabelText('Email or username'), 'a@b.co');
     await user.click(start);
     expect(onStartOver).toHaveBeenCalledWith('a@b.co');
     expect(await screen.findByText(/an email is on its way/)).toBeInTheDocument();
@@ -189,7 +189,7 @@ describe('RecoverForm', () => {
   it('blocks a weak password', async () => {
     const user = userEvent.setup();
     render(<RecoverForm onRecover={ok} onStartOver={ok} checkStrength={score(1)} />);
-    await user.type(screen.getByLabelText('Email address'), 'a@b.co');
+    await user.type(screen.getByLabelText('Email or username'), 'a@b.co');
     await user.type(screen.getByLabelText('Recovery code'), 'X');
     await user.type(screen.getByLabelText('New password'), 'abc');
     await user.type(screen.getByLabelText('Confirm new password'), 'abc');
