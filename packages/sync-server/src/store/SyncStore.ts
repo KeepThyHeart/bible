@@ -109,6 +109,8 @@ export interface SyncStore {
     byEmailHash(h: Uint8Array): AccountRow | undefined; byUsernameHash(h: Uint8Array): AccountRow | undefined;
     byId(id: string): AccountRow | undefined;
     update(id: string, patch: Partial<Omit<AccountRow, 'id' | 'keyId'>>): void; delete(id: string): void;
+    /** Sets every stored escrow wrap to NULL (the operator turned Recoverable mode off); returns how many. */
+    clearEscrowWraps(): number;
     /** Changes the account's id; the caller must have deleted every child row first and must rewrite the sealed wraps right after (they bind the id). */
     rekey(oldId: string, newId: string): void };
   sessions: { create(s: SessionRow): void; byTokenHash(h: Uint8Array): SessionRow | undefined; touch(h: Uint8Array, at: number): void;
@@ -147,11 +149,15 @@ export interface SyncStore {
     page(accountId: string, q: HistoryPageQuery, maxBytes: number): Sync.HistoryResponse;
     /** Deletes every history version of the account. */
     clear(accountId: string): void;
+    /** Rotate with "also clear history": versions of rows written before now (seq below next_seq) are never kept again. */
+    setFloor(accountId: string): void;
     /** Every retained version by ascending change_seq, for GET export. */
     exportPage(accountId: string, afterChangeSeq: number, limit: number, maxBytes: number): { rows: HistoryExportRow[]; more: boolean } };
   emailTokens: { create(t: EmailTokenRow): void;
     /** Drops the account's outstanding tokens of one purpose (a newly issued token replaces older ones). */
     deleteForAccount(accountId: string, purpose: 'verify' | 'reset'): void; consume(hash: Uint8Array, purpose: 'verify' | 'reset', now: number): EmailTokenRow | undefined;
+    /** The address hash of the account's outstanding (even expired) verify token, if it carries one. */
+    pendingEmailHash(accountId: string): Uint8Array | undefined;
     /** Like `consume` without deleting the token. */
     peek(hash: Uint8Array, purpose: 'verify' | 'reset', now: number): EmailTokenRow | undefined };
 }

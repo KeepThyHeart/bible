@@ -30,6 +30,7 @@ export function historyRoutes(ctx: ServerContext): Router {
 
   r.get('/history', requireSession(ctx), handler((req, res) => {
     const { account } = authOf(res);
+    enforceLimit(ctx.limiter, 'history', account.id);
     const kind = req.query.kind;
     if (typeof kind !== 'string' || !KINDS.has(kind)) v.bad('invalid kind');
     const record = req.query.record;

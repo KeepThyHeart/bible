@@ -50,9 +50,9 @@ describe('escrow wraps at sign-up (D6)', () => {
     const t = makeMailServer();
     const a = await realAccount(t, { email: 'rec@example.com' });
     expect(await getAcct(t, a)).toMatchObject({ mode: 'recoverable', escrowStale: false, hasEmail: true });
-    // Before verification the same account reports private.
+    // Before verification the wrap is stored, so the account already reads recoverable (finding 3).
     const u = await realAccount(t, { email: 'unv@example.com', verify: false });
-    expect(await getAcct(t, u)).toMatchObject({ mode: 'private', escrowStale: false });
+    expect(await getAcct(t, u)).toMatchObject({ mode: 'recoverable', escrowStale: false, escrowStored: true });
   });
 
   it('refuses a wrap that cannot be used: wrong account id, wrong keyset, wrong length, no server escrow, no email', async () => {
@@ -160,12 +160,12 @@ describe('mode switches (D7, D8)', () => {
     expect((await getAcct(t, a))).toMatchObject({ profileSealed: sealedProfile, historyBytes: 0 });
   });
 
-  it('a stale escrow key id reports private plus escrowStale (the master key changed under the wrap)', async () => {
+  it('a stale escrow key id reports recoverable (wrap stored) plus escrowStale, but restore is refused', async () => {
     // The server's escrow key follows the master secret; a wrap made for another key id is "stale".
     const t = makeMailServer();
     const a = await realAccount(t, { email: 'stale@example.com' });
     t.sql.execute("UPDATE account SET escrow_key_id = '0123456789abcdef' WHERE id = ?", [a.accountId]);
-    expect(await getAcct(t, a)).toMatchObject({ mode: 'private', escrowStale: true });
+    expect(await getAcct(t, a)).toMatchObject({ mode: 'recoverable', escrowStale: true, escrowStored: true });
     const token = await resetLink(t, 'stale@example.com');
     expect((await post(t, '/reset/check', { token })).body).toEqual({ mode: 'private' });
   });

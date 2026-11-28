@@ -8,7 +8,7 @@ import { Sync } from '@bible/core';
 import { createKeyRing } from '../../src';
 import { deriveEscrowKeys, openEscrow } from '../../src/auth/escrow';
 import {
-  CONSENT, Device, PASSWORD, PASSWORD2, PASSWORD3, count, freshEmail, historyOf, mailTo, startNet, twoDevices, type DeviceOptions,
+  CONSENT, Device, PASSWORD, PASSWORD2, PASSWORD3, count, freshEmail, historyOf, mailTo, startNet, type DeviceOptions,
   type Net,
 } from './world';
 

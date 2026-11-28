@@ -12,8 +12,9 @@ import { checkKey } from '../auth/verify';
 import * as v from '../auth/validate';
 import { addressInUseMail, dispatchMail, verifyMail } from '../email/messages';
 import type { AccountRow } from '../store/SyncStore';
+import { macEquals } from '../auth/serverKeys';
 import { issueToken } from './emailFlows';
-import { after, isUniqueViolation, modeOf, subjectOf } from './shared';
+import { after, canRestore, isUniqueViolation, subjectOf } from './shared';
 
 export function identityRoutes(ctx: ServerContext): Router {
   const r = Router();
@@ -53,11 +54,34 @@ export function identityRoutes(ctx: ServerContext): Router {
     });
   }));
 
+  // Session-authenticated resend of the verify mail for the PENDING address (a username account's address lives
+  // only in its verify token, so /resend-verification cannot find it). The server keeps no address, so the
+  // client sends it again in the optional body `{ email }`; it must match the pending address. Always 204, and
+  // an empty body or no pending address is a no-op: nothing is revealed.
+  r.post('/account/email/resend', requireSession(ctx), handler((req, res) => {
+    const { account } = authOf(res);
+    enforceLimit(ctx.limiter, 'emailResend', account.id);
+    const raw = req.body === undefined || req.body === null ? {} : v.obj(req.body);
+    const email = raw.email === undefined || raw.email === null ? undefined : v.email(raw.email);
+    res.status(204).end();
+    if (email === undefined) return;
+    const lookup = ring.lookup('email', email);
+    after(ctx, () => {
+      const fresh = store.accounts.byId(account.id);
+      if (!fresh || fresh.emailVerified) return;
+      const pending = store.emailTokens.pendingEmailHash(fresh.id) ?? fresh.emailHash;
+      if (!pending || !macEquals(pending, lookup)) return;
+      const owner = store.accounts.byEmailHash(lookup);
+      if (owner && owner.id !== fresh.id) return;
+      dispatchMail(ctx, verifyMail(email, opts.publicUrl, issueToken(ctx, fresh.id, 'verify', lookup)));
+    });
+  }));
+
   r.delete('/account/email', requireSession(ctx), handler((req, res) => {
     const { account } = authOf(res);
     reauth(req, account, v.obj(req.body));
     if (account.usernameHash === null) v.bad('Set a username before removing the email address');
-    if (modeOf(ctx, account).mode === 'recoverable') v.bad('Switch to "Only I can unlock" before removing the email address');
+    if (canRestore(ctx, account)) v.bad('Switch to "Only I can unlock" before removing the email address');
     store.transaction(() => {
       store.accounts.update(account.id, {
         emailHash: null, emailVerified: false, emailRev: account.emailRev + 1, escrowWrap: null, escrowKeyId: null,
@@ -97,6 +121,7 @@ export function identityRoutes(ctx: ServerContext): Router {
 
   r.put('/account/profile', requireSession(ctx), handler((req, res) => {
     const { account } = authOf(res);
+    enforceLimit(ctx.limiter, 'profile', account.id);
     const profileSealed = v.profileSealed(v.obj(req.body).profileSealed);
     store.accounts.update(account.id, { profileSealed });
     res.status(204).end();

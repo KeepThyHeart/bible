@@ -25,7 +25,7 @@ import {
   RESET_TOKEN_TTL_MS, VERIFY_TOKEN_TTL_MS, dispatchMail, resetMail, verifyMail,
 } from '../email/messages';
 import type { AccountRow } from '../store/SyncStore';
-import { after, canRestore, isUniqueViolation, modeOf, subjectOf } from './shared';
+import { after, canRestore, isUniqueViolation, subjectOf } from './shared';
 
 const BAD_LINK = 'This link is invalid or has expired';
 
@@ -124,7 +124,7 @@ export function emailFlowRoutes(ctx: ServerContext): Router {
     const t = store.emailTokens.peek(hash, 'reset', opts.now());
     const account = t && store.accounts.byId(t.accountId);
     if (!t || !account) throw new ApiHttpError(400, 'bad_request', BAD_LINK);
-    const out: Sync.ResetCheckResponse = { mode: modeOf(ctx, account).mode };
+    const out: Sync.ResetCheckResponse = { mode: canRestore(ctx, account) ? 'recoverable' : 'private' };
     res.json(out);
   }));
 

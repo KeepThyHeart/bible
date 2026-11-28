@@ -16,7 +16,7 @@ import {
   requireSession, resolveSession, setSessionCookie, type ServerContext,
 } from '../http';
 import { enforceLimit, RATE_LIMITS } from '../rateLimit';
-import { dispatchMail, duplicateSignupMail, verifyMail, VERIFY_TOKEN_TTL_MS } from '../email/messages';
+import { addressInUseMail, dispatchMail, duplicateSignupMail, verifyMail, VERIFY_TOKEN_TTL_MS } from '../email/messages';
 import { authFail, authGate } from '../auth/gate';
 import { canonicalKdf, fakeKdf } from '../auth/prelogin';
 import { issueSession } from '../auth/sessions';
@@ -92,6 +92,9 @@ export function accountRoutes(ctx: ServerContext): Router {
     const recoveryAuthHash = verifierFor(ring, 'recovery', accountId, material.recoveryAuthKey);
     const verify = newToken(opts.random);
     let existing: AccountRow | undefined;
+    // Username + email: the email is only pending, so a taken address must not change the answer (review 1,
+    // finding 1): the account is created, the address gets an "already in use" mail and no verify token.
+    let addressTaken = false;
     let account: AccountRow | undefined;
     let session: Sync.SessionResponse | undefined;
     store.transaction(() => {
@@ -102,12 +105,14 @@ export function accountRoutes(ctx: ServerContext): Router {
       if (usernameHash && store.accounts.byUsernameHash(usernameHash)) {
         throw new ApiHttpError(409, 'conflict_username', 'That username is taken');
       }
-      existing = emailHash ? store.accounts.byEmailHash(emailHash) : undefined;
+      let owner = emailHash ? store.accounts.byEmailHash(emailHash) : undefined;
       // An unverified account past its deadline only awaits the purge: free the address now.
-      if (existing && existing.deleteAfter != null && existing.deleteAfter <= now) {
-        store.accounts.delete(existing.id);
-        existing = undefined;
+      if (owner && owner.deleteAfter != null && owner.deleteAfter <= now) {
+        store.accounts.delete(owner.id);
+        owner = undefined;
       }
+      if (usernameHash) addressTaken = owner !== undefined;
+      else existing = owner;
       if (existing) return;
       try {
         // An email given WITH a username stays pending (in its verify token) until verified: no squatting.
@@ -121,12 +126,16 @@ export function accountRoutes(ctx: ServerContext): Router {
         });
       } catch (e) {
         if (!isUniqueViolation(e)) throw e;
+        if (usernameHash) {
+          if (store.accounts.byUsernameHash(usernameHash)) throw new ApiHttpError(409, 'conflict_username', 'That username is taken');
+          throw new ApiHttpError(400, 'bad_request', 'accountId already in use');
+        }
         existing = emailHash ? store.accounts.byEmailHash(emailHash) : undefined;
         if (!existing) throw new ApiHttpError(400, 'bad_request', 'accountId already in use');
         return;
       }
       store.keysets.replaceAll(accountId, material.keysets);
-      if (emailHash) {
+      if (emailHash && !addressTaken) {
         store.emailTokens.create({ tokenHash: verify.hash, accountId, purpose: 'verify', emailHash,
           expiresAt: now + VERIFY_TOKEN_TTL_MS });
       }
@@ -157,7 +166,11 @@ export function accountRoutes(ctx: ServerContext): Router {
     res.status(201).json(session);
     after(ctx, () => {
       opts.log('info', 'sync-server: account created', { accountId });
-      if (email) dispatchMail(ctx, verifyMail(email, opts.publicUrl, verify.token));
+      if (email && addressTaken) {
+        if (emailHash && ctx.limiter.hit(RATE_LIMITS.dupSignupMail, `dupSignup:${subjectOf(emailHash)}`).ok) {
+          dispatchMail(ctx, addressInUseMail(email, opts.publicUrl));
+        }
+      } else if (email) dispatchMail(ctx, verifyMail(email, opts.publicUrl, verify.token));
     });
   }));
 
@@ -303,7 +316,11 @@ export function accountRoutes(ctx: ServerContext): Router {
         });
         store.keysets.replaceAll(account.id, m.keysets);
         store.sessions.deleteAllExcept(account.id, session.tokenHash);
-        if (purgeHistory) store.history.clear(account.id);
+        if (purgeHistory) {
+          store.history.clear(account.id);
+          // Records not yet re-encrypted still hold old-epoch blobs: their later edits must not enter history.
+          store.history.setFloor(account.id);
+        }
       });
       compactAfter = purgeHistory;
     } else {

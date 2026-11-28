@@ -34,6 +34,7 @@ export const CREATE_V2: readonly string[] = [
     last_recovery_at INTEGER,
     rotate_recommended INTEGER NOT NULL DEFAULT 0,
     purge_gen INTEGER NOT NULL DEFAULT 0,
+    history_floor_seq INTEGER NOT NULL DEFAULT 0,
     current_epoch INTEGER NOT NULL,
     next_seq INTEGER NOT NULL DEFAULT 1,
     bytes_used INTEGER NOT NULL DEFAULT 0,

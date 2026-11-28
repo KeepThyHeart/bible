@@ -339,6 +339,10 @@ export function createSqliteSyncStore(sql: ISql, initialRing: KeyRing, so: Store
         throw new Error(`Sync database schema v${current} is newer than this server (v${SCHEMA_VERSION})`);
       }
       if (current === SCHEMA_VERSION) {
+        const cols = all<{ name: string }>('PRAGMA table_info(account)');
+        if (!cols.some((c) => c.name === 'history_floor_seq')) {
+          run('ALTER TABLE account ADD COLUMN history_floor_seq INTEGER NOT NULL DEFAULT 0');
+        }
         ensureIncrementalVacuum();
         return;
       }
@@ -359,6 +363,9 @@ export function createSqliteSyncStore(sql: ISql, initialRing: KeyRing, so: Store
     },
 
     accounts: {
+      clearEscrowWraps(): number {
+        return run('UPDATE account SET escrow_wrap = NULL, escrow_key_id = NULL WHERE escrow_wrap IS NOT NULL');
+      },
       create(a: NewAccount): void {
         run(`INSERT INTO account (id, email_hash, username_hash, email_verified, email_rev, auth_v, key_id, kdf_json,
             auth_hash, recovery_auth_hash, wrapped_ak_password, wrapped_ak_recovery, wrapped_idk, escrow_wrap,
@@ -545,8 +552,8 @@ export function createSqliteSyncStore(sql: ISql, initialRing: KeyRing, so: Store
         const now = clock();
         try {
           return sql.transaction((): Sync.PushResponse => {
-            const acct = one<{ next_seq: number; bytes_used: number; history_bytes: number }>(
-              'SELECT next_seq, bytes_used, history_bytes FROM account WHERE id = ?', [accountId]);
+            const acct = one<{ next_seq: number; bytes_used: number; history_bytes: number; history_floor_seq: number }>(
+              'SELECT next_seq, bytes_used, history_bytes, history_floor_seq FROM account WHERE id = ?', [accountId]);
             if (!acct) throw new Error('push: unknown account');
             let rows: number | undefined;
             let nextSeq = acct.next_seq;
@@ -581,7 +588,8 @@ export function createSqliteSyncStore(sql: ISql, initialRing: KeyRing, so: Store
                   run(`UPDATE record_version SET replaced_by_seq = ? WHERE account_id = ? AND record_id = ?
                        AND replaced_by_seq = ?`, [seq, accountId, rec.id, cur.seq]);
                   batch = cur.batch; writtenAt = cur.written_at; first = cur.first; born = cur.born_seq;
-                } else if (history.days > 0) {
+                } else if (history.days > 0 && cur.seq >= acct.history_floor_seq) {
+                  // A row written before a "clear history" rotate still holds an old-epoch blob: no version of it.
                   historyBytes += recordHistory(accountId, cur, rec, seq, now);
                 }
               }
@@ -650,6 +658,9 @@ export function createSqliteSyncStore(sql: ISql, initialRing: KeyRing, so: Store
 
     history: {
       page: historyPage,
+      setFloor(accountId: string): void {
+        run('UPDATE account SET history_floor_seq = next_seq WHERE id = ?', [accountId]);
+      },
       clear(accountId: string): void {
         sql.transaction(() => {
           run('DELETE FROM record_version WHERE account_id = ?', [accountId]);
@@ -692,6 +703,12 @@ export function createSqliteSyncStore(sql: ISql, initialRing: KeyRing, so: Store
           return { tokenHash: bytes(r.token_hash), accountId: r.account_id, purpose, expiresAt: r.expires_at,
             emailHash: r.email_hash && bytes(r.email_hash) };
         });
+      },
+      pendingEmailHash(accountId: string): Uint8Array | undefined {
+        const r = one<{ email_hash: Uint8Array | null }>(
+          "SELECT email_hash FROM email_token WHERE account_id = ? AND purpose = 'verify' AND email_hash IS NOT NULL ORDER BY expires_at DESC LIMIT 1",
+          [accountId]);
+        return r?.email_hash ? bytes(r.email_hash) : undefined;
       },
       peek(hash: Uint8Array, purpose: 'verify' | 'reset', now: number): EmailTokenRow | undefined {
         const r = one<{ token_hash: Uint8Array; account_id: string; email_hash: Uint8Array | null; expires_at: number }>(

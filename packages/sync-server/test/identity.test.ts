@@ -47,14 +47,14 @@ describe('username sign-up and login (D1, D3)', () => {
     expect(dup.body.error).toBe('conflict_username');
     const dupBoth = await post(t, '/signup', { ...signupBody(newCreds('owner@example.com'), true), username: 'taken-name' });
     expect(dupBoth.status).toBe(409);
-    // Free username + taken email: a normal-looking answer, nothing created, the owner is mailed.
+    // Free username + taken email: a real sign-up (the email is only pending), the owner is mailed, no token.
     t.mail.sent.length = 0;
     const d = newCreds('owner@example.com');
     const decoy = await post(t, '/signup', { ...signupBody(d, true), username: 'free-name' });
     expect(decoy.status).toBe(201);
     await tick();
-    expect(t.mail.sent.map((m) => [m.to, m.subject])).toEqual([['owner@example.com', 'Sign-up attempt with your address']]);
-    expect((await post(t, '/prelogin', { login: 'free-name' })).body.kdf.salt).not.toBe(d.material.kdf.salt);
+    expect(t.mail.sent.map((m) => [m.to, m.subject])).toEqual([['owner@example.com', 'Your address is already in use']]);
+    expect((await post(t, '/prelogin', { login: 'free-name' })).body.kdf.salt).toBe(d.material.kdf.salt);
     expect(a.accountId).not.toBe(mine.accountId);
   });
 

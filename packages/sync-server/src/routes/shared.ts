@@ -33,29 +33,30 @@ export function isUniqueViolation(e: unknown): boolean {
     || /UNIQUE constraint failed/.test(String(err?.message ?? ''));
 }
 
-/** D8: the mode follows what actually works. A stale escrow key id reports private plus `escrowStale`. */
-export function modeOf(ctx: ServerContext, a: AccountRow): { mode: 'recoverable' | 'private'; escrowStale: boolean } {
+/**
+ * D8 + review 1 (finding 3): a stored wrap means Recoverable (the wrap stays openable by the server until it is
+ * dropped), whether or not the email is verified yet. A stale escrow key id adds `escrowStale`.
+ */
+export function modeOf(ctx: ServerContext, a: AccountRow): { mode: 'recoverable' | 'private'; escrowStale: boolean; escrowStored: boolean } {
   const hasWrap = a.escrowWrap !== null;
   const current = hasWrap && ctx.escrow !== null && a.escrowKeyId === ctx.escrow.keyId;
-  return {
-    mode: current && a.emailVerified && a.emailHash !== null ? 'recoverable' : 'private',
-    escrowStale: hasWrap && !current,
-  };
+  return { mode: hasWrap ? 'recoverable' : 'private', escrowStale: hasWrap && !current, escrowStored: hasWrap };
 }
 
-/** True when Recoverable mode works for this account right now (restore by email needs it). */
+/** True when restore by email works for this account right now (a usable wrap and a verified email). */
 export function canRestore(ctx: ServerContext, a: AccountRow): boolean {
-  return modeOf(ctx, a).mode === 'recoverable';
+  const { escrowStored, escrowStale } = modeOf(ctx, a);
+  return escrowStored && !escrowStale && a.emailVerified && a.emailHash !== null;
 }
 
-export type AccountBody = Sync.AccountResponse & { rotateRecommended?: boolean };
+export type AccountBody = Sync.AccountResponse & { rotateRecommended?: boolean; escrowStored: boolean };
 
 export function accountBody(ctx: ServerContext, a: AccountRow): AccountBody {
-  const { mode, escrowStale } = modeOf(ctx, a);
+  const { mode, escrowStale, escrowStored } = modeOf(ctx, a);
   const out: AccountBody = {
     emailVerified: a.emailVerified, bytesUsed: a.bytesUsed, quotaBytes: a.quotaBytes ?? ctx.opts.quotaBytes,
     createdAt: new Date(a.createdAt).toISOString(), recordCount: ctx.store.records.count(a.id),
-    hasEmail: a.emailHash !== null, hasUsername: a.usernameHash !== null, emailRev: a.emailRev, mode, escrowStale,
+    hasEmail: a.emailHash !== null, hasUsername: a.usernameHash !== null, emailRev: a.emailRev, mode, escrowStale, escrowStored,
     profileSealed: a.profileSealed, kdf: a.kdf,
     lastRecoveryAt: a.lastRecoveryAt === null ? null : new Date(a.lastRecoveryAt).toISOString(),
     historyBytes: a.historyBytes,

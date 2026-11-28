@@ -26,6 +26,12 @@ export const RATE_LIMITS = {
   export: { windowMs: 60 * 60_000, max: 3 },
   /** Username-only sign-ups per IP /64 (they have no mailbox to verify: free anonymous storage otherwise). */
   usernameSignup: { windowMs: 60 * 60_000, max: 10 },
+  /** GET history pages per account (each is a read of up to maxPullBytes). */
+  history: { windowMs: 60_000, max: 120 },
+  /** PUT account/profile per account. */
+  profile: { windowMs: 60 * 60_000, max: 30 },
+  /** POST account/email/resend per account: a mail each. */
+  emailResend: { windowMs: 60 * 60_000, max: 5 },
   /** records/purge calls per account. */
   purge: { windowMs: 60_000, max: 60 },
   /** "Someone tried to sign up with your address" notices: one per address per hour (anti mail-bombing). */
