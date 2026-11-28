@@ -22,6 +22,12 @@ export interface ModuleRef { id: number; abbr: string }
 export type SyncApiMethod = 'info' | 'account' | 'devices' | 'revokeDevice' | 'exportAll' | 'reset'
   | 'resendVerification' | 'verifyEmail' | 'setDeviceName';
 
+/** 0235: the allow-listed `HistoryClient` methods behind `{op:'sync', action:'history'}`. */
+export type HistoryMethod = 'deleted' | 'versions' | 'activity' | 'restore' | 'restoreVersion' | 'undo';
+
+/** 0235: the allow-listed engine calls behind `{op:'sync', action:'engine'}`. */
+export type EngineMethod = 'setSyncWriting' | 'getSyncWriting' | 'confirmDeletes' | 'keepMine' | 'keepDeleted';
+
 /** Main-thread APIs the worker may call back into (`hostCall`); the leader tab registers them (`client.ts`). */
 export type HostApiName = 'memory.bible';
 
@@ -41,6 +47,12 @@ export type UserDbRequest =
   | { op: 'sync'; action: 'syncNow' }                       // -> Sync.SyncResult | null (never rejects)
   | { op: 'sync'; action: 'status' }                        // -> Sync.SyncStatus
   | { op: 'sync'; action: 'api'; method: SyncApiMethod; args: unknown[] }
+  /** 0235: Recently deleted, item history, Activity and Undo (HistoryClient runs in the worker that owns the engine). */
+  | { op: 'sync'; action: 'history'; method: HistoryMethod; args: unknown[] }
+  /** 0235: "Sync my writing" and the delete brake (engine calls). `setSyncWriting(false)` takes the password as args[1]. */
+  | { op: 'sync'; action: 'engine'; method: EngineMethod; args: unknown[] }
+  /** 0235: the login (email or username) this device remembers for the unlock screen; null when none. */
+  | { op: 'sync'; action: 'login' }
   | { op: 'backup'; action: 'exportPlain' | 'exportEncrypted'; password?: string }
   | { op: 'import'; source: 'kth-user-data' }               // one-shot copy of the 0084 IndexedDB store (plan-refresh item 9)
   | { op: 'wipe' }                                          // sign-out with wipeLocal / delete account
@@ -67,14 +79,25 @@ export type UserDbEvent =
   | { event: 'memoryPush'; push: MemoryPush }
   /** Worker -> leader tab only (never on the BroadcastChannel); answered with `{op:'hostReply'}`. */
   | { event: 'hostCall'; callId: number; api: HostApiName; method: string; args: unknown[] };
+/**
+ * Allow-listed `AccountClient` methods. `currentAuthKeyFor` is deliberately absent: an auth key never leaves the worker
+ * (the sync-writing turn-off derives it inside the worker from the password).
+ */
 export type AccountClientMethods = Pick<Sync.AccountClient, 'signUp' | 'signIn' | 'signInWithRecoveryCode' | 'resume' | 'changePassword'
-  | 'regenerateRecoveryCode' | 'rotateKeys' | 'startOver' | 'signOut' | 'deleteAccount'>;
+  | 'regenerateRecoveryCode' | 'rotateKeys' | 'startOver' | 'signOut' | 'deleteAccount'
+  | 'setMode' | 'mode' | 'addOrChangeEmail' | 'removeEmail' | 'setUsername' | 'profile' | 'resetMode' | 'restoreWithEmailLink'
+  | 'deleteHistory'>;
 
 /**
  * Sanitised results of `{op:'sync', action:'account'}`: never keys. `resume` -> `{ resumed }`; `signUp`,
- * `regenerateRecoveryCode`, `startOver` (anything that mints a recovery code) -> `{ recoveryCode }`; others -> `null`.
+ * `regenerateRecoveryCode`, `startOver`, `rotateKeys`, `restoreWithEmailLink`, `signInWithRecoveryCode` (anything that
+ * mints a recovery code) -> `{ recoveryCode }`; `setMode` -> `{ recoveryCode? }` (going private); `mode` ->
+ * `{ mode, escrowStale }`; `resetMode` -> `{ mode }`; `profile` -> the account's own `{ email?, emailPending?, username? }`
+ * (for display); others -> `null`.
  */
-export type AccountResult = null | { recoveryCode: string } | { resumed: boolean };
+export type AccountResult = null | { recoveryCode: string } | { resumed: boolean } | { recoveryCode?: string }
+  | { mode: 'recoverable' | 'private'; escrowStale?: boolean }
+  | { email?: string; emailPending?: string; username?: string };
 
 /** Signature of `createWasmSql` (W1-E, `./createWasmSql.ts`): sync ISql over @sqlite.org/sqlite-wasm oo1 + opfs-sahpool VFS (worker only). */
 export type CreateWasmSql = (db: unknown /* oo1.DB */, path: string) => Sync.ISql;

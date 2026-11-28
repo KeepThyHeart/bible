@@ -18,9 +18,25 @@ export interface AccountsTransport {
 
 export type AccountDialogId =
   | 'signUp' | 'recovery' | 'signIn' | 'recover' | 'startOver' | 'resetPassword' | 'unlock'
-  | 'account' | 'changePassword' | 'newRecoveryCode' | 'privacy' | 'exportPassword';
+  | 'account' | 'changePassword' | 'newRecoveryCode' | 'privacy' | 'exportPassword'
+  // 0235
+  | 'identity' | 'mode' | 'trash' | 'activity' | 'history' | 'rotateKeys' | 'deleteHistory';
 
-export type ErrorScope = 'signUp' | 'signIn' | 'recover' | 'resetPassword' | 'unlock' | 'account' | 'changePassword' | 'privacy' | 'recoveryCode';
+export type ErrorScope = 'signUp' | 'signIn' | 'recover' | 'resetPassword' | 'unlock' | 'account' | 'changePassword' | 'privacy' | 'recoveryCode'
+  | 'identity' | 'mode' | 'syncWriting' | 'history' | 'rotateKeys' | 'deleteHistory' | 'pause';
+
+/** The account's own identity as the sealed profile holds it (display only). */
+export interface ProfileView { email?: string; emailPending?: string; username?: string }
+export interface DeletedRow { id: string; type: string; typeLabel: string; summary: string; deletedAt: number }
+export interface VersionRow { id: string; at: number; device: string; text: string; deleted: boolean; current: boolean }
+export interface ActivityRow {
+  id: string; at: number; device: string; system: boolean; undoDeletes: number;
+  items: Array<{ id: string; summary: string; typeLabel: string; op: 'add' | 'edit' | 'delete' }>;
+}
+/** A confirmation the user must give before a mass delete / restore goes on. */
+export type PendingConfirm =
+  | { kind: 'brake'; direction: 'send' | 'receive'; count: number }
+  | { kind: 'restore'; ids: string[]; count: number };
 
 export interface DeviceRow { id: string; name: string; lastSeenAt: string; current: boolean }
 
@@ -39,6 +55,24 @@ export interface AccountState {
   busy: boolean;
   error?: { scope: ErrorScope; token: AccountsFailureToken };
   notice?: { id: NoticeId; token?: AccountsFailureToken };
+  /** The login (email or username) this device remembers; for the unlock screen. */
+  login?: string;
+  profile?: ProfileView;
+  accountMode?: { mode: 'recoverable' | 'private'; escrowStale: boolean };
+  /** "Sync my writing" (undefined until read). */
+  syncWriting?: boolean;
+  /** Sign-up: the server answered 409 `conflict_username`. */
+  usernameTaken?: boolean;
+  /** What the reset link offers (`resetMode`): restore by email (recoverable) or start over (private). */
+  resetMode?: 'recoverable' | 'private';
+  deleted?: DeletedRow[];
+  deletedMore?: boolean;
+  /** The record whose history is open, its versions and its current text. */
+  historyId?: string;
+  versions?: VersionRow[];
+  activity?: ActivityRow[];
+  activityMore?: boolean;
+  confirm?: PendingConfirm;
 }
 
 export const REMEMBER_KEY = 'kth.accounts.remember';
@@ -58,6 +92,9 @@ export interface AccountStoreDeps {
   backup?(password?: string): Promise<unknown>;
 }
 
+/** Ask before an undo / restore that deletes this many items (matches the HistoryClient's own threshold). */
+export const CONFIRM_DELETES_AT = 5;
+
 const SIGNED_OUT: Sync.SyncStatus = { state: 'signed-out', pending: 0, opaque: 0 };
 
 /** The sync server's base: this origin plus the deployment's base path (`import.meta.env.BASE_URL`, no trailing slash). */
@@ -75,6 +112,8 @@ export class AccountStore {
   private lastVisibleSync = -Infinity;
   private resetToken: string | null = null;
   private lastEmail = '';
+  /** Titles of the lists the host last showed, to name skipped items (never sent anywhere). */
+  private summaries = new Map<string, string>();
   private remember: boolean;
 
   constructor(private readonly deps: AccountStoreDeps) {
@@ -166,7 +205,8 @@ export class AccountStore {
     const nowSignedIn = isSignedIn(status);
     this.set({ status });
     if (nowSignedIn && !wasSignedIn && this.state.dialog === 'account') void this.loadAccount();
-    if (!nowSignedIn && wasSignedIn) this.set({ account: undefined, devices: [] });
+    if (!nowSignedIn && wasSignedIn) this.set({ account: undefined, devices: [], profile: undefined, accountMode: undefined, syncWriting: undefined, deleted: undefined, activity: undefined, versions: undefined });
+    if (status.state === 'locked' && !this.state.login) void this.loadLogin();
   }
 
   /** The page became visible: sync, at most once a minute. */
@@ -190,6 +230,18 @@ export class AccountStore {
     await this.start();
     if (!this.transport) throw { code: 'unavailable' };
     return this.transport.request({ op: 'sync', action: 'account', method, args });
+  }
+
+  private async engineCall(method: Extract<UserDbRequest, { action: 'engine' }>['method'], ...args: unknown[]): Promise<unknown> {
+    await this.start();
+    if (!this.transport) throw { code: 'unavailable' };
+    return this.transport.request({ op: 'sync', action: 'engine', method, args });
+  }
+
+  private async historyCall(method: Extract<UserDbRequest, { action: 'history' }>['method'], ...args: unknown[]): Promise<unknown> {
+    await this.start();
+    if (!this.transport) throw { code: 'unavailable' };
+    return this.transport.request({ op: 'sync', action: 'history', method, args });
   }
 
   /** Run an action: busy flag, error capture. Resolves true on success. */
@@ -217,7 +269,9 @@ export class AccountStore {
   openDialog(dialog: AccountDialogId): void {
     this.set({ dialog, error: undefined });
     void this.start().then(() => {
-      if (dialog === 'account' || dialog === 'privacy') void this.loadAccount();
+      if (dialog === 'account' || dialog === 'privacy' || dialog === 'identity' || dialog === 'mode') void this.loadAccount();
+      if (dialog === 'trash') void this.loadDeleted();
+      if (dialog === 'activity') void this.loadActivity();
       if (dialog === 'signUp' || dialog === 'signIn' || dialog === 'recover' || dialog === 'startOver' || dialog === 'resetPassword') void this.loadInfo();
     });
   }
@@ -225,7 +279,7 @@ export class AccountStore {
   close(): void {
     // A recovery code is only dismissed by confirming it.
     if (this.state.dialog === 'recovery' && this.state.recoveryCode) return;
-    this.set({ dialog: null, error: undefined });
+    this.set({ dialog: null, error: undefined, usernameTaken: undefined, confirm: undefined });
   }
 
   clearError(): void { if (this.state.error) this.set({ error: undefined }); }
@@ -242,7 +296,29 @@ export class AccountStore {
     if (!isSignedIn(this.state.status)) return;
     await this.loadInfo();
     try { this.set({ account: (await this.api('account')) as Sync.AccountResponse }); } catch { /* shown without usage */ }
-    await this.loadDevices();
+    await Promise.all([this.loadDevices(), this.loadProfile(), this.loadSyncWriting()]);
+  }
+
+  /** The remembered login, for the unlock screen. */
+  async loadLogin(): Promise<void> {
+    try {
+      await this.start();
+      const login = (await this.transport?.request({ op: 'sync', action: 'login' })) as string | null | undefined;
+      if (login) this.set({ login });
+    } catch { /* the unlock screen asks for nothing else */ }
+  }
+
+  /** Identity (email, pending email, username) and mode: opened inside the worker, shown here. */
+  async loadProfile(): Promise<void> {
+    try {
+      const profile = (await this.accountCall('profile')) as ProfileView;
+      const accountMode = (await this.accountCall('mode')) as { mode: 'recoverable' | 'private'; escrowStale: boolean };
+      this.set({ profile, accountMode });
+    } catch { /* shown without them */ }
+  }
+
+  async loadSyncWriting(): Promise<void> {
+    try { this.set({ syncWriting: (await this.engineCall('getSyncWriting')) === true }); } catch { /* unknown */ }
   }
 
   private async loadDevices(): Promise<void> {
@@ -254,11 +330,20 @@ export class AccountStore {
 
   // --- sign up / in / recover ----------------------------------------------------------------------------------
 
-  signUp(v: { email: string; password: string }): Promise<boolean> {
+  signUp(v: { email?: string; username?: string; password: string; private?: boolean; syncWriting?: boolean }): Promise<boolean> {
+    this.set({ usernameTaken: undefined });
     return this.run('signUp', async () => {
-      const r = (await this.accountCall('signUp', v.email, v.password, { terms: true, ageConfirmed: true })) as { recoveryCode: string };
-      this.lastEmail = v.email;
-      this.set({ recoveryCode: r.recoveryCode, dialog: 'recovery' });
+      try {
+        const r = (await this.accountCall('signUp', {
+          email: v.email || undefined, username: v.username || undefined, password: v.password,
+          private: v.private === true, syncWriting: v.syncWriting === true,
+        }, { terms: true, ageConfirmed: true })) as { recoveryCode: string };
+        this.lastEmail = v.email ?? v.username ?? '';
+        this.set({ recoveryCode: r.recoveryCode, dialog: 'recovery', syncWriting: v.syncWriting === true });
+      } catch (err) {
+        if (failureToken(err) === 'conflict_username') this.set({ usernameTaken: true });
+        throw err;
+      }
     });
   }
 
@@ -268,11 +353,11 @@ export class AccountStore {
     void this.loadAccount();
   }
 
-  signIn(v: { email: string; password: string; remember: boolean }): Promise<boolean> {
+  signIn(v: { login: string; password: string; remember: boolean }): Promise<boolean> {
     return this.run('signIn', async () => {
       await this.applyRemember(v.remember);
-      await this.accountCall('signIn', v.email, v.password);
-      this.lastEmail = v.email;
+      await this.accountCall('signIn', v.login, v.password);
+      this.lastEmail = v.login;
       this.set({ dialog: 'account' });
       void this.loadAccount();
     });
@@ -281,9 +366,9 @@ export class AccountStore {
   /** Unlock a locked session: a sign-in with the remembered e-mail. */
   unlock(password: string): Promise<boolean> {
     return this.run('unlock', async () => {
-      const email = this.state.status.accountEmail;
-      if (!email) throw { code: 'not_signed_in' };
-      await this.accountCall('signIn', email, password);
+      const login = this.state.login ?? this.state.status.accountEmail;
+      if (!login) throw { code: 'not_signed_in' };
+      await this.accountCall('signIn', login, password);
       this.set({ dialog: 'account' });
       void this.loadAccount();
     });
@@ -304,32 +389,54 @@ export class AccountStore {
     if (e.key === REMEMBER_KEY || e.key === null) this.remember = this.readRemember();
   };
 
-  recover(v: { email: string; code: string; newPassword: string }): Promise<boolean> {
+  recover(v: { login: string; code: string; newPassword: string }): Promise<boolean> {
     return this.run('recover', async () => {
-      const r = (await this.accountCall('signInWithRecoveryCode', v.email, v.code, v.newPassword)) as { recoveryCode: string };
-      this.lastEmail = v.email;
+      const r = (await this.accountCall('signInWithRecoveryCode', v.login, v.code, v.newPassword)) as { recoveryCode: string };
+      this.lastEmail = v.login;
       this.set({ recoveryCode: r.recoveryCode, dialog: 'recovery' });
     });
   }
 
   /** "I do not have my code": e-mail a reset link. Always looks successful to the user (no enumeration). */
-  requestStartOver(email: string): Promise<boolean> {
+  requestStartOver(login: string): Promise<boolean> {
     return this.run('recover', async () => {
-      await this.api('reset', email); // the form itself says "if an account exists, an email is on its way"
+      await this.api('reset', login); // the form itself says "if an account exists, an email is on its way"
     });
   }
 
-  /** The reset e-mail's link: a new password plus the token starts over with an empty account. */
+  /** The reset e-mail's link: ask the server which flow it offers (restore by email, or start over), then show it. */
   beginReset(token: string): void {
     this.resetToken = token;
+    this.set({ resetMode: undefined });
     this.openDialog('resetPassword');
+    void this.start().then(async () => {
+      try {
+        const r = (await this.accountCall('resetMode', token)) as { mode: 'recoverable' | 'private' };
+        this.set({ resetMode: r.mode });
+      } catch (err) {
+        // An unknown or used link: show the start-over form; the server decides when it is submitted.
+        this.set({ resetMode: 'private', error: { scope: 'resetPassword', token: failureToken(err) } });
+      }
+    });
   }
 
-  resetPassword(password: string): Promise<boolean> {
+  /** Recoverable account: set a new password from the link, keeping the data. `signIn` also signs this device in. */
+  restoreWithEmailLink(v: { newPassword: string; signIn: boolean }): Promise<boolean> {
     return this.run('resetPassword', async () => {
       const token = this.resetToken;
       if (!token) throw { code: 'bad_request' };
-      const r = (await this.accountCall('startOver', token, password)) as { recoveryCode: string };
+      const r = (await this.accountCall('restoreWithEmailLink', token, v.newPassword, { signIn: v.signIn })) as { recoveryCode: string };
+      this.resetToken = null;
+      this.set({ recoveryCode: r.recoveryCode, dialog: 'recovery' });
+    });
+  }
+
+  /** Start fresh from the link (private accounts, or by choice): a new password for an empty account. */
+  resetPassword(v: { newPassword: string; email?: string }): Promise<boolean> {
+    return this.run('resetPassword', async () => {
+      const token = this.resetToken;
+      if (!token) throw { code: 'bad_request' };
+      const r = (await this.accountCall('startOver', token, v.newPassword, v.email)) as { recoveryCode: string };
       this.resetToken = null;
       this.set({ recoveryCode: r.recoveryCode, dialog: 'recovery' });
     });
@@ -396,6 +503,142 @@ export class AccountStore {
       this.set({ notice: { id: 'verifyFailed', token: failureToken(err) } });
       return false;
     }
+  }
+
+  // --- 0235: identity, mode, sync writing, history ---------------------------------------------------------------
+
+  setEmail(v: { email: string; password: string }): Promise<boolean> {
+    return this.run('identity', async () => { await this.accountCall('addOrChangeEmail', v.email, v.password); await this.loadProfile(); });
+  }
+  removeEmail(v: { password: string }): Promise<boolean> {
+    return this.run('identity', async () => { await this.accountCall('removeEmail', v.password); await this.loadProfile(); });
+  }
+  setUsername(v: { username: string; password: string }): Promise<boolean> {
+    return this.run('identity', async () => { await this.accountCall('setUsername', v.username, v.password); await this.loadProfile(); });
+  }
+
+  /** Recoverable / Only I can unlock. Going private mints a new recovery code (shown at once). */
+  setMode(v: { mode: 'recoverable' | 'private'; password: string; clearHistory: boolean }): Promise<boolean> {
+    return this.run('mode', async () => {
+      const r = (await this.accountCall('setMode', v.mode, v.password, { purgeHistory: v.clearHistory })) as { recoveryCode?: string } | null;
+      await this.loadProfile();
+      if (r?.recoveryCode) this.set({ recoveryCode: r.recoveryCode, dialog: 'recovery' });
+      else this.set({ dialog: 'account' });
+    });
+  }
+
+  /** The "Sync my writing" switch. Off needs the password (the worker derives the auth key; it never comes here). */
+  setSyncWriting(v: { enabled: boolean; password?: string }): Promise<boolean> {
+    return this.run('syncWriting', async () => {
+      await this.engineCall('setSyncWriting', v.enabled, v.password);
+      await this.loadSyncWriting();
+    });
+  }
+
+  /** rotateRecommended: new account keys (and a new recovery code). */
+  rotateKeys(password: string): Promise<boolean> {
+    return this.run('rotateKeys', async () => {
+      const r = (await this.accountCall('rotateKeys', password)) as { recoveryCode: string };
+      this.set({ recoveryCode: r.recoveryCode, dialog: 'recovery' });
+    });
+  }
+
+  deleteHistory(password: string): Promise<boolean> {
+    return this.run('deleteHistory', async () => {
+      await this.accountCall('deleteHistory', password);
+      this.set({ dialog: 'account' });
+    });
+  }
+
+  async loadDeleted(): Promise<void> {
+    await this.run('history', async () => {
+      const page = (await this.historyCall('deleted')) as {
+        items: Array<{ id: string; type: string; summary: string; deletedAt: number }>; more: boolean;
+      };
+      for (const i of page.items) this.summaries.set(i.id, i.summary);
+      this.set({ deleted: page.items.map((i) => ({ ...i, typeLabel: i.type })), deletedMore: page.more });
+    });
+  }
+
+  /** Restore deleted items (with the links deleted alongside). Resolves the report the list component shows. */
+  async restoreDeleted(ids: string[], confirm = false): Promise<{ restored: number; skipped: Array<{ id: string; summary: string; reason: string }> } | undefined> {
+    let out: { restored: number; skipped: Array<{ id: string; summary: string; reason: string }> } | undefined;
+    await this.run('history', async () => {
+      const r = (await this.historyCall('restore', ids, { withLinks: true, confirm })) as {
+        restored: string[]; skipped: Array<{ id: string; reason: string }>; needsConfirm?: number;
+      };
+      if (r.needsConfirm !== undefined) { this.set({ confirm: { kind: 'restore', ids, count: r.needsConfirm } }); return; }
+      out = { restored: r.restored.length, skipped: r.skipped.map((x) => ({ id: x.id, summary: this.summaries.get(x.id) ?? '', reason: x.reason })) };
+      await this.loadDeleted();
+    });
+    return out;
+  }
+
+  openHistory(id: string): void {
+    this.set({ historyId: id, versions: undefined, dialog: 'history', error: undefined });
+    void this.loadVersions();
+  }
+
+  async loadVersions(): Promise<void> {
+    const id = this.state.historyId;
+    if (!id) return;
+    await this.run('history', async () => {
+      const v = (await this.historyCall('versions', id)) as Array<{ id: string; at: number; device?: string; text: string; deleted: boolean; current: boolean }>;
+      this.set({ versions: v.map((x) => ({ id: x.id, at: x.at, device: x.device ?? '', text: x.text, deleted: x.deleted, current: x.current })) });
+    });
+  }
+
+  restoreVersion(versionId: string): Promise<boolean> {
+    return this.run('history', async () => {
+      const id = this.state.historyId;
+      if (!id) throw { code: 'bad_request' };
+      await this.historyCall('restoreVersion', id, versionId);
+      await this.loadVersions();
+    });
+  }
+
+  async loadActivity(): Promise<void> {
+    await this.run('history', async () => {
+      const page = (await this.historyCall('activity')) as {
+        batches: Array<{ id: string; at: number; device?: string; system: boolean; undoDeletes: number; items: Array<{ id: string; typeLabel: string; summary: string; op: 'add' | 'edit' | 'delete' }> }>;
+        more: boolean;
+      };
+      for (const b of page.batches) for (const i of b.items) this.summaries.set(i.id, i.summary);
+      this.set({
+        activity: page.batches.map((b) => ({ id: b.id, at: b.at, device: b.device ?? '', system: b.system, undoDeletes: b.undoDeletes, items: b.items })),
+        activityMore: page.more,
+      });
+    });
+  }
+
+  /** Undo one batch. The component has already asked when it deletes `CONFIRM_DELETES_AT` or more. */
+  async undo(batchId: string): Promise<{ skipped: Array<{ id: string; summary: string; reason: string }> } | undefined> {
+    let out: { skipped: Array<{ id: string; summary: string; reason: string }> } | undefined;
+    await this.run('history', async () => {
+      const r = (await this.historyCall('undo', batchId, { confirm: true })) as { skipped: Array<{ id: string; reason: string }> };
+      out = { skipped: r.skipped.map((x) => ({ id: x.id, summary: this.summaries.get(x.id) ?? '', reason: x.reason })) };
+      await this.loadActivity();
+    });
+    return out;
+  }
+
+  // The delete brake (`status.paused`): Continue asks first, then the engine goes on; Keep restores / keeps mine.
+  askContinueDeletes(direction: 'send' | 'receive', count: number): void {
+    this.set({ confirm: { kind: 'brake', direction, count } });
+  }
+  cancelConfirm(): void { this.set({ confirm: undefined }); }
+
+  async acceptConfirm(): Promise<void> {
+    const c = this.state.confirm;
+    if (!c) return;
+    this.set({ confirm: undefined });
+    if (c.kind === 'brake') await this.run('pause', async () => { await this.engineCall('confirmDeletes', c.direction); });
+    else await this.restoreDeleted(c.ids, true);
+  }
+
+  /** Banner "Keep them" (send: rebuild the deleted rows) / "Keep mine" (receive). */
+  keepFromBrake(direction: 'send' | 'receive'): Promise<boolean> {
+    return this.run('pause', async () => { await this.engineCall(direction === 'send' ? 'keepDeleted' : 'keepMine'); });
   }
 
   // --- privacy exports -----------------------------------------------------------------------------------------

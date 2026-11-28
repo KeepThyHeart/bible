@@ -7,10 +7,14 @@
 import {
   DEFAULT_ACCOUNT_PANEL_LABELS, DEFAULT_CHANGE_PASSWORD_LABELS, DEFAULT_PRIVACY_LABELS, DEFAULT_RECOVER_LABELS,
   DEFAULT_RECOVERY_CODE_LABELS, DEFAULT_SIGN_IN_LABELS, DEFAULT_SIGN_UP_LABELS, DEFAULT_SYNC_STATUS_LABELS,
+  DEFAULT_IDENTITY_LABELS, DEFAULT_MODE_LABELS, DEFAULT_SYNC_WRITING_LABELS, DEFAULT_START_OVER_LABELS, DEFAULT_RESTORE_LABELS,
+  DEFAULT_RECENTLY_DELETED_LABELS, DEFAULT_ITEM_HISTORY_LABELS, DEFAULT_ACTIVITY_LABELS, DEFAULT_SYNC_PAUSED_LABELS,
+  DEFAULT_CONFIRM_DELETES_LABELS,
 } from '@bible/ui';
 import type {
   AccountPanelLabels, ChangePasswordLabels, PrivacyPanelLabels, RecoverFormLabels, RecoveryCodeLabels, SignInFormLabels,
-  SignUpFormLabels, SyncStatusLabels,
+  SignUpFormLabels, SyncStatusLabels, IdentityPanelLabels, ModeSettingLabels, SyncWritingLabels, StartOverFormLabels,
+  RestoreFormLabels, RecentlyDeletedLabels, ItemHistoryLabels, ActivityLabels, SyncPausedLabels, ConfirmDeletesLabels,
 } from '@bible/ui';
 
 export type Translate = (key: string, params?: Record<string, unknown>) => string;
@@ -37,6 +41,16 @@ export interface AccountLabelSets {
   changePassword: ChangePasswordLabels;
   privacy: PrivacyPanelLabels;
   syncStatus: SyncStatusLabels;
+  identity: IdentityPanelLabels;
+  mode: ModeSettingLabels;
+  syncWriting: SyncWritingLabels;
+  startOver: StartOverFormLabels;
+  restore: RestoreFormLabels;
+  recentlyDeleted: RecentlyDeletedLabels;
+  itemHistory: ItemHistoryLabels;
+  activity: ActivityLabels;
+  syncPaused: SyncPausedLabels;
+  confirmDeletes: ConfirmDeletesLabels;
 }
 
 export function accountLabels(t: Translate): AccountLabelSets {
@@ -49,6 +63,16 @@ export function accountLabels(t: Translate): AccountLabelSets {
     changePassword: map(DEFAULT_CHANGE_PASSWORD_LABELS, 'changePassword', t),
     privacy: map(DEFAULT_PRIVACY_LABELS, 'privacy', t),
     syncStatus: map(DEFAULT_SYNC_STATUS_LABELS, 'syncStatus', t),
+    identity: map(DEFAULT_IDENTITY_LABELS, 'identity', t),
+    mode: map(DEFAULT_MODE_LABELS, 'mode', t),
+    syncWriting: map(DEFAULT_SYNC_WRITING_LABELS, 'syncWriting', t),
+    startOver: map(DEFAULT_START_OVER_LABELS, 'startOver', t),
+    restore: map(DEFAULT_RESTORE_LABELS, 'restore', t),
+    recentlyDeleted: map(DEFAULT_RECENTLY_DELETED_LABELS, 'recentlyDeleted', t),
+    itemHistory: map(DEFAULT_ITEM_HISTORY_LABELS, 'itemHistory', t),
+    activity: map(DEFAULT_ACTIVITY_LABELS, 'activity', t),
+    syncPaused: map(DEFAULT_SYNC_PAUSED_LABELS, 'syncPaused', t),
+    confirmDeletes: map(DEFAULT_CONFIRM_DELETES_LABELS, 'confirmDeletes', t),
   };
 }
 
@@ -58,6 +82,10 @@ export function accountLabelKeys(): string[] {
     ['signUp', DEFAULT_SIGN_UP_LABELS], ['recoveryCode', DEFAULT_RECOVERY_CODE_LABELS], ['signIn', DEFAULT_SIGN_IN_LABELS],
     ['recover', DEFAULT_RECOVER_LABELS], ['accountPanel', DEFAULT_ACCOUNT_PANEL_LABELS],
     ['changePassword', DEFAULT_CHANGE_PASSWORD_LABELS], ['privacy', DEFAULT_PRIVACY_LABELS], ['syncStatus', DEFAULT_SYNC_STATUS_LABELS],
+    ['identity', DEFAULT_IDENTITY_LABELS], ['mode', DEFAULT_MODE_LABELS], ['syncWriting', DEFAULT_SYNC_WRITING_LABELS],
+    ['startOver', DEFAULT_START_OVER_LABELS], ['restore', DEFAULT_RESTORE_LABELS], ['recentlyDeleted', DEFAULT_RECENTLY_DELETED_LABELS],
+    ['itemHistory', DEFAULT_ITEM_HISTORY_LABELS], ['activity', DEFAULT_ACTIVITY_LABELS], ['syncPaused', DEFAULT_SYNC_PAUSED_LABELS],
+    ['confirmDeletes', DEFAULT_CONFIRM_DELETES_LABELS],
   ];
   return sets.flatMap(([prefix, defaults]) =>
     Object.keys(defaults).flatMap((k) =>

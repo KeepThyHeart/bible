@@ -22,7 +22,11 @@
 import { Sync } from '@bible/core/browser';
 import type { ExtCtx } from '../handler';
 import { IndexedDbSecretStore } from '../IndexedDbSecretStore';
-import type { AccountClientMethods, AccountResult, ModuleRef, SyncApiMethod, UserDbRequest } from '../protocol';
+import { createAutoBackupStore, type AutoBackupStore } from '../autoBackups';
+import { exportBackup } from '../backupExport';
+import type {
+  AccountClientMethods, AccountResult, EngineMethod, HistoryMethod, ModuleRef, SyncApiMethod, UserDbRequest,
+} from '../protocol';
 import {
   cleanModuleRefs, createModuleResolver, planModuleRemap, remapModuleIds, MODULE_ID_TABLES, type WebModuleResolver,
 } from './moduleResolver';
@@ -61,7 +65,14 @@ export interface SyncHostOptions {
   account?: Pick<Sync.AccountClientDeps, 'kdfCost' | 'minStrength' | 'random' | 'kdf'>;
   /** Engine tuning (tests). */
   engine?: { debounceMs?: number; pageSize?: number };
+  /** Automatic backups (OPFS `kth-backups/`). Tests pass one over a fake directory. */
+  backups?: AutoBackupStore;
 }
+
+/** How often a signed-in worker checks whether a daily backup is due (it writes one only when the newest is over 24 h old). */
+export const DAILY_BACKUP_CHECK_MS = 6 * 60 * 60 * 1000;
+/** How long `beforeKeyChange` waits for an aborted run to end. */
+const RUN_SETTLE_MS = 5000;
 
 /** A device as the account screens show it: the sealed name opened in the worker ('' when it does not open). */
 export interface WebDevice {
@@ -73,10 +84,12 @@ export interface WebDevice {
  * AccountError codes (`invalid_credentials`, `damaged_keys`, `unsafe_kdf`, `invalid_recovery_code`, `not_signed_in`),
  * `weak_password`, server ApiErrorCodes (`bad_request`, `unauthorized`, `forbidden`, `not_found`, `conflict_email`,
  * `email_unverified`, `quota_exceeded`, `too_large`, `rate_limited`, `signup_closed`, `server_error`), `network`,
- * `not_configured`, `unknown_method`, `internal`.
+ * `not_configured`, `unknown_method`, `internal`; 0235: `conflict_username`, `unsupported_auth`, the HistoryClient
+ * refusals (`not_idle`, `system_batch`, `unknown_batch`, `failed`).
  */
 export type SyncHostErrorCode =
-  | Sync.AccountErrorCode | Sync.ApiErrorCode | 'weak_password' | 'network' | 'not_configured' | 'unknown_method' | 'internal';
+  | Sync.AccountErrorCode | Sync.ApiErrorCode | Sync.HistoryErrorCode
+  | 'weak_password' | 'network' | 'not_configured' | 'unknown_method' | 'internal';
 
 export class SyncHostError extends Error {
   constructor(readonly code: SyncHostErrorCode, message: string, name = 'SyncHostError') {
@@ -94,13 +107,21 @@ const K = {
 const ACCOUNT_METHODS: ReadonlySet<string> = new Set<keyof AccountClientMethods>([
   'signUp', 'signIn', 'signInWithRecoveryCode', 'resume', 'changePassword', 'regenerateRecoveryCode', 'rotateKeys',
   'startOver', 'signOut', 'deleteAccount',
+  'setMode', 'mode', 'addOrChangeEmail', 'removeEmail', 'setUsername', 'profile', 'resetMode', 'restoreWithEmailLink',
+  'deleteHistory',
+]);
+const HISTORY_METHODS: ReadonlySet<string> = new Set<HistoryMethod>([
+  'deleted', 'versions', 'activity', 'restore', 'restoreVersion', 'undo',
+]);
+const ENGINE_METHODS: ReadonlySet<string> = new Set<EngineMethod>([
+  'setSyncWriting', 'getSyncWriting', 'confirmDeletes', 'keepMine', 'keepDeleted',
 ]);
 const API_METHODS: ReadonlySet<string> = new Set<SyncApiMethod>([
   'info', 'account', 'devices', 'revokeDevice', 'exportAll', 'reset', 'resendVerification', 'verifyEmail', 'setDeviceName',
 ]);
 const API_ERROR_CODES: ReadonlySet<string> = new Set<Sync.ApiErrorCode>([
   'bad_request', 'unauthorized', 'forbidden', 'not_found', 'conflict_email', 'email_unverified', 'quota_exceeded',
-  'too_large', 'rate_limited', 'signup_closed', 'server_error',
+  'too_large', 'rate_limited', 'signup_closed', 'server_error', 'conflict_username', 'unsupported_auth',
 ]);
 const STATUS_CODES: Record<number, Sync.ApiErrorCode> = {
   400: 'bad_request', 401: 'unauthorized', 403: 'forbidden', 404: 'not_found', 409: 'conflict_email', 413: 'too_large',
@@ -116,6 +137,7 @@ const TABLE_OF_KIND: ReadonlyMap<string, string> = new Map(TRACKED.map((t) => [t
 export function sanitizeSyncError(err: unknown): SyncHostError {
   if (err instanceof SyncHostError) return err;
   if (err instanceof Sync.AccountError) return new SyncHostError(err.code, err.message, 'AccountError');
+  if (err instanceof Sync.HistoryError) return new SyncHostError(err.code, err.message, 'HistoryError');
   if (err instanceof Sync.WeakPasswordError) return new SyncHostError('weak_password', 'Password is too weak', 'WeakPasswordError');
   if (err instanceof Sync.SyncHttpError) {
     const body = err.body?.error;
@@ -161,6 +183,11 @@ export function deviceNameFromUserAgent(ua: string | undefined): string {
               : /Linux/.test(s) ? 'Linux'
                 : '';
   return os ? `${browser} on ${os}` : browser;
+}
+
+/** An email (a login with an `@`), else undefined: usernames are never shown as an email. */
+function emailOf(login: string | null | undefined): string | undefined {
+  return login && login.includes('@') ? login : undefined;
 }
 
 function randomHex(bytes: number): string {
@@ -302,6 +329,14 @@ interface DbState {
   tracker: Sync.ChangeTracker | null;
   engine: Sync.SyncEngine | null;
   cipher?: Sync.RecordCipher;
+  /** 0235: Recently deleted / item history / Activity, over the current engine (null while signed out or locked). */
+  history: Sync.HistoryClient | null;
+  /** Device id -> opened name, for Activity (filled before each history call; best effort). */
+  deviceNames: Map<string, string>;
+  /** The login (email or username) typed at sign-in / sign-up, until `onUnlocked` has stored it. */
+  pendingLogin?: string;
+  /** Timer of the daily-backup check (cleared on stop, sign-out and wipe). */
+  dailyTimer?: unknown;
   ready: Promise<void>;
   /** Tail of the configure queue: configures run one at a time, in arrival order. */
   configuring: Promise<unknown>;
@@ -318,6 +353,11 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
   /** The last configuration, kept across a wipe so the fresh database gets it back. */
   let lastConfig: SyncConfig | null = null;
   const scheduler = createWorkerScheduler({ timers: o.timers, online: o.online });
+  const backups = o.backups ?? createAutoBackupStore();
+  const defaultTimers: Sync.SyncTimers = {
+    setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
+    clearTimeout: (h) => globalThis.clearTimeout(h as ReturnType<typeof setTimeout>),
+  };
   const deviceName = (): string => deviceNameFromUserAgent(o.userAgent ?? globalThis.navigator?.userAgent);
 
   const isOpen = (s: DbState): boolean => {
@@ -331,7 +371,32 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
     s.engine = null;
     s.unsubscribe();
     s.secrets.close();
+    stopDaily(s);
+    s.history = null;
     if (state === s) state = null;
+  }
+
+  function stopDaily(s: DbState): void {
+    if (s.dailyTimer === undefined) return;
+    try { (o.timers ?? defaultTimers).clearTimeout(s.dailyTimer); } catch { /* timers gone */ }
+    s.dailyTimer = undefined;
+  }
+
+  /** Daily backup: now (when the newest is over 24 h old) and every 6 h while signed in. A failure sets the warning. */
+  function scheduleDaily(s: DbState): void {
+    stopDaily(s);
+    const tick = (): void => {
+      if (s.disposed || !s.engine) return;
+      void backups.maybeDaily(() => makeBackup(s)).catch(() => {
+        if (!s.disposed) s.status.set({ warning: { code: 'backup_failed', message: 'An automatic backup could not be made' } });
+      });
+      s.dailyTimer = (o.timers ?? defaultTimers).setTimeout(tick, DAILY_BACKUP_CHECK_MS);
+    };
+    tick();
+  }
+
+  async function makeBackup(s: DbState): Promise<Uint8Array> {
+    return (await exportBackup(s.sql)).bytes;
   }
 
   function emitStatus(s: DbState): void {
@@ -364,14 +429,14 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
     }
     if (config) lastConfig = config;
     const signedIn = config !== null && readSetting(sql, K.signedIn) === 'true';
-    const email = readSetting(sql, K.email) ?? undefined;
+    const email = emailOf(readSetting(sql, K.email));
     const s: DbState = {
       sql, ctx,
       status: Sync.createSyncStatusStore(signedIn ? { state: 'locked', accountEmail: email } : { state: 'signed-out' }),
       secrets: new WebSecretStore(o.indexedDB, config?.remember ?? false),
       resolver: createModuleResolver(config?.modules ?? []),
       deviceId: deviceIdFor(sql),
-      config, bundle: null, tracker: null, engine: null,
+      config, bundle: null, tracker: null, engine: null, history: null, deviceNames: new Map(),
       ready: Promise.resolve(), configuring: Promise.resolve(), unsubscribe: () => undefined, disposed: false,
     };
     state = s;
@@ -384,7 +449,7 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
 
   /** Signed in before: try the stored keys; without them the session is `locked` until the user signs in again. */
   async function resumeOnce(s: DbState): Promise<boolean> {
-    const email = readSetting(s.sql, K.email) ?? undefined;
+    const email = emailOf(readSetting(s.sql, K.email));
     try {
       const u = await s.bundle!.account.resume();
       if (!u && !s.disposed) s.status.set({ state: 'locked', accountEmail: email });
@@ -412,9 +477,27 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
       onUnlocked: (u) => onUnlocked(s, u, ref.current),
       onSignedOut: () => onSignedOut(s),
       onWipe: () => onWipe(s),
+      beforeKeyChange: () => stopEngineAndSettle(s),
     });
     ref.current = { baseUrl, api, account };
     s.bundle = ref.current;
+  }
+
+  /** Stop the engine and wait (bounded) for its aborted run to end, so no old-epoch push is in flight (0235 D7). */
+  async function stopEngineAndSettle(s: DbState): Promise<void> {
+    try { s.engine?.stop(); } catch { /* see dispose */ }
+    stopDaily(s);
+    if (s.status.getSnapshot().state !== 'syncing') return;
+    await new Promise<void>((resolve) => {
+      let off: () => void = () => undefined;
+      const timer = setTimeout(() => { off(); resolve(); }, RUN_SETTLE_MS);
+      off = s.status.subscribe(() => {
+        if (s.status.getSnapshot().state === 'syncing') return;
+        clearTimeout(timer);
+        off();
+        resolve();
+      });
+    });
   }
 
   async function onUnlocked(s: DbState, u: Sync.UnlockedAccount, bundle: Bundle | null): Promise<void> {
@@ -431,9 +514,14 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
     s.cipher = cipher;
     await applyServerLimit(() => bundle.api.info(), cipher);
     if (s.disposed || s.bundle !== bundle || s.cipher !== cipher) return;
+    const codecs = Sync.createCodecRegistry(Sync.createCoreCodecs({ extKvSyncs: () => false }));
     const engine = new Sync.SyncEngine({
-      sql: s.sql, tracker,
-      codecs: Sync.createCodecRegistry(Sync.createCoreCodecs({ extKvSyncs: () => false })),
+      sql: s.sql, tracker, codecs,
+      // 0235 section 13: "Sync my writing" is off until the user turns it on.
+      syncWritingDefault: false,
+      // 0235 section 5: an automatic backup before the first pull and when the receive brake trips. A failure sets the
+      // `backup_failed` status warning (the engine does that) and never blocks sync.
+      onBackup: async () => { await backups.write('event', await makeBackup(s)); },
       cipher, transport: bundle.api.transport(), unlocked: u,
       hlc: Sync.createHlc(s.deviceId, tracker.state.get('hlc_last') as Sync.HlcString | undefined),
       status: s.status, modules: s.resolver, now: o.now, random: o.account?.random,
@@ -444,28 +532,39 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
       },
     });
     s.engine = engine;
-    const email = s.status.getSnapshot().accountEmail ?? readSetting(s.sql, K.email) ?? undefined;
+    s.history = new Sync.HistoryClient({
+      api: bundle.api, cipher, engine, status: s.status, tracker, codecs,
+      deviceName: (dev) => s.deviceNames.get(dev),
+    });
+    const login = s.pendingLogin ?? readSetting(s.sql, K.email) ?? s.status.getSnapshot().accountEmail ?? undefined;
+    s.pendingLogin = undefined;
     writeSetting(s.sql, K.signedIn, 'true', 'bool');
-    writeSetting(s.sql, K.email, email ?? null);
-    if (email) s.status.set({ accountEmail: email });
-    else void fillEmail(s, bundle);
+    writeSetting(s.sql, K.email, login ?? null);
+    if (emailOf(login)) s.status.set({ accountEmail: emailOf(login) });
+    // The login is not known after a start-over or a restore in a fresh session: read it from the sealed profile once.
+    if (!login) void fillLogin(s, bundle);
     engine.start(scheduler);
+    scheduleDaily(s);
     if (bundle.account.consumeReencrypt()) void engine.reencryptAll().catch(() => undefined);
   }
 
-  /** After a start-over in a fresh session the email is not known locally: ask the server once (best effort). */
-  async function fillEmail(s: DbState, bundle: Bundle): Promise<void> {
+  /** After a start-over / restore in a fresh session the login is not known locally: read the sealed profile once (best effort). */
+  async function fillLogin(s: DbState, bundle: Bundle): Promise<void> {
     try {
-      const { email } = await bundle.api.account();
+      const p = await bundle.account.profile();
       if (s.disposed || s.bundle !== bundle || !bundle.account.unlocked) return;
-      writeSetting(s.sql, K.email, email);
-      s.status.set({ accountEmail: email });
+      const login = p.email ?? p.username;
+      if (!login) return;
+      writeSetting(s.sql, K.email, login);
+      if (p.email) s.status.set({ accountEmail: p.email });
     } catch { /* cosmetic */ }
   }
 
   async function onSignedOut(s: DbState): Promise<void> {
     try { s.engine?.stop(); } catch { /* see dispose */ }
     s.engine = null;
+    s.history = null;
+    stopDaily(s);
     if (isOpen(s)) {
       try { (s.tracker ?? Sync.createChangeTracker(s.sql)).uninstall(); } catch { /* no sync tables */ }
       try {
@@ -481,6 +580,8 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
   async function onWipe(s: DbState): Promise<void> {
     const ctx = s.ctx;
     dispose(s);
+    // The automatic backups hold the data being wiped: they go with it (a failure to clear must not stop the wipe).
+    try { await backups.clear(); } catch { /* nothing to clear */ }
     await ctx.wipe();
   }
 
@@ -559,17 +660,45 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
     if (!ACCOUNT_METHODS.has(method)) throw new SyncHostError('unknown_method', 'Unknown account method');
     const a = requireBundle(s).account;
     const code = (r: { recoveryCode: string }): AccountResult => ({ recoveryCode: String(r.recoveryCode) });
+    /** Remember the login typed (email or username) for the unlock screen; `onUnlocked` stores it. */
+    const typed = (login: string): string => { s.pendingLogin = login.trim(); return login; };
     switch (method as keyof AccountClientMethods) {
       case 'signUp': {
-        const consent = args[2] as { terms?: unknown; ageConfirmed?: unknown } | undefined;
-        if (consent?.terms !== true || consent.ageConfirmed !== true) bad('consent');
-        return code(await a.signUp(str(args[0], 'email'), str(args[1], 'password'), { terms: true, ageConfirmed: true }));
+        const first = args[0];
+        let r: { recoveryCode: string; syncWriting: boolean };
+        if (typeof first === 'object' && first !== null) {
+          // 0235 object form: ({ email?, username?, password, private?, syncWriting? }, consent)
+          const f = first as Record<string, unknown>;
+          const consent = args[1] as { terms?: unknown; ageConfirmed?: unknown } | undefined;
+          if (consent?.terms !== true || consent.ageConfirmed !== true) bad('consent');
+          const email = f.email === undefined || f.email === '' ? undefined : str(f.email, 'email');
+          const username = f.username === undefined || f.username === '' ? undefined : str(f.username, 'username');
+          s.pendingLogin = (email ?? username ?? '').trim() || undefined;
+          r = await a.signUp({
+            ...(email ? { email } : {}), ...(username ? { username } : {}), password: str(f.password, 'password'),
+            consent: { terms: true, ageConfirmed: true },
+            private: f.private === true, syncWriting: f.syncWriting === true,
+          });
+        } else {
+          const consent = args[2] as { terms?: unknown; ageConfirmed?: unknown } | undefined;
+          if (consent?.terms !== true || consent.ageConfirmed !== true) bad('consent');
+          typed(str(args[0], 'email'));
+          r = await a.signUp(str(args[0], 'email'), str(args[1], 'password'), { terms: true, ageConfirmed: true });
+        }
+        s.pendingLogin = undefined;
+        // The sign-up checkbox: the engine owns the setting record (never inside an onApplied callback: we are not in one).
+        try { await s.engine?.setSyncWriting(r.syncWriting); } catch { /* the setting is retried by the toggle; status shows sync errors */ }
+        return code(r);
       }
       case 'signIn':
-        await a.signIn(str(args[0], 'email'), str(args[1], 'password'));
+        await a.signIn(typed(str(args[0], 'login')), str(args[1], 'password'));
+        s.pendingLogin = undefined;
         return null;
-      case 'signInWithRecoveryCode':
-        return code(await a.signInWithRecoveryCode(str(args[0], 'email'), str(args[1], 'recovery code'), str(args[2], 'password')));
+      case 'signInWithRecoveryCode': {
+        const r = code(await a.signInWithRecoveryCode(typed(str(args[0], 'login')), str(args[1], 'recovery code'), str(args[2], 'password')));
+        s.pendingLogin = undefined;
+        return r;
+      }
       case 'resume': {
         // Unlocked but the server dropped the session (401 -> locked): the user has to sign in again.
         if (a.unlocked) return { resumed: s.status.getSnapshot().state !== 'locked' };
@@ -584,8 +713,10 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
         return code(await a.regenerateRecoveryCode(str(args[0], 'password')));
       case 'rotateKeys':
         return code(await a.rotateKeys(str(args[0], 'password')));
-      case 'startOver':
-        return code(await a.startOver(str(args[0], 'token'), str(args[1], 'password')));
+      case 'startOver': {
+        const email = args[2] === undefined || args[2] === '' ? undefined : str(args[2], 'email');
+        return code(await a.startOver(str(args[0], 'token'), str(args[1], 'password'), email));
+      }
       case 'signOut': {
         const opts = args[0] as { wipeLocal?: unknown } | undefined;
         await a.signOut({ wipeLocal: opts?.wipeLocal === true });
@@ -594,8 +725,131 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
       case 'deleteAccount':
         await a.deleteAccount(str(args[0], 'password'));
         return null;
+      case 'setMode': {
+        const mode = str(args[0], 'mode');
+        if (mode !== 'recoverable' && mode !== 'private') bad('mode');
+        const opts = args[2] as { purgeHistory?: unknown } | undefined;
+        const r = await a.setMode(mode as 'recoverable' | 'private', str(args[1], 'password'), { purgeHistory: opts?.purgeHistory !== false });
+        return r.recoveryCode ? { recoveryCode: String(r.recoveryCode) } : null;
+      }
+      case 'mode': {
+        const m = await a.mode();
+        return { mode: m.mode, escrowStale: m.escrowStale };
+      }
+      case 'addOrChangeEmail':
+        await a.addOrChangeEmail(str(args[0], 'email'), str(args[1], 'password'));
+        return null;
+      case 'removeEmail':
+        await a.removeEmail(str(args[0], 'password'));
+        return null;
+      case 'setUsername':
+        await a.setUsername(str(args[0], 'username'), str(args[1], 'password'));
+        return null;
+      case 'profile': {
+        const p = await a.profile();
+        // Only the display fields (never `pendingRev`, the sealed form or any key).
+        return { ...(p.email ? { email: p.email } : {}), ...(p.emailPending ? { emailPending: p.emailPending } : {}), ...(p.username ? { username: p.username } : {}) };
+      }
+      case 'resetMode':
+        return { mode: await a.resetMode(str(args[0], 'token')) };
+      case 'restoreWithEmailLink': {
+        const opts = args[2] as { signIn?: unknown } | undefined;
+        return code(await a.restoreWithEmailLink(str(args[0], 'token'), str(args[1], 'password'), { signIn: opts?.signIn === true }));
+      }
+      case 'deleteHistory':
+        await a.deleteHistory(str(args[0], 'password'));
+        return null;
     }
     throw new SyncHostError('unknown_method', 'Unknown account method');
+  }
+
+  /** Refresh the device-name cache Activity uses (best effort; ids stay as they are when a name does not open). */
+  async function refreshDeviceNames(s: DbState): Promise<void> {
+    const b = s.bundle;
+    const u = b?.account.unlocked;
+    if (!b || !u) return;
+    try {
+      for (const d of (await b.api.devices()).devices) {
+        try { s.deviceNames.set(d.id, await Sync.openDeviceName(u, d.id, d.nameSealed)); } catch { /* keep the id */ }
+      }
+    } catch { /* offline */ }
+  }
+
+  /** `HistoryClient` calls. Record plaintext (`pt`) stays in the worker: restores go by id. */
+  async function history(s: DbState, method: string, args: unknown[]): Promise<unknown> {
+    if (!HISTORY_METHODS.has(method)) throw new SyncHostError('unknown_method', 'Unknown history method');
+    const h = s.history;
+    if (!h || !s.engine) throw new Sync.AccountError('not_signed_in');
+    const opt = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? v as Record<string, unknown> : {});
+    switch (method as HistoryMethod) {
+      case 'deleted': {
+        await refreshDeviceNames(s);
+        const page = await h.deleted({ before: typeof opt(args[0]).before === 'number' ? opt(args[0]).before as number : undefined });
+        return { ...page, items: page.items.map(({ pt: _pt, ...rest }) => rest) };
+      }
+      case 'versions':
+        await refreshDeviceNames(s);
+        return (await h.versions(str(args[0], 'id') as Sync.RecordId)).map(({ pt: _pt, ...rest }) => rest);
+      case 'activity': {
+        await refreshDeviceNames(s);
+        return h.activity({ before: typeof opt(args[0]).before === 'number' ? opt(args[0]).before as number : undefined });
+      }
+      case 'restore': {
+        if (!Array.isArray(args[0]) || !args[0].every((x) => typeof x === 'string')) bad('ids');
+        const o = opt(args[1]);
+        return h.restore(args[0] as Sync.RecordId[], { withLinks: o.withLinks !== false, confirm: o.confirm === true });
+      }
+      case 'restoreVersion':
+        return h.restoreVersion(str(args[0], 'id') as Sync.RecordId, str(args[1], 'version id'));
+      case 'undo': {
+        const o = opt(args[1]);
+        return h.undo(str(args[0], 'batch id'), { force: o.force === true, confirm: o.confirm === true });
+      }
+    }
+    throw new SyncHostError('unknown_method', 'Unknown history method');
+  }
+
+  /** Engine calls: "Sync my writing" and the delete brake. */
+  async function engineCall(s: DbState, method: string, args: unknown[]): Promise<unknown> {
+    if (!ENGINE_METHODS.has(method)) throw new SyncHostError('unknown_method', 'Unknown engine method');
+    const engine = s.engine;
+    if (!engine) throw new Sync.AccountError('not_signed_in');
+    switch (method as EngineMethod) {
+      case 'getSyncWriting':
+        return engine.getSyncWriting();
+      case 'setSyncWriting': {
+        const on = bool(args[0], 'enabled');
+        if (on) { await engine.setSyncWriting(true); return null; }
+        // Turning off purges the server copies: the server wants the current auth key. It is derived here from the
+        // password the user typed and goes straight to the engine; it never reaches the page.
+        const bundle = requireBundle(s);
+        const currentAuthKey = await bundle.account.currentAuthKeyFor(str(args[1], 'password'));
+        // Check the password with the server before anything is written: the engine would otherwise record "off" and
+        // then have its purge refused, leaving the server copies behind while the switch reads off.
+        try {
+          await bundle.api.purgeRecords({ ids: [], currentAuthKey });
+        } catch (e) {
+          if (e instanceof Sync.SyncHttpError && (e.status === 401 || e.status === 403)) throw new Sync.AccountError('invalid_credentials');
+          throw e;
+        }
+        await engine.setSyncWriting(false, { currentAuthKey });
+        return null;
+      }
+      case 'confirmDeletes': {
+        const dir = args[0];
+        if (dir !== 'send' && dir !== 'receive') bad('direction');
+        await engine.confirmDeletes(dir as 'send' | 'receive');
+        return null;
+      }
+      case 'keepMine':
+        await engine.keepMine();
+        return null;
+      case 'keepDeleted': {
+        const r = await engine.keepDeleted();
+        return { restored: r.restored, notRestored: r.notRestored.length };
+      }
+    }
+    throw new SyncHostError('unknown_method', 'Unknown engine method');
   }
 
   async function api(s: DbState, method: string, args: unknown[]): Promise<unknown> {
@@ -641,7 +895,7 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
         return null;
       case 'resendVerification': {
         const email = args[0] === undefined
-          ? s.status.getSnapshot().accountEmail ?? readSetting(s.sql, K.email)
+          ? s.status.getSnapshot().accountEmail ?? emailOf(readSetting(s.sql, K.email))
           : field(args[0], 'email', 'email');
         if (!email) throw new Sync.AccountError('not_signed_in');
         await client.resendVerification({ email: email.trim() });
@@ -681,6 +935,14 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
       case 'api':
         await s.ready;
         return api(s, String(req.method), Array.isArray(req.args) ? req.args : []);
+      case 'history':
+        await s.ready;
+        return history(s, String(req.method), Array.isArray(req.args) ? req.args : []);
+      case 'engine':
+        await s.ready;
+        return engineCall(s, String(req.method), Array.isArray(req.args) ? req.args : []);
+      case 'login':
+        return readSetting(s.sql, K.email);
       default:
         throw new SyncHostError('unknown_method', 'Unknown sync action');
     }
