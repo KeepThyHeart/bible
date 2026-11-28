@@ -110,7 +110,9 @@ export interface RecoveryPasswordExtras { device?: DeviceWire; wantToken?: boole
  * `next` is the seq of the last record in the page, or `since` when the page is empty; records come in strictly
  * increasing seq order, each above `since`. Clients reject any other page (SyncResponseError, 0150 R1).
  */
-export interface PullResponse { records: EncryptedRecordWire[]; next: number; more: boolean }
+export interface PullResponse { records: EncryptedRecordWire[]; next: number; more: boolean;
+  /** 0235 section 14 A3: bumped by every records/purge. Absent on older servers. */
+  purgeGen?: number }
 /**
  * Blob rule (0150 R1): a live record's blob is its sealed version; a tombstone's (`deleted: true`) blob is the SEALED
  * TOMBSTONE the deleting client pushed (`RecordPlaintext` with `del: true`, `d: {}`). The server returns it unchanged.
@@ -142,8 +144,8 @@ export interface AuthOnlyRequest { currentAuthKey: string }
 export interface UsernameRequest { username: string; currentAuthKey: string }
 export interface ProfileRequest { profileSealed: string }
 /** 0235 section 13: POST records/purge (no tombstones). */
-export interface PurgeRecordsRequest { ids: RecordId[] }
-export interface PurgeRecordsResponse { purged: number }
+export interface PurgeRecordsRequest { ids: RecordId[]; currentAuthKey?: string }
+export interface PurgeRecordsResponse { purged: number; purgeGen: number }
 
 /** 0235 section 3: GET history. */
 export type HistoryKind = 'deleted' | 'record' | 'activity' | 'batch';
