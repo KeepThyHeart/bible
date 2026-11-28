@@ -6,7 +6,11 @@ export interface OperatorAuth {
   readonly enabled: boolean;
   ipAllowed(ip: string | undefined): boolean;
   login(ip: string, token: unknown): { ok: true; sessionId: string; maxAgeSec: number } | { ok: false; reason: 'denied' | 'limited' };
-  checkRequest(headers: { cookie?: string; authorization?: string }): boolean;
+  /** True when at least one valid allow-list entry exists (independent of the token). */
+  readonly hasAllowList: boolean;
+  checkRequest(headers: { cookie?: string; authorization?: string }, ip?: string): boolean;
+  /** Like checkRequest, but failed Bearer attempts are charged to the login limiter of `ip`. */
+  checkRequestDetailed(headers: { cookie?: string; authorization?: string }, ip: string | undefined): 'ok' | 'denied' | 'limited';
   logout(cookieHeader: string | undefined): void;
   readonly cookieName: 'kth_stats';
 }
@@ -73,7 +77,7 @@ export function createOperatorAuth(opts: {
   }
 
   function ipAllowed(ip: string | undefined): boolean {
-    if (!enabled || !ip) return false;
+    if (entries === 0 || !ip) return false;
     const a = normalize(ip);
     const v = isIP(a);
     if (!v) return false;
@@ -106,18 +110,28 @@ export function createOperatorAuth(opts: {
       sessions.set(sessionId, t + ttlSec * 1000);
       return { ok: true, sessionId, maxAgeSec: ttlSec };
     },
-    checkRequest(headers) {
-      if (!enabled) return false;
+    hasAllowList: entries > 0,
+    checkRequest(headers, ip) {
+      return this.checkRequestDetailed(headers, ip) === 'ok';
+    },
+    checkRequestDetailed(headers, ip) {
+      if (!enabled) return 'denied';
       const t = now();
       sweep(t);
       const id = sessionFromCookie(headers.cookie);
       if (id) {
         const exp = sessions.get(id);
-        if (exp !== undefined && exp > t) return true;
+        if (exp !== undefined && exp > t) return 'ok';
       }
       const auth = headers.authorization;
-      if (auth && /^Bearer /i.test(auth)) return tokenOk(auth.slice(7).trim());
-      return false;
+      if (auth && /^Bearer /i.test(auth)) {
+        const key = ip === undefined ? null : clientKeyFor(ip);
+        const ts = key === null ? [] : (attempts.get(key) ?? []);
+        if (key !== null && ts.length >= limit) return 'limited';
+        if (tokenOk(auth.slice(7).trim())) return 'ok';
+        if (key !== null) { ts.push(t); attempts.set(key, ts); }
+      }
+      return 'denied';
     },
     logout(cookieHeader) {
       const id = sessionFromCookie(cookieHeader);

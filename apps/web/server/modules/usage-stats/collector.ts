@@ -9,6 +9,7 @@ export interface CollectorOptions {
   k: number;
   site: string;
   retentionDays: number | null;
+  restrictedCountries?: ReadonlySet<string>;
   now?: () => Date;
   random?: (n: number) => Buffer;
 }
@@ -18,6 +19,7 @@ export class UsageCollector {
   private readonly k: number;
   private readonly site: string;
   private readonly retentionDays: number | null;
+  private readonly restricted: ReadonlySet<string>;
   private readonly now: () => Date;
   private uniques: DailyUniques;
   private agg = new DayAggregator();
@@ -31,6 +33,7 @@ export class UsageCollector {
     this.k = opts.k;
     this.site = opts.site;
     this.retentionDays = opts.retentionDays;
+    this.restricted = opts.restrictedCountries ?? new Set();
     this.now = opts.now ?? (() => new Date());
     this.day = this.today();
     this.uniques = new DailyUniques({ day: this.day, random: opts.random });
@@ -74,7 +77,7 @@ export class UsageCollector {
   private writeCurrent(): void {
     if (!this.dirty) return;
     try {
-      this.store.writeDay(this.day, foldDay(this.agg, { k: this.k, base: this.base }));
+      this.store.writeDay(this.day, foldDay(this.agg, { k: this.k, base: this.base, restricted: this.restricted }));
       this.dirty = false;
     } catch (err) {
       this.warn(err);

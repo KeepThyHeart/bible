@@ -50,29 +50,37 @@ function toMs(d: string): number | null {
 }
 const fmt = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
+/**
+ * Parses the dashboard range. Today is never included: the latest day shown is yesterday
+ * (UTC), so two reads within a day cannot be differenced to isolate one visitor. A `to`
+ * on or after today is clamped to yesterday; a `from` after yesterday is `range-in-future`.
+ */
 export function parseRange(
   q: { from?: unknown; to?: unknown; compare?: unknown },
   today: string,
 ): { range: DateRange; prev?: DateRange } | { error: string } {
   const todayMs = toMs(today);
   if (todayMs === null) return { error: 'bad-today' };
+  const latestM = todayMs - DAY_MS;
   const given = (v: unknown): string | undefined =>
     v === undefined || v === null || v === '' ? undefined : (typeof v === 'string' ? v : '\0');
   const f = given(q.from);
   const t = given(q.to);
-  let toM = todayMs;
+  let askedToM = latestM;
   if (t !== undefined) {
     const m = toMs(t);
     if (m === null) return { error: 'bad-to' };
-    toM = m;
+    askedToM = m;
   }
+  const toM = Math.min(askedToM, latestM);
   let fromM = toM - 29 * DAY_MS;
   if (f !== undefined) {
     const m = toMs(f);
     if (m === null) return { error: 'bad-from' };
     fromM = m;
+    if (t !== undefined && fromM > askedToM) return { error: 'from-after-to' };
+    if (fromM > toM) return { error: 'range-in-future' };
   }
-  if (fromM > toM) return { error: 'from-after-to' };
   const days = Math.round((toM - fromM) / DAY_MS) + 1;
   if (days > MAX_DAYS) return { error: 'range-too-long' };
   const range = { from: fmt(fromM), to: fmt(toM) };

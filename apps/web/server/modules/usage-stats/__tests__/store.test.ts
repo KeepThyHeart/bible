@@ -28,4 +28,23 @@ describe('store', () => {
     expect(s.db.prepare('SELECT COUNT(*) AS n FROM places').get()).toEqual({ n: 0 });
     s.close();
   });
+
+  it('purges region/city geo rows, places and per-country counts of given countries only', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ustore-')); dirs.push(dir);
+    const s = openStatsStore(path.join(dir, 'stats.db'));
+    const g = (country: string, region: string, city: string) => ({ country, region, city, metric: 'visitors' as const, count: 20 });
+    s.writeDay('2026-01-01', {
+      geo: [g('RU', '', ''), g('RU', 'Moscow', ''), g('RU', 'Moscow', 'Moscow'), g('US', '', ''), g('US', 'Texas', '')],
+      counts: [{ scope: '', metric: 'visitors', key: '', count: 40 }, { scope: 'RU', metric: 'chapter', key: '1.1', count: 3 },
+               { scope: 'US', metric: 'chapter', key: '1.1', count: 3 }],
+      places: [{ country: 'RU', region: 'Moscow', city: 'Moscow', lat: 55.8, lon: 37.6 }],
+    });
+    expect(s.purgeCountries([])).toBe(0);
+    expect(s.purgeCountries(['RU'])).toBe(4);
+    const d = s.loadDay('2026-01-01');
+    expect(d.geo.map((x) => x.country + x.region)).toEqual(['RU', 'US', 'USTexas']);
+    expect(d.counts.map((c) => c.scope)).toEqual(['', 'US']);
+    expect(s.db.prepare('SELECT COUNT(*) AS n FROM places').get()).toEqual({ n: 0 });
+    s.close();
+  });
 });

@@ -10,6 +10,8 @@ export interface StatsStore {
   writeDay(day: string, folded: FoldedDay): void;
   loadDay(day: string): FoldedDay;
   prune(beforeDay: string): void;
+  /** Deletes region/city geo rows, places and per-country counts of these countries; returns rows removed. */
+  purgeCountries(codes: readonly string[]): number;
   close(): void;
 }
 
@@ -58,6 +60,15 @@ export function openStatsStore(file: string): StatsStore {
       db.prepare('DELETE FROM counts WHERE date < ?').run(beforeDay);
       db.prepare(`DELETE FROM places WHERE NOT EXISTS (SELECT 1 FROM geo g
         WHERE g.country = places.country AND g.region = places.region AND g.city = places.city)`).run();
+    },
+    purgeCountries(codes) {
+      if (codes.length === 0) return 0;
+      const ph = codes.map(() => '?').join(',');
+      let n = 0;
+      n += db.prepare(`DELETE FROM geo WHERE country IN (${ph}) AND (region <> '' OR city <> '')`).run(...codes).changes;
+      n += db.prepare(`DELETE FROM places WHERE country IN (${ph})`).run(...codes).changes;
+      n += db.prepare(`DELETE FROM counts WHERE scope IN (${ph})`).run(...codes).changes;
+      return n;
     },
     close() { db.close(); },
   };

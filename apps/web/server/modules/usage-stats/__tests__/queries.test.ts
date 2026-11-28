@@ -15,8 +15,18 @@ function makeDb(): BetterSqlite3.Database {
 }
 
 describe('parseRange', () => {
-  it('defaults to the last 30 days', () => {
-    expect(parseRange({}, '2026-11-28')).toEqual({ range: { from: '2026-10-30', to: '2026-11-28' } });
+  it('defaults to the 30 days ending yesterday and never includes today', () => {
+    expect(parseRange({}, '2026-11-28')).toEqual({ range: { from: '2026-10-29', to: '2026-11-27' } });
+  });
+  it('clamps a to on or after today to yesterday', () => {
+    expect(parseRange({ from: '2026-11-20', to: '2026-11-28' }, '2026-11-28')).toEqual({ range: { from: '2026-11-20', to: '2026-11-27' } });
+    expect(parseRange({ from: '2026-11-20', to: '2027-01-01' }, '2026-11-28')).toEqual({ range: { from: '2026-11-20', to: '2026-11-27' } });
+    expect(parseRange({ to: '2026-11-28' }, '2026-11-28')).toEqual({ range: { from: '2026-10-29', to: '2026-11-27' } });
+  });
+  it('reports range-in-future when from is after yesterday', () => {
+    expect(parseRange({ from: '2026-11-28' }, '2026-11-28')).toEqual({ error: 'range-in-future' });
+    expect(parseRange({ from: '2026-11-28', to: '2026-11-30' }, '2026-11-28')).toEqual({ error: 'range-in-future' });
+    expect(parseRange({ from: '2026-11-29', to: '2026-11-28' }, '2026-11-28')).toEqual({ error: 'from-after-to' });
   });
   it('computes the previous period', () => {
     expect(parseRange({ from: '2026-11-10', to: '2026-11-19', compare: '1' }, '2026-11-28')).toEqual({
@@ -32,7 +42,7 @@ describe('parseRange', () => {
     expect(parseRange({ from: ['2026-11-01'] }, '2026-11-28')).toHaveProperty('error');
   });
   it('allows exactly 400 days', () => {
-    expect(parseRange({ from: '2025-10-25', to: '2026-11-28' }, '2026-11-28')).toHaveProperty('range');
+    expect(parseRange({ from: '2025-10-25', to: '2026-11-27' }, '2026-11-28')).toHaveProperty('range');
   });
 });
 

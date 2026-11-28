@@ -62,11 +62,12 @@ Invalid values produce a startup warning (never containing the token) and fall b
 
 The dashboard (`/stats` and its API) needs **both** a matching `allowIps` entry **and** the token. Either one alone is refused.
 
-- From a non-allowed address `/stats` answers a plain "Not available from this network" page (HTTP 403). If the dashboard is not configured it answers 404 "not configured". Nothing on the page links to it.
+- From a non-allowed address `/stats` answers a plain "Not available from this network" page (HTTP 403). The allow-list is checked first, so only an allowed address can learn that the dashboard is "not configured" (404) or failed to start (503). With **no allow-list at all** everybody gets a bare 404 "Not found". Nothing on the page links to it.
 - The address checked is the one Express resolves with `trust proxy`. Behind a reverse proxy (nginx, Apache, a CDN) set `TRUST_PROXY` (an Express `trust proxy` value such as a hop count or the proxy's CIDR; the default is `loopback`) so the real client address is used, and make the proxy overwrite `X-Forwarded-For`. If this is wrong, either nobody can reach the dashboard or everybody appears to come from the proxy.
 - Responses carry `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
 - What the operator sees from outside the allow-list: the "Not available" page, nothing else.
-- Session cookie: HttpOnly, SameSite=Strict, path `/stats`, one hour. API clients can send `Authorization: Bearer <token>` instead.
+- Session cookie: HttpOnly, SameSite=Strict, `Path=/` (so the dashboard also works behind a `BASE_PATH` prefix; being HttpOnly and SameSite=Strict it is only sent by the operator's own browser to this site), one hour. It gets the `Secure` flag only when Express sees HTTPS, so the proxy must send `X-Forwarded-Proto: https` (with `TRUST_PROXY` set); otherwise the cookie is sent without `Secure`.
+- API clients can send `Authorization: Bearer <token>` instead. Failed Bearer attempts count against the same per-address login limiter as sign-in (HTTP 429 when exhausted).
 
 ## GeoIP
 
@@ -89,7 +90,8 @@ For visitors in a **restricted country** only the country is recorded: never reg
 
 - **Check it against the current edition** each year at https://www.opendoors.org/en-US/persecution/countries/ and lean towards including borderline entries.
 - Replace it without code changes: set `usageStats.restrictedCountries` (full replacement), or extend it with `usageStats.extraRestrictedCountries`. Codes are ISO 3166-1 alpha-2.
-- The restriction is applied when the visit is recorded, before anything is stored, and again when the dashboard reads data.
+- The restriction is applied when the visit is recorded, before anything is stored, when each day is folded (a country on the list is treated as restricted even for rows already stored), and again when the dashboard reads data.
+- **At startup** any stored region/city rows, city coordinates and per-country breakdown rows of countries on the current list are deleted (a count-only log line says how many), so adding a country to the list also cleans up earlier data.
 
 ## Privacy model
 
@@ -100,14 +102,19 @@ What is **never stored**: IP addresses, user agents, search text, notes, highlig
 How uniqueness works without an ID:
 
 - A visitor key is an HMAC of address + user agent + site label with a **random salt held only in memory**. It lives only in the running process, is used to count a visitor once per day, and is never written anywhere.
-- The salt is replaced at UTC midnight, so keys cannot be linked across days. If the server **restarts mid-day** the salt is lost, so the same person may be counted twice that day: a small, deliberate overcount.
+- The salt is replaced at UTC midnight, so keys cannot be linked across days. The old salt lives until the first flush after midnight (at most `flushSeconds` later), when the day rolls over. If the server **restarts mid-day** the salt is lost, so the same person may be counted twice that day: a small, deliberate overcount.
+- A client address may send at most 30 beacons a minute. Large NATs (a campus or a mobile carrier behind one address) can therefore be undercounted.
+- A visit is a *view*: views are counted once per page load and once per app switch, so views are not unique pages.
 
 Folding (k-anonymity), default `k = 10`:
 
 - Before a day is stored, any region or city with fewer than `k` visitors that day is **dropped**; its visitors still count in the country and site totals. A city is only kept if its region is kept.
-- Referrers below `k` visitors are merged into `other`.
+- Referrers are counted as **distinct visitors per domain** per day; referrer domains and browser languages below `k` visitors are merged into `other`.
 - Per-country breakdowns are stored **only for non-restricted, known countries with at least `k` visitors that day**.
+- **Per-country breakdown suppression (complementary):** the site-wide rows minus the per-country rows would reveal what the hidden visitors (restricted, unknown or below-`k` countries) did. So when the hidden remainder is between 1 and `k - 1` visitors, the smallest country's breakdown rows are dropped, repeating until the remainder is 0 or at least `k`. Its visitors still count in the country totals.
+- The beacon is validated against allow-lists: only known feature ids, translations that are installed Bible modules (the list is cached for ten minutes), and chapters that exist (book and chapter within the real KJV counts, so at most 1189 chapter keys). Unknown values are dropped.
 - The dashboard applies `k` **again over the chosen date range**: a place whose summed visitors over the range are still below `k` is shown only inside a **Redacted** row. Because the daily rows are pre-folded, small places never appear individually.
+- **Redacted** rows are derived (total minus shown places), so inside a country that has regions they can occasionally be small; they are never attributed to a named place.
 - Labels: **Redacted** = folded for being below `k`; **Unknown** = the GeoIP database had no answer (country `ZZ`, or a missing region/city); **Not recorded** = deliberately not collected (restricted countries below country level).
 - There is **no cross-tab below country level**: chapters, translations, searches and features are never split by region or city, only by country (and only where allowed above).
 - City map markers use coordinates **rounded to 0.1 degrees** (about 11 km).
@@ -122,6 +129,7 @@ Opt-out and signals:
 
 Open `https://your-site/stats` from an allow-listed address and sign in with the token.
 
+- **Today is never shown.** The latest selectable day is yesterday (UTC): the default range is the 30 days ending yesterday, a range reaching today is clamped to yesterday, and the page displays the range the server actually used. This stops anyone from differencing two reads taken minutes apart to isolate one visitor. Today's partial totals are written to the database as the day goes (every `flushSeconds`) and only become readable in the dashboard once the day has closed; they exist on disk (in `stats.db`) until then.
 - Date range picker with a comparison to the previous period; KPI tiles (visitors, views, chapters, searches) and a time series.
 - A world map and tables with drill-down: world, country, region (restricted countries stop at the country).
 - Breakdowns: top chapters and books, translations, search types, features, devices, languages, referrers; site-wide or per country.

@@ -28,6 +28,8 @@ export class DayAggregator {
   readonly site = new Map<string, Map<string, number>>();
   /** country -> metric -> key -> count (only for non-restricted known countries). */
   readonly perCountry = new Map<string, Map<string, Map<string, number>>>();
+  /** Distinct visitors per referrer domain (a visitor counts once per domain per day). */
+  readonly referrerVisitors = new Map<string, Set<string>>();
   readonly cityCoords = new Map<string, { lat: number; lon: number }>();
   private readonly keySets = new Map<string, Set<string>>();
 
@@ -77,7 +79,7 @@ export class DayAggregator {
       this.addSite('device', device);
       if (lang) this.addSite('lang', lang);
     }
-    if (referrer) this.addSite('referrer', referrer);
+    if (referrer) getSet(this.referrerVisitors, this.capKey('referrer', referrer)).add(visitorKey);
 
     const perCountryOk = !isRestricted && country !== UNKNOWN_COUNTRY;
     for (const ev of events) {
@@ -96,7 +98,10 @@ export class DayAggregator {
 const geoKey = (g: { country: string; region: string; city: string }) => g.country + SEP + g.region + SEP + g.city;
 
 /** Fold the whole day (live + base) into the rows that are safe to store. */
-export function foldDay(agg: DayAggregator, opts: { k: number; base?: FoldedDay }): FoldedDay {
+export function foldDay(
+  agg: DayAggregator,
+  opts: { k: number; base?: FoldedDay; restricted?: ReadonlySet<string> },
+): FoldedDay {
   const { k, base } = opts;
   // level key -> {visitors, views}
   const levels = new Map<string, { country: string; region: string; city: string; visitors: number; views: number }>();
@@ -106,7 +111,7 @@ export function foldDay(agg: DayAggregator, opts: { k: number; base?: FoldedDay 
     if (!e) { e = { country, region, city, visitors: 0, views: 0 }; levels.set(key, e); }
     e[metric] += n;
   };
-  const restricted = new Set(agg.restrictedCountries);
+  const restricted = new Set([...agg.restrictedCountries, ...(opts.restricted ?? [])]);
   for (const [k2, set] of agg.visitorSets) {
     const [c, r = '', ci = ''] = k2.split(SEP);
     put(c!, r, ci, 'visitors', set.size);
@@ -157,6 +162,7 @@ export function foldDay(agg: DayAggregator, opts: { k: number; base?: FoldedDay 
     inc(mm, key, n);
   };
   for (const [metric, mm] of agg.site) for (const [key, n] of mm) addTo(site, metric, key, n);
+  for (const [domain, set] of agg.referrerVisitors) addTo(site, 'referrer', domain, set.size);
   const perCountry = new Map<string, Map<string, Map<string, number>>>();
   for (const [c, cm] of agg.perCountry) {
     const m = new Map<string, Map<string, number>>();
@@ -176,14 +182,15 @@ export function foldDay(agg: DayAggregator, opts: { k: number; base?: FoldedDay 
       addTo(m, r.metric, r.key, r.count);
     }
   }
-  // referrer keys below k collapse into 'other'
-  const ref = site.get('referrer');
-  if (ref) {
+  // referrer and lang keys below k collapse into 'other'
+  for (const metric of ['referrer', 'lang']) {
+    const m = site.get(metric);
+    if (!m) continue;
     let other = 0;
-    for (const [key, n] of [...ref]) {
-      if (key !== OTHER && n < k) { other += n; ref.delete(key); }
+    for (const [key, n] of [...m]) {
+      if (key !== OTHER && n < k) { other += n; m.delete(key); }
     }
-    if (other > 0) inc(ref, OTHER, other);
+    if (other > 0) inc(m, OTHER, other);
   }
 
   const counts: CountRow[] = [
@@ -191,8 +198,29 @@ export function foldDay(agg: DayAggregator, opts: { k: number; base?: FoldedDay 
     { scope: '', metric: 'views', key: '', count: views },
   ];
   for (const [metric, mm] of site) for (const [key, count] of mm) counts.push({ scope: '', metric, key, count });
+  // Complementary suppression: the site-wide rows minus the per-country rows must not reveal what the
+  // hidden (restricted, unknown, below-k) visitors did. While the hidden remainder is 0 < R < k, drop the
+  // smallest emitted country.
+  const emitted = new Set<string>();
+  for (const c of perCountry.keys()) {
+    if (!restricted.has(c) && c !== UNKNOWN_COUNTRY && (countryVisitors.get(c) ?? 0) >= k) emitted.add(c);
+  }
+  const hidden = (): number => {
+    let r = visitors;
+    for (const c of emitted) r -= countryVisitors.get(c) ?? 0;
+    return r;
+  };
+  for (let r = hidden(); r > 0 && r < k && emitted.size > 0; r = hidden()) {
+    let smallest = '';
+    let min = Infinity;
+    for (const c of [...emitted].sort()) {
+      const v = countryVisitors.get(c) ?? 0;
+      if (v < min) { min = v; smallest = c; }
+    }
+    emitted.delete(smallest);
+  }
   for (const [c, m] of perCountry) {
-    if (restricted.has(c) || c === UNKNOWN_COUNTRY || (countryVisitors.get(c) ?? 0) < k) continue;
+    if (!emitted.has(c)) continue;
     for (const metric of PER_COUNTRY_METRICS) {
       for (const [key, count] of m.get(metric) ?? []) counts.push({ scope: c, metric, key, count });
     }

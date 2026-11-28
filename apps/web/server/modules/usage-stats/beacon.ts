@@ -11,7 +11,24 @@ const MAX_BYTES = 4096;
 const MAX_EVENTS = 50;
 const MAX_VIEWS = 10;
 const TR_RE = /^[A-Za-z0-9_.-]{1,24}$/;
-const FEATURE_RE = /^[a-z][a-z0-9-]{0,31}$/;
+/**
+ * Feature ids the client may report: app ids (study, quiz, present, games) and pane ids
+ * (host-panes plus module manifests), in the kebab-case the client sends, plus the few
+ * non-pane tools it reports. Anything else is dropped, so a client cannot invent keys.
+ */
+export const FEATURE_IDS: ReadonlySet<string> = new Set([
+  'study', 'quiz', 'present', 'games', 'memory', 'commentary', 'dictionary', 'interlinear',
+  'timeline', 'genealogy', 'xref-graph', 'word-study', 'similar', 'audio', 'measures',
+  'keyword-marks', 'downloads', 'notifications', 'reading-plans', 'search', 'notes',
+  'highlights', 'settings', 'topics',
+]);
+/** Chapters per book (KJV versification), book 1 = Genesis: bounds the chapter key space to 1189. */
+const CHAPTER_COUNTS: readonly number[] = [
+  50, 40, 27, 36, 34, 24, 21, 4, 31, 24, 22, 25, 29, 36, 10, 13, 10, 42, 150, 31,
+  12, 8, 66, 52, 5, 48, 12, 14, 3, 9, 1, 4, 7, 3, 3, 3, 2, 14, 4, 28,
+  16, 24, 21, 28, 16, 16, 13, 6, 6, 4, 4, 5, 3, 6, 4, 3, 1, 13, 5, 5,
+  3, 5, 1, 1, 1, 22,
+];
 const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
 const HOST_RE = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/;
 const SEARCH_KEYS = new Set(['keyword', 'semantic', 'strongs', 'reference']);
@@ -31,7 +48,12 @@ function cleanReferrer(v: unknown): string | undefined {
 }
 
 /** Parses and validates a beacon. Only fixed shapes are accepted; free text is never read. */
-export function parseBeacon(body: unknown): ParsedBeacon | null {
+export interface ParseOptions {
+  /** Maps a reported translation to its installed canonical abbreviation, or undefined to drop it. */
+  translationOf?: (tr: string) => string | undefined;
+}
+
+export function parseBeacon(body: unknown, opts: ParseOptions = {}): ParsedBeacon | null {
   let obj: unknown = body;
   if (typeof body === 'string') {
     if (Buffer.byteLength(body, 'utf8') > MAX_BYTES) return null;
@@ -53,16 +75,19 @@ export function parseBeacon(body: unknown): ParsedBeacon | null {
         if (views < MAX_VIEWS) views++;
         break;
       case 'chapter':
-        if (isIntIn(e.b, 1, 66) && isIntIn(e.c, 1, 150)) {
+        if (isIntIn(e.b, 1, 66) && isIntIn(e.c, 1, CHAPTER_COUNTS[e.b - 1]!)) {
           events.push({ metric: 'chapter', key: `${e.b}.${e.c}` });
-          if (typeof e.tr === 'string' && TR_RE.test(e.tr)) events.push({ metric: 'translation', key: e.tr });
+          if (typeof e.tr === 'string' && TR_RE.test(e.tr)) {
+            const tr = opts.translationOf ? opts.translationOf(e.tr) : e.tr;
+            if (tr) events.push({ metric: 'translation', key: tr });
+          }
         }
         break;
       case 'search':
         if (typeof e.k === 'string' && SEARCH_KEYS.has(e.k)) events.push({ metric: 'search', key: e.k });
         break;
       case 'feature':
-        if (typeof e.k === 'string' && FEATURE_RE.test(e.k)) events.push({ metric: 'feature', key: e.k });
+        if (typeof e.k === 'string' && FEATURE_IDS.has(e.k)) events.push({ metric: 'feature', key: e.k });
         break;
       default:
         break;

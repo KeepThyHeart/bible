@@ -12,6 +12,7 @@ import express from 'express';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseUsageStatsConfig, type UsageStatsConfig } from '../config.js';
+import { DayAggregator, foldDay } from '../aggregator.js';
 import { openStatsStore } from '../store.js';
 import { writeMmdb } from './fixtures/writeMmdb.js';
 
@@ -81,7 +82,7 @@ async function build(opts: { raw?: Record<string, unknown>; clientDir?: string }
   app.use(express.json({ limit: '100kb' }));
   for (const reg of registry.getRegisteredRoutes()) {
     app.use(reg.path, reg.createRoutes({
-      db: null as never,
+      db: { getModuleMetadataRepo: () => ({ getByType: () => [{ abbreviation: 'KJV' }] }) } as never,
       siteSettings: null,
       extra: { usageStats: config, clientDir: opts.clientDir },
     }));
@@ -271,6 +272,38 @@ describe('beacon', () => {
   });
 });
 
+describe('beacon allow-lists', () => {
+  it('keeps only known features, installed translations and real chapters', async () => {
+    const b = await build();
+    const body = JSON.stringify({ v: 1, events: [
+      { t: 'view' }, { t: 'chapter', b: 43, c: 3, tr: 'NotInstalled' }, { t: 'chapter', b: 31, c: 2, tr: 'KJV' },
+      { t: 'feature', k: 'quiz' }, { t: 'feature', k: 'invented-thing' },
+    ] });
+    expect((await beacon(b.app, '203.0.113.5', UA(5), body)).status).toBe(204);
+    expect(rows(b, "SELECT metric, key FROM counts WHERE scope='' AND metric IN ('chapter','translation','feature') ORDER BY metric, key"))
+      .toEqual([{ metric: 'chapter', key: '43.3' }, { metric: 'feature', key: 'quiz' }]);
+  });
+
+  it('purges stored region/city rows of restricted countries at startup', async () => {
+    const dir = tmp('usage-purge-');
+    const logRoot = path.join(dir, 'state');
+    mkdirSync(logRoot, { recursive: true });
+    const dbFile = path.join(logRoot, 'purge.db');
+    const pre = openStatsStore(dbFile);
+    pre.writeDay('2026-01-01', {
+      geo: [{ country: 'CN', region: '', city: '', metric: 'visitors', count: 30 },
+            { country: 'CN', region: 'Beijing', city: '', metric: 'visitors', count: 30 }],
+      counts: [{ scope: 'CN', metric: 'chapter', key: '1.1', count: 5 }],
+      places: [{ country: 'CN', region: 'Beijing', city: 'Beijing', lat: 39.9, lon: 116.4 }],
+    });
+    pre.close();
+    const b = await build({ raw: { dbFile } });
+    expect(rows(b, "SELECT region FROM geo WHERE country='CN'")).toEqual([{ region: '' }]);
+    expect(rows(b, "SELECT * FROM counts WHERE scope='CN'")).toEqual([]);
+    expect(rows(b, 'SELECT * FROM places')).toEqual([]);
+  });
+});
+
 describe('dashboard', () => {
   const OK_IP = '10.9.1.1';
   const BAD_IP = '203.0.113.9';
@@ -282,9 +315,24 @@ describe('dashboard', () => {
     return raw.split(';')[0];
   };
 
+  const yesterday = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+  /** The dashboard only shows closed days, so the data it reads is written for yesterday. */
+  function seedYesterday(b: Built, extra?: (agg: DayAggregator) => void): void {
+    const agg = new DayAggregator();
+    const austin = { country: 'US', region: 'Texas', city: 'Austin', lat: 30.27, lon: -97.74 };
+    for (let i = 1; i <= 12; i++) {
+      agg.record(`v${i}`, austin, false, 'phone', 1,
+        [{ metric: 'chapter', key: '43.3' }, { metric: 'translation', key: 'KJV' }], 'en');
+    }
+    extra?.(agg);
+    const s = openStatsStore(b.dbFile);
+    try { s.writeDay(yesterday(), foldDay(agg, { k: 10 })); } finally { s.close(); }
+  }
+
   async function seeded(clientDir?: string): Promise<Built> {
     const b = await build({ clientDir });
-    for (let i = 1; i <= 12; i++) await beacon(b.app, `203.0.113.${i}`, UA(i));
+    seedYesterday(b);
     return b;
   }
 
@@ -303,14 +351,27 @@ describe('dashboard', () => {
     expect(bearer.status).toBe(403);
   });
 
-  it('is 404 "not configured" without a token or without an allow-list', async () => {
-    for (const raw of [{ operatorToken: undefined }, { allowIps: [] }]) {
-      const b = await build({ raw });
-      const r = await get(b, '/stats');
+  it('is 404 "not configured" for an allowed network without a token', async () => {
+    const b = await build({ raw: { operatorToken: undefined } });
+    const r = await get(b, '/stats');
+    expect(r.status).toBe(404);
+    expect(r.text).toContain('Usage stats dashboard is not configured');
+    expect((await get(b, '/stats/api/session')).status).toBe(404);
+    b.stop();
+  });
+
+  it('checks the allow-list before revealing "not configured"; with no allow-list everyone gets a bare 404', async () => {
+    const noToken = await build({ raw: { operatorToken: undefined } });
+    const denied = await get(noToken, '/stats', BAD_IP);
+    expect(denied.status).toBe(403);
+    expect(denied.text).not.toContain('not configured');
+    noToken.stop();
+    const noList = await build({ raw: { allowIps: [] } });
+    for (const ip of [OK_IP, BAD_IP]) {
+      const r = await get(noList, '/stats', ip);
       expect(r.status).toBe(404);
-      expect(r.text).toContain('Usage stats dashboard is not configured');
-      expect((await get(b, '/stats/api/session')).status).toBe(404);
-      b.stop();
+      expect(r.text).toBe('Not found');
+      expect((await get(noList, '/stats/api/session', ip)).text).toBe('Not found');
     }
   });
 
@@ -325,7 +386,7 @@ describe('dashboard', () => {
     const ok = await login(b, '10.9.2.1');
     expect(ok.status).toBe(200);
     const set = ([] as string[]).concat(ok.headers['set-cookie'])[0];
-    expect(set).toMatch(/^kth_stats=[0-9a-f]{64}; Path=\/stats; HttpOnly; SameSite=Strict; Max-Age=3600$/);
+    expect(set).toMatch(/^kth_stats=[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=3600$/);
   });
 
   it('with a cookie the query API answers with the expected shapes', async () => {
@@ -338,12 +399,14 @@ describe('dashboard', () => {
     expect(session.headers['cache-control']).toContain('no-store');
     expect(session.body).toMatchObject({ ok: true, site: 'web', k: 10 });
     expect(session.body.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(session.body.latest).toBe(yesterday());
 
     const summary = await auth('/stats/api/summary');
     expect(summary.status).toBe(200);
     expect(summary.body.kpis).toMatchObject({ visitors: 12, views: 12 });
+    expect(summary.body.range.to).toBe(yesterday());
+    expect(summary.body.series.at(-1).date).toBe(yesterday());
     expect(Array.isArray(summary.body.series)).toBe(true);
-    expect(summary.body.range.to).toBe(session.body.today);
 
     const cmp = await auth('/stats/api/summary?compare=1');
     expect(cmp.body.prevRange).toBeTruthy();
@@ -363,6 +426,11 @@ describe('dashboard', () => {
     expect(bd.body.chapters.top[0]).toMatchObject({ book: 43, chapter: 3, reads: 12 });
     expect(bd.body.translations).toEqual([expect.objectContaining({ key: 'KJV', count: 12 })]);
 
+    // today is never shown: a to of today or later is clamped, a from in the future is refused
+    const clamped = await auth('/stats/api/summary?to=' + session.body.today);
+    expect(clamped.body.range.to).toBe(yesterday());
+    expect((await auth('/stats/api/summary?from=' + session.body.today)).status).toBe(400);
+
     // bad input
     expect((await auth('/stats/api/summary?from=nope')).status).toBe(400);
     expect((await auth('/stats/api/geo?country=usa')).status).toBe(400);
@@ -378,12 +446,25 @@ describe('dashboard', () => {
     expect((await get(b, '/stats/api/session').set('Authorization', 'Bearer wrong-wrong-wrong-wrong-wrong')).status).toBe(401);
   });
 
+  it('failed Bearer attempts are charged to the login limiter', async () => {
+    const b = await seeded();
+    const bad = () => get(b, '/stats/api/session', '10.9.4.4').set('Authorization', 'Bearer wrong-wrong-wrong-wrong-wrong');
+    for (let i = 0; i < 5; i++) expect((await bad()).status).toBe(401);
+    const limited = await bad();
+    expect(limited.status).toBe(429);
+    expect(limited.headers['retry-after']).toBe('60');
+    expect((await get(b, '/stats/api/session', '10.9.4.4').set('Authorization', `Bearer ${TOKEN}`)).status).toBe(429);
+    // another address is unaffected
+    expect((await get(b, '/stats/api/session', '10.9.4.5').set('Authorization', `Bearer ${TOKEN}`)).status).toBe(200);
+  });
+
   it('logout invalidates the session', async () => {
     const b = await seeded();
     const cookie = cookieOf(await login(b, '10.9.2.3'));
     expect((await get(b, '/stats/api/session').set('Cookie', cookie)).status).toBe(200);
     const out = await request(b.app).post('/stats/api/logout').set('X-Forwarded-For', OK_IP).set('Cookie', cookie);
     expect(out.status).toBe(204);
+    expect(([] as string[]).concat(out.headers['set-cookie']).join(';')).toContain('Path=/;');
     expect(([] as string[]).concat(out.headers['set-cookie']).join(';')).toContain('Max-Age=0');
     expect((await get(b, '/stats/api/session').set('Cookie', cookie)).status).toBe(401);
   });

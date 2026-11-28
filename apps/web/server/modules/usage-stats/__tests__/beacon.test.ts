@@ -40,10 +40,23 @@ describe('parseBeacon', () => {
         { t: 'chapter', b: 1, c: 1, tr: 'bad tr!' },
         { t: 'search', k: 'free text query' },
         { t: 'feature', k: 'Quiz' },
-        { t: 'feature', k: 'ok-1' },
+        { t: 'feature', k: 'not-a-feature' },
+        { t: 'feature', k: 'study' },
+        { t: 'chapter', b: 31, c: 2 },
       ],
     }));
-    expect(r).toEqual({ views: 0, events: [{ metric: 'chapter', key: '1.1' }, { metric: 'feature', key: 'ok-1' }] });
+    expect(r).toEqual({ views: 0, events: [{ metric: 'chapter', key: '1.1' }, { metric: 'feature', key: 'study' }] });
+  });
+  it('bounds chapters by the real chapter count of the book', () => {
+    const r = parseBeacon(j({ v: 1, events: [{ t: 'chapter', b: 19, c: 150 }, { t: 'chapter', b: 19, c: 151 }, { t: 'chapter', b: 31, c: 1 }, { t: 'chapter', b: 31, c: 2 }, { t: 'chapter', b: 1, c: 51 }] }));
+    expect(r?.events.map((e) => e.key)).toEqual(['19.150', '31.1']);
+  });
+  it('keeps a translation only when it is installed (case-insensitive, canonical key)', () => {
+    const ev = [{ t: 'chapter', b: 1, c: 1, tr: 'kjv' }, { t: 'chapter', b: 1, c: 2, tr: 'Made-up' }];
+    const r = parseBeacon(j({ v: 1, events: ev }), { translationOf: (t) => (t.toLowerCase() === 'kjv' ? 'KJV' : undefined) });
+    expect(r?.events).toEqual([
+      { metric: 'chapter', key: '1.1' }, { metric: 'translation', key: 'KJV' }, { metric: 'chapter', key: '1.2' },
+    ]);
   });
   it('never reads free text', () => {
     const r = parseBeacon(j({ v: 1, q: 'secret query', events: [{ t: 'search', k: 'keyword', q: 'love', text: 'x' }, { t: 'view', ua: 'x' }] }));
