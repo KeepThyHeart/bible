@@ -331,6 +331,16 @@ export class DesktopSyncService {
 
   // --- unlock / sign-out hooks -------------------------------------------------------------------------------------
 
+  /** The login typed at sign-up / sign-in, remembered as soon as the account is unlocked (never logged). */
+  private pendingLogin: string | undefined;
+
+  private rememberLogin(login: string | undefined): void {
+    const l = login?.trim();
+    if (!l) return;
+    this.pendingLogin = l;
+    if (this.d.settings.get().signedIn && !this.d.settings.get().email) this.d.settings.update({ email: l });
+  }
+
   private async onUnlocked(u: Sync.UnlockedAccount): Promise<void> {
     const db = await this.d.getUserDb();
     this.stopEngine();
@@ -341,7 +351,8 @@ export class DesktopSyncService {
     this.tracker = tracker;
     const bn = this.makeBnAdapter(tracker);
     const bundle = this.client();
-    const email = this.status.getSnapshot().accountEmail ?? settings.email ?? undefined;
+    // The login (email or username) the user just signed up / in with is what a later Unlock needs.
+    const email = this.status.getSnapshot().accountEmail ?? this.pendingLogin ?? settings.email ?? undefined;
     const cipher = Sync.createRecordCipher(u, this.d.random);
     const codecs = Sync.createCodecRegistry(Sync.createCoreCodecs({ extKvSyncs: (id) => this.d.extKvSyncs?.(id) ?? false }));
     this.cipher = cipher;
@@ -396,6 +407,7 @@ export class DesktopSyncService {
     try { rmSync(this.d.bnStateFile, { force: true }); } catch { /* best effort */ }
     this.bnWarnings.clear();
     try { await this.secrets.deleteAll(); } catch (err) { this.d.log.warn('[accounts] could not delete the stored secrets', errName(err)); }
+    this.pendingLogin = undefined;
     this.d.settings.update({ signedIn: false, email: null });
   }
 
@@ -541,10 +553,12 @@ export class DesktopSyncService {
     email?: string; username?: string; password: string; consent: Sync.SignupRequest['consent'];
     private?: boolean; syncWriting?: boolean;
   }): Promise<{ recoveryCode: string }> {
+    this.pendingLogin = v.email?.trim() || v.username?.trim() || undefined;
     const res = await this.net(() => this.client().account.signUp({
       email: v.email, username: v.username, password: v.password, consent: v.consent,
       private: v.private === true, syncWriting: v.syncWriting === true,
     }));
+    this.rememberLogin(this.pendingLogin);
     // The account exists now: a failure to record the checkbox must not lose the recovery code (the user can switch later).
     try { await this.engine?.setSyncWriting(res.syncWriting); } catch (err) {
       this.d.log.warn('[accounts] could not apply the sync-writing choice', errName(err));
@@ -557,8 +571,10 @@ export class DesktopSyncService {
     const ask = v.remember !== true;
     this.d.settings.update({ askPasswordEachLaunch: ask });
     await this.secrets.useMemory(ask || this.persistent.persistence === 'memory');
+    this.pendingLogin = v.login?.trim() || undefined;
     try {
       await this.net(() => this.client().account.signIn(v.login, v.password));
+      this.rememberLogin(this.pendingLogin);
     } catch (err) {
       if (!this.d.settings.get().signedIn) {
         this.d.settings.update({ askPasswordEachLaunch: before });

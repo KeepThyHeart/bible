@@ -101,7 +101,7 @@ const formatBytes = (n: number): string => (n >= 1048576 ? `${(n / 1048576).toFi
 export function SignedInView({ store = accountStore }: { store?: AccountStore }) {
   const { t } = useTranslation();
   const s = useAccountState(store);
-  const labels = useMemo(() => accountLabels(t), [t]);
+  const labels = useMemo(() => accountLabels(t, s.info?.historyDays), [t, s.info?.historyDays]);
   // A username account has no verified email by design: never gate or nag it (0235 Req 3).
   const unverified = s.account && !s.account.emailVerified && s.account.hasUsername !== true && s.account.hasEmail !== false;
   // An unverified email-only account is waiting for the user, not failing: the banner and the badge say so, no red error.
@@ -210,7 +210,7 @@ export function BackupsList({ store = accountStore }: { store?: AccountStore }) 
 function ConfirmFor({ store }: { store: AccountStore }) {
   const { t } = useTranslation();
   const s = useAccountState(store);
-  const labels = useMemo(() => accountLabels(t), [t]);
+  const labels = useMemo(() => accountLabels(t, s.info?.historyDays), [t, s.info?.historyDays]);
   if (!s.confirm) return null;
   return (
     <ConfirmDeletes
@@ -246,7 +246,7 @@ export function SignedOutView({ store = accountStore }: { store?: AccountStore }
 export function AccountScreen({ dialog, store = accountStore }: { dialog: AccountDialogId; store?: AccountStore }) {
   const { t } = useTranslation();
   const s = useAccountState(store);
-  const labels = useMemo(() => accountLabels(t), [t]);
+  const labels = useMemo(() => accountLabels(t, s.info?.historyDays), [t, s.info?.historyDays]);
   const errorFor = (...scopes: ErrorScope[]): string | undefined =>
     s.error && scopes.includes(s.error.scope) ? t(failureKey(s.error.token)) : undefined;
 
@@ -403,7 +403,7 @@ export function AccountScreen({ dialog, store = accountStore }: { dialog: Accoun
     case 'deleteHistory':
       return (
         <SingleFieldForm
-          title={t('accounts.deleteHistory.title')} hint={t('accounts.deleteHistory.intro')} label={t('accounts.deleteHistory.password')}
+          title={t('accounts.deleteHistory.title')} hint={t('accounts.deleteHistory.intro', { days: s.info?.historyDays ?? 30 })} label={t('accounts.deleteHistory.password')}
           submitLabel={t('accounts.deleteHistory.submit')} busy={s.busy} error={errorFor('deleteHistory')}
           onSubmit={(pw) => store.deleteHistory(pw)} secondary={{ label: t('accounts.cancel'), onClick: () => store.openDialog('account') }}
         />

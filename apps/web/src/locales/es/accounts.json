@@ -300,7 +300,7 @@
       "private": "Solo yo puedo desbloquear",
       "privateHint": "Cifrados; si pierdes tu contraseña y tu código de recuperación, nadie podrá recuperarlos.",
       "signsOutOthers": "Pasar a privado cierra la sesión en tus otros dispositivos.",
-      "clearHistory": "Borrar también el historial de 30 días guardado en el servidor",
+      "clearHistory": "Borrar también el historial de {days, plural, one {# día} other {# días}} guardado en el servidor",
       "clearHistoryHint": "Las versiones antiguas estaban protegidas por el ajuste anterior. Lo más seguro es borrarlas.",
       "password": "Tu contraseña",
       "escrowStale": "La clave del servidor cambió, por lo que la recuperación por correo está en pausa. Elige «Cifrado, y podemos ayudarte a recuperarlo» para reactivarla.",
@@ -316,7 +316,7 @@
       "title": "Notas, diario y oraciones",
       "label": "Sincronizar mis escritos (notas, diario, oraciones)",
       "hint": "Los subrayados, marcadores, planes de lectura y Memorización siempre se sincronizan. Tus notas, diario y oraciones permanecen en este dispositivo salvo que actives esto. En ambos casos están cifrados de extremo a extremo.",
-      "confirmOff": "Tus notas se eliminarán del servidor y de su historial de 30 días. Cada dispositivo conserva su propia copia.",
+      "confirmOff": "Tus notas se eliminarán del servidor y de su historial de {days, plural, one {# día} other {# días}}. Cada dispositivo conserva su propia copia.",
       "password": "Tu contraseña",
       "turnOff": "Desactivar y eliminar del servidor",
       "turnOn": "Activar",
@@ -450,7 +450,7 @@
     },
     "deleteHistory": {
       "title": "Eliminar el historial del servidor",
-      "intro": "Esto elimina del servidor el historial de 30 días de tus cambios. Tus datos actuales no se tocan, y Eliminados recientemente y Deshacer ya no tendrán nada que ofrecer del pasado.",
+      "intro": "Esto elimina del servidor el historial de {days, plural, one {# día} other {# días}} de tus cambios. Tus datos actuales no se tocan, y Eliminados recientemente y Deshacer ya no tendrán nada que ofrecer del pasado.",
       "password": "Tu contraseña",
       "submit": "Eliminar historial",
       "link": "Eliminar el historial del servidor"

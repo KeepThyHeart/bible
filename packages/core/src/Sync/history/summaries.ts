@@ -51,6 +51,16 @@ function clipped(v: unknown): string | undefined {
   return t ? clip(stripTags(t), SUMMARY_MAX) || undefined : undefined;
 }
 
+/** Desktop `.bn` note file: the note's title, else its file name without the extension. */
+function bnSummary(d: Record<string, unknown>): string {
+  const bn = d.bn && typeof d.bn === 'object' ? (d.bn as Record<string, unknown>) : {};
+  const title = clipped(bn.title);
+  if (title) return title;
+  const p = typeof d.path === 'string' ? d.path : '';
+  const base = p.split('/').pop()!.replace(/\.bn$/i, '').trim();
+  return base ? clip(base, SUMMARY_MAX) : '';
+}
+
 /**
  * The summary line of a record: the title, name or verse reference (as a verse token); the empty string when the
  * record has nothing to show (hosts then show the type label).
@@ -58,10 +68,12 @@ function clipped(v: unknown): string | undefined {
 export function summarize(type: string, d: Record<string, unknown>): string {
   switch (type) {
     case 'user_note': {
-      const title = clipped(d.title);
-      if (title) return title;
-      return clipped(d.content) ?? '';
+      const text = clipped(d.title) ?? clipped(d.content) ?? '';
+      const ref = range(d);
+      if (!ref) return text;
+      return text ? `${text} (${ref})` : ref;
     }
+    case 'bn.file': return bnSummary(d);
     case 'collection': case 'user_commentary': case 'reading_plan': case 'memory_collection':
       return clipped(d.name) ?? '';
     case 'journal_entry': case 'prayer_item': return clipped(d.title) ?? '';

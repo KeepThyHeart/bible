@@ -21,13 +21,16 @@ export type Translate = (key: string, params?: Record<string, unknown>) => strin
 
 const KEEP = { age: '{age}', n: '{n}', size: '{size}', time: '{time}' };
 
-function map<L extends object>(defaults: L, prefix: string, t: Translate): L {
+/** Retention days shown when the server's `historyDays` is not known (yet): the server default. */
+const DEFAULT_HISTORY_DAYS = 30;
+
+function map<L extends object>(defaults: L, prefix: string, t: Translate, days: number): L {
   const out: Record<string, unknown> = {};
   for (const key of Object.keys(defaults)) {
     out[key] =
       key === 'strengthScores'
         ? [0, 1, 2, 3, 4].map((i) => t(`accounts.${prefix}.strengthScore${i}`))
-        : t(`accounts.${prefix}.${key}`, KEEP);
+        : t(`accounts.${prefix}.${key}`, { ...KEEP, days });
   }
   return out as L;
 }
@@ -53,26 +56,27 @@ export interface AccountLabelSets {
   confirmDeletes: ConfirmDeletesLabels;
 }
 
-export function accountLabels(t: Translate): AccountLabelSets {
+export function accountLabels(t: Translate, historyDays?: number): AccountLabelSets {
+  const days = typeof historyDays === 'number' && historyDays > 0 ? historyDays : DEFAULT_HISTORY_DAYS;
   return {
-    signUp: map(DEFAULT_SIGN_UP_LABELS, 'signUp', t),
-    recoveryCode: map(DEFAULT_RECOVERY_CODE_LABELS, 'recoveryCode', t),
-    signIn: map(DEFAULT_SIGN_IN_LABELS, 'signIn', t),
-    recover: map(DEFAULT_RECOVER_LABELS, 'recover', t),
-    accountPanel: map(DEFAULT_ACCOUNT_PANEL_LABELS, 'accountPanel', t),
-    changePassword: map(DEFAULT_CHANGE_PASSWORD_LABELS, 'changePassword', t),
-    privacy: map(DEFAULT_PRIVACY_LABELS, 'privacy', t),
-    syncStatus: map(DEFAULT_SYNC_STATUS_LABELS, 'syncStatus', t),
-    identity: map(DEFAULT_IDENTITY_LABELS, 'identity', t),
-    mode: map(DEFAULT_MODE_LABELS, 'mode', t),
-    syncWriting: map(DEFAULT_SYNC_WRITING_LABELS, 'syncWriting', t),
-    startOver: map(DEFAULT_START_OVER_LABELS, 'startOver', t),
-    restore: map(DEFAULT_RESTORE_LABELS, 'restore', t),
-    recentlyDeleted: map(DEFAULT_RECENTLY_DELETED_LABELS, 'recentlyDeleted', t),
-    itemHistory: map(DEFAULT_ITEM_HISTORY_LABELS, 'itemHistory', t),
-    activity: map(DEFAULT_ACTIVITY_LABELS, 'activity', t),
-    syncPaused: map(DEFAULT_SYNC_PAUSED_LABELS, 'syncPaused', t),
-    confirmDeletes: map(DEFAULT_CONFIRM_DELETES_LABELS, 'confirmDeletes', t),
+    signUp: map(DEFAULT_SIGN_UP_LABELS, 'signUp', t, days),
+    recoveryCode: map(DEFAULT_RECOVERY_CODE_LABELS, 'recoveryCode', t, days),
+    signIn: map(DEFAULT_SIGN_IN_LABELS, 'signIn', t, days),
+    recover: map(DEFAULT_RECOVER_LABELS, 'recover', t, days),
+    accountPanel: map(DEFAULT_ACCOUNT_PANEL_LABELS, 'accountPanel', t, days),
+    changePassword: map(DEFAULT_CHANGE_PASSWORD_LABELS, 'changePassword', t, days),
+    privacy: map(DEFAULT_PRIVACY_LABELS, 'privacy', t, days),
+    syncStatus: map(DEFAULT_SYNC_STATUS_LABELS, 'syncStatus', t, days),
+    identity: map(DEFAULT_IDENTITY_LABELS, 'identity', t, days),
+    mode: map(DEFAULT_MODE_LABELS, 'mode', t, days),
+    syncWriting: map(DEFAULT_SYNC_WRITING_LABELS, 'syncWriting', t, days),
+    startOver: map(DEFAULT_START_OVER_LABELS, 'startOver', t, days),
+    restore: map(DEFAULT_RESTORE_LABELS, 'restore', t, days),
+    recentlyDeleted: map(DEFAULT_RECENTLY_DELETED_LABELS, 'recentlyDeleted', t, days),
+    itemHistory: map(DEFAULT_ITEM_HISTORY_LABELS, 'itemHistory', t, days),
+    activity: map(DEFAULT_ACTIVITY_LABELS, 'activity', t, days),
+    syncPaused: map(DEFAULT_SYNC_PAUSED_LABELS, 'syncPaused', t, days),
+    confirmDeletes: map(DEFAULT_CONFIRM_DELETES_LABELS, 'confirmDeletes', t, days),
   };
 }
 

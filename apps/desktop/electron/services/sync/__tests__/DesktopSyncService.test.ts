@@ -206,6 +206,20 @@ describe('DesktopSyncService', () => {
     expect(server.pushedRecords).toBe(pushedBefore);
   });
 
+  it('username-only sign-up: the login is remembered at once, so a restart before the code is confirmed still unlocks', async () => {
+    const first = make({ weak: true });
+    await first.setServerUrl('http://127.0.0.1:9');
+    await first.signUp({ username: 'pilgrim', password: PASSWORD, consent: CONSENT });
+    expect(JSON.parse(readFileSync(settingsFile(), 'utf-8'))).toMatchObject({ signedIn: true, email: 'pilgrim' });
+    first.close(); // the app is closed before "I have saved my code"
+
+    const second = make({ weak: true });
+    await second.resumeIfSignedIn();
+    expect(second.status.getSnapshot()).toMatchObject({ state: 'locked', accountEmail: 'pilgrim' });
+    await second.unlock({ password: PASSWORD });
+    expect(second.status.getSnapshot().state).not.toBe('locked');
+  });
+
   it('weak keyring: keys stay in memory, the next launch is locked, unlock resumes with zero re-enrolment', async () => {
     const first = make({ weak: true });
     expect((await first.info()).settings.secretStoreWeak).toBe(true);

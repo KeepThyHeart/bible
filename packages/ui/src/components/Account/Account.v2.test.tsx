@@ -145,7 +145,8 @@ describe('AccountPanel (accounts v2)', () => {
     const user = userEvent.setup();
     const cb = { onIdentity: vi.fn(), onMode: vi.fn(), onTrash: vi.fn(), onActivity: vi.fn(), onSyncWriting: vi.fn() };
     render(<AccountPanel {...base} {...cb} username="pilgrim" mode="private" localOnly={3} syncWriting={false} />);
-    expect(screen.getByText('No email')).toBeInTheDocument();
+    // a username-only account is shown by its username (no "No email", no separate Username row)
+    expect(screen.queryByText('No email')).not.toBeInTheDocument();
     expect(screen.getByText('pilgrim')).toBeInTheDocument();
     expect(screen.getByText('Only I can unlock')).toBeInTheDocument();
     expect(screen.getByText('3 items kept on this device only')).toBeInTheDocument();

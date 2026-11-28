@@ -94,7 +94,8 @@ function AccountSectionBody() {
   const resetFlow = useAccountsStore((s) => s.resetFlow);
   const { profile, mode: accountMode, syncWriting } = store;
 
-  const labels = useMemo(() => accountLabels(t), [t]);
+  const historyDaysNow = useAccountsStore((st) => st.info?.server?.historyDays);
+  const labels = useMemo(() => accountLabels(t, historyDaysNow), [t, historyDaysNow]);
   const errorFor = (...scopes: AccountsErrorScope[]): string | undefined =>
     error && scopes.includes(error.scope) ? t(failureKey(error.token)) : undefined;
 
@@ -254,7 +255,7 @@ function AccountSectionBody() {
         ) : null}
         {view === 'deleteHistory' ? (
           <div className="kth-account__stack">
-            <p className="kth-account__muted">{t('accounts.deleteHistory.intro')}</p>
+            <p className="kth-account__muted">{t('accounts.deleteHistory.intro', { days: historyDaysNow && historyDaysNow > 0 ? historyDaysNow : 30 })}</p>
             <SingleFieldForm
               label={t('accounts.deleteHistory.password')} type="password" autoComplete="current-password"
               submitLabel={t('accounts.deleteHistory.submit')} busy={busy} error={errorFor('deleteHistory')}

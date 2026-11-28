@@ -21,9 +21,9 @@ export function AccountPanel({ email, username, mode, emailVerified = true, escr
       <h2 className="kth-account__title">{l.title}</h2>
       <p className="kth-account__row">
         <span className="kth-account__muted">{l.signedInAs}</span>{' '}
-        <strong className="kth-account__email">{email ?? l.noEmail}</strong>
+        <strong className="kth-account__email">{email ?? username ?? l.noEmail}</strong>
       </p>
-      {username ? <p className="kth-account__row"><span className="kth-account__muted">{l.username}</span> <strong>{username}</strong></p> : null}
+      {username && email ? <p className="kth-account__row"><span className="kth-account__muted">{l.username}</span> <strong>{username}</strong></p> : null}
       {mode ? (
         <p className="kth-account__row">
           <span className="kth-account__muted">{l.mode}</span> <span>{mode !== 'recoverable' ? l.modePrivate : !emailVerified ? l.modeRecoverablePending : escrowStale ? l.modeRecoveryPaused : l.modeRecoverable}</span>

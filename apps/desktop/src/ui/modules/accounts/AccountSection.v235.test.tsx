@@ -182,7 +182,7 @@ describe('signed in (0235)', () => {
     await act(async () => { await useAccountsStore.getState().refresh(); }); // allow-getstate: test
     await userEvent.click(await screen.findByRole('switch', { name: label, checked: true }));
     await userEvent.click((await screen.findAllByRole('switch', { name: label }))[1]!);
-    expect(await screen.findByText(catalog['accounts.syncWriting.confirmOff']!)).toBeInTheDocument();
+    expect(await screen.findByText(catalog['accounts.syncWriting.confirmOff']!.replace('{days}', '30'))).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Your password'), 'pw one two');
     await userEvent.click(screen.getByRole('button', { name: 'Turn off and remove from server' }));
     await waitFor(() => expect(api.setSyncWriting).toHaveBeenLastCalledWith({ enabled: false, password: 'pw one two' }));
