@@ -6,7 +6,8 @@
  *
  * Actions never reject: a failure sets `error` (a scope and a token the UI localizes) and the action resolves `false`.
  */
-import type { Sync } from '@bible/core/browser';
+import { Sync } from '@bible/core/browser';
+import { formatVerseRange } from '../../utils/verseId';
 import type { ModuleRef, UserDbEvent, UserDbRequest } from '../../userdb/protocol';
 import { failureToken } from './errors';
 import type { AccountsFailureToken } from './errors';
@@ -31,7 +32,7 @@ export interface DeletedRow { id: string; type: string; typeLabel: string; summa
 export interface VersionRow { id: string; at: number; device: string; text: string; deleted: boolean; current: boolean }
 export interface ActivityRow {
   id: string; at: number; device: string; system: boolean; undoDeletes: number;
-  items: Array<{ id: string; summary: string; typeLabel: string; op: 'add' | 'edit' | 'delete' }>;
+  items: Array<{ id: string; type: string; summary: string; op: 'add' | 'edit' | 'delete' }>;
 }
 /** A confirmation the user must give before a mass delete / restore goes on. */
 export type PendingConfirm =
@@ -119,6 +120,11 @@ export class AccountStore {
   /** Titles of the lists the host last showed, to name skipped items (never sent anywhere). */
   private summaries = new Map<string, string>();
   private remember: boolean;
+
+  /** A listed item's summary for a skipped-items report, with verse ids written as references. */
+  private summaryOf(id: string): string {
+    return Sync.expandVerseTokens(this.summaries.get(id) ?? '', (a, b) => formatVerseRange(a, b));
+  }
 
   constructor(private readonly deps: AccountStoreDeps) {
     this.remember = this.readRemember();
@@ -285,7 +291,8 @@ export class AccountStore {
   }
 
   openDialog(dialog: AccountDialogId): void {
-    this.set({ dialog, error: undefined });
+    // The lists show a loading line until their first page arrives.
+    this.set({ dialog, error: undefined, ...(dialog === 'trash' ? { deleted: undefined } : {}), ...(dialog === 'activity' ? { activity: undefined } : {}) });
     void this.start().then(() => {
       if (dialog === 'account' || dialog === 'privacy' || dialog === 'identity' || dialog === 'mode') void this.loadAccount();
       if (dialog === 'trash') void this.loadDeleted();
@@ -591,7 +598,7 @@ export class AccountStore {
         restored: string[]; skipped: Array<{ id: string; reason: string }>; needsConfirm?: number;
       };
       if (r.needsConfirm !== undefined) { this.set({ confirm: { kind: 'restore', ids, count: r.needsConfirm } }); return; }
-      out = { restored: r.restored.length, skipped: r.skipped.map((x) => ({ id: x.id, summary: this.summaries.get(x.id) ?? '', reason: x.reason })) };
+      out = { restored: r.restored.length, skipped: r.skipped.map((x) => ({ id: x.id, summary: this.summaryOf(x.id), reason: x.reason })) };
       await this.loadDeleted();
     });
     return out;
@@ -639,7 +646,7 @@ export class AccountStore {
   async loadActivity(): Promise<void> {
     await this.run('history', async () => {
       const page = (await this.historyCall('activity')) as {
-        batches: Array<{ id: string; at: number; device?: string; system: boolean; undoDeletes: number; items: Array<{ id: string; typeLabel: string; summary: string; op: 'add' | 'edit' | 'delete' }> }>;
+        batches: Array<{ id: string; at: number; device?: string; system: boolean; undoDeletes: number; items: Array<{ id: string; type: string; summary: string; op: 'add' | 'edit' | 'delete' }> }>;
         more: boolean;
       };
       for (const b of page.batches) for (const i of b.items) this.summaries.set(i.id, i.summary);
@@ -655,7 +662,7 @@ export class AccountStore {
     let out: { skipped: Array<{ id: string; summary: string; reason: string }> } | undefined;
     await this.run('history', async () => {
       const r = (await this.historyCall('undo', batchId, { confirm: true })) as { skipped: Array<{ id: string; reason: string }> };
-      out = { skipped: r.skipped.map((x) => ({ id: x.id, summary: this.summaries.get(x.id) ?? '', reason: x.reason })) };
+      out = { skipped: r.skipped.map((x) => ({ id: x.id, summary: this.summaryOf(x.id), reason: x.reason })) };
       await this.loadActivity();
     });
     return out;

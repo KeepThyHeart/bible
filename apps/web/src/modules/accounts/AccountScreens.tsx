@@ -21,6 +21,7 @@ import type {
 import { accountStore } from './instance';
 import type { AccountStore, AccountDialogId, ErrorScope } from './accountStore';
 import { CONFIRM_DELETES_AT, isSignedIn } from './accountStore';
+import { describeSummary, recordTypeLabel } from './describe';
 import { failureKey, failureToken } from './errors';
 import { accountLabels } from './labels';
 
@@ -372,14 +373,21 @@ export function AccountScreen({ dialog, store = accountStore }: { dialog: Accoun
     case 'trash':
       return (
         <div class="kth-account__stack">
-          <Trash
-            items={(s.deleted ?? []).map((d) => ({ id: d.id, type: d.type, typeLabel: d.typeLabel, summary: d.summary, deletedAt: when(d.deletedAt) }))}
-            busy={s.busy} error={errorFor('history')} labels={labels.recentlyDeleted}
-            onRestore={async (ids) => {
-              const r = await store.restoreDeleted(ids);
-              return r;
-            }}
-          />
+          {s.deleted === undefined ? (
+            errorFor('history') ? <p class="kth-account__error" role="alert">{errorFor('history')}</p> : <p class="kth-account__muted" data-testid="accounts-trash-loading">{t('accounts.history.loading')}</p>
+          ) : (
+            <Trash
+              items={s.deleted.map((d) => {
+                const typeLabel = recordTypeLabel(d.type, t);
+                return { id: d.id, type: d.type, typeLabel, summary: describeSummary(d.summary, typeLabel), deletedAt: when(d.deletedAt) };
+              })}
+              busy={s.busy} error={errorFor('history')} labels={labels.recentlyDeleted}
+              onRestore={async (ids) => {
+                const r = await store.restoreDeleted(ids);
+                return r;
+              }}
+            />
+          )}
           {s.confirm?.kind === 'restore' ? <ConfirmFor store={store} /> : null}
           <p class="kth-account__links">{link('account', 'accounts.back')}</p>
         </div>
@@ -401,12 +409,22 @@ export function AccountScreen({ dialog, store = accountStore }: { dialog: Accoun
     case 'activity':
       return (
         <div class="kth-account__stack">
-          <ActivityList
-            batches={(s.activity ?? []).map((b) => ({ id: b.id, at: when(b.at), device: b.device, system: b.system, undoDeletes: b.undoDeletes, items: b.items }))}
-            confirmThreshold={CONFIRM_DELETES_AT - 1}
-            busy={s.busy} error={errorFor('history')} labels={labels.activity} confirmLabels={labels.confirmDeletes}
-            onUndo={async (id) => store.undo(id)}
-          />
+          {s.activity === undefined ? (
+            errorFor('history') ? <p class="kth-account__error" role="alert">{errorFor('history')}</p> : <p class="kth-account__muted" data-testid="accounts-activity-loading">{t('accounts.history.loading')}</p>
+          ) : (
+            <ActivityList
+              batches={s.activity.map((b) => ({
+                id: b.id, at: when(b.at), device: b.device, system: b.system, undoDeletes: b.undoDeletes,
+                items: b.items.map((i) => {
+                  const typeLabel = recordTypeLabel(i.type, t);
+                  return { id: i.id, op: i.op, typeLabel, summary: describeSummary(i.summary, typeLabel) };
+                }),
+              }))}
+              confirmThreshold={CONFIRM_DELETES_AT - 1}
+              busy={s.busy} error={errorFor('history')} labels={labels.activity} confirmLabels={labels.confirmDeletes}
+              onUndo={async (id) => store.undo(id)}
+            />
+          )}
           <p class="kth-account__links">{link('account', 'accounts.back')}</p>
         </div>
       );

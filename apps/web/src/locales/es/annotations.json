@@ -30,6 +30,7 @@
       "history": "Historial",
       "deleteConfirm": "Eliminar",
       "confirmDelete": "¿Eliminar esta nota? No se puede deshacer.",
+      "confirmDeleteRestorable": "¿Eliminar esta nota? Podrás restaurarla desde Eliminados recientemente durante {days} días.",
       "previous": "Nota anterior",
       "next": "Nota siguiente",
       "position": "Nota {n} de {total}",

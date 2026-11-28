@@ -18,6 +18,8 @@ export function SignUpForm({ onSubmit, checkStrength, minScore = 3, minAge, term
   const [confirm, setConfirm] = useState('');
   const [terms, setTerms] = useState(false);
   const [age, setAge] = useState(false);
+  // The "email or username" hint waits for a submit attempt, or for the user to touch one of the two fields.
+  const [attempted, setAttempted] = useState(false);
   const strength = usePasswordStrength(password, checkStrength);
   const differ = confirm !== '' && confirm !== password;
   const strongEnough = strength !== null && strength.score >= minScore;
@@ -32,6 +34,7 @@ export function SignUpForm({ onSubmit, checkStrength, minScore = 3, minAge, term
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    setAttempted(true);
     if (!canSubmit) return;
     onSubmit({
       ...(hasEmail ? { email: email.trim() } : {}), ...(usernameValue ? { username: usernameValue } : {}),
@@ -43,12 +46,12 @@ export function SignUpForm({ onSubmit, checkStrength, minScore = 3, minAge, term
     <form className="kth-account" onSubmit={submit} noValidate>
       <h2 className="kth-account__title">{l.title}</h2>
       <p className="kth-account__intro">{l.emailExplainer}</p>
-      <TextField label={allowUsernameOnly ? l.emailOptional : l.email} type="email" value={email} onChange={setEmail} autoComplete="email" disabled={busy} required={!allowUsernameOnly} />
-      <TextField label={l.username} value={username} onChange={setUsername} autoComplete="username" disabled={busy} required={!hasEmail && allowUsernameOnly}
+      <TextField label={allowUsernameOnly ? l.emailOptional : l.email} type="email" value={email} onChange={(v) => { setEmail(v); setAttempted(true); }} autoComplete="email" disabled={busy} required={!allowUsernameOnly} />
+      <TextField label={l.username} value={username} onChange={(v) => { setUsername(v); setAttempted(true); }} autoComplete="username" disabled={busy} required={!hasEmail && allowUsernameOnly}
         invalid={usernameBad || usernameTaken} hint={l.usernameHint} maxLength={64} />
       {usernameBad ? <p className="kth-account__error" role="alert">{l.usernameInvalid}</p> : null}
       {usernameTaken ? <p className="kth-account__error" role="alert">{l.usernameTaken}</p> : null}
-      {!hasEmail && !hasUsername ? <p className="kth-account__muted">{l.usernameOrEmailRequired}</p> : null}
+      {attempted && !hasEmail && !hasUsername ? <p className="kth-account__muted">{l.usernameOrEmailRequired}</p> : null}
       <TextField label={l.password} type="password" value={password} onChange={setPassword} autoComplete="new-password" disabled={busy} />
       <PasswordStrengthMeter strength={strength} label={l.strength} scoreLabels={l.strengthScores} minScore={minScore} tooWeak={l.tooWeak} active={password !== ''} />
       <TextField label={l.confirmPassword} type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" disabled={busy} invalid={differ} />

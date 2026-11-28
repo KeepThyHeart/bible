@@ -35,6 +35,11 @@ export function activate(ctx: FeatureModuleContext): void {
   );
   noteHistory.set({
     signedIn: () => isSignedIn(accountStore.getSnapshot().status),
+    restorableDays: () => {
+      const st = accountStore.getSnapshot();
+      const days = st.info?.historyDays;
+      return isSignedIn(st.status) && st.syncWriting === true && typeof days === 'number' && days > 0 ? days : undefined;
+    },
     open: (id) => { void accountStore.openNoteHistory(id); },
     subscribe: (cb) => accountStore.subscribe(cb),
   });

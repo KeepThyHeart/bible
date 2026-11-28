@@ -14,6 +14,7 @@ import type {
   ActivityBatchDto, HistoryReportDto, TrashItemDto, VersionDto,
 } from '../../../../electron/modules/accounts/types';
 import { useI18n } from '../../contexts/useI18n';
+import { describeSummary } from './describe';
 import { failureKey } from './errors';
 import type { AccountLabelSets } from './labels';
 import { useAccountsStore } from './useAccountsStore';
@@ -32,7 +33,7 @@ function useTypeLabel(): (type: string) => string {
 /** Skipped items name themselves from the list the host holds (the main side never sends content for them). */
 function skippedOf(report: HistoryReportDto, summaries: Map<string, string>, t: (k: string) => string): SkippedItem[] {
   return report.skipped.map((s) => ({
-    id: s.id, summary: summaries.get(s.id) ?? '', reason: t(`accounts.skip.${s.reason}`),
+    id: s.id, summary: describeSummary(summaries.get(s.id) ?? '', ''), reason: t(`accounts.skip.${s.reason}`),
   }));
 }
 
@@ -68,9 +69,10 @@ export function RecentlyDeletedPanel({ labels }: { labels: AccountLabelSets }) {
   }, [loadDeleted]);
   useEffect(() => { void load(undefined, true); }, [load]);
 
-  const shown: DeletedItem[] = items.map((i) => ({
-    id: i.id, type: i.type, typeLabel: typeLabel(i.type), summary: i.summary, deletedAt: time(i.deletedAt),
-  }));
+  const shown: DeletedItem[] = items.map((i) => {
+    const label = typeLabel(i.type);
+    return { id: i.id, type: i.type, typeLabel: label, summary: describeSummary(i.summary, label), deletedAt: time(i.deletedAt) };
+  });
   const onRestore = async (ids: string[]): Promise<RestoreReport> => {
     const summaries = new Map(items.map((i) => [i.id, i.summary]));
     const report = await restoreDeleted(ids);
@@ -112,7 +114,10 @@ export function ActivityPanel({ labels }: { labels: AccountLabelSets }) {
 
   const shown: ActivityBatch[] = batches.map((b) => ({
     id: b.id, at: time(b.at), device: b.device ?? '', system: b.system, undone: undone.has(b.id), undoDeletes: b.undoDeletes,
-    items: b.items.map((i) => ({ id: i.id, summary: i.summary, typeLabel: typeLabel(i.type), op: i.op })),
+    items: b.items.map((i) => {
+      const label = typeLabel(i.type);
+      return { id: i.id, summary: describeSummary(i.summary, label), typeLabel: label, op: i.op };
+    }),
   }));
   const onUndo = async (batchId: string): Promise<UndoReport> => {
     const summaries = new Map(batches.flatMap((b) => b.items.map((i) => [i.id, i.summary] as const)));

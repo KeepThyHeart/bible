@@ -253,4 +253,13 @@ describe('note History entry (0235)', () => {
     expect(open).toHaveBeenCalledWith(9);
     expect(annotationUi.note).toBeNull();
   });
+
+  it('the delete confirm names the Recently deleted window only when notes are restorable', () => {
+    noteHistory.set({ ...entry(true), restorableDays: () => 30 });
+    render(<AnnotationOverlay />);
+    showNote();
+    fireEvent.click(screen.getByText('annotations.note.delete'));
+    expect(screen.queryByText('annotations.note.confirmDelete')).toBeNull();
+    expect(screen.getByText(/annotations\.note\.confirmDeleteRestorable/)).toBeTruthy();
+  });
 });

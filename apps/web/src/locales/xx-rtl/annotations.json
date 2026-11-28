@@ -30,6 +30,7 @@
       "history": "‏History‏",
       "deleteConfirm": "‏Delete‏",
       "confirmDelete": "‏Delete this note? This cannot be undone.‏",
+      "confirmDeleteRestorable": "‏Delete this note? You can restore it from Recently deleted for {days} days.‏",
       "previous": "‏Previous note‏",
       "next": "‏Next note‏",
       "position": "‏Note {n} of {total}‏",

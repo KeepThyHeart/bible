@@ -28,7 +28,7 @@ export const DEFAULT_SIGN_UP_LABELS: SignUpFormLabels = {
   usernameTaken: 'That username is taken. Choose another.',
   usernameOrEmailRequired: 'Enter an email address or a username.',
   emailExplainer:
-    'Your email is only used to help you recover your account. Recovery by email also needs the "we can help you recover it" setting. Without an email, only your recovery code can recover it.',
+    'Your email is only used to help you recover your account. Recovery by email works only when "Only I can unlock my data" is off. Without an email, only your recovery code can recover it.',
   emailOptional: 'Email address (optional)',
   privateMode: 'Only I can unlock my data',
   privateModeHint: 'If you lose your password and recovery code, no one can recover your data.',

@@ -30,6 +30,7 @@
       "history": "היסטוריה",
       "deleteConfirm": "מחיקה",
       "confirmDelete": "למחוק את ההערה? לא ניתן לבטל פעולה זו.",
+      "confirmDeleteRestorable": "למחוק את ההערה? אפשר לשחזר אותה מ\"נמחקו לאחרונה\" במשך {days} ימים.",
       "previous": "הערה קודמת",
       "next": "הערה הבאה",
       "position": "הערה {n} מתוך {total}",

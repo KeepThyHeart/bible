@@ -7,8 +7,8 @@
  *
  * Common: --state-dir DIR (default $BIBLE_APP_STATE_DIR or apps/web/data; the database is DIR/plugin-data/sync/sync.db).
  * `--old-key-file` defaults to the KTH_ACCOUNTS_MASTER_KEY environment variable when omitted. `--new-master`
- * omitted: a new random master is generated. The new key file (mode 0600, never overwritten, never inside the sync
- * state dir) holds the new master plus the identity subkeys of the old master: keep it, the identity keys do not rotate.
+ * omitted: a new random master is generated. The new key file (mode 0600, never overwritten, never inside the app
+ * data dir) holds the new master plus the identity subkeys of the old master: keep it, the identity keys do not rotate.
  *
  * Output never holds a key, an address or a username; only counts and key ids.
  */
@@ -76,7 +76,8 @@ export function defaultStateDir(env: NodeJS.ProcessEnv): string {
 export async function runCli(argv: string[], io: CliIo): Promise<number> {
   try {
     const { cmd, flags } = parseArgs(argv);
-    const dir = syncStateDir(str(flags, 'state-dir') ?? defaultStateDir(io.env));
+    const appDir = str(flags, 'state-dir') ?? defaultStateDir(io.env);
+    const dir = syncStateDir(appDir);
     const dbFile = join(dir, SYNC_DB_FILE);
     if (!existsSync(dbFile)) throw new AccountsConfigError(`no ${SYNC_DB_FILE} in the sync state directory`);
 
@@ -99,7 +100,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     const outFile = str(flags, 'out-key-file');
     if (!outFile) throw new AccountsConfigError('--out-key-file is required');
     if (existsSync(outFile)) throw new AccountsConfigError('--out-key-file already exists; it is never overwritten');
-    if (isInside(outFile, dir)) throw new AccountsConfigError('--out-key-file must not be inside the sync state directory');
+    if (isInside(outFile, appDir)) throw new AccountsConfigError('--out-key-file must not be inside the app data directory (it would be backed up with the data); keep it outside apps/web/data');
     const nm = str(flags, 'new-master');
     let newMaster: Uint8Array;
     if (!nm) newMaster = new Uint8Array(randomBytes(32));

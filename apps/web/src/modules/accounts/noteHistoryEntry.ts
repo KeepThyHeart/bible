@@ -5,6 +5,8 @@
 export interface NoteHistoryEntry {
   /** True while an account is signed in. */
   signedIn(): boolean;
+  /** Days a deleted note stays restorable from Recently deleted (signed in with Sync my writing on), else undefined. */
+  restorableDays?(): number | undefined;
   /** Open the history dialog for a local note. */
   open(noteId: number): void;
   subscribe(cb: () => void): () => void;
@@ -24,6 +26,8 @@ export const noteHistory = {
   },
   /** `true` when the History menu item should show. */
   available(): boolean { return entry?.signedIn() ?? false; },
+  /** Days a deleted note can be restored (signed in and Sync my writing on); undefined otherwise. */
+  restorableDays(): number | undefined { return entry?.restorableDays?.(); },
   open(noteId: number): void { entry?.open(noteId); },
   subscribe(cb: () => void): () => void {
     listeners.add(cb);

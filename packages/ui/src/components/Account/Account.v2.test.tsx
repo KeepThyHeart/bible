@@ -123,6 +123,17 @@ describe('SignUpForm (accounts v2)', () => {
     render(<SignUpForm onSubmit={ok} checkStrength={strong} minAge={13} usernameTaken />);
     expect(screen.getByText(/only used to help you recover your account/)).toBeInTheDocument();
     expect(screen.getByText('That username is taken. Choose another.')).toBeInTheDocument();
+    expect(screen.getByText(/works only when "Only I can unlock my data" is off/)).toBeInTheDocument();
+  });
+
+  it('keeps the email-or-username hint hidden until the user touches those fields', async () => {
+    const user = userEvent.setup();
+    render(<SignUpForm onSubmit={ok} checkStrength={strong} minAge={13} />);
+    expect(screen.queryByText('Enter an email address or a username.')).toBeNull();
+    await user.type(screen.getByLabelText('Username'), 'pilgrim');
+    expect(screen.queryByText('Enter an email address or a username.')).toBeNull();
+    await user.clear(screen.getByLabelText('Username'));
+    expect(screen.getByText('Enter an email address or a username.')).toBeInTheDocument();
   });
 });
 

@@ -42,6 +42,11 @@ describe('rotation CLI', () => {
     const d = io();
     expect(await runCli(['rotate', '--state-dir', state, '--out-key-file', join(state, 'plugin-data', 'sync', 'x.key')], d.io)).toBe(1);
     expect(existsSync(join(state, 'plugin-data', 'sync', 'x.key'))).toBe(false);
+    // Anywhere inside the app data dir is refused (not only the sync dir), with the app-data wording.
+    const d2 = io();
+    expect(await runCli(['rotate', '--state-dir', state, '--out-key-file', join(state, 'backups', 'x.key')], d2.io)).toBe(1);
+    expect(d2.err.join('\n')).toContain('app data directory');
+    expect(existsSync(join(state, 'backups', 'x.key'))).toBe(false);
 
     // The server starts with the new file (no env).
     createAccounts({ settings: { ...settings, masterKeyFile: outFile }, appStateDir: state, trustProxy: 1, env: {} }).close();

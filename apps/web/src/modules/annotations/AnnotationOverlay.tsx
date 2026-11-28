@@ -126,6 +126,7 @@ function NoteDialog({ state }: { state: NoteDialogState }) {
   const close = () => annotationUi.closeNote();
   useEscape(close);
   const canHistory = useStore(noteHistory, () => noteHistory.available());
+  const restorableDays = useStore(noteHistory, () => noteHistory.restorableDays());
   const showHistory = () => {
     if (!current) return;
     const id = current.id;
@@ -247,7 +248,7 @@ function NoteDialog({ state }: { state: NoteDialogState }) {
               />
             </label>
             {failed && <p class="kth-annot-error" role="alert">{t('annotations.error')}</p>}
-            {confirmDelete && <p class="kth-annot-error" role="alert">{t('annotations.note.confirmDelete')}</p>}
+            {confirmDelete && <p class="kth-annot-error" role="alert">{restorableDays !== undefined ? t('annotations.note.confirmDeleteRestorable', { days: restorableDays }) : t('annotations.note.confirmDelete')}</p>}
           </div>
           <div class="kth-annot-dialog__actions">
             {current && (

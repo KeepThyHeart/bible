@@ -30,6 +30,7 @@
       "history": "历史记录",
       "deleteConfirm": "删除",
       "confirmDelete": "要删除这条笔记吗？此操作无法撤销。",
+      "confirmDeleteRestorable": "要删除这条笔记吗？您可以在 {days} 天内从“最近删除”中恢复它。",
       "previous": "上一条笔记",
       "next": "下一条笔记",
       "position": "第 {n} 条，共 {total} 条笔记",

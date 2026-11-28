@@ -3,9 +3,30 @@
 const SUMMARY_MAX = 60;
 const TEXT_MAX = 4000;
 
-const VERSE_TYPES: ReadonlySet<string> = new Set([
-  'user_text_markup', 'note_verse_link', 'content_verse_link', 'verse_link',
-]);
+const TOKEN_OPEN = '\u27E6v:';
+const TOKEN_CLOSE = '\u27E7';
+const TOKEN_RE = /\u27E6v:(\d+)(?:-(\d+))?\u27E7/g;
+
+/** A verse reference inside a summary, left for the host to name in its own language (see `expandVerseTokens`). */
+export function verseToken(start: unknown, end?: unknown): string | undefined {
+  const a = verseNum(start);
+  if (a === undefined) return undefined;
+  const b = verseNum(end);
+  return `${TOKEN_OPEN}${a}${b === undefined || b === a ? '' : `-${b}`}${TOKEN_CLOSE}`;
+}
+
+function verseNum(v: unknown): number | undefined {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : NaN;
+  return Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
+/**
+ * Replaces the verse tokens in a summary by `format(start, end)` (a reference such as "Genesis 1:3-5").
+ * Hosts pass their localized book-name formatter; a summary without tokens is returned unchanged.
+ */
+export function expandVerseTokens(text: string, format: (start: number, end: number | undefined) => string): string {
+  return text.replace(TOKEN_RE, (_m, a: string, b?: string) => format(Number(a), b === undefined ? undefined : Number(b)));
+}
 
 /** Removes HTML / markup tags and collapses whitespace. */
 export function stripTags(s: string): string {
@@ -21,27 +42,37 @@ function clip(s: string, n: number): string {
   return a.length > n ? `${a.slice(0, n).join('')}…` : s;
 }
 
-function range(d: Record<string, unknown>): string | undefined {
-  const a = d.verse_id_start, b = d.verse_id_end;
-  if (a === undefined || a === null) return undefined;
-  return b === undefined || b === null || b === a ? String(a) : `${String(a)}-${String(b)}`;
+function range(d: Record<string, unknown>, a = 'verse_id_start', b = 'verse_id_end'): string | undefined {
+  return verseToken(d[a], d[b]);
 }
 
-/** The summary line of a record: the title, name or verse range; the type when nothing better exists. */
+function clipped(v: unknown): string | undefined {
+  const t = str(v);
+  return t ? clip(stripTags(t), SUMMARY_MAX) || undefined : undefined;
+}
+
+/**
+ * The summary line of a record: the title, name or verse reference (as a verse token); the empty string when the
+ * record has nothing to show (hosts then show the type label).
+ */
 export function summarize(type: string, d: Record<string, unknown>): string {
   switch (type) {
     case 'user_note': {
-      const title = str(d.title);
-      if (title) return clip(stripTags(title), SUMMARY_MAX);
-      const body = typeof d.content === 'string' ? stripTags(d.content) : '';
-      return body ? clip(body, SUMMARY_MAX) : type;
+      const title = clipped(d.title);
+      if (title) return title;
+      return clipped(d.content) ?? '';
     }
-    case 'collection': return str(d.name) ?? type;
-    case 'journal_entry':
-    case 'prayer_item': return str(d.title) ? clip(str(d.title)!, SUMMARY_MAX) : type;
-    default:
-      if (VERSE_TYPES.has(type)) return range(d) ?? type;
-      return type;
+    case 'collection': case 'user_commentary': case 'reading_plan': case 'memory_collection':
+      return clipped(d.name) ?? '';
+    case 'journal_entry': case 'prayer_item': return clipped(d.title) ?? '';
+    case 'prayer_update': return clipped(d.update_text) ?? '';
+    case 'pinned_item': return clipped(d.title) ?? clipped(d.reference_text) ?? range(d) ?? '';
+    case 'user_text_markup': case 'note_verse_link': case 'content_verse_link': case 'verse_link':
+    case 'reading_plan_passage':
+      return range(d) ?? '';
+    case 'user_cross_reference': return range(d, 'from_verse_id_start', 'from_verse_id_end') ?? '';
+    case 'memory_passage': return clipped(d.reference) ?? range(d, 'start_verse_id', 'end_verse_id') ?? '';
+    default: return '';
   }
 }
 

@@ -48,10 +48,12 @@ export interface HistoryClientDeps {
   engine: HistoryEngine;
   /** The engine's status store (only `getSnapshot`): a restore needs `state === 'idle'` after the pre-sync. */
   status: { getSnapshot(): Pick<SyncStatus, 'state' | 'paused'> };
-  tracker: { lookupByRecordId(id: RecordId): { dirty: boolean } | undefined };
+  tracker: { lookupByRecordId(id: RecordId): { dirty: boolean; deleted?: boolean; kind?: string } | undefined };
   codecs: Pick<CodecRegistry, 'byType'>;
   /** Optional: turns a device id into its name for `device` fields (hosts may do it instead). */
   deviceName?(dev: string): string | undefined;
+  /** Optional: a human label for a record type (hosts pass their localized one); default: the type string. */
+  typeLabel?(type: string): string;
   now?: () => number;
   random?: () => string;
   /** Undo / restore needing at least this many deletes asks first (default BRAKE_LIMITS.minDeletes). */
@@ -91,6 +93,8 @@ export interface ActivityPage { batches: Batch[]; more: boolean; before?: number
 export interface RestoreOptions { withLinks?: boolean; confirm?: boolean }
 export interface UndoOptions { force?: boolean; confirm?: boolean }
 
+/** Link rows a note re-creates on every save (hidden under their note; they come back with it on restore). */
+const LINK_TYPES: ReadonlySet<string> = new Set(['note_verse_link', 'content_verse_link', 'verse_link']);
 const PAGE_CAP = 50;
 const HEX16 = /^[0-9a-f]{16}$/;
 const hex16 = (): string => {
@@ -119,10 +123,18 @@ export class HistoryClient {
     const res = await this.d.api.history({ kind: 'deleted', ...(q.before !== undefined ? { before: q.before } : {}) });
     const items: TrashItem[] = [];
     let unreadable = 0;
+    const opened: Array<{ it: HistoryItem; before: RecordPlaintext }> = [];
     for (const it of res.items) {
       const before = await this.open(it.id, it.before);
       if (!before || it.before?.deleted) { unreadable++; continue; }
       this.trash.set(it.id, { it, before });
+      opened.push({ it, before });
+    }
+    const listedNotes = new Set(opened.filter((o) => o.before.t === 'user_note').map((o) => o.it.id));
+    for (const { it, before } of opened) {
+      // A link row of a note is brought back with the note (`restore` withLinks): do not list it on its own when
+      // the note is live or is itself listed.
+      if (this.isChildOfNote(before, (id) => listedNotes.has(id) || this.isLive(id))) continue;
       const after = await this.open(it.id, it.after ?? it.current);
       const dev = after?.dev ?? before.dev;
       items.push({
@@ -181,6 +193,7 @@ export class HistoryClient {
     const batches: Batch[] = [];
     for (const g of groups) {
       const rows: BatchItem[] = [];
+      const opened: Array<{ it: HistoryItem; pt: RecordPlaintext | null; row: BatchItem }> = [];
       let device: string | undefined;
       let undoDeletes = 0;
       for (const it of g.items) {
@@ -192,8 +205,23 @@ export class HistoryClient {
         const unverified = isUnverified(it, o.after);
         if (device === undefined && o.after) device = this.name(o.after.dev);
         if (op === 'add' && it.currentSeq === it.afterSeq && !it.afterDeleted) undoDeletes++;
-        rows.push({ id: it.id, type, typeLabel: type, summary: pt ? summarize(type, pt.d) : type, op, unverified });
+        opened.push({ it, pt, row: { id: it.id, type, typeLabel: this.label(type), summary: pt ? summarize(type, pt.d) : '', op, unverified } });
       }
+      // Display only (Undo still acts on every item of the batch): a note's link rows are re-created on every save,
+      // so hide the ones that belong to a note in the same batch and add+delete pairs of the same target.
+      const noteIds = new Set(opened.filter((x) => x.row.type === 'user_note').map((x) => x.it.id));
+      const hidden = new Set<typeof opened[number]>();
+      for (const x of opened) if (x.pt && this.isChildOfNote(x.pt, (id) => noteIds.has(id))) hidden.add(x);
+      const seen = new Map<string, typeof opened[number]>();
+      for (const x of opened) {
+        if (hidden.has(x) || !x.pt || x.row.op === 'edit' || x.row.summary === '') continue;
+        const key = `${x.row.type}|${x.row.summary}|${this.parentKey(x.pt)}`;
+        const other = seen.get(key);
+        if (other && other.row.op !== x.row.op) { hidden.add(other); hidden.add(x); seen.delete(key); }
+        else seen.set(key, x);
+      }
+      for (const x of opened) if (!hidden.has(x)) rows.push(x.row);
+      if (rows.length === 0) continue;
       const first = g.items[0];
       const id = g.tag ?? `u-${first.cursor}-${first.id}`;
       if (g.tag === null) this.untagged.set(id, { id: first.id, cursor: first.cursor });
@@ -311,6 +339,29 @@ export class HistoryClient {
     const items = await this.pages({ kind: 'record', record: id }, 1);
     const it = items[0];
     return it ? this.open(id, it.current ?? it.after) : null;
+  }
+
+  private label(type: string): string { return this.d.typeLabel?.(type) ?? type; }
+
+  private isLive(id: RecordId): boolean {
+    const r = this.d.tracker.lookupByRecordId(id);
+    return r !== undefined && r.deleted !== true && (r.kind === undefined || r.kind === 'user_note');
+  }
+
+  private fkTargets(pt: RecordPlaintext): string[] {
+    const out: string[] = [];
+    for (const f of this.d.codecs.byType(pt.t)?.fkFields ?? []) {
+      const v = pt.d[f];
+      if (typeof v === 'string') out.push(v);
+    }
+    return out;
+  }
+
+  private parentKey(pt: RecordPlaintext): string { return this.fkTargets(pt).join(','); }
+
+  /** A link / child record (not a note itself) that points through a codec FK field at a note `isNote` accepts. */
+  private isChildOfNote(pt: RecordPlaintext, isNote: (id: string) => boolean): boolean {
+    return LINK_TYPES.has(pt.t) && this.fkTargets(pt).some(isNote);
   }
 
   private name(dev: string): string | undefined { return this.d.deviceName?.(dev) ?? dev; }

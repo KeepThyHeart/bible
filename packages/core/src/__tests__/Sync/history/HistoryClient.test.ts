@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { b64urlEncode, deterministicRandom, hexEncode } from '../../../Crypto';
-import { HistoryClient, HistoryError, summarize, versionText } from '../../../Sync/history';
+import { HistoryClient, HistoryError, summarize, versionText, verseToken, expandVerseTokens } from '../../../Sync/history';
 import { createRecordCipher } from '../../../Sync/crypto/RecordCipher';
 import type { UnlockedAccount } from '../../../Sync/crypto/keys';
 import { SYSTEM_BATCH } from '../../../Sync/api';
@@ -84,10 +84,13 @@ describe('summaries', () => {
     expect(summarize('user_note', { title: 'T', content: 'x' })).toBe('T');
     expect(summarize('user_note', { content: '<p>Hello <b>world</b></p>' })).toBe('Hello world');
     expect(summarize('user_note', { content: 'x'.repeat(100) }).length).toBe(61);
-    expect(summarize('note_verse_link', { verse_id_start: 1, verse_id_end: 3 })).toBe('1-3');
+    expect(summarize('note_verse_link', { verse_id_start: 1001003, verse_id_end: 1001005 })).toBe(verseToken(1001003, 1001005));
+    expect(expandVerseTokens(summarize('verse_link', { verse_id_start: 1001003 }), (a, b) => `R${a}${b ?? ''}`)).toBe('R1001003');
+    expect(expandVerseTokens(summarize('verse_link', { verse_id_start: 1001003, verse_id_end: 1001005 }), (a, b) => `R${a}-${b}`)).toBe('R1001003-1001005');
     expect(summarize('collection', { name: 'C' })).toBe('C');
     expect(summarize('journal_entry', { title: 'J' })).toBe('J');
-    expect(summarize('pinned_item', {})).toBe('pinned_item');
+    expect(summarize('pinned_item', {})).toBe('');
+    expect(summarize('mystery', { a: 1 })).toBe('');
     expect(versionText('user_note', { title: 'T', content: '<p>a</p>' })).toBe('T\na');
   });
 });
@@ -331,5 +334,56 @@ describe('restoreVersion', () => {
     await client.restoreVersion(id, '1');
     expect(restores[0].items[0]).toMatchObject({ id, type: 'user_note', current: { seq: 2, h: H(2000) } });
     expect(restores[0].items[0].pt!.d).toEqual({ content: 'one' });
+  });
+});
+
+describe('link churn (display only)', () => {
+  const note = rid(1), l1 = rid(2), l2 = rid(3), l3 = rid(4);
+  const lk = (n: string, v: number) => ({ t: 'note_verse_link', d: { note_id: n, verse_id_start: v } });
+  const typeLabel = (t: string) => (t === 'user_note' ? 'Note' : t === 'note_verse_link' ? 'Verse link' : t);
+
+  it('hides links of a note in the same batch and add+delete pairs of one target', async () => {
+    const items = [
+      await item(note, { before: [1, { t: 'user_note', d: { title: 'N' } }], after: [2, { t: 'user_note', d: { title: 'N2' }, b: B1, h: H(1000) }] }),
+      await item(l1, { before: [1, lk(note, 1001003)], after: [2, { t: 'note_verse_link', del: true, b: B1, h: H(1001) }, true] }),
+      await item(l2, { before: null, after: [3, { ...lk(note, 1001003), b: B1, h: H(1002) }] }),
+      // a link of another (not-in-batch) parent: add + delete of one target collapses
+      await item(l3, { before: [1, lk(rid(50), 1002001)], after: [2, { t: 'note_verse_link', del: true, b: B1, h: H(1003) }, true] }),
+      await item(rid(5), { before: null, after: [3, { ...lk(rid(50), 1002001), b: B1, h: H(1004) }] }),
+      await item(rid(6), { before: null, after: [3, { ...lk(rid(50), 1003001), b: B1, h: H(1005) }] }),
+    ];
+    const api = fakeApi({ activity: items, batch: items });
+    const m = make({ activity: items, batch: items });
+    const client = new HistoryClient({
+      ...(m.client as unknown as { d: ConstructorParameters<typeof HistoryClient>[0] }).d,
+      api, typeLabel,
+    });
+    const page = await client.activity();
+    const rows = page.batches[0].items;
+    expect(rows.map((r) => r.typeLabel).sort()).toEqual(['Note', 'Verse link']);
+    expect(rows.find((r) => r.typeLabel === 'Verse link')!.id).toBe(rid(6));
+    // Undo still acts on every item of the batch.
+    const m2 = make({ activity: items, batch: items });
+    await m2.client.undo(B1);
+    expect(m2.restores[0].items).toHaveLength(6);
+  });
+
+  it('deleted() omits links whose note is listed or live, but not orphan links', async () => {
+    const items = [
+      await item(note, { batch: B1, before: [1, { t: 'user_note', d: { title: 'N' }, h: H(1000) }], after: [2, { t: 'user_note', del: true, h: H(2000) }, true] }),
+      await item(l1, { batch: B1, before: [3, lk(note, 1001003)], after: [4, { t: 'note_verse_link', del: true }, true] }),
+      await item(l2, { batch: B2, before: [3, lk(rid(60), 1001003)], after: [4, { t: 'note_verse_link', del: true }, true] }),
+      await item(l3, { batch: B2, before: [3, lk(rid(61), 1001004)], after: [4, { t: 'note_verse_link', del: true }, true] }),
+    ];
+    const m = make({ deleted: items }, {});
+    const base = (m.client as unknown as { d: ConstructorParameters<typeof HistoryClient>[0] }).d;
+    const client = new HistoryClient({
+      ...base, tracker: { lookupByRecordId: (id) => (id === rid(60) ? { dirty: false, kind: 'user_note' } : undefined) },
+    });
+    const page = await client.deleted();
+    expect(page.items.map((i) => i.id).sort()).toEqual([note, l3].sort());
+    // restore with links still brings the hidden link back
+    const rep = await make({ deleted: items, batch: items }).client.restore([note]);
+    expect(rep.restored).toContain(l1);
   });
 });
