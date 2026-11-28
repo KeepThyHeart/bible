@@ -155,7 +155,7 @@ export interface HistoryQuery { kind: HistoryKind; record?: RecordId; batch?: st
 export interface HistoryWire { seq: number; deleted: boolean; blob: string }
 export interface HistoryItem {
   id: RecordId;
-  /** Paging key: replaced_by_seq for a replaced version, the version's own seq for a creation. */
+  /** Paging key: the immutable change_seq of the change that replaced this version (born_seq for a creation). */
   cursor: number;
   /** Epoch ms of the change. */
   at: number;
