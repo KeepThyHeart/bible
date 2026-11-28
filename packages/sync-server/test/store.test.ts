@@ -366,7 +366,7 @@ describe('history (section 4)', () => {
     const a = store.accounts.byId(A)!;
     expect(a).toMatchObject({ bytesUsed: 7 + 128, historyBytes: 0, purgeGen: 1 });
     expect(a.nextSeq).toBe(4); // no seq issued
-    expect(store.records.purge(A, []).purgeGen).toBe(2);
+    expect(store.records.purge(A, []).purgeGen).toBe(1); // an empty purge (password check) does not bump
   });
 });
 

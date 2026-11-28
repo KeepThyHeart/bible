@@ -612,6 +612,12 @@ export function createSqliteSyncStore(sql: ISql, initialRing: KeyRing, so: Store
       },
       purge(accountId: string, ids: string[]): { purged: number; purgeGen: number } {
         return sql.transaction(() => {
+          // An empty purge is a password check (web host): it must not bump purge_gen,
+          // which would make other devices detach their writing rows.
+          if (ids.length === 0) {
+            const g = one<{ purge_gen: number }>('SELECT purge_gen FROM account WHERE id = ?', [accountId])?.purge_gen ?? 0;
+            return { purged: 0, purgeGen: g };
+          }
           let purged = 0;
           let freed = 0;
           for (const id of ids) {
