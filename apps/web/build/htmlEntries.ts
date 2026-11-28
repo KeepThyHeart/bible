@@ -18,7 +18,9 @@ export const HTML_ENTRIES: Record<string, string> = {
   presentSolo: 'present/solo.html',
   // The Games phone page: its own entry, so a phone loads no reader code.
   gamesPlay: 'games/play.html',
+  // The operator usage-stats dashboard (usage-stats module, /stats): its own entry, nothing of the reader loads.
+  stats: 'stats/index.html',
 };
 
 /** Precache globs to skip: every module page, i.e. every HTML entry but the shell. */
-export const MODULE_PAGE_GLOBS: string[] = ['present/**/*.html', 'games/**/*.html'];
+export const MODULE_PAGE_GLOBS: string[] = ['present/**/*.html', 'games/**/*.html', 'stats/**/*.html'];
