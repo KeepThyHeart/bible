@@ -1,7 +1,7 @@
 /**
  * TypographySection.tsx
  *
- * "Typography" tab of the Preferences dialog. Provides fine-grained
+ * The global typography block of the Preferences dialog's Fonts tab. Provides fine-grained
  * sliders for Bible / Study / UI text sizes and line heights (task #7)
  * and a font-family selector applied to Bible + Study text (task #8).
  *
@@ -22,6 +22,59 @@ import {
 import { FontOptions } from './FontOptions';
 import type { PickableFont } from '../../hooks/useOfferedFonts';
 import type { ColumnWidth, TypographyPrefs, VerseLabelMode } from '../../stores/usePreferencesStore';
+import { PaneType, useTextSettingsStore } from '../../stores/useTextSettingsStore';
+import { PANE_NAME_KEYS } from '../../utils/paneNames';
+
+/** The panes each global font setting applies to (`typographySourceFor` in useTextSettingsStore). */
+const BIBLE_TIER_PANES: PaneType[] = ['bible'];
+const STUDY_TIER_PANES: PaneType[] = ['commentary', 'book', 'dictionary'];
+
+/**
+ * Under a global font setting: one line per pane that has its own font settings
+ * (Per-pane fonts, further down the Fonts tab), which this setting then does not
+ * reach. Without it, changing the global Bible font looked like it did nothing
+ * while the Bible pane's own menu - which edits the override - worked.
+ * "Follow these settings" drops the override; red letters is kept, as it is not
+ * a font setting.
+ */
+const PaneOverrideNotes: React.FC<{ panes: PaneType[] }> = ({ panes }) => {
+  const { t } = useI18n();
+  const customized = useTextSettingsStore((s) => s.customized);
+  const settings = useTextSettingsStore((s) => s.settings);
+  const resetSettings = useTextSettingsStore((s) => s.resetSettings);
+  const updateSettings = useTextSettingsStore((s) => s.updateSettings);
+  const overridden = panes.filter((p) => customized[p]);
+  if (overridden.length === 0) return null;
+  return (
+    <>
+      {overridden.map((pane) => {
+        const paneName = t('preferencesDialog.paneFontLabel', { paneName: { key: PANE_NAME_KEYS[pane] } });
+        return (
+          <div
+            key={pane}
+            data-testid={`typography-override-${pane}`}
+            className="mt-2 flex items-center justify-between gap-3 text-xs rounded px-3 py-2"
+            style={{ border: '1px solid var(--theme-border-primary)', color: 'var(--theme-text-secondary)' }}
+          >
+            <span>{t('preferencesDialog.paneOverrideNote', { paneName })}</span>
+            <button
+              type="button"
+              className="shrink-0 px-2 py-1 rounded font-medium"
+              style={{ border: '1px solid var(--theme-border-primary)', color: 'var(--theme-text-primary)' }}
+              onClick={() => {
+                const redLetter = settings[pane].showRedLetter;
+                resetSettings(pane);
+                if (pane === 'bible' && redLetter !== undefined) updateSettings(pane, { showRedLetter: redLetter });
+              }}
+            >
+              {t('preferencesDialog.paneOverrideFollow')}
+            </button>
+          </div>
+        );
+      })}
+    </>
+  );
+};
 
 /** The Typography list in the shape the shared font picker takes (id as the stored value). */
 const FONT_PICKER_ENTRIES: PickableFont[] = AVAILABLE_FONT_FAMILIES.map(f => ({ ...f, value: f.id }));
@@ -161,6 +214,7 @@ export const TypographySection: React.FC = () => {
           >
             <FontOptions fonts={FONT_PICKER_ENTRIES} value={typography.bibleFontFamily} />
           </select>
+          <PaneOverrideNotes panes={BIBLE_TIER_PANES} />
           <div
             className="mt-2 rounded p-3"
             style={{
@@ -205,6 +259,7 @@ export const TypographySection: React.FC = () => {
           >
             <FontOptions fonts={FONT_PICKER_ENTRIES} value={typography.studyFontFamily} />
           </select>
+          <PaneOverrideNotes panes={STUDY_TIER_PANES} />
         </div>
 
         <p className="text-xs" style={{ color: 'var(--theme-text-muted)' }}>

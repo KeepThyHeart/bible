@@ -29,9 +29,10 @@
  *
  * ## Pre-release channel
  *
- * A stable install asks for `releases/latest`, which GitHub never fills with
- * a pre-release, so stable users are never offered a beta. A pre-release
- * install (`1.0.0-beta.2`) asks for the newest few releases instead
+ * The channel is the user's pick in Preferences > Updates (Stable / Beta /
+ * Alpha), Stable until they pick (see `UpdateChannelConfig`). Stable asks for `releases/latest`, which GitHub
+ * never fills with a pre-release, so Stable is never offered a beta. A
+ * pre-release channel asks for the newest few releases instead
  * (`releases?per_page=10`, same host) and is offered the newest one it is
  * allowed to move to - see {@link pickLatestRelease}. Those rules mirror what
  * `electron-updater` does when it installs (`UpdateInstallService`), so the
@@ -53,6 +54,12 @@ import {
 } from '../config/constants';
 import { APP_CONFIG } from '../config/appConfig';
 import { getNetworkGateway, type INetworkGateway } from './NetworkGateway';
+import {
+  effectiveUpdateChannel,
+  getUpdateChannelConfig,
+  updateChannelForChecks,
+  type UpdateChannel,
+} from './UpdateChannelConfig';
 
 /** Pre-flight info the UI shows before contacting anything. */
 export interface UpdateCheckInfo {
@@ -68,6 +75,8 @@ export interface UpdateCheckInfo {
   configured: boolean;
   /** The install's pre-release channel (`beta`), or null on a stable release. See {@link prereleaseChannel}. */
   channel: string | null;
+  /** The release channel updates come from: the user's pick, else Stable. */
+  selectedChannel: UpdateChannel;
   /** Short source revision this binary was built from; empty when unknown. */
   buildId: string;
 }
@@ -97,11 +106,20 @@ interface GitHubLatestRelease {
 }
 
 export class UpdateCheckService {
-  constructor(private readonly gateway: INetworkGateway = getNetworkGateway()) {}
+  constructor(
+    private readonly gateway: INetworkGateway = getNetworkGateway(),
+    /** The user's channel pick; undefined = follow the install. Injectable for tests. */
+    private readonly chosenChannel: () => UpdateChannel | undefined = () => getUpdateChannelConfig().getChannel(),
+  ) {}
+
+  /** The pre-release channel this check works with (null = Stable). */
+  private checkChannel(): string | null {
+    return updateChannelForChecks(this.chosenChannel());
+  }
 
   /**
    * Resolve the manifest URL (env override -> build default). Empty => unset.
-   * A pre-release install reads the release list rather than `latest`, which
+   * A pre-release channel reads the release list rather than `latest`, which
    * never includes pre-releases (see "Pre-release channel" above).
    */
   private manifestUrl(): string {
@@ -110,7 +128,7 @@ export class UpdateCheckService {
         ? (process.env.BIBLE_UPDATE_MANIFEST_URL ?? '').trim()
         : '';
     const url = override !== '' ? override : DEFAULT_UPDATE_MANIFEST_URL;
-    return prereleaseChannel(app.getVersion()) !== null ? releaseListUrl(url) : url;
+    return this.checkChannel() !== null ? releaseListUrl(url) : url;
   }
 
   private hostOf(url: string): string {
@@ -135,6 +153,7 @@ export class UpdateCheckService {
       offline: this.gateway.isOffline(),
       configured: manifestUrl !== '',
       channel: prereleaseChannel(app.getVersion()),
+      selectedChannel: effectiveUpdateChannel(this.chosenChannel()),
       buildId: APP_CONFIG.buildId,
     };
   }
@@ -174,6 +193,11 @@ export class UpdateCheckService {
         context: 'update check',
       });
 
+      // `releases/latest` answers 404 while no stable release exists yet (a Beta
+      // install switched to Stable before 1.0): nothing to move to, not a failure.
+      if (res.status === 404 && !manifestUrl.includes('/releases?')) {
+        return { status: 'up-to-date', currentVersion, latestVersion: currentVersion, host };
+      }
       if (res.status < 200 || res.status >= 300) {
         return { status: 'error', message: `HTTP ${res.status}`, host };
       }
@@ -181,7 +205,7 @@ export class UpdateCheckService {
       // `releases/latest` answers one release; the pre-release list answers
       // an array, newest first.
       latest = Array.isArray(parsed)
-        ? pickLatestRelease(parsed as GitHubLatestRelease[], currentVersion)
+        ? pickLatestRelease(parsed as GitHubLatestRelease[], currentVersion, this.checkChannel())
         : (parsed as GitHubLatestRelease);
       if (latest === null) {
         // Nothing published that this install may move to.
@@ -295,19 +319,22 @@ export function prereleaseChannel(version: string): string | null {
 /**
  * From a GitHub release list, the newest release this install may move to,
  * or null when there is none. Mirrors electron-updater's GitHub provider for a
- * pre-release install, so the check and the installer agree:
+ * pre-release channel, so the check and the installer agree:
  *
  * - drafts and unparseable tags are ignored;
- * - a stable install takes stable releases only;
- * - a pre-release install takes stable, `alpha` and `beta` releases, except
- *   that a `beta` install does not go back to `alpha`; any other channel
- *   (`rc`, say) is taken only by an install already on that channel.
+ * - the stable channel (`channel` null) takes stable releases only;
+ * - a pre-release channel takes stable, `alpha` and `beta` releases, except
+ *   that `beta` does not take `alpha`; any other tag (`rc`, say) is taken only
+ *   on that same channel.
+ *
+ * `channel` defaults to the current version's own pre-release tag.
  */
 export function pickLatestRelease(
   releases: readonly GitHubLatestRelease[],
-  currentVersion: string
+  currentVersion: string,
+  channel: string | null = prereleaseChannel(currentVersion)
 ): GitHubLatestRelease | null {
-  const current = prereleaseChannel(currentVersion);
+  const current = channel;
   let best: { release: GitHubLatestRelease; version: string } | null = null;
   for (const release of releases) {
     if (!release || typeof release !== 'object' || release.draft) continue;

@@ -2,27 +2,36 @@
  * UpdatesSection.tsx
  *
  * "Updates" tab of the Preferences dialog (task 0234): what version this is,
- * which release channel it follows, a button that opens the same Check for
- * Updates dialog as the Help menu, and the opt-in "Check for updates at startup".
+ * a button that opens the same Check for Updates dialog as the Help menu, the
+ * release channel picker (Stable / Beta / Alpha, with a line under the chosen
+ * one saying what it means), and the opt-in "Check for updates at startup".
  *
  * Nothing here contacts the network by itself. Mounting reads local facts only
- * (`updates.getInfo`/`canInstall` make no request); the button hands over to the
+ * (`updates.getInfo`/`canInstall` make no request), picking a channel only saves
+ * it (`updates.setChannel`); the button hands over to the
  * dialog, which names the host and asks before it contacts anything. "Allow web
  * requests" still governs every check.
  */
 
 import React, { useEffect, useState } from 'react';
 import { useI18n } from '../../contexts/useI18n';
+import ConfirmDialog from '../shared/ConfirmDialog';
 import { unwrap } from '../../services/ipcResult';
 import { useNetworkStore } from '../../stores/useNetworkStore';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import type { UpdateCheckInfo } from '../../../../electron/services/UpdateCheckService';
+import type { UpdateChannel } from '../../../../electron/services/UpdateChannelConfig';
 import type { UnsupportedReason } from '../../../../electron/services/UpdateInstallService';
 
-/** `beta` -> `Beta`. The channel name comes from the version string itself. */
-function titleCase(channel: string): string {
-  return channel.charAt(0).toUpperCase() + channel.slice(1);
-}
+/** Picker order, most conservative first; mirrors `UPDATE_CHANNELS` (not imported: it is main-process code). */
+const CHANNELS: readonly UpdateChannel[] = ['stable', 'beta', 'alpha'];
+const CHANNEL_RANK: Record<string, number> = { alpha: 0, beta: 1, rc: 1, stable: 2 };
+
+const CHANNEL_KEYS: Record<UpdateChannel, { label: string; description: string }> = {
+  stable: { label: 'preferencesDialog.updatesChannelStable', description: 'preferencesDialog.updatesChannelStableDescription' },
+  beta: { label: 'preferencesDialog.updatesChannelBeta', description: 'preferencesDialog.updatesChannelBetaDescription' },
+  alpha: { label: 'preferencesDialog.updatesChannelAlpha', description: 'preferencesDialog.updatesChannelAlphaDescription' },
+};
 
 export const UpdatesSection: React.FC = () => {
   const { t } = useI18n();
@@ -32,6 +41,25 @@ export const UpdatesSection: React.FC = () => {
   const setCheckAtStartup = usePreferencesStore((s) => s.setCheckUpdatesAtStartup);
   const [info, setInfo] = useState<UpdateCheckInfo | null>(null);
   const [unsupported, setUnsupported] = useState<UnsupportedReason | null>(null);
+  const [channelError, setChannelError] = useState(false);
+  // Turning the startup check on while web requests are off: say why it will not run yet.
+  const [needsWebNotice, setNeedsWebNotice] = useState(false);
+
+  const toggleCheckAtStartup = (on: boolean) => {
+    setCheckAtStartup(on);
+    if (on && !allowWebRequests) setNeedsWebNotice(true);
+  };
+
+  const chooseChannel = async (channel: UpdateChannel) => {
+    // Optimistic, so the description under the choice updates at once.
+    setInfo((prev) => (prev ? { ...prev, selectedChannel: channel } : prev));
+    try {
+      setInfo(await unwrap(window.electron.updates.setChannel(channel)));
+      setChannelError(false);
+    } catch {
+      setChannelError(true);
+    }
+  };
 
   useEffect(() => {
     void loadNetwork();
@@ -75,13 +103,6 @@ export const UpdatesSection: React.FC = () => {
             {t('preferencesDialog.updatesBuild', { buildId: info.buildId })}
           </p>
         ) : null}
-        {info ? (
-          <p className="text-xs" style={{ color: 'var(--theme-text-secondary)' }} data-testid="updates-channel">
-            {info.channel
-              ? t('preferencesDialog.updatesChannelPre', { channel: titleCase(info.channel) })
-              : t('preferencesDialog.updatesChannelStable')}
-          </p>
-        ) : null}
       </div>
 
       <div>
@@ -101,6 +122,50 @@ export const UpdatesSection: React.FC = () => {
         )}
       </div>
 
+      {info ? (
+        <fieldset data-testid="updates-channel">
+          <legend className="text-sm font-medium mb-2" style={{ color: 'var(--theme-text-primary)' }}>
+            {t('preferencesDialog.updatesChannelLabel')}
+          </legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            {CHANNELS.map((channel) => (
+              <label key={channel} className="flex items-center gap-2 cursor-pointer text-sm" style={{ color: 'var(--theme-text-primary)' }}>
+                <input
+                  type="radio"
+                  name="updates-channel"
+                  value={channel}
+                  checked={info.selectedChannel === channel}
+                  onChange={() => void chooseChannel(channel)}
+                  aria-describedby="updates-channel-description"
+                  style={{ accentColor: 'var(--theme-accent-primary)' }}
+                  data-testid={`updates-channel-${channel}`}
+                />
+                {t(CHANNEL_KEYS[channel].label)}
+              </label>
+            ))}
+          </div>
+          <p
+            id="updates-channel-description"
+            className="text-xs mt-2"
+            style={{ color: 'var(--theme-text-secondary)' }}
+            data-testid="updates-channel-description"
+          >
+            {t(CHANNEL_KEYS[info.selectedChannel].description)}
+          </p>
+          {/* A build newer than the chosen channel stays put until that channel catches up: no downgrade. */}
+          {CHANNEL_RANK[info.channel ?? 'stable'] < CHANNEL_RANK[info.selectedChannel] && (
+            <p className="text-xs mt-2" style={{ color: 'var(--theme-text-secondary)' }} data-testid="updates-channel-no-downgrade">
+              {t('preferencesDialog.updatesChannelNoDowngrade', { version: info.currentVersion })}
+            </p>
+          )}
+          {channelError && (
+            <p className="text-xs mt-2" role="alert" style={{ color: 'var(--theme-text-secondary)' }}>
+              {t('preferencesDialog.updatesChannelSaveError')}
+            </p>
+          )}
+        </fieldset>
+      ) : null}
+
       {note && (
         <p
           className="text-xs p-3 rounded border"
@@ -116,7 +181,7 @@ export const UpdatesSection: React.FC = () => {
           <input
             type="checkbox"
             checked={checkAtStartup}
-            onChange={(e) => setCheckAtStartup(e.target.checked)}
+            onChange={(e) => toggleCheckAtStartup(e.target.checked)}
             className="w-4 h-4 rounded"
             style={{ accentColor: 'var(--theme-accent-primary)' }}
             data-testid="updates-check-at-startup"
@@ -129,6 +194,19 @@ export const UpdatesSection: React.FC = () => {
           {t('preferencesDialog.updatesStartupDescription')}
         </p>
       </div>
+
+      <ConfirmDialog
+        open={needsWebNotice}
+        title={t('preferencesDialog.updatesStartupNeedsWebTitle')}
+        message={t('preferencesDialog.updatesStartupNeedsWebMessage')}
+        confirmLabel={t('preferencesDialog.updatesStartupNeedsWebOpenPrivacy')}
+        cancelLabel={t('preferencesDialog.updatesStartupNeedsWebOk')}
+        onConfirm={() => {
+          setNeedsWebNotice(false);
+          window.dispatchEvent(new CustomEvent('open-preferences-section', { detail: 'privacy' }));
+        }}
+        onCancel={() => setNeedsWebNotice(false)}
+      />
     </div>
   );
 };

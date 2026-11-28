@@ -11,6 +11,7 @@
  *     the renderer can show the host and ask for confirmation first.
  *   - `update:check` - performs the actual check via the single
  *     `NetworkGateway`. Call only after the user confirms the host.
+ *   - `update:set-channel` - saves the Stable / Beta / Alpha choice. Local only.
  *
  * There is no launch-time or timed entry point here: nothing contacts an update
  * host unless the renderer invokes these in response to the user.
@@ -30,6 +31,7 @@ import {
   type UnsupportedReason,
   type UpdateDownloadOutcome,
 } from '../services/UpdateInstallService';
+import { getUpdateChannelConfig, isUpdateChannel } from '../services/UpdateChannelConfig';
 
 let service: UpdateCheckService | null = null;
 let installService: UpdateInstallService | null = null;
@@ -65,6 +67,13 @@ export function setBlocklistRefresher(refresh: () => Promise<unknown>): void {
 
 export function registerUpdateHandlers(_ipcMain: IpcMain): void {
   ipcHandler<[], UpdateCheckInfo>('update:get-info', () => getService().getInfo());
+  // Preferences > Updates' channel picker. Local only: saves the choice, contacts nothing, and
+  // answers the fresh pre-flight info so the tab shows what the next check will do.
+  ipcHandler<[unknown], UpdateCheckInfo>('update:set-channel', (channel) => {
+    if (!isUpdateChannel(channel)) throw new Error(`Unknown update channel: ${String(channel)}`);
+    getUpdateChannelConfig().setChannel(channel);
+    return getService().getInfo();
+  });
   ipcHandler<[{ skipBlocklist?: boolean }?], UpdateCheckOutcome>('update:check', async (opts) => {
     const outcome = await getService().check();
     // Piggy-backed rather than a separate user action: the user already

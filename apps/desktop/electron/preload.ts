@@ -46,6 +46,7 @@ import type { InstallJob } from './services/ModuleInstallManager';
 
 import type { BackupSummary, BackupInspection, BackupApplyResult } from './ipc/backupTypes';
 import type { UpdateCheckInfo, UpdateCheckOutcome } from './services/UpdateCheckService';
+import type { UpdateChannel } from './services/UpdateChannelConfig';
 import type {
   UnsupportedReason,
   UpdateDownloadOutcome,
@@ -636,6 +637,8 @@ export interface ElectronAPI {
   // via the NetworkGateway. Replies use the `Result<T>` envelope.
   updates: {
     getInfo: () => Promise<Result<UpdateCheckInfo>>;
+    /** Saves the release channel (no network request); replies with the fresh pre-flight info. */
+    setChannel: (channel: UpdateChannel) => Promise<Result<UpdateCheckInfo>>;
     check: (opts?: { skipBlocklist?: boolean }) => Promise<Result<UpdateCheckOutcome>>;
     /** Makes no network request - reports whether this install can self-update. */
     canInstall: () => Promise<Result<{ supported: boolean; reason?: UnsupportedReason }>>;
@@ -1362,6 +1365,7 @@ const electronAPI: ElectronAPI = {
 
   updates: {
     getInfo: () => typedInvoke('update:get-info'),
+    setChannel: (channel: UpdateChannel) => typedInvoke('update:set-channel', channel),
     check: (opts?: { skipBlocklist?: boolean }) => typedInvoke('update:check', opts),
     canInstall: () => typedInvoke('update:can-install'),
     download: () => typedInvoke('update:download'),

@@ -178,13 +178,20 @@ describe('pickLatestRelease', () => {
     expect(pickLatestRelease(list('v1.0.0-rc.2'), '1.0.0-rc.1')?.tag_name).toBe('v1.0.0-rc.2');
   });
 
+  it('an explicit channel overrides the install version', () => {
+    const releases = list('v1.1.0-alpha.1', 'v1.0.0-beta.3', 'v0.9.0');
+    expect(pickLatestRelease(releases, '1.0.0-beta.2', null)?.tag_name).toBe('v0.9.0');
+    expect(pickLatestRelease(releases, '1.0.0-beta.2', 'alpha')?.tag_name).toBe('v1.1.0-alpha.1');
+    expect(pickLatestRelease(releases, '0.9.0', 'beta')?.tag_name).toBe('v1.0.0-beta.3');
+  });
+
   it('ignores drafts and junk', () => {
     const releases = [...list(['v9.0.0', { draft: true }], 'not-a-tag'), null as never];
     expect(pickLatestRelease(releases, '1.0.0-beta.1')).toBeNull();
   });
 });
 
-describe('check on a pre-release install', () => {
+describe('check on the Beta channel', () => {
   it('reads the release list and offers the next beta', async () => {
     appVersion.value = '1.0.0-beta.1';
     const gw = new FakeNetworkGateway();
@@ -198,7 +205,7 @@ describe('check on a pre-release install', () => {
           ])
         )
       );
-    const svc = new UpdateCheckService(gw);
+    const svc = new UpdateCheckService(gw, () => 'beta');
     expect(svc.getInfo().manifestUrl).toBe(
       'https://api.github.com/repos/KeepThyHeart/bible/releases?per_page=10'
     );
@@ -218,16 +225,41 @@ describe('check on a pre-release install', () => {
     const gw = new FakeNetworkGateway();
     gw.fetchBufferedImpl = () =>
       Promise.resolve(fetchResult(200, JSON.stringify([{ tag_name: 'v1.0.0-beta.2' }])));
-    expect((await new UpdateCheckService(gw).check()).status).toBe('up-to-date');
+    expect((await new UpdateCheckService(gw, () => 'beta').check()).status).toBe('up-to-date');
     gw.fetchBufferedImpl = () => Promise.resolve(fetchResult(200, '[]'));
-    expect((await new UpdateCheckService(gw).check()).status).toBe('up-to-date');
+    expect((await new UpdateCheckService(gw, () => 'beta').check()).status).toBe('up-to-date');
   });
 
   it('leaves a custom manifest URL alone', () => {
     appVersion.value = '1.0.0-beta.1';
     process.env.BIBLE_UPDATE_MANIFEST_URL = 'https://updates.example.org/manifest.json';
-    expect(new UpdateCheckService(new FakeNetworkGateway()).getInfo().manifestUrl).toBe(
+    expect(new UpdateCheckService(new FakeNetworkGateway(), () => 'beta').getInfo().manifestUrl).toBe(
       'https://updates.example.org/manifest.json'
     );
+  });
+});
+
+describe('chosen release channel', () => {
+  it('getInfo reports the pick, else Stable (also on a beta build)', () => {
+    appVersion.value = '1.0.0-beta.1';
+    expect(new UpdateCheckService(new FakeNetworkGateway(), () => undefined).getInfo().selectedChannel).toBe('stable');
+    expect(new UpdateCheckService(new FakeNetworkGateway(), () => 'alpha').getInfo().selectedChannel).toBe('alpha');
+    appVersion.value = '1.0.0';
+    expect(new UpdateCheckService(new FakeNetworkGateway(), () => undefined).getInfo().selectedChannel).toBe('stable');
+  });
+
+  it('Stable on a beta install reads releases/latest; Beta on a stable install reads the list', () => {
+    appVersion.value = '1.0.0-beta.1';
+    expect(new UpdateCheckService(new FakeNetworkGateway(), () => 'stable').getInfo().manifestUrl).toBe(MANIFEST);
+    appVersion.value = '1.0.0';
+    expect(new UpdateCheckService(new FakeNetworkGateway(), () => 'beta').getInfo().manifestUrl).toContain('/releases?per_page=10');
+  });
+
+  it('Stable with no stable release published yet (404) is up to date, not an error', async () => {
+    appVersion.value = '1.0.0-beta.3';
+    const gw = new FakeNetworkGateway();
+    gw.fetchBufferedImpl = () => Promise.resolve(fetchResult(404, '{"message":"Not Found"}'));
+    const outcome = await new UpdateCheckService(gw, () => 'stable').check();
+    expect(outcome.status).toBe('up-to-date');
   });
 });

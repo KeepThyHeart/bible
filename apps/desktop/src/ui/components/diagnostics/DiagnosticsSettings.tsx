@@ -56,7 +56,7 @@ interface QueueEntry {
 }
 
 /**
- * The privacy blurb is plain text ("What we send:" then "  - item" lines, a
+ * The privacy blurb is plain text ("What is sent:" then "  - item" lines, a
  * blank line between groups). Split it into paragraphs and real lists so a
  * screen reader announces "list, N items" instead of reading literal dashes.
  */

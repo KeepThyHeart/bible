@@ -75,6 +75,15 @@ const SectionBody: React.FC<
   </>
 );
 
+/**
+ * Section ids that used to be tabs of their own, mapped to the tab that holds
+ * their settings now. Callers (menus, `open-preferences-section`, extensions'
+ * `api.ui.openSettings`) may still name the old id.
+ */
+const SECTION_ALIASES: Readonly<Record<string, string>> = {
+  typography: 'fonts',
+};
+
 interface PreferencesDialogProps {
   /** Which section to show initially (default: 'general') */
   initialSection?: string;
@@ -129,7 +138,21 @@ const PreferencesDialog: React.FC<PreferencesDialogProps> = ({
         })),
     [visible, glyphItems, t, i18n],
   );
-  const [activeSection, setActiveSection] = useState<string>(initialSection || 'general');
+  const [activeSection, setActiveSection] = useState<string>(() => {
+    const id = initialSection || 'general';
+    return SECTION_ALIASES[id] ?? id;
+  });
+  // `open-preferences-section` while the dialog is already open (a section's own "Open
+  // Privacy" button, a feature module's link) switches the tab here. App.tsx's handler
+  // only sets the *initial* section, which a mounted dialog does not re-read.
+  useEffect(() => {
+    const onOpenSection = (e: Event) => {
+      const id = (e as CustomEvent).detail;
+      if (typeof id === 'string' && id.length > 0) setActiveSection(SECTION_ALIASES[id] ?? id);
+    };
+    window.addEventListener('open-preferences-section', onOpenSection);
+    return () => window.removeEventListener('open-preferences-section', onOpenSection);
+  }, []);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useDialogShell(dialogRef, onClose);

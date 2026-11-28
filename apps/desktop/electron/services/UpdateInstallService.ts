@@ -48,7 +48,7 @@ import path from 'node:path';
 import { app } from 'electron';
 import log from 'electron-log';
 import type { AppUpdater, UpdateInfo, ProgressInfo } from 'electron-updater';
-import { prereleaseChannel } from './UpdateCheckService';
+import { getUpdateChannelConfig, updateChannelForChecks, type UpdateChannel } from './UpdateChannelConfig';
 import { loadAutoUpdater } from './updaterLoader';
 
 import { isNetworkAllowed } from '../ipc/networkHandlers';
@@ -120,7 +120,32 @@ export class UpdateInstallService {
    *   it is a heavy CommonJS tree). Injectable for tests; see `updaterLoader.ts`
    *   for why it is a `require` and not a dynamic `import()`.
    */
-  constructor(private readonly load: () => AppUpdater = loadAutoUpdater) {}
+  constructor(
+    private readonly load: () => AppUpdater = loadAutoUpdater,
+    /** The user's channel pick; undefined = follow the install. Injectable for tests. */
+    private readonly chosenChannel: () => UpdateChannel | undefined = () => getUpdateChannelConfig().getChannel(),
+  ) {}
+
+  /**
+   * Point electron-updater at the release channel, the same one
+   * UpdateCheckService uses (`updateChannelForChecks`), so the check never
+   * announces a release the installer would then refuse. Re-applied on every
+   * download because the user can change the channel at any time.
+   *
+   * - Stable (also the default when nothing was chosen): no pre-releases, and `latest.yml` (a channel set earlier would
+   *   otherwise make it look for `beta.yml` in a stable release).
+   * - Beta / Alpha: pre-releases on, channel named explicitly.
+   *
+   * Setting `channel` also switches electron-updater's `allowDowngrade` on;
+   * it is switched straight back off, so moving from Beta to Stable waits for
+   * the next newer stable release instead of installing an older one.
+   */
+  private applyChannel(autoUpdater: AppUpdater): void {
+    const channel = updateChannelForChecks(this.chosenChannel());
+    autoUpdater.allowPrerelease = channel !== null;
+    autoUpdater.channel = channel ?? 'latest';
+    autoUpdater.allowDowngrade = false;
+  }
 
   private getAutoUpdater(): AppUpdater {
     this.updater ??= this.load();
@@ -135,10 +160,6 @@ export class UpdateInstallService {
     // the restart - three explicit acts.
     autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = false;
-    // Already electron-updater's default for a pre-release version; set here so
-    // it stays in step with UpdateCheckService's channel rules
-    // (`pickLatestRelease`), which are written to match it.
-    autoUpdater.allowPrerelease = prereleaseChannel(app.getVersion()) !== null;
     autoUpdater.logger = log;
     const feed = testFeedUrl();
     if (feed) {
@@ -174,6 +195,7 @@ export class UpdateInstallService {
     try {
       this.configure();
       autoUpdater = this.getAutoUpdater();
+      this.applyChannel(autoUpdater);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       log.error('[UpdateInstall] could not load electron-updater:', error);

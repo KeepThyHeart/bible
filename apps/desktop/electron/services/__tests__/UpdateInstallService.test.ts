@@ -37,6 +37,8 @@ function fakeUpdater() {
     autoDownload: true,
     autoInstallOnAppQuit: true,
     allowPrerelease: false,
+    allowDowngrade: false,
+    channel: null as string | null,
     logger: null as unknown,
     forceDevUpdateConfig: false,
     updateConfigPath: '' as string,
@@ -100,7 +102,7 @@ describe('UpdateInstallService with a namespace-shaped module', () => {
     expect(outcome).toEqual({ status: 'downloaded', version: '1.0.0-beta.3' });
     expect(updater.autoDownload).toBe(false);
     expect(updater.autoInstallOnAppQuit).toBe(false);
-    expect(updater.allowPrerelease).toBe(true);
+    expect(updater.allowPrerelease).toBe(false); // Stable unless the user picks Beta or Alpha
     expect(updater.downloadUpdate).toHaveBeenCalledTimes(1);
   });
 
@@ -140,5 +142,34 @@ describe('UpdateInstallService with a namespace-shaped module', () => {
     const shipped = fakeUpdater();
     await new UpdateInstallService(() => shipped as unknown as AppUpdater).download();
     expect(shipped.forceDevUpdateConfig).toBe(false);
+  });
+});
+
+describe('UpdateInstallService release channel', () => {
+  const run = async (version: string, chosen: 'stable' | 'beta' | 'alpha' | undefined) => {
+    appState.version = version;
+    const updater = fakeUpdater();
+    await new UpdateInstallService(() => updater as unknown as AppUpdater, () => chosen).download();
+    appState.version = '1.0.0-beta.2';
+    return updater;
+  };
+
+  it('defaults to Stable when nothing was chosen, even on a beta build', async () => {
+    const u = await run('1.0.0-beta.2', undefined);
+    expect([u.allowPrerelease, u.channel, u.allowDowngrade]).toEqual([false, 'latest', false]);
+  });
+
+  it('Stable: no pre-releases, latest.yml, no downgrade', async () => {
+    const u = await run('1.0.0-beta.2', 'stable');
+    expect(u.allowPrerelease).toBe(false);
+    expect(u.channel).toBe('latest');
+    expect(u.allowDowngrade).toBe(false);
+  });
+
+  it('Beta / Alpha: pre-releases on, channel named, no downgrade', async () => {
+    const beta = await run('1.0.0', 'beta');
+    expect([beta.allowPrerelease, beta.channel, beta.allowDowngrade]).toEqual([true, 'beta', false]);
+    const alpha = await run('1.0.0-beta.2', 'alpha');
+    expect([alpha.allowPrerelease, alpha.channel, alpha.allowDowngrade]).toEqual([true, 'alpha', false]);
   });
 });

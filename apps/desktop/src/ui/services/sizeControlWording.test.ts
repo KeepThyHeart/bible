@@ -14,7 +14,7 @@ const en = ui('en');
 const P = 'preferencesDialog.';
 
 describe('size control wording (en)', () => {
-  it('names the three controls consistently: UI size, Text scale, Typography text sizes', () => {
+  it('names the three controls consistently: UI size, Text scale, Typography text sizes (all in the Fonts tab)', () => {
     expect(en[P + 'uiControlFontSizeLabel']).toMatch(/^UI size: /);
     expect(en[P + 'globalFontScaleLabel']).toMatch(/^Text scale: /);
     expect(en[P + 'resetTo14']).toContain('UI size');
@@ -32,11 +32,12 @@ describe('size control wording (en)', () => {
   });
 
   it('cross-references the other controls', () => {
-    expect(en[P + 'uiControlFontSizeDescription']).toContain('Typography');
+    // All three live in the one Fonts tab, so they point at each other by position.
+    expect(en[P + 'uiControlFontSizeDescription']).toContain('own sizes below');
     expect(en[P + 'globalFontScaleDescription']).toContain('UI size');
     expect(en[P + 'typographyIntro']).toContain('UI size');
     expect(en[P + 'typographyIntro']).toContain('Text scale');
-    expect(en[P + 'fontsIntro']).toContain('text scale');
+    expect(en[P + 'fontsIntro']).toMatch(/text scale/i);
   });
 
   it('no longer uses the old "Global Font Scale" / "UI Control Font Size" names', () => {

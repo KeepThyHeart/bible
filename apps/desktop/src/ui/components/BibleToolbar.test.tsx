@@ -234,7 +234,7 @@ describe('BibleToolbar — settings panel', () => {
     render(<BibleToolbar />);
     openPanel();
     fireEvent.click(screen.getByTestId('bible-settings-all'));
-    expect((section.mock.calls[0]![0] as CustomEvent<string>).detail).toBe('typography');
+    expect((section.mock.calls[0]![0] as CustomEvent<string>).detail).toBe('fonts');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     window.removeEventListener('open-preferences-section', section);
   });

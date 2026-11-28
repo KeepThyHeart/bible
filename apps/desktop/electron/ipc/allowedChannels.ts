@@ -183,6 +183,8 @@ export const ALLOWED_IPC_CHANNELS = [
   // the NetworkGateway. `get-info` is pre-flight (no egress); `check` contacts
   // the update host after the user confirms.
   'update:get-info',
+  // Saves the Stable / Beta / Alpha pick; no egress.
+  'update:set-channel',
   'update:check',
   'update:can-install',
   'update:download',
