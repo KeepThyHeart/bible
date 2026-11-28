@@ -12,6 +12,7 @@ import { loadSiteSettings, type SiteSettings } from './siteSettings.js';
 import { logger } from './utils/logger.js';
 import { AudioBible, RemoteSemantic } from '@bible/core';
 import type { SearchPipelineConfig, ScoringConfig } from '@bible/core';
+import { parseUsageStatsConfig, type UsageStatsConfig } from './modules/usage-stats/config.js';
 import { createFeatureFlags, parseFlagOverrides, type FeatureFlagName, type FeatureFlags } from './core.js';
 
 // ─── Raw config shape (matches site-config.schema.json) ────────────────
@@ -135,6 +136,8 @@ interface RawSiteConfig {
   auth?: AuthConfig;
   features?: FeaturesConfig;
   audio?: AudioBlockConfig;
+  /** The `usageStats` block (web usage stats). Parsed by `parseUsageStatsConfig`; never sent to clients. */
+  usageStats?: unknown;
   assets?: AssetsBlockConfig;
   modules?: SiteSettings;
   commentaryPopularity?: Record<string, number>;
@@ -171,7 +174,7 @@ interface DesktopReportsConfig {
  */
 export const KNOWN_FEATURE_MODULE_IDS: readonly string[] = [
   'audio', 'downloads', 'games', 'genealogy', 'keyword-marks', 'measures', 'memory',
-  'notifications', 'present', 'quiz', 'similar', 'timeline', 'word-study', 'xref-graph',
+  'notifications', 'present', 'quiz', 'similar', 'timeline', 'usage-stats', 'word-study', 'xref-graph',
 ];
 
 /** Text that is one string or a language code -> string map. */
@@ -219,6 +222,7 @@ function envFlag(name: string): boolean | undefined {
 export class SiteConfig {
   private readonly raw: RawSiteConfig;
   private readonly dataDir: string;
+  private readonly appStateDir: string;
   private _flags: FeatureFlags | undefined;
   private _banners: SiteBanner[] | undefined;
   private _featureModules: Record<string, boolean> | undefined;
@@ -226,8 +230,10 @@ export class SiteConfig {
   private readonly configPath: string;
   private warnedBadRemote = false;
 
-  constructor(dataDir: string) {
+  /** `appStateDir` is where this instance writes its own state (default: the data directory). */
+  constructor(dataDir: string, appStateDir: string = dataDir) {
     this.dataDir = dataDir;
+    this.appStateDir = appStateDir;
     this.configPath = resolve(dataDir, 'site-config.json');
 
     if (existsSync(this.configPath)) {
@@ -290,6 +296,14 @@ export class SiteConfig {
       client,
       externalOrigins: enabled ? AudioBible.audioExternalOrigins(client) : [],
     };
+  }
+
+  /**
+   * Usage stats settings (the operator token and allow-list stay on the server: this is
+   * never part of `getClientConfig`). Whether the module runs is `isEnabled('usageStats')`.
+   */
+  get usageStats(): { config: UsageStatsConfig; warnings: string[] } {
+    return parseUsageStatsConfig(this.raw.usageStats, { dataDir: this.dataDir, appStateDir: this.appStateDir });
   }
 
   /** Asset store: `dir` is the absolute directory served at `/assets/v1` (always mounted; empty just 404s). */
