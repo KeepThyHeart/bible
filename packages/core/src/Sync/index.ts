@@ -72,7 +72,7 @@ export type { SyncEngineOptions, SyncAdapter, SyncResult, SyncScheduler, SyncTim
 export { SyncEngine, SEAL_LIMIT, SYNC_INTERVAL_MS, DEBOUNCE_MS, MAX_CONFLICT_RETRIES } from './engine/SyncEngine';
 
 // account
-export type { AccountClientDeps, AccountErrorCode } from './account/AccountClient';
+export type { AccountClientDeps, AccountErrorCode, SignUpOptions } from './account/AccountClient';
 export { AccountClient, WeakPasswordError, AccountError, UNSEALED_DEVICE_NAME, loadSyncToken } from './account/AccountClient';
 export type { PasswordScore } from './password';
-export { passwordStrength, emailUserInputs } from './password';
+export { passwordStrength, emailUserInputs, usernameUserInputs, identityUserInputs } from './password';

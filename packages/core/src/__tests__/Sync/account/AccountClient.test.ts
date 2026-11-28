@@ -198,7 +198,7 @@ describe('signIn', () => {
     await t.client.signUp(EMAIL, PW, CONSENT);
     const token = await loadSyncToken(store);
     expect(token).toMatch(/^tok\d+$/);
-    await expect(t.deps.api.account()).resolves.toMatchObject({ email: EMAIL });
+    await expect(t.deps.api.account()).resolves.toMatchObject({ hasEmail: true });
     // The token never travels in a body.
     expect(t.server.bodies.some((b) => b.json.includes(token!))).toBe(false);
   });
