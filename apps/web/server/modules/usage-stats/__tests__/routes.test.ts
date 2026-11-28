@@ -163,15 +163,15 @@ describe('usage-stats module off', () => {
 describe('beacon', () => {
   it('accepted beacons are counted after a flush', async () => {
     const b = await build();
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 12; i++) {
       const r = await beacon(b.app, `203.0.113.${i + 1}`, UA(i));
       expect(r.status).toBe(204);
       expect(r.text).toBe('');
     }
     const c = rows(b, "SELECT count FROM counts WHERE scope='' AND metric='visitors'");
-    expect(c).toEqual([{ count: 3 }]);
-    expect(rows(b, "SELECT count FROM counts WHERE metric='chapter' AND key='43.3' AND scope=''")).toEqual([{ count: 3 }]);
-    expect(rows(b, "SELECT count FROM counts WHERE metric='translation' AND key='KJV' AND scope=''")).toEqual([{ count: 3 }]);
+    expect(c).toEqual([{ count: 12 }]);
+    expect(rows(b, "SELECT count FROM counts WHERE metric='chapter' AND key='43.3' AND scope=''")).toEqual([{ count: 12 }]);
+    expect(rows(b, "SELECT count FROM counts WHERE metric='translation' AND key='KJV' AND scope=''")).toEqual([{ count: 12 }]);
   });
 
   it('answers 204 and counts nothing for GPC, DNT, cross-site, bots, junk and oversize bodies', async () => {
@@ -279,7 +279,7 @@ describe('beacon allow-lists', () => {
       { t: 'view' }, { t: 'chapter', b: 43, c: 3, tr: 'NotInstalled' }, { t: 'chapter', b: 31, c: 2, tr: 'KJV' },
       { t: 'feature', k: 'quiz' }, { t: 'feature', k: 'invented-thing' },
     ] });
-    expect((await beacon(b.app, '203.0.113.5', UA(5), body)).status).toBe(204);
+    for (let i = 0; i < 12; i++) expect((await beacon(b.app, `203.0.113.${i + 5}`, UA(i + 5), body)).status).toBe(204);
     expect(rows(b, "SELECT metric, key FROM counts WHERE scope='' AND metric IN ('chapter','translation','feature') ORDER BY metric, key"))
       .toEqual([{ metric: 'chapter', key: '43.3' }, { metric: 'feature', key: 'quiz' }]);
   });
@@ -438,6 +438,22 @@ describe('dashboard', () => {
     expect((await auth('/stats/api/breakdown?country=CN')).status).toBe(400);
     expect((await auth('/stats/api/breakdown?country=xx1')).status).toBe(400);
     expect((await auth('/stats/api/nothing')).status).toBe(404);
+  });
+
+  it('closes the finished day on read: the first summary after midnight is the final fold', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-05-01T23:59:00Z'));
+      const b = await build();
+      for (let i = 0; i < 12; i++) await beacon(b.app, `203.0.113.${i + 1}`, UA(i));
+      vi.setSystemTime(new Date('2026-05-02T00:00:20Z'));
+      const cookie = cookieOf(await login(b, '10.9.2.2'));
+      const r = await get(b, '/stats/api/summary?from=2026-05-01&to=2026-05-01').set('Cookie', cookie);
+      expect(r.status).toBe(200);
+      expect(r.body.kpis).toMatchObject({ visitors: 12 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('Bearer token works without a cookie', async () => {

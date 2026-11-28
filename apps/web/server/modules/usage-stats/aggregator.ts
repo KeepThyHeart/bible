@@ -30,6 +30,9 @@ export class DayAggregator {
   readonly perCountry = new Map<string, Map<string, Map<string, number>>>();
   /** Distinct visitors per referrer domain (a visitor counts once per domain per day). */
   readonly referrerVisitors = new Map<string, Set<string>>();
+  /** Distinct visitors per translation key, site-wide and per non-restricted known country. */
+  readonly translationVisitors = new Map<string, Set<string>>();
+  readonly perCountryTranslationVisitors = new Map<string, Map<string, Set<string>>>();
   readonly cityCoords = new Map<string, { lat: number; lon: number }>();
   private readonly keySets = new Map<string, Set<string>>();
 
@@ -83,6 +86,16 @@ export class DayAggregator {
 
     const perCountryOk = !isRestricted && country !== UNKNOWN_COUNTRY;
     for (const ev of events) {
+      if (ev.metric === 'translation') {
+        const tk = this.capKey('translation', ev.key);
+        getSet(this.translationVisitors, tk).add(visitorKey);
+        if (perCountryOk) {
+          let tm = this.perCountryTranslationVisitors.get(country);
+          if (!tm) { tm = new Map(); this.perCountryTranslationVisitors.set(country, tm); }
+          getSet(tm, tk).add(visitorKey);
+        }
+        continue;
+      }
       const k = this.addSite(ev.metric, ev.key);
       if (perCountryOk) {
         let cm = this.perCountry.get(country);
@@ -163,11 +176,17 @@ export function foldDay(
   };
   for (const [metric, mm] of agg.site) for (const [key, n] of mm) addTo(site, metric, key, n);
   for (const [domain, set] of agg.referrerVisitors) addTo(site, 'referrer', domain, set.size);
+  for (const [key, set] of agg.translationVisitors) addTo(site, 'translation', key, set.size);
   const perCountry = new Map<string, Map<string, Map<string, number>>>();
+  for (const [c, tm] of agg.perCountryTranslationVisitors) {
+    let m = perCountry.get(c);
+    if (!m) { m = new Map(); perCountry.set(c, m); }
+    for (const [key, set] of tm) addTo(m, 'translation', key, set.size);
+  }
   for (const [c, cm] of agg.perCountry) {
-    const m = new Map<string, Map<string, number>>();
+    let m = perCountry.get(c);
+    if (!m) { m = new Map(); perCountry.set(c, m); }
     for (const [metric, mm] of cm) for (const [key, n] of mm) addTo(m, metric, key, n);
-    perCountry.set(c, m);
   }
   let visitors = agg.siteVisitors.size;
   let views = agg.views;
@@ -182,28 +201,41 @@ export function foldDay(
       addTo(m, r.metric, r.key, r.count);
     }
   }
-  // referrer and lang keys below k collapse into 'other'
-  for (const metric of ['referrer', 'lang']) {
-    const m = site.get(metric);
-    if (!m) continue;
+  // referrer, lang and translation keys below k collapse into 'other' (visitor counts, so k applies)
+  const foldSmall = (mm: Map<string, number> | undefined) => {
+    if (!mm) return;
     let other = 0;
-    for (const [key, n] of [...m]) {
-      if (key !== OTHER && n < k) { other += n; m.delete(key); }
+    for (const [key, n] of [...mm]) {
+      if (key !== OTHER && n < k) { other += n; mm.delete(key); }
     }
-    if (other > 0) inc(m, OTHER, other);
-  }
+    if (other > 0) inc(mm, OTHER, other);
+  };
+  for (const metric of ['referrer', 'lang', 'translation']) foldSmall(site.get(metric));
+  for (const m of perCountry.values()) foldSmall(m.get('translation'));
 
   const counts: CountRow[] = [
     { scope: '', metric: 'visitors', key: '', count: visitors },
     { scope: '', metric: 'views', key: '', count: views },
   ];
+  // A small day keeps only the totals (and the geo country rows above): nothing else could be safe.
+  if (visitors < k) return { geo, counts, places };
   for (const [metric, mm] of site) for (const [key, count] of mm) counts.push({ scope: '', metric, key, count });
   // Complementary suppression: the site-wide rows minus the per-country rows must not reveal what the
   // hidden (restricted, unknown, below-k) visitors did. While the hidden remainder is 0 < R < k, drop the
   // smallest emitted country.
+  // Every published country counts, whether or not it has per-country rows: the operator knows which
+  // countries had none. After a restart, a country that was >= k with no stored rows was suppressed when
+  // last written and stays suppressed for the rest of the day.
+  const baseCountryVisitors = new Map<string, number>();
+  for (const g of base?.geo ?? []) {
+    if (g.region === '' && g.city === '' && g.metric === 'visitors') baseCountryVisitors.set(g.country, g.count);
+  }
+  const baseScopes = new Set((base?.counts ?? []).filter((r) => r.scope !== '').map((r) => r.scope));
   const emitted = new Set<string>();
-  for (const c of perCountry.keys()) {
-    if (!restricted.has(c) && c !== UNKNOWN_COUNTRY && (countryVisitors.get(c) ?? 0) >= k) emitted.add(c);
+  for (const [c, v] of countryVisitors) {
+    if (restricted.has(c) || c === UNKNOWN_COUNTRY || v < k) continue;
+    if ((baseCountryVisitors.get(c) ?? 0) >= k && !baseScopes.has(c)) continue;
+    emitted.add(c);
   }
   const hidden = (): number => {
     let r = visitors;

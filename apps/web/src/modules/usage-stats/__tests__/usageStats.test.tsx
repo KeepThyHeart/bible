@@ -198,6 +198,37 @@ describe('module activate', () => {
     seed.appId = null;
   });
 
+  it('skips each seeded chapter once, and seeds none outside the reader app', async () => {
+    seed.tab = { moduleAbbr: 'KJV', book: 43, chapter: 3 };
+    seed.appId = 'study';
+    let mod = await import('../module');
+    await mod.activate({ subscriptions: [] } as any);
+    mod.hooks!['reader.chapterRendered']!({ book: 1, chapter: 1, module: 'KJV' });
+    mod.hooks!['reader.chapterRendered']!({ book: 43, chapter: 3, module: 'KJV' }); // seeded: skipped
+    mod.hooks!['reader.chapterRendered']!({ book: 43, chapter: 3, module: 'KJV' }); // a real re-render: counted
+    window.dispatchEvent(new Event('pagehide'));
+    let blob = (sendBeacon.mock.calls.at(-1) as any)[1] as Blob;
+    expect(JSON.parse(await blob.text()).events.filter((e: any) => e.t === 'chapter')).toEqual([
+      { t: 'chapter', b: 43, c: 3, tr: 'KJV' },
+      { t: 'chapter', b: 1, c: 1, tr: 'KJV' },
+      { t: 'chapter', b: 43, c: 3, tr: 'KJV' },
+    ]);
+    seed.tab = undefined;
+    seed.appId = null;
+  });
+
+  it('does not seed a chapter when another app is active', async () => {
+    seed.tab = { moduleAbbr: 'KJV', book: 43, chapter: 3 };
+    seed.appId = 'present';
+    const mod = await import('../module');
+    await mod.activate({ subscriptions: [] } as any);
+    window.dispatchEvent(new Event('pagehide'));
+    const blob = (sendBeacon.mock.calls.at(-1) as any)[1] as Blob;
+    expect(JSON.parse(await blob.text()).events).toEqual([{ t: 'view' }, { t: 'feature', k: 'present' }]);
+    seed.tab = undefined;
+    seed.appId = null;
+  });
+
   it('chapter hook queues chapter with translation only', async () => {
     const { mod } = await run();
     sendBeacon.mockClear();

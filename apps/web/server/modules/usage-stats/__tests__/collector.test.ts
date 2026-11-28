@@ -108,4 +108,19 @@ describe('collector', () => {
     }
     s.close();
   });
+
+  it('rollover() closes a finished day without waiting for the next record', () => {
+    const s = openStatsStore(tmp());
+    let t = new Date('2026-05-01T23:59:00Z');
+    const c = mk(s, () => t);
+    for (let i = 0; i < 12; i++) visit(c, austin);
+    c.flush();
+    for (let i = 0; i < 5; i++) visit(c, austin); // never flushed
+    t = new Date('2026-05-02T00:00:30Z');
+    expect(rows(s, "SELECT count FROM counts WHERE scope='' AND metric='visitors' AND date='2026-05-01'")).toEqual([{ count: 12 }]);
+    c.rollover();
+    expect(rows(s, "SELECT count FROM counts WHERE scope='' AND metric='visitors' AND date='2026-05-01'")).toEqual([{ count: 17 }]);
+    expect(rows(s, "SELECT * FROM counts WHERE date='2026-05-02'")).toEqual([]);
+    s.close();
+  });
 });

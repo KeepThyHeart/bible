@@ -143,6 +143,7 @@ function dashboardGate(auth: ReturnType<typeof createOperatorAuth>, startupFaile
 
 function createDashboardRouter(
   config: UsageStatsConfig,
+  collector: UsageCollector,
   auth: ReturnType<typeof createOperatorAuth>,
   queries: ReturnType<typeof createStatsQueries>,
   clientDir: string | undefined,
@@ -186,6 +187,8 @@ function createDashboardRouter(
     if (r !== 'ok') return void res.status(401).json({ error: 'Sign in required' });
     next();
   });
+  // Close a finished day before any read, so the first read after midnight sees the final fold.
+  api.use((_req, _res, next) => { collector.rollover(); next(); });
   api.get('/session', (_req, res) => {
     res.json({ ok: true, site: config.site, k: config.k, today: todayUtc(), latest: yesterdayUtc() });
   });
@@ -262,7 +265,7 @@ function getRuntime(config: UsageStatsConfig, clientDir: string | undefined, db:
     });
     value = {
       beacon: createBeaconRouter(config, collector, lookup, installedTranslations(db)),
-      dashboard: createDashboardRouter(config, auth, queries, clientDir),
+      dashboard: createDashboardRouter(config, collector, auth, queries, clientDir),
     };
     logger.info(`[usage-stats] on (GeoIP ${lookup.loaded ? 'loaded' : 'missing'}, dashboard ${auth.enabled ? 'enabled' : 'disabled'})`);
   } catch {

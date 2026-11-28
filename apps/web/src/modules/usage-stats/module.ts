@@ -40,25 +40,28 @@ function feature(id: unknown): void {
   if (k && queue) queue.push({ t: 'feature', k });
 }
 
-/** Seeds (current chapter / app at activation) so the late-activating module neither misses nor double counts them. */
-let seedChapter: string | null = null;
+/** Seeds (current chapters / app at activation) so the late-activating module neither misses nor double counts them. */
+const seededChapters = new Set<string>();
 let seedApp: string | null = null;
+/** The reader lives in the Study app; a chapter in a background tab of another app is not being read. */
+const READER_APP = 'study';
 
 function seedFromState(): void {
-  try {
-    const tab = bibleStore.getActiveTab();
-    if (tab && tab.book && tab.chapter && tab.moduleAbbr) {
-      const ok = chapterEvent(tab.book, tab.chapter, tab.moduleAbbr);
-      if (ok) seedChapter = `${tab.moduleAbbr}:${tab.book}:${tab.chapter}`;
-    }
-  } catch { /* store not ready: the hook will report later chapters */ }
-  try {
-    const id = appHost.getSnapshot().activeId;
-    if (id) {
-      seedApp = id;
-      feature(id);
-    }
-  } catch { /* host not ready */ }
+  let activeId: string | null = null;
+  try { activeId = appHost.getSnapshot().activeId || null; } catch { /* host not ready */ }
+  if (activeId === READER_APP) {
+    try {
+      const tab = bibleStore.getActiveTab();
+      if (tab && tab.book && tab.chapter && tab.moduleAbbr) {
+        const ok = chapterEvent(tab.book, tab.chapter, tab.moduleAbbr);
+        if (ok) seededChapters.add(`${tab.moduleAbbr}:${tab.book}:${tab.chapter}`);
+      }
+    } catch { /* store not ready: the hook will report later chapters */ }
+  }
+  if (activeId) {
+    seedApp = activeId;
+    feature(activeId);
+  }
 }
 
 function chapterEvent(book: number, chapter: number, module: string): boolean {
@@ -86,7 +89,7 @@ function stop(q: BeaconQueue): void {
   q.clear();
   q.stop();
   if (queue === q) queue = null;
-  seedChapter = null;
+  seededChapters.clear();
   seedApp = null;
 }
 
@@ -125,11 +128,7 @@ export const hooks: FeatureModuleExports['hooks'] = {
   'reader.chapterRendered': ({ book, chapter, module }) => {
     if (!queue) return;
     const key = `${module}:${book}:${chapter}`;
-    if (seedChapter !== null) {
-      const seeded = seedChapter === key;
-      seedChapter = null;
-      if (seeded) return; // already counted from the seed
-    }
+    if (seededChapters.delete(key)) return; // already counted from the seed; skipped once
     chapterEvent(book, chapter, module);
   },
   'app.didActivate': ({ appId }) => {

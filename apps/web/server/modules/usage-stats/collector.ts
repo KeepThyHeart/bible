@@ -50,7 +50,11 @@ export class UsageCollector {
     logger.warn('[usage-stats] flush failed ' + (err instanceof Error ? err.message : ''));
   }
 
-  private ensureDay(): void {
+  /**
+   * Close a finished day (final write, prune, new aggregator). Never writes today, so it is safe to call
+   * before every dashboard read: the day after midnight is final the moment the clock passes it.
+   */
+  rollover(): void {
     const today = this.today();
     if (today === this.day) return;
     this.writeCurrent();
@@ -67,7 +71,7 @@ export class UsageCollector {
   }
 
   record(input: RecordInput): void {
-    this.ensureDay();
+    this.rollover();
     // ip/ua are used only for the in-memory HMAC and are not retained.
     const key = this.uniques.visitorKey(input.ip, input.ua, this.site);
     this.agg.record(key, input.place, input.restricted, input.device, input.views, input.events, input.lang, input.referrer);
@@ -85,7 +89,7 @@ export class UsageCollector {
   }
 
   flush(): void {
-    this.ensureDay();
+    this.rollover();
     this.writeCurrent();
   }
 
