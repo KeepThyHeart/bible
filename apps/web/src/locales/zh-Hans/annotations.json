@@ -27,6 +27,7 @@
       "save": "保存",
       "cancel": "取消",
       "delete": "删除笔记",
+      "history": "历史记录",
       "deleteConfirm": "删除",
       "confirmDelete": "要删除这条笔记吗？此操作无法撤销。",
       "previous": "上一条笔记",

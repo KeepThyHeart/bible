@@ -27,6 +27,7 @@
       "save": "Guardar",
       "cancel": "Cancelar",
       "delete": "Eliminar nota",
+      "history": "Historial",
       "deleteConfirm": "Eliminar",
       "confirmDelete": "¿Eliminar esta nota? No se puede deshacer.",
       "previous": "Nota anterior",

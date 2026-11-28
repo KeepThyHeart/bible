@@ -703,6 +703,7 @@
   "notesFolderBrowser.filterPlaceholderHome": "חיפוש הערות ב-/Home",
   "notesFolderBrowser.menuDelete": "מחק (סל המיחזור)",
   "notesFolderBrowser.menuDeleteTrash": "מחק (פח האשפה)",
+  "notesFolderBrowser.menuHistory": "היסטוריה",
   "notesFolderBrowser.menuExport": "ייצא אל...",
   "notesFolderBrowser.menuOpen": "פתח",
   "notesFolderBrowser.menuRename": "שנה שם",

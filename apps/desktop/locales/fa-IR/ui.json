@@ -705,6 +705,7 @@
   "notesFolderBrowser.filterPlaceholderHome": "یافتن یادداشت‌ها در /Home",
   "notesFolderBrowser.menuDelete": "حذف (سطل بازیافت)",
   "notesFolderBrowser.menuDeleteTrash": "حذف (زباله‌دان)",
+  "notesFolderBrowser.menuHistory": "تاریخچه",
   "notesFolderBrowser.menuExport": "برون‌بری به...",
   "notesFolderBrowser.menuOpen": "باز کردن",
   "notesFolderBrowser.menuRename": "تغییر نام",

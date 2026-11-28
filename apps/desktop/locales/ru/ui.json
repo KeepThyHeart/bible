@@ -705,6 +705,7 @@
   "notesFolderBrowser.filterPlaceholderHome": "Найти заметки в /Home",
   "notesFolderBrowser.menuDelete": "Удалить (в корзину)",
   "notesFolderBrowser.menuDeleteTrash": "Удалить (в корзину)",
+  "notesFolderBrowser.menuHistory": "История",
   "notesFolderBrowser.menuExport": "Экспортировать в...",
   "notesFolderBrowser.menuOpen": "Открыть",
   "notesFolderBrowser.menuRename": "Переименовать",
