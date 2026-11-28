@@ -159,7 +159,9 @@ export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
   // The hover menu is a screen's own affordance, not a mirror's: it never
   // appears in the controller's preview, and there is nothing to adjust the
   // display of before anything is on the wall.
-  const menuMode = useHoverMenu(isPreview || !state?.live);
+  // A linked screen (`ScreenApp`) offers the menu in its lobby too, so it can be unlinked
+  // before anything is shown.
+  const menuMode = useHoverMenu(isPreview || (!state?.live && !props.onUnlink));
 
   // The old viewer's fade between passages, reproduced as a brief cross-fade
   // whenever the live item itself changes (not on `next`/`previous`).

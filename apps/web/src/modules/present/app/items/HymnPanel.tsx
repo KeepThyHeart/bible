@@ -135,7 +135,7 @@ export function HymnPanel(props: { seed?: PresentHymnItem; query?: string; onCha
                     <div class="pz-item-dialog__verse-head">
                       <label>
                         <input type="checkbox" checked={selected.includes(n)} onChange={() => toggle(n)} />
-                        <span class="pz-item-dialog__verse-n">{t('present.item.verse', { defaultValue: 'Verse {{n}}', n })}</span>
+                        <span class="pz-item-dialog__verse-n">{t('present.item.verse', { defaultValue: 'Verse {n}', n })}</span>
                         {!expanded && lines?.[0] && <span class="pz-item-dialog__verse-first">{lines[0]}</span>}
                       </label>
                       <button

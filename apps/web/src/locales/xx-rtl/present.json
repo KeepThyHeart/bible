@@ -104,7 +104,8 @@
       "notLive": "‏Not live‏",
       "resetLayout": "‏Reset layout‏",
       "resizeColumns": "‏Resize the Notes and Control columns‏",
-      "resizeRows": "‏Resize Control and Preview‏"
+      "resizeRows": "‏Resize Control and Preview‏",
+      "rightTabs": "‏Presenter panels‏"
     },
     "control": {
       "addToNotes": "‏Add to notes‏",
@@ -129,7 +130,10 @@
       "chipReveal": "‏Show this highlight on the screen (or press H for the next one)‏",
       "chipPending": "‏The verse text is still loading‏",
       "chipsClear": "‏Clear‏",
-      "chipsClearTip": "‏Remove all highlights from the screen (X)‏"
+      "chipsClearTip": "‏Remove all highlights from the screen (X)‏",
+      "nothing": "‏nothing yet‏",
+      "screenHidden": "‏Screen hidden‏",
+      "showing": "‏Showing: {label}‏"
     },
     "command": {
       "label": "‏Command‏",
@@ -220,7 +224,7 @@
         "hymnLibraryUnavailable": "‏The hymn library isn't loaded yet‏"
       },
       "view": {
-        "notes": "‏Notes‏",
+        "notes": "‏Raw notes‏",
         "plan": "‏Plan‏"
       },
       "chooser": {
@@ -251,7 +255,12 @@
         "removed": "‏Removed {label}‏",
         "undo": "‏Undo‏",
         "moreFor": "‏More actions for {label}‏",
-        "reorderFor": "‏Drag to reorder {label}‏"
+        "reorderFor": "‏Drag to reorder {label}‏",
+        "edit": "‏Edit‏",
+        "editHint": "‏Edit this item‏",
+        "emptyHint": "‏Nothing planned yet. Press “+ Add” above to add a Bible passage, a hymn or a quote.‏",
+        "show": "‏Show on screen‏",
+        "showFor": "‏Show {label}‏"
       },
       "viewsLabel": "‏Notes views‏",
       "show": {
@@ -332,6 +341,89 @@
       "addAria": "‏Add {label} to notes‏",
       "more": "‏{count} more‏",
       "fewer": "‏Show fewer‏"
+    },
+    "displays": {
+      "chip": "‏{count} screens‏",
+      "copyFollow": "‏Copy follow-along link‏",
+      "end": "‏End presentation‏",
+      "ended": "‏The presentation has ended for every screen.‏",
+      "failedHint": "‏You can keep preparing; the preview works without a connection.‏",
+      "followHint": "‏A link for people who follow on their own phone.‏",
+      "followTitle": "‏Follow along‏",
+      "howto1": "‏Open a screen: a window on this computer, or scan the code on another device.‏",
+      "howto2": "‏Choose what to show: type in the box, or press a card in your plan.‏",
+      "howto3": "‏Move on with Next and Back, or your clicker keys.‏",
+      "howtoGotIt": "‏Got it‏",
+      "howtoTitle": "‏How to present‏",
+      "joinHint": "‏On another device, scan this code or open the address and type the code.‏",
+      "linkBad": "‏That code did not work‏",
+      "linkButton": "‏Link‏",
+      "linkError": "‏Could not reach the server‏",
+      "linkHint": "‏A screen that is waiting shows a 6-character code. Type it here.‏",
+      "linkLabel": "‏Screen code‏",
+      "linkTitle": "‏Link a screen‏",
+      "linked": "‏Screen linked‏",
+      "noSession": "‏No screens are connected.‏",
+      "openWindow": "‏Open a screen window‏",
+      "openWindowHint": "‏For a second monitor or projector on this computer.‏",
+      "sameBrowserLinked": "‏A screen in this browser was linked‏",
+      "screens": "‏{count} screens connected‏",
+      "startNew": "‏Start a new presentation‏",
+      "starting": "‏Starting the presentation…‏",
+      "tab": "‏Displays‏",
+      "tryAgain": "‏Try again‏"
+    },
+    "helpButton": "‏Help‏",
+    "history": {
+      "clear": "‏Clear‏",
+      "clearAria": "‏Clear the history‏",
+      "heading": "‏History‏",
+      "showAria": "‏Show {label} again‏"
+    },
+    "item": {
+      "addButton": "‏Add‏",
+      "addToPlan": "‏Add to plan‏",
+      "cancel": "‏Cancel‏",
+      "chapterFailed": "‏Could not load this chapter.‏",
+      "chapterVerses": "‏Verses‏",
+      "chooseKind": "‏Choose what to add‏",
+      "displayButton": "‏Display‏",
+      "displayNow": "‏Display now‏",
+      "hymnResults": "‏Hymns‏",
+      "kindHymn": "‏Hymn‏",
+      "kindLabel": "‏Kind of item‏",
+      "kindPassage": "‏Bible passage‏",
+      "kindQuote": "‏Quote‏",
+      "order": "‏Order:‏",
+      "pickHymn": "‏Pick a hymn to choose its verses.‏",
+      "quoteAttribution": "‏Attribution‏",
+      "quoteText": "‏Quote‏",
+      "rangeHint": "‏Click a verse to start; Shift+click to end the range.‏",
+      "reference": "‏Reference‏",
+      "referencePlaceholder": "‏John 3:16-18‏",
+      "referenceUnknown": "‏Not a Bible reference yet. Try \"John 3:16-18\".‏",
+      "save": "‏Save‏",
+      "titleAdd": "‏Add an item‏",
+      "titleDisplay": "‏Display an item‏",
+      "titleEdit": "‏Edit item‏",
+      "verse": "‏Verse {n}‏",
+      "view": "‏View‏",
+      "viewWholeChapter": "‏View whole chapter‏"
+    },
+    "role": {
+      "controller": "‏Controller‏",
+      "controllerText": "‏I want to use this device to control the presentation (e.g., my laptop).‏",
+      "openScreen": "‏Open the screen‏",
+      "title": "‏What is this device for?‏",
+      "useController": "‏Use as controller‏",
+      "viewer": "‏Viewer‏",
+      "viewerNotice": "‏This device is set up as a screen.‏",
+      "viewerText": "‏This is the screen for viewing the content, like a projector or display screen.‏"
+    },
+    "settings": {
+      "changeRole": "‏Change‏",
+      "device": "‏This device:‏",
+      "tab": "‏Settings‏"
     }
   }
 }

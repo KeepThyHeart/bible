@@ -92,6 +92,9 @@ describe('PresenterApp role gate', () => {
     expect(root.querySelector('.pz-role')).not.toBeNull();
     expect(root.querySelector('[role="tablist"]')).toBeNull();
     await act(async () => { fireEvent.click(root.querySelector<HTMLButtonElement>('[data-role="controller"]')!); });
+    expect(deviceRoleStore.role).toBe('controller');
+    // useStore is mocked without a subscription here: render again to read the new role.
+    await act(async () => { render(<PresenterApp />, root); });
     expect(root.querySelector('.pz-role')).toBeNull();
     expect(root.querySelector('[role="tablist"]')).not.toBeNull();
   });

@@ -104,7 +104,8 @@
       "notLive": "לא בשידור חי",
       "resetLayout": "איפוס הפריסה",
       "resizeColumns": "שינוי גודל עמודות ההערות והשליטה",
-      "resizeRows": "שינוי גודל השליטה והתצוגה המקדימה"
+      "resizeRows": "שינוי גודל השליטה והתצוגה המקדימה",
+      "rightTabs": "לוחות המציג"
     },
     "control": {
       "addToNotes": "הוספה להערות",
@@ -129,7 +130,10 @@
       "chipReveal": "הצגת הדגשה זו על המסך (או לחיצה על H להדגשה הבאה)",
       "chipPending": "טקסט הפסוק עדיין נטען",
       "chipsClear": "ניקוי",
-      "chipsClearTip": "הסרת כל ההדגשות מהמסך (X)"
+      "chipsClearTip": "הסרת כל ההדגשות מהמסך (X)",
+      "nothing": "עדיין אין כלום",
+      "screenHidden": "המסך מוסתר",
+      "showing": "מוצג: {label}"
     },
     "command": {
       "label": "פקודה",
@@ -220,7 +224,7 @@
         "hymnLibraryUnavailable": "ספריית ההמנונים טרם נטענה"
       },
       "view": {
-        "notes": "הערות",
+        "notes": "הערות גולמיות",
         "plan": "תכנית"
       },
       "chooser": {
@@ -251,7 +255,12 @@
         "removed": "הוסר {label}",
         "undo": "ביטול פעולה",
         "moreFor": "פעולות נוספות עבור {label}",
-        "reorderFor": "גררו כדי לשנות את מיקום {label}"
+        "reorderFor": "גררו כדי לשנות את מיקום {label}",
+        "edit": "עריכה",
+        "editHint": "עריכת הפריט הזה",
+        "emptyHint": "עדיין אין כלום בתכנית. לחצו על ״+ הוספה״ למעלה כדי להוסיף קטע מקרא, המנון או ציטוט.",
+        "show": "הצגה על המסך",
+        "showFor": "הצגת {label}"
       },
       "viewsLabel": "תצוגות הערות",
       "show": {
@@ -332,6 +341,89 @@
       "addAria": "הוספת {label} להערות",
       "more": "{count} נוספים",
       "fewer": "הצגת פחות"
+    },
+    "displays": {
+      "chip": "{count} מסכים",
+      "copyFollow": "העתקת קישור למעקב",
+      "end": "סיום המצגת",
+      "ended": "המצגת הסתיימה בכל המסכים.",
+      "failedHint": "אפשר להמשיך להתכונן; התצוגה המקדימה פועלת בלי חיבור.",
+      "followHint": "קישור לאנשים שעוקבים מהטלפון שלהם.",
+      "followTitle": "מעקב בזמן אמת",
+      "howto1": "פתחו מסך: חלון במחשב הזה, או סרקו את הקוד במכשיר אחר.",
+      "howto2": "בחרו מה להציג: הקלידו בתיבה, או לחצו על כרטיס בתכנית.",
+      "howto3": "התקדמו עם הבא וקודם, או עם מקשי השלט.",
+      "howtoGotIt": "הבנתי",
+      "howtoTitle": "איך להציג",
+      "joinHint": "במכשיר אחר, סרקו את הקוד או פתחו את הכתובת והקלידו את הקוד.",
+      "linkBad": "הקוד לא עבד",
+      "linkButton": "קישור",
+      "linkError": "אי אפשר להגיע לשרת",
+      "linkHint": "מסך שממתין מציג קוד בן 6 תווים. הקלידו אותו כאן.",
+      "linkLabel": "קוד המסך",
+      "linkTitle": "קישור מסך",
+      "linked": "המסך קושר",
+      "noSession": "אין מסכים מחוברים.",
+      "openWindow": "פתיחת חלון מסך",
+      "openWindowHint": "למסך שני או למקרן במחשב הזה.",
+      "sameBrowserLinked": "מסך בדפדפן הזה קושר",
+      "screens": "{count} מסכים מחוברים",
+      "startNew": "התחלת מצגת חדשה",
+      "starting": "המצגת מתחילה…",
+      "tab": "מסכים",
+      "tryAgain": "נסו שוב"
+    },
+    "helpButton": "עזרה",
+    "history": {
+      "clear": "ניקוי",
+      "clearAria": "ניקוי ההיסטוריה",
+      "heading": "היסטוריה",
+      "showAria": "הצגת {label} שוב"
+    },
+    "item": {
+      "addButton": "הוספה",
+      "addToPlan": "הוספה לתכנית",
+      "cancel": "ביטול",
+      "chapterFailed": "אי אפשר לטעון את הפרק הזה.",
+      "chapterVerses": "פסוקים",
+      "chooseKind": "בחרו מה להוסיף",
+      "displayButton": "הצגה",
+      "displayNow": "הצגה עכשיו",
+      "hymnResults": "המנונים",
+      "kindHymn": "המנון",
+      "kindLabel": "סוג הפריט",
+      "kindPassage": "קטע מקרא",
+      "kindQuote": "ציטוט",
+      "order": "סדר:",
+      "pickHymn": "בחרו המנון כדי לבחור את הבתים שלו.",
+      "quoteAttribution": "ייחוס",
+      "quoteText": "ציטוט",
+      "rangeHint": "לחצו על פסוק כדי להתחיל; Shift+לחיצה לסיום הטווח.",
+      "reference": "הפניה",
+      "referencePlaceholder": "יוחנן 3:16-18",
+      "referenceUnknown": "זו עדיין לא הפניה מקראית. נסו ״יוחנן 3:16-18״.",
+      "save": "שמירה",
+      "titleAdd": "הוספת פריט",
+      "titleDisplay": "הצגת פריט",
+      "titleEdit": "עריכת פריט",
+      "verse": "פסוק {n}",
+      "view": "צפייה",
+      "viewWholeChapter": "צפייה בכל הפרק"
+    },
+    "role": {
+      "controller": "בקר",
+      "controllerText": "אני רוצה להשתמש במכשיר הזה כדי לשלוט במצגת (למשל המחשב הנייד שלי).",
+      "openScreen": "פתיחת המסך",
+      "title": "למה המכשיר הזה משמש?",
+      "useController": "שימוש כבקר",
+      "viewer": "צופה",
+      "viewerNotice": "המכשיר הזה מוגדר כמסך.",
+      "viewerText": "זה המסך להצגת התוכן, כמו מקרן או מסך תצוגה."
+    },
+    "settings": {
+      "changeRole": "שינוי",
+      "device": "המכשיר הזה:",
+      "tab": "הגדרות"
     }
   }
 }

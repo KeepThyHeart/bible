@@ -69,67 +69,41 @@
   "present": {
     "title": "演示台帮助",
     "close": "关闭",
-    "joining": {
-      "title": "加入",
-      "share": "开始直播后，分享加入代码、链接或二维码，电视或手机即可同步观看。",
-      "handoff": "<strong>将控制权转移到其他设备</strong>会把主讲人角色交给手机。在会话结束前，这一操作无法撤回，请只交给您信任的人。",
-      "lock": "<strong>锁定加入</strong>可阻止新的屏幕加入，不会影响已在观看的屏幕。"
-    },
     "tab": {
-      "notes": "备注",
-      "control": "控制",
-      "preview": "预览",
-      "command": "命令框",
-      "simple": "简易视图",
-      "joining": "加入",
-      "study": "从研经使用"
+      "start": "开始使用",
+      "prepare": "准备",
+      "present": "演示",
+      "screens": "屏幕"
     },
-    "notes": {
-      "title": "备注",
-      "references": "在备注的任何位置输入经文引用（<strong>约 3:16</strong>、<strong>罗 8:28-30</strong>），每一处都会成为计划中的一项。",
-      "hymns": "按 <strong>诗歌 460</strong> 或 <strong>诗歌 奇异恩典</strong> 的形式输入诗歌，还可指定节数（<strong>诗歌 460 1,3,R</strong>）。",
-      "quotes": "把引文放进引用块。它会作为独立的一项显示，与您的正文区分开。",
-      "highlight": "在经文下方把文字设为<strong>粗体</strong>，即可标记要高亮的词句。匹配的粗体短语会带有淡黄色下划线；在您点出之前不会显示在屏幕上。",
-      "play": "左侧边栏中的绿色 <strong>&#9654;</strong> 标记屏幕上正在显示的内容，并跟随您最后一次点击。点击计划中的某一项即可显示。",
-      "ctrlEnter": "光标位于经文引用、诗歌或引文中时，按 <strong>Ctrl+Enter</strong> 即可显示。",
-      "amber": "琥珀色的项目需要您做出选择（未知的诗歌、含糊的经文引用）。将鼠标悬停可查看原因，点击即可选择。"
+    "start": {
+      "title": "开始使用",
+      "role": "第一次使用时，请选择这台设备的用途：<strong>控制器</strong>（您的笔记本电脑或手机）或<strong>查看器</strong>（投影仪或显示屏）。之后可在<strong>设置</strong>中更改。",
+      "screen": "在控制器上，打开<strong>屏幕</strong>标签页。<strong>打开屏幕窗口</strong>会在本电脑的第二台显示器上显示屏幕。",
+      "otherDevice": "对于另一台设备，请扫描“屏幕”标签页上的二维码，或打开其中显示的地址并输入代码。",
+      "phone": "要用手机控制：在显示设备上打开屏幕页面，然后在手机上选择<strong>控制器</strong>并输入屏幕显示的代码（<strong>链接屏幕</strong>），或扫描其二维码。"
     },
-    "control": {
-      "title": "控制",
-      "transport": "三个按钮分别是<strong>上一项</strong>、<strong>显示 / 隐藏</strong>（眼睛按钮可让屏幕黑屏而不丢失当前位置）和<strong>下一项</strong>。方向键、Page Up/Down 和遥控器的作用相同；<strong>.</strong> 或 <strong>B</strong> 可黑屏。",
-      "pickers": "<strong>经文</strong>、<strong>诗歌</strong>和<strong>引文</strong>会打开选择器：<em>立即显示</em>把它显示到屏幕上，<em>添加到备注</em>则把它写入您的备注。",
-      "chips": "当屏幕上的经文带有来自备注的高亮时，它们会显示为标签。<strong>点击标签</strong>或按 <strong>H</strong> 可显示下一个；按 <strong>X</strong> 清除。",
-      "keys": "<strong>N</strong> / <strong>Shift+N</strong> 显示计划中的下一项 / 上一项。<strong>?</strong> 打开本帮助；<strong>/</strong> 或 <strong>Ctrl+K</strong> 跳到命令框。在备注或输入框中打字时，这些按键不起作用。",
-      "prepare": "开始直播前就可以准备：预览使用的是离线副本。<strong>开始直播</strong>会从您当前的位置开始真正的会话。"
+    "prepare": {
+      "title": "准备聚会",
+      "plan": "<strong>计划</strong>以卡片形式列出您的项目。拖动可重新排序；点击卡片进行编辑，或点击其播放按钮进行显示。",
+      "notes": "<strong>原始备注</strong>是一个文本编辑器。引用和诗歌名称会变成可打开该项目的链接。",
+      "add": "<strong>+ 添加</strong>将圣经经文、诗歌或引文放入计划。添加前，请在对话框中选择经文或诗歌的节。",
+      "edit": "在项目对话框中，<strong>保存</strong>会保留您的更改，<strong>立即显示</strong>会马上显示该项目。"
     },
-    "preview": {
-      "title": "预览",
-      "what": "预览就是真实屏幕的缩小版。您看到的，就是会场看到的。",
-      "dblclick": "<strong>双击</strong>某个词（或拖选多个词）即可高亮；点击高亮可将其移除。",
-      "clickVerse": "点击相邻的经文，屏幕就会跳到那里。",
-      "presenterOnly": "这些手势只在演示台的预览中有效，在会场的屏幕上无效。"
+    "present": {
+      "title": "演示",
+      "display": "<strong>+ 显示</strong>只显示一次，不会将其添加到计划。您显示的内容会立即出现在屏幕上。",
+      "transport": "<strong>上一个</strong>和<strong>下一个</strong>在经文或幻灯片之间移动；<strong>隐藏屏幕</strong>使其变黑，并可再次恢复。",
+      "command": "“控制”顶部的输入框可接受引用（<kbd>John 3:16</kbd>）、诗歌名称或要搜索的词。",
+      "history": "<strong>历史记录</strong>列出您显示过的内容。点击某一条即可再次显示。",
+      "keys": "按键：<kbd>N</kbd> / <kbd>Shift</kbd>+<kbd>N</kbd> 下一个和上一个计划项目，<kbd>H</kbd> 显示一处高亮，<kbd>X</kbd> 清除高亮，<kbd>?</kbd> 本帮助。翻页笔的方向键同样有效。"
     },
-    "command": {
-      "title": "命令框",
-      "verse": "<strong>18</strong>、<strong>v18</strong> 或 <strong>18-20</strong> 跳到当前章中的某节。",
-      "passage": "<strong>约 3:16</strong>、<strong>诗 23 和合本</strong>、<strong>罗 8</strong>：书卷、章和节，可附带译本。",
-      "hymn": "<strong>诗歌 460</strong>、<strong>诗歌 奇异恩典</strong>、<strong>诗歌 460 1-3</strong>。",
-      "blank": "<strong>blank</strong> 让屏幕黑屏；<strong>.</strong> 或 <strong>clear</strong> 清除高亮；<strong>?</strong> 打开帮助。",
-      "search": "其他任何输入都视为搜索。结果显示在“控制”窗格中，可将其添加到备注或直接显示。",
-      "open": "按 <strong>/</strong> 或 <strong>Ctrl+K</strong> 聚焦命令框。上、下键可调出之前的命令。"
-    },
-    "simple": {
-      "title": "简易视图",
-      "what": "一块由您自己操控的屏幕，无需会话、加入代码或备注：可在投影仪或第二个窗口中打开。",
-      "open": "从“控制”菜单打开（<strong>打开简易视图</strong>），或访问 <strong>/present/solo</strong>。",
-      "prompt": "按 <strong>/</strong>，或点击底部的小 <strong>/</strong>，即可跳到某节。方向键和 <strong>.</strong> 的作用与演示台相同。",
-      "noSearch": "简易视图中无法使用搜索。"
-    },
-    "study": {
-      "title": "从研经窗格演示",
-      "send": "在圣经窗格中，每节左侧的圆形按钮会把该节<strong>发送</strong>到屏幕。绿色对勾（以及绿色的行）标记当前屏幕上的经文。<strong>Alt+Enter</strong> 发送所选的节。",
-      "highlight": "要高亮一个短语，请<strong>按住</strong>某个词约半秒，然后<strong>点按短语的最后一个词</strong>。<strong>发送高亮</strong>会把它显示到屏幕上；<strong>清除</strong>或 <strong>Esc</strong> 可将其移除。",
-      "companion": "底部的条栏显示屏幕上的内容，并带有上一项、下一项和黑屏按钮。点击<strong>打开演示台</strong>即可进入完整的演示台（备注、计划和预览）；返回后演示台仍在运行。"
+    "screens": {
+      "title": "屏幕",
+      "settings": "在屏幕上移动鼠标即可显示其菜单：文字大小和主题。控制器上的<strong>设置</strong>中也有相同的选项。",
+      "hide": "屏幕菜单中的<strong>隐藏设置</strong>可让它不挡视线。移动鼠标并点击<strong>设置</strong>，或按 <kbd>S</kbd>，即可恢复。",
+      "unlink": "<strong>取消链接此屏幕</strong>会释放屏幕，使其可以跟随另一位演示者。",
+      "end": "<strong>结束演示</strong>（“屏幕”标签页）会关闭所有屏幕。<strong>离开</strong>只会停止从这台设备控制。",
+      "simple": "<strong>简易查看器</strong>（设置）是单设备演示器，无需会话，也没有要连接的屏幕。"
     }
   }
 }

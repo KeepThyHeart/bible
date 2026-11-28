@@ -103,7 +103,7 @@ function PlanCard(props: { p: PlanItem; index: number; count: number; live: bool
         type="button"
         class="pn-plan__show"
         disabled={!p.item}
-        aria-label={t('present.notes.plan.showFor', { label: p.label, defaultValue: `Show ${p.label}` }) as string}
+        aria-label={t('present.notes.plan.showFor', { label: p.label, defaultValue: 'Show {label}' }) as string}
         title={t('present.notes.plan.show', { defaultValue: 'Show on screen' }) as string}
         onClick={() => notesStore.showPlanItem(p.id)}
       >
