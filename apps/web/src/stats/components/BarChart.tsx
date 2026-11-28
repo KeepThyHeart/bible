@@ -37,7 +37,7 @@ export function BarChart({ points, unit, showPrev, height = 180 }: {
     <div class="chart">
       <div class="chart-body">
         <div class="yaxis" aria-hidden="true" style={{ height: `${height}px` }}>
-          {[...ticks].reverse().map((t) => <span key={t}>{fmtNum(t)}</span>)}
+          {[...ticks].reverse().map((t) => <span key={t} style={{ bottom: `${(t / top) * 100}%` }}>{fmtNum(t)}</span>)}
         </div>
         <div class="plot" style={{ height: `${height}px` }} onMouseLeave={() => setHover(null)}>
           {ticks.slice(1).map((t) => <div key={t} class="grid" style={{ bottom: `${(t / top) * 100}%` }} />)}

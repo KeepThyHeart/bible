@@ -73,7 +73,9 @@ select, input[type='date'], input[type='password'] { border: 1px solid var(--lin
 .key-box { width: 10px; height: 10px; background: var(--accent); border-radius: 2px; }
 .key-dash { width: 14px; border-top: 2px dashed var(--prev); }
 .chart-body { display: flex; gap: 8px; margin-top: 4px; padding-top: 8px; }
-.yaxis { width: 38px; flex: none; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin: -7px 0; }
+.yaxis { position: relative; width: 38px; flex: none; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Each label sits on its gridline: same percentage as the line, centred on it. */
+.yaxis span { position: absolute; right: 0; transform: translateY(50%); line-height: 1; }
 .plot { position: relative; flex: 1; min-width: 0; border-bottom: 1px solid var(--axis); }
 .grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--grid); pointer-events: none; }
 .bars { position: absolute; inset: 0; display: flex; align-items: stretch; gap: 2px; }
