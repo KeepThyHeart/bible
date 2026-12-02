@@ -38,6 +38,12 @@ vi.mock('../stores/useBibleStore', () => ({
     }),
 }));
 
+const mockCopySearchResults = vi.fn().mockResolvedValue(true);
+vi.mock('../services/searchResultCopy', () => ({
+  copySearchResults: (...args: unknown[]) => mockCopySearchResults(...args),
+  fetchResultVerses: vi.fn().mockResolvedValue({ verses: [], module: 'KJV' }),
+}));
+
 vi.mock('../utils/sanitize', () => ({
   sanitizeHtml: (html: string) => html,
 }));
@@ -990,6 +996,32 @@ describe('SearchResultsPane', () => {
       semanticState({ semanticNotice: { kind: 'rephrase' }, semanticSource: 'local' });
       renderWithProviders(<SearchResultsPane />);
       expect(screen.getByTestId('semantic-note')).toHaveTextContent('longer or different phrase');
+    });
+  });
+  describe('copying a result', () => {
+    const result = { verseId: 43003016, reference: 'John 3:16', text: 'For God so loved the world', type: 'exact', module: 'KJV' };
+
+    beforeEach(() => {
+      Object.assign(mockSearchStore, { ...defaultSearchState, resultsForQuery: 'love', searchResults: [result] });
+    });
+
+    it('copies from the right-click menu without navigating the Bible pane', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SearchResultsPane />);
+      await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId('search-result') });
+      await user.click(await screen.findByTestId('search-result-copy'));
+      expect(mockCopySearchResults).toHaveBeenCalledTimes(1);
+      expect(mockCopySearchResults.mock.calls[0][0]).toEqual([result]);
+      expect(mockNavigateToVerse).not.toHaveBeenCalled();
+    });
+
+    it('copies on Ctrl+C from the focused row, again without navigating', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SearchResultsPane />);
+      screen.getByTestId('search-result').focus();
+      await user.keyboard('{Control>}c{/Control}');
+      expect(mockCopySearchResults).toHaveBeenCalledTimes(1);
+      expect(mockNavigateToVerse).not.toHaveBeenCalled();
     });
   });
 });

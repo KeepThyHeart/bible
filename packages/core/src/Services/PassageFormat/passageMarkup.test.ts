@@ -383,3 +383,67 @@ describe('verseNumbers: first-full', () => {
     expect(inline.match(/John 3:16/g)).toHaveLength(1);
   });
 });
+
+describe('reference-first format', () => {
+  const OPTS: PassageInsertOptions = { displayVersionNumber: false, wordsOfChristInRed: false };
+  const CH4: PassageVerse = { ...V16, verse_id: 43004001, chapter: 4, verse: 1, text: 'When therefore', text_html: 'When therefore' };
+  const render = (verses: PassageVerse[], options: PassageInsertOptions = OPTS) =>
+    renderPassageMarkup(verses, CONTEXT, 'reference-first', options);
+
+  it('writes the full reference on the first verse and bare numbers after, one verse per line', () => {
+    const text = passageMarkupToText(render([V16, V17]));
+    expect(text).toBe('John 3:16 For God so loved the world\n17 For God sent not his Son');
+  });
+
+  it('bolds references in HTML with soft breaks, but never marks up the plain text', () => {
+    const markup = render([V16, V17]);
+    expect(passageMarkupToHtml(markup)).toBe(
+      '<p><strong>John 3:16</strong> For God so loved the world<br><strong>17</strong> For God sent not his Son</p>',
+    );
+    expect(passageMarkupToText(markup)).not.toMatch(/[*<]/);
+    expect(passageMarkupToSourceText(markup)).not.toMatch(/[*<]/);
+  });
+
+  it('can turn bold off', () => {
+    const out = passageMarkupToHtml(render([V16, V17], { ...OPTS, boldReferences: false }));
+    expect(out).not.toContain('<strong>');
+    expect(out).toContain('John 3:16 For God');
+  });
+
+  it('puts the version after the first reference', () => {
+    expect(passageMarkupToText(render([V16, V17], { ...OPTS, displayVersionNumber: true }))).toMatch(
+      /^John 3:16 \(KJV\) For God/,
+    );
+  });
+
+  it('writes chapter:verse where the passage crosses a chapter', () => {
+    const text = passageMarkupToText(render([V16, V17, CH4]));
+    expect(text.split('\n')).toEqual([
+      'John 3:16 For God so loved the world',
+      '17 For God sent not his Son',
+      '4:1 When therefore',
+    ]);
+  });
+
+  it('offers the parenthesised variant', () => {
+    const markup = render([V16, V17], { ...OPTS, verseNumbers: 'first-full' });
+    expect(passageMarkupToHtml(markup)).toContain('<strong>(John 3:16)</strong> For God');
+    expect(passageMarkupToText(markup)).toContain('\n(17) For God sent');
+  });
+
+  it('renders a single verse', () => {
+    expect(passageMarkupToText(render([V16]))).toBe('John 3:16 For God so loved the world');
+  });
+});
+
+describe('boldReferences on the other styles', () => {
+  it('stays off by default so existing formats are unchanged', () => {
+    expect(html('blockquote-numbered', { ...PLAIN, verseNumbers: 'parenthetical' })).not.toContain('<strong>');
+  });
+
+  it('bolds parenthetical numbers when asked', () => {
+    expect(html('blockquote-numbered', { ...PLAIN, verseNumbers: 'parenthetical', boldReferences: true })).toContain(
+      '<strong>(16)</strong>',
+    );
+  });
+});

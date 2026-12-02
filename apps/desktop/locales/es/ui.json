@@ -1,4 +1,11 @@
 {
+  "searchResultsPane.copyVerse": "Copiar versículo",
+  "searchResultsPane.copyWithOptions": "Copiar con opciones…",
+  "searchResultsPane.resultMenuLabel": "Acciones del resultado de búsqueda",
+  "ui.passageInsert.format.reference-first.name": "Referencia primero",
+  "ui.passageInsert.format.reference-first.description": "Referencia en negrita en el primer versículo, luego números de versículo, un versículo por línea",
+  "ui.passageInsert.verseNumbersFirstFullBare": "Referencia completa en el primer versículo, sin paréntesis (Jn 3:16), luego números",
+  "ui.passageInsert.boldReferencesLabel": "Referencias y números de versículo en negrita",
   "documentationDialog.headerTitle": "Documentación",
   "documentationDialog.searchPlaceholder": "Buscar en la documentación...",
   "documentationDialog.closeTitle": "Cerrar (Escape)",

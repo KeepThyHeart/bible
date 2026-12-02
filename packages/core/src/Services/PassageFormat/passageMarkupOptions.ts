@@ -35,6 +35,7 @@ export const VERSE_NUMBER_STYLES: readonly VerseNumberStyle[] = [
   'parenthetical',
   'superscript',
   'first-full',
+  'first-full-bare',
   'none',
 ];
 
@@ -69,6 +70,7 @@ export function normalizePassageMarkupOptions(
     verseNumbers: readEnumField(stored, 'verseNumbers', VERSE_NUMBER_STYLES, defaults.verseNumbers),
     headingLevel: readEnumField(stored, 'headingLevel', HEADING_LEVELS, defaults.headingLevel),
     quoteMarks: readEnumField(stored, 'quoteMarks', QUOTE_MARK_STYLES, defaults.quoteMarks),
+    boldReferences: readBooleanField(stored, 'boldReferences', defaults.boldReferences),
     commentPlaceholders: readBooleanField(stored, 'commentPlaceholders', defaults.commentPlaceholders),
   };
 }

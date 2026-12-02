@@ -515,6 +515,10 @@
         "heading-per-verse": {
           "name": "Encabezados de versículo",
           "description": "Un encabezado por versículo, con el versículo citado debajo"
+        },
+        "reference-first": {
+          "name": "Referencia primero",
+          "description": "Referencia en negrita en el primer versículo, luego números de versículo, un versículo por línea"
         }
       },
       "formatShortcutHint": "Pulse {first}–{last} para elegir un formato",
@@ -532,7 +536,9 @@
       "commentPlaceholdersLabel": "Espacio para comentar debajo de cada versículo",
       "verseHeading": "Versículo {verse}",
       "commentPlaceholderText": "[Comentarios sobre {reference}]",
-      "verseNumbersFirstFull": "Referencia completa en el primer versículo (Jn 3:16), luego números"
+      "verseNumbersFirstFull": "Referencia completa en el primer versículo (Jn 3:16), luego números",
+      "verseNumbersFirstFullBare": "Referencia completa en el primer versículo, sin paréntesis (Jn 3:16), luego números",
+      "boldReferencesLabel": "Referencias y números de versículo en negrita"
     }
   },
   "feedbackDialog": {

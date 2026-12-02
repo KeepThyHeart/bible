@@ -108,8 +108,23 @@ const PassageMarkupOptionsPanel: React.FC<PassageMarkupOptionsPanelProps> = ({
             <option value="first-full">
               {t('ui.passageInsert.verseNumbersFirstFull')}
             </option>
+            <option value="first-full-bare">
+              {t('ui.passageInsert.verseNumbersFirstFullBare')}
+            </option>
             <option value="none">{t('ui.passageInsert.verseNumbersNone')}</option>
           </select>
+        </label>
+      )}
+
+      {uses('boldReferences') && (
+        <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
+          <input
+            type="checkbox"
+            className="w-3.5 h-3.5"
+            checked={resolved.boldReferences}
+            onChange={e => update('boldReferences', e.target.checked)}
+          />
+          {t('ui.passageInsert.boldReferencesLabel')}
         </label>
       )}
 

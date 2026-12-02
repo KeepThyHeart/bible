@@ -512,6 +512,10 @@
           "name": "Inline quote",
           "description": "Reference and quotation on one line, inside the sentence"
         },
+        "reference-first": {
+          "name": "Reference first",
+          "description": "Bold reference on the first verse, then verse numbers, one verse per line"
+        },
         "heading-per-verse": {
           "name": "Verse headings",
           "description": "A heading per verse with the verse quoted beneath it"
@@ -532,7 +536,9 @@
       "commentPlaceholdersLabel": "Room to comment under each verse",
       "verseHeading": "Verse {verse}",
       "commentPlaceholderText": "[Comments for {reference}]",
-      "verseNumbersFirstFull": "Full reference on first verse (John 3:16), then numbers"
+      "verseNumbersFirstFull": "Full reference on first verse (John 3:16), then numbers",
+      "verseNumbersFirstFullBare": "Full reference on first verse, no parentheses (John 3:16), then numbers",
+      "boldReferencesLabel": "Bold references and verse numbers"
     }
   },
   "feedbackDialog": {

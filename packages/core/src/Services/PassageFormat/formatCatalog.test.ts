@@ -32,23 +32,24 @@ import {
 import { getAllFormats } from './formatRegistry';
 
 describe('the passage format catalog', () => {
-  it('offers five formats: the quotation shapes, then the template', () => {
+  it('offers six formats: the quotation shapes, the template, then reference first', () => {
     expect(getPassageFormatCatalog().map(e => e.id)).toEqual([
       'blockquote',
       'blockquote-numbered',
       'inline-quote',
       'heading-per-verse',
       'template',
+      'reference-first',
     ]);
   });
 
   it('numbers them 1..n in that order', () => {
-    expect(getPassageFormatCatalog().map(e => e.number)).toEqual([1, 2, 3, 4, 5]);
+    expect(getPassageFormatCatalog().map(e => e.number)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  it('opens on the block quote when nothing has been chosen before', () => {
-    expect(DEFAULT_PASSAGE_FORMAT_ID).toBe('blockquote');
-    expect(PASSAGE_FORMAT_ORDER[0]).toBe(DEFAULT_PASSAGE_FORMAT_ID);
+  it('opens on reference first when nothing has been chosen before', () => {
+    expect(DEFAULT_PASSAGE_FORMAT_ID).toBe('reference-first');
+    expect(PASSAGE_FORMAT_ORDER).toContain(DEFAULT_PASSAGE_FORMAT_ID);
   });
 
   // The whole point of the catalog: "2" names one shape, whichever dialog the
@@ -134,7 +135,7 @@ describe('the passage format catalog', () => {
       expect(legacy.legacy).toBe(true);
       expect(legacy.number).toBe(0);
       // Numbering of the offered formats is untouched by the extra entry.
-      expect(entries.slice(0, 5).map(e => e.number)).toEqual([1, 2, 3, 4, 5]);
+      expect(entries.slice(0, 6).map(e => e.number)).toEqual([1, 2, 3, 4, 5, 6]);
     });
 
     it('ignores an includeIds entry that is not retired', () => {
@@ -168,10 +169,11 @@ describe('the passage format catalog', () => {
       expect(resolveFormatShortcut('3')?.id).toBe('inline-quote');
       expect(resolveFormatShortcut('4')?.id).toBe('heading-per-verse');
       expect(resolveFormatShortcut('5')?.id).toBe('template');
+      expect(resolveFormatShortcut('6')?.id).toBe('reference-first');
     });
 
     it('claims nothing beyond the formats that exist', () => {
-      expect(resolveFormatShortcut('6')).toBeUndefined();
+      expect(resolveFormatShortcut('7')).toBeUndefined();
       expect(resolveFormatShortcut('9')).toBeUndefined();
       expect(MAX_FORMAT_SHORTCUT).toBe(9);
     });

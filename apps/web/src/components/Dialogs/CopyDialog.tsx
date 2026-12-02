@@ -112,6 +112,7 @@ const VERSE_NUMBER_LABELS: Record<VerseNumberStyle, string> = {
   parenthetical: 'ui.passageInsert.verseNumbersParenthetical',
   superscript: 'ui.passageInsert.verseNumbersSuperscript',
   'first-full': 'ui.passageInsert.verseNumbersFirstFull',
+  'first-full-bare': 'ui.passageInsert.verseNumbersFirstFullBare',
   none: 'ui.passageInsert.verseNumbersNone',
 };
 
@@ -637,7 +638,8 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
    * condition is what tells the renderer to keep the red-letter spans in the
    * lines it writes out.
    */
-  const useRichCopy = options.wordsOfChristInRed && !advanced.markdown;
+  // The web dialog only offers markup formats, so the bold flag always applies.
+  const useRichCopy = (options.wordsOfChristInRed || !!options.boldReferences) && !advanced.markdown;
 
   /**
    * The block tree written out as source text — what a consumer with no
@@ -925,6 +927,17 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
               {/* A checkbox rather than a select, because unlike the others this
                   is not a choice between renderings of the same thing — it
                   either adds a row of writing prompts or it does not. */}
+              {uses('boldReferences') && (
+                <label class="copy-dialog__option">
+                  <input
+                    type="checkbox"
+                    checked={options.boldReferences}
+                    onChange={(e) => changeOptions({ boldReferences: (e.target as HTMLInputElement).checked })}
+                  />
+                  <span>{t('ui.passageInsert.boldReferencesLabel')}</span>
+                </label>
+              )}
+
               {uses('commentPlaceholders') && (
                 <label class="copy-dialog__option">
                   <input

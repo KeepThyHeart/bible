@@ -455,7 +455,8 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
           {
             markdown: advancedOptions.markdown,
             blockQuote: advancedOptions.textFormat === 'blockquote',
-            richText: options.wordsOfChristInRed && !advancedOptions.markdown,
+            // Bold references are markup too, so the preview shows them.
+            richText: (options.wordsOfChristInRed || !!options.boldReferences) && !advancedOptions.markdown,
           },
         );
       }
@@ -504,7 +505,7 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
     const isMarkdownOutput = !isTemplateFormat && advancedOptions.markdown;
 
     let htmlForClipboard: string | undefined;
-    if (options.wordsOfChristInRed && !isMarkdownOutput) {
+    if ((options.wordsOfChristInRed || (isPassageMarkupFormat(formatId) && options.boldReferences)) && !isMarkdownOutput) {
       // A note-insertion shape already knows its own structure, so its rich
       // flavour *is* that structure: pasting "Verse headings" into Word should
       // give real headings and a real block quote, not a run of quote markers.

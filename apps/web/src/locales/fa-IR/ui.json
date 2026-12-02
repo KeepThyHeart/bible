@@ -515,6 +515,10 @@
         "heading-per-verse": {
           "name": "عنوان برای هر آیه",
           "description": "یک عنوان برای هر آیه و متن آیه در زیر آن"
+        },
+        "reference-first": {
+          "name": "Reference first",
+          "description": "Bold reference on the first verse, then verse numbers, one verse per line"
         }
       },
       "formatShortcutHint": "برای انتخاب قالب {first}–{last} را فشار دهید",
@@ -532,7 +536,9 @@
       "commentPlaceholdersLabel": "جا برای نظر در زیر هر آیه",
       "verseHeading": "آیهٔ {verse}",
       "commentPlaceholderText": "[نظرات دربارهٔ {reference}]",
-      "verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها"
+      "verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها",
+      "verseNumbersFirstFullBare": "Full reference on first verse, no parentheses (John 3:16), then numbers",
+      "boldReferencesLabel": "Bold references and verse numbers"
     }
   },
   "feedbackDialog": {

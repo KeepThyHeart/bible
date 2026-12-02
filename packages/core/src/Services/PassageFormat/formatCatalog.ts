@@ -85,10 +85,12 @@ export const PASSAGE_FORMAT_ORDER: readonly string[] = [
   'inline-quote',
   'heading-per-verse',
   'template',
+  // Added last so the digit shortcuts people have learned (1-5) do not move; it is the default all the same.
+  'reference-first',
 ];
 
 /** What the dialogs open on when nothing has been chosen before. */
-export const DEFAULT_PASSAGE_FORMAT_ID = 'blockquote';
+export const DEFAULT_PASSAGE_FORMAT_ID = 'reference-first';
 
 /**
  * Formats that still render but are no longer offered.

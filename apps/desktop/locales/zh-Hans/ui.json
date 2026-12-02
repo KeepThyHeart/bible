@@ -1,4 +1,11 @@
 {
+  "searchResultsPane.copyVerse": "复制经文",
+  "searchResultsPane.copyWithOptions": "复制选项…",
+  "searchResultsPane.resultMenuLabel": "搜索结果操作",
+  "ui.passageInsert.format.reference-first.name": "出处在前",
+  "ui.passageInsert.format.reference-first.description": "首节以粗体显示出处，其后为节号，每节一行",
+  "ui.passageInsert.verseNumbersFirstFullBare": "首节显示完整出处，不加括号（约 3:16），其后只显示节号",
+  "ui.passageInsert.boldReferencesLabel": "出处和节号加粗",
   "documentationDialog.headerTitle": "文档",
   "documentationDialog.searchPlaceholder": "搜索文档...",
   "documentationDialog.closeTitle": "关闭（Escape）",

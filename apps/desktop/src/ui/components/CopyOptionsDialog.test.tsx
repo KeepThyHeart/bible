@@ -212,7 +212,7 @@ describe('CopyOptionsDialog', () => {
     // One list, one order, one set of numbers - shared with the notes editor's
     // insert mode through `formatCatalog`, so "2" means the same shape
     // wherever it is typed.
-    it('offers the five formats, as radios, in the catalog order', () => {
+    it('offers the six formats, as radios, in the catalog order', () => {
       openDialog(mockVerse, onClose);
 
       const radios = screen.getAllByRole('radio') as HTMLInputElement[];
@@ -223,6 +223,7 @@ describe('CopyOptionsDialog', () => {
         'inline-quote',
         'heading-per-verse',
         'template',
+        'reference-first',
       ]);
     });
 
@@ -232,11 +233,11 @@ describe('CopyOptionsDialog', () => {
       const badges = Array.from(
         document.body.querySelectorAll('[data-format-number]'),
       ) as HTMLElement[];
-      expect(badges.map(b => b.textContent)).toEqual(['1', '2', '3', '4', '5']);
+      expect(badges.map(b => b.textContent)).toEqual(['1', '2', '3', '4', '5', '6']);
       // A hint, not part of the format's name: a screen reader reading "three
       // inline quote" would announce a count.
       expect(badges.every(b => b.getAttribute('aria-hidden') === 'true')).toBe(true);
-      expect(screen.getByTestId('format-shortcut-hint').textContent).toMatch(/1.*5/);
+      expect(screen.getByTestId('format-shortcut-hint').textContent).toMatch(/1.*6/);
     });
 
     // The question this whole change answers: "what's the difference between
@@ -319,6 +320,7 @@ describe('CopyOptionsDialog', () => {
         'In parentheses (16)',
         'Superscript ¹⁶',
         'Full reference on first verse (John 3:16), then numbers',
+        'Full reference on first verse, no parentheses (John 3:16), then numbers',
         'None',
       ]);
     });
@@ -567,7 +569,7 @@ describe('CopyOptionsDialog: the number-key shortcuts', () => {
     openDialog(mockVerses, onClose);
 
     await user.click(format('Inline quote'));
-    await user.keyboard('6');
+    await user.keyboard('7');
     expect(format('Inline quote').checked).toBe(true);
   });
 
@@ -592,7 +594,7 @@ describe('CopyOptionsDialog: the number-key shortcuts', () => {
     // that, and the run then fails on resolver latency rather than on anything
     // to do with digits.
     const blockQuote = (await screen.findByRole('radio', {
-      name: /Block quote/i,
+      name: /Reference first/i,
     }, { timeout: 10000 })) as HTMLInputElement;
     expect(blockQuote.checked).toBe(true);
   });

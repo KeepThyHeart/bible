@@ -515,6 +515,10 @@
         "heading-per-verse": {
           "name": "عناوين الأعداد",
           "description": "عنوان لكل عدد مع اقتباس العدد تحته"
+        },
+        "reference-first": {
+          "name": "Reference first",
+          "description": "Bold reference on the first verse, then verse numbers, one verse per line"
         }
       },
       "formatShortcutHint": "اضغط {first}–{last} لاختيار تنسيق",
@@ -532,7 +536,9 @@
       "commentPlaceholdersLabel": "مساحة للتعليق تحت كل عدد",
       "verseHeading": "العدد {verse}",
       "commentPlaceholderText": "[تعليقات على {reference}]",
-      "verseNumbersFirstFull": "المرجع كاملاً عند الآية الأولى (يو 3:16)، ثم الأرقام"
+      "verseNumbersFirstFull": "المرجع كاملاً عند الآية الأولى (يو 3:16)، ثم الأرقام",
+      "verseNumbersFirstFullBare": "Full reference on first verse, no parentheses (John 3:16), then numbers",
+      "boldReferencesLabel": "Bold references and verse numbers"
     }
   },
   "feedbackDialog": {

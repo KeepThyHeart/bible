@@ -233,6 +233,8 @@ describe('CopyDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    // Most tests were written against the block quote; a stored choice keeps that, as it does for real users.
+    localStorage.setItem(COPY_PREFERENCE_KEYS.format, 'blockquote');
     mockActiveTab = makeTab();
     mockWriteText.mockResolvedValue(undefined);
     mockClipboardWrite.mockResolvedValue(undefined);
@@ -386,7 +388,7 @@ describe('CopyDialog', () => {
   // so "3 is inline quote" means the same thing here as in the desktop app.
   // ------------------------------------------------------------------
   describe('format list', () => {
-    it('offers the four markup shapes, in catalog order under their catalog numbers', () => {
+    it('offers the five markup shapes, in catalog order under their catalog numbers', () => {
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
       const rows = formatRows(container);
       expect(rows.map(r => r.dataset.formatId)).toEqual([
@@ -394,9 +396,11 @@ describe('CopyDialog', () => {
         'blockquote-numbered',
         'inline-quote',
         'heading-per-verse',
+        'reference-first',
       ]);
+      // The template is hidden on the web, so reference first keeps its catalog number, 6.
       expect(rows.map(r => r.querySelector<HTMLElement>('.copy-dialog__format-number')!.textContent))
-        .toEqual(['1', '2', '3', '4']);
+        .toEqual(['1', '2', '3', '4', '6']);
     });
 
     it('does not offer the custom template, which stays hidden on the web', () => {
@@ -424,8 +428,9 @@ describe('CopyDialog', () => {
     });
 
     it('starts on the catalog default', () => {
+      localStorage.clear();
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
-      expect(selectedFormatId(container)).toBe('blockquote');
+      expect(selectedFormatId(container)).toBe('reference-first');
     });
 
     it('selects the clicked format', () => {
@@ -437,7 +442,7 @@ describe('CopyDialog', () => {
     it('says the numbers are keys', () => {
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
       expect(container.querySelector('.copy-dialog__format-hint')!.textContent)
-        .toBe('Press 1–4 to pick a format');
+        .toBe('Press 1–6 to pick a format');
     });
   });
 
@@ -864,13 +869,13 @@ describe('CopyDialog', () => {
       // preview is worse than landing somewhere sensible.
       localStorage.setItem(COPY_PREFERENCE_KEYS.format, 'advanced');
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
-      expect(selectedFormatId(container)).toBe('blockquote');
+      expect(selectedFormatId(container)).toBe('reference-first');
     });
 
     it('falls back to the default for a format that exists but is not offered', () => {
       localStorage.setItem(COPY_PREFERENCE_KEYS.format, 'template');
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
-      expect(selectedFormatId(container)).toBe('blockquote');
+      expect(selectedFormatId(container)).toBe('reference-first');
     });
 
     it('survives a corrupt options blob, one field at a time', () => {

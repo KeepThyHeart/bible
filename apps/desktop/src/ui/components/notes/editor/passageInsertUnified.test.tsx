@@ -234,7 +234,7 @@ describe('the toolbar and Tab open the same passage dialog', () => {
     });
     await screen.findByTestId('verse-expand-preview', {}, { timeout: 3000 });
 
-    expect(screen.getByTestId('format-shortcut-hint').textContent).toMatch(/1.*5/);
+    expect(screen.getByTestId('format-shortcut-hint').textContent).toMatch(/1.*6/);
   });
 
   // "Always use this format" governs what Tab does. From the toolbar the user

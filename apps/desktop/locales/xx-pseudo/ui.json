@@ -1,4 +1,11 @@
 {
+  "searchResultsPane.copyVerse": "⟦Çøþý ṽéŕšé ···⟧",
+  "searchResultsPane.copyWithOptions": "⟦Çøþý ŵîţĥ øþţîøñš… ·····⟧",
+  "searchResultsPane.resultMenuLabel": "⟦Šéåŕçĥ ŕéšüļţ åçţîøñš ······⟧",
+  "ui.passageInsert.format.reference-first.name": "⟦Ŕéƒéŕéñçé ƒîŕšţ ····⟧",
+  "ui.passageInsert.format.reference-first.description": "⟦Ɓøļð ŕéƒéŕéñçé øñ ţĥé ƒîŕšţ ṽéŕšé, ţĥéñ ṽéŕšé ñüɱƀéŕš, øñé ṽéŕšé þéŕ ļîñé ·····················⟧",
+  "ui.passageInsert.verseNumbersFirstFullBare": "⟦Ƒüļļ ŕéƒéŕéñçé øñ ƒîŕšţ ṽéŕšé, ñø þåŕéñţĥéšéš (Ĵøĥñ 3:16), ţĥéñ ñüɱƀéŕš ·····················⟧",
+  "ui.passageInsert.boldReferencesLabel": "⟦Ɓøļð ŕéƒéŕéñçéš åñð ṽéŕšé ñüɱƀéŕš ·········⟧",
   "documentationDialog.headerTitle": "⟦Ðøçüɱéñţåţîøñ ···⟧",
   "documentationDialog.searchPlaceholder": "⟦Šéåŕçĥ ðøçüɱéñţåţîøñ... ······⟧",
   "documentationDialog.closeTitle": "⟦Çļøšé (Éšçåþé) ····⟧",

@@ -16,6 +16,12 @@ import { openStrongsInDictionary } from './bible/openStrongsInDictionary';
 import SearchDistributionGraph from './SearchDistributionGraph';
 import { LightbulbIcon } from './SearchTypeSelector';
 import { openModuleManager } from '../utils/openModuleManager';
+import PointerMenu from './shared/PointerMenu';
+import CopyOptionsDialog from './CopyOptionsDialog';
+import { copySearchResults, fetchResultVerses } from '../services/searchResultCopy';
+import { buildVerseContext } from '../services/verseExpansionService';
+import type { CachedVerse } from '../services/verseFetchCache';
+import { useToastStore } from '../stores/useToastStore';
 
 /**
  * How much of a Strong's gloss the search header shows before it is cut.
@@ -291,6 +297,38 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
     awaitingExpandRef.current = true;
     pendingFocusIndexRef.current = semanticVisibleCount;
     showMoreSemanticResults();
+  };
+
+  // Right-click / Ctrl+C on a result copies it without navigating or touching the Bible pane.
+  const [resultMenu, setResultMenu] = useState<{ x: number; y: number; result: SearchResult } | null>(null);
+  const [copyDialogVerses, setCopyDialogVerses] = useState<CachedVerse[] | null>(null);
+  const [copyDialogModule, setCopyDialogModule] = useState('');
+  // The templates keep their `{verse}` / `{reference}` placeholders for the renderer to fill.
+  const copyLabels = () => ({
+    verseHeading: t('ui.passageInsert.verseHeading', { verse: '{verse}', chapter: '{chapter}' }),
+    commentPlaceholder: t('ui.passageInsert.commentPlaceholderText', { reference: '{reference}' }),
+  });
+
+  const handleCopyResult = async (result: SearchResult) => {
+    try {
+      const ok = await copySearchResults([result], primaryAbbr ?? '', copyLabels());
+      if (ok) useToastStore.getState().addToast(t('passageDialog.copiedToast'), 'info', 2500); // allow-getstate: event handler
+      else useToastStore.getState().addToast(t('exportUtility.copyFailed'), 'error', 4000); // allow-getstate: event handler
+    } catch (error) {
+      console.error('Error copying search result:', error, result);
+    }
+  };
+
+  const handleCopyResultWithOptions = async (result: SearchResult) => {
+    try {
+      const { verses, module } = await fetchResultVerses([result], primaryAbbr ?? '');
+      if (verses.length > 0) {
+        setCopyDialogVerses(verses);
+        setCopyDialogModule(module);
+      }
+    } catch (error) {
+      console.error('Error loading search result for copy:', error, result);
+    }
   };
 
   // Handle result click - navigate to verse.
@@ -855,6 +893,8 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
                         result={result}
                         currentModule={primaryAbbr}
                         onClick={() => handleResultClick(result)}
+                        onContextMenu={(x, y) => setResultMenu({ x, y, result })}
+                        onCopy={() => void handleCopyResult(result)}
                         lastClicked={lastClickedId === searchResultId(result)}
                       />
                     ))}
@@ -892,6 +932,8 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
                             result={result}
                             currentModule={primaryAbbr}
                             onClick={() => handleResultClick(result)}
+                            onContextMenu={(x, y) => setResultMenu({ x, y, result })}
+                            onCopy={() => void handleCopyResult(result)}
                             lastClicked={lastClickedId === searchResultId(result)}
                             approximate
                           />
@@ -922,6 +964,24 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {expandAnnouncement}
       </div>
+      {resultMenu && (
+        <SearchResultMenu
+          x={resultMenu.x}
+          y={resultMenu.y}
+          reference={resultMenu.result.reference}
+          onClose={() => setResultMenu(null)}
+          onCopy={() => void handleCopyResult(resultMenu.result)}
+          onCopyWithOptions={() => void handleCopyResultWithOptions(resultMenu.result)}
+        />
+      )}
+      {copyDialogVerses && (
+        <CopyOptionsDialog
+          verses={copyDialogVerses}
+          context={buildVerseContext(copyDialogVerses, copyDialogModule)}
+          bibleAbbreviation={copyDialogModule}
+          onClose={() => setCopyDialogVerses(null)}
+        />
+      )}
     </section>
   );
 };
@@ -1013,6 +1073,10 @@ const IdeasSuggestion: React.FC<{ variant: 'none' | 'few'; onTry: () => void }> 
 interface SearchResultItemProps {
   result: SearchResult;
   onClick: () => void;
+  /** Right-click on the row, at the pointer position. */
+  onContextMenu?: (x: number, y: number) => void;
+  /** Ctrl/Cmd+C on the focused row. */
+  onCopy?: () => void;
   /**
    * The translation the reader is viewing. A result from any other one is
    * badged with its module; unknown (no passage open) badges every result.
@@ -1030,7 +1094,7 @@ interface SearchResultItemProps {
   approximate?: boolean;
 }
 
-const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, currentModule, lastClicked, approximate }) => {
+const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, onContextMenu, onCopy, currentModule, lastClicked, approximate }) => {
   const { t } = useI18n();
   // The verse text follows its module's language, not the UI's.
   const resultLanguage = useBibleModuleLanguage(result?.module ?? currentModule);
@@ -1055,7 +1119,11 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, cu
   }
 
   return (
-    <div role="listitem" data-result-id={searchResultId(result)}>
+    <div
+      role="listitem"
+      data-result-id={searchResultId(result)}
+      onContextMenu={onContextMenu ? (e) => { e.preventDefault(); onContextMenu(e.clientX, e.clientY); } : undefined}
+    >
     <button
       type="button"
       className={`w-full text-start px-md py-sm hover:bg-accent-light cursor-pointer transition-colors group${
@@ -1073,7 +1141,10 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, cu
        * layers onto that reading rather than replacing it.
        */
       onKeyDown={(e) => {
-        if (e.key === 'ArrowDown') {
+        if (onCopy && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c' && !window.getSelection()?.toString()) {
+          e.preventDefault();
+          onCopy();
+        } else if (e.key === 'ArrowDown') {
           e.preventDefault();
           moveResultFocus(e.currentTarget, 1);
         } else if (e.key === 'ArrowUp') {
@@ -1345,3 +1416,73 @@ const WordFamilyBar: React.FC<WordFamilyBarProps> = ({
 };
 
 export default SearchResultsPane;
+
+// ============================================================================
+// SearchResultMenu: right-click menu on a keyword result
+// ============================================================================
+
+interface SearchResultMenuProps {
+  x: number;
+  y: number;
+  reference: string;
+  onClose: () => void;
+  onCopy: () => void;
+  onCopyWithOptions: () => void;
+}
+
+const SearchResultMenu: React.FC<SearchResultMenuProps> = ({ x, y, reference, onClose, onCopy, onCopyWithOptions }) => {
+  const { t } = useI18n();
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    const onClose = () => onCloseRef.current();
+    const onMouseDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  const item = (label: string, onSelect: () => void, testId: string) => (
+    <button
+      type="button"
+      role="menuitem"
+      data-testid={testId}
+      onClick={() => { onClose(); onSelect(); }}
+      className="w-full px-4 py-2 text-start text-sm hover:bg-background-hover transition-colors cursor-pointer"
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <PointerMenu
+      ref={menuRef}
+      x={x}
+      y={y}
+      estimatedWidth={200}
+      zIndex={9999}
+      role="menu"
+      aria-label={t('searchResultsPane.resultMenuLabel')}
+      className="bg-surface border border-border-secondary rounded-md shadow-lg min-w-[200px] py-1"
+    >
+      <div className="px-4 py-1 text-xs text-text-secondary bidi-isolate">{reference}</div>
+      <div className="border-t border-border my-1" />
+      {item(t('searchResultsPane.copyVerse'), onCopy, 'search-result-copy')}
+      {item(t('searchResultsPane.copyWithOptions'), onCopyWithOptions, 'search-result-copy-options')}
+    </PointerMenu>
+  );
+};

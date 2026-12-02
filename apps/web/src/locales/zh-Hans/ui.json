@@ -515,6 +515,10 @@
         "heading-per-verse": {
           "name": "逐节标题",
           "description": "每节经文单独设标题，正文引用列于标题之下"
+        },
+        "reference-first": {
+          "name": "出处在前",
+          "description": "首节以粗体显示出处，其后为节号，每节一行"
         }
       },
       "formatShortcutHint": "按 {first}–{last} 选择格式",
@@ -532,7 +536,9 @@
       "commentPlaceholdersLabel": "在每节经文下方留出批注空间",
       "verseHeading": "第 {verse} 节",
       "commentPlaceholderText": "[{reference} 的批注]",
-      "verseNumbersFirstFull": "首节显示完整出处（约 3:16），其后只显示节号"
+      "verseNumbersFirstFull": "首节显示完整出处（约 3:16），其后只显示节号",
+      "verseNumbersFirstFullBare": "首节显示完整出处，不加括号（约 3:16），其后只显示节号",
+      "boldReferencesLabel": "出处和节号加粗"
     }
   },
   "feedbackDialog": {

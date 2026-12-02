@@ -1,4 +1,11 @@
 {
+  "searchResultsPane.copyVerse": "Copy verse",
+  "searchResultsPane.copyWithOptions": "Copy with options…",
+  "searchResultsPane.resultMenuLabel": "Search result actions",
+  "ui.passageInsert.format.reference-first.name": "Reference first",
+  "ui.passageInsert.format.reference-first.description": "Bold reference on the first verse, then verse numbers, one verse per line",
+  "ui.passageInsert.verseNumbersFirstFullBare": "Full reference on first verse, no parentheses (John 3:16), then numbers",
+  "ui.passageInsert.boldReferencesLabel": "Bold references and verse numbers",
   "documentationDialog.headerTitle": "दस्तावेज़ीकरण",
   "documentationDialog.searchPlaceholder": "दस्तावेज़ीकरण में खोजें...",
   "documentationDialog.closeTitle": "बंद करें (Escape)",
