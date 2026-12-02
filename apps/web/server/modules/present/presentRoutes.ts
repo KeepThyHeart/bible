@@ -299,7 +299,7 @@ export function createPresentRoutes(options: PresentRouteOptions): Router {
     }
 
     res.type('image/svg+xml');
-    // The code for a given session never changes, but it is not shared content
+    // The code in this URL belongs to one session until it is rotated, but it is not shared content
     // either: `private` keeps it out of any intermediary cache.
     res.set('Cache-Control', 'private, max-age=3600');
     res.send(svg);
@@ -489,6 +489,28 @@ export function createPresentRoutes(options: PresentRouteOptions): Router {
     // Answering with the new state means the controller does not have to wait
     // for its own broadcast to round-trip before its UI catches up.
     res.json({ state: wire });
+  });
+
+  /**
+   * Rotate the join code / QR. Screens already watching stay linked (their
+   * stream is keyed by session id and is told the new code in the broadcast);
+   * the old code, QR and viewer links stop working immediately.
+   */
+  router.post('/s/:sessionId/rotate-code', (req, res): void => {
+    const row = resolveControl(req, res);
+    if (!row) return;
+
+    const rotated = store.rotateJoinCode(row.sessionId);
+    if (!rotated) {
+      sendError(res, 503, ErrorCodes.INTERNAL_ERROR, 'Could not make a new code');
+      return;
+    }
+    const { joinCode, state: committed } = rotated;
+
+    const wire = toWireState({ ...row, joinCode, state: committed, version: committed.version });
+    hub.broadcast(row.sessionId, wire);
+    logger.info(`[present] join code rotated: ${row.sessionId}`);
+    res.json({ joinCode, state: wire });
   });
 
   router.get('/s/:sessionId/plan', (req, res): void => {

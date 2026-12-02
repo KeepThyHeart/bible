@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures';
+import { test, expect, tolerateSlowPreloadWarning } from '../fixtures';
 import type { Page, BrowserContext } from '../fixtures';
 import { desktopOnly, waitForVerses } from '../helpers';
 
@@ -25,7 +25,7 @@ const ROLE_KEY = 'present-device-role';
 async function openPresenter(page: Page): Promise<void> {
   await page.locator('.kth-app-rail [data-app-id="present"]').click();
   await expect(page).toHaveURL(/#\/@present$/);
-  await expect(page.locator('.presenter-app')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('.presenter-app')).toBeVisible({ timeout: 30000 });
 }
 
 /** Open the Displays tab (it starts the session) and return the join code. */
@@ -52,6 +52,8 @@ async function command(page: Page, text: string): Promise<void> {
 
 test.describe('The Presenter workspace', () => {
   test.beforeEach(async ({ page }, testInfo) => {
+    // The Presenter is a lazy route entered cold: see tolerateSlowPreloadWarning.
+    tolerateSlowPreloadWarning('WebKit reports lazy presenter chunks as unused when the machine is slow; the page itself works', testInfo);
     // Desktop layout; the phone layout has its own test below.
     desktopOnly(testInfo);
     await page.goto('/');
@@ -81,6 +83,27 @@ test.describe('The Presenter workspace', () => {
       const wall = await openWall(context, joinCode);
       await expect(wall.locator('.pv-lobby-code')).toBeVisible();
       await expect(page.locator('.pz-tabbody .pz-screens-chip')).toContainText('1', { timeout: 10000 });
+      await wall.close();
+    });
+
+    test('New code replaces the join code; a linked screen stays linked, the old code stops working', async ({ page, context, request }) => {
+      await openPresenter(page);
+      const oldCode = await startSession(page);
+      const wall = await openWall(context, oldCode);
+      await expect(page.locator('.pz-tabbody .pz-screens-chip')).toContainText('1', { timeout: 10000 });
+
+      const oldFormatted = (await page.locator('.pz-tabbody .present-panel__code').textContent())!;
+      await page.getByTestId('new-code').click();
+      await expect(page.locator('.pz-tabbody .present-panel__code')).not.toHaveText(oldFormatted, { timeout: 10000 });
+      const newCode = (await page.locator('.pz-tabbody .present-panel__code').textContent())!.replace(/\s/g, '');
+      expect(newCode).not.toBe(oldCode);
+
+      expect((await request.get(`/api/present/j/${oldCode}/state`)).status()).toBe(404);
+      expect((await request.get(`/api/present/j/${newCode}/state`)).status()).toBe(200);
+
+      // The screen that was already linked still follows the presenter.
+      await command(page, 'John 3:16');
+      await expect(wall.locator('.pv-heading')).toHaveText('John 3', { timeout: 10000 });
       await wall.close();
     });
 

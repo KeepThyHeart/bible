@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/preact';
 
 const h = vi.hoisted(() => ({
-  store: { session: null as null | { sessionId: string; joinCode: string; controlToken: string }, leave: vi.fn() },
+  store: { session: null as null | { sessionId: string; joinCode: string; controlToken: string }, leave: vi.fn(), rotateCode: vi.fn() },
   view: { connection: 'live', viewers: 2 },
   status: { phase: 'idle', error: null as string | null },
   retry: vi.fn(),
@@ -158,5 +158,16 @@ describe('DisplaysTab', () => {
     expect(container.textContent).toContain('Could not reach the server.');
     fireEvent.click(byText(container, 'Try again'));
     expect(h.retry).toHaveBeenCalled();
+  });
+
+  it('New code asks the store for a fresh code, and says so when it fails', async () => {
+    h.store.rotateCode.mockResolvedValueOnce(false);
+    const { container } = render(<DisplaysTab />);
+    await act(async () => { fireEvent.click(byText(container, 'New code')); });
+    expect(h.store.rotateCode).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('Could not make a new code');
+    h.store.rotateCode.mockResolvedValueOnce(true);
+    await act(async () => { fireEvent.click(byText(container, 'New code')); });
+    expect(container.textContent).not.toContain('Could not make a new code');
   });
 });

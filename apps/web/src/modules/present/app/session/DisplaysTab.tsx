@@ -109,6 +109,8 @@ export function DisplaysTab() {
   const status = useSessionStatus();
   const { copied, copy } = useCopy();
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [codeFailed, setCodeFailed] = useState(false);
   const connected = view.connection === 'live';
 
   // The session starts (or a saved one is restored) when this tab is opened, not when the
@@ -181,6 +183,32 @@ export function DisplaysTab() {
 
       <LinkScreen />
       <JoinSection session={session} />
+      <section class="present-panel__menu-section">
+        <div class="pz-tabbody__row">
+          <button
+            type="button"
+            class="pz-btn"
+            data-testid="new-code"
+            disabled={codeBusy}
+            onClick={() => {
+              setCodeBusy(true);
+              setCodeFailed(false);
+              void presentStore.rotateCode().then(ok => { setCodeBusy(false); setCodeFailed(!ok); });
+            }}
+          >
+            <i class="fa-solid fa-rotate" aria-hidden="true" />{' '}
+            {t('present.displays.newCode', { defaultValue: 'New code' })}
+          </button>
+        </div>
+        <p class="present-panel__hint">
+          {t('present.displays.newCodeHint', { defaultValue: 'Replaces the code and QR. Screens already linked stay linked; anyone with the old code can no longer join.' })}
+        </p>
+        {codeFailed && (
+          <p class="pz-tabbody__error" role="alert">
+            {t('present.displays.newCodeFailed', { defaultValue: 'Could not make a new code. Try again.' })}
+          </p>
+        )}
+      </section>
 
       <section class="present-panel__menu-section">
         <h2 class="present-panel__menu-heading">{t('present.displays.followTitle', { defaultValue: 'Follow along' })}</h2>

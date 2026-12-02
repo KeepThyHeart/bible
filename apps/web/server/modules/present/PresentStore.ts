@@ -306,6 +306,52 @@ export class PresentStore {
     });
   }
 
+  /**
+   * Give a running session a fresh join code. The old code stops resolving at
+   * once; the session id, control token and plan are untouched, so streams
+   * already open (keyed by session id) carry on. The state is committed (version
+   * bumped, new code recorded) in the same transaction, so viewers are told.
+   * Returns the committed state and code, or null if the session is unknown or ended.
+   */
+  rotateJoinCode(sessionId: string, now: Date = new Date()): { joinCode: string; state: StoredPresentState } | null {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const joinCode = generateJoinCode();
+      try {
+        return this.sql.transaction(() => {
+          const raw = this.sql.queryOne<RawSessionRow>(
+            'SELECT * FROM present_session WHERE session_id = ? AND ended_at IS NULL',
+            [sessionId],
+          );
+          const row = this.hydrate(raw);
+          if (!row) return null;
+          const state: StoredPresentState = {
+            ...row.state,
+            version: row.version + 1,
+            session: { ...row.state.session, joinCode },
+          };
+          this.sql.execute(
+            `UPDATE present_session
+                SET join_code = ?, version = ?, state_json = ?, last_active_at = ?, expires_at = ?
+              WHERE session_id = ?`,
+            [
+              joinCode,
+              state.version,
+              JSON.stringify(state),
+              now.toISOString(),
+              new Date(now.getTime() + this.ttlMs).toISOString(),
+              sessionId,
+            ],
+          );
+          return { joinCode, state };
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.includes('UNIQUE')) throw error;
+      }
+    }
+    return null;
+  }
+
   /** Replace the notes document wholesale. */
   setNotes(sessionId: string, doc: Record<string, unknown>, now: Date = new Date()): boolean {
     const result = this.sql.execute(
