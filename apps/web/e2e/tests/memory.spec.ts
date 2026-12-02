@@ -258,8 +258,10 @@ test.describe('Memory on the web (phone width)', () => {
     await expect.poll(() => listOrder(page)).toEqual(['John 3:16', 'John 3:17', 'John 3:18']);
     await expectNoHorizontalScroll(page);
     await mem.getByRole('button', { name: 'Move John 3:18 up' }).click();
+    await expect.poll(() => listOrder(page)).toEqual(['John 3:16', 'John 3:18', 'John 3:17']);
     await mem.getByRole('button', { name: 'Move John 3:18 up' }).click();
     await expect.poll(() => listOrder(page)).toEqual(['John 3:18', 'John 3:16', 'John 3:17']);
+    await page.waitForTimeout(1000); // let the save reach the user-DB leader before the reload
 
     const again = await reloadMemory(page);
     await openListsSection(again);
@@ -314,7 +316,7 @@ test.describe('Memory on the web (phone width)', () => {
     await expect(offer).toContainText(/Added .* to Memory/);
     await expectNoHorizontalScroll(page);
     await offer.getByRole('button', { name: 'Practice now' }).click();
-    await expect(mem.locator('input[aria-label^="Missing word"], .sm-step, .sm-practice').first()).toBeVisible({ timeout: 15_000 });
+    await expect(mem.locator('.sm-firstlook, input[aria-label^="Missing word"], .sm-step, .sm-practice').first()).toBeVisible({ timeout: 15_000 });
   });
 });
 
