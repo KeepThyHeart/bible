@@ -2242,6 +2242,11 @@ export class PracticeView {
     for (const name of cancelEvents) section.addEventListener(name, onCancel);
   }
 
+  /** Ends the session without mounting (used by the first-look screen's Close). */
+  closeSession(): Promise<void> {
+    return this.endSession();
+  }
+
   private async endSession(dest: NavAction = { type: 'sessionEnded' }): Promise<void> {
     // The reply is not inspected: the user pressed Back, and the screen has to
     // change whether or not the worker had a summary to give. A failure here

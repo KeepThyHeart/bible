@@ -694,11 +694,11 @@
   "memory.ui.starters.addedToListSomeThere": "{added, plural, one {# آیه} other {# آیه}} به {list} افزوده شد؛ {existing, plural, one {# آیه} other {# آیه}} از قبل در آن بود.",
   "memory.ui.starters.addedToList": "{added, plural, one {# آیه} other {# آیه}} به {list} افزوده شد.",
   "memory.ui.starters.addedToListFailedNote": " {failed, plural, one {# ارجاع} other {# ارجاع}} ناموفق بود.",
-  "memory.ui.firstLook.start": "Start practicing",
-  "memory.ui.firstLook.hint": "Read this verse through first. Then you will practice it.",
-  "memory.ui.home.listVerses": "Verses",
-  "memory.ui.home.listVersesAria": "Show the verses in {name}",
-  "memory.ui.verses.practiceAnyway": "Practice anyway",
-  "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
-  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
+  "memory.ui.firstLook.start": "شروع تمرین",
+  "memory.ui.firstLook.hint": "ابتدا این آیه را کامل بخوانید. سپس آن را تمرین خواهید کرد.",
+  "memory.ui.home.listVerses": "آیه‌ها",
+  "memory.ui.home.listVersesAria": "نمایش آیه‌های {name}",
+  "memory.ui.verses.practiceAnyway": "به‌هرحال تمرین کن",
+  "memory.ui.verses.practiceAnywayAria": "همین حالا {name} را تمرین کن، حتی اگر چیزی موعدش نرسیده باشد",
+  "memory.ui.home.listOpenPracticeAria": "{name}: شروع تمرین"
 }

@@ -694,11 +694,11 @@
   "memory.ui.starters.addedToListSomeThere": "⟦Åððéð {added, plural, one {# verse} other {# verses}} ţø {list}; {existing, plural, one {# was} other {# were}} åļŕéåðý ţĥéŕé. ············⟧",
   "memory.ui.starters.addedToList": "⟦Åððéð {added, plural, one {# verse} other {# verses}} ţø {list}. ·····⟧",
   "memory.ui.starters.addedToListFailedNote": "⟦ {failed, plural, one {# reference} other {# references}} ƒåîļéð. ·····⟧",
-  "memory.ui.firstLook.start": "Start practicing",
-  "memory.ui.firstLook.hint": "Read this verse through first. Then you will practice it.",
-  "memory.ui.home.listVerses": "Verses",
-  "memory.ui.home.listVersesAria": "Show the verses in {name}",
-  "memory.ui.verses.practiceAnyway": "Practice anyway",
-  "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
-  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
+  "memory.ui.firstLook.start": "⟦Šţåŕţ þŕåçţîçîñĝ ····⟧",
+  "memory.ui.firstLook.hint": "⟦Ŕéåð ţĥîš ṽéŕšé ţĥŕøüĝĥ ƒîŕšţ. Ţĥéñ ýøü ŵîļļ þŕåçţîçé îţ. ·················⟧",
+  "memory.ui.home.listVerses": "⟦Ṽéŕšéš ··⟧",
+  "memory.ui.home.listVersesAria": "⟦Šĥøŵ ţĥé ṽéŕšéš îñ {name} ·····⟧",
+  "memory.ui.verses.practiceAnyway": "⟦Þŕåçţîçé åñýŵåý ····⟧",
+  "memory.ui.verses.practiceAnywayAria": "⟦Þŕåçţîçé {name} ñøŵ, éṽéñ îƒ ñøţĥîñĝ îš ðüé ···········⟧",
+  "memory.ui.home.listOpenPracticeAria": "⟦{name}: šţåŕţ þŕåçţîçîñĝ ·····⟧"
 }

@@ -694,11 +694,11 @@
   "memory.ui.starters.addedToListSomeThere": "{added, plural, one {Se añadió # versículo} other {Se añadieron # versículos}} a {list}; {existing, plural, one {# ya estaba} other {# ya estaban}}.",
   "memory.ui.starters.addedToList": "{added, plural, one {Se añadió # versículo} other {Se añadieron # versículos}} a {list}.",
   "memory.ui.starters.addedToListFailedNote": " {failed, plural, one {# referencia falló} other {# referencias fallaron}}.",
-  "memory.ui.firstLook.start": "Start practicing",
-  "memory.ui.firstLook.hint": "Read this verse through first. Then you will practice it.",
-  "memory.ui.home.listVerses": "Verses",
-  "memory.ui.home.listVersesAria": "Show the verses in {name}",
-  "memory.ui.verses.practiceAnyway": "Practice anyway",
-  "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
-  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
+  "memory.ui.firstLook.start": "Empezar a practicar",
+  "memory.ui.firstLook.hint": "Lee primero este versículo completo. Luego lo practicarás.",
+  "memory.ui.home.listVerses": "Versículos",
+  "memory.ui.home.listVersesAria": "Mostrar los versículos de {name}",
+  "memory.ui.verses.practiceAnyway": "Practicar de todos modos",
+  "memory.ui.verses.practiceAnywayAria": "Practicar {name} ahora, aunque no haya nada pendiente",
+  "memory.ui.home.listOpenPracticeAria": "{name}: empezar a practicar"
 }

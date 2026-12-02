@@ -79,8 +79,10 @@ export function renderMyVerses(
     el('div', { class: 'sm-verses-head' }, [
       renderPicker(host, plan, filter),
       ...(typeof filter === 'number' && shown.length > 0
-        ? [button(tr('memory.ui.verses.practiceAnyway', 'Practice anyway'), () => {
-            void host.startFlow({ kind: 'anyway', visited: [], list: filter, all: true });
+        ? [(() => {
+          const anyway = button(tr('memory.ui.verses.practiceAnyway', 'Practice anyway'), () => {
+            anyway.disabled = true;
+            void host.startFlow({ kind: 'anyway', visited: [], list: filter, all: true }).finally(() => { anyway.disabled = false; });
           }, {
             class: 'sm-btn sm-verses-practice-btn',
             attrs: {
@@ -88,7 +90,9 @@ export function renderMyVerses(
                 name: listName.get(filter) ?? '',
               }),
             },
-          })]
+          });
+          return anyway;
+        })()]
         : []),
       button(tr('memory.ui.verses.addVerse', 'Add verse'), addVerse, { class: 'sm-btn sm-btn-primary sm-verses-add-btn' }),
     ]),

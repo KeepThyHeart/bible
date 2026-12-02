@@ -694,11 +694,11 @@
   "memory.ui.starters.addedToListSomeThere": "В список «{list}» {added, plural, one {добавлен # стих} few {добавлено # стиха} many {добавлено # стихов} other {добавлено # стиха}}; {existing, plural, one {# уже был там} other {# уже были там}}.",
   "memory.ui.starters.addedToList": "В список «{list}» {added, plural, one {добавлен # стих} few {добавлено # стиха} many {добавлено # стихов} other {добавлено # стиха}}.",
   "memory.ui.starters.addedToListFailedNote": " {failed, plural, one {# ссылка не распознана} few {# ссылки не распознаны} many {# ссылок не распознано} other {# ссылки не распознаны}}.",
-  "memory.ui.firstLook.start": "Start practicing",
-  "memory.ui.firstLook.hint": "Read this verse through first. Then you will practice it.",
-  "memory.ui.home.listVerses": "Verses",
-  "memory.ui.home.listVersesAria": "Show the verses in {name}",
-  "memory.ui.verses.practiceAnyway": "Practice anyway",
-  "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
-  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
+  "memory.ui.firstLook.start": "Начать тренировку",
+  "memory.ui.firstLook.hint": "Сначала прочитайте стих целиком. Потом вы будете его учить.",
+  "memory.ui.home.listVerses": "Стихи",
+  "memory.ui.home.listVersesAria": "Показать стихи списка {name}",
+  "memory.ui.verses.practiceAnyway": "Всё равно тренировать",
+  "memory.ui.verses.practiceAnywayAria": "Тренировать {name} сейчас, даже если ничего не назначено",
+  "memory.ui.home.listOpenPracticeAria": "{name}: начать тренировку"
 }

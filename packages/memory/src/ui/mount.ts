@@ -426,14 +426,14 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
     const view = practice;
     if (session.firstLook) {
       const ctx = await requestVia(api, { type: 'getContext', passageId: session.passageId });
-      if (disposed) return false;
+      if (disposed || practice !== view) return false;
       if (ctx.ok && (ctx.data as RequestMap['getContext']).verses.length > 0) {
         holder.appendChild(
           renderFirstLook(ctx.data as RequestMap['getContext'], () => {
             if (practice !== view) return;
             holder.replaceChildren();
             view.mount(holder);
-          }),
+          }, () => void view.closeSession()),
         );
       } else {
         view.mount(holder);

@@ -283,8 +283,10 @@ function renderListTile(host: PanelHost, list: ListSummary, passages: readonly P
     title: list.name,
     // Click the list: practise it when anything is due or outstanding, else open its verses.
     onTitleClick: () => {
-      if (flow && action) runFlow(host, flow, action);
-      else host.go({ type: 'goVerses', list: list.id });
+      if (flow && action) {
+        if (action.disabled) return;
+        runFlow(host, flow, action);
+      } else host.go({ type: 'goVerses', list: list.id });
     },
     titleAria: flow
       ? tr('memory.ui.home.listOpenPracticeAria', '{name}: start practicing', { name: list.name })

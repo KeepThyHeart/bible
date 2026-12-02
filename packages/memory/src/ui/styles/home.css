@@ -141,7 +141,13 @@
   padding-block: var(--sm-s3);
   padding-inline: var(--sm-s4);
   gap: var(--sm-s3);
-  min-inline-size: min(16rem, 100%);
+  min-inline-size: 0;
+}
+/* Equal-width columns; long titles wrap inside their column */
+.sm-app .sm-home-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: var(--sm-s3);
 }
 .sm-app .sm-home-tile .kth-progress-tile__body > .kth-progress-tile__title {
   white-space: normal;

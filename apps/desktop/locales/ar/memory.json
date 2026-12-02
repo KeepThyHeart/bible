@@ -694,11 +694,11 @@
   "memory.ui.starters.addedToListSomeThere": "{added, plural, zero {لم تُضف أي آية} one {تمت إضافة آية واحدة} two {تمت إضافة آيتين} few {تمت إضافة # آيات} many {تمت إضافة # آيةً} other {تمت إضافة # آية}} إلى {list}؛ {existing, plural, one {كانت آية واحدة موجودة} two {كانت آيتان موجودتين} few {كانت # آيات موجودة} many {كانت # آيةً موجودة} other {كانت # آية موجودة}}.",
   "memory.ui.starters.addedToList": "{added, plural, zero {لم تُضف أي آية} one {تمت إضافة آية واحدة} two {تمت إضافة آيتين} few {تمت إضافة # آيات} many {تمت إضافة # آيةً} other {تمت إضافة # آية}} إلى {list}.",
   "memory.ui.starters.addedToListFailedNote": " {failed, plural, one {تعذّر مرجع واحد} two {تعذّر مرجعان} few {تعذّرت # مراجع} many {تعذّر # مرجعًا} other {تعذّر # مرجع}}.",
-  "memory.ui.firstLook.start": "Start practicing",
-  "memory.ui.firstLook.hint": "Read this verse through first. Then you will practice it.",
-  "memory.ui.home.listVerses": "Verses",
-  "memory.ui.home.listVersesAria": "Show the verses in {name}",
-  "memory.ui.verses.practiceAnyway": "Practice anyway",
-  "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
-  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
+  "memory.ui.firstLook.start": "ابدأ التدرّب",
+  "memory.ui.firstLook.hint": "اقرأ هذه الآية كاملة أولاً. ثم ستتدرّب عليها.",
+  "memory.ui.home.listVerses": "الآيات",
+  "memory.ui.home.listVersesAria": "عرض آيات {name}",
+  "memory.ui.verses.practiceAnyway": "تدرّب على أي حال",
+  "memory.ui.verses.practiceAnywayAria": "تدرّب على {name} الآن حتى لو لم يحن موعد شيء",
+  "memory.ui.home.listOpenPracticeAria": "{name}: ابدأ التدرّب"
 }

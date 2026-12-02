@@ -694,11 +694,11 @@
   "memory.ui.starters.addedToListSomeThere": "已将 {added} 节经文添加到{list}；{existing} 节已在其中。",
   "memory.ui.starters.addedToList": "已将 {added} 节经文添加到{list}。",
   "memory.ui.starters.addedToListFailedNote": " {failed} 个出处添加失败。",
-  "memory.ui.firstLook.start": "Start practicing",
-  "memory.ui.firstLook.hint": "Read this verse through first. Then you will practice it.",
-  "memory.ui.home.listVerses": "Verses",
-  "memory.ui.home.listVersesAria": "Show the verses in {name}",
-  "memory.ui.verses.practiceAnyway": "Practice anyway",
-  "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
-  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
+  "memory.ui.firstLook.start": "开始练习",
+  "memory.ui.firstLook.hint": "请先通读这节经文,然后再练习。",
+  "memory.ui.home.listVerses": "经文",
+  "memory.ui.home.listVersesAria": "显示 {name} 中的经文",
+  "memory.ui.verses.practiceAnyway": "仍然练习",
+  "memory.ui.verses.practiceAnywayAria": "现在就练习 {name},即使没有到期的内容",
+  "memory.ui.home.listOpenPracticeAria": "{name}:开始练习"
 }

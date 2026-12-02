@@ -694,11 +694,11 @@
   "memory.ui.starters.addedToListSomeThere": "{list} में {added, plural, one {# पद जोड़ा गया} other {# पद जोड़े गए}}; {existing, plural, one {# पहले से था} other {# पहले से थे}}।",
   "memory.ui.starters.addedToList": "{list} में {added, plural, one {# पद जोड़ा गया} other {# पद जोड़े गए}}।",
   "memory.ui.starters.addedToListFailedNote": " {failed, plural, one {# संदर्भ विफल रहा} other {# संदर्भ विफल रहे}}।",
-  "memory.ui.firstLook.start": "Start practicing",
-  "memory.ui.firstLook.hint": "Read this verse through first. Then you will practice it.",
-  "memory.ui.home.listVerses": "Verses",
-  "memory.ui.home.listVersesAria": "Show the verses in {name}",
-  "memory.ui.verses.practiceAnyway": "Practice anyway",
-  "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
-  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
+  "memory.ui.firstLook.start": "अभ्यास शुरू करें",
+  "memory.ui.firstLook.hint": "पहले इस पद को पूरा पढ़ें। फिर आप इसका अभ्यास करेंगे।",
+  "memory.ui.home.listVerses": "पद",
+  "memory.ui.home.listVersesAria": "{name} के पद दिखाएँ",
+  "memory.ui.verses.practiceAnyway": "फिर भी अभ्यास करें",
+  "memory.ui.verses.practiceAnywayAria": "अभी {name} का अभ्यास करें, भले ही कुछ देय न हो",
+  "memory.ui.home.listOpenPracticeAria": "{name}: अभ्यास शुरू करें"
 }

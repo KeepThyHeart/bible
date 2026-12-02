@@ -694,11 +694,11 @@
   "memory.ui.starters.addedToListSomeThere": "{added, plural, one {נוסף פסוק אחד} other {נוספו # פסוקים}} לרשימה {list}; {existing, plural, one {פסוק אחד כבר היה בה} other {# כבר היו בה}}.",
   "memory.ui.starters.addedToList": "{added, plural, one {נוסף פסוק אחד} other {נוספו # פסוקים}} לרשימה {list}.",
   "memory.ui.starters.addedToListFailedNote": " {failed, plural, one {הפניה אחת נכשלה} other {# הפניות נכשלו}}.",
-  "memory.ui.firstLook.start": "Start practicing",
-  "memory.ui.firstLook.hint": "Read this verse through first. Then you will practice it.",
-  "memory.ui.home.listVerses": "Verses",
-  "memory.ui.home.listVersesAria": "Show the verses in {name}",
-  "memory.ui.verses.practiceAnyway": "Practice anyway",
-  "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
-  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
+  "memory.ui.firstLook.start": "התחל להתאמן",
+  "memory.ui.firstLook.hint": "קראו תחילה את הפסוק כולו. אחר כך תתאמנו עליו.",
+  "memory.ui.home.listVerses": "פסוקים",
+  "memory.ui.home.listVersesAria": "הצג את הפסוקים של {name}",
+  "memory.ui.verses.practiceAnyway": "להתאמן בכל זאת",
+  "memory.ui.verses.practiceAnywayAria": "להתאמן על {name} עכשיו, גם אם אין דבר שמועדו הגיע",
+  "memory.ui.home.listOpenPracticeAria": "{name}: התחל להתאמן"
 }

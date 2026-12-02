@@ -142,6 +142,8 @@ async function fillBlanks(page: Page): Promise<void> {
 async function practiceInUi(page: Page): Promise<void> {
   const mem = memory(page);
   const result = mem.locator('.sm-result');
+  const firstLook = mem.getByRole('button', { name: 'Start practicing' });
+  await firstLook.waitFor({ timeout: 3000 }).then(() => firstLook.click(), () => undefined);
   for (let step = 0; step < 20; step++) {
     if (await result.isVisible()) break;
     await fillBlanks(page);
@@ -272,7 +274,9 @@ test.describe('Memory on the web (phone width)', () => {
     });
     await mem.getByRole('tab', { name: 'Practice', exact: true }).click();
     await mem.getByRole('button', { name: 'Start', exact: true }).click();
+    // First time a verse comes up: the whole verse is shown first.
     await expect(mem.getByRole('heading', { name: /John 3:16/ })).toBeVisible();
+    await mem.getByRole('button', { name: 'Start practicing' }).click();
     await expect(mem.getByRole('progressbar', { name: 'Practice queue' })).toBeVisible();
     await expect(mem.getByText('0 of 2 done · 2 left')).toBeVisible();
     await expectNoHorizontalScroll(page);
@@ -280,6 +284,7 @@ test.describe('Memory on the web (phone width)', () => {
     await expectNoHorizontalScroll(page);
     await mem.getByRole('button', { name: 'Continue (1 left)' }).click();
     await expect(mem.getByRole('heading', { name: /John 3:17/ })).toBeVisible();
+    await mem.getByRole('button', { name: 'Start practicing' }).click();
     await expect(mem.getByText('1 of 2 done · 1 left')).toBeVisible();
   });
 
