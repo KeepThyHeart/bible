@@ -207,6 +207,15 @@ describe('anywayOrder', () => {
     expect(anywayOrder([known(1, NOW + 4 * DAY), known(2, NOW - HOUR)], NOW, new Set()).map((i) => i.passageId)).toEqual([2]);
   });
 
+  it('with includeLearned, learned not-due verses come after learning ones, soonest due first', () => {
+    const known = (id: number, dueAt: number) =>
+      pv(id, [rung('ordering', { attempts: 3, level: 5, dueAt, lastPractisedAt: NOW - 3 * DAY, firstPractisedAt: NOW - 30 * DAY })], { wellLearned: true });
+    const learning = pv(9, [rung('ordering', { attempts: 1, level: 1, dueAt: NOW + 3 * DAY, lastPractisedAt: NOW - DAY, firstPractisedAt: NOW - 2 * DAY })]);
+    const ids = (inc: boolean) => anywayOrder([known(1, NOW + 9 * DAY), known(2, NOW + 4 * DAY), learning], NOW, new Set(), inc).map((i) => i.passageId);
+    expect(ids(true)).toEqual([9, 2, 1]);
+    expect(ids(false)).toEqual([9]);
+  });
+
   it('orders verses being learned closest to finished first, at their next unfinished activity', () => {
     const at = (level: number) => ({ attempts: 2, level, dueAt: NOW + 3 * DAY, lastPractisedAt: NOW - DAY, firstPractisedAt: NOW - 9 * DAY });
     // Ordering finished, blanks not: 1 of 3.
