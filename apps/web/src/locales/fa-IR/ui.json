@@ -900,7 +900,7 @@
     "book": "کتاب {number}"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "یک ارجاع تایپ کنید یا جستجو کنید... (مثلاً یوحنا 3:16، نجات)",
+    "typeABookOrReference": "نام کتاب یا یک ارجاع را تایپ کنید... (مثلاً یوحنا 3:16)",
     "oldTestament": "عهد عتیق",
     "newTestament": "عهد جدید",
     "noMatchingBooks": "کتاب مطابقی یافت نشد",

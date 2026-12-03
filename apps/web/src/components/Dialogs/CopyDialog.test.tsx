@@ -392,15 +392,15 @@ describe('CopyDialog', () => {
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
       const rows = formatRows(container);
       expect(rows.map(r => r.dataset.formatId)).toEqual([
-        'blockquote',
+        'reference-first',
         'blockquote-numbered',
+        'blockquote',
         'inline-quote',
         'heading-per-verse',
-        'reference-first',
       ]);
-      // The template is hidden on the web, so reference first keeps its catalog number, 6.
+      // The template (9) is hidden on the web; the rest keep their catalog numbers.
       expect(rows.map(r => r.querySelector<HTMLElement>('.copy-dialog__format-number')!.textContent))
-        .toEqual(['1', '2', '3', '4', '6']);
+        .toEqual(['1', '2', '3', '4', '5']);
     });
 
     it('does not offer the custom template, which stays hidden on the web', () => {
@@ -415,9 +415,9 @@ describe('CopyDialog', () => {
       // is about the name and description being wired through and rendered, and
       // an exact-prose assertion breaks every time the wording is edited.
       expect(first.querySelector('.copy-dialog__format-name')!.textContent)
-        .toBe(enString('ui.passageInsert.format.blockquote.name'));
+        .toBe(enString('ui.passageInsert.format.reference-first.name'));
       expect(first.querySelector('.copy-dialog__format-desc')!.textContent)
-        .toBe(enString('ui.passageInsert.format.blockquote.description'));
+        .toBe(enString('ui.passageInsert.format.reference-first.description'));
     });
 
     it('is a radio group, with the number kept out of the accessible name', () => {
@@ -442,7 +442,7 @@ describe('CopyDialog', () => {
     it('says the numbers are keys', () => {
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
       expect(container.querySelector('.copy-dialog__format-hint')!.textContent)
-        .toBe('Press 1–6 to pick a format');
+        .toBe('Press 1–5 to pick a format');
     });
   });
 
@@ -452,14 +452,14 @@ describe('CopyDialog', () => {
   describe('digit shortcuts', () => {
     it('selects the format wearing that number', () => {
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
-      fireEvent.keyDown(document, { key: '3' });
+      fireEvent.keyDown(document, { key: '4' });
       expect(selectedFormatId(container)).toBe('inline-quote');
     });
 
     it('keeps working while the format list itself has focus', () => {
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
       formatRadio(container, 'blockquote').focus();
-      fireEvent.keyDown(document, { key: '4' });
+      fireEvent.keyDown(document, { key: '5' });
       expect(selectedFormatId(container)).toBe('heading-per-verse');
     });
 
@@ -479,10 +479,10 @@ describe('CopyDialog', () => {
     });
 
     it('ignores a number past the end of the list', () => {
-      // 5 is the hidden Custom Template. It must not be reachable by a key the
+      // 9 is the hidden Custom Template. It must not be reachable by a key the
       // list does not show.
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
-      fireEvent.keyDown(document, { key: '5' });
+      fireEvent.keyDown(document, { key: '9' });
       expect(selectedFormatId(container)).toBe('blockquote');
     });
   });

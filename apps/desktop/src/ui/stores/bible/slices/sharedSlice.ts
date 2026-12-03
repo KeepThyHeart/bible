@@ -203,7 +203,8 @@ export const createSharedSlice: StateCreator<BibleState, [], [], SharedSlice> = 
           chapter: data.chapter,
           bookName: data.bookName,
           abbreviation: data.defaultBible.abbreviation,
-        }]
+        }],
+        forwardStack: [],
       };
 
       // Update state with everything at once

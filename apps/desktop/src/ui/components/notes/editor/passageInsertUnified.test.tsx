@@ -212,16 +212,16 @@ describe('the toolbar and Tab open the same passage dialog', () => {
     await screen.findByTestId('verse-expand-preview', {}, { timeout: 3000 });
 
     input.focus();
-    fireEvent.keyDown(input, { key: '3' });
+    fireEvent.keyDown(input, { key: '4' });
 
-    // Still on the shape the toolbar entry point names, not on format 3.
+    // Still on the shape the toolbar entry point names, not on format 4.
     expect((screen.getByRole('radio', { name: /Block quote/ }) as HTMLInputElement).checked)
       .toBe(true);
 
     // Out of the field, the same key picks a format.
     const picker = screen.getByRole('radio', { name: /Block quote/ });
     picker.focus();
-    fireEvent.keyDown(picker, { key: '3' });
+    fireEvent.keyDown(picker, { key: '4' });
     expect((screen.getByRole('radio', { name: /Inline quote/ }) as HTMLInputElement).checked)
       .toBe(true);
   });

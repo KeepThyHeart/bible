@@ -490,9 +490,10 @@ describe('StudyPane', () => {
       const { container } = renderWithProviders(<StudyPane panelId="study_default" />);
       const phrase = await screen.findByText('"Verily"');
 
-      // Keyword on the same line as the references, trailing period gone.
+      // Keyword on the same line as the references, trailing period gone. TSK's
+      // own order, and the verse's own book (John) printed relative to it.
       const row = phrase.parentElement!;
-      expect(row.textContent).toBe('"Verily" — Mt 5:18; Jn 1:51; 2Co 1:19-20; Re 3:14');
+      expect(row.textContent).toBe('"Verily" — 1:51; Mt 5:18; 2Co 1:19-20; Re 3:14');
       expect(container.textContent).not.toContain('2 Corinthians');
     });
 

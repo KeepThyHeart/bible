@@ -19,12 +19,13 @@
  * an inline quote written as lines. Two of the seven were restatements of two
  * others in a weaker engine. The offered set is now:
  *
- *   1. Block quote      2. Numbered quote      3. Inline quote
- *   4. Verse headings   5. Custom template
+ *   1. Reference first   2. Numbered quote   3. Block quote
+ *   4. Inline quote      5. Verse headings   9. Custom template
  *
- * Block quote leads because it is the default and the plainest thing a
- * quotation can be; the two per-verse shapes follow it; Custom template is
- * last because it is the escape hatch rather than a choice among peers.
+ * Ordered by how often people are expected to want each (renumbered before
+ * 1.0, while only betas had shipped): Reference first is the default and the
+ * shape a reader pasting verses elsewhere usually wants; Custom template sits
+ * at 9, the last digit, so it keeps its number as formats are added in 6-8.
  *
  * **`standard` and `combined` still resolve - they are just not offered.**
  * They are `LEGACY_PASSAGE_FORMAT_IDS`: notes already written to disk carry
@@ -37,13 +38,14 @@
  * {@link remapLegacyFormatId} maps them onto the closest surviving shape for
  * everywhere that has to choose one.
  *
- * **Numbers come from the declared order, not from array position.**
- * {@link PASSAGE_FORMAT_ORDER} is the contract; a format's number is its place
- * in that list and nothing else. A format the registry no longer resolves
- * simply drops out of the catalog without renumbering the ones after it, and a
- * format added to the registry but not to the order is appended past the end
- * rather than shuffling the existing numbers. Users learn "3 is inline quote";
- * a number that moves is worse than no number at all.
+ * **Numbers are declared, not derived from position.**
+ * {@link PASSAGE_FORMAT_NUMBERS} is the contract; a format's number is the one
+ * given there and nothing else, and numbers may have gaps. A format the
+ * registry no longer resolves simply drops out of the catalog without
+ * renumbering the others, and a format registered but not numbered here is
+ * appended past the highest number rather than shuffling the existing ones.
+ * Users learn "4 is inline quote"; a number that moves is worse than no number
+ * at all.
  */
 
 import { getAllFormats } from './formatRegistry';
@@ -74,20 +76,22 @@ export interface PassageFormatEntry {
 }
 
 /**
- * The declared order - and the whole of what either dialog offers.
- *
- * Block quote first (it is the default), then the two other quotation shapes,
- * then the per-verse heading layout, then the template.
+ * Each offered format's number - and the whole of what either dialog offers.
+ * Most wanted first. 6-8 are free for new formats; the template stays at 9.
  */
-export const PASSAGE_FORMAT_ORDER: readonly string[] = [
-  'blockquote',
-  'blockquote-numbered',
-  'inline-quote',
-  'heading-per-verse',
-  'template',
-  // Added last so the digit shortcuts people have learned (1-5) do not move; it is the default all the same.
-  'reference-first',
-];
+export const PASSAGE_FORMAT_NUMBERS: Readonly<Record<string, number>> = {
+  'reference-first': 1,
+  'blockquote-numbered': 2,
+  'blockquote': 3,
+  'inline-quote': 4,
+  'heading-per-verse': 5,
+  'template': 9,
+};
+
+/** The offered formats in number order. */
+export const PASSAGE_FORMAT_ORDER: readonly string[] = Object.entries(PASSAGE_FORMAT_NUMBERS)
+  .sort((a, b) => a[1] - b[1])
+  .map(([id]) => id);
 
 /** What the dialogs open on when nothing has been chosen before. */
 export const DEFAULT_PASSAGE_FORMAT_ID = 'reference-first';
@@ -188,16 +192,16 @@ export function getPassageFormatCatalog(
 ): PassageFormatEntry[] {
   const entries: PassageFormatEntry[] = [];
 
-  PASSAGE_FORMAT_ORDER.forEach((id, index) => {
-    const entry = buildEntry(id, index + 1);
+  for (const id of PASSAGE_FORMAT_ORDER) {
+    const entry = buildEntry(id, PASSAGE_FORMAT_NUMBERS[id]);
     if (entry) entries.push(entry);
-  });
+  }
 
   // A clipboard format registered without being added to the declared order
   // still has to be offered - it is just numbered past the end, so it cannot
   // renumber anything above it. Retired ids are the exception: they are
   // registered on purpose and must stay off the list.
-  let next = PASSAGE_FORMAT_ORDER.length + 1;
+  let next = Math.max(...Object.values(PASSAGE_FORMAT_NUMBERS)) + 1;
   for (const format of getAllFormats()) {
     if (PASSAGE_FORMAT_ORDER.includes(format.id)) continue;
     if (isLegacyPassageFormat(format.id)) continue;

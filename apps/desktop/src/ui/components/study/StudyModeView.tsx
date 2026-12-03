@@ -272,7 +272,6 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
     // runs" problem the interlinear path had.
     if (studyDataPending) return;
     if (reflowedScrollTriggerRef.current === scrollTrigger) return;
-    reflowedScrollTriggerRef.current = scrollTrigger;
 
     // A previewed verse wins: following a link deliberately leaves the
     // selection where it was, so centring the selection would scroll to the
@@ -281,11 +280,14 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
     const target = previewVerseId
       ? findVerseElement(rootRef.current, previewVerseId)
       : selectedVerseRef.current;
+    // Not there yet (the previous chapter is still on screen): keep the
+    // trigger for the render that brings the verse in.
     if (!target) return;
+    reflowedScrollTriggerRef.current = scrollTrigger;
 
     target.scrollIntoView({ behavior: 'auto', block: 'center' });
     if (previewVerseId) restartArrivalFlash(target);
-  }, [studyDataPending, scrollTrigger, scrollMode, selectedVerseRef, previewVerseId]);
+  }, [studyDataPending, scrollTrigger, scrollMode, selectedVerseRef, previewVerseId, verses]);
 
   const handleOptionsChange = (newOptions: Partial<StudyModeOptions>) => {
     setStudyOptions(tabId, newOptions);
@@ -497,6 +499,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
                     {studyOptions.showCrossReferences && (
                       <CrossReferenceDisplay
                         moduleRefs={crossRefs}
+                        verseId={verse.verse_id}
                         // Navigates THIS panel to the referenced verse (which
                         // may be in another book), rather than merely selecting
                         // a verse in the chapter already on screen.

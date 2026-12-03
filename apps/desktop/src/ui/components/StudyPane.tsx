@@ -815,6 +815,7 @@ const CrossReferencesSection: React.FC<{
               <ReferenceRun
                 verseIds={targetVerseIdsFromGroup(g)}
                 format="short"
+                contextVerseId={verseId ?? undefined}
                 // No "+N more" here. The inline row under each verse in the
                 // Bible text has to stay out of the reading, so it keeps the
                 // 12-reference budget; this pane is the one the reader opened

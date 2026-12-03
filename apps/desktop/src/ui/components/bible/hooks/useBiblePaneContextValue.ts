@@ -56,6 +56,7 @@ export function useBiblePaneContextValue(args: {
   handlePreviousChapter: () => void;
   handleNextChapter: () => void;
   goBackWithScroll: () => void;
+  goForwardWithScroll: () => void;
   navigateToHistoryEntryWithScroll: (i: number) => void;
 
   // Mouse / display
@@ -75,7 +76,7 @@ export function useBiblePaneContextValue(args: {
     handleNoteIndicatorClick, syncAllNotesPanelsWithVerse, setStudyPaneActiveTab,
     handleDetachPane,
     handlePreviousChapter, handleNextChapter,
-    goBackWithScroll, navigateToHistoryEntryWithScroll,
+    goBackWithScroll, goForwardWithScroll, navigateToHistoryEntryWithScroll,
     handleMouseUpWithToolbar, handleSetDisplayMode,
     versesWithNotes,
   } = args;
@@ -116,6 +117,7 @@ export function useBiblePaneContextValue(args: {
     // while the dropdown stays the curated jump list. See internals/visitStack.ts.
     canGoBack: panel.canGoBackVisit,
     goBack: panel.goBackVisit,
+    canGoForward: panel.canGoForwardVisit,
     getHistory: panel.getHistory,
     navigateToHistoryEntry: panel.navigateToHistoryEntry,
     saveScrollPosition: panel.saveScrollPosition,
@@ -154,7 +156,7 @@ export function useBiblePaneContextValue(args: {
 
     // Navigation
     handlePreviousChapter, handleNextChapter,
-    goBackWithScroll, navigateToHistoryEntryWithScroll,
+    goBackWithScroll, goForwardWithScroll, navigateToHistoryEntryWithScroll,
 
     // Verse interaction
     handleVerseClick, handleStrongsClick, handleVerseContextMenu,
@@ -206,7 +208,7 @@ export function useBiblePaneContextValue(args: {
     handleNoteIndicatorClick,
     handleDetachPane,
     handlePreviousChapter, handleNextChapter,
-    goBackWithScroll, navigateToHistoryEntryWithScroll,
+    goBackWithScroll, goForwardWithScroll, navigateToHistoryEntryWithScroll,
     handleMouseUpWithToolbar, handleSetDisplayMode,
     syncAllNotesPanelsWithVerse, setStudyPaneActiveTab,
     versesWithNotes,

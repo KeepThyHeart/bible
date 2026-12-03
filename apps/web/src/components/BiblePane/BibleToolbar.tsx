@@ -98,9 +98,8 @@ export function BibleToolbar({ onOpenSettings }: BibleToolbarProps) {
     <div class="bible-toolbar">
       <div class="bible-toolbar__left">
         {/* History navigation - far left.
-            The back arrow is `reply` — a curved, directional glyph. The
-            circular `rotate-left` it replaced is the universal "reload" mark,
-            which is not what the button does. */}
+            The back arrow is a plain left arrow: the curved `reply` glyph read
+            as "undo", and the circular `rotate-left` before it as "reload". */}
         <div class="bible-toolbar__nav" title={t('bibleToolbar.history')} ref={historyRef}>
           <button
             class="bible-toolbar__nav-btn"
@@ -109,7 +108,7 @@ export function BibleToolbar({ onOpenSettings }: BibleToolbarProps) {
             title={t('bibleToolbar.goBack')}
             aria-label={t('bibleToolbar.goBack')}
           >
-            <i class="fa-solid fa-reply kth-rtl-mirror" />
+            <i class="fa-solid fa-arrow-left kth-rtl-mirror" />
           </button>
           {/* No forward button: Back plus the Recent Passages menu covers it,
               and the menu says where it is going by name. */}

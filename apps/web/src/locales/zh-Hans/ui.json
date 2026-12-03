@@ -900,7 +900,7 @@
     "book": "第 {number} 卷"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "输入经文出处或搜索内容…（例如：约翰福音 3:16、救赎）",
+    "typeABookOrReference": "输入书卷名或经文出处...（例如：约翰福音 3:16）",
     "oldTestament": "旧约",
     "newTestament": "新约",
     "noMatchingBooks": "没有匹配的书卷",

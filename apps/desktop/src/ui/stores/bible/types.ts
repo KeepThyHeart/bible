@@ -233,6 +233,12 @@ export interface BiblePanelState {
    * `internals/visitStack.ts`.
    */
   visitStack: ChapterVisit[];
+  /**
+   * Forward button state - chapters Back has stepped off, the most recent
+   * last. Back pushes here; Forward pops; any other chapter change empties it,
+   * as a browser does. Session-only: never persisted.
+   */
+  forwardStack: ChapterVisit[];
   versesByTab: Map<string, BibleVerse[]>;
   loadingByTab: Map<string, boolean>;
   errorByTab: Map<string, string | null>;
@@ -259,6 +265,7 @@ export function createDefaultPanelState(): BiblePanelState {
     historyIndex: -1,
     maxHistorySize: 10,
     visitStack: [],
+    forwardStack: [],
     versesByTab: new Map(),
     loadingByTab: new Map(),
     errorByTab: new Map(),

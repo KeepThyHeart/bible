@@ -241,12 +241,18 @@ export function useChapterStudyData(
   showCrossRefs: boolean,
   provider: StudyOverviewProvider = studyOverviewProvider
 ): ChapterStudyData {
-  const [data, setData] = useState<ChapterStudyData>(EMPTY);
-
   // Depend on the id list by value, not identity: `verses` is a fresh array on
   // every render of the parent, and depending on it re-ran the whole load on
   // unrelated re-renders.
   const verseKey = verseIds.join(',');
+  // What the data was loaded for. `resolved` is only reported for the inputs
+  // of THIS render: the effect below resets the data a commit late, so without
+  // the key a chapter change rendered one frame with the previous chapter's
+  // data still "resolved" - and Study mode spent its one scroll-to-verse for
+  // the navigation on a chapter that was about to be replaced.
+  const loadKey = `${verseKey}|${bookNumber}|${chapter}|${showCrossRefs}`;
+  const [state, setState] = useState<{ key: string | null; data: ChapterStudyData }>({ key: null, data: EMPTY });
+  const setData = (next: ChapterStudyData) => setState({ key: loadKey, data: next });
 
   useEffect(() => {
     let cancelled = false;
@@ -298,5 +304,6 @@ export function useChapterStudyData(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [verseKey, bookNumber, chapter, showCrossRefs, provider]);
 
-  return data;
+  // Data loaded for other inputs is stale: report it as still loading.
+  return state.key === loadKey ? state.data : EMPTY;
 }

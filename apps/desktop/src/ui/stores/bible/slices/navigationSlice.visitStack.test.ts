@@ -281,3 +281,83 @@ describe('Back button - session persistence', () => {
     expect(visits()).toEqual(['45:8']);
   });
 });
+
+describe('Forward button - redoing a Back', () => {
+  beforeEach(() => {
+    useBibleStore.setState({ panels: new Map(), availableBibles: [KJV], initialLoadComplete: false });
+    useBibleStore.getState().initPanel(PANEL);
+    useBibleStore.getState().openBible(PANEL, KJV.abbreviation, KJV.name);
+  });
+
+  it('starts disabled and enables only after Back', async () => {
+    const store = useBibleStore.getState();
+    expect(store.canGoForwardVisit(PANEL)).toBe(false);
+
+    await store.loadChapter(PANEL, 45, 8);
+    expect(useBibleStore.getState().canGoForwardVisit(PANEL)).toBe(false);
+
+    await useBibleStore.getState().goBackVisit(PANEL);
+    expect(where()).toBe('43:3');
+    expect(useBibleStore.getState().canGoForwardVisit(PANEL)).toBe(true);
+  });
+
+  it('returns, step by step, to every chapter Back left, and Back works again after', async () => {
+    const store = useBibleStore.getState();
+    await store.loadChapter(PANEL, 43, 4);
+    await store.loadChapter(PANEL, 45, 8);
+
+    await useBibleStore.getState().goBackVisit(PANEL);
+    await useBibleStore.getState().goBackVisit(PANEL);
+    expect(where()).toBe('43:3');
+
+    await useBibleStore.getState().goForwardVisit(PANEL);
+    expect(where()).toBe('43:4');
+    await useBibleStore.getState().goForwardVisit(PANEL);
+    expect(where()).toBe('45:8');
+    expect(useBibleStore.getState().canGoForwardVisit(PANEL)).toBe(false);
+
+    // Forward re-records the visits, so the Back stack is whole again.
+    expect(visits()).toEqual(['43:3', '43:4', '45:8']);
+    await useBibleStore.getState().goBackVisit(PANEL);
+    expect(where()).toBe('43:4');
+  });
+
+  it('lands on the verse the reader had selected when they pressed Back', async () => {
+    const store = useBibleStore.getState();
+    await store.navigateToVerse(PANEL, VerseIdHelper.calculate(45, 8, 1));
+    useBibleStore.getState().setSelectedVerse(PANEL, VerseIdHelper.calculate(45, 8, 28));
+
+    await useBibleStore.getState().goBackVisit(PANEL);
+    await useBibleStore.getState().goForwardVisit(PANEL);
+
+    expect(panelState().selectedVerseId).toBe(VerseIdHelper.calculate(45, 8, 28));
+  });
+
+  it('is cleared by any new navigation to another chapter, as in a browser', async () => {
+    const store = useBibleStore.getState();
+    await store.loadChapter(PANEL, 45, 8);
+    await useBibleStore.getState().goBackVisit(PANEL);
+    expect(useBibleStore.getState().canGoForwardVisit(PANEL)).toBe(true);
+
+    await useBibleStore.getState().loadChapter(PANEL, 1, 1);
+    expect(useBibleStore.getState().canGoForwardVisit(PANEL)).toBe(false);
+  });
+
+  it('survives moving to another verse in the same chapter', async () => {
+    const store = useBibleStore.getState();
+    await store.loadChapter(PANEL, 45, 8);
+    await useBibleStore.getState().goBackVisit(PANEL);
+
+    await useBibleStore.getState().navigateToVerse(PANEL, JOHN_3_16);
+    expect(useBibleStore.getState().canGoForwardVisit(PANEL)).toBe(true);
+  });
+
+  it('is emptied by Clear history', async () => {
+    const store = useBibleStore.getState();
+    await store.loadChapter(PANEL, 45, 8);
+    await useBibleStore.getState().goBackVisit(PANEL);
+
+    useBibleStore.getState().clearAllHistory();
+    expect(useBibleStore.getState().canGoForwardVisit(PANEL)).toBe(false);
+  });
+});

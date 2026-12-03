@@ -900,7 +900,7 @@
     "book": "سفر {number}"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "اكتب مرجعًا أو ابحث... (مثل يوحنا 3:16، فداء)",
+    "typeABookOrReference": "اكتب سفرًا أو مرجعًا... (مثل: يوحنا 3:16)",
     "oldTestament": "العهد القديم",
     "newTestament": "العهد الجديد",
     "noMatchingBooks": "لا توجد أسفار مطابقة",

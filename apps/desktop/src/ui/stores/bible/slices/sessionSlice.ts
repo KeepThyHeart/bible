@@ -300,6 +300,7 @@ export const createSessionSlice: StateCreator<BibleState, [], [], SessionSlice> 
           navigationHistory: history,
           historyIndex,
           visitStack,
+          forwardStack: [],
           ...(parallelChanged ? { parallelVersions } : {}),
         }, createDefaultPanelState)
       });

@@ -18,6 +18,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   PASSAGE_FORMAT_ORDER,
+  PASSAGE_FORMAT_NUMBERS,
   DEFAULT_PASSAGE_FORMAT_ID,
   LEGACY_PASSAGE_FORMAT_IDS,
   MAX_FORMAT_SHORTCUT,
@@ -32,19 +33,22 @@ import {
 import { getAllFormats } from './formatRegistry';
 
 describe('the passage format catalog', () => {
-  it('offers six formats: the quotation shapes, the template, then reference first', () => {
+  it('offers six formats, most wanted first, the template last', () => {
     expect(getPassageFormatCatalog().map(e => e.id)).toEqual([
-      'blockquote',
+      'reference-first',
       'blockquote-numbered',
+      'blockquote',
       'inline-quote',
       'heading-per-verse',
       'template',
-      'reference-first',
     ]);
   });
 
-  it('numbers them 1..n in that order', () => {
-    expect(getPassageFormatCatalog().map(e => e.number)).toEqual([1, 2, 3, 4, 5, 6]);
+  it('numbers them most-wanted first, with the template held at 9', () => {
+    expect(getPassageFormatCatalog().map(e => e.number)).toEqual([1, 2, 3, 4, 5, 9]);
+    expect(getPassageFormatByNumber(1)?.id).toBe('reference-first');
+    expect(getPassageFormatByNumber(9)?.id).toBe('template');
+    expect(getPassageFormatByNumber(6)).toBeUndefined();
   });
 
   it('opens on reference first when nothing has been chosen before', () => {
@@ -68,12 +72,12 @@ describe('the passage format catalog', () => {
     expect(byId.get('template')).toBe('clipboard');
   });
 
-  // Numbers come from the declared order, not from the position of a resolved
-  // entry - so a format that stopped resolving would drop out without shifting
-  // the ones after it.
-  it('takes each number from the declared order', () => {
+  // Numbers are declared, not taken from the position of a resolved entry -
+  // so a format that stopped resolving would drop out without shifting the
+  // others.
+  it('takes each number from the declared numbers', () => {
     for (const entry of getPassageFormatCatalog()) {
-      expect(entry.number).toBe(PASSAGE_FORMAT_ORDER.indexOf(entry.id) + 1);
+      expect(entry.number).toBe(PASSAGE_FORMAT_NUMBERS[entry.id]);
     }
   });
 
@@ -135,7 +139,7 @@ describe('the passage format catalog', () => {
       expect(legacy.legacy).toBe(true);
       expect(legacy.number).toBe(0);
       // Numbering of the offered formats is untouched by the extra entry.
-      expect(entries.slice(0, 6).map(e => e.number)).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(entries.slice(0, 6).map(e => e.number)).toEqual([1, 2, 3, 4, 5, 9]);
     });
 
     it('ignores an includeIds entry that is not retired', () => {
@@ -163,18 +167,17 @@ describe('the passage format catalog', () => {
   });
 
   describe('the digit shortcut', () => {
-    it('resolves 1..n to the format with that number', () => {
-      expect(resolveFormatShortcut('1')?.id).toBe('blockquote');
+    it('resolves each digit to the format with that number', () => {
+      expect(resolveFormatShortcut('1')?.id).toBe('reference-first');
       expect(resolveFormatShortcut('2')?.id).toBe('blockquote-numbered');
-      expect(resolveFormatShortcut('3')?.id).toBe('inline-quote');
-      expect(resolveFormatShortcut('4')?.id).toBe('heading-per-verse');
-      expect(resolveFormatShortcut('5')?.id).toBe('template');
-      expect(resolveFormatShortcut('6')?.id).toBe('reference-first');
+      expect(resolveFormatShortcut('3')?.id).toBe('blockquote');
+      expect(resolveFormatShortcut('4')?.id).toBe('inline-quote');
+      expect(resolveFormatShortcut('5')?.id).toBe('heading-per-verse');
+      expect(resolveFormatShortcut('9')?.id).toBe('template');
     });
 
-    it('claims nothing beyond the formats that exist', () => {
-      expect(resolveFormatShortcut('7')).toBeUndefined();
-      expect(resolveFormatShortcut('9')).toBeUndefined();
+    it('claims nothing for the unused numbers', () => {
+      for (const key of ['6', '7', '8']) expect(resolveFormatShortcut(key)).toBeUndefined();
       expect(MAX_FORMAT_SHORTCUT).toBe(9);
     });
 

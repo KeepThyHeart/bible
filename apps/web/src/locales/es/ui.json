@@ -900,7 +900,7 @@
     "book": "Libro {number}"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "Escriba una referencia o busque... (p. ej., Juan 3:16, redención)",
+    "typeABookOrReference": "Escriba un libro o una referencia... (p. ej., Juan 3:16)",
     "oldTestament": "Antiguo Testamento",
     "newTestament": "Nuevo Testamento",
     "noMatchingBooks": "Ningún libro coincide",

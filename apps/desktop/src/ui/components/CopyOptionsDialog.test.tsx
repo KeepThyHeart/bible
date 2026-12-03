@@ -218,12 +218,12 @@ describe('CopyOptionsDialog', () => {
       const radios = screen.getAllByRole('radio') as HTMLInputElement[];
       expect(radios.map(r => r.value)).toEqual(getPassageFormatCatalog().map(f => f.id));
       expect(radios.map(r => r.value)).toEqual([
-        'blockquote',
+        'reference-first',
         'blockquote-numbered',
+        'blockquote',
         'inline-quote',
         'heading-per-verse',
         'template',
-        'reference-first',
       ]);
     });
 
@@ -233,7 +233,7 @@ describe('CopyOptionsDialog', () => {
       const badges = Array.from(
         document.body.querySelectorAll('[data-format-number]'),
       ) as HTMLElement[];
-      expect(badges.map(b => b.textContent)).toEqual(['1', '2', '3', '4', '5', '6']);
+      expect(badges.map(b => b.textContent)).toEqual(['1', '2', '3', '4', '5', '9']);
       // A hint, not part of the format's name: a screen reader reading "three
       // inline quote" would announce a count.
       expect(badges.every(b => b.getAttribute('aria-hidden') === 'true')).toBe(true);
@@ -557,10 +557,10 @@ describe('CopyOptionsDialog: the number-key shortcuts', () => {
     // Clicking a radio moves focus out of the reference box.
     await user.click(format('Block quote'));
 
-    await user.keyboard('4');
+    await user.keyboard('5');
     expect(format('Verse headings').checked).toBe(true);
 
-    await user.keyboard('3');
+    await user.keyboard('4');
     expect(format('Inline quote').checked).toBe(true);
   });
 
