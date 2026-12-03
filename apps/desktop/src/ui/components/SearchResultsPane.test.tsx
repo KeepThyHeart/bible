@@ -339,16 +339,16 @@ describe('SearchResultsPane', () => {
     const hit = (n: number) => ({ verseId: 43003016 + n, reference: `John 3:${16 + n}`, text: 'Text', type: 'exact', module: 'KJV' });
 
     it('zero keyword hits: suggests Ideas search with an explanation; clicking switches and runs it', async () => {
-      const setSemanticMode = vi.fn();
-      Object.assign(mockSearchStore, { ...defaultSearchState, resultsForQuery: 'how do I forgive', semanticAvailable: true, setSemanticMode });
+      const requestIdeasMode = vi.fn();
+      Object.assign(mockSearchStore, { ...defaultSearchState, resultsForQuery: 'how do I forgive', semanticAvailable: true, requestIdeasMode });
       renderWithProviders(<SearchResultsPane />);
       const suggestion = screen.getByTestId('ideas-suggestion');
       expect(suggestion).toHaveAttribute('data-variant', 'none');
       expect(suggestion).toHaveTextContent('No verses contain these words. Try Ideas Search?');
       expect(suggestion).toHaveTextContent(/similar meaning/);
-      expect(setSemanticMode).not.toHaveBeenCalled();
+      expect(requestIdeasMode).not.toHaveBeenCalled();
       await userEvent.click(screen.getByTestId('try-ideas-search'));
-      expect(setSemanticMode).toHaveBeenCalledWith(true);
+      expect(requestIdeasMode).toHaveBeenCalled();
     });
 
     it('a few keyword hits: a one-line banner above the list', () => {
@@ -990,6 +990,20 @@ describe('SearchResultsPane', () => {
       renderWithProviders(<SearchResultsPane />);
       expect(screen.getByTestId('semantic-note')).toHaveTextContent('unavailable right now');
       expect(screen.queryByTestId('semantic-note-turn-on')).toBeNull();
+    });
+
+    it('webBlocked: replaces the results with a prominent state; both buttons work', async () => {
+      const requestIdeasMode = vi.fn();
+      const setSemanticMode = vi.fn();
+      semanticState({ semanticNotice: { kind: 'webBlocked' }, semanticSource: null, requestIdeasMode, setSemanticMode });
+      renderWithProviders(<SearchResultsPane />);
+      expect(screen.getByTestId('ideas-web-blocked')).toHaveTextContent('Ideas search needs web requests, which are turned off');
+      expect(screen.queryByTestId('semantic-note')).toBeNull();
+      expect(screen.queryByText('No matches')).toBeNull();
+      await userEvent.click(screen.getByTestId('ideas-web-blocked-turn-on'));
+      expect(requestIdeasMode).toHaveBeenCalled();
+      await userEvent.click(screen.getByTestId('ideas-web-blocked-keyword'));
+      expect(setSemanticMode).toHaveBeenCalledWith(false);
     });
 
     it('unavailable and rephrase have notes', () => {

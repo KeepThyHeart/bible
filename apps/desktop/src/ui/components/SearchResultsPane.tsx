@@ -127,6 +127,7 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
   const toggleSemanticMode = useSearchStore(s => s.toggleSemanticMode);
   const hasExactPhraseMatch = useSearchStore(s => s.hasExactPhraseMatch);
   const setSemanticMode = useSearchStore(s => s.setSemanticMode);
+  const requestIdeasMode = useSearchStore(s => s.requestIdeasMode);
   const toggleIncludeRelatedWords = useSearchStore(s => s.toggleIncludeRelatedWords);
   const searchStrongsNumber = useSearchStore(s => s.searchStrongsNumber);
   const retrySearchInModule = useSearchStore(s => s.retrySearchInModule);
@@ -464,10 +465,11 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
   const offerIdeas = semanticAvailable && !!resultsForQuery && !StrongsNumberHelper.isStrongsNumber(resultsForQuery.trim());
   // Same as picking Ideas in the search-type menu: switches this tab and runs
   // the query (through the consent dialog when it is needed).
-  const tryIdeasSearch = () => setSemanticMode(true);
+  const tryIdeasSearch = () => { void requestIdeasMode(); };
+  const webBlocked = isSemanticMode && semanticNotice?.kind === 'webBlocked';
 
   const semanticNote = (() => {
-    if (!semanticNotice) return null;
+    if (!semanticNotice || semanticNotice.kind === 'webBlocked') return null;
     const source = semanticSource === 'local' ? 'local' : 'keyword';
     const resetAtMs = 'resetAtMs' in semanticNotice ? semanticNotice.resetAtMs : undefined;
     const time = resetAtMs ? localizer.formatDate(new Date(resetAtMs), { timeStyle: 'short' }) : '';
@@ -703,7 +705,7 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
         )}
 
         {/* Online meaning search note (task 0190); renders only when a notice came back. */}
-        {!isLoading && !error && hasQuery && (isSemanticMode || semanticNotice) && semanticNote && (
+        {!isLoading && !error && hasQuery && (isSemanticMode || semanticNotice) && semanticNote && !webBlocked && (
           <div
             className="px-md py-sm border-b border-accent-soft text-sm text-text-secondary"
             data-testid="semantic-note"
@@ -754,7 +756,37 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
         {/* Semantic Results */}
         {!isLoading && !error && isSemanticMode && (
           <>
-            {semanticResults.length === 0 && resultsForQuery && (
+            {webBlocked && (
+              <div
+                className="flex flex-col items-center justify-center h-full p-lg text-text-secondary"
+                data-testid="ideas-web-blocked"
+                role="alert"
+              >
+                <LightbulbIcon className="w-16 h-16 mb-md text-text-muted" />
+                <div className="text-lg font-semibold mb-sm text-text-primary">{t('searchResultsPane.webBlocked.title')}</div>
+                <div className="text-sm text-center max-w-md mb-md">{t('searchResultsPane.webBlocked.hint')}</div>
+                <div className="flex flex-wrap gap-sm justify-center">
+                  <button
+                    type="button"
+                    onClick={() => void requestIdeasMode()}
+                    data-testid="ideas-web-blocked-turn-on"
+                    className="px-md py-xs rounded bg-accent text-white cursor-pointer hover:opacity-90"
+                  >
+                    {t('searchResultsPane.webBlocked.turnOn')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSemanticMode(false)}
+                    data-testid="ideas-web-blocked-keyword"
+                    className="px-md py-xs rounded border border-border cursor-pointer hover:bg-background-active"
+                  >
+                    {t('searchResultsPane.webBlocked.useKeyword')}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {!webBlocked && semanticResults.length === 0 && resultsForQuery && (
               <div className="flex flex-col items-center justify-center h-full p-lg text-text-secondary">
                 <svg className="w-16 h-16 mb-md text-text-muted" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -766,7 +798,7 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
               </div>
             )}
 
-            {semanticResults.length > 0 && (
+            {!webBlocked && semanticResults.length > 0 && (
               <>
                 <div ref={isSemanticMode ? listRef : undefined}>
                   {/*

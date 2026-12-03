@@ -617,7 +617,7 @@ export interface ElectronAPI {
   // requested one took effect.
   network: {
     getAllowWebRequests: () => Promise<Result<boolean>>;
-    setAllowWebRequests: (allow: boolean) => Promise<Result<boolean>>;
+    setAllowWebRequests: (allow: boolean, reason?: string) => Promise<Result<boolean>>;
     /** @deprecated Inverse of the above; kept for existing callers. */
     getOfflineMode: () => Promise<Result<boolean>>;
     /** @deprecated Inverse of the above; kept for existing callers. */
@@ -1349,8 +1349,8 @@ const electronAPI: ElectronAPI = {
 
   network: {
     getAllowWebRequests: () => typedInvoke('network:get-allow-web-requests'),
-    setAllowWebRequests: (allow: boolean) =>
-      typedInvoke('network:set-allow-web-requests', allow),
+    setAllowWebRequests: (allow: boolean, reason?: string) =>
+      typedInvoke('network:set-allow-web-requests', allow, reason),
     getOfflineMode: () => typedInvoke('network:get-offline-mode'),
     setOfflineMode: (offline: boolean) =>
       typedInvoke('network:set-offline-mode', offline),

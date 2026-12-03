@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SearchTypeSelector from './SearchTypeSelector';
 import { ContextProvider, type AppServices } from '../contexts/ContextProvider';
 import { useSearchStore } from '../stores/useSearchStore';
+import { useNetworkStore } from '../stores/useNetworkStore';
 import { enT } from '../testing/enCatalog';
 
 const services = {
@@ -162,5 +163,32 @@ describe('SearchTypeSelector', () => {
     expect(screen.getByTestId('search-type-menu')).toBeInTheDocument();
     await user.tab();
     expect(screen.queryByTestId('search-type-menu')).not.toBeInTheDocument();
+  });
+
+  describe('with web requests off and no local pack', () => {
+    const online = { configured: true, consent: 'granted' as const, noticeVersion: 1, source: 'online' as const };
+    afterEach(() => useNetworkStore.setState({ allowWebRequests: false, loaded: false }));
+
+    it('keeps Ideas visible with a hint and asks before switching; declining stays on keyword', async () => {
+      const requestAllow = vi.fn().mockResolvedValue(false);
+      useNetworkStore.setState({ allowWebRequests: false, loaded: true, requestAllow, load: vi.fn().mockResolvedValue(undefined) });
+      useSearchStore.setState({ semanticAvailable: false, remoteSemanticStatus: online });
+      const user = userEvent.setup();
+      renderSelector();
+      await user.click(screen.getByTestId('search-type-button'));
+      expect(screen.getByTestId('search-type-ideas')).toHaveTextContent('Needs web requests (currently off)');
+      await user.click(screen.getByTestId('search-type-ideas'));
+      expect(requestAllow).toHaveBeenCalledWith(true, 'ideas');
+      expect(useSearchStore.getState().isSemanticMode).toBe(false);
+    });
+
+    it('shows no hint when the local pack is installed', async () => {
+      useNetworkStore.setState({ allowWebRequests: false, loaded: true });
+      useSearchStore.setState({ semanticAvailable: true, remoteSemanticStatus: online });
+      const user = userEvent.setup();
+      renderSelector();
+      await user.click(screen.getByTestId('search-type-button'));
+      expect(screen.getByTestId('search-type-ideas')).not.toHaveTextContent('web requests');
+    });
   });
 });
