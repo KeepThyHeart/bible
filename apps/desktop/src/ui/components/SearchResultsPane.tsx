@@ -327,7 +327,7 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
   useEffect(() => { clearSelection(); }, [resultsForQuery, isSemanticMode, searchResults, semanticResults, clearSelection]);
 
   const announceSelection = (count: number) => {
-    if (count > 0) announce(t('searchResultsPane.selectedAnnounce', { count }));
+    announce(count > 0 ? t('searchResultsPane.selectedAnnounce', { count }) : t('searchResultsPane.selectionCleared'));
   };
 
   /** Ctrl/Cmd+Click toggles, Shift+Click selects a range; both return true (no navigation). */
@@ -363,6 +363,7 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
       e.preventDefault();
       e.stopPropagation();
       clearSelection();
+      announceSelection(0);
       return true;
     }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && !window.getSelection()?.toString()) {
@@ -1262,6 +1263,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, on
         lastClicked ? ' bg-background-warm border-s-3 border-s-accent ps-3' : ''
       }${selected ? ' bg-accent-soft outline outline-2 -outline-offset-2 outline-accent' : ''}`}
       onClick={onClick}
+      onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}
       data-testid="search-result"
       data-selected={selected ? 'true' : undefined}
       data-approximate={approximate ? 'true' : undefined}
@@ -1390,6 +1392,7 @@ const SemanticResultItem: React.FC<SemanticResultItemProps> = ({ result, onClick
         lastClicked ? ' bg-background-warm border-s-3 border-s-accent ps-3' : ''
       }${selected ? ' bg-accent-soft outline outline-2 -outline-offset-2 outline-accent' : ''}`}
       onClick={onClick}
+      onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}
       data-testid="semantic-result"
       data-selected={selected ? 'true' : undefined}
       data-last-clicked={lastClicked ? 'true' : undefined}

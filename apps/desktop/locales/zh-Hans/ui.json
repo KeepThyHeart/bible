@@ -4,6 +4,7 @@
   "searchResultsPane.selectedCount": "{count} results selected",
   "searchResultsPane.selectedSrLabel": "Selected.",
   "searchResultsPane.selectedAnnounce": "{count, plural, one {# result selected} other {# results selected}}",
+  "searchResultsPane.selectionCleared": "Selection cleared",
   "searchResultsPane.copyOptionsOnePassage": "Copy with options works on one passage at a time. Use Copy for several separate passages.",
   "searchResultsPane.copyWithOptions": "复制选项…",
   "searchResultsPane.resultMenuLabel": "搜索结果操作",

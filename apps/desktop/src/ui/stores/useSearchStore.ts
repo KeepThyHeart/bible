@@ -1614,6 +1614,18 @@ export const useSearchStore = create<SearchState>((set, get) => {
       if (!isLatestRequest(sessionId, 'semantic', ticket)) return;
       // With the online service configured, "nothing answered" means the user is
       // on keyword search: leave semantic mode (not persisted) and say why.
+      // A blocked network is not "unavailable": stay in Ideas mode with the blocked state.
+      if (/network_blocked|Web requests are switched off/i.test(String((error as { message?: string; code?: string })?.message ?? '') + String((error as { code?: string })?.code ?? ''))) {
+        patchSession(sessionId, {
+          semanticResults: [],
+          semanticSource: null,
+          semanticNotice: { kind: 'webBlocked' },
+          semanticRateLimit: null,
+          semanticVisibleCount: SEMANTIC_INITIAL_VISIBLE,
+          isSemanticSearching: false,
+        });
+        return;
+      }
       const st = get().remoteSemanticStatus;
       const fallbackNotice: RemoteSemantic.SemanticNotice | null = st?.configured && st.source !== 'off'
         ? (st.consent === 'declined' ? { kind: 'declined' } : { kind: 'unavailable' })

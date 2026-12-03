@@ -325,6 +325,8 @@ describe('DockviewLayout', () => {
       onOverlay(overlayEvent('tab', 'g1'));
       fireEvent(document, new Event('dragend'));
       expect(screen.queryByTestId('gate-dialog')).toBeNull();
+      // a native drag start cancels the pointer gesture before any overlay fires
+      fireEvent.pointerCancel(window);
       // a drag that goes over another group
       onOverlay(overlayEvent('content', 'g2'));
       expect(screen.queryByTestId('gate-dialog')).toBeNull(); // not mid-drag

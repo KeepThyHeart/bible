@@ -113,6 +113,8 @@ export function useBibleKeyboard({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!((e.ctrlKey || e.metaKey) && e.key === 'c')) return;
+      // Another widget already answered this Ctrl+C (a search result row copies itself).
+      if (e.defaultPrevented) return;
 
       // Where is the caret? A DOM text selection inside the Bible pane means
       // the reader wants those words; one outside it means they are copying

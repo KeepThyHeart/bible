@@ -473,9 +473,10 @@ const DockviewLayout: React.FC<DockviewLayoutProps> = ({ savedLayout, layoutDeci
         gatedHoverRef.current = false;
         return false;
       }
-      if (exceedsDragThreshold(dragOriginRef.current, { x: nativeEvent.clientX, y: nativeEvent.clientY })) {
-        gatedHoverRef.current = true;
-      }
+      // Over another group or an edge means the pointer has long passed any drag threshold (and the
+      // browser's pointercancel at drag start has already cleared the pointerdown origin).
+      void nativeEvent;
+      gatedHoverRef.current = true;
       return true;
     };
     // The drop offer itself: preventing it means dockview never arms a drop there.
