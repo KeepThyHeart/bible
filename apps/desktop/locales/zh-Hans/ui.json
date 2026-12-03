@@ -1962,6 +1962,7 @@
   "featurePacks.sideloadPending": "正在读取软件包…",
   "advancedPaneManagerGate.title": "高级布局功能",
   "advancedPaneManagerGate.body": "重新排列您的工作区是一项高级功能，默认处于关闭状态。如果您想开启它，随时可以使用顶部的“布局”按钮恢复到默认布局。",
+  "advancedPaneManagerGate.tabsAlwaysOk": "Reordering tabs within their own tab strip is always allowed. Moving a tab to another pane, or splitting or floating panes, is the advanced part.",
   "advancedPaneManagerGate.checkboxLabel": "启用高级窗格管理器（允许我拖动窗格来重新排列布局）",
   "advancedPaneManagerGate.retryHint": "启用后，请再次拖动该窗格以移动它。",
   "advancedPaneManagerGate.cancel": "取消",

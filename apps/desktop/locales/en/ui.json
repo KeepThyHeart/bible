@@ -1964,6 +1964,7 @@
   "featurePacks.sideloadPending": "Reading package…",
   "advancedPaneManagerGate.title": "Advanced layout features",
   "advancedPaneManagerGate.body": "Rearranging your workspace is an advanced feature, and it's off by default.  If you want to turn it on, you can always get back to a default layout by using the Layout button at the top.",
+  "advancedPaneManagerGate.tabsAlwaysOk": "Reordering tabs within their own tab strip is always allowed. Moving a tab to another pane, or splitting or floating panes, is the advanced part.",
   "advancedPaneManagerGate.checkboxLabel": "Enable Advanced Pane Manager (let me drag panes to rearrange them)",
   "advancedPaneManagerGate.retryHint": "Once enabled, drag the pane again to move it.",
   "advancedPaneManagerGate.cancel": "Cancel",

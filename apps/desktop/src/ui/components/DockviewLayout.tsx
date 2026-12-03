@@ -25,7 +25,7 @@ import { useIsAppActive } from '../apps/appHost';
 import { DEFAULT_LAYOUT_PRESET_ID } from '../presets';
 import { zeroSizedGroupIds } from '../services/PresetApplier';
 import { sanitizeDockviewState, type LayoutRepairLogEntry } from '../services/LayoutStateSanitizer';
-import { exceedsDragThreshold, gateDragEvent } from '../services/AdvancedPaneManagerGate';
+import { exceedsDragThreshold, gateDragEvent, isAllowedWithoutAdvanced } from '../services/AdvancedPaneManagerGate';
 
 /**
  * Recreate the Bible panels that a restored session describes but the layout
@@ -257,6 +257,11 @@ const DockviewLayout: React.FC<DockviewLayoutProps> = ({ savedLayout, layoutDeci
   const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
   /** A drag was canceled below the threshold; keep watching this gesture. */
   const pendingGateRef = useRef(false);
+  /**
+   * A tab drag hovered somewhere only Advanced mode allows (and its drop offer was
+   * suppressed). The dialog waits for the drag to end rather than interrupting it.
+   */
+  const gatedHoverRef = useRef(false);
 
   /**
    * Cancel a gated drag, and decide whether it has earned the modal yet.
@@ -309,8 +314,16 @@ const DockviewLayout: React.FC<DockviewLayoutProps> = ({ savedLayout, layoutDeci
     window.addEventListener('pointermove', onPointerMove, true);
     window.addEventListener('pointerup', endGesture, true);
     window.addEventListener('pointercancel', endGesture, true);
+    // A tab drag that wandered over a disallowed target: explain once, after it ends.
+    const onDragEnd = () => {
+      if (!gatedHoverRef.current) return;
+      gatedHoverRef.current = false;
+      if (!usePreferencesStore.getState().advancedPaneManagerEnabled) setShowAdvancedGateModal(true); // allow-getstate: DOM event callback - runs outside React render
+    };
+    document.addEventListener('dragend', onDragEnd, true);
 
     return () => {
+      document.removeEventListener('dragend', onDragEnd, true);
       workbench.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('pointermove', onPointerMove, true);
       window.removeEventListener('pointerup', endGesture, true);
@@ -437,17 +450,41 @@ const DockviewLayout: React.FC<DockviewLayoutProps> = ({ savedLayout, layoutDeci
     // effect-setup time) since the user can flip it from Preferences or from
     // the gate dialog itself without a new dockview instance being created.
     // `handleGatedDrag` also applies the movement threshold - see above.
-    const willDragPanelDisposable = api.onWillDragPanel((event) => {
-      handleGatedDrag(event.nativeEvent, () => event.nativeEvent.preventDefault());
+    // Tab drags start even without Advanced mode: reordering inside the tab strip is always allowed.
+    // Every other place the tab could land is refused below (overlay suppressed, drop cancelled).
+    const willDragPanelDisposable = api.onWillDragPanel(() => {
+      gatedHoverRef.current = false;
     });
     const willDragGroupDisposable = api.onWillDragGroup((event) => {
       handleGatedDrag(event.nativeEvent, () => event.nativeEvent.preventDefault());
     });
-    // Backstop for any drop path that doesn't route through the will-drag
-    // events above (e.g. a drag that originated outside dockview's own tab/
-    // group handles). Cancels the drop itself rather than the drag start.
+    /** Judge one prospective drop; true when it must be refused. */
+    const refuseDrop = (
+      kind: 'tab' | 'header_space' | 'content' | 'edge',
+      targetGroupId: string | undefined,
+      data: { groupId?: string; panelId?: string | null } | undefined,
+      nativeEvent: DragEvent,
+    ): boolean => {
+      if (usePreferencesStore.getState().advancedPaneManagerEnabled) return false; // allow-getstate: dockview event callback - runs outside React render
+      // Not a dockview panel drag (a file, text...): not ours to judge.
+      if (!data) return false;
+      if (isAllowedWithoutAdvanced(kind, data.groupId, targetGroupId)) {
+        // Back over a place it may land (its own tab strip): nothing to explain.
+        gatedHoverRef.current = false;
+        return false;
+      }
+      if (exceedsDragThreshold(dragOriginRef.current, { x: nativeEvent.clientX, y: nativeEvent.clientY })) {
+        gatedHoverRef.current = true;
+      }
+      return true;
+    };
+    // The drop offer itself: preventing it means dockview never arms a drop there.
+    const willShowOverlayDisposable = api.onWillShowOverlay((event) => {
+      if (refuseDrop(event.kind, event.group?.id, event.getData(), event.nativeEvent)) event.preventDefault();
+    });
+    // Backstop for any drop that gets past the overlay check.
     const willDropDisposable = api.onWillDrop((event) => {
-      handleGatedDrag(event.nativeEvent, () => event.preventDefault());
+      if (refuseDrop(event.kind, event.group?.id, event.getData(), event.nativeEvent)) event.preventDefault();
     });
 
     // Create or restore layout (only if this instance has no panels yet)
@@ -519,6 +556,7 @@ const DockviewLayout: React.FC<DockviewLayoutProps> = ({ savedLayout, layoutDeci
       activePanelDisposable.dispose();
       willDragPanelDisposable.dispose();
       willDragGroupDisposable.dispose();
+      willShowOverlayDisposable.dispose();
       willDropDisposable.dispose();
       // Don't null apiRef.current here. In React StrictMode, the component
       // remounts and onReady may not fire again (dockview reuses its instance).

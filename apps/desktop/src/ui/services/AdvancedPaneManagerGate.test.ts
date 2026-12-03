@@ -4,6 +4,7 @@ import {
   gateDragEvent,
   exceedsDragThreshold,
   DRAG_GATE_THRESHOLD_PX,
+  isAllowedWithoutAdvanced,
 } from './AdvancedPaneManagerGate';
 
 describe('shouldGateDrag', () => {
@@ -133,5 +134,27 @@ describe('exceedsDragThreshold', () => {
   it('respects a custom threshold', () => {
     expect(exceedsDragThreshold(origin, { x: 120, y: 100 }, 50)).toBe(false);
     expect(exceedsDragThreshold(origin, { x: 102, y: 100 }, 1)).toBe(true);
+  });
+});
+
+describe('isAllowedWithoutAdvanced', () => {
+  it('allows reordering inside the dragged tab\'s own group (a tab, or the empty header space)', () => {
+    expect(isAllowedWithoutAdvanced('tab', 'g1', 'g1')).toBe(true);
+    expect(isAllowedWithoutAdvanced('header_space', 'g1', 'g1')).toBe(true);
+  });
+
+  it('refuses another group, even on its tabs', () => {
+    expect(isAllowedWithoutAdvanced('tab', 'g1', 'g2')).toBe(false);
+    expect(isAllowedWithoutAdvanced('header_space', 'g1', 'g2')).toBe(false);
+  });
+
+  it('refuses content (split / merge) and pane edges, even for the same group', () => {
+    expect(isAllowedWithoutAdvanced('content', 'g1', 'g1')).toBe(false);
+    expect(isAllowedWithoutAdvanced('edge', 'g1', undefined)).toBe(false);
+    expect(isAllowedWithoutAdvanced('edge', 'g1', 'g1')).toBe(false);
+  });
+
+  it('refuses when the source group is unknown', () => {
+    expect(isAllowedWithoutAdvanced('tab', undefined, undefined)).toBe(false);
   });
 });

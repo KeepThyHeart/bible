@@ -1958,6 +1958,7 @@
   "featurePacks.sideloadPending": "Lendo o pacote…",
   "advancedPaneManagerGate.title": "Recursos avançados de layout",
   "advancedPaneManagerGate.body": "Reorganizar seu espaço de trabalho é um recurso avançado e vem desativado por padrão. Se quiser ativá-lo, você sempre poderá voltar a um layout padrão usando o botão Layout no topo.",
+  "advancedPaneManagerGate.tabsAlwaysOk": "Reordering tabs within their own tab strip is always allowed. Moving a tab to another pane, or splitting or floating panes, is the advanced part.",
   "advancedPaneManagerGate.checkboxLabel": "Ativar o gerenciador de painéis avançado (permitir arrastar painéis para reorganizá-los)",
   "advancedPaneManagerGate.retryHint": "Depois de ativado, arraste o painel novamente para movê-lo.",
   "advancedPaneManagerGate.cancel": "Cancelar",

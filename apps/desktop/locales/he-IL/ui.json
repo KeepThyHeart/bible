@@ -1958,6 +1958,7 @@
   "featurePacks.sideloadPending": "קורא את החבילה…",
   "advancedPaneManagerGate.title": "תכונות פריסה מתקדמות",
   "advancedPaneManagerGate.body": "סידור מחדש של סביבת העבודה הוא תכונה מתקדמת, והיא כבויה כברירת מחדל. אם ברצונך להפעיל אותה, תמיד ניתן לחזור לפריסת ברירת המחדל באמצעות לחצן הפריסה בראש המסך.",
+  "advancedPaneManagerGate.tabsAlwaysOk": "Reordering tabs within their own tab strip is always allowed. Moving a tab to another pane, or splitting or floating panes, is the advanced part.",
   "advancedPaneManagerGate.checkboxLabel": "הפעל את מנהל החלוניות המתקדם (אפשר לי לגרור חלוניות כדי לסדר אותן מחדש)",
   "advancedPaneManagerGate.retryHint": "לאחר ההפעלה, יש לגרור את החלונית שוב כדי להזיז אותה.",
   "advancedPaneManagerGate.cancel": "ביטול",

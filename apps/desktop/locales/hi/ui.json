@@ -1958,6 +1958,7 @@
   "featurePacks.sideloadPending": "पैकेज पढ़ा जा रहा है…",
   "advancedPaneManagerGate.title": "उन्नत लेआउट सुविधाएँ",
   "advancedPaneManagerGate.body": "अपने कार्यक्षेत्र को पुनर्व्यवस्थित करना एक उन्नत सुविधा है, और यह डिफ़ॉल्ट रूप से बंद है। इसे चालू करना चाहें तो आप ऊपर के लेआउट बटन से हमेशा डिफ़ॉल्ट लेआउट पर लौट सकते हैं।",
+  "advancedPaneManagerGate.tabsAlwaysOk": "Reordering tabs within their own tab strip is always allowed. Moving a tab to another pane, or splitting or floating panes, is the advanced part.",
   "advancedPaneManagerGate.checkboxLabel": "उन्नत फलक प्रबंधक सक्षम करें (मुझे फलक खींचकर पुनर्व्यवस्थित करने दें)",
   "advancedPaneManagerGate.retryHint": "सक्षम होने के बाद, फलक को हटाने के लिए उसे फिर से खींचें।",
   "advancedPaneManagerGate.cancel": "रद्द करें",

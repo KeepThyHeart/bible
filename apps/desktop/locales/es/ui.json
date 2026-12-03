@@ -1958,6 +1958,7 @@
   "featurePacks.sideloadPending": "Leyendo el paquete…",
   "advancedPaneManagerGate.title": "Funciones avanzadas de diseño",
   "advancedPaneManagerGate.body": "Reorganizar el espacio de trabajo es una función avanzada, y está desactivada de forma predeterminada. Si decide activarla, siempre podrá volver a un diseño predeterminado con el botón Diseño de la parte superior.",
+  "advancedPaneManagerGate.tabsAlwaysOk": "Reordering tabs within their own tab strip is always allowed. Moving a tab to another pane, or splitting or floating panes, is the advanced part.",
   "advancedPaneManagerGate.checkboxLabel": "Activar el gestor avanzado de paneles (permitir arrastrar los paneles para reorganizarlos)",
   "advancedPaneManagerGate.retryHint": "Una vez activado, vuelva a arrastrar el panel para moverlo.",
   "advancedPaneManagerGate.cancel": "Cancelar",

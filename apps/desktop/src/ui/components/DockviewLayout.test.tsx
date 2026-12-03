@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, fireEvent } from '@testing-library/react';
 import DockviewLayout from './DockviewLayout';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
 
 // Mock dockview-react
 const mockAddPanel = vi.fn().mockReturnValue({
@@ -21,6 +22,7 @@ const mockOnDidActivePanelChange = vi.fn().mockReturnValue({ dispose: vi.fn() })
 const mockOnWillDragPanel = vi.fn().mockReturnValue({ dispose: vi.fn() });
 const mockOnWillDragGroup = vi.fn().mockReturnValue({ dispose: vi.fn() });
 const mockOnWillDrop = vi.fn().mockReturnValue({ dispose: vi.fn() });
+const mockOnWillShowOverlay = vi.fn().mockReturnValue({ dispose: vi.fn() });
 
 const mockDockviewApi = {
   addPanel: mockAddPanel,
@@ -32,6 +34,7 @@ const mockDockviewApi = {
   onWillDragPanel: mockOnWillDragPanel,
   onWillDragGroup: mockOnWillDragGroup,
   onWillDrop: mockOnWillDrop,
+  onWillShowOverlay: mockOnWillShowOverlay,
   getGroup: vi.fn().mockReturnValue(undefined),
 };
 
@@ -127,7 +130,7 @@ vi.mock('./DockviewWatermark', () => ({ default: () => <div /> }));
 // none of the tests in this file render one, so these are mocked out like
 // the other DockviewLayout children above.
 vi.mock('./CollapsedPanesRevealBar', () => ({ default: () => <div /> }));
-vi.mock('./AdvancedPaneManagerGateDialog', () => ({ default: () => <div /> }));
+vi.mock('./AdvancedPaneManagerGateDialog', () => ({ default: () => <div data-testid="gate-dialog" /> }));
 
 describe('DockviewLayout', () => {
   beforeEach(() => {
@@ -252,6 +255,82 @@ describe('DockviewLayout', () => {
       capturedOnReady!({ api: mockDockviewApi });
     });
     expect(mockOnDidLayoutChange).toHaveBeenCalled();
+  });
+
+  describe('tab reordering without Advanced layout features', () => {
+    const overlayEvent = (kind: string, groupId: string | undefined, sourceGroupId: string | null = 'g1') => ({
+      kind,
+      group: groupId ? { id: groupId } : undefined,
+      getData: () => (sourceGroupId ? { groupId: sourceGroupId, panelId: 'p1' } : undefined),
+      nativeEvent: { clientX: 200, clientY: 200 },
+      preventDefault: vi.fn(),
+    });
+    const ready = () => {
+      const view = render(<DockviewLayout />);
+      act(() => { capturedOnReady!({ api: mockDockviewApi }); });
+      return view;
+    };
+    const lastHandler = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls[mock.mock.calls.length - 1][0];
+
+    beforeEach(() => {
+      usePreferencesStore.setState({ advancedPaneManagerEnabled: false });
+    });
+
+    it('does not cancel a tab drag, but still cancels a group drag', () => {
+      ready();
+      const nativeEvent = { clientX: 0, clientY: 0, preventDefault: vi.fn() };
+      lastHandler(mockOnWillDragPanel)({ nativeEvent });
+      expect(nativeEvent.preventDefault).not.toHaveBeenCalled();
+      lastHandler(mockOnWillDragGroup)({ nativeEvent });
+      expect(nativeEvent.preventDefault).toHaveBeenCalledOnce();
+    });
+
+    it('offers a drop only on the dragged tab\'s own tab strip', () => {
+      ready();
+      const onOverlay = lastHandler(mockOnWillShowOverlay);
+      for (const [kind, group, expected] of [
+        ['tab', 'g1', false], ['header_space', 'g1', false],
+        ['tab', 'g2', true], ['content', 'g1', true], ['edge', undefined, true],
+      ] as const) {
+        const e = overlayEvent(kind, group);
+        onOverlay(e);
+        expect(e.preventDefault.mock.calls.length > 0, `${kind}/${group}`).toBe(expected);
+      }
+    });
+
+    it('rejects a disallowed drop in onWillDrop as a backstop', () => {
+      ready();
+      const e = overlayEvent('content', 'g2');
+      lastHandler(mockOnWillDrop)(e);
+      expect(e.preventDefault).toHaveBeenCalled();
+    });
+
+    it('leaves everything alone in Advanced mode and for non-panel drags', () => {
+      ready();
+      const onOverlay = lastHandler(mockOnWillShowOverlay);
+      const foreign = overlayEvent('content', 'g2', null);
+      onOverlay(foreign);
+      expect(foreign.preventDefault).not.toHaveBeenCalled();
+      usePreferencesStore.setState({ advancedPaneManagerEnabled: true });
+      const e = overlayEvent('edge', undefined);
+      onOverlay(e);
+      expect(e.preventDefault).not.toHaveBeenCalled();
+    });
+
+    it('explains once, when the drag ends after hovering a disallowed target; never for an in-strip drag', () => {
+      ready();
+      const onOverlay = lastHandler(mockOnWillShowOverlay);
+      // a drag that stays in its strip
+      fireEvent.pointerDown(screen.getByTestId('dockview-react'), { clientX: 0, clientY: 0 });
+      onOverlay(overlayEvent('tab', 'g1'));
+      fireEvent(document, new Event('dragend'));
+      expect(screen.queryByTestId('gate-dialog')).toBeNull();
+      // a drag that goes over another group
+      onOverlay(overlayEvent('content', 'g2'));
+      expect(screen.queryByTestId('gate-dialog')).toBeNull(); // not mid-drag
+      act(() => { fireEvent(document, new Event('dragend')); });
+      expect(screen.getByTestId('gate-dialog')).toBeInTheDocument();
+    });
   });
 
   describe('manual-layout-change detection (layout presets stay marked current)', () => {

@@ -1958,6 +1958,7 @@
   "featurePacks.sideloadPending": "Чтение пакета…",
   "advancedPaneManagerGate.title": "Расширенные возможности макета",
   "advancedPaneManagerGate.body": "Перестановка рабочей области — расширенная функция, по умолчанию она отключена. Если включите её, вернуться к макету по умолчанию всегда можно кнопкой «Макет» вверху.",
+  "advancedPaneManagerGate.tabsAlwaysOk": "Reordering tabs within their own tab strip is always allowed. Moving a tab to another pane, or splitting or floating panes, is the advanced part.",
   "advancedPaneManagerGate.checkboxLabel": "Включить расширенное управление панелями (разрешить перетаскивать панели)",
   "advancedPaneManagerGate.retryHint": "После включения перетащите панель ещё раз, чтобы переместить её.",
   "advancedPaneManagerGate.cancel": "Отмена",
