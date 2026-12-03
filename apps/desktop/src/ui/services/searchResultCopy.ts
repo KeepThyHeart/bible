@@ -28,36 +28,102 @@ import { getVersesCached, type CachedVerse } from './verseFetchCache';
 export interface CopyableResult {
   verseId: number;
   verseIds?: number[];
+  /** A whole span (an Ideas paragraph): every verse from `verseId` to here. */
+  endVerseId?: number;
   module?: string;
 }
 
 /**
- * The verses behind some results, in document order, without duplicates.
+ * The passages behind some results, in the order given.
  *
- * A multi-verse result is fetched as the range between its first and last verse and then narrowed to
- * the verses it names, so a proximity hit never drags in the verses between its matches.
+ * Each result's own verses are one passage (a multi-verse result is fetched as the range between its
+ * first and last verse and narrowed to the verses it names, so a proximity hit never drags in the verses
+ * between its matches). Neighbouring results that continue each other (the next verse of the same chapter)
+ * merge into one passage, and a verse already copied by an earlier result is not repeated.
  */
+export async function fetchResultPassages(
+  results: CopyableResult[],
+  fallbackModule: string,
+): Promise<{ passages: CachedVerse[][]; module: string }> {
+  const module = results[0]?.module || fallbackModule;
+  if (!module) return { passages: [], module };
+  const perResult = await Promise.all(
+    results.map(async (result) => {
+      if (result.endVerseId && result.endVerseId > result.verseId) {
+        return getVersesCached(module, result.verseId, result.endVerseId);
+      }
+      const wanted = new Set(result.verseIds?.length ? result.verseIds : [result.verseId]);
+      const ids = [...wanted];
+      const fetched = await getVersesCached(module, Math.min(...ids), Math.max(...ids));
+      return fetched.filter(v => wanted.has(v.verse_id));
+    }),
+  );
+  return { passages: mergePassages(perResult), module };
+}
+
+/** Join result spans into passages: drop repeats, merge a span that continues the one before it. */
+export function mergePassages(spans: CachedVerse[][]): CachedVerse[][] {
+  const seen = new Set<number>();
+  const passages: CachedVerse[][] = [];
+  for (const span of spans) {
+    const fresh = span.filter(v => !seen.has(v.verse_id));
+    if (fresh.length === 0) continue;
+    for (const v of fresh) seen.add(v.verse_id);
+    const prev = passages[passages.length - 1];
+    const last = prev?.[prev.length - 1];
+    const first = fresh[0];
+    if (last && last.book_number === first.book_number && last.chapter === first.chapter && first.verse === last.verse + 1) {
+      prev.push(...fresh);
+    } else {
+      passages.push([...fresh]);
+    }
+  }
+  return passages;
+}
+
+/** The verses behind some results as one flat list (document order for a single result), without duplicates. */
 export async function fetchResultVerses(
   results: CopyableResult[],
   fallbackModule: string,
 ): Promise<{ verses: CachedVerse[]; module: string }> {
-  const module = results[0]?.module || fallbackModule;
-  const wanted = new Set<number>();
-  for (const result of results) {
-    for (const id of result.verseIds?.length ? result.verseIds : [result.verseId]) wanted.add(id);
-  }
-  if (wanted.size === 0 || !module) return { verses: [], module };
-  const ids = [...wanted];
-  const fetched = await getVersesCached(module, Math.min(...ids), Math.max(...ids));
-  return { verses: fetched.filter(v => wanted.has(v.verse_id)), module };
+  const { passages, module } = await fetchResultPassages(results, fallbackModule);
+  return { verses: passages.flat(), module };
 }
 
-/** The clipboard pair for these verses in the format the copy dialog last used. */
+/**
+ * The clipboard pair for these passages in the format the copy dialog last used.
+ *
+ * Each passage is rendered on its own, so each gets its own reference by the format's rules; they are
+ * joined by a blank line (plain text) or as separate blocks (HTML). One passage renders exactly as it
+ * always did. A flat verse list counts as one passage.
+ */
 export function buildCopyPayload(
-  verses: CachedVerse[],
+  passages: CachedVerse[][] | CachedVerse[],
   translation: string,
   labels: PassageMarkupLabels,
 ): { text: string; html?: string } {
+  const groups: CachedVerse[][] = passages.length > 0 && Array.isArray(passages[0])
+    ? (passages as CachedVerse[][])
+    : [passages as CachedVerse[]];
+  const parts = groups.filter(g => g.length > 0).map(g => buildPassagePayload(g, translation, labels));
+  if (parts.length <= 1) return parts[0] ? { text: parts[0].text, html: parts[0].html } : { text: '' };
+  const text = parts.map(p => p.text.replace(/\n+$/, '')).join('\n\n');
+  const anyHtml = parts.some(p => p.html !== undefined);
+  if (!anyHtml) return { text };
+  const blocks = parts.map(p => `<div style="margin: 0 0 1em 0;">${p.htmlBody ?? escapeHtmlText(p.text).split('\n').join('<br>\n')}</div>`);
+  return { text, html: `<div style="font-family: serif; font-size: 14px; line-height: 1.6;">${blocks.join('\n')}</div>` };
+}
+
+function escapeHtmlText(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** One passage: the clipboard pair, plus the bare HTML body for composing several. */
+function buildPassagePayload(
+  verses: CachedVerse[],
+  translation: string,
+  labels: PassageMarkupLabels,
+): { text: string; html?: string; htmlBody?: string } {
   const formatId = getLastUsedPassageFormatId();
   const options = loadInsertOptions(formatId);
   const advanced = loadAdvancedCopyOptions();
@@ -87,13 +153,15 @@ export function buildCopyPayload(
   }
 
   let html: string | undefined;
+  let htmlBody: string | undefined;
   if (rich && formatId !== 'template') {
     const body = isPassageMarkupFormat(formatId)
       ? passageMarkupToHtml(renderPassageMarkup(verses, ctx, formatId, options, labels))
       : output.split('\n').join('<br>\n');
+    htmlBody = body;
     html = `<div style="font-family: serif; font-size: 14px; line-height: 1.6;">${body}</div>`;
   }
-  return { text, html };
+  return { text, html, htmlBody };
 }
 
 /** Fetch, format and copy. Resolves false when there was nothing to copy or the clipboard refused. */
@@ -102,9 +170,9 @@ export async function copySearchResults(
   fallbackModule: string,
   labels: PassageMarkupLabels,
 ): Promise<boolean> {
-  const { verses, module } = await fetchResultVerses(results, fallbackModule);
-  if (verses.length === 0) return false;
-  const { text, html } = buildCopyPayload(verses, module, labels);
+  const { passages, module } = await fetchResultPassages(results, fallbackModule);
+  if (passages.length === 0) return false;
+  const { text, html } = buildCopyPayload(passages, module, labels);
   return copyToClipboard(text, html);
 }
 

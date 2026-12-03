@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useSearchStore, SemanticResult, StrongsSearchMeta, searchResultId, semanticResultId, selectSessionView, isIdeasSelectable } from '../stores/useSearchStore';
 import { useBibleStore, DEFAULT_PANEL_ID } from '../stores/useBibleStore';
 import { useLayoutStore } from '../stores/useLayoutStore';
@@ -18,7 +18,7 @@ import { LightbulbIcon } from './SearchTypeSelector';
 import { openModuleManager } from '../utils/openModuleManager';
 import PointerMenu from './shared/PointerMenu';
 import CopyOptionsDialog from './CopyOptionsDialog';
-import { copySearchResults, fetchResultVerses } from '../services/searchResultCopy';
+import { copySearchResults, fetchResultPassages, type CopyableResult } from '../services/searchResultCopy';
 import { buildVerseContext } from '../services/verseExpansionService';
 import type { CachedVerse } from '../services/verseFetchCache';
 import { useToastStore } from '../stores/useToastStore';
@@ -300,8 +300,88 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
     showMoreSemanticResults();
   };
 
-  // Right-click / Ctrl+C on a result copies it without navigating or touching the Bible pane.
-  const [resultMenu, setResultMenu] = useState<{ x: number; y: number; result: SearchResult } | null>(null);
+  // ---- Selecting and copying results --------------------------------------
+  //
+  // A plain click navigates. Ctrl/Cmd+Click toggles a row and Shift+Click selects the range from the
+  // anchor, both without navigating, so several results can be copied together (Ctrl+C or the
+  // right-click menu). Rows are identified by their result id; "displayed order" is the order of
+  // `displayedRows`. The selection is cleared by a new search, a mode switch, Escape or a plain click.
+  interface ResultRow { id: string; reference: string; copy: CopyableResult }
+  const displayedRows = useMemo<ResultRow[]>(() => {
+    if (isSemanticMode) {
+      return visibleSemanticResults.map(r => ({
+        id: semanticResultId(r),
+        reference: r.reference,
+        copy: { verseId: r.startVerseId, endVerseId: r.endVerseId },
+      }));
+    }
+    return [...exactAndStemResults, ...fuzzyResults].map(r => ({ id: searchResultId(r), reference: r.reference, copy: r }));
+  }, [isSemanticMode, visibleSemanticResults, exactAndStemResults, fuzzyResults]);
+
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const selectionAnchorRef = useRef<string | null>(null);
+  const clearSelection = useCallback(() => {
+    selectionAnchorRef.current = null;
+    setSelectedIds(prev => (prev.size === 0 ? prev : new Set()));
+  }, []);
+  useEffect(() => { clearSelection(); }, [resultsForQuery, isSemanticMode, searchResults, semanticResults, clearSelection]);
+
+  const announceSelection = (count: number) => {
+    if (count > 0) announce(t('searchResultsPane.selectedAnnounce', { count }));
+  };
+
+  /** Ctrl/Cmd+Click toggles, Shift+Click selects a range; both return true (no navigation). */
+  const handleSelectionClick = (id: string, e: React.MouseEvent): boolean => {
+    const toggle = e.ctrlKey || e.metaKey;
+    if (!toggle && !e.shiftKey) {
+      if (selectedIds.size > 0) clearSelection();
+      selectionAnchorRef.current = id;
+      return false;
+    }
+    let next: Set<string>;
+    if (e.shiftKey) {
+      const ids = displayedRows.map(r => r.id);
+      const anchor = selectionAnchorRef.current ?? (lastClickedId && ids.includes(lastClickedId) ? lastClickedId : id);
+      const a = ids.indexOf(anchor);
+      const b = ids.indexOf(id);
+      const range = ids.slice(Math.min(a, b), Math.max(a, b) + 1);
+      next = new Set(toggle ? [...selectedIds, ...range] : range);
+      selectionAnchorRef.current = anchor;
+    } else {
+      next = new Set(selectedIds);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      selectionAnchorRef.current = id;
+    }
+    setSelectedIds(next);
+    announceSelection(next.size);
+    return true;
+  };
+
+  /** Escape clears the selection; Ctrl/Cmd+A (focus in the list) selects every displayed row. */
+  const handleSelectionKey = (e: React.KeyboardEvent): boolean => {
+    if (e.key === 'Escape' && selectedIds.size > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      clearSelection();
+      return true;
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && !window.getSelection()?.toString()) {
+      e.preventDefault();
+      setSelectedIds(new Set(displayedRows.map(r => r.id)));
+      announceSelection(displayedRows.length);
+      return true;
+    }
+    return false;
+  };
+
+  /** The rows a copy acts on: the whole selection (displayed order) when `row` is part of it, else just `row`. */
+  const rowsToCopy = (row: ResultRow, forceSelection = false): ResultRow[] =>
+    selectedIds.size > 0 && (forceSelection || selectedIds.has(row.id))
+      ? displayedRows.filter(r => selectedIds.has(r.id))
+      : [row];
+
+  // Right-click / Ctrl+C on a result copies it (or the selection) without navigating or touching the Bible pane.
+  const [resultMenu, setResultMenu] = useState<{ x: number; y: number; rows: ResultRow[] } | null>(null);
   const [copyDialogVerses, setCopyDialogVerses] = useState<CachedVerse[] | null>(null);
   const [copyDialogModule, setCopyDialogModule] = useState('');
   // The templates keep their `{verse}` / `{reference}` placeholders for the renderer to fill.
@@ -310,25 +390,32 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
     commentPlaceholder: t('ui.passageInsert.commentPlaceholderText', { reference: '{reference}' }),
   });
 
-  const handleCopyResult = async (result: SearchResult) => {
+  const openResultMenu = (x: number, y: number, row: ResultRow | undefined) => {
+    if (row) setResultMenu({ x, y, rows: rowsToCopy(row) });
+  };
+
+  const handleCopyRows = async (rows: ResultRow[]) => {
     try {
-      const ok = await copySearchResults([result], primaryAbbr ?? '', copyLabels());
+      const ok = await copySearchResults(rows.map(r => r.copy), primaryAbbr ?? '', copyLabels());
       if (ok) useToastStore.getState().addToast(t('passageDialog.copiedToast'), 'info', 2500); // allow-getstate: event handler
       else useToastStore.getState().addToast(t('exportUtility.copyFailed'), 'error', 4000); // allow-getstate: event handler
     } catch (error) {
-      console.error('Error copying search result:', error, result);
+      console.error('Error copying search results:', error, rows);
     }
   };
 
-  const handleCopyResultWithOptions = async (result: SearchResult) => {
+  const handleCopyRowsWithOptions = async (rows: ResultRow[]) => {
     try {
-      const { verses, module } = await fetchResultVerses([result], primaryAbbr ?? '');
-      if (verses.length > 0) {
-        setCopyDialogVerses(verses);
+      const { passages, module } = await fetchResultPassages(rows.map(r => r.copy), primaryAbbr ?? '');
+      if (passages.length === 1) {
+        setCopyDialogVerses(passages[0]);
         setCopyDialogModule(module);
+      } else if (passages.length > 1) {
+        // The Copy Passage dialog previews and copies one passage; several are copied with plain Copy.
+        useToastStore.getState().addToast(t('searchResultsPane.copyOptionsOnePassage'), 'info', 4000); // allow-getstate: event handler
       }
     } catch (error) {
-      console.error('Error loading search result for copy:', error, result);
+      console.error('Error loading search results for copy:', error, rows);
     }
   };
 
@@ -821,7 +908,11 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
                       <SemanticResultItem
                         key={`${result.id}-${index}`}
                         result={result}
-                        onClick={() => handleSemanticResultClick(result)}
+                        onClick={(e) => { if (!handleSelectionClick(semanticResultId(result), e)) void handleSemanticResultClick(result); }}
+                        onContextMenu={(x, y) => openResultMenu(x, y, displayedRows[index])}
+                        onCopy={() => void handleCopyRows(rowsToCopy(displayedRows[index]))}
+                        onSelectionKey={handleSelectionKey}
+                        selected={selectedIds.has(semanticResultId(result))}
                         lastClicked={lastClickedId === semanticResultId(result)}
                       />
                     ))}
@@ -924,9 +1015,11 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
                         key={`${result.verseId}-${index}`}
                         result={result}
                         currentModule={primaryAbbr}
-                        onClick={() => handleResultClick(result)}
-                        onContextMenu={(x, y) => setResultMenu({ x, y, result })}
-                        onCopy={() => void handleCopyResult(result)}
+                        onClick={(e) => { if (!handleSelectionClick(searchResultId(result), e)) void handleResultClick(result); }}
+                        onContextMenu={(x, y) => openResultMenu(x, y, displayedRows[index])}
+                        onCopy={() => void handleCopyRows(rowsToCopy(displayedRows[index]))}
+                        onSelectionKey={handleSelectionKey}
+                        selected={selectedIds.has(searchResultId(result))}
                         lastClicked={lastClickedId === searchResultId(result)}
                       />
                     ))}
@@ -963,9 +1056,11 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
                             key={`fuzzy-${result.verseId}-${index}`}
                             result={result}
                             currentModule={primaryAbbr}
-                            onClick={() => handleResultClick(result)}
-                            onContextMenu={(x, y) => setResultMenu({ x, y, result })}
-                            onCopy={() => void handleCopyResult(result)}
+                            onClick={(e) => { if (!handleSelectionClick(searchResultId(result), e)) void handleResultClick(result); }}
+                            onContextMenu={(x, y) => openResultMenu(x, y, displayedRows[exactAndStemResults.length + index])}
+                            onCopy={() => void handleCopyRows(rowsToCopy(displayedRows[exactAndStemResults.length + index]))}
+                            onSelectionKey={handleSelectionKey}
+                            selected={selectedIds.has(searchResultId(result))}
                             lastClicked={lastClickedId === searchResultId(result)}
                             approximate
                           />
@@ -1000,10 +1095,11 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
         <SearchResultMenu
           x={resultMenu.x}
           y={resultMenu.y}
-          reference={resultMenu.result.reference}
+          reference={resultMenu.rows[0]?.reference ?? ''}
+          count={resultMenu.rows.length}
           onClose={() => setResultMenu(null)}
-          onCopy={() => void handleCopyResult(resultMenu.result)}
-          onCopyWithOptions={() => void handleCopyResultWithOptions(resultMenu.result)}
+          onCopy={() => void handleCopyRows(resultMenu.rows)}
+          onCopyWithOptions={() => void handleCopyRowsWithOptions(resultMenu.rows)}
         />
       )}
       {copyDialogVerses && (
@@ -1104,11 +1200,15 @@ const IdeasSuggestion: React.FC<{ variant: 'none' | 'few'; onTry: () => void }> 
 
 interface SearchResultItemProps {
   result: SearchResult;
-  onClick: () => void;
+  onClick: (e: React.MouseEvent) => void;
   /** Right-click on the row, at the pointer position. */
   onContextMenu?: (x: number, y: number) => void;
   /** Ctrl/Cmd+C on the focused row. */
   onCopy?: () => void;
+  /** Escape / Ctrl+A for the list's selection; returns true when it handled the key. */
+  onSelectionKey?: (e: React.KeyboardEvent) => boolean;
+  /** Part of the multi-result selection (highlighted, and spoken). */
+  selected?: boolean;
   /**
    * The translation the reader is viewing. A result from any other one is
    * badged with its module; unknown (no passage open) badges every result.
@@ -1126,7 +1226,7 @@ interface SearchResultItemProps {
   approximate?: boolean;
 }
 
-const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, onContextMenu, onCopy, currentModule, lastClicked, approximate }) => {
+const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, onContextMenu, onCopy, onSelectionKey, selected, currentModule, lastClicked, approximate }) => {
   const { t } = useI18n();
   // The verse text follows its module's language, not the UI's.
   const resultLanguage = useBibleModuleLanguage(result?.module ?? currentModule);
@@ -1160,9 +1260,10 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, on
       type="button"
       className={`w-full text-start px-md py-sm hover:bg-accent-light cursor-pointer transition-colors group${
         lastClicked ? ' bg-background-warm border-s-3 border-s-accent ps-3' : ''
-      }`}
+      }${selected ? ' bg-accent-soft outline outline-2 -outline-offset-2 outline-accent' : ''}`}
       onClick={onClick}
       data-testid="search-result"
+      data-selected={selected ? 'true' : undefined}
       data-approximate={approximate ? 'true' : undefined}
       data-last-clicked={lastClicked ? 'true' : undefined}
       /*
@@ -1173,6 +1274,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, on
        * layers onto that reading rather than replacing it.
        */
       onKeyDown={(e) => {
+        if (onSelectionKey?.(e)) return;
         if (onCopy && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c' && !window.getSelection()?.toString()) {
           e.preventDefault();
           onCopy();
@@ -1198,6 +1300,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, on
               />
             )}
             {lastClicked && <span className="sr-only">{t('searchResultsPane.lastClickedSrLabel')}</span>}
+            {selected && <span className="sr-only">{t('searchResultsPane.selectedSrLabel')}</span>}
             <span
               className={`text-sm font-bold group-hover:text-accent-strong ${
                 approximate ? 'text-text-secondary' : 'text-accent-strong'
@@ -1259,30 +1362,43 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, on
 
 interface SemanticResultItemProps {
   result: SemanticResult;
-  onClick: () => void;
+  onClick: (e: React.MouseEvent) => void;
+  onContextMenu?: (x: number, y: number) => void;
+  onCopy?: () => void;
+  onSelectionKey?: (e: React.KeyboardEvent) => boolean;
+  selected?: boolean;
   /** Marks this as the result the user most recently clicked, so they can see
    * where they were when they return to the list. Purely decorative - it does
    * not affect focus, `aria-current`, or the arrow-key navigation below. */
   lastClicked?: boolean;
 }
 
-const SemanticResultItem: React.FC<SemanticResultItemProps> = ({ result, onClick, lastClicked }) => {
+const SemanticResultItem: React.FC<SemanticResultItemProps> = ({ result, onClick, onContextMenu, onCopy, onSelectionKey, selected, lastClicked }) => {
   const { t } = useI18n();
   // Format similarity as percentage
   const similarityPercent = Math.round(result.similarity * 100);
 
   return (
-    <div role="listitem" data-result-id={semanticResultId(result)}>
+    <div
+      role="listitem"
+      data-result-id={semanticResultId(result)}
+      onContextMenu={onContextMenu ? (e) => { e.preventDefault(); onContextMenu(e.clientX, e.clientY); } : undefined}
+    >
     <button
       type="button"
       className={`w-full text-start px-md py-sm hover:bg-accent-light cursor-pointer transition-colors group${
         lastClicked ? ' bg-background-warm border-s-3 border-s-accent ps-3' : ''
-      }`}
+      }${selected ? ' bg-accent-soft outline outline-2 -outline-offset-2 outline-accent' : ''}`}
       onClick={onClick}
       data-testid="semantic-result"
+      data-selected={selected ? 'true' : undefined}
       data-last-clicked={lastClicked ? 'true' : undefined}
       onKeyDown={(e) => {
-        if (e.key === 'ArrowDown') {
+        if (onSelectionKey?.(e)) return;
+        if (onCopy && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c' && !window.getSelection()?.toString()) {
+          e.preventDefault();
+          onCopy();
+        } else if (e.key === 'ArrowDown') {
           e.preventDefault();
           moveResultFocus(e.currentTarget, 1);
         } else if (e.key === 'ArrowUp') {
@@ -1304,6 +1420,7 @@ const SemanticResultItem: React.FC<SemanticResultItemProps> = ({ result, onClick
               />
             )}
             {lastClicked && <span className="sr-only">{t('searchResultsPane.lastClickedSrLabel')}</span>}
+            {selected && <span className="sr-only">{t('searchResultsPane.selectedSrLabel')}</span>}
             <span className="text-sm font-bold text-accent-strong group-hover:text-accent-strong">
               <Bdi>{result.reference}</Bdi>
             </span>
@@ -1457,12 +1574,14 @@ interface SearchResultMenuProps {
   x: number;
   y: number;
   reference: string;
+  /** How many results the copy covers (more than one: the whole selection). */
+  count: number;
   onClose: () => void;
   onCopy: () => void;
   onCopyWithOptions: () => void;
 }
 
-const SearchResultMenu: React.FC<SearchResultMenuProps> = ({ x, y, reference, onClose, onCopy, onCopyWithOptions }) => {
+const SearchResultMenu: React.FC<SearchResultMenuProps> = ({ x, y, reference, count, onClose, onCopy, onCopyWithOptions }) => {
   const { t } = useI18n();
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -1511,9 +1630,9 @@ const SearchResultMenu: React.FC<SearchResultMenuProps> = ({ x, y, reference, on
       aria-label={t('searchResultsPane.resultMenuLabel')}
       className="bg-surface border border-border-secondary rounded-md shadow-lg min-w-[200px] py-1"
     >
-      <div className="px-4 py-1 text-xs text-text-secondary bidi-isolate">{reference}</div>
+      <div className="px-4 py-1 text-xs text-text-secondary bidi-isolate">{count > 1 ? t('searchResultsPane.selectedCount', { count }) : reference}</div>
       <div className="border-t border-border my-1" />
-      {item(t('searchResultsPane.copyVerse'), onCopy, 'search-result-copy')}
+      {item(count > 1 ? t('searchResultsPane.copyResults', { count }) : t('searchResultsPane.copyVerse'), onCopy, 'search-result-copy')}
       {item(t('searchResultsPane.copyWithOptions'), onCopyWithOptions, 'search-result-copy-options')}
     </PointerMenu>
   );

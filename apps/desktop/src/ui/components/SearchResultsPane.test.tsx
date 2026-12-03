@@ -42,6 +42,7 @@ const mockCopySearchResults = vi.fn().mockResolvedValue(true);
 vi.mock('../services/searchResultCopy', () => ({
   copySearchResults: (...args: unknown[]) => mockCopySearchResults(...args),
   fetchResultVerses: vi.fn().mockResolvedValue({ verses: [], module: 'KJV' }),
+  fetchResultPassages: vi.fn().mockResolvedValue({ passages: [], module: 'KJV' }),
 }));
 
 vi.mock('../utils/sanitize', () => ({
@@ -1036,6 +1037,105 @@ describe('SearchResultsPane', () => {
       await user.keyboard('{Control>}c{/Control}');
       expect(mockCopySearchResults).toHaveBeenCalledTimes(1);
       expect(mockNavigateToVerse).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('selecting several results (task 0239)', () => {
+    const mk = (n: number, book = 43, ref = 'John 3') => ({
+      verseId: book * 1000000 + 3000 + n, reference: `${ref}:${n}`, text: `Text ${n}`, type: 'exact', module: 'KJV',
+    });
+    const rows = [mk(16), mk(17), { ...mk(28, 45, 'Romans 8'), verseId: 45008028 }];
+
+    beforeEach(() => {
+      Object.assign(mockSearchStore, { ...defaultSearchState, resultsForQuery: 'love', searchResults: rows });
+    });
+
+    it('Ctrl+Click toggles without navigating; a plain click still navigates and clears the selection', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SearchResultsPane />);
+      const items = screen.getAllByTestId('search-result');
+      await user.keyboard('{Control>}');
+      await user.click(items[0]);
+      await user.click(items[2]);
+      await user.keyboard('{/Control}');
+      expect(mockNavigateToVerse).not.toHaveBeenCalled();
+      expect(items[0]).toHaveAttribute('data-selected', 'true');
+      expect(items[1]).not.toHaveAttribute('data-selected');
+      expect(items[2]).toHaveAttribute('data-selected', 'true');
+      await user.click(items[1]);
+      expect(mockNavigateToVerse).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByTestId('search-result').filter(i => i.dataset.selected)).toHaveLength(0);
+    });
+
+    it('Shift+Click selects the displayed range from the anchor', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SearchResultsPane />);
+      const items = screen.getAllByTestId('search-result');
+      await user.click(items[0]); // plain click: navigates, sets the anchor
+      mockNavigateToVerse.mockClear();
+      await user.keyboard('{Shift>}');
+      await user.click(items[2]);
+      await user.keyboard('{/Shift}');
+      expect(mockNavigateToVerse).not.toHaveBeenCalled();
+      expect(screen.getAllByTestId('search-result').map(i => i.dataset.selected)).toEqual(['true', 'true', 'true']);
+    });
+
+    it('Ctrl+C copies every selected result in displayed order; Escape clears', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SearchResultsPane />);
+      const items = screen.getAllByTestId('search-result');
+      await user.keyboard('{Control>}');
+      await user.click(items[2]);
+      await user.click(items[0]);
+      await user.keyboard('c{/Control}');
+      expect(mockCopySearchResults).toHaveBeenCalledTimes(1);
+      expect(mockCopySearchResults.mock.calls[0][0]).toEqual([rows[0], rows[2]]);
+      await user.keyboard('{Escape}');
+      expect(screen.getAllByTestId('search-result').filter(i => i.dataset.selected)).toHaveLength(0);
+    });
+
+    it('right-click on a selected row offers Copy N results for the selection; on an unselected row, just that row', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SearchResultsPane />);
+      const items = screen.getAllByTestId('search-result');
+      await user.keyboard('{Control>}');
+      await user.click(items[0]);
+      await user.click(items[1]);
+      await user.keyboard('{/Control}');
+      await user.pointer({ keys: '[MouseRight]', target: items[1] });
+      expect(await screen.findByTestId('search-result-copy')).toHaveTextContent('Copy 2 results');
+      await user.click(screen.getByTestId('search-result-copy'));
+      expect(mockCopySearchResults.mock.calls[0][0]).toEqual([rows[0], rows[1]]);
+      mockCopySearchResults.mockClear();
+      await user.pointer({ keys: '[MouseRight]', target: items[2] });
+      expect(await screen.findByTestId('search-result-copy')).toHaveTextContent('Copy verse');
+      await user.click(screen.getByTestId('search-result-copy'));
+      expect(mockCopySearchResults.mock.calls[0][0]).toEqual([rows[2]]);
+    });
+
+    it('Ctrl+A in the list selects every result', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SearchResultsPane />);
+      screen.getAllByTestId('search-result')[0].focus();
+      await user.keyboard('{Control>}a{/Control}');
+      expect(screen.getAllByTestId('search-result').every(i => i.dataset.selected === 'true')).toBe(true);
+    });
+
+    it('works for Ideas results too', async () => {
+      const sem = (n: number) => ({ id: `s${n}`, level: 'verse', startVerseId: 43003000 + n, endVerseId: 43003000 + n, reference: `John 3:${n}`, text: `T${n}`, textPreview: `T${n}`, similarity: 0.9 });
+      Object.assign(mockSearchStore, { ...defaultSearchState, resultsForQuery: 'love', isSemanticMode: true, semanticAvailable: true, semanticResults: [sem(16), sem(17)], semanticVisibleCount: 30 });
+      const user = userEvent.setup();
+      renderWithProviders(<SearchResultsPane />);
+      const items = screen.getAllByTestId('semantic-result');
+      await user.keyboard('{Control>}');
+      await user.click(items[0]);
+      await user.click(items[1]);
+      await user.keyboard('c{/Control}');
+      expect(mockNavigateToVerse).not.toHaveBeenCalled();
+      expect(mockCopySearchResults.mock.calls[0][0]).toEqual([
+        { verseId: 43003016, endVerseId: 43003016 },
+        { verseId: 43003017, endVerseId: 43003017 },
+      ]);
     });
   });
 });

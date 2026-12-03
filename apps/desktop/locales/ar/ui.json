@@ -1,5 +1,10 @@
 {
   "searchResultsPane.copyVerse": "Copy verse",
+  "searchResultsPane.copyResults": "Copy {count} results",
+  "searchResultsPane.selectedCount": "{count} results selected",
+  "searchResultsPane.selectedSrLabel": "Selected.",
+  "searchResultsPane.selectedAnnounce": "{count, plural, one {# result selected} other {# results selected}}",
+  "searchResultsPane.copyOptionsOnePassage": "Copy with options works on one passage at a time. Use Copy for several separate passages.",
   "searchResultsPane.copyWithOptions": "Copy with options…",
   "searchResultsPane.resultMenuLabel": "Search result actions",
   "ui.passageInsert.format.reference-first.name": "Reference first",

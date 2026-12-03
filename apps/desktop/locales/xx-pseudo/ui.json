@@ -1,5 +1,10 @@
 {
   "searchResultsPane.copyVerse": "⟦Çøþý ṽéŕšé ···⟧",
+  "searchResultsPane.copyResults": "⟦Çøþý {count} ŕéšüļţš ···⟧",
+  "searchResultsPane.selectedCount": "⟦{count} ŕéšüļţš šéļéçţéð ·····⟧",
+  "searchResultsPane.selectedSrLabel": "⟦Šéļéçţéð. ··⟧",
+  "searchResultsPane.selectedAnnounce": "⟦{count, plural, one {# result selected} other {# results selected}} ··⟧",
+  "searchResultsPane.copyOptionsOnePassage": "⟦Çøþý ŵîţĥ øþţîøñš ŵøŕķš øñ øñé þåššåĝé åţ å ţîɱé. Üšé Çøþý ƒøŕ šéṽéŕåļ šéþåŕåţé þåššåĝéš. ··························⟧",
   "searchResultsPane.copyWithOptions": "⟦Çøþý ŵîţĥ øþţîøñš… ·····⟧",
   "searchResultsPane.resultMenuLabel": "⟦Šéåŕçĥ ŕéšüļţ åçţîøñš ······⟧",
   "ui.passageInsert.format.reference-first.name": "⟦Ŕéƒéŕéñçé ƒîŕšţ ····⟧",
