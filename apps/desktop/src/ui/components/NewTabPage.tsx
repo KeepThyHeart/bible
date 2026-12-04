@@ -257,7 +257,12 @@ const NewTabPage: React.FC<NewTabPageProps> = ({ panelId, dockviewPanelApi }) =>
         })
       : null;
     if (chapterRef && chapterSpan) {
-      openPassage(chapterRef.bookNumber, Math.floor(chapterSpan.startId / 1000) % 1000, chapterRef.bookName);
+      // A Synodal chapter can start mid-way through a KJV one ("Пс 115" = KJV 116:10-19): select that verse.
+      const startVerse = chapterSpan.startId % 1000;
+      openPassage(
+        chapterRef.bookNumber, Math.floor(chapterSpan.startId / 1000) % 1000, chapterRef.bookName,
+        startVerse !== 1 ? chapterSpan.startId : undefined,
+      );
       return;
     }
 

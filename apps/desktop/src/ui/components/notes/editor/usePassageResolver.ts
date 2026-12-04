@@ -26,6 +26,7 @@ import { getActiveTranslation, resolveReferenceRange } from '../../../services/v
 import { getVersesCached, type CachedVerse } from '../../../services/verseFetchCache';
 import { getLocalizedReferenceParser } from '../../../services/localizedReferenceParser';
 import { mergePassages } from '../../../services/searchResultCopy';
+import type { DisplayVersification } from '@bible/core/browser';
 import { kjvParsedRefs } from './verseReferenceRanges';
 
 /** How long the field stays quiet before a keystroke turns into a fetch. */
@@ -92,6 +93,12 @@ export interface UsePassageResolverOptions {
   initialVerses?: CachedVerse[];
   /** `initialVerses` split into separate passages, when there is more than one. */
   initialPassages?: CachedVerse[][];
+  /**
+   * The numbering `initialReference` was written in (a re-formatted expansion's
+   * stamp). Applies only while the box still holds `initialReference`; once it is
+   * edited, what is typed is read in the app's current numbering.
+   */
+  initialNumbering?: DisplayVersification;
 }
 
 /**
@@ -129,7 +136,9 @@ export function usePassageResolver({
   initialTranslation,
   initialVerses,
   initialPassages,
+  initialNumbering,
 }: UsePassageResolverOptions): PassageResolver {
+  const seedRef = useRef({ reference: initialReference, numbering: initialNumbering });
   const [reference, setReference] = useState(initialReference);
   const [translation, setTranslation] = useState(initialTranslation);
   const [passages, setPassages] = useState<CachedVerse[][]>(() =>
@@ -219,7 +228,7 @@ export function usePassageResolver({
         // may name several KJV runs (Synodal Rom 14 = KJV Rom 14 + 16:25-27).
         // `resolveReferenceRange` itself stays KJV-pure.
         const runs = parsed.isValid
-          ? kjvParsedRefs(parsed).map(r => resolveReferenceRange(r))
+          ? kjvParsedRefs(parsed, text === seedRef.current.reference ? seedRef.current.numbering : undefined).map(r => resolveReferenceRange(r))
           : [];
         if (runs.length === 0 || runs.some(r => !r)) {
           setPassages([]);

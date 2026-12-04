@@ -12,6 +12,11 @@ const ROM = 45;
 afterEach(() => setReferenceNumberingForTests(null));
 
 describe('reference labels', () => {
+  it('KJV: a span across two books with equal chapters is not "c:v-v"', () => {
+    setReferenceNumberingForTests('kjv');
+    expect(labelForKjvIds(id(1, 1, 31), id(2, 1, 3), 'Genesis')).toBe('Genesis 1:31 - 1:3');
+  });
+
   it('keeps KJV output byte-identical', () => {
     setReferenceNumberingForTests('kjv');
     expect(formatVerseReference(id(PS, 23, 1), 'Psalms')).toBe('Psalms 23:1');

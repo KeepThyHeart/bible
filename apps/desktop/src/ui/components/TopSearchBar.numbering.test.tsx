@@ -146,4 +146,10 @@ describe('TopSearchBar typed references and numbering', () => {
     expect(navigateToVerse).not.toHaveBeenCalled();
     expect(mockSearchState.error).toBeTruthy();
   });
+
+  it('KJV: "John 3-5" selects 3:1-5 as before', async () => {
+    setReferenceNumberingForTests('kjv');
+    enter('john 3-5');
+    await vi.waitFor(() => expect(navigateToVerse).toHaveBeenCalledWith(43003001, 43003005));
+  });
 });

@@ -51,7 +51,7 @@ export function labelForKjvIds(
   const end = endId ? VerseIdHelper.parse(endId) : null;
   if (v !== 'synodal' || (end && end.bookNumber !== start.bookNumber)) {
     if (!end || endId === startId) return `${bookName} ${start.chapter}:${start.verse}`;
-    if (end.chapter === start.chapter) return `${bookName} ${start.chapter}:${start.verse}-${end.verse}`;
+    if (end.bookNumber === start.bookNumber && end.chapter === start.chapter) return `${bookName} ${start.chapter}:${start.verse}-${end.verse}`;
     return `${bookName} ${start.chapter}:${start.verse}${opts.chapterRangeSep ?? ' - '}${end.chapter}:${end.verse}`;
   }
   const ranges = displayRangesForIds(startId, endId, v);

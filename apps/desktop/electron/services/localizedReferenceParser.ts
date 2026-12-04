@@ -63,6 +63,11 @@ export function getLocalizedReferenceParser(tag: string = getMainLocale()): Refe
  * it names (first run when it splits, e.g. Rom 14 = KJV Rom 14 + 16:25-27). A
  * reference with no KJV counterpart (Ps 151) becomes invalid. Whole-book and
  * invalid results pass through.
+ *
+ * Known limitation: `VerseReferenceIndexingService` takes one reference per
+ * matched text, so only the FIRST run is indexed. "Рим 14:20-26" links KJV
+ * 14:20-23 and misses 16:25-27. Emitting every run would need the indexer to
+ * accept several refs per match (packages/core, out of scope here).
  */
 function toKjvParsed<T extends ParsedReference>(p: T): T {
   if (!p.isValid || !p.book || !p.chapter || p.wholeBook) return p;
@@ -70,6 +75,8 @@ function toKjvParsed<T extends ParsedReference>(p: T): T {
   if (p.verse !== undefined) range.verse = p.verse;
   if (p.endChapter !== undefined) range.endChapter = p.endChapter;
   if (p.endVerse !== undefined) range.endVerse = p.endVerse;
+  // Legacy shape: "3-5" arrives as chapter 3 + endVerse 5 (no verse) and means verses 1-5.
+  if (p.verse === undefined && p.endVerse !== undefined && p.endChapter === undefined) range.verse = 1;
   const [run] = fromDisplayRanges([range], 'synodal');
   if (!run) return { ...p, isValid: false };
   const { verse: _v, endChapter: _ec, endVerse: _ev, ...rest } = p;

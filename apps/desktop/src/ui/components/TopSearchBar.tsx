@@ -411,7 +411,9 @@ const TopSearchBar = forwardRef<TopSearchBarHandle>(function TopSearchBar(_props
     try {
       let verseId = span.startId;
 
-      if (target.verse === undefined && span.endId === undefined) {
+      // The legacy parser reads "John 3-5" as chapter 3 + endVerse 5 (verses 1-5).
+      const legacyVerseRange = target.verse === undefined && target.endVerse !== undefined && target.endChapter === undefined;
+      if (target.verse === undefined && (span.endId === undefined || legacyVerseRange) && span.startId % 1000 === 1) {
         const ps = useBibleStore.getState().getPanelState(DEFAULT_PANEL_ID); // allow-getstate: event handler - read latest state without re-subscribing
         const kjvChapter = Math.floor(span.startId / 1000) % 1000;
         const historyMatch = ps.navigationHistory.find(
@@ -423,7 +425,7 @@ const TopSearchBar = forwardRef<TopSearchBarHandle>(function TopSearchBar(_props
       // A typed range selects the whole span, exactly as clicking the first
       // verse and shift-clicking the last does ("John 3:16-17", and the
       // cross-chapter "John 3:16-4:2"). A typed whole chapter has no end.
-      const endVerseId = span.endId !== undefined && target.verse !== undefined ? span.endId : undefined;
+      const endVerseId = span.endId !== undefined && (target.verse !== undefined || legacyVerseRange) ? span.endId : undefined;
 
       navigatedVerseId = verseId;
       await navigateToVerse(verseId, endVerseId);

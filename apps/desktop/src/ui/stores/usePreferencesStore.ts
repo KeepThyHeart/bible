@@ -1,3 +1,4 @@
+import { registerReferenceNumberingSource } from '../services/referenceNumbering';
 import { create } from 'zustand';
 import { whenContextService } from '../services/WhenContextService';
 import { preferencesChanged } from '../modules/host/readerHooks';
@@ -748,3 +749,7 @@ registerSessionSerializer('preferences', () => usePreferencesStore.getState().ge
 // instead of DEFAULT_TYPOGRAPHY. loadFromSession() (called once the real
 // session loads) re-syncs to the saved/actual typography afterward.
 applyTypographyToDOM(usePreferencesStore.getState().typography);
+
+// The numbering module reads the reference-numbering preference through this
+// registration instead of importing the store (see referenceNumbering.ts).
+registerReferenceNumberingSource(usePreferencesStore);

@@ -1010,6 +1010,7 @@ const NoteEditor: React.FC<NoteEditorProps> = ({
           initialOptions={expandState.initialOptions}
           isReformat={Boolean(expandState.existing)}
           asBlock={expandState.placement === 'after-block'}
+          referenceNumbering={expandState.existing?.numbering}
         />
       )}
 

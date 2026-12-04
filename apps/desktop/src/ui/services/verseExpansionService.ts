@@ -449,7 +449,7 @@ export function insertBlockAfter(editor: Editor, blockEnd: number, html: string)
  */
 export async function expandReference(
   editor: Editor,
-  range: { from: number; to: number; ref: ParsedReference },
+  range: { from: number; to: number; ref: ParsedReference; /** Every KJV run the typed reference names (Synodal Rom 14 = two). Absent = just `ref`. */ refs?: ParsedReference[] },
   formatId: string,
   options: PassageInsertOptions,
   opts: {
@@ -465,12 +465,12 @@ export async function expandReference(
   const translation = getActiveTranslation();
   if (!translation) return { ok: false, reason: 'no-translation' };
 
-  const resolved = resolveReferenceRange(range.ref);
-  if (!resolved) return { ok: false, reason: 'invalid-reference' };
+  const refs = range.refs ?? [range.ref];
+  if (refs.some(r => !resolveReferenceRange(r))) return { ok: false, reason: 'invalid-reference' };
 
   let verses: CachedVerse[];
   try {
-    verses = await getVersesCached(translation, resolved.startId, resolved.endId);
+    verses = (await fetchVersesForRefs(refs, translation)) ?? [];
   } catch (error) {
     console.error('Verse expansion fetch failed:', error);
     return { ok: false, reason: 'fetch-failed' };

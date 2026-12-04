@@ -111,7 +111,7 @@ import { themeRedLetterPreview } from '../utils/themePassagePreview';
 import { useToastStore } from '../stores/useToastStore';
 import { passageFileName, textToPrintBody } from '../utils/passagePrintDocument';
 import PrintDialog from './PrintDialog';
-import { remapVersesForDisplay } from '@bible/core/browser';
+import { remapVersesForDisplay, type DisplayVersification } from '@bible/core/browser';
 import { getReferenceNumbering } from '../services/referenceNumbering';
 
 /** Verses carrying the app-wide display numbers for labels (ids stay KJV; idempotent). */
@@ -189,6 +189,11 @@ export interface PassageDialogProps {
    * copying. The Print and Copy buttons are both there either way.
    */
   printFirst?: boolean;
+  /**
+   * insert and reformat: the numbering `referenceText` was written in (a
+   * re-formatted note expansion's stamp). Used until the reference box is edited.
+   */
+  referenceNumbering?: DisplayVersification;
 }
 
 const PassageDialog: React.FC<PassageDialogProps> = ({
@@ -207,6 +212,7 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
   asBlock = false,
   offerSkipFormatMenu = false,
   printFirst = false,
+  referenceNumbering,
 }) => {
   const { t } = useI18n();
   const isCopy = mode === 'copy';
@@ -220,6 +226,7 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
     initialTranslation: translation,
     initialVerses: promptForReference ? [] : verses,
     initialPassages: promptForReference ? undefined : passages,
+    initialNumbering: referenceNumbering,
   });
 
   const activeVerses = resolver.verses;
@@ -621,13 +628,18 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
         asBlock,
         labels,
         meta: expansionId
-          ? { expansionId, reference: resolver.reference }
+          ? {
+              expansionId,
+              reference: resolver.reference,
+              // Unedited text keeps the numbering it was written in; edited text is current.
+              numbering: referenceNumbering && resolver.reference === referenceText ? referenceNumbering : getReferenceNumbering(),
+            }
           : undefined,
       }),
     );
   }, [
     activeVerses, activeTranslation, formatId, options, asBlock, labels, expansionId,
-    resolver.reference, onInsert, rememberFormatId,
+    resolver.reference, referenceText, referenceNumbering, onInsert, rememberFormatId,
   ]);
 
   /**

@@ -16,8 +16,23 @@ import {
   type ReferenceRange,
 } from '@bible/core/browser';
 import { i18nService } from './I18nService';
-import { usePreferencesStore } from '../stores/usePreferencesStore';
+import { isDetachedWindow } from '../utils/isDetachedWindow';
 import type { ParsedReference } from './verseReferenceParser';
+
+/**
+ * The preference store registers itself here when it loads. This module never
+ * imports the store: it is pulled in by many modules (and tests that mock the
+ * store), and loading the real store as a side effect of that broke them.
+ * Until the store registers, the preference is 'auto'.
+ */
+interface PreferenceSource {
+  getState: () => { referenceNumbering?: string };
+  subscribe: (listener: (state: { referenceNumbering?: string }) => void) => () => void;
+}
+let prefSource: PreferenceSource | null = null;
+export function registerReferenceNumberingSource(source: PreferenceSource): void {
+  prefSource = source;
+}
 
 let testOverride: DisplayVersification | null = null;
 
@@ -31,7 +46,7 @@ export function getReferenceNumbering(): DisplayVersification {
   if (testOverride) return testOverride;
   return effectiveNumbering(
     i18nService.currentLocale,
-    usePreferencesStore.getState().referenceNumbering, // allow-getstate: plain accessor, read at call time outside render
+    prefSource?.getState().referenceNumbering, // allow-getstate: plain accessor, read at call time outside render
   );
 }
 
@@ -45,18 +60,19 @@ export function onReferenceNumberingChange(cb: (v: DisplayVersification) => void
       cb(next);
     }
   };
-  const disposable = i18nService.onDidChangeLocale(check);
-  const unsubStore = usePreferencesStore.subscribe(check);
+  const disposable = i18nService.onDidChangeLocale?.(check);
+  const unsubStore = prefSource?.subscribe(check);
   return () => {
-    unsubStore();
-    disposable.dispose();
+    unsubStore?.();
+    disposable?.dispose?.();
   };
 }
 
 /** React hook: the numbering, re-rendering when it changes. */
+const subscribeToNumbering = (onChange: () => void): (() => void) => onReferenceNumberingChange(onChange);
 export function useReferenceNumbering(): DisplayVersification {
   return useSyncExternalStore(
-    (onChange) => onReferenceNumberingChange(onChange),
+    subscribeToNumbering,
     getReferenceNumbering,
     getReferenceNumbering,
   );
@@ -73,7 +89,13 @@ function toEngineRange(ref: ParsedReference): ReferenceRange | null {
   if (ref.startChapter === undefined) return null;
   const r: ReferenceRange = { book: ref.book, chapter: ref.startChapter };
   if (ref.isWholeChapter) {
-    // "John 3-5": endChapter set; "John 3": none.
+    // Legacy shape: "John 3-5" arrives as chapter 3 + endVerse 5 and means verses 1-5 of chapter 3.
+    if (ref.endVerse !== undefined && ref.endChapter === undefined) {
+      r.verse = 1;
+      r.endVerse = ref.endVerse;
+      return r;
+    }
+    // "John 3": no end.
     if (ref.endChapter !== undefined && ref.endChapter !== ref.startChapter) r.endChapter = ref.endChapter;
     return r;
   }
@@ -120,7 +142,9 @@ export function kjvSpanForNavigation(ref: ParsedReference, v: DisplayVersificati
 
 // --- main-process sync -------------------------------------------------------
 // Main builds labels and indexes note prose too, so it needs the preference.
-// The UI locale already reaches main through `i18n:setLocale`.
+// The UI locale already reaches main through `i18n:setLocale`. Only the main
+// window reports it, and only once the session has loaded (a pop-out or the
+// store's initial value would otherwise reset main to 'auto').
 type ElectronI18nBridge = { setReferenceNumbering?: (pref: string) => Promise<void> | void };
 function pushPrefToMain(pref: string): void {
   try {
@@ -130,11 +154,18 @@ function pushPrefToMain(pref: string): void {
     /* main not available (tests, web preview) */
   }
 }
-pushPrefToMain(usePreferencesStore.getState().referenceNumbering); // allow-getstate: one-shot startup sync
-let lastPushed = usePreferencesStore.getState().referenceNumbering; // allow-getstate: one-shot startup sync
-usePreferencesStore.subscribe((state) => {
-  if (state.referenceNumbering !== lastPushed) {
-    lastPushed = state.referenceNumbering;
-    pushPrefToMain(lastPushed);
-  }
-});
+
+let mainSyncStarted = false;
+/** Main window, after the session's preferences are loaded: report the preference now and on every change. */
+export function startMainReferenceNumberingSync(): void {
+  if (mainSyncStarted || isDetachedWindow()) return;
+  mainSyncStarted = true;
+  let lastPushed = prefSource?.getState().referenceNumbering ?? 'auto';
+  pushPrefToMain(lastPushed);
+  prefSource?.subscribe((state) => {
+    if (state.referenceNumbering !== lastPushed) {
+      lastPushed = state.referenceNumbering ?? 'auto';
+      pushPrefToMain(lastPushed);
+    }
+  });
+}
