@@ -4,7 +4,7 @@ import { useBibleStore, DEFAULT_PANEL_ID } from '../stores/useBibleStore';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { useTextSettingsStore } from '../stores/useTextSettingsStore';
 import { syncPanesWithVerse } from '../stores/syncPanesWithVerse';
-import { SearchResult, StrongsNumberHelper, truncateAtWordBoundary, VerseIdHelper } from '@bible/core';
+import { SearchResult, StrongsNumberHelper, truncateAtWordBoundary, VerseIdHelper, RemoteSemantic } from '@bible/core';
 import { Bdi } from '@bible/ui';
 import { announce } from '../services/announcer';
 import { useNetworkStore } from '../stores/useNetworkStore';
@@ -87,7 +87,7 @@ interface SearchResultsPaneProps {
  * - Empty/loading/error states
  */
 const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi, panelId }) => {
-  const { t, localizer } = useI18n();
+  const { t, localizer, locale } = useI18n();
   // This tab's own search session (task 0210): several search tabs can be on
   // screen at once, so the pane must not simply show "the" search.
   const {
@@ -553,6 +553,13 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
   // the query (through the consent dialog when it is needed).
   const tryIdeasSearch = () => { void requestIdeasMode(); };
   const webBlocked = isSemanticMode && semanticNotice?.kind === 'webBlocked';
+  // D2: the installed pack understands English only. When it answered a query that is not English, say so
+  // (the search is never blocked). Online answers (source 'remote') need no note.
+  const onlineConfigured = useSearchStore(s => s.remoteSemanticStatus?.configured ?? false);
+  const englishOnlyNote = isSemanticMode && semanticSource === 'local' && resultsForQuery.trim().length > 0
+    && RemoteSemantic.isLikelyNonEnglishQuery(resultsForQuery, locale)
+    ? t(onlineConfigured ? 'searchResultsPane.semanticNote.englishOnly' : 'searchResultsPane.semanticNote.englishOnlyNoOnline')
+    : null;
 
   const semanticNote = (() => {
     if (!semanticNotice || semanticNotice.kind === 'webBlocked') return null;
@@ -818,6 +825,16 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
                 {t('remoteConsent.getPack')}
               </button>
             )}
+          </div>
+        )}
+
+        {!isLoading && !error && englishOnlyNote && !webBlocked && (
+          <div
+            className="px-md py-sm border-b border-accent-soft text-sm text-text-secondary"
+            data-testid="semantic-note-english-only"
+            role="status"
+          >
+            {englishOnlyNote}
           </div>
         )}
 

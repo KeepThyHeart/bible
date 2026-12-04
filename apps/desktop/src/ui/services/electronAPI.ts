@@ -372,11 +372,11 @@ export const searchAPI = {
    * Semantic search through the main-process provider chain (remote service when the
    * user consented, else the installed pack). Also reports where the rows came from.
    */
-  async semanticSearchEx(query: string, options?: { maxResults?: number; levels?: string[] }) {
+  async semanticSearchEx(query: string, options?: { maxResults?: number; levels?: string[]; module?: string }) {
     const api = requireElectronAPI();
     // TODO(0190): remove cast once preload types land
     const search = api.search as unknown as {
-      semanticSearchEx(q: string, o?: { maxResults?: number; levels?: string[] }): Promise<Result<SemanticSearchExReply>>;
+      semanticSearchEx(q: string, o?: { maxResults?: number; levels?: string[]; module?: string }): Promise<Result<SemanticSearchExReply>>;
     };
     return unwrap(search.semanticSearchEx(query, options));
   }

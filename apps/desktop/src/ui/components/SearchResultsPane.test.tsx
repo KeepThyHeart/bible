@@ -1014,6 +1014,41 @@ describe('SearchResultsPane', () => {
       expect(screen.getByTestId('semantic-note')).toHaveTextContent('longer or different phrase');
     });
   });
+  describe('offline Ideas search is English only (task 0244 D2)', () => {
+    const semanticState = (extra: Record<string, unknown>) =>
+      Object.assign(mockSearchStore, {
+        ...defaultSearchState,
+        resultsForQuery: 'перестань бояться',
+        isSemanticMode: true,
+        semanticAvailable: true,
+        semanticNotice: null,
+        ...extra,
+      });
+
+    it('shows the English-only notice when the installed pack answered a non-English query', () => {
+      semanticState({ semanticSource: 'local', remoteSemanticStatus: { configured: true } });
+      renderWithProviders(<SearchResultsPane />);
+      // The catalog entries are merged by the coordinator; until then the key itself is rendered.
+      expect(screen.getByTestId('semantic-note-english-only').textContent).toMatch(/semanticNote\.englishOnly\]?$/);
+    });
+
+    it('drops the "switch to online" part when this build has no online service', () => {
+      semanticState({ semanticSource: 'local', remoteSemanticStatus: { configured: false } });
+      renderWithProviders(<SearchResultsPane />);
+      expect(screen.getByTestId('semantic-note-english-only').textContent).toMatch(/semanticNote\.englishOnlyNoOnline\]?$/);
+    });
+
+    it('stays silent for an English query, and for online answers', () => {
+      semanticState({ semanticSource: 'local', resultsForQuery: 'forgiving those who wrong you' });
+      const { unmount } = renderWithProviders(<SearchResultsPane />);
+      expect(screen.queryByTestId('semantic-note-english-only')).toBeNull();
+      unmount();
+      semanticState({ semanticSource: 'remote' });
+      renderWithProviders(<SearchResultsPane />);
+      expect(screen.queryByTestId('semantic-note-english-only')).toBeNull();
+    });
+  });
+
   describe('copying a result', () => {
     const result = { verseId: 43003016, reference: 'John 3:16', text: 'For God so loved the world', type: 'exact', module: 'KJV' };
 

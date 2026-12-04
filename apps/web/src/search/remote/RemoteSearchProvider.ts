@@ -127,7 +127,12 @@ export class RemoteSearchProvider implements ISearchProvider {
     let body: (Partial<SearchResultSet> & { error?: { code?: string } }) | null = null;
     try { body = await res.json(); } catch { /* not JSON */ }
     if (!res.ok || !body) throw errorFromServerBody(res.status, body);
-    return { results: body.results ?? [], total: body.total ?? body.results?.length ?? 0, semantic: body.semantic };
+    // The server labels hits with its own (English) book names; label them in the reader's UI language
+    // like the browser path does, so a Spanish, Portuguese or Russian UI shows its own book names.
+    const results = (body.results ?? []).map((r) => (r.verseId
+      ? { ...r, reference: formatVerseRange(r.verseId, r.endVerseId && r.endVerseId !== r.verseId ? r.endVerseId : undefined) }
+      : r));
+    return { results, total: body.total ?? results.length, semantic: body.semantic };
   }
 
   // -- via: browser --------------------------------------------------------

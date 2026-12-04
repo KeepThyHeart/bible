@@ -246,7 +246,7 @@ export interface ElectronAPI {
     semanticAvailable: () => Promise<Result<boolean>>;
     semanticSearch: (query: string, options?: { maxResults?: number; levels?: string[] }) => Promise<Result<any[]>>;
     /** Online service first (with consent), then the installed pack; see `ipc/semanticSearchEx.ts`. */
-    semanticSearchEx: (query: string, options?: { maxResults?: number; levels?: string[] }) => Promise<Result<SemanticSearchExResult>>;
+    semanticSearchEx: (query: string, options?: { maxResults?: number; levels?: string[]; module?: string }) => Promise<Result<SemanticSearchExResult>>;
   };
 
   /** Online meaning search: build-time availability and the first-use consent record (task 0190). */
@@ -956,7 +956,7 @@ const electronAPI: ElectronAPI = {
       ipcRenderer.invoke('search:semanticAvailable'),
     semanticSearch: (query: string, options?: { maxResults?: number; levels?: string[] }) =>
       ipcRenderer.invoke('search:semanticSearch', query, options),
-    semanticSearchEx: (query: string, options?: { maxResults?: number; levels?: string[] }) =>
+    semanticSearchEx: (query: string, options?: { maxResults?: number; levels?: string[]; module?: string }) =>
       ipcRenderer.invoke('search:semanticSearchEx', query, options),
   },
 

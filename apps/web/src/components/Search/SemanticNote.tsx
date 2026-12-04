@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { Localizer, RemoteSemantic } from '@bible/core/browser';
+import { RemoteSemantic, type Localizer } from '@bible/core/browser';
 import { useTranslation } from 'react-i18next';
 import { useLocalizer } from '../../hooks/useLocalizer';
 
@@ -32,4 +32,22 @@ export function SemanticNote({ meta }: { meta: RemoteSemantic.SemanticMeta | und
   const text = semanticNoteText(meta, t as TFunction, localizer);
   if (!text) return null;
   return <div class="semantic-note" role="status" data-testid="semantic-note">{text}</div>;
+}
+
+/**
+ * Task 0244 D2: this site's own Ideas engines (`search.mode` server or browser) understand English only.
+ * When one of them answered a query that is not English, say so (the search is never blocked).
+ * `engineIsLocal` is false in remote mode: the hosted service handles other languages, and its
+ * keyword fallback is not an English-only engine.
+ */
+export function englishOnlyNoteText(query: string, uiLanguage: string, engineIsLocal: boolean, t: TFunction): string | null {
+  if (!engineIsLocal || !RemoteSemantic.isLikelyNonEnglishQuery(query, uiLanguage)) return null;
+  return t('remoteSemantic.note.englishOnly');
+}
+
+export function EnglishOnlyNote({ query, engineIsLocal }: { query: string; engineIsLocal: boolean }) {
+  const { t, i18n } = useTranslation();
+  const text = englishOnlyNoteText(query, i18n.language, engineIsLocal, t as TFunction);
+  if (!text) return null;
+  return <div class="semantic-note" role="status" data-testid="semantic-note-english-only">{text}</div>;
 }

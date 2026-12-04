@@ -23,7 +23,7 @@ import {
 } from '@bible/core';
 import type { RemoteSemantic } from '@bible/core';
 import type { SemanticLevel, SemanticQueryModel, ICodecRegistry, IModuleRepositoryFactory } from '@bible/core';
-import { getBibleRepository } from './bibleHandlers';
+import { getBibleRepository, ensureBibleRepository } from './bibleHandlers';
 import { getDictionaryRepository } from './dictionaryHandlers';
 import { validateString, validatePositiveInt } from '../utils/validation';
 import { getSharedMainDb, getSharedModuleMetadataRepo, getSharedBookRepo } from '../services/sharedMainDb';
@@ -484,10 +484,15 @@ export function registerSearchHandlers(_ipcMain: IpcMain, opts: SearchHandlersOp
 
   // Handler: semantic search with the online service first (task 0190). Remote
   // only runs with consent; falls back to the local pack, then 'unavailable'.
-  ipcHandler<[string, ({ maxResults?: number; levels?: string[] })?], SemanticSearchExResult>(
+  ipcHandler<[string, ({ maxResults?: number; levels?: string[]; module?: string })?], SemanticSearchExResult>(
     'search:semanticSearchEx',
     async (query, options) => {
       validateString(query, 'search query', 1000);
+      if (options?.module !== undefined) {
+        validateString(options.module, 'module', 100);
+        // Open the Bible the rows are shown in (the hydrate step is synchronous).
+        await ensureBibleRepository(options.module).catch(() => null);
+      }
       return runSemanticSearchEx(
         {
           service: getRemoteSemanticService(),
@@ -514,7 +519,7 @@ export function isLocalSemanticAvailable(): boolean {
 /** The installed-pack search behind `search:semanticSearch` and the local fallback. */
 async function runLocalSemanticSearch(
   query: string,
-  options?: { maxResults?: number; levels?: string[] }
+  options?: { maxResults?: number; levels?: string[]; module?: string }
 ): Promise<SemanticRow[]> {
   initializeSemanticSearch();
 
@@ -524,6 +529,9 @@ async function runLocalSemanticSearch(
       'Semantic search index not available. Install the semantic search pack from Module Manager -> Features.'
     );
   }
+
+  // The Bible the rows are shown in: the caller's, else the app's default.
+  const textRepo = bibleRepoForModule(options?.module);
 
   // Get query embedding, from the model this index was built to match
   const queryEmbedding = await getQueryEmbedding(query, semanticSearchService.getQueryModel());
@@ -549,15 +557,15 @@ async function runLocalSemanticSearch(
 
     // Get full text from the search Bible for verse-level results
     let fullText = r.textPreview;
-    if (r.level === 'verse' && bibleRepo) {
-      const verse = bibleRepo.getVerse(r.startVerseId);
+    if (r.level === 'verse' && textRepo) {
+      const verse = textRepo.getVerse(r.startVerseId);
       if (verse) {
         const { textHtml } = formatVerseText(verse);
         fullText = textHtml;
       }
-    } else if (r.level === 'paragraph' && bibleRepo) {
+    } else if (r.level === 'paragraph' && textRepo) {
       // Red letter: a passage with Words of Christ shows them as the Bible pane does.
-      fullText = redLetterPassageHtml(bibleRepo, r.startVerseId, r.endVerseId) ?? fullText;
+      fullText = redLetterPassageHtml(textRepo, r.startVerseId, r.endVerseId) ?? fullText;
     }
 
     return {
@@ -571,6 +579,19 @@ async function runLocalSemanticSearch(
       similarity: Math.round(r.similarity * 1000) / 1000,
     };
   });
+}
+
+/**
+ * The repository rows of a meaning search take their text from: the named Bible when it is open, else the
+ * app's default one. Verse ids are KJV-based in every Bible (Synodal Bibles are remapped at conversion), so
+ * any Bible answers for the ids the service returns.
+ */
+function bibleRepoForModule(module?: string): BibleRepository | null {
+  if (module) {
+    const repo = getBibleRepository(module);
+    if (repo) return repo;
+  }
+  return bibleRepo;
 }
 
 /** Passages longer than this many verses are cut when building a row's text. */
@@ -600,9 +621,9 @@ const REMOTE_PREVIEW_CHARS = 300;
  * rows the local path returns, using the Bible the search is bound to. A hit
  * whose verses are not in that Bible is dropped.
  */
-function hydrateRemoteHits(hits: RemoteSemantic.RemoteHit[]): SemanticRow[] {
+function hydrateRemoteHits(hits: RemoteSemantic.RemoteHit[], module?: string): SemanticRow[] {
   if (!bibleRepo) initializeSearchServices();
-  const repo = bibleRepo;
+  const repo = bibleRepoForModule(module);
   if (!repo) throw new IpcKnownError('unavailable', 'No Bible is available to show the results in.');
 
   const bookRepo = getSharedBookRepo();

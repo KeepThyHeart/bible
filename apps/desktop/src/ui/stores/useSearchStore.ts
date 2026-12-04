@@ -1590,9 +1590,13 @@ export const useSearchStore = create<SearchState>((set, get) => {
         }
       }
 
+      // The hits are shown in the Bible this tab searches (so a Spanish, Portuguese or Russian
+      // Bible gets its own text); the service only knows verse ids.
+      const textModule = get().searchOptions.modules?.[0] ?? resolveActiveBibleModule() ?? undefined;
       const reply = await searchAPI.semanticSearchEx(queryToSearch, {
         maxResults: SEMANTIC_FETCH_LIMIT,
         levels: ['verse', 'paragraph'],
+        ...(textModule ? { module: textModule } : {}),
       });
 
       if (!isLatestRequest(sessionId, 'semantic', ticket)) return;
