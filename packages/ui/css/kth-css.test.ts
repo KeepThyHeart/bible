@@ -313,6 +313,29 @@ describe('kth-rtl.css (task 0076)', () => {
   });
 });
 
+describe('kth-cjk.css (task 0244)', () => {
+  const css = stripComments(read(join(CSS_DIR, 'kth-cjk.css')));
+  const decls = (sel: string) => Object.assign({}, ...parseRules(css).filter((r) => r.selector === sel).map((r) => r.decls));
+  it('is imported by kth.css', () => {
+    expect(read(join(CSS_DIR, 'kth.css'))).toMatch(/@import '\.\/kth-cjk\.css';/);
+  });
+  it('holds the exact zh-Hans system stacks, in order', () => {
+    const root = decls(':root');
+    expect(root['--hans-font-sans']).toBe('"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC"');
+    expect(root['--hans-font-serif']).toBe('"Songti SC", SimSun, "Noto Serif CJK SC", "Source Han Serif SC"');
+  });
+  it('targets zh-Hans only (not bare zh, ja or zh-Hant) and bundles no font', () => {
+    const selectors = parseRules(css).map((r) => r.selector).join('\n');
+    expect(selectors).toContain(':lang(zh-Hans)');
+    expect(selectors).not.toMatch(/:lang\((zh|ja|zh-Hant)\)/);
+    expect(css).not.toContain('@font-face');
+  });
+  it('puts the UI sans stack after the reader\'s own UI font and the serif stack on module text', () => {
+    expect(decls(':root:lang(zh-Hans) body')['font-family']).toMatch(/^var\(--ui-font-family,.*\), var\(--hans-font-sans\)/);
+    expect(decls('[data-content-dir]:lang(zh-Hans),\n.kth-content:lang(zh-Hans)')['font-family'] ?? decls('[data-content-dir]:lang(zh-Hans), .kth-content:lang(zh-Hans)')['font-family']).toMatch(/^var\(--hans-font-serif\)/);
+  });
+});
+
 describe('app rail badge (task 0080)', () => {
   const css = stripComments(read(join(CSS_DIR, 'kth-classes.css')));
   const rules = parseRules(css);

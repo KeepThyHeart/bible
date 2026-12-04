@@ -49,6 +49,15 @@
  *
  *  - `en`       - abundant public-domain material (KJV, Matthew Henry, ISBE, ...).
  *  - `es`       - Reina-Valera 1909 is public domain. RV1960/RV1995/NVI are NOT.
+ *  - `pt`       - the old João Ferreira de Almeida text (1819/1898) is public
+ *                 domain. The modern Almeida revisions (ARC 1995, ACF 1994,
+ *                 ARA 1959/1993) and NVI are NOT. Content is tagged `pt`, not
+ *                 `pt-BR`: the public-domain editions predate the split, and a
+ *                 `pt-BR` UI matches a pack by primary subtag.
+ *  - `ru`       - the Синодальный перевод (Synodal, 1876) is public domain.
+ *                 Современный перевод РБО, Новый русский перевод and Восточный
+ *                 перевод are NOT. Synodal Bibles store KJV verse ids and
+ *                 declare `display_versification: "synodal"`.
  *  - `zh-Hans`  - 和合本 (Chinese Union Version, 1919) is public domain in its
  *                 神版 form. CUVNP/RCUV/CNV are NOT.
  *  - `hi`       - **no** Hindi translation has been confirmed public domain.
@@ -60,7 +69,7 @@
  *                 and the first-run UI must degrade gracefully when a language
  *                 has no pack.
  */
-export const SUPPORTED_CONTENT_LANGUAGES = ['en', 'es', 'hi', 'zh-Hans'] as const;
+export const SUPPORTED_CONTENT_LANGUAGES = ['en', 'es', 'hi', 'pt', 'ru', 'zh-Hans'] as const;
 
 export type SupportedContentLanguage = (typeof SUPPORTED_CONTENT_LANGUAGES)[number];
 

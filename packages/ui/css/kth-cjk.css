@@ -1,0 +1,30 @@
+/* KTH Simplified Chinese (zh-Hans) font stacks (task 0244). Shared by both apps.
+
+   System fonts only (no bundling). The stacks are exact and specific to `zh-Hans`: Han unification means
+   Japanese (`ja`) and Traditional Chinese (`zh-Hant`) need their own stacks, so neither is matched here.
+   `:lang(zh-Hans)` also matches `zh-Hans-CN` etc., but not bare `zh`: a module's `language_code` is `zh-Hans`
+   and the UI locale is `zh-Hans`, which is what both apps put in `lang`.
+
+   - UI chrome: the document element is `lang="zh-Hans"` in a zh-Hans UI, so `body` gets the sans stack AFTER the
+     user's own UI font (their Latin font still wins for Latin glyphs; the sans stack supplies the Han glyphs).
+   - Module text: Bible, commentary, dictionary and book containers carry `lang` and `data-content-dir` from the
+     module (contentDirAttrs / moduleContentAttrs). Chinese module text gets the serif stack. Line-height is left
+     to the pane: the defaults (1.75 desktop, 1.8 web) already suit Han text. */
+
+:root {
+  --hans-font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC";
+  --hans-font-serif: "Songti SC", SimSun, "Noto Serif CJK SC", "Source Han Serif SC";
+}
+
+:root:lang(zh-Hans) body {
+  font-family: var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto), var(--hans-font-sans), sans-serif;
+}
+
+[data-content-dir]:lang(zh-Hans),
+.kth-content:lang(zh-Hans) {
+  font-family: var(--hans-font-serif), serif;
+  /* No line-height here: the pane's own value (default 1.75 desktop, 1.8 web, both comfortable for Han text) must
+     keep following the reader's Typography setting. */
+  line-break: normal;
+  word-break: normal;
+}

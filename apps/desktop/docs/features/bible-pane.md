@@ -233,6 +233,12 @@ The preface/heading logic (`isPrefaceVerse`, `getSectionHeading`, the shared `PR
 
 `FloatingAnnotationToolbar` also places itself **below** the selection by preference (flipping above only when there is no room below) and aligns to the selection's leading edge rather than centring on it - a centred toolbar is wider than most phrase selections and would overhang their left edge. It measures `range.getClientRects()`, not the bounding box: a wrapped selection's bounding box is as wide as the paragraph, and its left edge belongs to no line the reader actually selected.
 
+## Default Bible and module-text language
+
+When nothing more specific names a Bible (a fresh session, an empty pane, a new tab with no tab to copy, verse of the day), the default is chosen by one rule. When the UI language is `es`, `pt-BR`, `ru` or `zh-Hans` and a Bible in that content language (`es`, `pt`, `ru`, `zh-Hans`; `pt-BR` matches `pt` by primary subtag) is installed, that Bible is the default instead of KJV (`pickBibleForUiLanguage` in `@bible/core`, `Data/Core/DefaultBible.ts`). It is only a default: a Bible the reader chose (the translation already on screen, a restored tab, a Bible named in a request) always wins, and an English UI, or a UI language with no Bible installed, keeps the KJV-first rule. Traditional-script Chinese UIs (`zh-Hant`, `zh-TW`) get no language default.
+
+Bible, commentary, dictionary and book text containers carry `lang` (the module's `language_code`) and `dir` (from the language's script direction) plus `data-content-dir`. `lang="zh-Hans"` module text gets the serif system stack (Songti SC, SimSun, Noto Serif CJK SC, Source Han Serif SC) and a `zh-Hans` UI the sans stack (PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Source Han Sans SC) after the reader's own UI font, from `packages/ui/css/kth-cjk.css`. System fonts only, specific to `zh-Hans` (Japanese and Traditional Chinese need their own stacks). Line-height stays the pane's own value (1.75 desktop, 1.8 web), which suits Han text.
+
 ## Choosing a verse, and following a link to one
 
 Two different gestures, two different treatments.

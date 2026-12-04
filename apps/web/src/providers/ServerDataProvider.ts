@@ -151,8 +151,20 @@ class BibleDataProvider implements IBibleDataProvider {
     return fetchJson(`${this.baseUrl}/api/bible/topics/${book}`);
   }
 
-  getVerseOfTheDay(): Promise<VotdData> {
-    return fetchJson(`${this.baseUrl}/api/bible/votd`);
+  /**
+   * The verse of the day, in the server's default Bible - or, when the UI is in
+   * es / pt-BR / ru / zh-Hans and a Bible in that language is installed, in that
+   * one. If the server refuses the named Bible the plain request is used.
+   */
+  async getVerseOfTheDay(): Promise<VotdData> {
+    const plain = `${this.baseUrl}/api/bible/votd`;
+    const inUiLanguage = settingsStore.getUiLanguageBible();
+    if (!inUiLanguage) return fetchJson(plain);
+    try {
+      return await fetchJson(`${plain}?module=${encodeURIComponent(inUiLanguage)}`);
+    } catch {
+      return fetchJson(plain);
+    }
   }
 }
 

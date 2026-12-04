@@ -7,6 +7,7 @@ import { useNetworkStore } from '../stores/useNetworkStore';
 import { moduleAPI } from '../stores/module/moduleAPI';
 import { mergeAndSortModules, getTabTypes, type ModuleRow } from '../stores/module/moduleRows';
 import ModuleTable from './moduleManager/ModuleTable';
+import { distinctLanguages } from './moduleManager/languageNames';
 import { findRowDownload, findRowInstallJob } from './moduleManager/ModuleRow';
 import ModuleDetailsPanel from './moduleManager/ModuleDetailsPanel';
 import { MODULE_TYPE_LABELS, useTd } from './moduleManager/moduleManagerI18n';
@@ -148,12 +149,14 @@ const isPanelTab = (tab: ModuleManagerTab): tab is 'features' | 'repositories' |
   tab === 'features' || tab === 'repositories' || tab === 'packs';
 
 const ModuleManagerDialog: React.FC<ModuleManagerDialogProps> = ({ onClose, initialModuleType }) => {
-  const { t, localizer } = useI18n();
+  const { t, localizer, locale } = useI18n();
   const td = useTd();
   const dialogRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const appliedInitialFilterRef = useRef(false);
   const [searchInput, setSearchInput] = useState('');
+  // Language filter for the type tab ('' = every language).
+  const [languageFilter, setLanguageFilter] = useState('');
   // The selected row is local to the dialog (by abbreviation, the row key) -
   // it is not store state, so reopening the dialog starts with no panel.
   const [selectedAbbreviation, setSelectedAbbreviation] = useState<string | null>(null);
@@ -272,6 +275,17 @@ const ModuleManagerDialog: React.FC<ModuleManagerDialogProps> = ({ onClose, init
     () => mergeAndSortModules(availableModules, installedModules),
     [availableModules, installedModules]
   );
+
+  // Languages present on the active type tab, named in the UI language. The
+  // filter applies only while its language still exists on the tab.
+  const tabLanguages = useMemo(
+    () =>
+      isPanelTab(activeTypeTab)
+        ? []
+        : distinctLanguages(rows.filter((row) => row.module_type === activeTypeTab), locale),
+    [rows, activeTypeTab, locale]
+  );
+  const activeLanguageFilter = tabLanguages.some((l) => l.code === languageFilter) ? languageFilter : '';
 
   // One tab per module type that has modules ('bible' always). A type the dialog
   // was opened on (or last left on) stays a tab even if it has no modules, so
@@ -854,6 +868,24 @@ const ModuleManagerDialog: React.FC<ModuleManagerDialogProps> = ({ onClose, init
               })}
             </div>
 
+            {/* Language filter: only worth showing when the tab offers more than one language */}
+            {tabLanguages.length > 1 && (
+              <select
+                value={activeLanguageFilter}
+                onChange={(e) => setLanguageFilter(e.target.value)}
+                aria-label={td('moduleManager.languageFilterLabel', 'Filter by language')}
+                data-testid="module-manager-language-filter"
+                className="px-3 py-1.5 text-sm border border-border rounded bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-accent"
+              >
+                <option value="">{td('moduleManager.allLanguages', 'All languages')}</option>
+                {tabLanguages.map(({ code, name }) => (
+                  <option key={code} value={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
+
             {/* Upload Module File(s) / Pack */}
             <button
               onClick={handleUploadModule}
@@ -969,6 +1001,7 @@ const ModuleManagerDialog: React.FC<ModuleManagerDialogProps> = ({ onClose, init
                 rows={rows}
                 installFilter={installFilter}
                 searchQuery={searchInput}
+                languageFilter={activeLanguageFilter}
                 selectedAbbreviation={selectedRow?.abbreviation ?? null}
                 loading={loadingAvailable || loadingInstalled}
                 offline={!allowWebRequests}

@@ -177,6 +177,12 @@ Component tests sit beside each component (`BiblePane.test.tsx`,
 - [Copy & Export](copy-export.md) - Consumes the passage selection
 
 
+## Default Bible and module-text language
+
+When nothing more specific names a Bible (a fresh session, an empty pane, verse of the day), `settingsStore.getDefaultBible()` chooses. When the UI language is `es`, `pt-BR`, `ru` or `zh-Hans` and a Bible in that content language (`es`, `pt`, `ru`, `zh-Hans`; `pt-BR` matches `pt` by primary subtag) is installed, that Bible is the default instead of the server's configured default or KJV (`settingsStore.getUiLanguageBible()`; the verse of the day asks the server for it with `?module=` and falls back to the plain request if refused) (`pickBibleForUiLanguage` in `@bible/core`, `Data/Core/DefaultBible.ts`). It is only a default: a Bible the reader chose (the translation already on screen, a restored tab, a Bible named in a request) always wins, and an English UI, or a UI language with no Bible installed, keeps the KJV-first rule. Traditional-script Chinese UIs (`zh-Hant`, `zh-TW`) get no language default.
+
+Bible, commentary, dictionary and book text containers carry `lang` (the module's `language_code`) and `dir` (from the language's script direction) plus `data-content-dir`. `lang="zh-Hans"` module text gets the serif system stack (Songti SC, SimSun, Noto Serif CJK SC, Source Han Serif SC) and a `zh-Hans` UI the sans stack (PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Source Han Sans SC) after the reader's own UI font, from `packages/ui/css/kth-cjk.css`. System fonts only, specific to `zh-Hans` (Japanese and Traditional Chinese need their own stacks). Line-height stays the pane's own value (1.75 desktop, 1.8 web), which suits Han text.
+
 ## Which translation the text is actually in
 
 `moduleAbbr` is updated **synchronously** when the reader picks a translation,

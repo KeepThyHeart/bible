@@ -63,6 +63,7 @@ export * from './Access';
 export * from './Core/CatalogTypes';
 export * from './Core/FeaturePackTypes';
 export * from './Core/StarterPackTypes';
+export * from './Core/DefaultBible';
 export * from './Core/BundledStarterPacks';
 export * from './Core/ModuleVersion';
 export * from './Core/StrongsNumberHelper';

@@ -214,8 +214,7 @@ describe('LanguageFirstRun', () => {
     ];
     render(<LanguageFirstRun />);
     await screen.findByTestId('first-run-language-dialog');
-    await userEvent.click(screen.getByTestId('first-run-language-more'));
-
+    // `pt` is a supported content language, so pt-BR is headlined, not hidden.
     expect(screen.getByTestId('first-run-language-pt-BR')).toHaveTextContent('Preview');
   });
 
@@ -311,6 +310,39 @@ describe('LanguageFirstRun', () => {
 
       expect(await screen.findByTestId('first-run-pack-starter-fr')).toHaveTextContent('French Starter');
       expect(getStarterPacks).toHaveBeenCalledWith('fr');
+    });
+
+    it('offers the Russian starter pack in a ru UI while English stays in the language list', async () => {
+      h.locales = [
+        { code: 'en', name: 'English', nativeName: 'English', status: 'complete', direction: 'ltr' },
+        { code: 'ru', name: 'Russian', nativeName: 'Русский', status: 'beta', direction: 'ltr' },
+        { code: 'pt-BR', name: 'Portuguese (Brazil)', nativeName: 'Português (Brasil)', status: 'beta', direction: 'ltr' },
+      ];
+      h.current = 'ru';
+      getStarterPacks.mockImplementation(async (code: string) => ({
+        ok: true,
+        value:
+          code === 'ru'
+            ? [{
+                pack_id: 'starter-ru',
+                languages: ['ru'],
+                name: 'Russian Starter',
+                description: 'Synodal Bible.',
+                version: '1.0.0',
+                module_ids: ['synodal'],
+                source: { catalogId: 2, catalogName: 'Official (ru)', verifiedOfficial: true },
+              }]
+            : [],
+      }));
+      render(<LanguageFirstRun />);
+      await screen.findByTestId('first-run-language-dialog');
+      // English is still a row in the list; pt-BR is headlined as the pt content language.
+      expect(screen.getByTestId('first-run-language-en')).toBeInTheDocument();
+      expect(screen.getByTestId('first-run-language-pt-BR')).toBeInTheDocument();
+      expect(screen.queryByTestId('first-run-language-more')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByTestId('first-run-language-continue'));
+      expect(await screen.findByTestId('first-run-pack-starter-ru')).toHaveTextContent('Russian Starter');
+      expect(getStarterPacks).toHaveBeenCalledWith('ru');
     });
 
     describe('when the catalog has no starter packs', () => {

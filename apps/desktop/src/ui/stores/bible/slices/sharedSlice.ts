@@ -2,6 +2,7 @@ import type { StateCreator } from 'zustand';
 import { VerseIdHelper } from '@bible/core';
 import { setExtraReferenceLocales } from '../../../services/localizedReferenceParser';
 import { bibleAPI } from '../../../services/electronAPI';
+import { i18nService } from '../../../services/I18nService';
 import { pickDefaultBible } from '../../../../../electron/ipc/defaultBible';
 import { encodeBibleContentKey } from '../contentKey';
 import { DEFAULT_PANEL_ID, updatePanelState } from '../../helpers/panelStateHelpers';
@@ -244,6 +245,7 @@ export const createSharedSlice: StateCreator<BibleState, [], [], SharedSlice> = 
     return pickDefaultBible(
       availableBibles,
       isInstalled(preferred) ? preferred : onScreen,
+      i18nService.currentLocale,
     );
   },
 
