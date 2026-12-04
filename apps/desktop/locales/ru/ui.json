@@ -2736,5 +2736,10 @@
   "preferencesDialog.updatesStartupNeedsWebOk": "ОК",
   "preferencesDialog.updatesNoteLinuxPackage": "Эта копия установлена из пакета .deb или .rpm, поэтому обновления приходят через менеджер пакетов системы. «Проверить обновления» направит вас на страницу загрузки.",
   "preferencesDialog.updatesNoteMacUnsigned": "Эта сборка для macOS не подписана, поэтому она может находить обновления, но не может устанавливать их сама. Скачайте новую версию на странице загрузки и замените это приложение.",
-  "preferencesDialog.updatesStartupAvailable": "Доступна версия {version}. Откройте «Настройки» → «Обновления», чтобы получить её."
+  "preferencesDialog.updatesStartupAvailable": "Доступна версия {version}. Откройте «Настройки» → «Обновления», чтобы получить её.",
+  "searchResultsPane.semanticNote.englishOnly": "Офлайн-поиск идей понимает только английский; переключитесь на онлайн в разделе «Настройки» > «Поиск» или ищите по-английски.",
+  "searchResultsPane.semanticNote.englishOnlyNoOnline": "Офлайн-поиск идей понимает только английский. Ищите по-английски.",
+  "moduleManager.languageFilterLabel": "Фильтр по языку",
+  "moduleManager.allLanguages": "Все языки",
+  "moduleTable.sortByLanguage": "Сортировать по языку"
 }

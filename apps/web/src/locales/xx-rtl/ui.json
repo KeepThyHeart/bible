@@ -1022,7 +1022,8 @@
       "quotaNoTime": "‏Daily limit for meaning search reached. Showing keyword results.‏",
       "paused": "‏Meaning search is paused for a while. Showing keyword results.‏",
       "unavailable": "‏Meaning search is unavailable right now. Showing keyword results.‏",
-      "rephrase": "‏Try a longer or different phrase for meaning search. Showing keyword results.‏"
+      "rephrase": "‏Try a longer or different phrase for meaning search. Showing keyword results.‏",
+      "englishOnly": "‏Meaning search on this site understands English only. Try searching in English.‏"
     },
     "settings": {
       "title": "‏Search‏",

@@ -2721,5 +2721,10 @@
   "preferencesDialog.updatesStartupNeedsWebOk": "אישור",
   "preferencesDialog.updatesNoteLinuxPackage": "עותק זה הותקן מחבילת .deb או .rpm, ולכן העדכונים מגיעים דרך מנהל החבילות של המערכת. “בדיקת עדכונים” יפנה אתכם לדף ההורדה.",
   "preferencesDialog.updatesNoteMacUnsigned": "גרסת macOS זו אינה חתומה, ולכן היא יכולה למצוא עדכונים אך לא להתקין אותם בעצמה. הורידו את הגרסה החדשה מדף ההורדה והחליפו את היישום הזה.",
-  "preferencesDialog.updatesStartupAvailable": "גרסה {version} זמינה. פתחו הגדרות ← עדכונים כדי לקבל אותה."
+  "preferencesDialog.updatesStartupAvailable": "גרסה {version} זמינה. פתחו הגדרות ← עדכונים כדי לקבל אותה.",
+  "searchResultsPane.semanticNote.englishOnly": "חיפוש רעיונות לא מקוון מבין אנגלית בלבד; עברו למקוון ב-העדפות > חיפוש, או חפשו באנגלית.",
+  "searchResultsPane.semanticNote.englishOnlyNoOnline": "חיפוש רעיונות לא מקוון מבין אנגלית בלבד. חפשו באנגלית.",
+  "moduleManager.languageFilterLabel": "סינון לפי שפה",
+  "moduleManager.allLanguages": "כל השפות",
+  "moduleTable.sortByLanguage": "מיון לפי שפה"
 }

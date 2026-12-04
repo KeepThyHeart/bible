@@ -2736,5 +2736,10 @@
   "preferencesDialog.updatesStartupNeedsWebOk": "ठीक है",
   "preferencesDialog.updatesNoteLinuxPackage": "यह प्रति .deb या .rpm पैकेज से इंस्टॉल की गई थी, इसलिए अपडेट आपके सिस्टम के पैकेज मैनेजर से मिलते हैं। “अपडेट जाँचें” आपको डाउनलोड पेज पर भेजेगा।",
   "preferencesDialog.updatesNoteMacUnsigned": "यह macOS बिल्ड साइन किया हुआ नहीं है, इसलिए यह अपडेट खोज सकता है पर खुद इंस्टॉल नहीं कर सकता। डाउनलोड पेज से नया संस्करण डाउनलोड करें और इस ऐप को बदल दें।",
-  "preferencesDialog.updatesStartupAvailable": "संस्करण {version} उपलब्ध है। इसे पाने के लिए सेटिंग्स → अपडेट खोलें।"
+  "preferencesDialog.updatesStartupAvailable": "संस्करण {version} उपलब्ध है। इसे पाने के लिए सेटिंग्स → अपडेट खोलें।",
+  "searchResultsPane.semanticNote.englishOnly": "ऑफ़लाइन विचार खोज केवल अंग्रेज़ी समझती है; वरीयताएँ > खोज में ऑनलाइन पर जाएँ, या अंग्रेज़ी में खोजें।",
+  "searchResultsPane.semanticNote.englishOnlyNoOnline": "ऑफ़लाइन विचार खोज केवल अंग्रेज़ी समझती है। अंग्रेज़ी में खोजें।",
+  "moduleManager.languageFilterLabel": "भाषा के अनुसार फ़िल्टर करें",
+  "moduleManager.allLanguages": "सभी भाषाएँ",
+  "moduleTable.sortByLanguage": "भाषा के अनुसार क्रमबद्ध करें"
 }

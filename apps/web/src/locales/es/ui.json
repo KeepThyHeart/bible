@@ -1022,7 +1022,8 @@
       "quotaNoTime": "Se alcanzó el límite diario de la búsqueda por significado. Se muestran resultados por palabras clave.",
       "paused": "La búsqueda por significado está en pausa durante un tiempo. Se muestran resultados por palabras clave.",
       "unavailable": "La búsqueda por significado no está disponible en este momento. Se muestran resultados por palabras clave.",
-      "rephrase": "Pruebe con una frase más larga o distinta para la búsqueda por significado. Se muestran resultados por palabras clave."
+      "rephrase": "Pruebe con una frase más larga o distinta para la búsqueda por significado. Se muestran resultados por palabras clave.",
+      "englishOnly": "La búsqueda por significado de este sitio solo entiende inglés. Pruebe a buscar en inglés."
     },
     "settings": {
       "title": "Búsqueda",

@@ -2721,5 +2721,10 @@
   "preferencesDialog.updatesStartupNeedsWebOk": "⟦ØĶ ··⟧",
   "preferencesDialog.updatesNoteLinuxPackage": "⟦Ţĥîš çøþý ŵåš îñšţåļļéð ƒŕøɱ å .ðéƀ øŕ .ŕþɱ þåçķåĝé, šø üþðåţéš çøɱé ţĥŕøüĝĥ ýøüŕ šýšţéɱ’š þåçķåĝé ɱåñåĝéŕ. “Çĥéçķ ƒøŕ üþðåţéš” ŵîļļ þøîñţ ýøü ţø ţĥé ðøŵñļøåð þåĝé. ·················································⟧",
   "preferencesDialog.updatesNoteMacUnsigned": "⟦Ţĥîš ɱåçØŠ ƀüîļð îš ñøţ šîĝñéð, šø îţ çåñ ƒîñð üþðåţéš ƀüţ çåññøţ îñšţåļļ ţĥéɱ îţšéļƒ. Ðøŵñļøåð ţĥé ñéŵ ṽéŕšîøñ ƒŕøɱ ţĥé ðøŵñļøåð þåĝé åñð ŕéþļåçé ţĥîš åþþ. ··············································⟧",
-  "preferencesDialog.updatesStartupAvailable": "⟦Ṽéŕšîøñ {version} îš åṽåîļåƀļé. Øþéñ Þŕéƒéŕéñçéš → Üþðåţéš ţø ĝéţ îţ. ··················⟧"
+  "preferencesDialog.updatesStartupAvailable": "⟦Ṽéŕšîøñ {version} îš åṽåîļåƀļé. Øþéñ Þŕéƒéŕéñçéš → Üþðåţéš ţø ĝéţ îţ. ··················⟧",
+  "searchResultsPane.semanticNote.englishOnly": "⟦Øƒƒļîñé Îðéåš šéåŕçĥ üñðéŕšţåñðš Éñĝļîšĥ øñļý; šŵîţçĥ ţø øñļîñé îñ Þŕéƒéŕéñçéš > Šéåŕçĥ, øŕ šéåŕçĥ îñ Éñĝļîšĥ. ·································⟧",
+  "searchResultsPane.semanticNote.englishOnlyNoOnline": "⟦Øƒƒļîñé Îðéåš šéåŕçĥ üñðéŕšţåñðš Éñĝļîšĥ øñļý. Šéåŕçĥ îñ Éñĝļîšĥ. ···················⟧",
+  "moduleManager.languageFilterLabel": "⟦Ƒîļţéŕ ƀý ļåñĝüåĝé ·····⟧",
+  "moduleManager.allLanguages": "⟦Åļļ ļåñĝüåĝéš ···⟧",
+  "moduleTable.sortByLanguage": "⟦Šøŕţ ƀý ļåñĝüåĝé ····⟧"
 }

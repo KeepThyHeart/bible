@@ -2736,5 +2736,10 @@
   "preferencesDialog.updatesStartupNeedsWebOk": "OK",
   "preferencesDialog.updatesNoteLinuxPackage": "Esta cópia foi instalada a partir de um pacote .deb ou .rpm, então as atualizações vêm pelo gerenciador de pacotes do sistema. “Verificar atualizações” indicará a página de download.",
   "preferencesDialog.updatesNoteMacUnsigned": "Esta versão para macOS não é assinada, então pode encontrar atualizações, mas não consegue instalá-las sozinha. Baixe a nova versão na página de download e substitua este aplicativo.",
-  "preferencesDialog.updatesStartupAvailable": "A versão {version} está disponível. Abra Configurações → Atualizações para obtê-la."
+  "preferencesDialog.updatesStartupAvailable": "A versão {version} está disponível. Abra Configurações → Atualizações para obtê-la.",
+  "searchResultsPane.semanticNote.englishOnly": "A busca de ideias offline só entende inglês; mude para online em Preferências > Pesquisa ou pesquise em inglês.",
+  "searchResultsPane.semanticNote.englishOnlyNoOnline": "A busca de ideias offline só entende inglês. Pesquise em inglês.",
+  "moduleManager.languageFilterLabel": "Filtrar por idioma",
+  "moduleManager.allLanguages": "Todos os idiomas",
+  "moduleTable.sortByLanguage": "Ordenar por idioma"
 }

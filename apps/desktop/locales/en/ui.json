@@ -2721,5 +2721,10 @@
   "preferencesDialog.updatesStartupNeedsWebOk": "OK",
   "preferencesDialog.updatesNoteLinuxPackage": "This copy was installed from a .deb or .rpm package, so updates come through your system’s package manager. “Check for updates” will point you to the download page.",
   "preferencesDialog.updatesNoteMacUnsigned": "This macOS build is not signed, so it can find updates but cannot install them itself. Download the new version from the download page and replace this app.",
-  "preferencesDialog.updatesStartupAvailable": "Version {version} is available. Open Preferences → Updates to get it."
+  "preferencesDialog.updatesStartupAvailable": "Version {version} is available. Open Preferences → Updates to get it.",
+  "searchResultsPane.semanticNote.englishOnly": "Offline Ideas search understands English only; switch to online in Preferences > Search, or search in English.",
+  "searchResultsPane.semanticNote.englishOnlyNoOnline": "Offline Ideas search understands English only. Search in English.",
+  "moduleManager.languageFilterLabel": "Filter by language",
+  "moduleManager.allLanguages": "All languages",
+  "moduleTable.sortByLanguage": "Sort by language"
 }
