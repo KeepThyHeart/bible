@@ -81,6 +81,7 @@ describe('UpdatesSection', () => {
   it.each([
     ['linux-package-manager', 'updatesNoteLinuxPackage'],
     ['macos-unsigned', 'updatesNoteMacUnsigned'],
+    ['store-package', 'updatesNoteStorePackage'],
   ])('explains an unsupported install (%s)', async (reason, key) => {
     canInstall.mockImplementation(() => ok({ supported: false, reason }));
     render(<UpdatesSection />);

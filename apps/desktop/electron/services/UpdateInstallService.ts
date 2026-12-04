@@ -57,7 +57,8 @@ import { isNetworkAllowed } from '../ipc/networkHandlers';
 export type UnsupportedReason =
   | 'linux-package-manager'
   | 'macos-unsigned'
-  | 'not-packaged';
+  | 'not-packaged'
+  | 'store-package';
 
 export type UpdateDownloadOutcome =
   | { status: 'downloaded'; version: string }
@@ -94,6 +95,14 @@ function testFeedUrl(): string {
  */
 export function resolveUnsupportedReason(): UnsupportedReason | null {
   if (!app.isPackaged) return testFeedUrl() ? null : 'not-packaged';
+
+  // Microsoft Store (MSIX/appx), Flathub and the Snap Store own updates for
+  // their installs; electron-updater must not try to replace the app there.
+  // Electron sets `process.windowsStore` inside an appx package.
+  if (process.windowsStore) return 'store-package';
+  if (process.platform === 'linux' && (process.env.FLATPAK_ID || process.env.SNAP)) {
+    return 'store-package';
+  }
 
   if (process.platform === 'linux') {
     // electron-updater sets/reads APPIMAGE; its absence means the app was

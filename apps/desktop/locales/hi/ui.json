@@ -2735,6 +2735,7 @@
   "preferencesDialog.updatesStartupNeedsWebOpenPrivacy": "गोपनीयता खोलें",
   "preferencesDialog.updatesStartupNeedsWebOk": "ठीक है",
   "preferencesDialog.updatesNoteLinuxPackage": "यह प्रति .deb या .rpm पैकेज से इंस्टॉल की गई थी, इसलिए अपडेट आपके सिस्टम के पैकेज मैनेजर से मिलते हैं। “अपडेट जाँचें” आपको डाउनलोड पेज पर भेजेगा।",
+  "preferencesDialog.updatesNoteStorePackage": "यह प्रति ऐप स्टोर (Microsoft Store, Flathub या Snap Store) से इंस्टॉल की गई थी, इसलिए अपडेट स्टोर के माध्यम से मिलते हैं।",
   "preferencesDialog.updatesNoteMacUnsigned": "यह macOS बिल्ड साइन किया हुआ नहीं है, इसलिए यह अपडेट खोज सकता है पर खुद इंस्टॉल नहीं कर सकता। डाउनलोड पेज से नया संस्करण डाउनलोड करें और इस ऐप को बदल दें।",
   "preferencesDialog.updatesStartupAvailable": "संस्करण {version} उपलब्ध है। इसे पाने के लिए सेटिंग्स → अपडेट खोलें।"
 }

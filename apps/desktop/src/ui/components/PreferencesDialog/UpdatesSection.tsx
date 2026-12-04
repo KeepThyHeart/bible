@@ -81,12 +81,14 @@ export const UpdatesSection: React.FC = () => {
     return () => { cancelled = true; };
   }, [loadNetwork]);
 
-  const note =
-    unsupported === 'linux-package-manager'
-      ? t('preferencesDialog.updatesNoteLinuxPackage')
-      : unsupported === 'macos-unsigned'
-        ? t('preferencesDialog.updatesNoteMacUnsigned')
-        : null;
+  const NOTE_KEYS: Record<UnsupportedReason, string | null> = {
+    'linux-package-manager': 'preferencesDialog.updatesNoteLinuxPackage',
+    'macos-unsigned': 'preferencesDialog.updatesNoteMacUnsigned',
+    'store-package': 'preferencesDialog.updatesNoteStorePackage',
+    'not-packaged': null,
+  };
+  const noteKey = unsupported ? NOTE_KEYS[unsupported] : null;
+  const note = noteKey ? t(noteKey) : null;
 
   return (
     <div className="space-y-6" data-testid="updates-section">

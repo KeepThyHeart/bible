@@ -2720,6 +2720,7 @@
   "preferencesDialog.updatesStartupNeedsWebOpenPrivacy": "פתיחת פרטיות",
   "preferencesDialog.updatesStartupNeedsWebOk": "אישור",
   "preferencesDialog.updatesNoteLinuxPackage": "עותק זה הותקן מחבילת .deb או .rpm, ולכן העדכונים מגיעים דרך מנהל החבילות של המערכת. “בדיקת עדכונים” יפנה אתכם לדף ההורדה.",
+  "preferencesDialog.updatesNoteStorePackage": "עותק זה הותקן מחנות יישומים (Microsoft Store, Flathub או Snap Store), ולכן העדכונים מגיעים דרך החנות.",
   "preferencesDialog.updatesNoteMacUnsigned": "גרסת macOS זו אינה חתומה, ולכן היא יכולה למצוא עדכונים אך לא להתקין אותם בעצמה. הורידו את הגרסה החדשה מדף ההורדה והחליפו את היישום הזה.",
   "preferencesDialog.updatesStartupAvailable": "גרסה {version} זמינה. פתחו הגדרות ← עדכונים כדי לקבל אותה."
 }

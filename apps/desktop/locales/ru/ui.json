@@ -2735,6 +2735,7 @@
   "preferencesDialog.updatesStartupNeedsWebOpenPrivacy": "Открыть «Конфиденциальность»",
   "preferencesDialog.updatesStartupNeedsWebOk": "ОК",
   "preferencesDialog.updatesNoteLinuxPackage": "Эта копия установлена из пакета .deb или .rpm, поэтому обновления приходят через менеджер пакетов системы. «Проверить обновления» направит вас на страницу загрузки.",
+  "preferencesDialog.updatesNoteStorePackage": "Эта копия установлена из магазина приложений (Microsoft Store, Flathub или Snap Store), поэтому обновления приходят через магазин.",
   "preferencesDialog.updatesNoteMacUnsigned": "Эта сборка для macOS не подписана, поэтому она может находить обновления, но не может устанавливать их сама. Скачайте новую версию на странице загрузки и замените это приложение.",
   "preferencesDialog.updatesStartupAvailable": "Доступна версия {version}. Откройте «Настройки» → «Обновления», чтобы получить её."
 }

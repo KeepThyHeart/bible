@@ -2720,6 +2720,7 @@
   "preferencesDialog.updatesStartupNeedsWebOpenPrivacy": "باز کردن حریم خصوصی",
   "preferencesDialog.updatesStartupNeedsWebOk": "باشه",
   "preferencesDialog.updatesNoteLinuxPackage": "این نسخه از طریق بستهٔ .deb یا .rpm نصب شده است، بنابراین به‌روزرسانی‌ها از طریق مدیر بستهٔ سیستم شما می‌رسند. «بررسی به‌روزرسانی‌ها» شما را به صفحهٔ دانلود راهنمایی می‌کند.",
+  "preferencesDialog.updatesNoteStorePackage": "این نسخه از یک فروشگاه برنامه (Microsoft Store، Flathub یا Snap Store) نصب شده است، بنابراین به‌روزرسانی‌ها از طریق فروشگاه می‌رسند.",
   "preferencesDialog.updatesNoteMacUnsigned": "این ساخت macOS امضا نشده است، بنابراین می‌تواند به‌روزرسانی را پیدا کند اما نمی‌تواند خودش آن را نصب کند. نسخهٔ جدید را از صفحهٔ دانلود بگیرید و جایگزین این برنامه کنید.",
   "preferencesDialog.updatesStartupAvailable": "نسخهٔ {version} در دسترس است. برای دریافت آن، تنظیمات ← به‌روزرسانی‌ها را باز کنید."
 }
