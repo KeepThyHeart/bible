@@ -2,6 +2,7 @@ import { Store } from './Store';
 import type { IModuleProvider, SemanticIndexInfo } from '../providers/interfaces';
 import type { ModuleInfo, BookInfo, ModuleSectionsResponse, ModuleSection } from '../types';
 import { getLocalizedBookName } from '../utils/bookNames';
+import { loadInstalledReferenceLocales } from '../i18n';
 
 class ModuleStore extends Store {
   private provider: IModuleProvider | null = null;
@@ -27,6 +28,8 @@ class ModuleStore extends Store {
       this.availableBooks = books;
       this.moduleSections = sections;
       this.loaded = true;
+      // Reference data for the installed Bibles' languages, on demand (task 0244).
+      void loadInstalledReferenceLocales(this.getBibleModules().map(m => m.language_code));
       this.notify();
     } catch (error) {
       console.error('Failed to load module manifest:', error);

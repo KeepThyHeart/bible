@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ensureReferenceLocales, getLocalizedReferenceParser } from './localizedReferenceParser';
+import { ensureReferenceLocales, getLocalizedReferenceParser, setExtraReferenceLocales } from './localizedReferenceParser';
 
 describe('getLocalizedReferenceParser (main process)', () => {
   it('returns a working parser for en that parses "John 3:16"', () => {
@@ -36,5 +36,17 @@ describe('getLocalizedReferenceParser (main process)', () => {
     expect(zh.parse('John 3:16').book).toBe(43);
     expect(zh.format(zh.parse('John 3:16'))).toBe('约翰福音3:16');
     expect(getLocalizedReferenceParser('es').parse('Génesis 1:1').book).toBe(1);
+  });
+
+  it('loads pt-BR, ru and zh-Hans data for installed Bibles\' language codes (pt resolves to pt-BR)', async () => {
+    setExtraReferenceLocales(['pt', 'ru', 'zh', '', 'pt']);
+    const loaded = await ensureReferenceLocales(['pt', 'ru', 'zh']);
+    expect(loaded).toEqual(expect.arrayContaining(['pt-BR', 'ru', 'zh-Hans']));
+    const parser = getLocalizedReferenceParser('en');
+    expect(parser.parse('João 3:16').book).toBe(43);
+    expect(parser.parse('Иоанна 3:16').book).toBe(43);
+    expect(parser.parse('约翰福音3:16').book).toBe(43);
+    expect(parser.parse('John 3:16').book).toBe(43);
+    setExtraReferenceLocales([]);
   });
 });
