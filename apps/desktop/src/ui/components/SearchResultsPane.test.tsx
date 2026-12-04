@@ -1029,13 +1029,13 @@ describe('SearchResultsPane', () => {
       semanticState({ semanticSource: 'local', remoteSemanticStatus: { configured: true } });
       renderWithProviders(<SearchResultsPane />);
       // The catalog entries are merged by the coordinator; until then the key itself is rendered.
-      expect(screen.getByTestId('semantic-note-english-only').textContent).toMatch(/semanticNote\.englishOnly\]?$/);
+      expect(screen.getByTestId('semantic-note-english-only').textContent).toBe('Offline Ideas search understands English only; switch to online in Preferences > Search, or search in English.');
     });
 
     it('drops the "switch to online" part when this build has no online service', () => {
       semanticState({ semanticSource: 'local', remoteSemanticStatus: { configured: false } });
       renderWithProviders(<SearchResultsPane />);
-      expect(screen.getByTestId('semantic-note-english-only').textContent).toMatch(/semanticNote\.englishOnlyNoOnline\]?$/);
+      expect(screen.getByTestId('semantic-note-english-only').textContent).toBe('Offline Ideas search understands English only. Search in English.');
     });
 
     it('stays silent for an English query, and for online answers', () => {
