@@ -40,6 +40,8 @@ export interface VersificationTable {
   readonly omitted: Readonly<Record<string, readonly (readonly [number, number])[]>>;
   /** KJV verses that no Synodal verse reaches. */
   readonly kjvWithoutSynodal: readonly number[];
+  /** Hand-checked fixes applied on top of SWORD's output (already folded into `groups`). */
+  readonly corrections?: readonly { readonly synodal: number; readonly kjv: readonly number[]; readonly reason: string }[];
 }
 
 /** Which numbering a module wants displayed. Absent means KJV (no change). */

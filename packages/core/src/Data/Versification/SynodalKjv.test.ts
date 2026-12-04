@@ -54,6 +54,13 @@ describe('VersificationMapper (Synodal)', () => {
     expect(m.kjvToSynodal(id(45, 14, 23))).toEqual([id(45, 14, 23)]);
   });
 
+  it('maps Synodal 1 Sam 20:43 to KJV 20:42 (correction over SWORD)', () => {
+    expect(m.synodalToKjv(id(9, 20, 43))).toEqual([id(9, 20, 42)]);
+    expect(m.kjvToSynodal(id(9, 20, 42))).toEqual([id(9, 20, 42), id(9, 20, 43)]);
+    expect(SYNODAL_KJV_TABLE.synodalOnly).not.toContain(id(9, 20, 43));
+    expect(SYNODAL_KJV_TABLE.corrections?.map((c) => c.synodal)).toContain(id(9, 20, 43));
+  });
+
   it('keeps N:M splits and merges as groups', () => {
     // 3 John 1:14-15 (Synodal) are KJV 1:14.
     expect(m.kjvToSynodal(id(64, 1, 14))).toEqual([id(64, 1, 14), id(64, 1, 15)]);
