@@ -145,6 +145,9 @@ SearchOrchestrationService.semanticSearch({query, pipeline, ...})
 
 Topic data is *pre-fetched by the caller* - `fetchTagStrengths` and `prefetchTopicData` on the orchestration service hit `IEnrichmentRepository` and an `ITopicalRepoProvider`, then hand plain arrays to the pure functions. The pure functions never touch a database.
 
+
+Ideas search in other languages: the hosted service indexes `en` only (KJV-based ids), so `RemoteSemanticClient` never sends a `lang` filter; the apps hydrate hits by verse id in the reader's own Bible. The installed `nomic-embed-text-v1` pack and the web's in-site engines are English-only. `RemoteSemantic.isLikelyNonEnglishQuery(query, uiLanguage)` (`RemoteSemantic/englishQuery.ts`) tells the UIs when to add an "English only" notice: no Latin-script letter, or a non-English UI and none of `COMMON_ENGLISH_WORDS`. It never blocks the search.
+
 ## What core does not provide
 
 `src/Services/Search/` contains **no runtime search code**. Every file there is an interface, a config type, or a pure function; nothing in `@bible/core` constructs an embedder, opens a vector index, or loads a reranker model.
