@@ -410,8 +410,14 @@ export class ReferenceEngine {
         for (const cand of this.candidatesAt(loc, s, i, folds)) {
           if (cand.t.inputOnly) continue;
           if (requireCapital) {
-            const firstLetter = [...s.slice(i, cand.end)].find((c) => isLetter(c));
-            if (firstLetter && hasCase(firstLetter) && firstLetter !== firstLetter.toUpperCase()) continue;
+            // Some word of the name must start with a capital: "Job 3", and also
+            // "1 послание Иоанна" / "послание к Римлянам", whose first word is lower case.
+            const initials = s
+              .slice(i, cand.end)
+              .split(' ')
+              .map((w) => [...w].find((c) => isLetter(c)))
+              .filter((c): c is string => !!c && hasCase(c));
+            if (initials.length && !initials.some((c) => c === c.toUpperCase())) continue;
           }
           // At most one space between name and number in prose.
           let j = cand.end;
