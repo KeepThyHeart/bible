@@ -2,6 +2,6 @@
   "$schema": "../schemas/meta.schema.json",
   "locale.name": "Russian",
   "locale.nativeName": "Русский",
-  "locale.status": "draft",
+  "locale.status": "beta",
   "locale.direction": "ltr"
 }
