@@ -42,7 +42,7 @@ import { moduleStore } from '../../stores/moduleStore';
 import { useStore } from '../../hooks/useStore';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useModalFocus } from '../../hooks/useModalFocus';
-import { useLocalizer } from '../../hooks/useLocalizer';
+import { useLocalizer, useReferenceDataVersion } from '../../hooks/useLocalizer';
 import { formatPassageRef, localizedBookAliases } from '../../constants';
 import { paneHeadingChapter, paneVerses } from '../../utils/paneNumbering';
 import { numberingForModule } from '../../utils/paneNumberingModule';
@@ -347,7 +347,8 @@ function MarkupPreview({
 export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
   const { t } = useTranslation();
   const localizer = useLocalizer();
-  const bookAliases = useMemo(() => localizedBookAliases(localizer), [localizer]);
+  const refDataVersion = useReferenceDataVersion();
+  const bookAliases = useMemo(() => localizedBookAliases(localizer), [localizer, refDataVersion]);
   const formats = offeredFormats();
 
   const [formatId, setFormatId] = useState<PassageMarkupFormatId>(() =>

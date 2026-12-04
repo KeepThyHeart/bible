@@ -102,3 +102,21 @@ export function stemWord(word: string, language: string | undefined): string {
 export function isPlainWord(term: string): boolean {
   return /^[\p{L}\p{N}]+$/u.test(term);
 }
+
+/**
+ * How a plain word is matched in a stemming-query language (es/pt/ru): the key
+ * and whether it is a prefix. A prefix only when the stemmer really cut a suffix
+ * off a stem of 3+ letters, or the word is long (4+): `fe` must not become `fe*`
+ * and match `feliz`. Russian words of three letters (`бог`, `сын`) are common and
+ * inflect (`Сына`), so ru keeps its own floor of 3. Shared by the FTS5 compiler
+ * and the in-book proximity scan so both agree.
+ */
+export function plainWordMatch(term: string, language: string | undefined): { key: string; prefix: boolean } {
+  const folded = foldWord(term, language);
+  const stem = stemWord(term, language);
+  const stripped = stem.length < folded.length;
+  const unstrippedMin = canonicalLanguage(language ?? '') === 'ru' ? 3 : 4;
+  return (stripped && stem.length >= 3) || stem.length >= unstrippedMin
+    ? { key: stem, prefix: true }
+    : { key: folded, prefix: false };
+}

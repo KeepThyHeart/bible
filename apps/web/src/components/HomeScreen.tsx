@@ -7,6 +7,15 @@ import { searchStore } from '../stores/searchStore';
 import { focusSearchField } from '../utils/focusSearchField';
 import { sanitizeHtml } from '../utils/sanitize';
 import type { VotdData } from '../providers/interfaces';
+import { toDisplayRanges } from '@bible/core/browser';
+import { numberingForModule } from '../utils/paneNumberingModule';
+import { formatPassageRef } from '../constants';
+
+/** The verse of the day labelled in the numbering of the Bible it came from; chapter only when the verse is title-only. */
+export function votdRefLabel(votd: VotdData): string {
+  const [shown] = toDisplayRanges([{ book: votd.book, chapter: votd.chapter, verse: votd.verse }], numberingForModule(votd.module));
+  return formatPassageRef(votd.book, shown.chapter, shown.verse);
+}
 import { AppTileGrid } from '@bible/ui';
 import { openApp, prefetchApp } from '../host/appHost';
 import { useNavEntries } from '../host/appNavEntries';
@@ -122,7 +131,7 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
               dangerouslySetInnerHTML={{ __html: sanitizeHtml(votd.text_html || votd.text) }}
             />
             <span class="home-screen__votd-ref">
-              {t(String(votd.book), { ns: 'books' })} {votd.chapter}:{votd.verse}
+              {votdRefLabel(votd)}
             </span>
           </button>
         ) : (

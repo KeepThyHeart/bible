@@ -22,7 +22,7 @@ import { isReadOnlyDatabaseError } from '../Data/Core/Errors';
 import { BibleVerse } from '../Data/Models/Bible/BibleVerse';
 import { WordFamilyService, WordFamilyMember } from './WordFamilyService';
 import { ENGLISH_STOP_WORDS } from './Search/StopWords';
-import { foldWord, isEnglishLanguage } from '../Data/Access/Fts5/Fts5Language';
+import { foldWord, isEnglishLanguage, isPlainWord, plainWordMatch, usesQueryStemming } from '../Data/Access/Fts5/Fts5Language';
 import { hasModuleTable, moduleKeywordIndex } from '../Data/Access/Fts5/ModuleKeywordIndex';
 
 /**
@@ -1490,6 +1490,18 @@ export class BibleSearchService implements ISearchService {
     for (const term of terms) {
       const t = fold(term);
       if (!t) continue;
+      if (usesQueryStemming(language) && isPlainWord(term)) {
+        // Matched as the index matches it: the light stem as a prefix of a word
+        // ("corazones" finds "corazón"), else the whole word; marked to the word's end.
+        const { key, prefix } = plainWordMatch(term, language);
+        const wordRe = new RegExp(`(?<![\\p{L}\\p{N}_])${this.escapeRegex(key)}${prefix ? '[\\p{L}\\p{N}_]*' : '(?![\\p{L}\\p{N}_])'}`, 'gu');
+        let w;
+        while ((w = wordRe.exec(folded)) !== null) {
+          out.push({ term, startPos: w.index, endPos: w.index + w[0].length });
+          if (w[0].length === 0) wordRe.lastIndex++;
+        }
+        continue;
+      }
       const regex = new RegExp(this.escapeRegex(t), 'g');
       let m;
       while ((m = regex.exec(folded)) !== null) {

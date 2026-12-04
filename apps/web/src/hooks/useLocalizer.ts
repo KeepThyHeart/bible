@@ -11,6 +11,7 @@
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
+import { extraReferenceLocalesVersion, onExtraReferenceLocalesChanged } from '../referenceLocaleSignal';
 import { getLocalizer, onReferenceLocalesChanged, referenceLocalesVersion, type Localizer } from '@bible/core/browser';
 
 export function useLocalizer(): Localizer {
@@ -20,10 +21,16 @@ export function useLocalizer(): Localizer {
 
 /** Changes when more reference-engine data loads (the UI language's or an installed Bible's); add it to the deps of memoized book-alias tables. */
 export function useReferenceDataVersion(): number {
-  const [version, setVersion] = useState(referenceLocalesVersion());
+  const read = () => referenceLocalesVersion() + extraReferenceLocalesVersion();
+  const [version, setVersion] = useState(read);
   useEffect(() => {
-    setVersion(referenceLocalesVersion());
-    return onReferenceLocalesChanged(() => setVersion(referenceLocalesVersion()));
+    setVersion(read());
+    const offCore = onReferenceLocalesChanged(() => setVersion(read()));
+    const offExtra = onExtraReferenceLocalesChanged(() => setVersion(read()));
+    return () => {
+      offCore();
+      offExtra();
+    };
   }, []);
   return version;
 }

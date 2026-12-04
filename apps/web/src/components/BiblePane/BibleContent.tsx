@@ -38,7 +38,8 @@ function VerseOfTheDay() {
 
   // Labelled in the numbering of the Bible the text came from (a Synodal Bible shows Пс 22:1 for KJV Ps 23:1).
   const [shown] = toDisplayRanges([{ book: votd.book, chapter: votd.chapter, verse: votd.verse }], numberingForModule(votd.module));
-  const ref = formatPassageRef(votd.book, shown.chapter, shown.verse ?? votd.verse);
+  // A title-only verse has no display verse: label the chapter alone rather than mix numberings.
+  const ref = formatPassageRef(votd.book, shown.chapter, shown.verse);
 
   return (
     <div

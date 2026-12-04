@@ -21,15 +21,13 @@
  */
 
 import { KeywordQuery } from '../KeywordTypes';
-import { canonicalLanguage } from '../../../Text/language';
 import { BooleanExpression } from '../../../types/search';
 import {
   containsCjk,
   isCjkLanguage,
   isPlainWord,
+  plainWordMatch,
   prepareIndexText,
-  stemWord,
-  foldWord,
   usesQueryStemming,
 } from './Fts5Language';
 
@@ -125,16 +123,8 @@ export function compileTerm(term: string, language?: string, asPrefix = false): 
       return `${quoteFts5Phrase(prepareIndexText(term, language, ' '))}${star}`;
     }
     if (usesQueryStemming(language) && isPlainWord(term)) {
-      // A prefix only when the stemmer really cut a suffix off a stem of 3+ letters,
-      // or the word is long (4+): `fe` must not become `fe*` and match `feliz`.
-      const folded = foldWord(term, language);
-      const stem = stemWord(term, language);
-      const stripped = stem.length < folded.length;
-      // Russian words of three letters (`бог`, `сын`) are common and inflect (`Сына`), so ru keeps its own floor of 3.
-      const unstrippedMin = canonicalLanguage(language) === 'ru' ? 3 : 4;
-      return (stripped && stem.length >= 3) || stem.length >= unstrippedMin
-        ? `${escapeFts5Term(stem)}*`
-        : escapeFts5Term(folded);
+      const { key, prefix } = plainWordMatch(term, language);
+      return prefix ? `${escapeFts5Term(key)}*` : escapeFts5Term(key);
     }
     const prepared = prepareIndexText(term, language, ' ');
     if (prepared !== term) return `${escapeFts5Term(prepared)}${star}`;

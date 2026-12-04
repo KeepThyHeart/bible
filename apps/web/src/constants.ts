@@ -2,6 +2,7 @@ import { LONG_NAMES, ENGLISH_BOOK_NAMES, MAX_CHAPTERS } from '@bible/core/browse
 import { getLocalizer } from '@bible/core/browser';
 import type { Localizer } from '@bible/core/browser';
 import { getLocalizedBookName } from './utils/bookNames';
+import { notifyExtraReferenceLocalesChanged } from './referenceLocaleSignal';
 
 /**
  * English book names — kept as a fallback for server-side / non-UI contexts
@@ -49,7 +50,10 @@ let extraReferenceLocales: readonly string[] = [];
  * `setExtraReferenceLocales`; the data itself loads via `loadInstalledReferenceLocales`.
  */
 export function setExtraReferenceLocales(tags: readonly (string | null | undefined)[]): void {
-  extraReferenceLocales = [...new Set(tags.filter((t): t is string => !!t && t !== 'en'))].sort();
+  const next = [...new Set(tags.filter((t): t is string => !!t && t !== 'en'))].sort();
+  if (next.length === extraReferenceLocales.length && next.every((t, i) => t === extraReferenceLocales[i])) return;
+  extraReferenceLocales = next;
+  notifyExtraReferenceLocalesChanged();
 }
 
 /** Chapter count per book: one table in core, re-exported here so existing imports (and test mocks of this module) keep working. */
@@ -76,3 +80,5 @@ export function formatPassageRef(bookNumber: number, chapter: number, verse?: nu
   }
   return single ? name : `${name} ${chapter}`;
 }
+
+export { extraReferenceLocalesVersion, onExtraReferenceLocalesChanged } from './referenceLocaleSignal';

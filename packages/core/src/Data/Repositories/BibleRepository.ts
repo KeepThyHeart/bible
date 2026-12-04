@@ -8,10 +8,10 @@ import { BaseModuleRepository, mapModuleIdentity, buildIdentityAssignments } fro
 import { ModuleInfoRow, BibleVerseRow, InterlinearWordRow } from '../Core/RowTypes';
 import { IIndexSource } from '../Access/KeywordTypes';
 import { parseJsonField, stringifyJsonField, parseBoolField } from '../Core/JsonHelpers';
-import { isReadOnlyDatabaseError } from '../Core/Errors';
+import { isReadOnlyDatabaseError, isBusyDatabaseError } from '../Core/Errors';
 import { parseVerseFormatting, stringifyVerseFormatting } from '../Text';
 import { Fts5Highlighter } from '../Access/Fts5/Fts5Highlighter';
-import { foldWord, isCjkLanguage, isEnglishLanguage, prepareIndexText, stemWord, tokenizerForLanguage, usesQueryStemming } from '../Access/Fts5/Fts5Language';
+import { containsCjk, foldWord, isCjkLanguage, isEnglishLanguage, isPlainWord, plainWordMatch, prepareIndexText, stemWord, tokenizerForLanguage, usesQueryStemming } from '../Access/Fts5/Fts5Language';
 
 /**
  * Repository for Bible translation module databases (bible_*.db)
@@ -38,6 +38,17 @@ import { foldWord, isCjkLanguage, isEnglishLanguage, prepareIndexText, stemWord,
 /** Version of the book-level proximity index builder; bump to force a rebuild of existing indexes. */
 const BOOK_SEARCH_BUILDER_VERSION = '2';
 const BOOK_SEARCH_VERSION_TABLE = 'book_search_builder';
+
+/** One occurrence of a proximity term: its start word index and its length in words. */
+interface ProximityMatch {
+  pos: number;
+  len: number;
+}
+
+/** Words between two matches (end of the earlier to start of the later), as FTS5 NEAR counts; negative when they overlap. */
+function proximityGap(a: ProximityMatch, b: ProximityMatch): number {
+  return a.pos <= b.pos ? b.pos - (a.pos + a.len) : a.pos - (b.pos + b.len);
+}
 
 export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> implements IBibleRepository {
   constructor(sql: ISql) { super(sql); }
@@ -514,14 +525,18 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
     }
 
     try {
-      if (tableExists) this.dropBookSearchTables();
-      this.createBookSearchTables();
+      this.sql.transaction(() => {
+        if (tableExists) this.dropBookSearchTables();
+        this.createBookSearchTables();
+      });
       this.searchTablesChecked = true;
       return true;
     } catch (e) {
       // Read-only module (the normal case for a shipped file). Not an error:
       // the index is a cache, and its absence only costs proximity search.
-      if (isReadOnlyDatabaseError(e)) {
+      // Busy/locked (another connection is writing) is transient: degrade the
+      // same way, and do not cache the check so a later search retries.
+      if (isReadOnlyDatabaseError(e) || isBusyDatabaseError(e)) {
         return false;
       }
       throw e;
@@ -799,8 +814,6 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
     // Words and terms are compared the way the language's index sees them: folded
     // (diacritics, ё), and for es/pt/ru the term is its light stem, matched as a prefix.
     const normalise = (w: string): string => (english ? w.toLowerCase() : foldWord(w, language));
-    const matchKey = (term: string): string =>
-      usesQueryStemming(language) ? stemWord(term, language) : normalise(term);
     const bookText = this.getBookTextForIndex(bookNumber);
     // Words and where each starts. CJK text has no spaces and its punctuation
     // is not followed by one ("天，神"), so there a word is a run of letters.
@@ -812,35 +825,40 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
       wordStarts.push(m.index ?? 0);
     }
 
-    // Step 2: Build a position index -- for each term, record all word indices where it appears
-    const termPositions: Map<string, number[]> = new Map();
+    // Step 2: Build a position index -- for each term, record every match as a
+    // start word index and a length in words (a multi-character CJK run is one match).
+    const termPositions: Map<string, ProximityMatch[]> = new Map();
     for (const term of terms) {
       termPositions.set(term.toLowerCase(), []);
     }
 
-    // CJK words are indexed one character per token, so a multi-character term
-    // matches a run of consecutive tokens; the run counts as one word, at its first position.
     const cleaned = words.map(w => normalise(w).replace(/[^\p{L}\p{N}_]/gu, ''));
-    const cjkSeq = new Map<string, string[]>();
-    if (cjk) {
-      for (const term of terms) cjkSeq.set(term, Array.from(normalise(term)).filter(c => /[\p{L}\p{N}_]/u.test(c)));
-    }
+    // How each term matches: a CJK character sequence only for a term that contains CJK
+    // (in a zh/ja module "Jesus" or "12" stay words), else exact word / prefix.
+    const matchers = terms.map(term => {
+      if (cjk && containsCjk(term)) {
+        const seq = Array.from(normalise(term)).filter(c => /[\p{L}\p{N}_]/u.test(c));
+        if (seq.length > 0) return { seq, key: '', prefix: false };
+      }
+      if (usesQueryStemming(language) && isPlainWord(term)) {
+        return { seq: null as string[] | null, ...plainWordMatch(term, language) };
+      }
+      return { seq: null as string[] | null, key: usesQueryStemming(language) ? stemWord(term, language) : normalise(term), prefix: true };
+    });
     for (let i = 0; i < words.length; i++) {
       // Strip punctuation for matching (any script, not just ASCII word characters).
       const word = cleaned[i];
-      for (const term of terms) {
-        const seq = cjkSeq.get(term);
-        if (seq && seq.length > 0) {
-          if (seq.every((ch, k) => cleaned[i + k] === ch)) termPositions.get(term.toLowerCase())?.push(i);
-          continue;
+      terms.forEach((term, t) => {
+        const m = matchers[t];
+        const positions = termPositions.get(term.toLowerCase());
+        if (!positions) return;
+        if (m.seq) {
+          const seq = m.seq;
+          if (seq.every((ch, k) => cleaned[i + k] === ch)) positions.push({ pos: i, len: seq.length });
+        } else if (word === m.key || (m.prefix && word.startsWith(m.key))) {
+          positions.push({ pos: i, len: 1 });
         }
-        // Match exact word or prefix (e.g., "walk" matches "walking")
-        const key = matchKey(term);
-        if (word === key || word.startsWith(key)) {
-          const positions = termPositions.get(term.toLowerCase());
-          if (positions) positions.push(i);
-        }
-      }
+      });
     }
 
     // Step 3: Early exit if any term is missing entirely from the book
@@ -859,12 +877,12 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
     for (const wordPos of matchingWordPositions) {
       // Collect all word positions from all terms that fall within the proximity window
       const nearbyPositions = new Set<number>();
-      nearbyPositions.add(wordPos);
+      nearbyPositions.add(wordPos.pos);
 
       for (const positions of termPositions.values()) {
-        for (const pos of positions) {
-          if (Math.abs(pos - wordPos) <= maxDistance) {
-            nearbyPositions.add(pos);
+        for (const m of positions) {
+          if (proximityGap(m, wordPos) <= maxDistance) {
+            nearbyPositions.add(m.pos);
           }
         }
       }
@@ -893,12 +911,12 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
    * occurrence count of the first term and Pi are the counts of other terms.
    *
    * @param termPositions - Array of arrays, where each inner array is the sorted
-   *                        word positions for one search term
+   *                        matches (start word + length) for one search term
    * @param maxDistance - Maximum word distance between the anchor and any other term
    * @returns Array of anchor word positions where all terms are within proximity
    */
-  private findProximityMatches(termPositions: number[][], maxDistance: number): number[] {
-    const matches: number[] = [];
+  private findProximityMatches(termPositions: ProximityMatch[][], maxDistance: number): ProximityMatch[] {
+    const matches: ProximityMatch[] = [];
 
     // For each occurrence of the first term
     for (const firstPos of termPositions[0]) {
@@ -909,8 +927,8 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
         const otherTermPositions = termPositions[i];
 
         // Check if any occurrence of this term is within range
-        const hasNearbyOccurrence = otherTermPositions.some(pos =>
-          Math.abs(pos - firstPos) <= maxDistance
+        const hasNearbyOccurrence = otherTermPositions.some(m =>
+          proximityGap(m, firstPos) <= maxDistance
         );
 
         if (!hasNearbyOccurrence) {
