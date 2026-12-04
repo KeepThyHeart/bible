@@ -179,6 +179,35 @@ describe('ModuleDetailsPanel', () => {
       expect(screen.queryByTestId('module-details-attribution')).not.toBeInTheDocument();
       expect(screen.queryByTestId('module-details-source-link')).not.toBeInTheDocument();
     });
+
+    const crossWireCredit =
+      'Converted from the SWORD module "KJV" (version 3.1), distributed by the CrossWire Bible Society (crosswire.org).';
+
+    it('shows the catalog attribution before the module is installed', () => {
+      renderPanel(rowFor([{ ...catalogKjv, attribution: crossWireCredit }], [], 'KJV'));
+      expect(screen.getByTestId('module-details-attribution')).toHaveTextContent('CrossWire Bible Society');
+      expect(getModuleProvenance).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the catalog attribution for an installed module whose file has none', async () => {
+      const installedKjv: ModuleMetadata = { ...installedEsv, name: 'King James Version', abbreviation: 'KJV' };
+      getModuleDetails.mockResolvedValue({ ...installedKjv });
+      renderPanel(rowFor([{ ...catalogKjv, attribution: crossWireCredit }], [installedKjv], 'KJV'));
+      await waitFor(() => expect(getModuleProvenance).toHaveBeenCalled());
+      expect(screen.getByTestId('module-details-attribution')).toHaveTextContent('CrossWire Bible Society');
+    });
+
+    it("prefers the installed module's own attribution over the catalog's", async () => {
+      getModuleProvenance.mockResolvedValue({
+        attribution: 'Converted from the SWORD module "ESV" (version 1), distributed through Xiphos (xiphos.org).',
+        source_url: null,
+        license_spdx: null,
+        license_url: null,
+      });
+      const catalogEsv: CatalogModule = { ...catalogKjv, module_id: 'esv', name: 'English Standard Version', abbreviation: 'ESV', attribution: crossWireCredit };
+      renderPanel(rowFor([catalogEsv], [installedEsv], 'ESV'));
+      await waitFor(() => expect(screen.getByTestId('module-details-attribution')).toHaveTextContent('Xiphos'));
+    });
   });
 
   describe('catalog-only module', () => {

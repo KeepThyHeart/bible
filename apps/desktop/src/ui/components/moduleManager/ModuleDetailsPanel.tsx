@@ -126,8 +126,9 @@ export const ModuleDetailsPanel: React.FC<ModuleDetailsPanelProps> = ({
     return () => clearDetails();
   }, [installedModuleId, loadModuleDetails, clearDetails]);
 
-  // Attribution + source live in the installed module's own module_info (the
-  // catalog JSON has neither), so they load per installed row.
+  // Attribution + source live in the installed module's own module_info, so they
+  // load per installed row. Before install, the catalog entry's `attribution`
+  // (copied from that same module_info when the catalog is built) stands in.
   const [provenance, setProvenance] = useState<{ moduleId: number; attribution: string | null; sourceUrl: string | null } | null>(null);
   useEffect(() => {
     setProvenance(null);
@@ -261,7 +262,7 @@ export const ModuleDetailsPanel: React.FC<ModuleDetailsPanelProps> = ({
   addField(
     'attribution',
     tr('moduleDetails.attributionLabel', 'Attribution'),
-    shownProvenance?.attribution ? shownProvenance.attribution : undefined
+    shownProvenance?.attribution || catalog?.attribution?.trim() || undefined
   );
   addField(
     'sourceLink',

@@ -37,6 +37,13 @@ export interface CatalogModule {
   year_published?: number | null;
   license: string;
   license_url?: string | null;
+  /**
+   * Source credit shown before install: a copy of the module's
+   * `module_info.metadata.provenance.attribution` (e.g. "Converted from the
+   * SWORD module "KJV" (version 3.1), distributed by the CrossWire Bible
+   * Society (crosswire.org)."). Absent for modules with no recorded source.
+   */
+  attribution?: string | null;
   download_url: string;
   download_size_bytes: number;
   installed_size_bytes: number;
