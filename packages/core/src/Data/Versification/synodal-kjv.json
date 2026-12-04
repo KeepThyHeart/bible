@@ -13,13 +13,55 @@
   "synodalOnly": "Synodal verses with no KJV counterpart (not stored in KJV-id modules)",
   "omitted": "Synodal verses that SWORD maps to deuterocanonical books (not stored)",
   "kjvWithoutSynodal": "KJV verses that no Synodal verse reaches in SWORD's table",
-  "corrections": "hand-checked fixes applied on top of SWORD's output, each with its reason; everything else is SWORD's"
+  "corrections": "hand-checked fixes applied on top of SWORD's output (already folded into groups/synodalOnly), each block with its reason and [synodal, [kjv...]] pairs; everything else is SWORD's"
  },
  "corrections": [
   {
-   "synodal": 9020043,
-   "kjv": [9020042],
-   "reason": "SWORD 1.9.0 has no mapping entry for this verse-count difference: Synodal 1 Sam 20:43 is the second half of KJV 1 Sam 20:42 (found by the task 0245 SWORD cross-check)."
+   "reason": "SWORD 1.9.0 has no mapping entry for this verse-count difference: Synodal 1 Sam 20:43 is the second half of KJV 1 Sam 20:42 (found by the task 0245 SWORD cross-check).",
+   "verses": [
+    [9020043, [9020042]]
+   ]
+  },
+  {
+   "reason": "SWORD 1.9.0 puts the Synodal (LXX) addition at the end of Prov 13, but CrossWire RusSynodal and eBible russyn1876eb both have it at 13:14 ([У сына лукавого ничего нет доброго...]); so Synodal 13:14 has no KJV counterpart and Synodal 13:15-26 = KJV 13:14-25 (task 0245 text comparison).",
+   "verses": [
+    [20013014, []],
+    [20013015, [20013014]],
+    [20013016, [20013015]],
+    [20013017, [20013016]],
+    [20013018, [20013017]],
+    [20013019, [20013018]],
+    [20013020, [20013019]],
+    [20013021, [20013020]],
+    [20013022, [20013021]],
+    [20013023, [20013022]],
+    [20013024, [20013023]],
+    [20013025, [20013024]],
+    [20013026, [20013025]]
+   ]
+  },
+  {
+   "reason": "SWORD 1.9.0 puts the Synodal (LXX) addition at the end of Prov 18, but CrossWire RusSynodal has it at 18:8 ([Ленивого низлагает страх...]); so Synodal 18:8 has no KJV counterpart and Synodal 18:9-25 = KJV 18:8-24. eBible russyn1876eb numbers Prov 18 differently (no addition at 18:8, an empty 18:25); this table follows CrossWire RusSynodal, the source converted by bible-scripts (task 0245).",
+   "verses": [
+    [20018008, []],
+    [20018009, [20018008]],
+    [20018010, [20018009]],
+    [20018011, [20018010]],
+    [20018012, [20018011]],
+    [20018013, [20018012]],
+    [20018014, [20018013]],
+    [20018015, [20018014]],
+    [20018016, [20018015]],
+    [20018017, [20018016]],
+    [20018018, [20018017]],
+    [20018019, [20018018]],
+    [20018020, [20018019]],
+    [20018021, [20018020]],
+    [20018022, [20018021]],
+    [20018023, [20018022]],
+    [20018024, [20018023]],
+    [20018025, [20018024]]
+   ]
   }
  ],
  "synodalVerseCounts": {
@@ -2731,6 +2773,35 @@
   {"synodal": [19148000, 19148001], "kjv": [19148001]},
   {"synodal": [19149000, 19149001], "kjv": [19149001]},
   {"synodal": [19150000, 19150001], "kjv": [19150001]},
+  {"synodal": [20013015], "kjv": [20013014]},
+  {"synodal": [20013016], "kjv": [20013015]},
+  {"synodal": [20013017], "kjv": [20013016]},
+  {"synodal": [20013018], "kjv": [20013017]},
+  {"synodal": [20013019], "kjv": [20013018]},
+  {"synodal": [20013020], "kjv": [20013019]},
+  {"synodal": [20013021], "kjv": [20013020]},
+  {"synodal": [20013022], "kjv": [20013021]},
+  {"synodal": [20013023], "kjv": [20013022]},
+  {"synodal": [20013024], "kjv": [20013023]},
+  {"synodal": [20013025], "kjv": [20013024]},
+  {"synodal": [20013026], "kjv": [20013025]},
+  {"synodal": [20018009], "kjv": [20018008]},
+  {"synodal": [20018010], "kjv": [20018009]},
+  {"synodal": [20018011], "kjv": [20018010]},
+  {"synodal": [20018012], "kjv": [20018011]},
+  {"synodal": [20018013], "kjv": [20018012]},
+  {"synodal": [20018014], "kjv": [20018013]},
+  {"synodal": [20018015], "kjv": [20018014]},
+  {"synodal": [20018016], "kjv": [20018015]},
+  {"synodal": [20018017], "kjv": [20018016]},
+  {"synodal": [20018018], "kjv": [20018017]},
+  {"synodal": [20018019], "kjv": [20018018]},
+  {"synodal": [20018020], "kjv": [20018019]},
+  {"synodal": [20018021], "kjv": [20018020]},
+  {"synodal": [20018022], "kjv": [20018021]},
+  {"synodal": [20018023], "kjv": [20018022]},
+  {"synodal": [20018024], "kjv": [20018023]},
+  {"synodal": [20018025], "kjv": [20018024]},
   {"synodal": [21004017], "kjv": [21005001]},
   {"synodal": [21005001], "kjv": [21005002]},
   {"synodal": [21005002], "kjv": [21005003]},
@@ -2855,7 +2926,7 @@
   {"synodal": [47013013], "kjv": [47013014]},
   {"synodal": [64001014, 64001015], "kjv": [64001014]}
  ],
- "synodalOnly": [6024034, 6024035, 6024036, 19151001, 19151002, 19151003, 19151004, 19151005, 19151006, 19151007, 20004028, 20004029, 20013026, 20018025],
+ "synodalOnly": [6024034, 6024035, 6024036, 19151001, 19151002, 19151003, 19151004, 19151005, 19151006, 19151007, 20004028, 20004029, 20013014, 20018008],
  "omitted": {
   "PrAzar": [
    [27003024, 27003090]

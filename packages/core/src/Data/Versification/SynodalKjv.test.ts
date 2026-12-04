@@ -58,7 +58,21 @@ describe('VersificationMapper (Synodal)', () => {
     expect(m.synodalToKjv(id(9, 20, 43))).toEqual([id(9, 20, 42)]);
     expect(m.kjvToSynodal(id(9, 20, 42))).toEqual([id(9, 20, 42), id(9, 20, 43)]);
     expect(SYNODAL_KJV_TABLE.synodalOnly).not.toContain(id(9, 20, 43));
-    expect(SYNODAL_KJV_TABLE.corrections?.map((c) => c.synodal)).toContain(id(9, 20, 43));
+    expect(SYNODAL_KJV_TABLE.corrections?.flatMap((c) => c.verses.map(([s]) => s))).toContain(id(9, 20, 43));
+  });
+
+  it('places the Proverbs 13 and 18 additions where CrossWire RusSynodal has them (corrections over SWORD)', () => {
+    expect(m.synodalToKjv(id(20, 13, 15))).toEqual([id(20, 13, 14)]);
+    expect(m.synodalToKjv(id(20, 13, 26))).toEqual([id(20, 13, 25)]);
+    expect(m.synodalToKjv(id(20, 13, 14))).toEqual([]);
+    expect(SYNODAL_KJV_TABLE.synodalOnly).toContain(id(20, 13, 14));
+    expect(SYNODAL_KJV_TABLE.synodalOnly).not.toContain(id(20, 13, 26));
+    expect(m.synodalToKjv(id(20, 18, 9))).toEqual([id(20, 18, 8)]);
+    expect(m.synodalToKjv(id(20, 18, 25))).toEqual([id(20, 18, 24)]);
+    expect(m.synodalToKjv(id(20, 18, 8))).toEqual([]);
+    expect(SYNODAL_KJV_TABLE.synodalOnly).toContain(id(20, 18, 8));
+    expect(m.kjvToSynodal(id(20, 13, 25))).toEqual([id(20, 13, 26)]);
+    expect(m.kjvToSynodal(id(20, 18, 8))).toEqual([id(20, 18, 9)]);
   });
 
   it('keeps N:M splits and merges as groups', () => {

@@ -58,8 +58,8 @@ Display has one. A Bible converted from the Russian Synodal numbering declares `
 
 - Ids on both sides use the same formula with KJV book numbers 1-66. Verse 0 is a title: a Psalm superscription, or the Synodal heading of Song of Songs 1. A KJV verse 0 is stored as the `psalm_title` heading of verse 1.
 - `groups` lists each connected set of Synodal and KJV verses that correspond (1:1 shifts, merges, splits and N:M cases such as Ps 9/10, 114-116, 147, Rom 14:24-26 = KJV 16:25-27). A verse in no group has the same id in both schemes.
-- `synodalOnly` lists Synodal verses with no KJV counterpart (Ps 151, Josh 24:34-36, Prov 4:28-29, 13:26, 18:25); `omitted` lists those SWORD maps to deuterocanonical books (Dan 3:24-90, Dan 13-14). Neither is stored.
-- `corrections` lists the few hand-checked fixes applied on top of SWORD's output, each with its reason (Synodal 1 Sam 20:43 is the second half of KJV 1 Sam 20:42; SWORD has no mapping entry for it).
+- `synodalOnly` lists Synodal verses with no KJV counterpart (Ps 151, Josh 24:34-36, Prov 4:28-29, 13:14, 18:8); `omitted` lists those SWORD maps to deuterocanonical books (Dan 3:24-90, Dan 13-14). Neither is stored.
+- `corrections` lists the few hand-checked fixes applied on top of SWORD's output, each with its reason (Synodal 1 Sam 20:43 is the second half of KJV 1 Sam 20:42, which SWORD does not map; the LXX additions in Prov 13 and 18 sit at 13:14 and 18:8 in CrossWire RusSynodal, not at the chapter ends as SWORD's canon assumes; eBible's russyn1876eb numbers Prov 18 differently, and the table follows CrossWire, the source bible-scripts converts).
 - `kjvWithoutSynodal` lists KJV verses no Synodal verse reaches in SWORD's data (Isa 3:26, 2 Cor 11:33).
 
 `SynodalKjv.ts` holds the typed loader, `validateVersificationTable` (each KJV verse reached at most once, every Synodal verse in the Synodal canon) and `VersificationMapper` (`synodalToKjv`, `kjvToSynodal`, Synodal chapter and verse counts). `displayVersificationOf(metadata)` reads a module's declaration.
