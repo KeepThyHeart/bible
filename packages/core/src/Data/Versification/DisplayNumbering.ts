@@ -17,7 +17,7 @@
  * - A KJV verse with no Synodal counterpart in the table keeps its KJV number.
  */
 import type { ReferenceRange } from '../../Reference/types';
-import { verseCount } from '../Core/VerseCounts';
+import { VERSE_COUNTS, verseCount } from '../Core/VerseCounts';
 import { getSynodalMapper, type DisplayVersification, type VersificationMapper } from './SynodalKjv';
 
 const vid = (b: number, c: number, v: number) => b * 1_000_000 + c * 1_000 + v;
@@ -235,4 +235,178 @@ export function displayVerseNumbers(verse: NumberedVerse, versification: Display
 export function remapVersesForDisplay<T extends NumberedVerse>(verses: readonly T[], versification: DisplayVersification | undefined): T[] {
   if (!mapperFor(versification)) return verses as T[];
   return verses.map((v) => ({ ...v, ...displayVerseNumbers(v, versification) }));
+}
+
+// ---------------------------------------------------------------------------
+// Input side and the app-wide numbering (SPEC 0244, Part E3)
+// ---------------------------------------------------------------------------
+
+/** The user's choice: `auto` = Synodal when the interface is Russian, `kjv` = always KJV. */
+export type ReferenceNumberingPref = 'auto' | 'kjv';
+
+/**
+ * The numbering the whole app uses for typed references and labels: Synodal
+ * only when the interface language is Russian (`ru`, `ru-RU`, `ru_RU`) and the
+ * user has not chosen KJV; KJV otherwise, whatever Bible a pane shows.
+ */
+export function effectiveNumbering(uiLocale: string | undefined | null, pref?: string | null): DisplayVersification {
+  const primary = (uiLocale ?? '').split(/[-_]/)[0].toLowerCase();
+  return primary === 'ru' && pref !== 'kjv' ? 'synodal' : 'kjv';
+}
+
+/** Verses in a chapter as the numbering counts them (0 when the chapter does not exist). */
+export function displayVerseCount(
+  book: number,
+  displayChapter: number,
+  versification: DisplayVersification | undefined,
+  kjvVerseCount: (book: number, chapter: number) => number = verseCount
+): number {
+  const m = mapperFor(versification);
+  return m ? m.verseCount(book, displayChapter) : kjvVerseCount(book, displayChapter);
+}
+
+/**
+ * Chapters a book has in this numbering, counting only chapters a KJV-id
+ * module can show (Synodal Psalms: 150, never 151).
+ */
+export function displayChapterCount(book: number, versification: DisplayVersification | undefined, kjvChapterCount?: number): number {
+  const m = mapperFor(versification);
+  if (!m) return kjvChapterCount ?? VERSE_COUNTS[book]?.length ?? 0;
+  const list = displayChapterList(book, versification, kjvChapterCount ?? VERSE_COUNTS[book]?.length ?? 0);
+  return list.length ? list[list.length - 1] : 0;
+}
+
+/**
+ * Converts ranges typed in this numbering to the KJV ranges they name, ready
+ * for lookups. KJV numbering returns copies; whole-book ranges pass through.
+ *
+ * - Every verse of a range is mapped; a Synodal verse that is only a KJV title
+ *   (Ps 50:1-2 = KJV 51 title) lands on KJV verse 1 of that chapter.
+ * - Verses with no KJV counterpart (Ps 151, LXX additions) are dropped. An
+ *   empty result means the reference cannot be navigated.
+ * - The result is sorted and split into contiguous KJV runs: Synodal Rom 14
+ *   is KJV Rom 14 and Rom 16:25-27 (two ranges). Runs that cover whole KJV
+ *   chapters come back as chapter ranges (Synodal Ps 113 = KJV 114-115).
+ * - Out-of-range chapters or verses drop the range; an end verse past the
+ *   chapter's end is clamped.
+ */
+export function fromDisplayRanges(
+  ranges: readonly ReferenceRange[],
+  versification: DisplayVersification | undefined,
+  kjvVerseCount: (book: number, chapter: number) => number = verseCount
+): ReferenceRange[] {
+  const m = mapperFor(versification);
+  if (!m) return ranges.map((r) => ({ ...r }));
+  const out: ReferenceRange[] = [];
+  for (const r of ranges) {
+    if (r.wholeBook) {
+      out.push({ ...r });
+      continue;
+    }
+    const book = r.book;
+    const endChapterRaw = r.endChapter ?? r.chapter;
+    const chapters = m.chapterCount(book);
+    if (r.chapter < 1 || r.chapter > chapters) continue;
+    const endChapter = Math.min(Math.max(endChapterRaw, r.chapter), chapters);
+    const startVerse = r.verse ?? 1;
+    if (startVerse < 1 || startVerse > m.verseCount(book, r.chapter)) continue;
+    const ids = new Set<number>();
+    for (let c = r.chapter; c <= endChapter; c++) {
+      const count = m.verseCount(book, c);
+      const from = c === r.chapter ? startVerse : 1;
+      let to = count;
+      if (c === endChapter) {
+        if (r.endVerse !== undefined) to = Math.min(r.endVerse, count);
+        else if (r.verse !== undefined && r.endChapter === undefined) to = r.verse;
+      }
+      // From verse 1 on, the chapter's Synodal title counts too: its KJV
+      // counterpart may be a numbered verse (KJV Song 1:1 is the Synodal title).
+      for (let v = from === 1 ? 0 : from; v <= to; v++) {
+        const kjv = m.synodalToKjv(vid(book, c, v));
+        if (v === 0) {
+          kjv.filter((k) => verseOf(k) !== 0).forEach((k) => ids.add(k));
+          continue;
+        }
+        const numbered = kjv.filter((k) => verseOf(k) !== 0);
+        if (numbered.length) numbered.forEach((k) => ids.add(k));
+        else if (kjv.length) ids.add(vid(Math.floor(kjv[0] / 1_000_000), chapterOf(kjv[0]), 1)); // title only: verse 1
+      }
+    }
+    const sorted = [...ids].sort((a, b) => a - b);
+    if (!sorted.length) continue;
+    // Contiguous KJV runs.
+    const next = (id: number) => {
+      const c = chapterOf(id);
+      const v = verseOf(id);
+      return v >= kjvVerseCount(book, c) ? vid(book, c + 1, 1) : id + 1;
+    };
+    const runs: [number, number][] = [];
+    let start = sorted[0];
+    let prev = sorted[0];
+    for (const id of sorted.slice(1)) {
+      if (id === next(prev)) prev = id;
+      else {
+        runs.push([start, prev]);
+        start = id;
+        prev = id;
+      }
+    }
+    runs.push([start, prev]);
+    for (const [s, e] of runs) {
+      const sc = chapterOf(s);
+      const ec = chapterOf(e);
+      // A chapter-shaped reference whose run covers whole KJV chapters stays chapter-shaped.
+      if (r.verse === undefined && verseOf(s) === 1 && verseOf(e) === kjvVerseCount(book, ec)) {
+        out.push(sc === ec ? { book, chapter: sc } : { book, chapter: sc, endChapter: ec });
+        continue;
+      }
+      const range: ReferenceRange = { book, chapter: sc, verse: verseOf(s) };
+      if (e !== s) {
+        if (ec !== sc) range.endChapter = ec;
+        range.endVerse = verseOf(e);
+      }
+      out.push(range);
+    }
+  }
+  return out;
+}
+
+/** The first KJV verse id a typed (chapter, verse) names in this numbering; null when it has none. */
+export function kjvVerseIdForDisplay(
+  book: number,
+  chapter: number,
+  verse: number,
+  versification: DisplayVersification | undefined
+): number | null {
+  if (!mapperFor(versification)) return vid(book, chapter, verse);
+  const [r] = fromDisplayRanges([{ book, chapter, verse }], versification);
+  return r ? vid(r.book, r.chapter, r.verse ?? 1) : null;
+}
+
+/**
+ * Display ranges for a stored KJV id span (an end verse of 999 means "to the end
+ * of the chapter"; no end means one verse): the input every id-based label
+ * formatter hands to the reference engine's `format`.
+ */
+export function displayRangesForIds(
+  startKjvId: number,
+  endKjvId: number | undefined | null,
+  versification: DisplayVersification | undefined
+): ReferenceRange[] {
+  const book = Math.floor(startKjvId / 1_000_000);
+  const chapter = chapterOf(startKjvId);
+  const verse = verseOf(startKjvId);
+  const range: ReferenceRange = { book, chapter, verse: Math.max(1, verse) };
+  if (endKjvId && endKjvId !== startKjvId) {
+    const ec = chapterOf(endKjvId);
+    let ev = verseOf(endKjvId);
+    if (ev >= 999) ev = verseCount(book, ec);
+    if (range.verse === 1 && ev === verseCount(book, ec)) {
+      // Whole chapters: chapter-shaped, so the label reads "Пс 22", not "Пс 22:1-6".
+      return toDisplayRanges([ec === chapter ? { book, chapter } : { book, chapter, endChapter: ec }], versification);
+    }
+    if (ec !== chapter) range.endChapter = ec;
+    if (ec !== chapter || ev !== range.verse) range.endVerse = ev;
+  }
+  return toDisplayRanges([range], versification);
 }
