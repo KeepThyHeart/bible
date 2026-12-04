@@ -252,6 +252,15 @@ export function registerSearchHandlers(_ipcMain: IpcMain, opts: SearchHandlersOp
       }
     }
 
+    // An explicit module list (the active tab's Bible for "current module") has to be
+    // registered too, or the service silently skips a Bible it has not seen yet.
+    if (!scoped.modules && searchService) {
+      for (const moduleAbbr of options.modules ?? []) {
+        const repo = await ensureBibleRepository(moduleAbbr).catch(() => null);
+        if (repo) searchService.addBibleModule(moduleAbbr, repo);
+      }
+    }
+
     const modulesToSearch: string[] | undefined = scoped.modules ?? options.modules;
     if (scoped.commentaryModules !== null) {
       options.commentaryModules = scoped.commentaryModules;

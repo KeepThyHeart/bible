@@ -245,6 +245,14 @@ describe('Chinese (C1)', () => {
     expect(r[0].text.startsWith('神爱<strong><u>世人</u></strong>，')).toBe(true);
   });
 
+  it('marks a word at the end of the verse (永生)', async () => {
+    const r = await search('永生', ['CUV']);
+    expect(ids(r)).toEqual([J16]);
+    expect(marked(r[0].text)).toEqual(['永生']);
+    const start = FIXTURES[3].verses[0][1].indexOf('永生');
+    expect(r[0].matches).toEqual([{ term: '永生', startPos: start, endPos: start + 2 }]);
+  });
+
   it('finds a single character and a four-character run', async () => {
     expect(ids(await search('神', ['CUV'])).sort()).toEqual([J16, J17, SYNTH2].sort());
     expect(ids(await search('神爱世人', ['CUV']))).toEqual([J16]);

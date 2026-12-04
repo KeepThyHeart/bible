@@ -37,6 +37,12 @@ describe('ChapterEndLinks', () => {
     expect(onPrevious).toHaveBeenCalledTimes(1);
   });
 
+  it('labels the neighbours in the pane numbering (Synodal Ps 22/24 around KJV Ps 23 read 21/23)', () => {
+    renderWithProviders(<ChapterEndLinks book={19} chapter={23} onPrevious={vi.fn()} onNext={vi.fn()} numbering="synodal" />);
+    expect(screen.getByTestId('chapter-end-prev')).toHaveTextContent('Psalms 21');
+    expect(screen.getByTestId('chapter-end-next')).toHaveTextContent('Psalms 23');
+  });
+
   it('crosses book boundaries in the labels', () => {
     renderWithProviders(<ChapterEndLinks book={2} chapter={1} onPrevious={vi.fn()} onNext={vi.fn()} />);
     expect(screen.getByTestId('chapter-end-prev')).toHaveTextContent('Genesis 50');
