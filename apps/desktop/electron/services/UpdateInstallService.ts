@@ -86,6 +86,13 @@ function testFeedUrl(): string {
   return (process.env.BIBLE_E2E_UPDATE_FEED_URL ?? '').trim();
 }
 
+function isInsideLinuxStorePackage(): boolean {
+  const exe = process.execPath;
+  if (process.env.FLATPAK_ID && exe.startsWith('/app/')) return true;
+  const snap = process.env.SNAP;
+  return Boolean(snap && exe.startsWith(`${snap}/`));
+}
+
 /**
  * Can this install apply an update in place?
  *
@@ -100,9 +107,11 @@ export function resolveUnsupportedReason(): UnsupportedReason | null {
   // their installs; electron-updater must not try to replace the app there.
   // Electron sets `process.windowsStore` inside an appx package.
   if (process.windowsStore) return 'store-package';
-  if (process.platform === 'linux' && (process.env.FLATPAK_ID || process.env.SNAP)) {
-    return 'store-package';
-  }
+  // FLATPAK_ID and SNAP are inherited by anything started from a Flatpak or
+  // snap (e.g. an AppImage launched from a snap-packaged terminal), so the
+  // executable must also live inside the sandbox: /app for a Flatpak, $SNAP for
+  // a snap.
+  if (process.platform === 'linux' && isInsideLinuxStorePackage()) return 'store-package';
 
   if (process.platform === 'linux') {
     // electron-updater sets/reads APPIMAGE; its absence means the app was

@@ -20,10 +20,12 @@ import { readFile, writeFile, access } from 'node:fs/promises';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-// Both ship with electron-builder (a devDependency); resolve them through it.
+// Both are dependencies of app-builder-lib (electron-builder's engine, a
+// devDependency here); resolve them through it rather than relying on hoisting.
 const builderRequire = createRequire(require.resolve('electron-builder'));
-const yaml = builderRequire('js-yaml');
-const { buildBlockMap } = builderRequire('app-builder-lib/out/targets/blockmap/blockmap');
+const libRequire = createRequire(builderRequire.resolve('app-builder-lib/package.json'));
+const yaml = libRequire('js-yaml');
+const { buildBlockMap } = libRequire('./out/targets/blockmap/blockmap');
 
 function parseArgs(argv) {
   const out = { dir: 'dist', file: 'latest.yml' };

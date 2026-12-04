@@ -9,6 +9,7 @@ const getInfo = vi.fn();
 const check = vi.fn();
 const download = vi.fn();
 const install = vi.fn();
+const canInstall = vi.fn();
 
 beforeEach(() => {
   getInfo.mockReset().mockImplementation(() => ok({ configured: true, offline: false, host: 'h' }));
@@ -16,10 +17,11 @@ beforeEach(() => {
     ok({ status: 'update-available', latestVersion: '1.0.0-beta.3', currentVersion: '1.0.0-beta.2' }));
   download.mockReset();
   install.mockReset();
+  canInstall.mockReset().mockImplementation(() => ok({ supported: true }));
   useNetworkStore.setState({ allowWebRequests: true, loaded: true, load: vi.fn().mockResolvedValue(undefined) });
   usePreferencesStore.setState({ checkUpdatesAtStartup: true });
   useToastStore.setState({ toasts: [] });
-  (window as unknown as { electron: unknown }).electron = { updates: { getInfo, check, download, install } };
+  (window as unknown as { electron: unknown }).electron = { updates: { getInfo, check, download, install, canInstall } };
 });
 
 describe('runStartupUpdateCheck', () => {
@@ -50,6 +52,13 @@ describe('runStartupUpdateCheck', () => {
     expect(await runStartupUpdateCheck(String)).toBe('up-to-date');
     check.mockImplementation(() => Promise.reject(new Error('boom')));
     expect(await runStartupUpdateCheck(String)).toBe('error');
+    expect(useToastStore.getState().toasts).toEqual([]);
+  });
+
+  it('stays silent in a store install (the store delivers updates)', async () => {
+    canInstall.mockImplementation(() => ok({ supported: false, reason: 'store-package' }));
+    expect(await runStartupUpdateCheck(String)).toBe('unavailable');
+    expect(check).not.toHaveBeenCalled();
     expect(useToastStore.getState().toasts).toEqual([]);
   });
 });

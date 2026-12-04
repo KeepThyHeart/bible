@@ -137,15 +137,6 @@ jobs:
       # apps/desktop/release-profiles.json; delete an id there to turn that
       # feature back on in the next release.
       BIBLE_RELEASE_PROFILE: base
-      # Feedback / issue reports. The URL defaults to the official
-      # https://bible.keepthyheart.com/api/desktop-report (constants.ts);
-      # set the DIAGNOSTICS_URL variable to override it, or to `none` to
-      # build without one. The token must match `desktopReports.token` in
-      # the server's site-config.json: without it the server answers 404 and
-      # reports stay queued on the user's machine. Dry runs (the `dry-run`
-      # environment) have no secret, so they build without a token.
-      BIBLE_DIAGNOSTICS_URL: ${{ vars.DIAGNOSTICS_URL }}
-      BIBLE_DIAGNOSTICS_TOKEN: ${{ secrets.DIAGNOSTICS_TOKEN }}
 
       # --- macOS: Developer ID signing + notarization --------------------------
       # Every value is scoped to the mac job. electron-builder.branding.cjs turns
@@ -272,6 +263,17 @@ jobs:
       - name: Build installers
         if: matrix.target != 'win' || steps.signing.outputs.method != 'signpath'
         shell: bash
+        env:
+          # Feedback / issue reports. The URL defaults to the official
+          # https://bible.keepthyheart.com/api/desktop-report (constants.ts);
+          # set the DIAGNOSTICS_URL variable to override it, or to `none` to
+          # build without one. The token must match `desktopReports.token` in
+          # the server's site-config.json: without it the server answers 404 and
+          # reports stay queued on the user's machine. Dry runs (the `dry-run`
+          # environment) have no secret, so they build without a token. Scoped
+          # to the steps that build the app.
+          BIBLE_DIAGNOSTICS_URL: ${{ vars.DIAGNOSTICS_URL }}
+          BIBLE_DIAGNOSTICS_TOKEN: ${{ secrets.DIAGNOSTICS_TOKEN }}
         run: |
           # Unset signing values that are empty (no secret, or not this job) so
           # electron-builder sees them as absent. See the job's `env`.
@@ -288,13 +290,26 @@ jobs:
       # installer built around them. Building the installer from the signed tree
       # (--prepackaged) is what keeps the signed exes intact: electron-builder
       # does not repack or re-edit a prepackaged app.
-      - name: "SignPath: build the app unpacked"
+      #
+      # Round 1 builds the real nsis target, not just `--dir`: electron-builder
+      # writes resources/app-update.yml (the updater's feed) into win-unpacked
+      # only for an nsis build, and a prepackaged build never adds it. Its
+      # unsigned installer and update metadata are then discarded.
+      # AZURE_SIGNING_ENDPOINT is blanked so that, with both services set up,
+      # electron-builder does not Azure-sign what SignPath signs.
+      - name: "SignPath: build the app"
         if: steps.signing.outputs.method == 'signpath'
         shell: bash
         working-directory: apps/desktop
+        env:
+          AZURE_SIGNING_ENDPOINT: ''
+          BIBLE_DIAGNOSTICS_URL: ${{ vars.DIAGNOSTICS_URL }}
+          BIBLE_DIAGNOSTICS_TOKEN: ${{ secrets.DIAGNOSTICS_TOKEN }}
         run: |
           pnpm run build
-          pnpm exec electron-builder --win --dir --config electron-builder.code-only.yml --publish never
+          pnpm exec electron-builder --win nsis --config electron-builder.code-only.yml --publish never
+          test -f dist/win-unpacked/resources/app-update.yml
+          rm -f dist/*.exe dist/*.blockmap dist/latest.yml
 
       - name: "SignPath: upload the unpacked app"
         id: unsigned-app
@@ -316,12 +331,16 @@ jobs:
           artifact-configuration-slug: ${{ vars.SIGNPATH_APP_CONFIG_SLUG || 'app-files' }}
           github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
           wait-for-completion: true
+          # Release policies may wait for a manual approval in SignPath.
+          wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: apps/desktop/dist/win-signed
 
       - name: "SignPath: build the installer from the signed app"
         if: steps.signing.outputs.method == 'signpath'
         shell: bash
         working-directory: apps/desktop
+        env:
+          AZURE_SIGNING_ENDPOINT: ''
         run: |
           pnpm exec electron-builder --win nsis --prepackaged dist/win-signed --config electron-builder.code-only.yml --publish never
           shopt -s nullglob
@@ -353,6 +372,8 @@ jobs:
           artifact-configuration-slug: ${{ vars.SIGNPATH_INSTALLER_CONFIG_SLUG || 'installer' }}
           github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
           wait-for-completion: true
+          # Release policies may wait for a manual approval in SignPath.
+          wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: apps/desktop/dist/installer-signed
 
       # Signing changed the installer's bytes, so latest.yml (sha512, size) and
@@ -413,8 +434,10 @@ jobs:
   checksums:
     # After every build job, including when one failed, so the installers that
     # did build still get sums. Re-run this job after re-running a build.
-    needs: build
-    if: ${{ !cancelled() }}
+    needs: [draft, build]
+    # On a tag push, only when the draft exists (a tag/version mismatch fails
+    # `draft` and there is nothing to sum).
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.draft.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

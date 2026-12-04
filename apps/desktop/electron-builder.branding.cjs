@@ -58,7 +58,7 @@
  * packaging/README.md, "Windows signing"):
  *   1. SignPath Foundation (free signing for OSS projects). SignPath signs
  *      files AFTER electron-builder produces them, through its GitHub Action, so
- *      nothing here changes for it: release.yml builds the app unpacked, has
+ *      nothing here changes for it: release.yml builds the app (win-unpacked), has
  *      SignPath sign the exes inside, builds the installer from that signed
  *      tree (--prepackaged), has SignPath sign the installer, then refreshes
  *      latest.yml (scripts/refresh-update-metadata.mjs). Runs only when the
@@ -283,8 +283,10 @@ module.exports = {
     applicationId: 'KeepThyHeartBibleReader',
     displayName: productName,
     backgroundColor: 'transparent',
-    // The UI languages the app ships (apps/desktop/locales).
-    languages: ['en-US', 'es', 'pt-BR', 'ru', 'ar', 'fa-IR', 'he-IL', 'hi', 'zh-Hans'],
+    // Partner Center expects a Store listing for every language declared here,
+    // so only English until listings exist in others (the app ships es, pt-BR,
+    // ru, ar, fa-IR, he-IL, hi and zh-Hans too; see apps/desktop/locales).
+    languages: ['en-US'],
     // runFullTrust is always added. microphone: the optional recitation feature.
     capabilities: ['internetClient', 'microphone'],
   },
@@ -316,8 +318,8 @@ module.exports = {
   mac: {
     // Hardened runtime is required for notarization; only meaningful when signed.
     hardenedRuntime: macSigningConfigured,
-    entitlements: 'resources/entitlements.mac.plist',
-    entitlementsInherit: 'resources/entitlements.mac.plist',
+    entitlements: require('path').join(__dirname, 'resources/entitlements.mac.plist'),
+    entitlementsInherit: require('path').join(__dirname, 'resources/entitlements.mac.plist'),
     // With no certificate supplied, sign ad hoc ('-') rather than letting
     // electron-builder pick whatever identity the keychain holds. Otherwise a
     // developer's Mac signs local builds with their personal "Apple

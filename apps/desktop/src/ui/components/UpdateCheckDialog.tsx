@@ -45,6 +45,9 @@ const UpdateCheckDialog: React.FC<UpdateCheckDialogProps> = ({ onClose }) => {
   // unsigned macOS bundle cannot be swapped by Squirrel.Mac. False until the
   // main process answers, so the in-app button never appears speculatively.
   const [canInstall, setCanInstall] = useState(false);
+  // A Microsoft Store, Flathub or Snap install: the store delivers updates, so
+  // the dialog points there instead of offering a download from GitHub.
+  const [storeInstall, setStoreInstall] = useState(false);
   const [progress, setProgress] = useState<UpdateDownloadProgress | null>(null);
 
   // Pre-flight: read host + offline state without contacting anything.
@@ -109,7 +112,10 @@ const UpdateCheckDialog: React.FC<UpdateCheckDialogProps> = ({ onClose }) => {
     void (async () => {
       try {
         const res = await unwrap(window.electron.updates.canInstall());
-        if (!cancelled) setCanInstall(res.supported);
+        if (!cancelled) {
+          setCanInstall(res.supported);
+          setStoreInstall(res.reason === 'store-package');
+        }
       } catch {
         // Leave it false - the manual download link is always available, so a
         // failure here costs the user nothing.
@@ -247,6 +253,11 @@ const UpdateCheckDialog: React.FC<UpdateCheckDialogProps> = ({ onClose }) => {
                 { version: phase.outcome.latestVersion, current: phase.outcome.currentVersion, },
               )}
             </p>
+            {storeInstall && (
+              <p className="text-sm text-text-secondary" data-testid="update-store-note">
+                {t('preferencesDialog.updatesNoteStorePackage')}
+              </p>
+            )}
             {phase.outcome.releaseNotes && (
               <div className="max-h-48 overflow-auto rounded border border-border bg-background-warm p-3 text-sm text-text-secondary whitespace-pre-wrap">
                 {phase.outcome.releaseNotes}
@@ -315,7 +326,7 @@ const UpdateCheckDialog: React.FC<UpdateCheckDialogProps> = ({ onClose }) => {
               {t('updateCheck.restartAndInstall')}
             </button>
           )}
-          {phase.kind === 'result' && phase.outcome.status === 'update-available' && phase.outcome.releaseUrl && (
+          {phase.kind === 'result' && phase.outcome.status === 'update-available' && phase.outcome.releaseUrl && !storeInstall && (
             <button
               type="button"
               onClick={() => openDownload((phase.outcome as { releaseUrl: string }).releaseUrl)}

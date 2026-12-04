@@ -24,6 +24,18 @@ release; Actions > Release > Run workflow = unsigned dry run) and
 
 ---
 
+## GitHub repository settings (trust files)
+
+`SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, the issue forms and the
+PR template are in the repository. Two settings make them work:
+
+- Settings > Code security > **Private vulnerability reporting**: enable it;
+  `SECURITY.md` sends reporters there first.
+- Issues > Labels: create the labels the issue forms apply (see `labels:` in
+  `.github/ISSUE_TEMPLATE/*.yml`); a missing label is silently dropped.
+
+---
+
 ## Checksums (SHA256SUMS)
 
 **Automated.** After the build jobs, the `checksums` job downloads every
@@ -56,7 +68,7 @@ signatures` fails the job if any `.exe` in `dist/` is not validly signed.
 
 What CI does (release.yml, steps named `SignPath: ...`):
 
-1. Builds the app unpacked (`electron-builder --win --dir`) and uploads
+1. Builds the app (`electron-builder --win nsis`) and uploads
    `win-unpacked/` as the artifact `signpath-unsigned-app`.
 2. SignPath signs the app exe (plus DLLs and native `.node` modules) with the
    `app-files` artifact configuration.
@@ -67,6 +79,10 @@ What CI does (release.yml, steps named `SignPath: ...`):
 5. `apps/desktop/scripts/refresh-update-metadata.mjs` recomputes `latest.yml`
    (sha512, size) and the `.blockmap` for the signed installer, and the job
    uploads the three files to the draft with `gh release upload --clobber`.
+
+Round 1 builds the full nsis target (not just `--dir`) because only an nsis
+build writes `resources/app-update.yml`, the feed electron-updater reads; its
+unsigned installer is thrown away.
 
 Known gap: the uninstaller inside the installer is not signed on this path
 (electron-builder signs it only when it holds the signing credentials itself,
@@ -88,7 +104,8 @@ You must:
    `SIGNPATH_SIGNING_POLICY_SLUG`; optionally `SIGNPATH_APP_CONFIG_SLUG` and
    `SIGNPATH_INSTALLER_CONFIG_SLUG` if you used other slugs.
 5. Push a test tag (e.g. a pre-release version) and approve the two signing
-   requests in SignPath if the policy requires manual approval. Then install
+   requests in SignPath if the policy requires manual approval (each step
+   waits up to an hour). Then install
    on a clean Windows machine with Smart App Control on.
 
 ### Azure Artifact Signing (fallback)
@@ -106,6 +123,15 @@ and variables `AZURE_SIGNING_ENDPOINT` (e.g.
 `AZURE_SIGNING_PROFILE`, `AZURE_SIGNING_PUBLISHER` (the certificate's subject
 CN, used by electron-updater to check updates). Leave the SignPath values unset,
 or SignPath wins.
+
+**Pick one service and stay with it.** With Azure, the publisher name goes into
+`app-update.yml` and electron-updater checks the signer of every update
+against it; a later switch to SignPath (signer "SignPath Foundation") would make
+installed copies reject the next update until users reinstall by hand. Moving
+from SignPath to Azure has the same problem in reverse only if a publisher name
+was set. `packaging/signpath/app-files.xml` names the app exe
+(`Keep Thy Heart Bible Reader.exe`); a build with a different
+`BIBLE_PRODUCT_NAME` needs that line changed.
 
 ---
 
@@ -148,8 +174,11 @@ carry full reputation. In a Store install the in-app updater stands down
 (`process.windowsStore`); the Store delivers updates.
 
 Config: `appx` in `electron-builder.branding.cjs` (application id
-`KeepThyHeartBibleReader`, languages, `internetClient` + `microphone`
-capabilities). The identity comes from repository variables; without them the
+`KeepThyHeartBibleReader`, `internetClient` + `microphone` capabilities,
+listing language `en-US` only, because Partner Center asks for a listing per
+declared language; add the others there when their listings exist). In a Store
+install the app also skips the startup update check and does not offer the
+GitHub download. The identity comes from repository variables; without them the
 package carries `PLACEHOLDER` values the Store rejects.
 
 You must:
@@ -233,7 +262,7 @@ replaced, regenerate (the hash changes) and resubmit.
   the release `.deb` (url + sha256), runs the app through `zypak-wrapper` on
   `org.electronjs.Electron2.BaseApp` 26.08, and has `x-checker-data` so
   Flathub's bot proposes updates for new releases.
-- `com.keepthyheart.BibleReader.local.yml`: the same, but takes
+- `com.keepthyheart.BibleReader-local.yml`: the same, but takes
   `packaging/flatpak/local/keep-thy-heart-bible-reader.deb` (git-ignored) for
   testing a local build. Never submit it.
 - `com.keepthyheart.BibleReader.metainfo.xml` (AppStream: description, OARS
@@ -272,7 +301,7 @@ flatpak --user install -y flathub org.flatpak.Builder
 cp apps/desktop/dist/*_amd64.deb packaging/flatpak/local/keep-thy-heart-bible-reader.deb
 cd packaging/flatpak
 flatpak run org.flatpak.Builder --user --install-deps-from=flathub --force-clean --install \
-  --repo=/tmp/fp-repo --state-dir=/tmp/fp-state /tmp/fp-build com.keepthyheart.BibleReader.local.yml
+  --repo=/tmp/fp-repo --state-dir=/tmp/fp-state /tmp/fp-build com.keepthyheart.BibleReader-local.yml
 flatpak run --user com.keepthyheart.BibleReader
 flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest com.keepthyheart.BibleReader.yml
 flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo /tmp/fp-repo

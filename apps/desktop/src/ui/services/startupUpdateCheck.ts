@@ -28,6 +28,11 @@ export async function runStartupUpdateCheck(
   const updates = window.electron?.updates;
   if (!updates) return 'unavailable';
   try {
+    // A store install (Microsoft Store, Flathub, Snap) is updated by the store;
+    // a toast pointing at GitHub would invite a second, side-by-side install.
+    // canInstall makes no network request.
+    const install = await unwrap(updates.canInstall());
+    if (install.reason === 'store-package') return 'unavailable';
     const info = await unwrap(updates.getInfo());
     if (!info.configured || info.offline) return info.offline ? 'offline' : 'unavailable';
     const outcome = await unwrap(updates.check({ skipBlocklist: true }));

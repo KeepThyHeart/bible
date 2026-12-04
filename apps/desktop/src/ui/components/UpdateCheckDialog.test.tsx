@@ -53,3 +53,22 @@ describe('UpdateCheckDialog downloaded state', () => {
     expect(install).not.toHaveBeenCalled();
   });
 });
+
+describe('UpdateCheckDialog in a store install', () => {
+  it('says the store delivers the update and offers no download', async () => {
+    (window as unknown as { electron: unknown }).electron = {
+      updates: {
+        getInfo: vi.fn().mockResolvedValue({ ok: true, value: { ...info, offline: false } }),
+        check: vi.fn().mockResolvedValue({ ok: true, value: { status: 'update-available', latestVersion: '1.0.1', currentVersion: '1.0.0', host: 'updates.example', releaseUrl: 'https://example.test/r' } }),
+        canInstall: vi.fn().mockResolvedValue({ ok: true, value: { supported: false, reason: 'store-package' } }),
+        onDownloadProgress: vi.fn(() => () => undefined),
+      },
+    };
+    useNetworkStore.setState({ allowWebRequests: true, loaded: true });
+    render(<UpdateCheckDialog onClose={() => undefined} />);
+    await userEvent.click(await screen.findByTestId('update-check-confirm'));
+    expect(await screen.findByTestId('update-store-note')).toHaveTextContent('preferencesDialog.updatesNoteStorePackage');
+    expect(screen.queryByTestId('update-download')).toBeNull();
+    expect(screen.queryByTestId('update-download-install')).toBeNull();
+  });
+});

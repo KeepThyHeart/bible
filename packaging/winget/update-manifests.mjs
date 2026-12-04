@@ -37,7 +37,8 @@ function parseArgs(argv) {
   const valued = ['version', 'tag', 'installer', 'url', 'release-date', 'id', 'out', 'keep-download']
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
-    if (a === '--dry-run') opts.dryRun = true
+    if (a === '--') continue // `pnpm run winget:manifests -- --version x` passes the separator through
+    else if (a === '--dry-run') opts.dryRun = true
     else if (a === '--help' || a === '-h') {
       console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n'))
       process.exit(0)

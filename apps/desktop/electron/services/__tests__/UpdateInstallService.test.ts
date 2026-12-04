@@ -194,11 +194,28 @@ describe('resolveUnsupportedReason: store installs', () => {
     expect(resolveUnsupportedReason()).toBe('store-package');
   });
 
-  it.each(['FLATPAK_ID', 'SNAP'])('reports store-package on Linux when %s is set', (name) => {
+  const realExecPath = process.execPath;
+  afterEach(() => {
+    process.execPath = realExecPath;
+  });
+
+  it.each([
+    ['FLATPAK_ID', 'com.example.App', '/app/main/app'],
+    ['SNAP', '/snap/app/12', '/snap/app/12/app/app'],
+  ])('reports store-package on Linux when %s is set and the app runs inside it', (name, value, exe) => {
     if (process.platform !== 'linux') return;
     delete process.env.APPIMAGE;
-    process.env[name] = 'x';
+    process.env[name] = value;
+    process.execPath = exe;
     expect(resolveUnsupportedReason()).toBe('store-package');
+  });
+
+  it('ignores SNAP inherited from a snap-packaged launcher (an AppImage started from a snap terminal)', () => {
+    if (process.platform !== 'linux') return;
+    process.env.SNAP = '/snap/code/200';
+    process.env.APPIMAGE = '/home/u/App.AppImage';
+    process.execPath = '/tmp/.mount_App/app';
+    expect(resolveUnsupportedReason()).toBeNull();
   });
 
   it('still reports linux-package-manager for a plain deb/rpm install', () => {
