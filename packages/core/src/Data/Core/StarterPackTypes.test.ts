@@ -242,6 +242,13 @@ describe('selectStarterPacksForLanguage', () => {
       expect(ids('zh-CN')).toEqual(['starter-zh-hans']);
       expect(selectStarterPacksForLanguage([pack('z', ['zh-Hans'])], 'zh-CN')).toHaveLength(1);
     });
+    it('never offers the zh-Hans pack to Traditional-script or Traditional-region locales', () => {
+      for (const locale of ['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant', 'zh-Hant-TW']) {
+        expect(ids(locale), locale).toEqual([]);
+        expect(selectStarterPacksForLanguage([pack('z', ['zh'])], locale), locale).toHaveLength(1);
+      }
+      expect(selectStarterPacksForLanguage([pack('z', ['zh-Hans'])], 'zh-TW')).toEqual([]);
+    });
     it('matches ru and es', () => {
       expect(ids('ru')).toEqual(['starter-ru']);
       expect(ids('es-MX')).toEqual(['starter-es']);

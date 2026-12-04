@@ -9,7 +9,7 @@ import { useReaderLayers } from '../../host/readerLayers';
 import { resolveChapterLayers } from '../../host/chapterLayers';
 import { emitChapterRendered } from '../../modules/host/readerHooks';
 import { useStore } from '../../hooks/useStore';
-import { useLocalizer } from '../../hooks/useLocalizer';
+import { useLocalizer, useReferenceDataVersion } from '../../hooks/useLocalizer';
 import { VerseRenderer } from './VerseRenderer';
 import { InterlinearLayoutToggle } from './InterlinearLayoutToggle';
 import { isInterlinearPending } from './interlinearPending';
@@ -20,7 +20,7 @@ import { numberingForModule } from '../../utils/paneNumberingModule';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { parseReference } from '../../utils/referenceParse';
 import { sanitizeHtml } from '../../utils/sanitize';
-import { directionForLanguage, stripBidiControls } from '@bible/core/browser';
+import { directionForLanguage, stripBidiControls, toDisplayRanges } from '@bible/core/browser';
 import type { InterlinearWordData, StrongsEntryData } from '../../types';
 import type { VotdData, IInterlinearDataProvider } from '../../providers/interfaces';
 
@@ -36,7 +36,9 @@ function VerseOfTheDay() {
 
   if (!votd || !votd.text) return null;
 
-  const ref = formatPassageRef(votd.book, votd.chapter, votd.verse);
+  // Labelled in the numbering of the Bible the text came from (a Synodal Bible shows Пс 22:1 for KJV Ps 23:1).
+  const [shown] = toDisplayRanges([{ book: votd.book, chapter: votd.chapter, verse: votd.verse }], numberingForModule(votd.module));
+  const ref = formatPassageRef(votd.book, shown.chapter, shown.verse ?? votd.verse);
 
   return (
     <div
@@ -136,7 +138,8 @@ export function BibleContent({
 }: BibleContentProps) {
   const { t } = useTranslation();
   const localizer = useLocalizer();
-  const bookAliases = useMemo(() => localizedBookAliases(localizer), [localizer]);
+  const refDataVersion = useReferenceDataVersion();
+  const bookAliases = useMemo(() => localizedBookAliases(localizer), [localizer, refDataVersion]);
   const tab = useStore(bibleStore, () => bibleStore.getActiveTab());
   const displayMode = tab?.displayMode ?? 'standard';
   const studyShowInterlinear = useStore(bibleStore, () => bibleStore.studyShowInterlinear);

@@ -1,4 +1,5 @@
 import { LONG_NAMES, ENGLISH_BOOK_NAMES, MAX_CHAPTERS } from '@bible/core/browser';
+import { getLocalizer } from '@bible/core/browser';
 import type { Localizer } from '@bible/core/browser';
 import { getLocalizedBookName } from './utils/bookNames';
 
@@ -28,9 +29,27 @@ export const BOOK_ALIASES: Record<string, number> = Object.fromEntries(ENGLISH_B
  * `BOOK_ALIASES` alone for a locale with no drafted book-name table yet.
  */
 export function localizedBookAliases(localizer: Localizer): Record<string, number> {
-  const aliases = localizer.referenceParserConfig?.bookNames;
-  if (!aliases) return BOOK_ALIASES;
-  return { ...BOOK_ALIASES, ...Object.fromEntries(aliases) };
+  const own = localizer.referenceParserConfig?.bookNames;
+  // Installed Bibles' languages (task 0244): below English and the UI language,
+  // so a typed "Ин 3:16" parses in an English UI with a Russian Bible installed.
+  const extras: Record<string, number> = {};
+  for (const tag of extraReferenceLocales) {
+    const names = getLocalizer(tag).referenceParserConfig?.bookNames;
+    if (names) Object.assign(extras, Object.fromEntries(names));
+  }
+  if (!own && !Object.keys(extras).length) return BOOK_ALIASES;
+  return { ...extras, ...BOOK_ALIASES, ...(own ? Object.fromEntries(own) : {}) };
+}
+
+let extraReferenceLocales: readonly string[] = [];
+
+/**
+ * Also accept book names in these languages (the installed Bibles'
+ * `language_code`s), after the UI language and English. Mirrors desktop's
+ * `setExtraReferenceLocales`; the data itself loads via `loadInstalledReferenceLocales`.
+ */
+export function setExtraReferenceLocales(tags: readonly (string | null | undefined)[]): void {
+  extraReferenceLocales = [...new Set(tags.filter((t): t is string => !!t && t !== 'en'))].sort();
 }
 
 /** Chapter count per book: one table in core, re-exported here so existing imports (and test mocks of this module) keep working. */

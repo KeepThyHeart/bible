@@ -45,6 +45,18 @@ export function englishOnlyNoteText(query: string, uiLanguage: string, engineIsL
   return t('remoteSemantic.note.englishOnly');
 }
 
+/**
+ * Whether this site's own English-only engine answered: from the result's `source`
+ * (`remote`, or a remote-mode `keyword` fallback, is not it). With no meta
+ * (an engine that reports none) falls back to whether remote search is configured.
+ */
+export function engineIsLocalFor(meta: RemoteSemantic.SemanticMeta | undefined, remoteConfigured: boolean): boolean {
+  if (!meta) return !remoteConfigured;
+  if (meta.source === 'remote') return false;
+  if (meta.source === 'keyword') return !remoteConfigured && !meta.notice;
+  return true;
+}
+
 export function EnglishOnlyNote({ query, engineIsLocal }: { query: string; engineIsLocal: boolean }) {
   const { t, i18n } = useTranslation();
   const text = englishOnlyNoteText(query, i18n.language, engineIsLocal, t as TFunction);

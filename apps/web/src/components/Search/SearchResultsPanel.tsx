@@ -7,7 +7,7 @@ import { bibleStore } from '../../stores/bibleStore';
 import { offlineStore } from '../../stores/offlineStore';
 import { announce } from '../../utils/announcer';
 import { useStore } from '../../hooks/useStore';
-import { SemanticNote, EnglishOnlyNote } from './SemanticNote';
+import { SemanticNote, EnglishOnlyNote, engineIsLocalFor } from './SemanticNote';
 import { remoteConsentStore } from '../../search/remote/consentStore';
 import { SearchResultItem } from './SearchResultItem';
 import { SearchDistributionChart, type SearchDistributionMode } from './SearchDistributionChart';
@@ -459,7 +459,7 @@ export function SearchResultsPanel({ onNavigate, onOpenStrongsEntry }: SearchRes
         )}
         {!loading && searchType === 'semantic' && <SemanticNote meta={semanticMeta} />}
         {!loading && searchType === 'semantic' && !searchError && query.trim() && (
-          <EnglishOnlyNote query={query} engineIsLocal={!remoteConsentConfigured} />
+          <EnglishOnlyNote query={query} engineIsLocal={engineIsLocalFor(semanticMeta, remoteConsentConfigured)} />
         )}
         {!loading && searchType === 'semantic' && keywordMatchCount > 0 && results.length > 0 && semanticMeta?.source !== 'keyword' && (
           <div class="search-panel-inline__keyword-banner">

@@ -6,7 +6,7 @@ import { searchStore } from '../stores/searchStore';
 import { settingsStore } from '../stores/settingsStore';
 import { offlineStore } from '../stores/offlineStore';
 import { useStore } from '../hooks/useStore';
-import { useLocalizer } from '../hooks/useLocalizer';
+import { useLocalizer, useReferenceDataVersion } from '../hooks/useLocalizer';
 import { focusSearchField } from '../utils/focusSearchField';
 import { isMobileLayout } from '../utils/isMobileLayout';
 import { AppSwitchSlot } from '../host/AppSwitchSlot';
@@ -81,7 +81,8 @@ export function Header({ onSettingsClick, onHelpClick, onFeedbackClick, onLogoCl
   const isOnline = useStore(offlineStore, () => offlineStore.isOnline);
   const offlineEnabled = useStore(offlineStore, () => offlineStore.enabled);
   const localizer = useLocalizer();
-  const bookAliases = useMemo(() => headerBookAliases(localizer), [localizer]);
+  const refDataVersion = useReferenceDataVersion();
+  const bookAliases = useMemo(() => headerBookAliases(localizer), [localizer, refDataVersion]);
   const isStandalone = useMemo(
     () => typeof window !== 'undefined' && !!window.matchMedia?.('(display-mode: standalone)').matches,
     [],

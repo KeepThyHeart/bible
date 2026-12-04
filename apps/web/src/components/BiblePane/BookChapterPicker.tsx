@@ -11,7 +11,7 @@ import { searchStore } from '../../stores/searchStore';
 import { webSettings } from '../../stores/settingsRegistry';
 import { useStore } from '../../hooks/useStore';
 import { useModalFocus } from '../../hooks/useModalFocus';
-import { useLocalizer } from '../../hooks/useLocalizer';
+import { useLocalizer, useReferenceDataVersion } from '../../hooks/useLocalizer';
 import { SearchResultItem } from '../Search/SearchResultItem';
 import { TranslationDialog } from './TranslationDialog';
 import { parseVerseId } from '../../utils/verseId';
@@ -169,11 +169,12 @@ function focusReaderIfFocusLost() {
 function PickerDialog({ onClose, onSelect: onSelectProp, currentBook, currentChapter, moduleAbbr, onChangeTranslation }: Omit<BookChapterPickerProps, 'isOpen'>) {
   const { t } = useTranslation();
   const localizer = useLocalizer();
+  const refDataVersion = useReferenceDataVersion();
   const onSelect: BookChapterPickerProps['onSelect'] = (...args) => {
     onSelectProp(...args);
     focusReaderIfFocusLost();
   };
-  const bookAliases = useMemo(() => localizedBookAliases(localizer), [localizer]);
+  const bookAliases = useMemo(() => localizedBookAliases(localizer), [localizer, refDataVersion]);
   // The Bible the pick will open in decides the chapter numbers the grid lists (Synodal chapters for a
   // Synodal Bible). Typed references stay KJV; the verse step is off for a Synodal Bible.
   const numbering = numberingForModule(moduleAbbr ?? bibleStore.getActiveTab()?.moduleAbbr ?? bibleStore.getActiveModule());
