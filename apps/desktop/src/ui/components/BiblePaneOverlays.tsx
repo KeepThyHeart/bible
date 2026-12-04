@@ -19,7 +19,8 @@ import { HighlightColor, MarkupType, UnderlineStyle } from '@bible/core';
 import { StudyPaneTab } from '../stores/useDictionaryStore';
 import type { WordSelection } from './BiblePaneContext';
 import { useI18n } from '../contexts/useI18n';
-import { numberingForBible, paneHeadingChapter, paneVerses } from '../utils/paneNumbering';
+import { useReferenceNumbering } from '../services/referenceNumbering';
+import { paneHeadingChapter, paneVerses } from '../utils/paneNumbering';
 import { useEscapeKey } from '../hooks/useOverlayDismissal';
 import { useBookmarkStore } from '../stores/useBookmarkStore';
 import { wordMenuItems, useSlot } from '../modules/host/slots';
@@ -244,9 +245,9 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
   handleNoteTooltipEnter,
 }) => {
   const { t } = useI18n();
-  // Display numbering of the pane's Bible (Synodal chapter/verse numbers in the menu, copy and print;
+  // App-wide display numbering (Synodal chapter/verse numbers in the menu, copy and print;
   // ids stay KJV). One seam: utils/paneNumbering.
-  const numbering = numberingForBible(availableBibles, activeTab?.abbreviation);
+  const numbering = useReferenceNumbering();
   const contextMenuVerses = React.useMemo(() => (contextMenu ? paneVerses(contextMenu.verses, numbering) : []), [contextMenu, numbering]);
   const copyDialogVerses = React.useMemo(() => (copyOptionsDialog ? paneVerses(copyOptionsDialog.verses, numbering) : []), [copyOptionsDialog, numbering]);
 
@@ -315,7 +316,6 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
         }}
         currentBook={currentBook}
         currentChapter={currentChapter}
-        versification={numbering}
       />
 
       {/* Bible Translation Selector Modal */}

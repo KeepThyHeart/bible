@@ -3,6 +3,8 @@ import { focusPanelTab } from '../hooks/useDockviewTabA11y';
 import { useLayoutStore, type PanelContentType } from '../stores/useLayoutStore';
 import { useBibleStore, encodeBibleContentKey, DEFAULT_PANEL_ID } from '../stores/useBibleStore';
 import { parseVerseReference, getAllBooks } from '../utils/verseParser';
+import { getReferenceNumbering, kjvSpanForNavigation } from '../services/referenceNumbering';
+import { paneChapterLabel } from '../utils/paneNumbering';
 import { useI18n } from '../contexts/useI18n';
 import { useExtensionUiStore } from '../extensions/extensionUiStore';
 import { genericEnglishTitle } from '../utils/paneNames';
@@ -195,7 +197,7 @@ const NewTabPage: React.FC<NewTabPageProps> = ({ panelId, dockviewPanelApi }) =>
       // No displayMode: let the seed carry the app default (Standard) rather
       // than pinning Reading, which hides verse numbers.
       const contentKey = encodeBibleContentKey({ abbreviation, book, chapter, selectedVerseId });
-      replaceWithPanel('bible', contentKey, `${bookName} ${chapter}`, abbreviation);
+      replaceWithPanel('bible', contentKey, paneChapterLabel(bookName, book, chapter, getReferenceNumbering()), abbreviation);
     };
 
     const bibleStore = useBibleStore.getState(); // allow-getstate: event handler - imperative store access outside render
@@ -229,18 +231,33 @@ const NewTabPage: React.FC<NewTabPageProps> = ({ panelId, dockviewPanelApi }) =>
 
     // Try parsing as a full verse reference (e.g. "John 3:16")
     const parsed = parseVerseReference(trimmed);
-    if (parsed) {
+    // Typed numbers are in the display numbering; convert to KJV once, here.
+    const span = parsed
+      ? kjvSpanForNavigation({
+          book: parsed.bookNumber, bookName: parsed.bookName,
+          startChapter: parsed.chapter, startVerse: parsed.verseStart, endVerse: parsed.verseEnd,
+          isWholeBook: false, isWholeChapter: false, originalText: parsed.originalText,
+        })
+      : null;
+    if (parsed && span) {
+      const kjvChapter = Math.floor(span.startId / 1000) % 1000;
       // The verse the user typed. Dropping it opened "John 5:5" on John 5
       // with nothing selected and no scroll - the reference was parsed and
       // then thrown away one line later.
-      openPassage(parsed.bookNumber, parsed.chapter, parsed.bookName, parsed.verseIdStart);
+      openPassage(parsed.bookNumber, kjvChapter, parsed.bookName, span.startId);
       return;
     }
 
     // Try parsing as "Book Chapter" (no verse, e.g. "John 3")
     const chapterRef = parseBookChapter(trimmed);
-    if (chapterRef) {
-      openPassage(chapterRef.bookNumber, chapterRef.chapter, chapterRef.bookName);
+    const chapterSpan = chapterRef
+      ? kjvSpanForNavigation({
+          book: chapterRef.bookNumber, bookName: chapterRef.bookName,
+          startChapter: chapterRef.chapter, isWholeBook: false, isWholeChapter: true, originalText: trimmed,
+        })
+      : null;
+    if (chapterRef && chapterSpan) {
+      openPassage(chapterRef.bookNumber, Math.floor(chapterSpan.startId / 1000) % 1000, chapterRef.bookName);
       return;
     }
 

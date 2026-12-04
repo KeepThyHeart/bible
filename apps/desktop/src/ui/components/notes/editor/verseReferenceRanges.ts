@@ -15,8 +15,71 @@
  * so it is directly unit-testable.
  */
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import type { ParsedReference } from '@bible/core';
+import {
+  fromDisplayRanges,
+  verseCount,
+  type DisplayVersification,
+  type ParsedReference,
+  type ReferenceRange,
+} from '@bible/core';
 import { getLocalizedReferenceParser } from '../../../services/localizedReferenceParser';
+import { getReferenceNumbering } from '../../../services/referenceNumbering';
+
+/** A parse result (display numbering) as the engine range it names, or null when it has no chapter. */
+function parsedToRange(p: ParsedReference, v: DisplayVersification): ReferenceRange | null {
+  if (!p.book) return null;
+  if (p.wholeBook) return { book: p.book, chapter: 1, wholeBook: true };
+  if (!p.chapter) return null;
+  const r: ReferenceRange = { book: p.book, chapter: p.chapter };
+  if (p.verse === undefined) {
+    // "Ps 9-10" parses as { chapter: 9, endVerse: 10 }: with no verse the end is a chapter.
+    const endChapter = p.endChapter ?? p.endVerse;
+    if (endChapter !== undefined && endChapter !== p.chapter) r.endChapter = endChapter;
+    return r;
+  }
+  r.verse = p.verse;
+  const endChapter = p.endChapter ?? p.chapter;
+  if (p.endChapter !== undefined && p.endChapter !== p.chapter) {
+    r.endChapter = p.endChapter;
+    // "3:16-4" runs through the end of chapter 4.
+    r.endVerse = p.endVerse ?? verseCountInNumbering(p.book, endChapter, v);
+  } else if (p.endVerse !== undefined && p.endVerse !== p.verse) {
+    r.endVerse = p.endVerse;
+  }
+  return r;
+}
+
+function verseCountInNumbering(book: number, chapter: number, v: DisplayVersification): number {
+  // The last verse a reader of this numbering can name; clamped by the conversion anyway.
+  return v === 'synodal' ? 999 : verseCount(book, chapter);
+}
+
+function rangeToParsed(r: ReferenceRange, originalText: string, template: ParsedReference): ParsedReference {
+  const out: ParsedReference = { isValid: true, book: r.book as number, bookName: template.bookName, originalText };
+  if (r.wholeBook) return { ...out, chapter: 1, wholeBook: true };
+  out.chapter = r.chapter;
+  if (r.verse !== undefined) out.verse = r.verse;
+  if (r.endChapter !== undefined) out.endChapter = r.endChapter;
+  if (r.endVerse !== undefined) out.endVerse = r.endVerse;
+  return out;
+}
+
+/**
+ * The single conversion point for a typed reference: a parse result read in
+ * `numbering` becomes the KJV reference(s) it names (one per contiguous run:
+ * Synodal Rom 14 is KJV Rom 14 and Rom 16:25-27). KJV numbering returns the
+ * parse result untouched. Empty when it names nothing navigable (Ps 151).
+ */
+export function kjvParsedRefs(
+  parsed: ParsedReference,
+  numbering: DisplayVersification = getReferenceNumbering(),
+): ParsedReference[] {
+  if (numbering === 'kjv') return [parsed];
+  if (!parsed.isValid) return [];
+  const range = parsedToRange(parsed, numbering);
+  if (!range) return [];
+  return fromDisplayRanges([range], numbering).map(r => rangeToParsed(r, parsed.originalText, parsed));
+}
 
 /** A detected Bible reference and the document range it occupies. */
 export interface VerseRefRange {
@@ -26,8 +89,18 @@ export interface VerseRefRange {
   to: number;
   /** The exact document text covered by `[from, to)`. */
   text: string;
-  /** The parsed reference. `verse`/`endChapter`/`endVerse` may be absent. */
+  /**
+   * The parsed reference in KJV numbering (the first run when the typed
+   * reference splits). `verse`/`endChapter`/`endVerse` may be absent.
+   */
   ref: ParsedReference;
+  /** Every KJV run the typed reference names (`ref` is the first). Absent = just `ref`. */
+  refs?: ParsedReference[];
+}
+
+/** Every KJV reference a range names (`refs`, else just `ref`). */
+export function refsOf(range: Pick<VerseRefRange, 'ref' | 'refs'>): ParsedReference[] {
+  return range.refs ?? [range.ref];
 }
 
 /**
@@ -55,11 +128,17 @@ export function findVerseReferenceRanges(doc: ProseMirrorNode): VerseRefRange[] 
       const trimmed = trimRange(text, match.start, match.end);
       if (!trimmed) continue;
 
+      // The one conversion point: what the reader typed (display numbering)
+      // becomes KJV here, so every consumer below does KJV id maths.
+      const kjv = kjvParsedRefs(match);
+      if (kjv.length === 0) continue; // no KJV counterpart (Ps 151)
+
       ranges.push({
         from: pos + trimmed.start,
         to: pos + trimmed.end,
         text: text.slice(trimmed.start, trimmed.end),
-        ref: match,
+        ref: kjv[0],
+        ...(kjv.length > 1 ? { refs: kjv } : {}),
       });
     }
   });

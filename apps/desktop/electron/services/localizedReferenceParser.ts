@@ -1,5 +1,15 @@
-import { ReferenceParser, getLocalizer, loadReferenceLocales, referenceLocalesVersion } from '@bible/core';
+import {
+  ReferenceParser,
+  fromDisplayRanges,
+  getLocalizer,
+  loadReferenceLocales,
+  referenceLocalesVersion,
+  type IReferenceParser,
+  type ParsedReference,
+  type ReferenceRange,
+} from '@bible/core';
 import { getMainLocale } from './MainI18n';
+import { getMainReferenceNumbering } from './mainReferenceNumbering';
 
 const cache = new Map<string, { version: number; parser: ReferenceParser }>();
 let extraLocales: string[] = [];
@@ -46,4 +56,48 @@ export function getLocalizedReferenceParser(tag: string = getMainLocale()): Refe
   const parser = new ReferenceParser(extraLocales.length ? { ...config, extraLocales } : config);
   cache.set(tag, { version, parser });
   return parser;
+}
+
+/**
+ * Re-expresses a parse result typed in Synodal numbering as the KJV reference
+ * it names (first run when it splits, e.g. Rom 14 = KJV Rom 14 + 16:25-27). A
+ * reference with no KJV counterpart (Ps 151) becomes invalid. Whole-book and
+ * invalid results pass through.
+ */
+function toKjvParsed<T extends ParsedReference>(p: T): T {
+  if (!p.isValid || !p.book || !p.chapter || p.wholeBook) return p;
+  const range: ReferenceRange = { book: p.book, chapter: p.chapter };
+  if (p.verse !== undefined) range.verse = p.verse;
+  if (p.endChapter !== undefined) range.endChapter = p.endChapter;
+  if (p.endVerse !== undefined) range.endVerse = p.endVerse;
+  const [run] = fromDisplayRanges([range], 'synodal');
+  if (!run) return { ...p, isValid: false };
+  const { verse: _v, endChapter: _ec, endVerse: _ev, ...rest } = p;
+  void _v; void _ec; void _ev;
+  return {
+    ...rest,
+    chapter: run.chapter,
+    ...(run.verse !== undefined ? { verse: run.verse } : {}),
+    ...(run.endChapter !== undefined ? { endChapter: run.endChapter } : {}),
+    ...(run.endVerse !== undefined ? { endVerse: run.endVerse } : {}),
+  } as T;
+}
+
+/**
+ * The parser for indexing note prose into `content_verse_link`. Stored link ids
+ * are KJV, but in a Synodal UI the prose says "Рим 14:24" in Synodal numbers, so
+ * parse results are converted to KJV there. With KJV numbering this is the plain
+ * localized parser, unchanged.
+ */
+export function getIndexingReferenceParser(): IReferenceParser {
+  const base = getLocalizedReferenceParser();
+  if (getMainReferenceNumbering() !== 'synodal') return base;
+  return new Proxy(base, {
+    get(target, prop, receiver) {
+      if (prop === 'parse') return (...args: Parameters<IReferenceParser['parse']>) => toKjvParsed(target.parse(...args));
+      if (prop === 'scanText') return (text: string) => target.scanText(text).map((m) => toKjvParsed(m)).filter((m) => m.isValid);
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
 }

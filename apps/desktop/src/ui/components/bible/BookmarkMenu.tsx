@@ -1,6 +1,8 @@
 import { Bdi } from '@bible/ui';
 import React from 'react';
 import { useI18n } from '../../contexts/useI18n';
+import { bookmarkLabel } from '../../utils/referenceLabels';
+import { useReferenceNumbering } from '../../services/referenceNumbering';
 import { useBiblePaneContext } from '../BiblePaneContext';
 import { getBookmarkRange } from '../../services/verseCopyService';
 import { useBookmarkStore, coveringBookmarkStart } from '../../stores/useBookmarkStore';
@@ -28,6 +30,7 @@ const MAX_DROPDOWN_ITEMS = 12;
  */
 const BookmarkMenu: React.FC = () => {
   const { t } = useI18n();
+  const numbering = useReferenceNumbering();
   const { panelId, activeTab, selectedVerseId, selectionEndVerseId } = useBiblePaneContext();
 
   const bookmarks = useBookmarkStore(s => s.bookmarks);
@@ -143,13 +146,13 @@ const BookmarkMenu: React.FC = () => {
                 data-testid={`bookmark-jump-${item.pinId}`}
               >
                 <span className="block truncate" dir="auto">
-                  {item.title?.trim() || item.referenceText}
+                  {item.title?.trim() || bookmarkLabel(item, numbering)}
                 </span>
                 {/* The reference only earns a second line when the name has
                     replaced it in the first. */}
                 {item.title?.trim() && (
                   <span className="block truncate text-xs text-text-secondary">
-                    <Bdi>{item.referenceText}</Bdi>
+                    <Bdi>{bookmarkLabel(item, numbering)}</Bdi>
                   </span>
                 )}
               </button>

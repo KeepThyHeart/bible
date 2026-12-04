@@ -22,6 +22,8 @@ import { copySearchResults, fetchResultPassages, type CopyableResult } from '../
 import { buildVerseContext } from '../services/verseExpansionService';
 import type { CachedVerse } from '../services/verseFetchCache';
 import { useToastStore } from '../stores/useToastStore';
+import { relabelKjvReference } from '../utils/referenceLabels';
+import { useReferenceNumbering } from '../services/referenceNumbering';
 
 /**
  * How much of a Strong's gloss the search header shows before it is cut.
@@ -87,6 +89,7 @@ interface SearchResultsPaneProps {
  * - Empty/loading/error states
  */
 const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi, panelId }) => {
+  const numbering = useReferenceNumbering();
   const { t, localizer, locale } = useI18n();
   // This tab's own search session (task 0210): several search tabs can be on
   // screen at once, so the pane must not simply show "the" search.
@@ -311,12 +314,12 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
     if (isSemanticMode) {
       return visibleSemanticResults.map(r => ({
         id: semanticResultId(r),
-        reference: r.reference,
+        reference: relabelKjvReference(r.reference, r.startVerseId, r.endVerseId, numbering),
         copy: { verseId: r.startVerseId, endVerseId: r.endVerseId },
       }));
     }
-    return [...exactAndStemResults, ...fuzzyResults].map(r => ({ id: searchResultId(r), reference: r.reference, copy: r }));
-  }, [isSemanticMode, visibleSemanticResults, exactAndStemResults, fuzzyResults]);
+    return [...exactAndStemResults, ...fuzzyResults].map(r => ({ id: searchResultId(r), reference: relabelKjvReference(r.reference, r.verseId, undefined, numbering), copy: r }));
+  }, [isSemanticMode, visibleSemanticResults, exactAndStemResults, fuzzyResults, numbering]);
 
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
   const selectionAnchorRef = useRef<string | null>(null);
@@ -427,7 +430,7 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
     try {
       await navigateToVerse(result.verseId);
       syncPanesWithVerse(result.verseId);
-      announce(t('a11y.announce.resultOpened', { reference: result.reference }));
+      announce(t('a11y.announce.resultOpened', { reference: relabelKjvReference(result.reference, result.verseId, undefined, numbering) }));
     } catch (error) {
       console.error('Error navigating to verse:', error, result);
     }
@@ -1244,6 +1247,7 @@ interface SearchResultItemProps {
 }
 
 const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, onContextMenu, onCopy, onSelectionKey, selected, currentModule, lastClicked, approximate }) => {
+  const numbering = useReferenceNumbering();
   const { t } = useI18n();
   // The verse text follows its module's language, not the UI's.
   const resultLanguage = useBibleModuleLanguage(result?.module ?? currentModule);
@@ -1324,7 +1328,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, on
                 approximate ? 'text-text-secondary' : 'text-accent-strong'
               }`}
             >
-              <Bdi>{result.reference}</Bdi>
+              <Bdi>{relabelKjvReference(result.reference, result.verseId, undefined, numbering)}</Bdi>
             </span>
 
             {/* Module Badge (if not current module) */}
@@ -1392,6 +1396,7 @@ interface SemanticResultItemProps {
 }
 
 const SemanticResultItem: React.FC<SemanticResultItemProps> = ({ result, onClick, onContextMenu, onCopy, onSelectionKey, selected, lastClicked }) => {
+  const numbering = useReferenceNumbering();
   const { t } = useI18n();
   // Format similarity as percentage
   const similarityPercent = Math.round(result.similarity * 100);
@@ -1441,7 +1446,7 @@ const SemanticResultItem: React.FC<SemanticResultItemProps> = ({ result, onClick
             {lastClicked && <span className="sr-only">{t('searchResultsPane.lastClickedSrLabel')}</span>}
             {selected && <span className="sr-only">{t('searchResultsPane.selectedSrLabel')}</span>}
             <span className="text-sm font-bold text-accent-strong group-hover:text-accent-strong">
-              <Bdi>{result.reference}</Bdi>
+              <Bdi>{relabelKjvReference(result.reference, result.startVerseId, result.endVerseId, numbering)}</Bdi>
             </span>
 
             {/* Level Badge */}

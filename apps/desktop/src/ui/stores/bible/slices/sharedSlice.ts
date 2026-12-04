@@ -1,6 +1,8 @@
 import type { StateCreator } from 'zustand';
 import { VerseIdHelper } from '@bible/core';
 import { setExtraReferenceLocales } from '../../../services/localizedReferenceParser';
+import { getReferenceNumbering } from '../../../services/referenceNumbering';
+import { paneChapterLabel } from '../../../utils/paneNumbering';
 import { bibleAPI } from '../../../services/electronAPI';
 import { i18nService } from '../../../services/I18nService';
 import { pickDefaultBible } from '../../../../../electron/ipc/defaultBible';
@@ -295,7 +297,7 @@ export const createSharedSlice: StateCreator<BibleState, [], [], SharedSlice> = 
         const createdId = layoutState.addPanel(
           'bible',
           encodeBibleContentKey({ abbreviation, book: bookNumber, chapter, selectedVerseId: verseId }),
-          `${bookName} ${chapter}`,
+          paneChapterLabel(bookName, bookNumber, chapter, getReferenceNumbering()),
           { referenceGroup: newTab.group, direction: 'within', ...(index >= 0 ? { index } : {}) },
           abbreviation,
         );

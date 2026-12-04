@@ -2,8 +2,8 @@
  * Display numbering for a Bible pane (SPEC 0244, Part E2) - the one seam the
  * desktop panes go through.
  *
- * Everything stored, linked and navigated stays on KJV verse ids. A pane whose
- * Bible declares `display_versification: "synodal"` shows Synodal chapter and
+ * Everything stored, linked and navigated stays on KJV verse ids. The app-wide numbering
+ * (`services/referenceNumbering`: Synodal when the UI is Russian) shows Synodal chapter and
  * verse numbers instead; this file turns the KJV ids and (chapter, verse)
  * fields the components hold into those labels, using `@bible/core`'s
  * `DisplayNumbering`. Components never do numbering arithmetic themselves.
@@ -27,19 +27,6 @@ import {
 import type { Localizer } from '@bible/core';
 import type { VerseLabelMode } from '../stores/usePreferencesStore';
 import { shortBookName } from './verseLabel';
-
-/** What a Bible module lists about itself (`display_versification` rides along with `getAvailableBibles`). */
-export interface NumberingSource {
-  abbreviation: string;
-  display_versification?: string;
-}
-
-/** The numbering of the Bible called `abbreviation`; KJV when unknown or undeclared. */
-export function numberingForBible(bibles: readonly NumberingSource[] | undefined, abbreviation: string | undefined): DisplayVersification {
-  if (!abbreviation) return 'kjv';
-  const bible = bibles?.find((b) => b.abbreviation === abbreviation);
-  return bible?.display_versification === 'synodal' ? 'synodal' : 'kjv';
-}
 
 /** "22" for KJV Ps 23 in a Synodal pane, "114-115" for KJV Ps 116, the chapter itself otherwise. */
 export function paneChapterHeading(book: number, kjvChapter: number, v: DisplayVersification): string {

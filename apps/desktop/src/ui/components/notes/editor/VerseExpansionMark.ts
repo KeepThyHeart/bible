@@ -121,6 +121,16 @@ export const VerseExpansionMark = Mark.create({
         parseHTML: el => el.getAttribute('data-expansion-ref'),
         renderHTML: attrs => (attrs.reference ? { 'data-expansion-ref': attrs.reference } : {}),
       },
+      /**
+       * The numbering the reference text was written in ('synodal'), stamped
+       * at insert time. Absent = KJV, which is every note written before
+       * Synodal numbering existed.
+       */
+      numbering: {
+        default: null,
+        parseHTML: el => (el.getAttribute('data-expansion-numbering') === 'synodal' ? 'synodal' : null),
+        renderHTML: attrs => (attrs.numbering === 'synodal' ? { 'data-expansion-numbering': 'synodal' } : {}),
+      },
       formatId: {
         default: null,
         parseHTML: el => el.getAttribute('data-expansion-format'),

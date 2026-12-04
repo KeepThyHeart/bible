@@ -9,8 +9,8 @@ import { BookChapterPicker as SharedBookChapterPicker, Bdi } from '@bible/ui';
 import type { BookChapterPickerLabels } from '@bible/ui';
 import { useI18n } from '../contexts/useI18n';
 import { localizedBookNames, localizedBookAliases } from '../constants/bibleBooks';
-import { VerseIdHelper, referenceLocalesVersion, verseCount } from '@bible/core';
-import type { DisplayVersification } from '@bible/core';
+import { VerseIdHelper, referenceLocalesVersion, displayVerseCount, kjvVerseIdForDisplay } from '@bible/core';
+import { useReferenceNumbering } from '../services/referenceNumbering';
 import { kjvLocationForPickedChapter, paneChapterList, paneHeadingChapter } from '../utils/paneNumbering';
 import { useSearchStore } from '../stores/useSearchStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
@@ -27,12 +27,6 @@ interface BookChapterPickerProps {
   onSelect: (book: number, chapter: number, verse?: number) => void;
   currentBook?: number | null;
   currentChapter?: number | null;
-  /**
-   * Numbering of the Bible the pane shows (default KJV). A Synodal pane lists Synodal chapters and
-   * translates a picked chapter to where it is stored; `currentChapter` stays the KJV chapter.
-   * The verse step is off there, and typed references stay KJV.
-   */
-  versification?: DisplayVersification;
 }
 
 const TITLE_ID = 'book-chapter-picker-title';
@@ -86,7 +80,9 @@ const SearchResults: React.FC<{ query: string; onPick: (result: SearchResult) =>
  * Desktop "go to passage" dialog: this file owns the modal frame (overlay, size, position, theme surface)
  * and the app data (localized names, i18n labels, search store); the picker itself is `@bible/ui`.
  */
-const BookChapterPicker: React.FC<BookChapterPickerProps> = ({ isOpen, onClose, onSelect, currentBook, currentChapter, versification = 'kjv' }) => {
+const BookChapterPicker: React.FC<BookChapterPickerProps> = ({ isOpen, onClose, onSelect, currentBook, currentChapter }) => {
+  // App-wide numbering: in a Synodal UI the picker lists, reads and types Synodal numbers; `onSelect` still gets KJV.
+  const versification = useReferenceNumbering();
   const { t, localizer } = useI18n();
   // Locale book data loads on demand (task 0077): recompute once it is in.
   const refDataVersion = referenceLocalesVersion();
@@ -126,6 +122,24 @@ const BookChapterPicker: React.FC<BookChapterPickerProps> = ({ isOpen, onClose, 
     onSelect(bookNumber, chapter, verse);
   };
 
+  // One path for typed, chapter and verse picks: the picker speaks the display numbering, `onSelect` KJV.
+  const pickPassage = (book: number, chapter: number, verse?: number) => {
+    if (versification === 'kjv') {
+      if (verse === undefined) onSelect(book, chapter);
+      else onSelect(book, chapter, verse);
+      return;
+    }
+    if (verse === undefined) {
+      const at = kjvLocationForPickedChapter(book, chapter, versification);
+      onSelect(book, at.chapter, at.verse);
+      return;
+    }
+    const id = kjvVerseIdForDisplay(book, chapter, verse, versification);
+    if (id === null) return; // Synodal-only verse: nothing to open
+    const kjv = VerseIdHelper.parse(id);
+    onSelect(kjv.bookNumber, kjv.chapter, kjv.verse);
+  };
+
   return (
     // Portalled out of the dockview pane so the splitter cannot paint over it - see PaneOverlay.
     <PaneOverlay onDismiss={onClose}>
@@ -143,16 +157,12 @@ const BookChapterPicker: React.FC<BookChapterPickerProps> = ({ isOpen, onClose, 
             chapter: currentBook && currentChapter ? paneHeadingChapter(currentBook, currentChapter, versification) : currentChapter,
           }}
           // Desktop's onSelect takes (book, chapter, verse?): the shared picker's endVerse is not forwarded.
-          onPick={(book, chapter, verse) => (verse === undefined ? onSelect(book, chapter) : onSelect(book, chapter, verse))}
+          onPick={pickPassage}
           onClose={onClose}
           bookName={(book) => bookNames[book]}
           bookAliases={bookAliases}
-          verseCount={versification === 'kjv' ? verseCount : undefined}
-          chapters={versification === 'kjv' ? undefined : (book) => paneChapterList(book, versification)}
-          onPickChapter={versification === 'kjv' ? undefined : (book, chapter) => {
-            const at = kjvLocationForPickedChapter(book, chapter, versification);
-            onSelect(book, at.chapter, at.verse);
-          }}
+          verseCount={(book, chapter) => displayVerseCount(book, chapter, versification)}
+          chapters={(book) => paneChapterList(book, versification)}
           verseStep={pickerVerseStep}
           onVerseStepChange={setPickerVerseStep}
           labels={labels}

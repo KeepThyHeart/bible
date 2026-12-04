@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
-import { ensureReferenceLocales, getLocalizedReferenceParser, setExtraReferenceLocales } from './localizedReferenceParser';
+import { afterEach, describe, it, expect } from 'vitest';
+import { ensureReferenceLocales, getIndexingReferenceParser, getLocalizedReferenceParser, setExtraReferenceLocales } from './localizedReferenceParser';
+import { setMainLocale } from './MainI18n';
+import { setMainReferenceNumberingPref } from './mainReferenceNumbering';
 
 describe('getLocalizedReferenceParser (main process)', () => {
   it('returns a working parser for en that parses "John 3:16"', () => {
@@ -48,5 +50,33 @@ describe('getLocalizedReferenceParser (main process)', () => {
     expect(parser.parse('约翰福音3:16').book).toBe(43);
     expect(parser.parse('John 3:16').book).toBe(43);
     setExtraReferenceLocales([]);
+  });
+});
+
+describe('getIndexingReferenceParser', () => {
+  afterEach(() => {
+    setMainLocale('en');
+    setMainReferenceNumberingPref('auto');
+  });
+
+  it('is the plain localized parser with KJV numbering', () => {
+    expect(getIndexingReferenceParser()).toBe(getLocalizedReferenceParser());
+  });
+
+  it('converts Synodal references to KJV when the UI is Russian', () => {
+    setMainLocale('ru');
+    const parser = getIndexingReferenceParser();
+    const rom = parser.parse('Romans 14:24');
+    expect(rom).toMatchObject({ isValid: true, book: 45, chapter: 16, verse: 25 });
+    const ps = parser.parse('Psalms 22:1');
+    expect(ps).toMatchObject({ isValid: true, book: 19, chapter: 23, verse: 1 });
+    expect(parser.parse('Psalms 151:1').isValid).toBe(false);
+    expect(parser.getBookNumber('John')).toBe(43);
+  });
+
+  it('stays KJV with the KJV preference', () => {
+    setMainLocale('ru');
+    setMainReferenceNumberingPref('kjv');
+    expect(getIndexingReferenceParser().parse('Psalms 22:1')).toMatchObject({ chapter: 22, verse: 1 });
   });
 });

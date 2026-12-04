@@ -616,7 +616,6 @@ const BibleVerseList: React.FC = () => {
                     chapter={currentChapter}
                     onPrevious={handlePreviousChapter}
                     onNext={handleNextChapter}
-                    numbering={numbering}
                   />
                 </div>
                 </div>

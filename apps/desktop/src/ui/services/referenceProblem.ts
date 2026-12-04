@@ -1,4 +1,5 @@
-import { ReadingPlans, stripBidiControls } from '@bible/core/browser';
+import { ReadingPlans, displayChapterCount, displayVerseCount, stripBidiControls } from '@bible/core/browser';
+import { getReferenceNumbering } from './referenceNumbering';
 import { getLocalizedReferenceParser } from './localizedReferenceParser';
 
 /** Why typed text that names a real book is not a valid reference (B-039/B-040). */
@@ -8,18 +9,19 @@ export type ReferenceProblem =
   | { key: 'searchBar.reference.needsChapter'; params: { book: string } };
 
 /**
- * Checks a chapter/verse against the canonical (KJV) table. Returns undefined when the
+ * Checks a chapter/verse against the display-numbering table (KJV, or Synodal in a Russian UI). Returns undefined when the
  * reference exists or when the text does not name a book at all (then it is a plain search).
  */
 export function checkChapterVerse(book: number, chapter: number, verse?: number): ReferenceProblem | undefined {
   const name = getLocalizedReferenceParser().getBookName(book);
-  const chapters = ReadingPlans.chapterCount(book);
-  if (chapters === 0) return undefined;
+  if (ReadingPlans.chapterCount(book) === 0) return undefined;
+  const v = getReferenceNumbering();
+  const chapters = displayChapterCount(book, v);
   if (chapter < 1 || chapter > chapters) {
     return { key: 'searchBar.reference.noChapter', params: { book: name, count: chapters, chapter } };
   }
   if (verse !== undefined) {
-    const verses = ReadingPlans.versesInChapter(book, chapter);
+    const verses = displayVerseCount(book, chapter, v);
     if (verse < 1 || verse > verses) {
       return { key: 'searchBar.reference.noVerse', params: { book: name, chapter, count: verses, verse } };
     }

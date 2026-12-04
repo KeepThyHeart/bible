@@ -173,6 +173,25 @@ describe('initializeApp - preferences/text-settings session restore', () => {
     expect(useTextSettingsStore.getState().customized.commentary).toBe(false);
   });
 
+  it('restores the reference numbering preference (absent = auto, unknown = auto)', async () => {
+    mockGetOrCreateAutosave.mockResolvedValue({
+      sessionId: 3,
+      name: 'Autosave',
+      sessionData: { dockviewState: { grid: {} }, ui: { preferences: { theme: 'dark', referenceNumbering: 'kjv' } } }
+    });
+    await initializeApp({ aborted: false });
+    expect(usePreferencesStore.getState().referenceNumbering).toBe('kjv');
+    expect(usePreferencesStore.getState().getSessionData().referenceNumbering).toBe('kjv');
+
+    mockGetOrCreateAutosave.mockResolvedValue({
+      sessionId: 4,
+      name: 'Autosave',
+      sessionData: { dockviewState: { grid: {} }, ui: { preferences: { theme: 'dark', referenceNumbering: 'bogus' } } }
+    });
+    await initializeApp({ aborted: false });
+    expect(usePreferencesStore.getState().referenceNumbering).toBe('auto');
+  });
+
   it('a session predating the `customized` field does not mark every pane customized (no sliders-frozen regression)', async () => {
     mockGetOrCreateAutosave.mockResolvedValue({
       sessionId: 2,

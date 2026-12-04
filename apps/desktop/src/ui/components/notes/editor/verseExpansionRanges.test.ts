@@ -2,14 +2,18 @@
  * Pure tests for locating expansions and for the block context that decides
  * how Tab inserts.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import { setReferenceNumberingForTests } from '../../../services/referenceNumbering';
+import { getLocalizedReferenceParser } from '../../../services/localizedReferenceParser';
 import { getSchema } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import VerseExpansionMark from './VerseExpansionMark';
 import { findExpansionRange, getBlockContext } from './verseExpansionRanges';
 import { expansionContentHash } from '../../../services/verseExpansionService';
-import { findVerseReferenceRanges } from './verseReferenceRanges';
+import { findVerseReferenceRanges, kjvParsedRefs } from './verseReferenceRanges';
+
+afterEach(() => setReferenceNumberingForTests(null));
 
 const schema = getSchema([StarterKit, VerseExpansionMark]);
 
@@ -190,5 +194,34 @@ describe('getBlockContext', () => {
     expect(ctx.referenceIsAlone).toBe(true);
     expect(ctx.blockStart).toBeGreaterThan(0);
     expect(ctx.blockEnd).toBe(d.nodeSize - 2);
+  });
+});
+
+describe('expansion numbering stamp', () => {
+  const markedDoc = (attrs: Record<string, unknown>) =>
+    schema.node('doc', null, [
+      schema.node('paragraph', null, [
+        schema.text('x', [schema.marks.verseExpansion.create({ expansionId: 'n1', reference: 'Рим 14', formatId: 'standard', options: OPTIONS, ...attrs })]),
+      ]),
+    ]);
+
+  it('an old mark without the attribute reads as KJV', () => {
+    const r = findExpansionRange(markedDoc({}), 'n1')!;
+    expect(r.numbering).toBe('kjv');
+    expect(kjvParsedRefs(getLocalizedReferenceParser().parse('Rom 14'), r.numbering).map(x => x.chapter)).toEqual([14]);
+  });
+
+  it('a stamped Synodal mark reads as Synodal and re-parses as Synodal whatever the UI numbering is', () => {
+    setReferenceNumberingForTests('kjv');
+    const r = findExpansionRange(markedDoc({ numbering: 'synodal' }), 'n1')!;
+    expect(r.numbering).toBe('synodal');
+    const refs = kjvParsedRefs(getLocalizedReferenceParser().parse('Rom 14'), r.numbering);
+    expect(refs.map(x => [x.chapter, x.verse])).toEqual([[14, undefined], [16, 25]]);
+  });
+
+  it('survives an HTML round trip through the mark', () => {
+    const html = markedDoc({ numbering: 'synodal' });
+    const node = html.firstChild!.firstChild!;
+    expect(node.marks[0].attrs.numbering).toBe('synodal');
   });
 });

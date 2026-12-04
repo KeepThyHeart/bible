@@ -356,6 +356,8 @@ export interface ElectronAPI {
     readUserCatalog: (locale: string, namespace: string) => Promise<Record<string, string>>;
     /** Tell main which locale to build menus, dialogs and window titles in. */
     setLocale: (locale: string) => Promise<void>;
+    /** Tell main the verse numbering preference ('auto' | 'kjv'). */
+    setReferenceNumbering: (pref: 'auto' | 'kjv') => Promise<void>;
   };
 
   // Window management methods
@@ -1109,6 +1111,7 @@ const electronAPI: ElectronAPI = {
     readUserCatalog: (locale: string, namespace: string) =>
       ipcRenderer.invoke('i18n:readUserCatalog', locale, namespace),
     setLocale: (locale: string) => ipcRenderer.invoke('i18n:setLocale', locale),
+    setReferenceNumbering: (pref: 'auto' | 'kjv') => ipcRenderer.invoke('i18n:setReferenceNumbering', pref),
   },
 
   window: {

@@ -9,6 +9,8 @@ import { useDirection, Bdi } from '@bible/ui';
 import { useI18n } from '../contexts/useI18n';
 import { useAppServices } from '../contexts/ContextProvider';
 import type { SerializedPinnedItem } from '../services/collectionAPI';
+import { bookmarkLabel } from '../utils/referenceLabels';
+import { useReferenceNumbering } from '../services/referenceNumbering';
 import { AppIconGlyph } from '../apps/AppIconGlyph';
 import { verseMenuOpenListeners } from '../modules/host/hostListeners';
 import { translateWithDefault } from '../utils/translateWithDefault';
@@ -134,6 +136,7 @@ const VerseContextMenu: React.FC<VerseContextMenuProps> = ({
   wordStrongs,
 }) => {
   const { t, i18n } = useI18n();
+  const numbering = useReferenceNumbering();
   const uiDir = useDirection();
   const { whenContext, registry } = useAppServices();
   // Idempotent: main.tsx installs the adapter at boot; this covers any other host of the menu.
@@ -607,11 +610,11 @@ const VerseContextMenu: React.FC<VerseContextMenuProps> = ({
                           data-testid={`verse-replace-bookmark-${bookmark.pinId}`}
                         >
                           <span className="block truncate" dir="auto">
-                            {bookmark.title?.trim() || bookmark.referenceText}
+                            {bookmark.title?.trim() || bookmarkLabel(bookmark, numbering)}
                           </span>
                           {bookmark.title?.trim() && (
                             <span className="block truncate text-xs text-text-secondary">
-                              <Bdi>{bookmark.referenceText}</Bdi>
+                              <Bdi>{bookmarkLabel(bookmark, numbering)}</Bdi>
                             </span>
                           )}
                         </button>

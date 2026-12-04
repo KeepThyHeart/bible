@@ -51,6 +51,23 @@ const DESKTOP_OWN_SETTINGS = defineSettings([
       'Reading after midnight but before this hour counts for the previous day. Change it if you work nights.',
   },
   {
+    key: 'referenceNumbering',
+    type: 'enum',
+    values: ['auto', 'kjv'],
+    default: 'auto',
+    scope: 'device',
+    // Rendered by GeneralSection (only when the UI is Russian), not by a generic group form.
+    group: 'general',
+    labelKey: 'preferencesDialog.referenceNumberingLabel',
+    label: 'Verse numbering',
+    descriptionKey: 'preferencesDialog.referenceNumberingDescription',
+    description: 'Which verse numbers typed references and labels use.',
+    valueLabelKeys: {
+      auto: 'preferencesDialog.referenceNumberingSynodal',
+      kjv: 'preferencesDialog.referenceNumberingKjv',
+    },
+  },
+  {
     key: 'readingPlanShowStreak',
     type: 'boolean',
     default: false,
@@ -119,6 +136,7 @@ export const preferencesStoragePort: SettingsStoragePort = {
     advancedPaneManagerEnabled: usePreferencesStore.getState().advancedPaneManagerEnabled,
     readingPlanRolloverHour: usePreferencesStore.getState().readingPlanRolloverHour,
     readingPlanShowStreak: usePreferencesStore.getState().readingPlanShowStreak,
+    referenceNumbering: usePreferencesStore.getState().referenceNumbering,
     appSwitcher: usePreferencesStore.getState().appSwitcher,
     appOrder: usePreferencesStore.getState().appOrder,
     appHidden: usePreferencesStore.getState().appHidden,
@@ -136,6 +154,12 @@ export const preferencesStoragePort: SettingsStoragePort = {
         usePreferencesStore.getState().readingPlanRolloverHour !== change.value
       ) {
         usePreferencesStore.getState().setReadingPlanRolloverHour(change.value as number);
+      }
+      if (
+        change.key === 'referenceNumbering' &&
+        usePreferencesStore.getState().referenceNumbering !== change.value
+      ) {
+        usePreferencesStore.getState().setReferenceNumbering(change.value === 'kjv' ? 'kjv' : 'auto');
       }
       if (change.key === 'appSwitcher' && usePreferencesStore.getState().appSwitcher !== change.value) {
         usePreferencesStore.getState().setAppSwitcher(change.value as AppSwitcherMode);
@@ -168,6 +192,7 @@ export function getDesktopSettingsStore(): SettingsStore {
       store!.set('advancedPaneManagerEnabled', state.advancedPaneManagerEnabled);
       store!.set('readingPlanRolloverHour', state.readingPlanRolloverHour);
       store!.set('readingPlanShowStreak', state.readingPlanShowStreak);
+      store!.set('referenceNumbering', state.referenceNumbering);
       store!.set('appSwitcher', state.appSwitcher);
       store!.set('appOrder', state.appOrder);
       store!.set('appHidden', state.appHidden);

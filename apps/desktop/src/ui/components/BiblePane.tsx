@@ -35,7 +35,7 @@ import { useBibleNavigation } from './bible/hooks/useBibleNavigation';
 import { useBibleTabActions } from './bible/hooks/useBibleTabActions';
 import { useVerseInteractionHandlers } from './bible/hooks/useVerseInteractionHandlers';
 import { useBiblePaneContextValue } from './bible/hooks/useBiblePaneContextValue';
-import { numberingForBible } from '../utils/paneNumbering';
+import { useReferenceNumbering } from '../services/referenceNumbering';
 
 interface BiblePaneProps {
   panelId?: string;
@@ -107,6 +107,7 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
   const selectedVerseRef = useRef<HTMLDivElement>(null);
 
   // Derived state - one passage per panel, so the first tab is the passage.
+  const numbering = useReferenceNumbering();
   const activeTab = openTabs[0];
   const emptyVerses = React.useMemo(() => [], []);
   const currentVerses = activeTab ? versesByTab.get(activeTab.tabId) || emptyVerses : emptyVerses;
@@ -207,7 +208,7 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
     hasPassage: !!activeTab,
     abbreviation: activeTab?.abbreviation,
     currentBook, currentBookName, currentChapter,
-    numbering: numberingForBible(availableBibles, activeTab?.abbreviation),
+    numbering,
   });
   const versesWithNotes = useVersesWithNotes(currentVerses, currentBook, currentChapter);
 

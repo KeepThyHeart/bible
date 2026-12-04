@@ -4,11 +4,12 @@
  * verses (KJV Ps 23 is chapter 22; KJV Ps 51:1 is verse 3), while a KJV pane next to it,
  * given the same stored verses, is unchanged. Ids stay KJV.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import BibleVerseList from './BibleVerseList';
 import { BiblePaneProvider, BiblePaneContextValue } from './BiblePaneContext';
 import { useSessionStore } from '../stores/useSessionStore';
+import { setReferenceNumberingForTests } from '../services/referenceNumbering';
 
 vi.mock('../contexts/useI18n', () => ({
   useI18n: () => ({ t: (key: string) => key, locale: 'en', i18n: {} }),
@@ -163,8 +164,9 @@ function makeContext(overrides: Partial<BiblePaneContextValue> = {}): BiblePaneC
 const SYN = 'SYN';
 const PLACEHOLDER = 'Synthetic placeholder text';
 
-function psalmContext(kind: 'synodal' | 'kjv', chapter: number, verse: number): BiblePaneContextValue {
-  const abbr = kind === 'synodal' ? SYN : KJV_ABBR;
+/** `bible` is which module the pane shows: SYN is flagged Synodal, KJV is not. The numbering comes from the UI. */
+function psalmContext(bible: 'syn' | 'kjv', chapter: number, verse: number): BiblePaneContextValue {
+  const abbr = bible === 'syn' ? SYN : KJV_ABBR;
   const base = makeContext();
   const activeTab = { ...base.activeTab!, abbreviation: abbr, chapter };
   return makeContext({
@@ -189,7 +191,7 @@ function renderPane(ctx: BiblePaneContextValue) {
   );
 }
 
-describe('Synodal display numbering in the pane', () => {
+describe('App-wide display numbering in the pane', () => {
   beforeEach(() => {
     (global as unknown as { ResizeObserver: unknown }).ResizeObserver =
       (global as unknown as { ResizeObserver?: unknown }).ResizeObserver ??
@@ -200,30 +202,33 @@ describe('Synodal display numbering in the pane', () => {
       };
     useSessionStore.setState({ isSessionLoaded: true });
   });
+  afterEach(() => setReferenceNumberingForTests(null));
 
-  it('shows KJV Ps 23:1 as chapter 22, verse 1 in a Synodal pane', () => {
-    renderPane(psalmContext('synodal', 23, 1));
+  it('a Russian UI shows an ordinary KJV-flagged Bible in Synodal numbers (KJV Ps 23:1 is chapter 22)', () => {
+    setReferenceNumberingForTests('synodal');
+    renderPane(psalmContext('kjv', 23, 1));
     expect(screen.getByTestId('bible-chapter-heading').textContent).toContain('Psalms 22');
     expect(document.querySelector('[data-verse-label]')?.textContent).toBe('1');
   });
 
-  it('shows KJV Ps 51:1 as verse 3 of chapter 50', () => {
-    renderPane(psalmContext('synodal', 51, 1));
+  it('shows KJV Ps 51:1 as verse 3 of chapter 50 in a Russian UI', () => {
+    setReferenceNumberingForTests('synodal');
+    renderPane(psalmContext('kjv', 51, 1));
     expect(screen.getByTestId('bible-chapter-heading').textContent).toContain('Psalms 50');
     expect(document.querySelector('[data-verse-label]')?.textContent).toBe('3');
-    // The row still carries the stored KJV id.
     expect(document.querySelector('[data-verse-id]')?.getAttribute('data-verse-id')).toBe('19051001');
   });
 
-  it('leaves a KJV pane showing the same stored verse unchanged', () => {
-    renderPane(psalmContext('kjv', 51, 1));
+  it('an English UI shows a Synodal-flagged Bible in KJV numbers', () => {
+    setReferenceNumberingForTests('kjv');
+    renderPane(psalmContext('syn', 51, 1));
     expect(screen.getByTestId('bible-chapter-heading').textContent).toContain('Psalms 51');
     expect(document.querySelector('[data-verse-label]')?.textContent).toBe('1');
   });
 
-  it('heads KJV Ps 116 (Synodal 114 and 115) with the range', () => {
-    const { unmount } = renderPane(psalmContext('synodal', 116, 1));
+  it('heads KJV Ps 116 (Synodal 114 and 115) with the range in a Russian UI', () => {
+    setReferenceNumberingForTests('synodal');
+    renderPane(psalmContext('kjv', 116, 1));
     expect(screen.getByTestId('bible-chapter-heading').textContent).toContain('Psalms 114-115');
-    unmount();
   });
 });

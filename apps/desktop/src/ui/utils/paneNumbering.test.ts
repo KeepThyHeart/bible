@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   formatPaneReference,
   kjvLocationForPickedChapter,
-  numberingForBible,
   paneChapterHeading,
   paneChapterLabel,
   paneChapterList,
@@ -16,20 +15,6 @@ import { referenceEngineFor } from '@bible/core';
 const PS = 19;
 const id = (b: number, c: number, v: number) => b * 1_000_000 + c * 1_000 + v;
 const verse = (b: number, c: number, v: number) => ({ verse_id: id(b, c, v), book_number: b, chapter: c, verse: v });
-const bibles = [
-  { abbreviation: 'KJV' },
-  { abbreviation: 'RSY', display_versification: 'synodal' },
-];
-
-describe('numberingForBible', () => {
-  it('reads the Bible module declaration, KJV otherwise', () => {
-    expect(numberingForBible(bibles, 'RSY')).toBe('synodal');
-    expect(numberingForBible(bibles, 'KJV')).toBe('kjv');
-    expect(numberingForBible(bibles, 'MISSING')).toBe('kjv');
-    expect(numberingForBible(undefined, undefined)).toBe('kjv');
-  });
-});
-
 describe('chapter labels', () => {
   it('Synodal heading for KJV Ps 23, range for Ps 116, unchanged for KJV', () => {
     expect(paneChapterHeading(PS, 23, 'synodal')).toBe('22');

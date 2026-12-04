@@ -3,7 +3,7 @@ import { useI18n } from '../../contexts/useI18n';
 import { BOOK_NAMES, localizedBookNames } from '../../constants/bibleBooks';
 import { adjacentChapter } from './adjacentChapter';
 import { paneChapterLabel } from '../../utils/paneNumbering';
-import type { DisplayVersification } from '@bible/core';
+import { useReferenceNumbering } from '../../services/referenceNumbering';
 
 /**
  * "<- Genesis 1  .  Genesis 3 ->" at the end of a chapter (task 0197): a quiet way to keep reading
@@ -17,14 +17,14 @@ export interface ChapterEndLinksProps {
   chapter: number;
   onPrevious: () => void;
   onNext: () => void;
-  /** The pane's numbering; `book`/`chapter` and the callbacks stay KJV, only the labels follow it. */
-  numbering?: DisplayVersification;
 }
 
 const linkClass =
   'inline-flex items-center gap-1 px-2 py-1 -mx-2 rounded text-sm text-text-tertiary hover:text-accent hover:bg-background-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors';
 
-const ChapterEndLinks: React.FC<ChapterEndLinksProps> = ({ book, chapter, onPrevious, onNext, numbering = 'kjv' }) => {
+const ChapterEndLinks: React.FC<ChapterEndLinksProps> = ({ book, chapter, onPrevious, onNext }) => {
+  // `book`/`chapter` and the callbacks stay KJV; only the labels follow the app-wide numbering.
+  const numbering = useReferenceNumbering();
   const { t, localizer } = useI18n();
   const names = useMemo(() => (localizer ? localizedBookNames(localizer) : BOOK_NAMES), [localizer]);
   const prev = adjacentChapter(book, chapter, 'prev');

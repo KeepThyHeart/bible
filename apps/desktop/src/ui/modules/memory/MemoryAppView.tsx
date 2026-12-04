@@ -38,7 +38,7 @@ export const MemoryAppView: React.FC = () => {
       initialView: takePendingMemoryCards() ? 'card' : 'plan',
     });
     const offCards = onMemoryCardsRequest(() => handle.showCards());
-    const offVerse = subscribeActiveVerseBroadcast((change) => handle.setActiveReference(formatVerseReference(change.verseId)));
+    const offVerse = subscribeActiveVerseBroadcast((change) => handle.setActiveReference(formatVerseReference(change.verseId, undefined, 'kjv')));
     return () => {
       offVerse();
       offCards();

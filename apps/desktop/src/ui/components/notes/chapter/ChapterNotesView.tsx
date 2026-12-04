@@ -14,7 +14,7 @@ import { requestCompilePassageNotes } from '../../../services/compile/compileReq
 import { adjacentChapter } from '../../bible/adjacentChapter';
 import ChapterNotesToolbar from './ChapterNotesToolbar';
 import ChapterVerseRow, { type ChapterVerseTextProps } from './ChapterVerseRow';
-import { chapterTitle } from './chapterTitle';
+import { chapterTitle, chapterCompileReference } from './chapterTitle';
 import { useChapterNotes, type ChapterRow } from './useChapterNotes';
 import { useChapterActiveEditor } from './useChapterActiveEditor';
 import { useChapterFollow, type ChapterFollowTarget } from './useChapterFollow';
@@ -328,7 +328,8 @@ const ChapterNotesView: React.FC<ChapterNotesViewProps> = ({
   // --- toolbar actions ----------------------------------------------------------------------
 
   const compile = useCallback(() => {
-    const ref = chapterTitle(state);
+    // Re-parsed by the compile dialog, so built from exact display ranges, not the heading label.
+    const ref = chapterCompileReference(state.book, state.chapter);
     if (onCompile) onCompile(ref);
     else requestCompilePassageNotes({ reference: ref });
   }, [state, onCompile]);

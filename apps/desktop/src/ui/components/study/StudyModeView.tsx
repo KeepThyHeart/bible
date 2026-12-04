@@ -5,7 +5,8 @@ import { useBiblePanel } from '../../stores/hooks/useBiblePanel';
 import { useI18n } from '../../contexts/useI18n';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import { verseGutterClass } from '../../utils/verseLabel';
-import { numberingForBible, paneVerseLabel } from '../../utils/paneNumbering';
+import { useReferenceNumbering } from '../../services/referenceNumbering';
+import { paneVerseLabel } from '../../utils/paneNumbering';
 import { useVerseLabelWidth } from '../../hooks/useVerseLabelWidth';
 import BibleHeader from '../BibleHeader';
 import StudyControls from './StudyControls';
@@ -124,7 +125,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
 }) => {
   const { localizer } = useI18n();
   const verseLabelMode = usePreferencesStore(st => st.typography.verseLabelMode);
-  const { getStudyOptions, setStudyOptions, openTabs, availableBibles, activeTabIndex, interlinearByModule, studyOptionsByTab, navigateToVerse } = useBiblePanel(panelId);
+  const { getStudyOptions, setStudyOptions, openTabs, activeTabIndex, interlinearByModule, studyOptionsByTab, navigateToVerse } = useBiblePanel(panelId);
   // Read through the panel's options map (a subscribed value) rather than only
   // calling getStudyOptions, so a toolbar toggle re-renders this view instead of
   // leaving the previous options on screen until something else changes.
@@ -165,7 +166,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
   // none, where naming a Bible here only guessed at one.
   const activeTab = openTabs[activeTabIndex];
   const currentAbbreviation = activeTab?.abbreviation ?? '';
-  const numbering = numberingForBible(availableBibles, currentAbbreviation);
+  const numbering = useReferenceNumbering();
 
   // Interlinear availability is populated by useBibleStore when chapters load -
   // no separate IPC call needed (avoids multi-second IPC queue delay)

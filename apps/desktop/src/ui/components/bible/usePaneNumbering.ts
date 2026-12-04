@@ -1,12 +1,5 @@
-import type { DisplayVersification } from '@bible/core';
-import { numberingForBible } from '../../utils/paneNumbering';
-import { useBiblePaneContext } from '../BiblePaneContext';
-
 /**
- * The display numbering of the Bible a pane shows (the active tab's, or the named Bible's, as the
- * parallel view asks per column). KJV unless the module declares otherwise. See `utils/paneNumbering`.
+ * The display numbering every pane uses: the app-wide one (Synodal in a Russian UI, KJV otherwise),
+ * whatever Bible the pane shows. See `services/referenceNumbering` and `utils/paneNumbering`.
  */
-export function usePaneNumbering(abbreviation?: string): DisplayVersification {
-  const { availableBibles, activeTab } = useBiblePaneContext();
-  return numberingForBible(availableBibles, abbreviation ?? activeTab?.abbreviation);
-}
+export { useReferenceNumbering as usePaneNumbering } from '../../services/referenceNumbering';

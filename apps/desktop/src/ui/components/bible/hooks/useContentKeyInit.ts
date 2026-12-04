@@ -3,7 +3,8 @@ import { bibleAPI } from '../../../services/electronAPI';
 import { useBibleStore } from '../../../stores/useBibleStore';
 import { decodeBibleContentKey } from '../../../stores/bible/contentKey';
 import { AvailableBible } from '../../BiblePaneContext';
-import { numberingForBible, paneChapterLabel } from '../../../utils/paneNumbering';
+import { getReferenceNumbering } from '../../../services/referenceNumbering';
+import { paneChapterLabel } from '../../../utils/paneNumbering';
 
 /**
  * Seeds a panel that was created with an encoded `contentKey` - "+ New tab", a
@@ -63,7 +64,7 @@ export function useContentKeyInit(args: {
       const bible = store.availableBibles.find(b => b.abbreviation === seed.abbreviation);
       store.openBible(panelId, seed.abbreviation, bible?.name ?? seed.abbreviation, seed.displayMode);
 
-      dockviewPanelApi?.setTitle(paneChapterLabel(bookName, seed.book, seed.chapter, numberingForBible(store.availableBibles, seed.abbreviation)));
+      dockviewPanelApi?.setTitle(paneChapterLabel(bookName, seed.book, seed.chapter, getReferenceNumbering()));
     }).catch((err) => {
       console.error('[BiblePane] Error initializing from contentKey:', err);
     });

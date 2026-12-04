@@ -111,6 +111,13 @@ import { themeRedLetterPreview } from '../utils/themePassagePreview';
 import { useToastStore } from '../stores/useToastStore';
 import { passageFileName, textToPrintBody } from '../utils/passagePrintDocument';
 import PrintDialog from './PrintDialog';
+import { remapVersesForDisplay } from '@bible/core/browser';
+import { getReferenceNumbering } from '../services/referenceNumbering';
+
+/** Verses carrying the app-wide display numbers for labels (ids stay KJV; idempotent). */
+function displayVerses(verses: CachedVerse[]): CachedVerse[] {
+  return remapVersesForDisplay(verses, getReferenceNumbering());
+}
 import { loadPrintPreferences, savePrintPreferences } from '../services/copyFormats/printPreferences';
 import { DEFAULT_FORMAT_OPTIONS, printLayoutFormatId, printWantsRedLetters, type PrintPreferences } from '@bible/core';
 
@@ -454,8 +461,9 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
    * behind the control just touched.
    */
   const renderCopyOutput = useCallback(
-    (verseList: CachedVerse[]): string => {
-      if (verseList.length === 0) return '';
+    (kjvList: CachedVerse[]): string => {
+      if (kjvList.length === 0) return '';
+      const verseList = displayVerses(kjvList);
       const ctx = buildVerseContext(verseList, activeTranslation);
       if (isTemplateFormat) {
         return renderCopyTemplate(templateText, verseList, ctx, options);
@@ -494,10 +502,10 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
 
   /** The document flavour: exactly the HTML Insert will put in the note. */
   const renderInsertHtml = useCallback(
-    (verseList: CachedVerse[]): string =>
-      verseList.length === 0
+    (kjvList: CachedVerse[]): string =>
+      kjvList.length === 0
         ? ''
-        : buildInsertHtml(verseList, activeTranslation, formatId, options, { asBlock, labels }),
+        : buildInsertHtml(displayVerses(kjvList), activeTranslation, formatId, options, { asBlock, labels }),
     [activeTranslation, formatId, options, asBlock, labels],
   );
 
@@ -534,8 +542,9 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
       // Everything else is source text, one <br> per newline - and nothing
       // extra for an empty line, or the single blank line the renderer puts
       // between the reference and the passage arrives as two.
-      const bodyFor = (verseList: CachedVerse[]): string =>
-        isPassageMarkupFormat(formatId)
+      const bodyFor = (kjvList: CachedVerse[]): string => {
+        const verseList = displayVerses(kjvList);
+        return isPassageMarkupFormat(formatId)
           ? passageMarkupToHtml(
               renderPassageMarkup(
                 verseList,
@@ -546,6 +555,7 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
               ),
             )
           : renderCopyOutput(verseList).replace(/\n+$/, '').split('\n').join('<br>\n');
+      };
       // Several passages: one block each, spaced like the blank line between them in the plain text.
       const htmlBody = activePassages.length === 1
         ? bodyFor(activePassages[0])
@@ -572,7 +582,8 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
    * format prints as its blocks (a real block quote, real headings); every other format prints its source
    * text. `ownReference`: one of several passages, so the page title cannot name it on its own.
    */
-  const buildPassagePrintBody = useCallback((verseList: CachedVerse[], prefs: PrintPreferences, ownReference: boolean): string => {
+  const buildPassagePrintBody = useCallback((kjvList: CachedVerse[], prefs: PrintPreferences, ownReference: boolean): string => {
+    const verseList = displayVerses(kjvList);
     const ctx = buildVerseContext(verseList, activeTranslation);
     const layoutFormatId = printLayoutFormatId(prefs.layout);
     const printFormatId = layoutFormatId ?? formatId;

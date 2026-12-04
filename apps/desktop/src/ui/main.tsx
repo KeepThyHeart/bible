@@ -28,6 +28,7 @@ import enLayout from '../../locales/en/layout.json';
 import enSearchBar from '../../locales/en/searchBar.json';
 import enMenu from '../../locales/en/menu.json';
 import { installRegionNavigation, setPanelActivator } from './services/regionNavigation';
+import './services/referenceNumbering';
 import { useLayoutStore } from './stores/useLayoutStore';
 import { installStripBidiOnCopy } from './utils/stripBidiOnCopy';
 import './styles/globals.css';
