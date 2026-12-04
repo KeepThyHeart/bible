@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Keep Thy Heart Bible Reader
+Comment=Offline Bible study: reader, word study, commentaries, notes and memory
+Exec=keep-thy-heart-bible-reader %U
+Terminal=false
+Type=Application
+Icon=com.keepthyheart.BibleReader
+Categories=Education;Literature;
+Keywords=Bible;KJV;Scripture;Strong;Commentary;Memorization;
+StartupWMClass=Keep Thy Heart Bible Reader
