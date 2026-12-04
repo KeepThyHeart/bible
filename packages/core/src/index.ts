@@ -24,6 +24,7 @@ export {
   isSingleChapterBook,
 } from './Data/Core/BookNames';
 export { VERSE_COUNTS, verseCount } from './Data/Core/VerseCounts';
+export * from './Data/Versification/SynodalKjv';
 export {
   createLookUpRegistry, lookUpAll, isLookUpCandidate, normalizeLookUpText, orderLookUpGroups, strongsEntryKey,
 } from './Services/LookUp';

@@ -48,8 +48,20 @@ The formula is restated in a handful of hot paths (`toUSFM.ts`, `parseUSFM.ts`,
 imported, so a change to it is not a single edit. `VerseIdHelper.calculate` /
 `.parse` are the canonical implementation.
 
-Versification is fixed: 66 books, standard English (KJV) numbering, one scheme.
-There is no versification mapping layer, by design.
+Versification of storage is fixed: 66 books, standard English (KJV) numbering, one scheme. Storage has no versification mapping layer, by design: every module, including a Bible converted from another numbering, stores KJV verse ids and keeps `versification = 'kjv-english'`.
+
+Display has one. A Bible converted from the Russian Synodal numbering declares `"display_versification": "synodal"` in `module_info.metadata`, and the app shows that Bible's verses, chapters and reference labels in Synodal numbers. Links, notes, cross-references, TSK and commentaries stay on KJV ids.
+
+### The Synodal mapping table
+
+`src/Data/Versification/synodal-kjv.json` maps every Synodal verse that differs from its KJV id. It is generated from SWORD's own Synodal canon and KJV mapping (`canon_synodal.h` run through `VersificationMgr::translateVerse`); its `source` block records the SWORD version. Do not edit it by hand. The bible-scripts converter reads the same file from this repo, so the converter and the app cannot disagree.
+
+- Ids on both sides use the same formula with KJV book numbers 1-66. Verse 0 is a title: a Psalm superscription, or the Synodal heading of Song of Songs 1. A KJV verse 0 is stored as the `psalm_title` heading of verse 1.
+- `groups` lists each connected set of Synodal and KJV verses that correspond (1:1 shifts, merges, splits and N:M cases such as Ps 9/10, 114-116, 147, Rom 14:24-26 = KJV 16:25-27). A verse in no group has the same id in both schemes.
+- `synodalOnly` lists Synodal verses with no KJV counterpart (Ps 151, Josh 24:34-36, 1 Sam 20:43, Prov 4:28-29, 13:26, 18:25); `omitted` lists those SWORD maps to deuterocanonical books (Dan 3:24-90, Dan 13-14). Neither is stored.
+- `kjvWithoutSynodal` lists KJV verses no Synodal verse reaches in SWORD's data (Isa 3:26, 2 Cor 11:33).
+
+`SynodalKjv.ts` holds the typed loader, `validateVersificationTable` (each KJV verse reached at most once, every Synodal verse in the Synodal canon) and `VersificationMapper` (`synodalToKjv`, `kjvToSynodal`, Synodal chapter and verse counts). `displayVersificationOf(metadata)` reads a module's declaration.
 
 ## Range convention
 
