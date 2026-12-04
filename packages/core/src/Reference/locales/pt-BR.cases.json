@@ -1,0 +1,38 @@
+{
+  "parse": [
+    { "in": "João 3:16", "out": "43:3:16" },
+    { "in": "Joao 3:16", "out": "43:3:16" },
+    { "in": "Jo 3:16", "out": "43:3:16" },
+    { "in": "Jó 1:1", "out": "18:1:1" },
+    { "in": "Job 1:1", "out": "18:1:1" },
+    { "in": "Gênesis 1:1", "out": "1:1:1" },
+    { "in": "Genesis 1:1-3", "out": "1:1:1-3" },
+    { "in": "Gn 1:1", "out": "1:1:1" },
+    { "in": "Êxodo 20:3", "out": "2:20:3" },
+    { "in": "Deuteronômio 6:4", "out": "5:6:4" },
+    { "in": "Salmos 23", "out": "19:23" },
+    { "in": "Sl 23:1", "out": "19:23:1" },
+    { "in": "Atos 2:1-4", "out": "44:2:1-4" },
+    { "in": "At 2:38", "out": "44:2:38" },
+    { "in": "1 Coríntios 13:4", "out": "46:13:4" },
+    { "in": "1Co 13:4", "out": "46:13:4" },
+    { "in": "Primeira Coríntios 13:4", "out": "46:13:4" },
+    { "in": "2 Timóteo 3:16-17", "out": "55:3:16-17" },
+    { "in": "1 João 4:8", "out": "62:4:8" },
+    { "in": "3Jo 1:4", "out": "64:1:4" },
+    { "in": "Jonas 1:17", "out": "32:1:17" },
+    { "in": "Isaías 53:5", "out": "23:53:5" },
+    { "in": "Romanos 8:28-9:3", "out": "45:8:28-9:3" },
+    { "in": "Filemom 5", "out": "57:1:5" },
+    { "in": "Apocalipse 22:21", "out": "66:22:21" },
+    { "in": "Ap 22:21", "out": "66:22:21" },
+    { "in": "João", "out": null },
+    { "in": "João", "opts": { "allowWholeBook": true }, "out": "43:whole" }
+  ],
+  "scan": [
+    { "in": "Leia João 3:16 hoje", "found": ["João 3:16"] },
+    { "in": "Mateus 5:3-12 e Lucas 6:20", "found": ["Mateus 5:3-12", "Lucas 6:20"] },
+    { "in": "Veja Jó 1:1 primeiro", "found": ["Jó 1:1"] },
+    { "in": "Tenho 5 anos", "found": [] }
+  ]
+}
