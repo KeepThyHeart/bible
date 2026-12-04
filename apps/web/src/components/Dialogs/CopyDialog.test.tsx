@@ -446,6 +446,18 @@ describe('CopyDialog', () => {
       expect(container.querySelector('.copy-dialog__ref-note')).toBeNull();
     });
 
+    it('synodal: the multi-run note clears when the typed reference stops parsing', async () => {
+      setReferenceNumberingForTests('synodal');
+      const { container } = openOn(45, 14, 1);
+      await tick();
+      setRange(container, 'Romans 14');
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeTruthy();
+      setRange(container, 'zzzz qqqq');
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeNull();
+    });
+
     it('kjv: the opening reference is unchanged', async () => {
       setReferenceNumberingForTests('kjv');
       const { container } = openOn(19, 116, 10);

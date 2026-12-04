@@ -508,6 +508,7 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
       setFetchedVerses(null);
       setIsWholeBook(false);
       setParsedEndChapter(0);
+      setExtraRuns(0);
       if (highlighted) {
         // A shift-click selection opens the dialog on the whole passage. The
         // anchor may sit at either end of it, so order the pair rather than
@@ -654,6 +655,8 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
         setParsedBookName(tabBookName);
         setParsedChapter(tab.chapter ?? 0);
       }
+    } else {
+      setExtraRuns(0);
     }
   };
 

@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PresentIntent, PresentState } from '../../protocol';
 import type { HymnSummary } from '../../hymns';
+import { setReferenceNumberingForTests } from '../../../../../utils/referenceNumbering';
 import { buildVerseOrder, executeCommand, pickHymn } from '../execute';
 import type { Command } from '../command';
 
@@ -24,6 +25,23 @@ function run(cmd: Command, state: PresentState | null, deps: Record<string, unkn
 const hymn = (over: Partial<HymnSummary> = {}): HymnSummary => ({
   id: 'amazing-grace', title: 'Amazing Grace', firstLine: 'Amazing grace! How sweet the sound',
   hymnals: [{ hymnal: 'Trinity Hymnal', number: '460' }], verseCount: 5, hasRefrain: false, ...over,
+});
+
+describe('executeCommand: bare verse numbering', () => {
+  const ps51 = stateWith({ kind: 'passage', module: 'kjv', book: 19, chapter: 51 });
+  afterEach(() => setReferenceNumberingForTests(null));
+
+  it('synodal: "3" is a verse of the displayed chapter (Ps 50:3 = KJV 51:1)', async () => {
+    setReferenceNumberingForTests('synodal');
+    const { sent } = await run({ type: 'verse', verseStart: 3 } as Command, ps51);
+    expect(sent).toEqual([{ type: 'goTo', index: 1 }]);
+  });
+
+  it('kjv: "3" stays KJV 51:3', async () => {
+    setReferenceNumberingForTests('kjv');
+    const { sent } = await run({ type: 'verse', verseStart: 3 } as Command, ps51);
+    expect(sent).toEqual([{ type: 'goTo', index: 3 }]);
+  });
 });
 
 describe('executeCommand: passages', () => {

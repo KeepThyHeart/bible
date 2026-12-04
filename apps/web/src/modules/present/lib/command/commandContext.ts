@@ -12,7 +12,7 @@ import { getAllBookNames, getLocalizedBookName } from '../../../../utils/bookNam
 import { displayRangesForIds } from '@bible/core/browser';
 import { formatPassageRef } from '../../../../constants';
 import { getReferenceNumbering } from '../../../../utils/referenceNumbering';
-import { formatDisplayRange } from '../../../../utils/paneNumbering';
+import { formatDisplayRange, paneChapterLabel } from '../../../../utils/paneNumbering';
 import { moduleStore } from '../../../../stores/moduleStore';
 import type { CommandContext } from './command';
 
@@ -75,6 +75,10 @@ export function buildCommandContext(opts: CommandContextOptions = {}): CommandCo
         const endId = verseEnd !== undefined && verseEnd !== verseStart ? book * 1000000 + chapter * 1000 + verseEnd : undefined;
         const runs = displayRangesForIds(startId, endId, numbering);
         if (runs.length > 0) return runs.map(r => formatDisplayRange(r, moduleStore.getBookName(book))).join('; ');
+      }
+      if (numbering !== 'kjv' && verseStart === undefined) {
+        // A whole KJV chapter: the label the pane heading shows ("Псалтирь 22" for KJV Ps 23).
+        return paneChapterLabel(book, chapter, numbering, moduleStore.getBookName(book));
       }
       const base = formatPassageRef(book, chapter, verseStart ?? null, moduleStore.getBookName(book));
       return verseStart !== undefined && verseEnd !== undefined && verseEnd !== verseStart
