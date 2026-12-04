@@ -388,7 +388,11 @@
       "auto": "‏Auto-detect‏",
       "localePreviewBadge": "‏Preview‏",
       "localePreviewTooltip": "‏Machine-translated and not yet reviewed by a native speaker. English is fully supported.‏",
-      "moreComingNote": "‏More languages are on the way. Only translations that have been reviewed by a native speaker are offered here without a badge.‏"
+      "moreComingNote": "‏More languages are on the way. Only translations that have been reviewed by a native speaker are offered here without a badge.‏",
+      "referenceNumbering": "‏Verse numbering‏",
+      "referenceNumberingDescription": "‏Russian Bibles traditionally number the Psalms and a few other passages differently (Synodal numbering). Choose how references are read and shown.‏",
+      "referenceNumberingSynodal": "‏Synodal (Russian tradition)‏",
+      "referenceNumberingKjv": "‏KJV‏"
     },
     "keywords": {
       "colorSafe": "‏Colour-safe keyword marks (extra underline and symbol cues)‏",

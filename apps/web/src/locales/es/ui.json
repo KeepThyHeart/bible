@@ -388,7 +388,11 @@
       "auto": "Detectar automáticamente",
       "localePreviewBadge": "Vista previa",
       "localePreviewTooltip": "Traducción automática, aún sin revisar por un hablante nativo. El inglés cuenta con soporte completo.",
-      "moreComingNote": "Habrá más idiomas disponibles próximamente. Aquí solo se ofrecen sin distintivo las traducciones que ha revisado un hablante nativo."
+      "moreComingNote": "Habrá más idiomas disponibles próximamente. Aquí solo se ofrecen sin distintivo las traducciones que ha revisado un hablante nativo.",
+      "referenceNumbering": "Numeración de versículos",
+      "referenceNumberingDescription": "Las Biblias rusas numeran tradicionalmente los Salmos y algunos otros pasajes de otra manera (numeración sinodal). Elija cómo se leen y muestran las referencias.",
+      "referenceNumberingSynodal": "Sinodal (tradición rusa)",
+      "referenceNumberingKjv": "KJV"
     },
     "keywords": {
       "colorSafe": "Marcas de palabras clave seguras para el color (subrayado y símbolo adicionales)",

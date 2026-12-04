@@ -388,7 +388,11 @@
       "auto": "自动检测",
       "localePreviewBadge": "预览",
       "localePreviewTooltip": "机器翻译，尚未经母语人士审校。英语已获得完整支持。",
-      "moreComingNote": "更多语言即将推出。只有经过母语者审校的译文才会在此处不带标记地显示。"
+      "moreComingNote": "更多语言即将推出。只有经过母语者审校的译文才会在此处不带标记地显示。",
+      "referenceNumbering": "经文编号",
+      "referenceNumberingDescription": "俄文圣经传统上对诗篇和其他少数经文采用不同的编号（主教公会编号）。请选择引用的读取和显示方式。",
+      "referenceNumberingSynodal": "主教公会编号（俄罗斯传统）",
+      "referenceNumberingKjv": "KJV"
     },
     "keywords": {
       "colorSafe": "色觉友好的关键词标记（额外的下划线和符号提示）",
