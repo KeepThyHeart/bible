@@ -530,6 +530,9 @@
       "verseNumbersParenthetical": "در پرانتز (16)",
       "verseNumbersSuperscript": "بالانویس ¹⁶",
       "verseNumbersNone": "هیچ",
+      "verseNumbersNumber": "اعداد",
+      "referenceFirstVerse": "روی آیه اول",
+      "parenthesesLabel": "پرانتز",
       "headingLevelLabel": "سطح عنوان",
       "quoteMarksLabel": "نشانه‌های نقل‌قول",
       "quoteMarksNone": "هیچ",
@@ -537,7 +540,6 @@
       "verseHeading": "آیهٔ {verse}",
       "commentPlaceholderText": "[نظرات دربارهٔ {reference}]",
       "verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها",
-      "verseNumbersFirstFullBare": "Full reference on first verse, no parentheses (John 3:16), then numbers",
       "boldReferencesLabel": "Bold references and verse numbers"
     }
   },

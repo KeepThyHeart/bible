@@ -147,6 +147,9 @@ function copyButton(): HTMLButtonElement {
   return screen.getByRole('button', { name: 'Copy' }) as HTMLButtonElement;
 }
 
+const MATTHEW_2_15 = 'Out of Egypt have I called my son';
+const matthew215 = { verse_id: 40002015, book_number: 40, chapter: 2, verse: 15, text: MATTHEW_2_15 };
+
 describe('CopyOptionsDialog', () => {
   const onClose = vi.fn();
 
@@ -308,21 +311,45 @@ describe('CopyOptionsDialog', () => {
   describe('the verse-numbers control', () => {
     // "(16)" was the first option's entire label - an example with no name, so
     // the list read as a specimen rather than a choice.
-    it('names each style and shows its example beside it', async () => {
+    it('offers numbers, superscript or none, with parentheses as a separate choice', async () => {
       const user = userEvent.setup();
       openDialog(mockVerse, onClose);
 
       await user.click(format('Numbered quote'));
       const select = screen.getByRole('combobox', { name: /Verse numbers/i });
       const labels = Array.from(select.querySelectorAll('option')).map(o => o.textContent);
+      expect(labels).toEqual(['Numbers', 'Superscript ¹⁶', 'None']);
 
-      expect(labels).toEqual([
-        'In parentheses (16)',
-        'Superscript ¹⁶',
-        'Full reference on first verse (John 3:16), then numbers',
-        'Full reference on first verse, no parentheses (John 3:16), then numbers',
-        'None',
-      ]);
+      const parentheses = screen.getByRole('checkbox', { name: 'Parentheses' });
+      expect(parentheses).toBeChecked();
+      expect(previewText()).toContain('(16)');
+      await user.click(parentheses);
+      expect(previewText()).not.toContain('(16)');
+      expect(previewText()).toMatch(/16 For God/);
+
+      // A superscript never takes parentheses, so the choice goes away.
+      await user.selectOptions(select, 'superscript');
+      expect(screen.queryByRole('checkbox', { name: 'Parentheses' })).not.toBeInTheDocument();
+    });
+
+    it('puts the reference on the first verse as a reference position', async () => {
+      const user = userEvent.setup();
+      openDialog(mockVerses, onClose);
+
+      await user.click(format('Numbered quote'));
+      await user.selectOptions(screen.getByRole('combobox', { name: /^Reference$/i }), 'first-verse');
+      expect(previewText()).toMatch(/\(John 3:16(, KJV)?\) For God so loved/);
+      expect(previewText()).toMatch(/\(17\) For God sent/);
+
+      // With no verse numbers there is still the reference to parenthesise and bold.
+      await user.selectOptions(screen.getByRole('combobox', { name: /Verse numbers/i }), 'none');
+      expect(screen.getByRole('checkbox', { name: 'Parentheses' })).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: /Bold references/i })).toBeInTheDocument();
+
+      // With neither, there is nothing to bold.
+      await user.selectOptions(screen.getByRole('combobox', { name: /^Reference$/i }), 'none');
+      expect(screen.queryByRole('checkbox', { name: /Bold references/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('checkbox', { name: 'Parentheses' })).not.toBeInTheDocument();
     });
   });
 
@@ -379,6 +406,37 @@ describe('CopyOptionsDialog', () => {
       });
 
       expect(previewText()).toBe(`> ${JOHN_3_16}${JOHN_3_17}`);
+    });
+  });
+
+  describe('several passages', () => {
+    it('previews and copies each passage on its own, with its own reference', async () => {
+      const user = userEvent.setup();
+      const { copyToClipboard } = await import('../services/verseCopyService');
+      const { getDisplayReference } = await import('../services/verseRangeService');
+      vi.mocked(getDisplayReference).mockImplementation((v, book) => `${book} ${v[0].chapter}:${v[0].verse}`);
+      renderWithProviders(
+        <CopyOptionsDialog
+          verses={[mockVerse, matthew215]}
+          passages={[[mockVerse], [matthew215]]}
+          context={mockContext}
+          onClose={onClose}
+        />,
+      );
+
+      expect((screen.getByTestId('passage-reference-input') as HTMLInputElement).value).toBe('John 3:16; Matthew 2:15');
+      expect(previewText()).toContain(JOHN_3_16);
+      expect(previewText()).toContain(MATTHEW_2_15);
+
+      await user.click(copyButton());
+      const text = vi.mocked(copyToClipboard).mock.calls.at(-1)?.[0] ?? '';
+      // Matthew gets its own reference, and a blank line separates the two passages.
+      expect(text).toContain('Matthew 2:15');
+      const john = text.indexOf(JOHN_3_16);
+      const matthew = text.indexOf(MATTHEW_2_15);
+      expect(john).toBeGreaterThan(-1);
+      expect(matthew).toBeGreaterThan(john);
+      expect(text.slice(john, matthew)).toContain('\n\n');
     });
   });
 
@@ -717,7 +775,7 @@ describe('CopyOptionsDialog: printing', () => {
   });
 
   it('Print has its own verse-number choice: Copy\'s style does not leak in, and the reference shows once (B17)', async () => {
-    savePassageMarkupOptions('blockquote-numbered', { ...loadPassageMarkupOptions('blockquote-numbered'), verseNumbers: 'first-full' });
+    savePassageMarkupOptions('blockquote-numbered', { ...loadPassageMarkupOptions('blockquote-numbered'), referencePosition: 'first-verse' });
     const { user } = await openPrintDialog();
     expect((screen.getByTestId('print-verse-numbers') as HTMLSelectElement).value).toBe('parenthetical');
     expect(previewDoc()).not.toMatch(/\(John 3:\d+/);

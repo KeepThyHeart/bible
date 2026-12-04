@@ -20,11 +20,12 @@
  * The hook is inert when `enabled` is false, for a caller that wants none of
  * this.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBibleStore } from '../../../stores/useBibleStore';
 import { getActiveTranslation, resolveReferenceRange } from '../../../services/verseExpansionService';
 import { getVersesCached, type CachedVerse } from '../../../services/verseFetchCache';
 import { getLocalizedReferenceParser } from '../../../services/localizedReferenceParser';
+import { mergePassages } from '../../../services/searchResultCopy';
 
 /** How long the field stays quiet before a keystroke turns into a fetch. */
 const DEBOUNCE_MS = 300;
@@ -55,7 +56,15 @@ export interface PassageResolver {
   setTranslation: (value: string) => void;
   /** Every installed Bible, for the translation picker. */
   translations: Array<{ abbreviation: string; name: string }>;
+  /** Every verse, in the order the reference lists them, without repeats. */
   verses: CachedVerse[];
+  /**
+   * The same verses split into passages: "John 3:16; Matt 2:15" and
+   * "Rom 8:28-30, 38-39" are two each. Only a range that carries straight on
+   * from the one before it ("John 3:16, 17") joins it. A copy writes each
+   * passage on its own, with its own reference.
+   */
+  passages: CachedVerse[][];
   status: PassageResolveStatus;
   /**
    * The box has been edited past what `verses` answers to.
@@ -80,6 +89,8 @@ export interface UsePassageResolverOptions {
    * throw away a passage it already had, and re-fetch it 300ms later.
    */
   initialVerses?: CachedVerse[];
+  /** `initialVerses` split into separate passages, when there is more than one. */
+  initialPassages?: CachedVerse[][];
 }
 
 /**
@@ -116,10 +127,14 @@ export function usePassageResolver({
   initialReference,
   initialTranslation,
   initialVerses,
+  initialPassages,
 }: UsePassageResolverOptions): PassageResolver {
   const [reference, setReference] = useState(initialReference);
   const [translation, setTranslation] = useState(initialTranslation);
-  const [verses, setVerses] = useState<CachedVerse[]>(() => initialVerses ?? []);
+  const [passages, setPassages] = useState<CachedVerse[][]>(() =>
+    initialPassages?.length ? initialPassages : initialVerses?.length ? [initialVerses] : [],
+  );
+  const verses = useMemo(() => passages.flat(), [passages]);
   const [status, setStatus] = useState<PassageResolveStatus>(
     initialVerses && initialVerses.length > 0 ? 'ok' : 'empty',
   );
@@ -163,7 +178,7 @@ export function usePassageResolver({
   const resolve = useCallback(
     async (text: string, version: string, isCancelled: () => boolean): Promise<void> => {
       if (!text.trim()) {
-        setVerses([]);
+        setPassages([]);
         setStatus('empty');
         return;
       }
@@ -201,7 +216,7 @@ export function usePassageResolver({
         // rather than to the end of the span.
         const range = parsed.isValid ? resolveReferenceRange(parsed) : null;
         if (!range) {
-          setVerses([]);
+          setPassages([]);
           setStatus('invalid');
           return;
         }
@@ -210,13 +225,13 @@ export function usePassageResolver({
         previousBook = parsed.book ?? 0;
       }
       if (ranges.length === 0) {
-        setVerses([]);
+        setPassages([]);
         setStatus('invalid');
         return;
       }
 
       if (!version) {
-        setVerses([]);
+        setPassages([]);
         setStatus('noTranslation');
         return;
       }
@@ -225,14 +240,14 @@ export function usePassageResolver({
 
       try {
         const parts = await Promise.all(ranges.map(r => getVersesCached(version, r.startId, r.endId)));
-        const fetched = parts.flat();
         if (isCancelled()) return;
-        setVerses(fetched);
+        const fetched = mergePassages(parts);
+        setPassages(fetched);
         setStatus(fetched.length === 0 ? 'notfound' : 'ok');
         if (fetched.length > 0) resolvedKey.current = resolutionKey(text, version);
       } catch {
         if (isCancelled()) return;
-        setVerses([]);
+        setPassages([]);
         setStatus('error');
       }
     },
@@ -262,6 +277,7 @@ export function usePassageResolver({
     setTranslation,
     translations: availableBibles.map(b => ({ abbreviation: b.abbreviation, name: b.name })),
     verses,
+    passages,
     status,
     isStale: enabled && resolvedKey.current !== resolutionKey(reference, translation),
   };

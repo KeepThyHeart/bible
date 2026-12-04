@@ -90,12 +90,14 @@ describe('the toolbar and Tab open the same passage dialog', () => {
     availableBibles = [{ abbreviation: 'KJV', name: 'King James Version' }];
   });
 
-  it('asks for a reference, and offers nothing to format until it has one', async () => {
+  it('asks for a reference, offering the formats but no preview until it has one', async () => {
     await openFromToolbar();
 
     expect(await screen.findByTestId('passage-reference-input')).toBeInTheDocument();
-    // No preview and no format list yet - there is nothing to lay out.
+    // A format can be chosen first; only the preview waits for verses.
+    expect(screen.getAllByRole('radio').length).toBeGreaterThan(0);
     expect(screen.queryByTestId('verse-expand-preview')).not.toBeInTheDocument();
+    expect(screen.getByTestId('passage-reference-status')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Insert' })).toBeDisabled();
   });
 

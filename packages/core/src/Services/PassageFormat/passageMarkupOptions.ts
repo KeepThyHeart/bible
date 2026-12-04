@@ -15,7 +15,9 @@
 import { readBooleanField, readEnumField } from './copyOptions';
 import {
   DEFAULT_PASSAGE_MARKUP_OPTIONS,
+  resolvePassageMarkupOptions,
   type HeadingLevel,
+  type LegacyVerseNumberStyle,
   type PassageMarkupFormatId,
   type PassageMarkupOptions,
   type PassageReferencePosition,
@@ -27,16 +29,19 @@ import {
 export const PASSAGE_REFERENCE_POSITIONS: readonly PassageReferencePosition[] = [
   'before',
   'after',
+  'first-verse',
   'none',
 ];
 
 /** Every value the verse-number control offers, in display order. */
-export const VERSE_NUMBER_STYLES: readonly VerseNumberStyle[] = [
+export const VERSE_NUMBER_STYLES: readonly VerseNumberStyle[] = ['number', 'superscript', 'none'];
+
+/** What a stored record may hold: today's values and those of earlier builds. */
+const STORED_VERSE_NUMBER_STYLES: readonly (VerseNumberStyle | LegacyVerseNumberStyle)[] = [
+  ...VERSE_NUMBER_STYLES,
   'parenthetical',
-  'superscript',
   'first-full',
   'first-full-bare',
-  'none',
 ];
 
 /** Every value the quote-mark control offers, in display order. */
@@ -63,14 +68,17 @@ export function normalizePassageMarkupOptions(
       ? (source as Record<string, unknown>)
       : null;
 
-  return {
+  // A legacy verse-number value also sets the reference position and parentheses, so the record is
+  // resolved as a whole; `parentheses` is only passed on when it was actually stored.
+  return resolvePassageMarkupOptions(formatId, {
     displayVersionNumber: readBooleanField(stored, 'displayVersionNumber', defaults.displayVersionNumber),
     wordsOfChristInRed: readBooleanField(stored, 'wordsOfChristInRed', defaults.wordsOfChristInRed),
     referencePosition: readEnumField(stored, 'referencePosition', PASSAGE_REFERENCE_POSITIONS, defaults.referencePosition),
-    verseNumbers: readEnumField(stored, 'verseNumbers', VERSE_NUMBER_STYLES, defaults.verseNumbers),
+    verseNumbers: readEnumField(stored, 'verseNumbers', STORED_VERSE_NUMBER_STYLES, defaults.verseNumbers),
+    parentheses: typeof stored?.parentheses === 'boolean' ? stored.parentheses : undefined,
     headingLevel: readEnumField(stored, 'headingLevel', HEADING_LEVELS, defaults.headingLevel),
     quoteMarks: readEnumField(stored, 'quoteMarks', QUOTE_MARK_STYLES, defaults.quoteMarks),
     boldReferences: readBooleanField(stored, 'boldReferences', defaults.boldReferences),
     commentPlaceholders: readBooleanField(stored, 'commentPlaceholders', defaults.commentPlaceholders),
-  };
+  });
 }

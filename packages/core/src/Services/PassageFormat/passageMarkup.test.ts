@@ -378,7 +378,11 @@ describe('verseNumbers: first-full', () => {
   });
 
   it('is accepted by the stored-options reader and reaches inline quotes without a doubled reference', () => {
-    expect(resolvePassageMarkupOptions('blockquote', { ...PLAIN, verseNumbers: 'first-full' }).verseNumbers).toBe('first-full');
+    expect(resolvePassageMarkupOptions('blockquote', { ...PLAIN, verseNumbers: 'first-full' })).toMatchObject({
+      referencePosition: 'first-verse',
+      verseNumbers: 'number',
+      parentheses: true,
+    });
     const inline = passageMarkupToText(renderPassageMarkup([V16, V17], CONTEXT, 'inline-quote', FIRST_FULL));
     expect(inline.match(/John 3:16/g)).toHaveLength(1);
   });
@@ -445,5 +449,40 @@ describe('boldReferences on the other styles', () => {
     expect(html('blockquote-numbered', { ...PLAIN, verseNumbers: 'parenthetical', boldReferences: true })).toContain(
       '<strong>(16)</strong>',
     );
+  });
+
+  it('bolds the reference wherever it goes', () => {
+    const BOLD = { ...PLAIN, verseNumbers: 'none' as const, boldReferences: true };
+    expect(html('blockquote', { ...BOLD, referencePosition: 'before' })).toContain('<strong>John 3:16');
+    expect(html('blockquote', { ...BOLD, referencePosition: 'after' })).toContain('— <strong>John 3:16');
+    expect(html('inline-quote', { ...BOLD, referencePosition: 'before' })).toContain('<strong>John 3:16');
+    expect(html('inline-quote', { ...BOLD, referencePosition: 'after' })).toContain('(<strong>John 3:16');
+    expect(html('blockquote', { ...BOLD, referencePosition: 'first-verse', parentheses: true })).toContain('<strong>(John 3:16, KJV)</strong>');
+  });
+});
+
+describe('reference on the first verse', () => {
+  const NO_VERSION: PassageInsertOptions = { displayVersionNumber: false, wordsOfChristInRed: false, referencePosition: 'first-verse' };
+  const text = (formatId: Parameters<typeof renderPassageMarkup>[2], options: PassageInsertOptions) =>
+    passageMarkupToText(renderPassageMarkup([V16, V17], CONTEXT, formatId, options));
+
+  it('replaces the reference block, and works with any verse-number style', () => {
+    const bare = text('blockquote-numbered', { ...NO_VERSION, verseNumbers: 'number', parentheses: false });
+    expect(bare).toContain('John 3:16 For God so loved');
+    expect(bare).toContain('17 For God sent');
+    expect(bare.match(/John 3:16/g)).toHaveLength(1);
+
+    const unnumbered = text('blockquote-numbered', { ...NO_VERSION, verseNumbers: 'none', parentheses: true });
+    expect(unnumbered).toContain('(John 3:16) For God so loved');
+    expect(unnumbered).not.toContain('17');
+
+    const superscript = text('blockquote-numbered', { ...NO_VERSION, verseNumbers: 'superscript', parentheses: true });
+    expect(superscript).toContain('(John 3:16) For God so loved');
+    expect(superscript).not.toContain('(17)');
+  });
+
+  it('reads as "before" in an inline quote', () => {
+    const out = text('inline-quote', { ...NO_VERSION, verseNumbers: 'number', parentheses: true });
+    expect(out).toMatch(/^John 3:16-17: “For God so loved the world.*\(17\) For God sent/);
   });
 });

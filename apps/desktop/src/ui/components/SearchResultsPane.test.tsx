@@ -39,10 +39,11 @@ vi.mock('../stores/useBibleStore', () => ({
 }));
 
 const mockCopySearchResults = vi.fn().mockResolvedValue(true);
+const mockFetchResultPassages = vi.fn().mockResolvedValue({ passages: [], module: 'KJV' });
 vi.mock('../services/searchResultCopy', () => ({
   copySearchResults: (...args: unknown[]) => mockCopySearchResults(...args),
   fetchResultVerses: vi.fn().mockResolvedValue({ verses: [], module: 'KJV' }),
-  fetchResultPassages: vi.fn().mockResolvedValue({ passages: [], module: 'KJV' }),
+  fetchResultPassages: (...args: unknown[]) => mockFetchResultPassages(...args),
 }));
 
 vi.mock('../utils/sanitize', () => ({
@@ -1030,12 +1031,13 @@ describe('SearchResultsPane', () => {
       expect(mockNavigateToVerse).not.toHaveBeenCalled();
     });
 
-    it('copies on Ctrl+C from the focused row, again without navigating', async () => {
+    it('opens Copy with options on Ctrl+C from the focused row, again without navigating', async () => {
       const user = userEvent.setup();
       renderWithProviders(<SearchResultsPane />);
       screen.getByTestId('search-result').focus();
       await user.keyboard('{Control>}c{/Control}');
-      expect(mockCopySearchResults).toHaveBeenCalledTimes(1);
+      expect(mockFetchResultPassages).toHaveBeenCalledTimes(1);
+      expect(mockCopySearchResults).not.toHaveBeenCalled();
       expect(mockNavigateToVerse).not.toHaveBeenCalled();
     });
   });
@@ -1080,7 +1082,7 @@ describe('SearchResultsPane', () => {
       expect(screen.getAllByTestId('search-result').map(i => i.dataset.selected)).toEqual(['true', 'true', 'true']);
     });
 
-    it('Ctrl+C copies every selected result in displayed order; Escape clears', async () => {
+    it('Ctrl+C opens Copy with options for every selected result in displayed order; Escape clears', async () => {
       const user = userEvent.setup();
       renderWithProviders(<SearchResultsPane />);
       const items = screen.getAllByTestId('search-result');
@@ -1088,8 +1090,8 @@ describe('SearchResultsPane', () => {
       await user.click(items[2]);
       await user.click(items[0]);
       await user.keyboard('c{/Control}');
-      expect(mockCopySearchResults).toHaveBeenCalledTimes(1);
-      expect(mockCopySearchResults.mock.calls[0][0]).toEqual([rows[0], rows[2]]);
+      expect(mockFetchResultPassages).toHaveBeenCalledTimes(1);
+      expect(mockFetchResultPassages.mock.calls[0][0]).toEqual([rows[0], rows[2]]);
       await user.keyboard('{Escape}');
       expect(screen.getAllByTestId('search-result').filter(i => i.dataset.selected)).toHaveLength(0);
     });
@@ -1132,7 +1134,7 @@ describe('SearchResultsPane', () => {
       await user.click(items[1]);
       await user.keyboard('c{/Control}');
       expect(mockNavigateToVerse).not.toHaveBeenCalled();
-      expect(mockCopySearchResults.mock.calls[0][0]).toEqual([
+      expect(mockFetchResultPassages.mock.calls[0][0]).toEqual([
         { verseId: 43003016, endVerseId: 43003016 },
         { verseId: 43003017, endVerseId: 43003017 },
       ]);

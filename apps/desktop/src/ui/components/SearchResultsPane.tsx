@@ -303,8 +303,8 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
   // ---- Selecting and copying results --------------------------------------
   //
   // A plain click navigates. Ctrl/Cmd+Click toggles a row and Shift+Click selects the range from the
-  // anchor, both without navigating, so several results can be copied together (Ctrl+C or the
-  // right-click menu). Rows are identified by their result id; "displayed order" is the order of
+  // anchor, both without navigating, so several results can be copied together (Ctrl+C opens Copy with
+  // options; the right-click menu also offers a one-step Copy). Rows are identified by their result id; "displayed order" is the order of
   // `displayedRows`. The selection is cleared by a new search, a mode switch, Escape or a plain click.
   interface ResultRow { id: string; reference: string; copy: CopyableResult }
   const displayedRows = useMemo<ResultRow[]>(() => {
@@ -382,8 +382,9 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
       : [row];
 
   // Right-click / Ctrl+C on a result copies it (or the selection) without navigating or touching the Bible pane.
+  // Ctrl+C opens Copy with options, as it does in the Bible pane; the menu's Copy skips the dialog.
   const [resultMenu, setResultMenu] = useState<{ x: number; y: number; rows: ResultRow[] } | null>(null);
-  const [copyDialogVerses, setCopyDialogVerses] = useState<CachedVerse[] | null>(null);
+  const [copyDialogPassages, setCopyDialogPassages] = useState<CachedVerse[][] | null>(null);
   const [copyDialogModule, setCopyDialogModule] = useState('');
   // The templates keep their `{verse}` / `{reference}` placeholders for the renderer to fill.
   const copyLabels = () => ({
@@ -408,12 +409,9 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
   const handleCopyRowsWithOptions = async (rows: ResultRow[]) => {
     try {
       const { passages, module } = await fetchResultPassages(rows.map(r => r.copy), primaryAbbr ?? '');
-      if (passages.length === 1) {
-        setCopyDialogVerses(passages[0]);
+      if (passages.length > 0) {
+        setCopyDialogPassages(passages);
         setCopyDialogModule(module);
-      } else if (passages.length > 1) {
-        // The Copy Passage dialog previews and copies one passage; several are copied with plain Copy.
-        useToastStore.getState().addToast(t('searchResultsPane.copyOptionsOnePassage'), 'info', 4000); // allow-getstate: event handler
       }
     } catch (error) {
       console.error('Error loading search results for copy:', error, rows);
@@ -911,7 +909,7 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
                         result={result}
                         onClick={(e) => { if (!handleSelectionClick(semanticResultId(result), e)) void handleSemanticResultClick(result); }}
                         onContextMenu={(x, y) => openResultMenu(x, y, displayedRows[index])}
-                        onCopy={() => void handleCopyRows(rowsToCopy(displayedRows[index]))}
+                        onCopy={() => void handleCopyRowsWithOptions(rowsToCopy(displayedRows[index]))}
                         onSelectionKey={handleSelectionKey}
                         selected={selectedIds.has(semanticResultId(result))}
                         lastClicked={lastClickedId === semanticResultId(result)}
@@ -1018,7 +1016,7 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
                         currentModule={primaryAbbr}
                         onClick={(e) => { if (!handleSelectionClick(searchResultId(result), e)) void handleResultClick(result); }}
                         onContextMenu={(x, y) => openResultMenu(x, y, displayedRows[index])}
-                        onCopy={() => void handleCopyRows(rowsToCopy(displayedRows[index]))}
+                        onCopy={() => void handleCopyRowsWithOptions(rowsToCopy(displayedRows[index]))}
                         onSelectionKey={handleSelectionKey}
                         selected={selectedIds.has(searchResultId(result))}
                         lastClicked={lastClickedId === searchResultId(result)}
@@ -1059,7 +1057,7 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
                             currentModule={primaryAbbr}
                             onClick={(e) => { if (!handleSelectionClick(searchResultId(result), e)) void handleResultClick(result); }}
                             onContextMenu={(x, y) => openResultMenu(x, y, displayedRows[exactAndStemResults.length + index])}
-                            onCopy={() => void handleCopyRows(rowsToCopy(displayedRows[exactAndStemResults.length + index]))}
+                            onCopy={() => void handleCopyRowsWithOptions(rowsToCopy(displayedRows[exactAndStemResults.length + index]))}
                             onSelectionKey={handleSelectionKey}
                             selected={selectedIds.has(searchResultId(result))}
                             lastClicked={lastClickedId === searchResultId(result)}
@@ -1103,12 +1101,13 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
           onCopyWithOptions={() => void handleCopyRowsWithOptions(resultMenu.rows)}
         />
       )}
-      {copyDialogVerses && (
+      {copyDialogPassages && (
         <CopyOptionsDialog
-          verses={copyDialogVerses}
-          context={buildVerseContext(copyDialogVerses, copyDialogModule)}
+          verses={copyDialogPassages.flat()}
+          passages={copyDialogPassages}
+          context={buildVerseContext(copyDialogPassages[0], copyDialogModule)}
           bibleAbbreviation={copyDialogModule}
-          onClose={() => setCopyDialogVerses(null)}
+          onClose={() => setCopyDialogPassages(null)}
         />
       )}
     </section>

@@ -133,6 +133,11 @@ export interface PassageDialogProps {
    * the user has not named a passage yet.
    */
   verses: CachedVerse[];
+  /**
+   * `verses` split into separate passages (several search results, say), when
+   * there is more than one. Copy and Print write each passage on its own.
+   */
+  passages?: CachedVerse[][];
   /** Reference to seed the box with - empty in prompt mode. */
   referenceText: string;
   /** Translation the verses came from, and the one quoted unless changed. */
@@ -182,6 +187,7 @@ export interface PassageDialogProps {
 const PassageDialog: React.FC<PassageDialogProps> = ({
   mode,
   verses,
+  passages,
   referenceText,
   translation,
   promptForReference = false,
@@ -206,9 +212,16 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
     initialReference: referenceText,
     initialTranslation: translation,
     initialVerses: promptForReference ? [] : verses,
+    initialPassages: promptForReference ? undefined : passages,
   });
 
   const activeVerses = resolver.verses;
+  /**
+   * Copy and Print give each separate passage its own block and reference.
+   * Insert and re-format still write one block: a note's passage is a single
+   * tracked expansion, which "Change format..." finds again by its id.
+   */
+  const activePassages = resolver.passages;
   const activeTranslation = resolver.translation;
   const hasPassage = activeVerses.length > 0;
   /** The box has been edited past what `activeVerses` answers to. */
@@ -370,8 +383,8 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
    * otherwise parks focus on the first focusable element.
    */
   const focusFormatListOnOpen = !isCopy && !promptForReference;
-  // The format list only exists once there is a passage. If the passage is still resolving at mount (a slow
-  // resolver), the on-open focus below finds nothing, so it is retried once, when the list first appears.
+  // Normally the format list is there at mount. If the on-open focus below still finds nothing, it is
+  // tried again once, when the passage first resolves.
   const formatListFocusedRef = useRef(false);
   const focusFormatList = useCallback((): boolean => {
     const root = dialogRef.current;
@@ -469,6 +482,16 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
     ],
   );
 
+  /** Every passage in the chosen format, separated by a blank line: exactly what Copy writes. */
+  const renderCopyPassages = useCallback(
+    (passageList: CachedVerse[][]): string =>
+      passageList
+        .map(p => renderCopyOutput(p).replace(/\n+$/, ''))
+        .filter(Boolean)
+        .join('\n\n'),
+    [renderCopyOutput],
+  );
+
   /** The document flavour: exactly the HTML Insert will put in the note. */
   const renderInsertHtml = useCallback(
     (verseList: CachedVerse[]): string =>
@@ -481,18 +504,17 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
   const previewHtml = useMemo(
     () =>
       themeRedLetterPreview(
-        sanitizeHtml(isCopy ? renderCopyOutput(activeVerses) : renderInsertHtml(activeVerses)),
+        sanitizeHtml(isCopy ? renderCopyPassages(activePassages) : renderInsertHtml(activeVerses)),
       ),
-    [isCopy, renderCopyOutput, renderInsertHtml, activeVerses],
+    [isCopy, renderCopyPassages, renderInsertHtml, activePassages, activeVerses],
   );
 
   // -- Committing ----------------------------------------------------
 
   const handleCopy = useCallback(async () => {
-    const verseList = activeVerses;
-    if (verseList.length === 0) return;
+    if (activePassages.length === 0) return;
 
-    const output = renderCopyOutput(verseList);
+    const output = renderCopyPassages(activePassages);
 
     const tmp = document.createElement('div');
     tmp.innerHTML = output;
@@ -512,17 +534,22 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
       // Everything else is source text, one <br> per newline - and nothing
       // extra for an empty line, or the single blank line the renderer puts
       // between the reference and the passage arrives as two.
-      const htmlBody = isPassageMarkupFormat(formatId)
-        ? passageMarkupToHtml(
-            renderPassageMarkup(
-              verseList,
-              buildVerseContext(verseList, activeTranslation),
-              formatId,
-              options,
-              labels,
-            ),
-          )
-        : output.split('\n').join('<br>\n');
+      const bodyFor = (verseList: CachedVerse[]): string =>
+        isPassageMarkupFormat(formatId)
+          ? passageMarkupToHtml(
+              renderPassageMarkup(
+                verseList,
+                buildVerseContext(verseList, activeTranslation),
+                formatId,
+                options,
+                labels,
+              ),
+            )
+          : renderCopyOutput(verseList).replace(/\n+$/, '').split('\n').join('<br>\n');
+      // Several passages: one block each, spaced like the blank line between them in the plain text.
+      const htmlBody = activePassages.length === 1
+        ? bodyFor(activePassages[0])
+        : activePassages.map(p => `<div style="margin: 0 0 1em 0;">${bodyFor(p)}</div>`).join('\n');
       htmlForClipboard = `<div style="font-family: serif; font-size: 14px; line-height: 1.6;">${htmlBody}</div>`;
     }
 
@@ -535,35 +562,40 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
       alert(t('exportUtility.copyFailed'));
     }
   }, [
-    activeVerses, renderCopyOutput, isTemplateFormat, advancedOptions.markdown, options,
+    activePassages, renderCopyPassages, renderCopyOutput, isTemplateFormat, advancedOptions.markdown, options,
     formatId, activeTranslation, labels, onCopied, onClose, t,
   ]);
 
   /**
-   * Print: the same passage, format and options the preview shows, but as a clean page. A note-shaped format
-   * prints as its blocks (a real block quote, real headings); every other format prints its source text.
-   * Red letters are always off here so the page reads on a black-and-white printer.
+   * One passage as the print dialog prints it: the chosen print layout picks the format (numbered verses
+   * by default); only the copy-format layout follows this dialog's own format and options. A note-shaped
+   * format prints as its blocks (a real block quote, real headings); every other format prints its source
+   * text. `ownReference`: one of several passages, so the page title cannot name it on its own.
    */
-  /**
-   * The passage as the print dialog prints it: the chosen print layout picks the format (numbered verses
-   * by default); only the copy-format layout follows this dialog's own format and options.
-   */
-  const buildPrintBody = useCallback((prefs: PrintPreferences): string => {
-    const verseList = activeVerses;
+  const buildPassagePrintBody = useCallback((verseList: CachedVerse[], prefs: PrintPreferences, ownReference: boolean): string => {
     const ctx = buildVerseContext(verseList, activeTranslation);
     const layoutFormatId = printLayoutFormatId(prefs.layout);
     const printFormatId = layoutFormatId ?? formatId;
     // Print keeps its own verse-number choice (Copy's applies only through "More options...") and
     // shows the reference once: in the printed title (so "full reference on first verse" falls back to plain
-    // numbers while the title is on), or above the text when the title is off.
+    // numbers while the title is on), or above the text when the title is off. Several passages each keep
+    // their own reference above them, title or not.
+    const titleNamesIt = prefs.showTitle && !ownReference;
     const printOptions = {
-      ...(layoutFormatId ? { ...DEFAULT_FORMAT_OPTIONS, verseNumbers: prefs.verseNumbers === 'first-full' && prefs.showTitle ? 'parenthetical' as const : prefs.verseNumbers, referencePosition: prefs.showTitle ? 'none' as const : 'before' as const } : options),
+      ...(layoutFormatId ? { ...DEFAULT_FORMAT_OPTIONS, verseNumbers: prefs.verseNumbers === 'first-full' && titleNamesIt ? 'parenthetical' as const : prefs.verseNumbers, referencePosition: titleNamesIt ? 'none' as const : 'before' as const } : options),
       wordsOfChristInRed: printWantsRedLetters(prefs),
     };
     return isPassageMarkupFormat(printFormatId) && (layoutFormatId !== null || !isTemplateFormat)
       ? passageMarkupToHtml(renderPassageMarkup(verseList, ctx, printFormatId, printOptions, labels))
       : textToPrintBody(renderCopyOutput(verseList).replace(/<[^>]*>/g, ''));
-  }, [activeVerses, activeTranslation, options, formatId, isTemplateFormat, labels, renderCopyOutput]);
+  }, [activeTranslation, options, formatId, isTemplateFormat, labels, renderCopyOutput]);
+
+  /** Each separate passage prints as its own block, in order. */
+  const buildPrintBody = useCallback(
+    (prefs: PrintPreferences): string =>
+      activePassages.map(verseList => buildPassagePrintBody(verseList, prefs, activePassages.length > 1)).join('\n'),
+    [activePassages, buildPassagePrintBody],
+  );
 
   const printReference = activeVerses.length > 0
     ? resolver.reference || buildVerseContext(activeVerses, activeTranslation).bookName
@@ -640,7 +672,7 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
     if (e.defaultPrevented) return;
 
-    if (hasPassage && !e.ctrlKey && !e.metaKey && !e.altKey && !isTextEntryTarget(e.target)) {
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !isTextEntryTarget(e.target)) {
       const shortcut = resolveFormatShortcut(e.key);
       if (shortcut) {
         e.preventDefault();
@@ -826,7 +858,7 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
                   the box that caused it - "Loading..." holds the previous
                   passage in view, and hiding the message would make the
                   disabled primary button look broken. With nothing to show,
-                  the message takes the whole body instead (below). */}
+                  the message takes the preview's place instead (below). */}
               {hasPassage && statusMessage() && (
                 <p role="status" className="mt-1 text-xs text-text-secondary">
                   {statusMessage()}
@@ -836,318 +868,318 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
 
             {/* Formats and options on the left, live preview on the right - a
                 toggle and its effect on the output are then one glance apart.
-                Withheld entirely until there is a passage: choosing how to lay
-                out nothing is busywork, and a preview of nothing reads as a
-                bug. */}
-            {hasPassage ? (
-              <div className="flex-1 min-h-0 grid gap-4 overflow-y-auto lg:overflow-hidden lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
-                <div className="space-y-4 min-w-0 lg:overflow-y-auto lg:pe-1">
-                  <div className="border border-border rounded p-3">
-                    {/* Not a <label>: it names the radio group, not one field. */}
-                    <div
-                      id="passage-dialog-format-label"
-                      className="block text-sm font-semibold text-text-heading mb-2"
-                    >
-                      {t('copyOptionsDialog.formatHeading')}
-                    </div>
-                    <VerseFormatPicker
-                      selectedFormatId={formatId}
-                      onSelect={chooseFormat}
-                      labelledBy="passage-dialog-format-label"
-                    />
-                    {/* The badges are decoration until something says what they
-                        are for. */}
-                    <p
-                      data-testid="format-shortcut-hint"
-                      className="mt-2 text-xs text-text-tertiary"
-                    >
-                      {t(
-                        'ui.passageInsert.formatShortcutHint',
-                        { first: 1, last: Math.min(getPassageFormatCatalog().length, MAX_FORMAT_SHORTCUT), },
-                      )}
-                    </p>
+                Shown before there is a passage too, so a format can be chosen
+                first; only the preview waits for verses. */}
+            <div className="flex-1 min-h-0 grid gap-4 overflow-y-auto lg:overflow-hidden lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+              <div className="space-y-4 min-w-0 lg:overflow-y-auto lg:pe-1">
+                <div className="border border-border rounded p-3">
+                  {/* Not a <label>: it names the radio group, not one field. */}
+                  <div
+                    id="passage-dialog-format-label"
+                    className="block text-sm font-semibold text-text-heading mb-2"
+                  >
+                    {t('copyOptionsDialog.formatHeading')}
                   </div>
+                  <VerseFormatPicker
+                    selectedFormatId={formatId}
+                    onSelect={chooseFormat}
+                    labelledBy="passage-dialog-format-label"
+                  />
+                  {/* The badges are decoration until something says what they
+                      are for. */}
+                  <p
+                    data-testid="format-shortcut-hint"
+                    className="mt-2 text-xs text-text-tertiary"
+                  >
+                    {t(
+                      'ui.passageInsert.formatShortcutHint',
+                      { first: 1, last: Math.min(getPassageFormatCatalog().length, MAX_FORMAT_SHORTCUT), },
+                    )}
+                  </p>
+                </div>
 
-                  {/* A note-insertion shape brings its own controls, kept per
-                      format in `passageMarkupPreferences`. Only the two that
-                      are genuinely about the *output* - Markdown, and whether
-                      the quote is decorated at all - come from the shared
-                      advanced options, and only where they can do anything. */}
-                  {markupFormatId && (
-                    <div className="border border-border rounded p-3 space-y-3">
-                      <h3 className="text-sm font-semibold text-text-heading">
-                        {t('copyOptionsDialog.advancedOptionsHeading')}
-                      </h3>
+                {/* A note-insertion shape brings its own controls, kept per
+                    format in `passageMarkupPreferences`. Only the two that
+                    are genuinely about the *output* - Markdown, and whether
+                    the quote is decorated at all - come from the shared
+                    advanced options, and only where they can do anything. */}
+                {markupFormatId && (
+                  <div className="border border-border rounded p-3 space-y-3">
+                    <h3 className="text-sm font-semibold text-text-heading">
+                      {t('copyOptionsDialog.advancedOptionsHeading')}
+                    </h3>
 
-                      <PassageMarkupOptionsPanel
-                        formatId={markupFormatId}
-                        options={options}
-                        onOptionsChange={changeOptions}
-                      />
+                    <PassageMarkupOptionsPanel
+                      formatId={markupFormatId}
+                      options={options}
+                      onOptionsChange={changeOptions}
+                    />
 
-                      <FormatOptionsPanel
-                        options={{
-                          displayVersionNumber: options.displayVersionNumber,
-                          wordsOfChristInRed: options.wordsOfChristInRed,
-                        }}
-                        onOptionsChange={(next: FormatOptions) =>
-                          changeOptions({ ...options, ...next })
-                        }
-                        showNote={false}
-                      />
+                    <FormatOptionsPanel
+                      options={{
+                        displayVersionNumber: options.displayVersionNumber,
+                        wordsOfChristInRed: options.wordsOfChristInRed,
+                      }}
+                      onOptionsChange={(next: FormatOptions) =>
+                        changeOptions({ ...options, ...next })
+                      }
+                      showNote={false}
+                    />
 
-                      {/* Markdown and the quote decoration describe *text*, so
-                          they are offered only where the output is text. */}
-                      {isCopy && (
-                        <>
-                          <label className="flex items-center cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={advancedOptions.markdown}
-                              onChange={() =>
+                    {/* Markdown and the quote decoration describe *text*, so
+                        they are offered only where the output is text. */}
+                    {isCopy && (
+                      <>
+                        <label className="flex items-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={advancedOptions.markdown}
+                            onChange={() =>
+                              setAdvancedOptions({
+                                ...advancedOptions,
+                                markdown: !advancedOptions.markdown,
+                              })
+                            }
+                            className="w-4 h-4 text-accent border-border-secondary rounded focus:ring-accent focus:ring-2"
+                          />
+                          <span className="ms-3 text-sm text-text-primary">
+                            {t('copyOptionsDialog.markdown')}
+                          </span>
+                        </label>
+
+                        {/* An inline quotation has no quote block to
+                            decorate, so the control is not offered for it
+                            rather than shown doing nothing. */}
+                        {markupFormatId !== 'inline-quote' && (
+                          <label className="flex items-center justify-between gap-2">
+                            <span className="text-sm text-text-primary">
+                              {t('copyOptionsDialog.textFormat')}
+                            </span>
+                            <select
+                              value={advancedOptions.textFormat}
+                              onChange={e =>
                                 setAdvancedOptions({
                                   ...advancedOptions,
-                                  markdown: !advancedOptions.markdown,
+                                  textFormat: e.target.value as VerseTextFormat,
                                 })
                               }
-                              className="w-4 h-4 text-accent border-border-secondary rounded focus:ring-accent focus:ring-2"
-                            />
-                            <span className="ms-3 text-sm text-text-primary">
-                              {t('copyOptionsDialog.markdown')}
-                            </span>
+                              className="px-2 py-1 border border-border rounded text-sm bg-surface"
+                            >
+                              <option value="blockquote">
+                                {t('copyOptionsDialog.textFormatBlockQuote')}
+                              </option>
+                              <option value="inline">
+                                {t('copyOptionsDialog.textFormatInline')}
+                              </option>
+                            </select>
                           </label>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
 
-                          {/* An inline quotation has no quote block to
-                              decorate, so the control is not offered for it
-                              rather than shown doing nothing. */}
-                          {markupFormatId !== 'inline-quote' && (
-                            <label className="flex items-center justify-between gap-2">
-                              <span className="text-sm text-text-primary">
-                                {t('copyOptionsDialog.textFormat')}
-                              </span>
-                              <select
-                                value={advancedOptions.textFormat}
-                                onChange={e =>
-                                  setAdvancedOptions({
-                                    ...advancedOptions,
-                                    textFormat: e.target.value as VerseTextFormat,
-                                  })
-                                }
-                                className="px-2 py-1 border border-border rounded text-sm bg-surface"
-                              >
-                                <option value="blockquote">
-                                  {t('copyOptionsDialog.textFormatBlockQuote')}
-                                </option>
-                                <option value="inline">
-                                  {t('copyOptionsDialog.textFormatInline')}
-                                </option>
-                              </select>
-                            </label>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  )}
+                {/* Every format that is not a markup shape still has the two
+                    universal flags - a template included: they change the
+                    verse *text*, which a template cannot reconstruct on its
+                    own, so they are not among the things it "says for
+                    itself". */}
+                {!markupFormatId && (
+                  <div className="border border-border rounded p-3">
+                    <FormatOptionsPanel
+                      options={{
+                        displayVersionNumber: options.displayVersionNumber,
+                        wordsOfChristInRed: options.wordsOfChristInRed,
+                      }}
+                      onOptionsChange={(next: FormatOptions) =>
+                        changeOptions({ ...options, ...next })
+                      }
+                    />
+                  </div>
+                )}
 
-                  {/* Every format that is not a markup shape still has the two
-                      universal flags - a template included: they change the
-                      verse *text*, which a template cannot reconstruct on its
-                      own, so they are not among the things it "says for
-                      itself". */}
-                  {!markupFormatId && (
-                    <div className="border border-border rounded p-3">
-                      <FormatOptionsPanel
-                        options={{
-                          displayVersionNumber: options.displayVersionNumber,
-                          wordsOfChristInRed: options.wordsOfChristInRed,
+                {/* Template editor. A template says everything about its own
+                    output, so nothing above applies to it and nothing above
+                    is offered. */}
+                {isTemplateFormat && (
+                  <div className="border border-border rounded p-3 bg-surface-secondary">
+                    <div className="flex items-center gap-2 flex-wrap mb-2">
+                      <label
+                        htmlFor="passage-dialog-template-text"
+                        className="text-sm font-medium text-text-heading"
+                      >
+                        {t('copyOptionsDialog.templateLabel')}
+                      </label>
+                      <select
+                        aria-label={t('copyOptionsDialog.loadTemplateLabel')}
+                        value={templatePickerValue}
+                        onChange={e => {
+                          const name = e.target.value;
+                          setTemplatePickerValue(name);
+                          if (!name) return;
+                          const all: SavedTemplate[] = [...BUILTIN_TEMPLATES, ...userTemplates];
+                          const found = all.find(item => item.name === name);
+                          if (found) changeTemplateText(found.template);
                         }}
-                        onOptionsChange={(next: FormatOptions) =>
-                          changeOptions({ ...options, ...next })
-                        }
-                      />
-                    </div>
-                  )}
-
-                  {/* Template editor. A template says everything about its own
-                      output, so nothing above applies to it and nothing above
-                      is offered. */}
-                  {isTemplateFormat && (
-                    <div className="border border-border rounded p-3 bg-surface-secondary">
-                      <div className="flex items-center gap-2 flex-wrap mb-2">
-                        <label
-                          htmlFor="passage-dialog-template-text"
-                          className="text-sm font-medium text-text-heading"
-                        >
-                          {t('copyOptionsDialog.templateLabel')}
-                        </label>
-                        <select
-                          aria-label={t('copyOptionsDialog.loadTemplateLabel')}
-                          value={templatePickerValue}
-                          onChange={e => {
-                            const name = e.target.value;
-                            setTemplatePickerValue(name);
-                            if (!name) return;
-                            const all: SavedTemplate[] = [...BUILTIN_TEMPLATES, ...userTemplates];
-                            const found = all.find(item => item.name === name);
-                            if (found) changeTemplateText(found.template);
-                          }}
-                          className="px-2 py-1 border border-border rounded text-sm bg-surface"
-                          title={t('copyOptionsDialog.loadTemplateLabel')}
-                        >
-                          <option value="">{t('passageDialog.loadTemplate')}</option>
-                          <optgroup label="Built-in">
-                            {BUILTIN_TEMPLATES.map(item => (
-                              <option key={`b-${item.name}`} value={item.name}>{item.name}</option>
+                        className="px-2 py-1 border border-border rounded text-sm bg-surface"
+                        title={t('copyOptionsDialog.loadTemplateLabel')}
+                      >
+                        <option value="">{t('passageDialog.loadTemplate')}</option>
+                        <optgroup label="Built-in">
+                          {BUILTIN_TEMPLATES.map(item => (
+                            <option key={`b-${item.name}`} value={item.name}>{item.name}</option>
+                          ))}
+                        </optgroup>
+                        {userTemplates.length > 0 && (
+                          <optgroup label={t('passageDialog.saved')}>
+                            {userTemplates.map(item => (
+                              <option key={`u-${item.name}`} value={item.name}>{item.name}</option>
                             ))}
                           </optgroup>
-                          {userTemplates.length > 0 && (
-                            <optgroup label={t('passageDialog.saved')}>
-                              {userTemplates.map(item => (
-                                <option key={`u-${item.name}`} value={item.name}>{item.name}</option>
-                              ))}
-                            </optgroup>
-                          )}
-                        </select>
-                        <button
-                          type="button"
-                          onClick={() => setShowSaveInput(v => !v)}
-                          aria-expanded={showSaveInput}
-                          aria-controls="passage-dialog-template-save"
-                          className="px-2 py-1 text-xs bg-surface border border-border rounded hover:bg-background-hover transition-colors"
-                          title={t('copyOptionsDialog.saveTemplateTitle')}
-                        >
-                          {t('passageDialog.save')}
-                        </button>
-                        {templatePickerValue &&
-                          userTemplates.some(item => item.name === templatePickerValue) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setUserTemplates(deleteSavedCopyTemplate(templatePickerValue));
-                                setTemplatePickerValue('');
-                              }}
-                              className="px-2 py-1 text-xs bg-surface border border-border rounded text-danger hover:bg-danger-soft transition-colors"
-                              title={t('copyOptionsDialog.deleteSavedTemplateTitle')}
-                              aria-label={t(
-                                'copyOptionsDialog.deleteSavedTemplateLabel',
-                                { name: templatePickerValue },
-                              )}
-                            >
-                              {t('passageDialog.delete')}
-                            </button>
-                          )}
-                        <button
-                          type="button"
-                          onClick={() => setShowVariableRef(v => !v)}
-                          className="w-6 h-6 rounded-full border border-border-secondary text-text-secondary text-xs flex items-center justify-center hover:bg-background-hover transition-colors ms-auto"
-                          title={t('copyOptionsDialog.variableReferenceLabel')}
-                          aria-label={t('copyOptionsDialog.variableReferenceLabel')}
-                          aria-expanded={showVariableRef}
-                          aria-controls="passage-dialog-variable-reference"
-                        >
-                          ?
-                        </button>
-                      </div>
-
-                      {showSaveInput && (
-                        <div
-                          id="passage-dialog-template-save"
-                          className="mb-2 flex items-center gap-2"
-                        >
-                          <input
-                            id={TEMPLATE_SAVE_INPUT_ID}
-                            type="text"
-                            value={saveName}
-                            onChange={e => setSaveName(e.target.value)}
-                            onKeyDown={e => {
-                              if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
-                                e.preventDefault();
-                                handleSaveTemplate();
-                              }
-                            }}
-                            placeholder={t('copyOptionsDialog.templateNameLabel')}
-                            aria-label={t('copyOptionsDialog.templateNameLabel')}
-                            className="flex-1 px-2 py-1 border border-border rounded text-sm bg-surface"
-                          />
-                          <button
-                            type="button"
-                            disabled={!saveName.trim()}
-                            onClick={handleSaveTemplate}
-                            className="px-3 py-1 text-xs bg-accent text-text-on-accent rounded hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                          >
-                            {t('passageDialog.save2')}
-                          </button>
+                        )}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setShowSaveInput(v => !v)}
+                        aria-expanded={showSaveInput}
+                        aria-controls="passage-dialog-template-save"
+                        className="px-2 py-1 text-xs bg-surface border border-border rounded hover:bg-background-hover transition-colors"
+                        title={t('copyOptionsDialog.saveTemplateTitle')}
+                      >
+                        {t('passageDialog.save')}
+                      </button>
+                      {templatePickerValue &&
+                        userTemplates.some(item => item.name === templatePickerValue) && (
                           <button
                             type="button"
                             onClick={() => {
-                              setShowSaveInput(false);
-                              setSaveName('');
+                              setUserTemplates(deleteSavedCopyTemplate(templatePickerValue));
+                              setTemplatePickerValue('');
                             }}
-                            className="px-3 py-1 text-xs bg-background-tertiary rounded hover:bg-background-active transition-colors"
+                            className="px-2 py-1 text-xs bg-surface border border-border rounded text-danger hover:bg-danger-soft transition-colors"
+                            title={t('copyOptionsDialog.deleteSavedTemplateTitle')}
+                            aria-label={t(
+                              'copyOptionsDialog.deleteSavedTemplateLabel',
+                              { name: templatePickerValue },
+                            )}
                           >
-                            {t('passageDialog.cancel')}
+                            {t('passageDialog.delete')}
                           </button>
-                        </div>
-                      )}
-
-                      <textarea
-                        id="passage-dialog-template-text"
-                        value={templateText}
-                        onChange={e => changeTemplateText(e.target.value)}
-                        spellCheck={false}
-                        rows={8}
-                        className="w-full px-3 py-2 border border-border rounded text-xs font-mono bg-surface focus:outline-none focus:ring-2 focus:ring-accent"
-                        placeholder='{{#each verses}}{{text}} {{/each}} ({{reference}}, {{version}})'
-                      />
-
-                      {showVariableRef && (
-                        <div
-                          id="passage-dialog-variable-reference"
-                          className="mt-2 p-3 bg-accent-light border border-accent-soft rounded text-xs text-text-secondary space-y-1"
-                        >
-                          <div><code>{'{{reference}}'}</code> {t('passageDialog.varReference')}</div>
-                          <div><code>{'{{book}}'}</code>, <code>{'{{chapter}}'}</code>, <code>{'{{verse}}'}</code>, <code>{'{{version}}'}</code></div>
-                          <div><code>{'{{moduleAbbr}}'}</code>, <code>{'{{moduleName}}'}</code>, <code>{'{{verseCount}}'}</code></div>
-                          <div><code>{'{{#each verses}}...{{/each}}'}</code> {t('passageDialog.varEachVerses')}</div>
-                          <div style={{ paddingInlineStart: '12px' }}>
-                            {t('passageDialog.varInside')} <code>{'{{verse}}'}</code>, <code>{'{{text}}'}</code>, <code>{'{{isChristWords}}'}</code>, <code>{'{{isParagraphStart}}'}</code>
-                          </div>
-                          <div style={{ paddingInlineStart: '12px' }}>
-                            {t('passageDialog.varLoopMeta')} <code>{'{{@index}}'}</code>, <code>{'{{@first}}'}</code>, <code>{'{{@last}}'}</code>
-                          </div>
-                          <div><code>{'{{#each paragraphs}}...{{/each}}'}</code> {t('passageDialog.varEachParagraphs')} <code>verses</code>{t('passageDialog.varEachParagraphsEnd')}</div>
-                          <div><code>{'{{#if var}}...{{else}}...{{/if}}'}</code></div>
-                          <div><code>{'{{#unless var}}...{{/unless}}'}</code></div>
-                          {/* The one helper a hand-written template cannot
-                              reasonably do for itself: the passage's line count
-                              is not known when the template is written. */}
-                          <div>
-                            <code>{'{{#blockquote}}...{{/blockquote}}'}</code> {t('passageDialog.varBlockquote')} <code>&gt;&nbsp;</code>{t('passageDialog.varBlockquoteEnd')}
-                          </div>
-                          <div className="pt-1 text-text-tertiary italic">
-                            {t('passageDialog.varSeparatorUse')} <code>\n</code> {t('passageDialog.varSeparatorIn')} <code>{'{{separator "..."}}'}</code> {t('passageDialog.varSeparatorTail')}
-                          </div>
-                          <div className="text-text-tertiary italic">
-                            {t('passageDialog.aMistypedHelperIsReportedHere')}
-                          </div>
-                        </div>
-                      )}
+                        )}
+                      <button
+                        type="button"
+                        onClick={() => setShowVariableRef(v => !v)}
+                        className="w-6 h-6 rounded-full border border-border-secondary text-text-secondary text-xs flex items-center justify-center hover:bg-background-hover transition-colors ms-auto"
+                        title={t('copyOptionsDialog.variableReferenceLabel')}
+                        aria-label={t('copyOptionsDialog.variableReferenceLabel')}
+                        aria-expanded={showVariableRef}
+                        aria-controls="passage-dialog-variable-reference"
+                      >
+                        ?
+                      </button>
                     </div>
-                  )}
-                </div>
 
-                {/* Preview fills the right column and scrolls inside itself, so
-                    a long passage never lengthens the dialog. */}
-                <div className="min-w-0 flex flex-col min-h-0">
-                  <div className="flex items-center justify-between mb-2 shrink-0">
-                    <h3
-                      id="passage-dialog-preview-heading"
-                      className="text-sm font-semibold text-text-heading"
-                    >
-                      {t('copyOptionsDialog.previewHeading')}
-                    </h3>
+                    {showSaveInput && (
+                      <div
+                        id="passage-dialog-template-save"
+                        className="mb-2 flex items-center gap-2"
+                      >
+                        <input
+                          id={TEMPLATE_SAVE_INPUT_ID}
+                          type="text"
+                          value={saveName}
+                          onChange={e => setSaveName(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+                              e.preventDefault();
+                              handleSaveTemplate();
+                            }
+                          }}
+                          placeholder={t('copyOptionsDialog.templateNameLabel')}
+                          aria-label={t('copyOptionsDialog.templateNameLabel')}
+                          className="flex-1 px-2 py-1 border border-border rounded text-sm bg-surface"
+                        />
+                        <button
+                          type="button"
+                          disabled={!saveName.trim()}
+                          onClick={handleSaveTemplate}
+                          className="px-3 py-1 text-xs bg-accent text-text-on-accent rounded hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                          {t('passageDialog.save2')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowSaveInput(false);
+                            setSaveName('');
+                          }}
+                          className="px-3 py-1 text-xs bg-background-tertiary rounded hover:bg-background-active transition-colors"
+                        >
+                          {t('passageDialog.cancel')}
+                        </button>
+                      </div>
+                    )}
+
+                    <textarea
+                      id="passage-dialog-template-text"
+                      value={templateText}
+                      onChange={e => changeTemplateText(e.target.value)}
+                      spellCheck={false}
+                      rows={8}
+                      className="w-full px-3 py-2 border border-border rounded text-xs font-mono bg-surface focus:outline-none focus:ring-2 focus:ring-accent"
+                      placeholder='{{#each verses}}{{text}} {{/each}} ({{reference}}, {{version}})'
+                    />
+
+                    {showVariableRef && (
+                      <div
+                        id="passage-dialog-variable-reference"
+                        className="mt-2 p-3 bg-accent-light border border-accent-soft rounded text-xs text-text-secondary space-y-1"
+                      >
+                        <div><code>{'{{reference}}'}</code> {t('passageDialog.varReference')}</div>
+                        <div><code>{'{{book}}'}</code>, <code>{'{{chapter}}'}</code>, <code>{'{{verse}}'}</code>, <code>{'{{version}}'}</code></div>
+                        <div><code>{'{{moduleAbbr}}'}</code>, <code>{'{{moduleName}}'}</code>, <code>{'{{verseCount}}'}</code></div>
+                        <div><code>{'{{#each verses}}...{{/each}}'}</code> {t('passageDialog.varEachVerses')}</div>
+                        <div style={{ paddingInlineStart: '12px' }}>
+                          {t('passageDialog.varInside')} <code>{'{{verse}}'}</code>, <code>{'{{text}}'}</code>, <code>{'{{isChristWords}}'}</code>, <code>{'{{isParagraphStart}}'}</code>
+                        </div>
+                        <div style={{ paddingInlineStart: '12px' }}>
+                          {t('passageDialog.varLoopMeta')} <code>{'{{@index}}'}</code>, <code>{'{{@first}}'}</code>, <code>{'{{@last}}'}</code>
+                        </div>
+                        <div><code>{'{{#each paragraphs}}...{{/each}}'}</code> {t('passageDialog.varEachParagraphs')} <code>verses</code>{t('passageDialog.varEachParagraphsEnd')}</div>
+                        <div><code>{'{{#if var}}...{{else}}...{{/if}}'}</code></div>
+                        <div><code>{'{{#unless var}}...{{/unless}}'}</code></div>
+                        {/* The one helper a hand-written template cannot
+                            reasonably do for itself: the passage's line count
+                            is not known when the template is written. */}
+                        <div>
+                          <code>{'{{#blockquote}}...{{/blockquote}}'}</code> {t('passageDialog.varBlockquote')} <code>&gt;&nbsp;</code>{t('passageDialog.varBlockquoteEnd')}
+                        </div>
+                        <div className="pt-1 text-text-tertiary italic">
+                          {t('passageDialog.varSeparatorUse')} <code>\n</code> {t('passageDialog.varSeparatorIn')} <code>{'{{separator "..."}}'}</code> {t('passageDialog.varSeparatorTail')}
+                        </div>
+                        <div className="text-text-tertiary italic">
+                          {t('passageDialog.aMistypedHelperIsReportedHere')}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  {/* Scrollable, so it needs to be reachable and named for AT. */}
+                )}
+              </div>
+
+              {/* Preview fills the right column and scrolls inside itself, so
+                  a long passage never lengthens the dialog. */}
+              <div className="min-w-0 flex flex-col min-h-0">
+                <div className="flex items-center justify-between mb-2 shrink-0">
+                  <h3
+                    id="passage-dialog-preview-heading"
+                    className="text-sm font-semibold text-text-heading"
+                  >
+                    {t('copyOptionsDialog.previewHeading')}
+                  </h3>
+                </div>
+                {/* Scrollable, so it needs to be reachable and named for AT.
+                    With no passage yet, the status takes the preview's place. */}
+                {hasPassage ? (
                   <div
                     role="region"
                     aria-labelledby="passage-dialog-preview-heading"
@@ -1167,22 +1199,22 @@ const PassageDialog: React.FC<PassageDialogProps> = ({
                       dangerouslySetInnerHTML={{ __html: previewHtml }}
                     />
                   </div>
-                  {overCap && (
-                    <p className="mt-2 text-xs text-text-secondary shrink-0">
-                      {t('ui.noteEditor.expandLargeWarning', { count: activeVerses.length, })}
-                    </p>
-                  )}
-                </div>
+                ) : (
+                  <div
+                    role="status"
+                    data-testid="passage-reference-status"
+                    className="flex-1 min-h-[12rem] flex items-center justify-center p-4 bg-surface-secondary border border-border rounded text-sm text-text-secondary text-center"
+                  >
+                    {statusMessage()}
+                  </div>
+                )}
+                {overCap && (
+                  <p className="mt-2 text-xs text-text-secondary shrink-0">
+                    {t('ui.noteEditor.expandLargeWarning', { count: activeVerses.length, })}
+                  </p>
+                )}
               </div>
-            ) : (
-              <div
-                role="status"
-                data-testid="passage-reference-status"
-                className="flex-1 flex items-center justify-center text-sm text-text-secondary text-center"
-              >
-                {statusMessage()}
-              </div>
-            )}
+            </div>
           </div>
 
           {/* Footer - pinned, so Cancel and the primary action are always

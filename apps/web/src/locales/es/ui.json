@@ -530,6 +530,9 @@
       "verseNumbersParenthetical": "Entre paréntesis (16)",
       "verseNumbersSuperscript": "Superíndice ¹⁶",
       "verseNumbersNone": "Ninguno",
+      "verseNumbersNumber": "Números",
+      "referenceFirstVerse": "En el primer versículo",
+      "parenthesesLabel": "Paréntesis",
       "headingLevelLabel": "Nivel de encabezado",
       "quoteMarksLabel": "Comillas",
       "quoteMarksNone": "Ninguna",
@@ -537,7 +540,6 @@
       "verseHeading": "Versículo {verse}",
       "commentPlaceholderText": "[Comentarios sobre {reference}]",
       "verseNumbersFirstFull": "Referencia completa en el primer versículo (Jn 3:16), luego números",
-      "verseNumbersFirstFullBare": "Referencia completa en el primer versículo, sin paréntesis (Jn 3:16), luego números",
       "boldReferencesLabel": "Referencias y números de versículo en negrita"
     }
   },

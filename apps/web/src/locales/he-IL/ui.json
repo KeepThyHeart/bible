@@ -530,6 +530,9 @@
       "verseNumbersParenthetical": "בסוגריים (16)",
       "verseNumbersSuperscript": "כתב עילי ¹⁶",
       "verseNumbersNone": "ללא",
+      "verseNumbersNumber": "מספרים",
+      "referenceFirstVerse": "בפסוק הראשון",
+      "parenthesesLabel": "סוגריים",
       "headingLevelLabel": "רמת כותרת",
       "quoteMarksLabel": "סימני ציטוט",
       "quoteMarksNone": "ללא",
@@ -537,7 +540,6 @@
       "verseHeading": "פסוק {verse}",
       "commentPlaceholderText": "[הערות עבור {reference}]",
       "verseNumbersFirstFull": "הפניה מלאה בפסוק הראשון (יוחנן 3:16), ואחריו מספרים",
-      "verseNumbersFirstFullBare": "Full reference on first verse, no parentheses (John 3:16), then numbers",
       "boldReferencesLabel": "Bold references and verse numbers"
     }
   },

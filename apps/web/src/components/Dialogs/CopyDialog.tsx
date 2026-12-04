@@ -105,14 +105,13 @@ function offeredFormatIds(): PassageMarkupFormatId[] {
 const REFERENCE_POSITION_LABELS: Record<PassageReferencePosition, string> = {
   before: 'ui.passageInsert.referenceBefore',
   after: 'ui.passageInsert.referenceAfter',
+  'first-verse': 'ui.passageInsert.referenceFirstVerse',
   none: 'ui.passageInsert.referenceNone',
 };
 
 const VERSE_NUMBER_LABELS: Record<VerseNumberStyle, string> = {
-  parenthetical: 'ui.passageInsert.verseNumbersParenthetical',
+  number: 'ui.passageInsert.verseNumbersNumber',
   superscript: 'ui.passageInsert.verseNumbersSuperscript',
-  'first-full': 'ui.passageInsert.verseNumbersFirstFull',
-  'first-full-bare': 'ui.passageInsert.verseNumbersFirstFullBare',
   none: 'ui.passageInsert.verseNumbersNone',
 };
 
@@ -759,6 +758,17 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
   const uses = (control: keyof PassageMarkupShapeOptions): boolean =>
     meta?.controls.includes(control) ?? false;
 
+  // An inline quote has no first-verse label: its reference sits beside the quotation, so "on first
+  // verse" is not offered there and reads as "before".
+  const offersFirstVerse = formatId !== 'inline-quote';
+  const referencePosition =
+    !offersFirstVerse && options.referencePosition === 'first-verse' ? 'before' : options.referencePosition;
+  const referenceOnFirstVerse = offersFirstVerse && referencePosition === 'first-verse';
+  // Parentheses go around a plain number or a first-verse reference (never a superscript); bold needs a
+  // reference or a number to bold.
+  const showParentheses = uses('parentheses') && (options.verseNumbers === 'number' || referenceOnFirstVerse);
+  const showBold = uses('boldReferences') && (referencePosition !== 'none' || options.verseNumbers !== 'none');
+
   const shortcutLast = Math.min(
     formats.length > 0 ? formats[formats.length - 1].number : 0,
     MAX_FORMAT_SHORTCUT,
@@ -870,10 +880,10 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
                   <select
                     // Distinct from the "Reference" text box above, which would otherwise share its name.
                     aria-label={t('copyDialog.referencePosition', { defaultValue: 'Reference position' })}
-                    value={options.referencePosition}
+                    value={referencePosition}
                     onChange={(e) => changeOptions({ referencePosition: (e.target as HTMLSelectElement).value as PassageReferencePosition })}
                   >
-                    {PASSAGE_REFERENCE_POSITIONS.map(pos => (
+                    {PASSAGE_REFERENCE_POSITIONS.filter(pos => offersFirstVerse || pos !== 'first-verse').map(pos => (
                       <option key={pos} value={pos}>{t(REFERENCE_POSITION_LABELS[pos])}</option>
                     ))}
                   </select>
@@ -924,10 +934,18 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
                 </label>
               )}
 
-              {/* A checkbox rather than a select, because unlike the others this
-                  is not a choice between renderings of the same thing — it
-                  either adds a row of writing prompts or it does not. */}
-              {uses('boldReferences') && (
+              {showParentheses && (
+                <label class="copy-dialog__option">
+                  <input
+                    type="checkbox"
+                    checked={options.parentheses}
+                    onChange={(e) => changeOptions({ parentheses: (e.target as HTMLInputElement).checked })}
+                  />
+                  <span>{t('ui.passageInsert.parenthesesLabel')}</span>
+                </label>
+              )}
+
+              {showBold && (
                 <label class="copy-dialog__option">
                   <input
                     type="checkbox"
@@ -938,6 +956,9 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
                 </label>
               )}
 
+              {/* A checkbox rather than a select, because unlike the others this
+                  is not a choice between renderings of the same thing — it
+                  either adds a row of writing prompts or it does not. */}
               {uses('commentPlaceholders') && (
                 <label class="copy-dialog__option">
                   <input

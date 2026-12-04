@@ -530,6 +530,9 @@
       "verseNumbersParenthetical": "بين قوسين (16)",
       "verseNumbersSuperscript": "مرتفعة ¹⁶",
       "verseNumbersNone": "بلا",
+      "verseNumbersNumber": "أرقام",
+      "referenceFirstVerse": "عند الآية الأولى",
+      "parenthesesLabel": "أقواس",
       "headingLevelLabel": "مستوى العنوان",
       "quoteMarksLabel": "علامات الاقتباس",
       "quoteMarksNone": "بلا",
@@ -537,7 +540,6 @@
       "verseHeading": "العدد {verse}",
       "commentPlaceholderText": "[تعليقات على {reference}]",
       "verseNumbersFirstFull": "المرجع كاملاً عند الآية الأولى (يو 3:16)، ثم الأرقام",
-      "verseNumbersFirstFullBare": "Full reference on first verse, no parentheses (John 3:16), then numbers",
       "boldReferencesLabel": "Bold references and verse numbers"
     }
   },

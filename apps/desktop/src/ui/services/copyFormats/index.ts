@@ -94,6 +94,7 @@ export type {
   PassageMarkupLabels,
   PassageReferencePosition,
   VerseNumberStyle,
+  LegacyVerseNumberStyle,
   QuoteMarkStyle,
   HeadingLevel,
   PassageMarkupSourceOptions,

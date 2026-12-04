@@ -530,6 +530,9 @@
       "verseNumbersParenthetical": "括号形式 (16)",
       "verseNumbersSuperscript": "上标 ¹⁶",
       "verseNumbersNone": "无",
+      "verseNumbersNumber": "数字",
+      "referenceFirstVerse": "在第一节",
+      "parenthesesLabel": "括号",
       "headingLevelLabel": "标题级别",
       "quoteMarksLabel": "引号",
       "quoteMarksNone": "无",
@@ -537,7 +540,6 @@
       "verseHeading": "第 {verse} 节",
       "commentPlaceholderText": "[{reference} 的批注]",
       "verseNumbersFirstFull": "首节显示完整出处（约 3:16），其后只显示节号",
-      "verseNumbersFirstFullBare": "首节显示完整出处，不加括号（约 3:16），其后只显示节号",
       "boldReferencesLabel": "出处和节号加粗"
     }
   },

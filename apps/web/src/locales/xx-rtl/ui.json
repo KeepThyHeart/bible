@@ -530,6 +530,9 @@
       "verseNumbersParenthetical": "‏In parentheses (16)‏",
       "verseNumbersSuperscript": "‏Superscript ¹⁶‏",
       "verseNumbersNone": "‏None‏",
+      "verseNumbersNumber": "‏Numbers‏",
+      "referenceFirstVerse": "‏On first verse‏",
+      "parenthesesLabel": "‏Parentheses‏",
       "headingLevelLabel": "‏Heading level‏",
       "quoteMarksLabel": "‏Quote marks‏",
       "quoteMarksNone": "‏None‏",
@@ -537,7 +540,6 @@
       "verseHeading": "‏Verse {verse}‏",
       "commentPlaceholderText": "‏[Comments for {reference}]‏",
       "verseNumbersFirstFull": "‏Full reference on first verse (John 3:16), then numbers‏",
-      "verseNumbersFirstFullBare": "‏Full reference on first verse, no parentheses (John 3:16), then numbers‏",
       "boldReferencesLabel": "‏Bold references and verse numbers‏"
     }
   },
