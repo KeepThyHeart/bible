@@ -7,6 +7,7 @@ import type { Request } from 'express';
 import BetterSqlite3 from 'better-sqlite3-web';
 import type { DatabaseManager } from '../DatabaseManager.js';
 import type { ModuleType, ContentShape } from '@bible/core';
+import { displayVersificationOf } from '@bible/core';
 import { validateModuleName } from '../utils/validation.js';
 import { sendError, ErrorCodes } from '../utils/errorResponse.js';
 import { sendExtraError, ExtraErrorCodes } from '../utils/apiErrors.js';
@@ -376,6 +377,7 @@ export function createModuleRoutes(db: DatabaseManager, siteSettings: SiteSettin
           name: entry?.title || m.moduleName,
           type: m.moduleType,
           language_code: m.languageCode,
+          display_versification: displayVersificationOf(m.metadata),
         };
       }));
     } catch (error) {

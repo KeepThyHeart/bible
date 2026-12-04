@@ -44,6 +44,8 @@ import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { useLocalizer } from '../../hooks/useLocalizer';
 import { formatPassageRef, localizedBookAliases } from '../../constants';
+import { paneHeadingChapter, paneVerses } from '../../utils/paneNumbering';
+import { numberingForModule } from '../../utils/paneNumberingModule';
 import { getAllBookNames } from '../../utils/bookNames';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { sanitizeHtml } from '../../utils/sanitize';
@@ -605,13 +607,18 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
         })()
       : sourceVerses.filter(v => v.verse >= startVerse && v.verse <= endVerse);
 
+  // The pane's numbering (Synodal Bible: Synodal chapter and verse numbers in the output). Selection above
+  // stays on stored KJV numbers - typed references are KJV - and only the copied text and reference change.
+  const numbering = numberingForModule(tab.moduleAbbr);
+  const shownVerses = paneVerses(selectedVerses, numbering);
+
   // What the formatter needs to know about the passage. The reference itself is
   // core's to build (`buildPassageReference`), which reads the chapters off the
   // verses — so a cross-chapter range renders "John 16:1-17:5" rather than
   // splicing this chapter onto that verse.
   const context: VerseContext = {
     bookName: parsedBookName || tabBookName,
-    chapter: parsedChapter || tab.chapter,
+    chapter: paneHeadingChapter(parsedBookNumber || tab.book, parsedChapter || tab.chapter, numbering),
     translation: tab.moduleAbbr,
   };
 
@@ -623,7 +630,7 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
     commentPlaceholder: t('ui.passageInsert.commentPlaceholderText'),
   };
 
-  const markup = renderPassageMarkup(selectedVerses, context, formatId, options, labels);
+  const markup = renderPassageMarkup(shownVerses, context, formatId, options, labels);
 
   const wantsBlockQuote = advanced.textFormat === 'blockquote';
 
@@ -711,7 +718,7 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
         wordsOfChristInRed: printWantsRedLetters(prefs),
       };
       return sanitizeHtml(stripBidiControls(passageMarkupToHtml(
-        renderPassageMarkup(selectedVerses, context, printFormatId, printOptions, labels),
+        renderPassageMarkup(shownVerses, context, printFormatId, printOptions, labels),
       )));
     }
     return `<p>${plainText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').split(/\n{2,}/).map(p => p.replace(/\n/g, '<br>')).join('</p><p>')}</p>`;
@@ -791,7 +798,7 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
   if (printOpen) {
     return (
       <PrintDialog
-        title={buildPassageReference(selectedVerses, context, true)}
+        title={buildPassageReference(shownVerses, context, true)}
         buildBody={buildPrintBody}
         onClose={() => setPrintOpen(false)}
         onMoreOptions={() => { setChoosingPrintFormat(true); setPrintOpen(false); }}

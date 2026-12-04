@@ -15,6 +15,8 @@ import { useLocalizer } from '../../hooks/useLocalizer';
 import { SearchResultItem } from '../Search/SearchResultItem';
 import { TranslationDialog } from './TranslationDialog';
 import { parseVerseId } from '../../utils/verseId';
+import { kjvLocationForPickedChapter, paneChapterList, paneHeadingChapter } from '../../utils/paneNumbering';
+import { numberingForModule } from '../../utils/paneNumberingModule';
 import type { BookTopic, SearchResultData } from '../../types';
 
 interface BookChapterPickerProps {
@@ -172,6 +174,9 @@ function PickerDialog({ onClose, onSelect: onSelectProp, currentBook, currentCha
     focusReaderIfFocusLost();
   };
   const bookAliases = useMemo(() => localizedBookAliases(localizer), [localizer]);
+  // The Bible the pick will open in decides the chapter numbers the grid lists (Synodal chapters for a
+  // Synodal Bible). Typed references stay KJV; the verse step is off for a Synodal Bible.
+  const numbering = numberingForModule(moduleAbbr ?? bibleStore.getActiveTab()?.moduleAbbr ?? bibleStore.getActiveModule());
   const [showTranslationDialog, setShowTranslationDialog] = useState(false);
   // Mounted only while open: focus returns to whatever opened it when it unmounts (B-156).
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -206,12 +211,20 @@ function PickerDialog({ onClose, onSelect: onSelectProp, currentBook, currentCha
     <div class="book-chapter-picker__overlay" onClick={onClose}>
       <div class="book-chapter-picker" ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('bookChapterPicker.goToPassage')} onClick={(e) => e.stopPropagation()}>
         <SharedBookChapterPicker
-          current={{ book: currentBook ?? null, chapter: currentChapter }}
+          current={{
+            book: currentBook ?? null,
+            chapter: currentBook && currentChapter ? paneHeadingChapter(currentBook, currentChapter, numbering) : currentChapter,
+          }}
           onPick={onSelect}
           onClose={onClose}
           bookName={getLocalizedBookName}
           bookAliases={bookAliases}
-          verseCount={verseCount}
+          verseCount={numbering === 'kjv' ? verseCount : undefined}
+          chapters={numbering === 'kjv' ? undefined : (book) => paneChapterList(book, numbering)}
+          onPickChapter={numbering === 'kjv' ? undefined : (book, chapter) => {
+            const at = kjvLocationForPickedChapter(book, chapter, numbering);
+            onSelect(book, at.chapter, at.verse);
+          }}
           verseStep={pickerVerseStep}
           onVerseStepChange={(on) => { webSettings.set('pickerVerseStep', on); }}
           labels={labels}

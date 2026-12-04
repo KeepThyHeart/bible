@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  displayChapterHeading,
   displayChapterList,
   displayChaptersFor,
   displayVerseLabel,
+  displayVerseNumbers,
   kjvLocationForDisplayChapter,
+  remapVersesForDisplay,
   toDisplayRanges,
 } from './DisplayNumbering';
 
@@ -65,5 +68,30 @@ describe('Synodal display', () => {
     expect(kjvLocationForDisplayChapter(PS, 22, 'synodal')).toEqual({ chapter: 23, verse: 1 });
     expect(kjvLocationForDisplayChapter(PS, 50, 'synodal')).toEqual({ chapter: 51, verse: 1 });
     expect(kjvLocationForDisplayChapter(PS, 9, 'synodal')).toEqual({ chapter: 9, verse: 1 });
+  });
+});
+
+describe('verse remapping for copy and labels', () => {
+  const verse = (b: number, c: number, v: number) => ({ verse_id: id(b, c, v), book_number: b, chapter: c, verse: v });
+
+  it('returns KJV input untouched', () => {
+    const vs = [verse(PS, 23, 1)];
+    expect(remapVersesForDisplay(vs, 'kjv')).toBe(vs);
+  });
+
+  it('rewrites chapter and verse but keeps the KJV verse id', () => {
+    const [a, b] = remapVersesForDisplay([verse(PS, 23, 1), verse(PS, 51, 1)], 'synodal');
+    expect(a).toMatchObject({ verse_id: id(PS, 23, 1), chapter: 22, verse: 1 });
+    expect(b).toMatchObject({ verse_id: id(PS, 51, 1), chapter: 50, verse: 3 });
+  });
+
+  it('keeps KJV numbers for a verse whose only counterpart is a title', () => {
+    expect(displayVerseNumbers(verse(22, 1, 1), 'synodal')).toEqual({ chapter: 1, verse: 1 });
+  });
+
+  it('chapter heading text', () => {
+    expect(displayChapterHeading(PS, 23, 'synodal')).toBe('22');
+    expect(displayChapterHeading(PS, 116, 'synodal')).toBe('114-115');
+    expect(displayChapterHeading(PS, 23, 'kjv')).toBe('23');
   });
 });

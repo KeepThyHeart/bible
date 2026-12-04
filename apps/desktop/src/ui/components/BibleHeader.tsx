@@ -5,6 +5,8 @@ import { adjacentChapter } from './bible/adjacentChapter';
 import { useI18n } from '../contexts/useI18n';
 import { useBiblePaneContext } from './BiblePaneContext';
 import { useDirection } from '@bible/ui';
+import { usePaneNumbering } from './bible/usePaneNumbering';
+import { paneChapterLabel } from '../utils/paneNumbering';
 
 /**
  * Chapter heading with navigation arrows, displayed inside the Bible text area.
@@ -17,6 +19,7 @@ const BibleHeader: React.FC = () => {
   // `.rtl-mirror` rule keys off the UI direction, so the row must too, or the
   // arrows are mirrored while the row is not (Next ends up on the wrong side).
   const uiDir = useDirection();
+  const numbering = usePaneNumbering();
   const {
     currentBookName,
     currentChapter,
@@ -40,7 +43,7 @@ const BibleHeader: React.FC = () => {
     prevRef.current = chapterKey;
     if (prev === null || prev === chapterKey) return;
     if (panelId && lastActivePanelId && panelId !== lastActivePanelId) return;
-    announce(t('a11y.announce.chapter', { reference: `${currentBookName} ${currentChapter}` }));
+    announce(t('a11y.announce.chapter', { reference: paneChapterLabel(currentBookName, currentBook, currentChapter, numbering) }));
   }, [chapterKey, isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -63,7 +66,7 @@ const BibleHeader: React.FC = () => {
         tabIndex={-1}
         data-pane-focus
       >
-        <bdi>{currentBookName} {currentChapter}</bdi>
+        <bdi>{paneChapterLabel(currentBookName, currentBook, currentChapter, numbering)}</bdi>
         <svg className="inline w-4 h-4 ms-2 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>

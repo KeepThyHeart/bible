@@ -35,6 +35,7 @@ import { useBibleNavigation } from './bible/hooks/useBibleNavigation';
 import { useBibleTabActions } from './bible/hooks/useBibleTabActions';
 import { useVerseInteractionHandlers } from './bible/hooks/useVerseInteractionHandlers';
 import { useBiblePaneContextValue } from './bible/hooks/useBiblePaneContextValue';
+import { numberingForBible } from '../utils/paneNumbering';
 
 interface BiblePaneProps {
   panelId?: string;
@@ -205,7 +206,8 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
     dockviewPanelApi, panelId,
     hasPassage: !!activeTab,
     abbreviation: activeTab?.abbreviation,
-    currentBookName, currentChapter,
+    currentBook, currentBookName, currentChapter,
+    numbering: numberingForBible(availableBibles, activeTab?.abbreviation),
   });
   const versesWithNotes = useVersesWithNotes(currentVerses, currentBook, currentChapter);
 

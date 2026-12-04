@@ -1,6 +1,6 @@
 # Bible Pane
 
-**Last verified:** 2026-09-08
+**Last verified:** 2026-12-04
 
 Core Bible reading and display. Supports parallel Bible view, display modes, verse selection, and context menus.
 
@@ -190,6 +190,8 @@ The preface/heading logic (`isPrefaceVerse`, `getSectionHeading`, the shared `PR
 | `src/ui/utils/verseFormatting.ts` | Verse formatting helpers; book names come from `@bible/core`, the abbreviation table is local |
 | `src/ui/utils/verseParser.ts` | Parses verse reference strings (strict: rejects chapter/verse 0 and reversed ranges) |
 | `src/ui/utils/verseReference.ts` | Verse reference utilities; owns the module-language book-name cache |
+| `src/ui/utils/paneNumbering.ts` | The display-numbering seam (see "Display numbering" below): chapter headings, verse labels, copy input, reference labels and the chapter list in the pane Bible's numbering, over `@bible/core`'s `DisplayNumbering` |
+| `src/ui/components/bible/usePaneNumbering.ts` | Hook: the numbering of the pane's active Bible (or a named one, per parallel column) from `availableBibles` |
 | `packages/core/src/Services/WordIndexing.ts` | Word-level indexing for interlinear alignment (`extractWordsWithFormatting`), DOM-free and shared with the web app via `@bible/core/browser` |
 | `src/ui/utils/selectionUtils.ts` | Text selection utilities for verse copying - a pure operation on the current selection, with no timers of its own |
 | `src/ui/services/verseReferenceParser.ts` | Parses user-entered verse references |
@@ -232,6 +234,14 @@ The preface/heading logic (`isPrefaceVerse`, `getSectionHeading`, the shared `PR
 **Overlays must portal to `<body>`.** dockview's root (`.dv-dockview`) sets `contain: layout`, which makes it the containing block for every `position: fixed` descendant. Anything positioned from `getBoundingClientRect()` or `clientX/clientY` and rendered *inside* a panel therefore measures against the viewport but paints relative to the dockview root, landing off by exactly that root's offset. `VerseContextMenu`, `HighlightMenu` and `FloatingAnnotationToolbar` all `createPortal` to `document.body` for this reason. Note this is a *different* trap from the toolbar-menu one above (`overflow: hidden` clipping, solved by `ToolbarPopover`); a new overlay can hit either.
 
 `FloatingAnnotationToolbar` also places itself **below** the selection by preference (flipping above only when there is no room below) and aligns to the selection's leading edge rather than centring on it - a centred toolbar is wider than most phrase selections and would overhang their left edge. It measures `range.getClientRects()`, not the bounding box: a wrapped selection's bounding box is as wide as the paragraph, and its left edge belongs to no line the reader actually selected.
+
+## Display numbering (Synodal)
+
+A Bible whose `module_info.metadata` has `display_versification: "synodal"` (a Russian Synodal Bible converted onto KJV ids) is shown in Synodal numbers; storage, links, notes, cross-references and navigation state stay on KJV verse ids. `bible:getAvailableBibles` returns `display_versification` (`displayVersificationOf(module.metadata)`, default `kjv`), `availableBibles` carries it, and every pane component reads it through `utils/paneNumbering.ts` (never ad hoc numbering): `numberingForBible` picks the Bible's numbering, `paneChapterLabel` / `paneChapterHeading` give "Psalms 22" for KJV Ps 23 ("114-115" for KJV Ps 116, which is two Synodal chapters), `paneVerseLabel` the verse number (KJV Ps 51:1 is verse 3; "" for a verse whose Synodal counterpart is a title, which shows no number but is never hidden; "115:1" style when a verse belongs to another display chapter), `paneVerses` copies verses with display chapter/verse for the copy, print and context-menu input, and `formatPaneReference` runs KJV ranges through `toDisplayRanges` before the reference engine's formatter.
+
+Wired in: the chapter heading (`BibleHeader`), the toolbar's reference button, the tab title (`useDockviewTitleSync`, `useContentKeyInit`, the pop-out window title), verse labels in Standard, Study and Parallel (per column, from that column's Bible), the select-verse aria label, the verse context menu and Copy/Print dialog (their verses and `VerseContext.chapter`), and the book/chapter picker (`BookChapterPicker` takes `versification`: it lists the Synodal chapters via the shared picker's `chapters`/`onPickChapter`, a picked Synodal chapter navigates to `kjvLocationForDisplayChapter`, and the verse step is off). Other panes, and KJV-numbered Bibles, are unaffected.
+
+Typed references, the picker's reference box and the Copy dialog's edit box stay KJV: reading `Пс 22` as Synodal is the separate, not yet approved, E3 proposal. A passage the Copy dialog opens on therefore reads in Synodal numbers while an edited reference is parsed as KJV.
 
 ## Default Bible and module-text language
 

@@ -185,3 +185,43 @@ export function displayChapterList(book: number, versification: DisplayVersifica
   }
   return out;
 }
+
+/**
+ * Chapter heading text for a KJV chapter in this numbering: "22" for KJV Ps 23,
+ * "114-115" for KJV Ps 116. KJV numbering returns the chapter as is.
+ */
+export function displayChapterHeading(book: number, kjvChapter: number, versification: DisplayVersification | undefined): string {
+  const chapters = displayChaptersFor(book, kjvChapter, versification);
+  return chapters.length > 1 ? `${chapters[0]}-${chapters[chapters.length - 1]}` : String(chapters[0]);
+}
+
+/** The shape {@link remapVersesForDisplay} reads and rewrites. */
+export interface NumberedVerse {
+  verse_id: number;
+  book_number: number;
+  chapter: number;
+  verse: number;
+}
+
+/**
+ * The (chapter, verse) a KJV-stored verse carries in this numbering: its first
+ * numbered counterpart. A verse with no counterpart, or whose only counterpart
+ * is a title, keeps its KJV numbers (a label never hides a verse).
+ */
+export function displayVerseNumbers(verse: NumberedVerse, versification: DisplayVersification | undefined): { chapter: number; verse: number } {
+  const m = mapperFor(versification);
+  const ids = m ? displayIds(m, verse.verse_id) : null;
+  if (!ids) return { chapter: verse.chapter, verse: verse.verse };
+  return { chapter: chapterOf(ids[0]), verse: verseOf(ids[0]) };
+}
+
+/**
+ * Copies of the verses whose `chapter` / `verse` carry the display numbers, for
+ * the copy, print and reference-label code that reads those two fields.
+ * `verse_id` is untouched: it stays the KJV id. KJV numbering returns the
+ * input array itself.
+ */
+export function remapVersesForDisplay<T extends NumberedVerse>(verses: readonly T[], versification: DisplayVersification | undefined): T[] {
+  if (!mapperFor(versification)) return verses as T[];
+  return verses.map((v) => ({ ...v, ...displayVerseNumbers(v, versification) }));
+}

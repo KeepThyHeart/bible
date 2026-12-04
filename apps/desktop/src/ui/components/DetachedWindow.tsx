@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { numberingForBible, paneChapterLabel } from '../utils/paneNumbering';
 import { i18nService } from '../services/I18nService';
 import BiblePane from './BiblePane';
 import CommentaryPane from './CommentaryPane';
@@ -111,7 +112,7 @@ export function DetachedWindow() {
   const livePassage = useBibleStore((s) => {
     const ps = s.panels.get(DEFAULT_PANEL_ID);
     return ps && ps.openTabs.length > 0 && ps.currentBookName && ps.currentChapter
-      ? `${ps.currentBookName} ${ps.currentChapter}`
+      ? paneChapterLabel(ps.currentBookName, ps.currentBook, ps.currentChapter, numberingForBible(s.availableBibles, ps.openTabs[ps.activeTabIndex]?.abbreviation))
       : undefined;
   });
   const suffixRef = useRef<string | null>(null);

@@ -131,6 +131,7 @@ vi.mock('../../stores/bibleStore', () => ({
 vi.mock('../../stores/moduleStore', () => ({
   moduleStore: {
     getBookName: () => 'John',
+    getBibleModules: () => [],
     getBookByNumber: () => ({ book_number: 43, book_name: 'John', chapter_count: 21 }),
   },
 }));

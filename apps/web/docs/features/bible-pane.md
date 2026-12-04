@@ -177,6 +177,14 @@ Component tests sit beside each component (`BiblePane.test.tsx`,
 - [Copy & Export](copy-export.md) - Consumes the passage selection
 
 
+## Display numbering (Synodal)
+
+A Bible whose `module_info.metadata` has `display_versification: "synodal"` (a Russian Synodal Bible converted onto KJV ids) is shown in Synodal numbers; storage, links, notes, cross-references and navigation state stay on KJV verse ids. `GET /api/modules` returns `display_versification` per module (`displayVersificationOf(metadata)`, default `kjv`; `ModuleInfo.display_versification` in `@bible/core`'s `Providers/dto.ts`). Components reach it through two files: `src/utils/paneNumbering.ts` (pure labels over `@bible/core`'s `DisplayNumbering`: `paneChapterLabel` "Psalms 22" for KJV Ps 23, `paneRef` for history entries, `paneVerseLabel` KJV Ps 51:1 as "3" and "" for a verse whose Synodal counterpart is a title (no number, verse still shown), `paneVerses` for copy input, `formatPaneReference`, `paneChapterList`, `kjvLocationForPickedChapter`) and `src/utils/paneNumberingModule.ts` (`numberingForModule(abbr)`, reading the module manifest).
+
+Wired in: the chapter heading and the toolbar reference button, the tab title and chapter nav, the history menu, verse numbers (`VerseRenderer` takes `numbering`; `BibleContent` passes its tab's), the Copy/Print dialog's output (its verses and `VerseContext.chapter`), and the book/chapter picker (it lists Synodal chapters through the shared picker's `chapters`/`onPickChapter`, a picked Synodal chapter navigates to `kjvLocationForDisplayChapter`, and the verse step is off). The verse context menu shows no references. Other tabs, and KJV-numbered Bibles, are unaffected.
+
+Typed references, the picker's reference box and the Copy dialog's reference box stay KJV: reading `Пс 22` as Synodal is the separate, not yet approved, E3 proposal.
+
 ## Default Bible and module-text language
 
 When nothing more specific names a Bible (a fresh session, an empty pane, verse of the day), `settingsStore.getDefaultBible()` chooses. When the UI language is `es`, `pt-BR`, `ru` or `zh-Hans` and a Bible in that content language (`es`, `pt`, `ru`, `zh-Hans`; `pt-BR` matches `pt` by primary subtag) is installed, that Bible is the default instead of the server's configured default or KJV (`settingsStore.getUiLanguageBible()`; the verse of the day asks the server for it with `?module=` and falls back to the plain request if refused) (`pickBibleForUiLanguage` in `@bible/core`, `Data/Core/DefaultBible.ts`). It is only a default: a Bible the reader chose (the translation already on screen, a restored tab, a Bible named in a request) always wins, and an English UI, or a UI language with no Bible installed, keeps the KJV-first rule. Traditional-script Chinese UIs (`zh-Hant`, `zh-TW`) get no language default.

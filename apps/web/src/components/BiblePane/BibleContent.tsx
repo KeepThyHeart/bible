@@ -14,7 +14,9 @@ import { VerseRenderer } from './VerseRenderer';
 import { InterlinearLayoutToggle } from './InterlinearLayoutToggle';
 import { isInterlinearPending } from './interlinearPending';
 import { BookChapterPicker } from './BookChapterPicker';
-import { isSingleChapterBook, formatPassageRef, localizedBookAliases } from '../../constants';
+import { formatPassageRef, localizedBookAliases } from '../../constants';
+import { paneChapterHeading, paneChapterLabel } from '../../utils/paneNumbering';
+import { numberingForModule } from '../../utils/paneNumberingModule';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { parseReference } from '../../utils/referenceParse';
 import { sanitizeHtml } from '../../utils/sanitize';
@@ -248,6 +250,8 @@ export function BibleContent({
   // `apps/desktop/src/ui/components/BibleVerseList.tsx` for the same split.
   const contentLang = moduleStore.getBibleModules().find(m => m.abbreviation === tab.moduleAbbr)?.language_code;
   const contentDir = directionForLanguage(contentLang);
+  // Display numbering of this tab's Bible (Synodal chapter/verse numbers); ids stay KJV. See utils/paneNumbering.
+  const numbering = numberingForModule(tab.moduleAbbr);
 
   // Chapter navigation helpers
   const book = tab.book ? moduleStore.getBookByNumber(tab.book) : null;
@@ -317,7 +321,7 @@ export function BibleContent({
           onClick={() => bibleStore.openBookPicker()}
           title={t('bibleContent.goToBookChapter')}
         >
-          <bdi class="kth-bdi">{isSingleChapterBook(tab.book) ? bookName : `${bookName} ${tab.chapter}`}</bdi> <i class="fa-solid fa-caret-down bible-content__chapter-caret" />
+          <bdi class="kth-bdi">{paneChapterLabel(tab.book, tab.chapter ?? 0, numbering, bookName)}</bdi> <i class="fa-solid fa-caret-down bible-content__chapter-caret" />
         </h2>
         <button class="bible-content__nav-btn" disabled={!canGoNext || isLoading} onClick={goToNext} aria-label={t('bibleToolbar.nextChapter')}>
           <i class="fa-solid fa-chevron-right kth-rtl-mirror" aria-hidden="true" />
@@ -331,7 +335,7 @@ export function BibleContent({
       ) : isEmpty ? (
         <div class="bible-content__no-content">
           <i class={`fa-solid ${tab.loadError ? 'fa-triangle-exclamation' : 'fa-circle-info'}`} style={{ fontSize: '1.5em', color: tab.loadError ? 'var(--text-muted)' : 'var(--accent-color)', opacity: 0.6, marginBottom: '8px' }} />
-          <p>{tab.loadError || (chapterMissing ? t('bibleContent.chapterNotFound', { ref: `${bookName} ${tab.chapter}` }) : getCoverageMessage(tab.coveredBooks, t))}</p>
+          <p>{tab.loadError || (chapterMissing ? t('bibleContent.chapterNotFound', { ref: `${bookName} ${paneChapterHeading(tab.book!, tab.chapter ?? 0, numbering)}` }) : getCoverageMessage(tab.coveredBooks, t))}</p>
           {tab.loadError && (
             <button
               style={{ marginTop: '12px', padding: '8px 16px', border: '1px solid var(--border-color)', borderRadius: '6px', background: 'var(--bg-secondary)', color: 'var(--accent-color)', cursor: 'pointer' }}
@@ -403,6 +407,7 @@ export function BibleContent({
                   && verse.verse_id >= selectedRange.start
                   && verse.verse_id <= selectedRange.end}
                 showVerseNumbers={showVerseNumbers}
+                numbering={numbering}
                 displayMode={displayMode}
                 interlinearWords={studyShowInterlinear ? wordsByVerse.get(verse.verse_id) : undefined}
                 strongsEntries={strongsEntries}

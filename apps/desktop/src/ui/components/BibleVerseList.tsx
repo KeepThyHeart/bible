@@ -2,7 +2,9 @@ import React from 'react';
 import { useI18n } from '../contexts/useI18n';
 import { useBiblePaneContext } from './BiblePaneContext';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
-import { verseLabelText, verseGutterClass } from '../utils/verseLabel';
+import { verseGutterClass } from '../utils/verseLabel';
+import { paneVerseLabel, paneVerseNumbers } from '../utils/paneNumbering';
+import { usePaneNumbering } from './bible/usePaneNumbering';
 import { useTextSettingsStore, getFontFamilyCSS } from '../stores/useTextSettingsStore';
 import { useSessionStore } from '../stores/useSessionStore';
 import { Panel, PanelGroup } from 'react-resizable-panels';
@@ -162,6 +164,7 @@ const BibleVerseList: React.FC = () => {
     ? availableBibles.find((b) => b.abbreviation === activeTab.abbreviation)
     : undefined;
   const contentLang = activeBible?.language_code;
+  const numbering = usePaneNumbering();
   const contentDir = directionForLanguage(contentLang);
 
   /**
@@ -573,7 +576,7 @@ const BibleVerseList: React.FC = () => {
                                     className={`flex-shrink-0 ${verseGutterClass(verseLabelMode, 'standard')} rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
                                     aria-label={t(
                                       'biblePane.selectVerse',
-                                      { book: currentBookName, chapter: currentChapter, verse: verse.verse, },
+                                      { book: currentBookName, ...paneVerseNumbers(verse, numbering), },
                                     )}
                                   >
                                     {/* <bdi> rather than a bare <span>: a bare
@@ -586,7 +589,7 @@ const BibleVerseList: React.FC = () => {
                                       data-verse-label=""
                                       className="text-[0.9em] font-bold text-accent inline-block py-1"
                                     >
-                                      {verseLabelText(verseLabelMode, { book: verse.book_number, chapter: verse.chapter, verse: verse.verse }, localizer)}
+                                      {paneVerseLabel(verseLabelMode, verse, numbering, localizer)}
                                     </bdi>
                                   </button>
                                 )}

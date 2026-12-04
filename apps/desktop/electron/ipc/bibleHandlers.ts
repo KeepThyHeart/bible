@@ -1,7 +1,7 @@
 import { IpcMain } from 'electron';
 import { missingModuleError } from './moduleErrors';
 import log from 'electron-log/main';
-import { VerseIdHelper, formatVerseText } from '@bible/core';
+import { VerseIdHelper, formatVerseText, displayVersificationOf } from '@bible/core';
 import type { BibleRepository } from '@bible/core';
 import { getSharedModuleMetadataRepo, getSharedBookRepo } from '../services/sharedMainDb';
 import { ModuleLoader } from '../services/ModuleLoader';
@@ -87,7 +87,9 @@ export function registerBibleHandlers(_ipcMain: IpcMain): void {
       name: module.moduleName,
       language_code: module.languageCode,
       version: module.version,
-      database_path: module.databasePath
+      database_path: module.databasePath,
+      // Numbering the Bible is displayed in ("synodal"); storage is always KJV ids.
+      display_versification: displayVersificationOf(module.metadata),
     }));
   });
 

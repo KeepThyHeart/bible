@@ -9,6 +9,8 @@ import { TranslationDialog } from './TranslationDialog';
 import { SlotOutlet, readerToolbarItems } from '../../host/slots';
 import { Bdi } from '@bible/ui';
 import { PropsSlotOutlet, readerToolbarActions } from '../../host/slots';
+import { paneChapterLabel, paneRef } from '../../utils/paneNumbering';
+import { numberingForModule } from '../../utils/paneNumberingModule';
 
 interface BibleToolbarProps {
   onOpenSettings?: (section?: string) => void;
@@ -28,6 +30,7 @@ export function BibleToolbar({ onOpenSettings }: BibleToolbarProps) {
   const [showTranslationDialog, setShowTranslationDialog] = useState(false);
 
   if (!tab) return null;
+  const numbering = numberingForModule(tab.moduleAbbr);
 
   const handleTranslationSelect = (abbr: string) => {
     bibleStore.setTabTranslation(tab.id, abbr);
@@ -157,7 +160,7 @@ export function BibleToolbar({ onOpenSettings }: BibleToolbarProps) {
                       >
                         <span class="bible-toolbar__history-dot" aria-hidden="true" />
                         <span class="bible-toolbar__history-label">
-                          <Bdi>{bookName} {entry.chapter}{entry.verse ? `:${entry.verse}` : ''}</Bdi>
+                          <Bdi>{paneRef(entry.book, entry.chapter, entry.verse, numberingForModule(entry.moduleAbbr), bookName)}</Bdi>
                         </span>
                         <span class="bible-toolbar__history-module"><Bdi>{entry.moduleAbbr}</Bdi></span>
                       </button>
@@ -193,11 +196,11 @@ export function BibleToolbar({ onOpenSettings }: BibleToolbarProps) {
             class="bible-toolbar__btn bible-toolbar__reference-btn"
             onClick={() => bibleStore.openBookPicker()}
             title={t('bibleContent.goToBookChapter')}
-            aria-label={t('bibleToolbar.currentReference', { reference: `${moduleStore.getBookName(tab.book)} ${tab.chapter}` })}
+            aria-label={t('bibleToolbar.currentReference', { reference: paneChapterLabel(tab.book, tab.chapter, numbering, moduleStore.getBookName(tab.book)) })}
             aria-haspopup="dialog"
             data-testid="toolbar-reference"
           >
-            <Bdi>{moduleStore.getBookName(tab.book)} {tab.chapter}</Bdi> <i class="fa-solid fa-caret-down" style={{ fontSize: '10px', opacity: 0.6 }} />
+            <Bdi>{paneChapterLabel(tab.book, tab.chapter, numbering, moduleStore.getBookName(tab.book))}</Bdi> <i class="fa-solid fa-caret-down" style={{ fontSize: '10px', opacity: 0.6 }} />
           </button>
         )}
 
