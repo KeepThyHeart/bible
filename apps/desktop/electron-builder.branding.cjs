@@ -54,22 +54,32 @@
  *
  * WINDOWS. `win.signAndEditExecutable` is always true, so rcedit always stamps
  * the icon and version info into the exe; electron-builder signs only when a
- * credential is present. Options, in order of preference for an OSS app:
- *   1. SignPath.io Foundation (FREE certificates + signing for OSS projects).
- *      Typical flow signs the artifact AFTER electron-builder produces it, via
- *      the SignPath GitHub Action, OR wire electron-builder's own signing and
- *      point CSC_LINK at the cert.
- *   2. Azure Trusted Signing (cheap, cloud HSM; no long-lived cert on disk).
- *      Add `win.azureSignOptions` in a private overlay config and set the
- *      AZURE_* env vars.
- *   3. Traditional OV/EV .pfx: set CSC_LINK (path or base64) + CSC_KEY_PASSWORD;
+ * credential is present. Options, in order of preference for an OSS app (see
+ * packaging/README.md, "Windows signing"):
+ *   1. SignPath Foundation (free signing for OSS projects). SignPath signs
+ *      files AFTER electron-builder produces them, through its GitHub Action, so
+ *      nothing here changes for it: release.yml builds the app unpacked, has
+ *      SignPath sign the exes inside, builds the installer from that signed
+ *      tree (--prepackaged), has SignPath sign the installer, then refreshes
+ *      latest.yml (scripts/refresh-update-metadata.mjs). Runs only when the
+ *      SignPath secret and variables exist.
+ *   2. Azure Artifact Signing (formerly Trusted Signing). Set
+ *      AZURE_SIGNING_ENDPOINT, AZURE_SIGNING_ACCOUNT, AZURE_SIGNING_PROFILE and
+ *      AZURE_SIGNING_PUBLISHER (plus AZURE_TENANT_ID / AZURE_CLIENT_ID /
+ *      AZURE_CLIENT_SECRET for the service principal) and `win.azureSignOptions`
+ *      below switches on: electron-builder then signs the app exe, the
+ *      uninstaller and the installer during the normal build.
+ *   3. Traditional OV .pfx: set CSC_LINK (path or base64) + CSC_KEY_PASSWORD;
  *      electron-builder signs automatically.
+ * The MSIX (appx) package is never signed here: the Microsoft Store signs it.
  *
  * macOS. `mac.hardenedRuntime` activates only when Apple signing + notarization
  * creds are all present: CSC_LINK/CSC_NAME (Developer ID cert) AND APPLE_ID AND
  * APPLE_APP_SPECIFIC_PASSWORD AND APPLE_TEAM_ID. Notarization needs no hook:
  * electron-builder submits and staples a signed app itself whenever those
  * APPLE_* vars are set. Otherwise an unsigned, un-notarized dmg still builds.
+ * The hardened runtime uses resources/entitlements.mac.plist, which adds
+ * microphone access (recitation) to electron-builder's default entitlements.
  *
  * Keep DEFAULT_PRODUCT_NAME in sync with `DEFAULT_PRODUCT_NAME` in
  * `electron/config/appConfig.ts`.
@@ -95,6 +105,30 @@ const macSigningConfigured = Boolean(
     envStr('APPLE_APP_SPECIFIC_PASSWORD') &&
     envStr('APPLE_TEAM_ID')
 );
+
+// Windows: Azure Artifact Signing, used only when every value is present.
+// (SignPath needs nothing here; see the header.)
+const azureSignOptions = (() => {
+  const endpoint = envStr('AZURE_SIGNING_ENDPOINT');
+  const codeSigningAccountName = envStr('AZURE_SIGNING_ACCOUNT');
+  const certificateProfileName = envStr('AZURE_SIGNING_PROFILE');
+  const publisherName = envStr('AZURE_SIGNING_PUBLISHER');
+  if (!endpoint || !codeSigningAccountName || !certificateProfileName || !publisherName) return undefined;
+  return { endpoint, codeSigningAccountName, certificateProfileName, publisherName };
+})();
+
+// --- Microsoft Store (MSIX / appx) identity -------------------------------
+//
+// Copied from Partner Center (Product management > Product identity) once the
+// app name is reserved. They are not secrets; CI reads them from repository
+// variables of the same names. The PLACEHOLDER defaults let a test package
+// build, but the Store rejects a package that carries them.
+const MSSTORE_PLACEHOLDER = 'PLACEHOLDER';
+const msStore = {
+  identityName: envStr('MSSTORE_IDENTITY_NAME') || `${MSSTORE_PLACEHOLDER}.KeepThyHeartBibleReader`,
+  publisher: envStr('MSSTORE_PUBLISHER') || `CN=${MSSTORE_PLACEHOLDER}-PUBLISHER-ID`,
+  publisherDisplayName: envStr('MSSTORE_PUBLISHER_DISPLAY_NAME') || `${MSSTORE_PLACEHOLDER} publisher display name`,
+};
 
 // --- Update feed ---------------------------------------------------------
 //
@@ -238,10 +272,52 @@ module.exports = {
     // shortcut pointing at it) kept Electron's default icon. Without a
     // certificate electron-builder still edits the exe and just skips signing.
     signAndEditExecutable: true,
+    ...(azureSignOptions ? { azureSignOptions } : {}),
+  },
+  // Microsoft Store package. Built only on request (`--win appx`, see the
+  // package:code-only:appx script); no config lists it as a default target.
+  // Tile assets: resources/appx/ (scripts/generate-appx-assets.mjs).
+  appx: {
+    ...msStore,
+    // Letters and digits only; the package's application id.
+    applicationId: 'KeepThyHeartBibleReader',
+    displayName: productName,
+    backgroundColor: 'transparent',
+    // The UI languages the app ships (apps/desktop/locales).
+    languages: ['en-US', 'es', 'pt-BR', 'ru', 'ar', 'fa-IR', 'he-IL', 'hi', 'zh-Hans'],
+    // runFullTrust is always added. microphone: the optional recitation feature.
+    capabilities: ['internetClient', 'microphone'],
+  },
+  // Snap Store package (`--linux snap`, see package:code-only:snap): core24 +
+  // the gnome extension, strict confinement. The extension already supplies
+  // desktop, desktop-legacy, gsettings, opengl, wayland and x11; listed here are
+  // only the extra interfaces, and why. See packaging/README.md, "Snap".
+  snapcraft: {
+    base: 'core24',
+    core24: {
+      confinement: 'strict',
+      grade: 'stable',
+      summary: "Offline Bible study: KJV, Strong's, commentaries and notes",
+      description:
+        "A free, open-source Bible study app that works offline: the King James Version with Strong's numbers, " +
+        'commentaries, dictionaries, lexicons, notes and a presenter view. No ads, no tracking.',
+      plugs: [
+        // Chromium's own sandbox inside the snap. electron-builder adds this
+        // only when no plugs are listed, so it is listed explicitly.
+        { 'browser-sandbox': { interface: 'browser-support', 'allow-sandbox': true } },
+        'network', // module catalog/downloads and opt-in web requests
+        'home', // import/export and backups in the user's home folder
+        'audio-playback', // audio Bible playback
+        'audio-record', // optional recitation; not auto-connected
+        'password-manager-service', // safeStorage key via the Secret Service; not auto-connected
+      ],
+    },
   },
   mac: {
     // Hardened runtime is required for notarization; only meaningful when signed.
     hardenedRuntime: macSigningConfigured,
+    entitlements: 'resources/entitlements.mac.plist',
+    entitlementsInherit: 'resources/entitlements.mac.plist',
     // With no certificate supplied, sign ad hoc ('-') rather than letting
     // electron-builder pick whatever identity the keychain holds. Otherwise a
     // developer's Mac signs local builds with their personal "Apple
