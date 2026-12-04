@@ -64,7 +64,15 @@ describe('ru: names that contain another book name scan as the longer one', () =
     ['См. Исхода 20:3.', 2],
     ['См. Второзакония 6:4.', 5],
     ['См. Псалмов 22.', 19],
+    ['Как сказано в 1-го послания Иоанна 3:5.', 62],
+    ['См. 2-е послание к Коринфянам 5:17.', 47],
+    ['См. 1-е Петра 2:9.', 60],
+    ['См. 2-я Царств 7:12.', 10],
+    ['См. II Петра 1:3.', 61],
   ];
+  it('a word ordinal is typed input only, and never scans as the Gospel inside it', () => {
+    expect(referenceEngineFor('ru').scan('Первое послание Иоанна 4:8').map((x) => x.book)).toEqual([]);
+  });
   for (const [text, book] of cases) {
     it(text, () => {
       const m = referenceEngineFor('ru').scan(text);

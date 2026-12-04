@@ -192,7 +192,8 @@ export function compileLocale(data: ReferenceLocaleData): CompiledLocale {
         const [, d, stem] = m;
         add(`${d}${stem}`, n, false, short, false, pfx);
         add(`${d} ${stem}`, n, false, short, false, pfx);
-        for (const w of ordinals[d] ?? []) add(`${w} ${stem}`, n, false, short, !/^(?:\d+|[ivxIVX]+)$/.test(w));
+        // Digit-led ordinals ("1-го", "2-е") and Roman numerals are unambiguous in prose; word ordinals ("First") are typed input only.
+        for (const w of ordinals[d] ?? []) add(`${w} ${stem}`, n, false, short, !/^(?:\d+(?:-\S+)?|[ivxIVX]+)$/.test(w));
       }
     }
   }
