@@ -161,7 +161,8 @@ class BibleDataProvider implements IBibleDataProvider {
     const inUiLanguage = settingsStore.getUiLanguageBible();
     if (!inUiLanguage) return fetchJson(plain);
     try {
-      return await fetchJson(`${plain}?module=${encodeURIComponent(inUiLanguage)}`);
+      const data = await fetchJson<VotdData>(`${plain}?module=${encodeURIComponent(inUiLanguage)}`);
+      return { ...data, module: data.module ?? inUiLanguage };
     } catch {
       return fetchJson(plain);
     }

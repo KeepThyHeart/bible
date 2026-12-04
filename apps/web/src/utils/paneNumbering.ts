@@ -47,10 +47,15 @@ export function paneChapterLabel(book: number, kjvChapter: number, v: DisplayVer
 /** "Psalms 50:3" for stored KJV Ps 51:1 in a Synodal pane; a chapter label when `verse` is empty. */
 export function paneRef(book: number, kjvChapter: number, verse: number | null | undefined, v: DisplayVersification, bookName: string): string {
   if (!verse) return paneChapterLabel(book, kjvChapter, v, bookName);
+  // A KJV verse that is several Synodal verses (3 John 14 = 14-15) shows as a range.
   const [r] = toDisplayRanges([{ book, chapter: kjvChapter, verse }], v);
   const chapter = r.chapter ?? kjvChapter;
   const shownVerse = r.verse ?? verse;
-  return isSingleChapter(book) ? `${bookName} ${shownVerse}` : `${bookName} ${chapter}:${shownVerse}`;
+  let tail = '';
+  if (r.endVerse !== undefined && (r.endVerse !== shownVerse || (r.endChapter ?? chapter) !== chapter)) {
+    tail = r.endChapter !== undefined && r.endChapter !== chapter ? `-${r.endChapter}:${r.endVerse}` : `-${r.endVerse}`;
+  }
+  return isSingleChapter(book) ? `${bookName} ${shownVerse}${tail}` : `${bookName} ${chapter}:${shownVerse}${tail}`;
 }
 
 /** The number printed beside a verse. "" means the verse has no number of its own (a Synodal title): show none, never hide the verse. */

@@ -37,19 +37,21 @@ function displayIds(m: VersificationMapper, kjvId: number): number[] | null {
 }
 
 /**
- * Chapters a KJV chapter shows as (ascending): `[22]` for KJV Ps 23, `[9]` for
- * KJV Ps 10, `[114, 115]` for KJV Ps 116. KJV numbering returns `[chapter]`.
+ * Chapters a KJV chapter shows as, in the order its verses reach them: `[22]`
+ * for KJV Ps 23, `[9]` for KJV Ps 10, `[114, 115]` for KJV Ps 116, `[16, 14]`
+ * for KJV Rom 16 (16:25-27 are Synodal 14:24-26). The first entry is the
+ * chapter the heading names. KJV numbering returns `[chapter]`.
  */
 export function displayChaptersFor(book: number, kjvChapter: number, versification: DisplayVersification | undefined): number[] {
   const m = mapperFor(versification);
   if (!m) return [kjvChapter];
-  const set = new Set<number>();
+  const seen: number[] = [];
   const last = verseCount(book, kjvChapter);
   for (let v = 1; v <= last; v++) {
     const ids = displayIds(m, vid(book, kjvChapter, v));
-    if (ids) ids.forEach((id) => set.add(chapterOf(id)));
+    if (ids) ids.forEach((id) => seen.includes(chapterOf(id)) || seen.push(chapterOf(id)));
   }
-  return set.size ? [...set].sort((a, b) => a - b) : [kjvChapter];
+  return seen.length ? seen : [kjvChapter];
 }
 
 /**
@@ -87,6 +89,8 @@ export function displayVerseLabel(
  * expects, ready for the reference engine's `format`. KJV numbering returns
  * the input unchanged. Whole-book ranges are left alone.
  *
+ * A KJV range whose verses are not in Synodal order (KJV Rom 16 = Synodal
+ * 16:1-24 and 14:24-26) becomes several ranges, never a backwards one.
  * `kjvVerseCount(book, chapter)` is needed for whole-chapter ranges.
  */
 export function toDisplayRanges(
@@ -96,55 +100,59 @@ export function toDisplayRanges(
 ): ReferenceRange[] {
   const m = mapperFor(versification);
   if (!m) return ranges.map((r) => ({ ...r }));
-  return ranges.map((r) => {
-    if (r.wholeBook) return { ...r };
+  const out: ReferenceRange[] = [];
+  for (const r of ranges) {
+    if (r.wholeBook) {
+      out.push({ ...r });
+      continue;
+    }
     const endChapter = r.endChapter ?? r.chapter;
     const startVerse = r.verse ?? 1;
     const endVerse = r.verse === undefined && r.endVerse === undefined ? kjvVerseCount(r.book, endChapter) : (r.endVerse ?? r.verse ?? 1);
-    const start = firstDisplay(m, r.book, r.chapter, startVerse, +1, kjvVerseCount);
-    const end = firstDisplay(m, r.book, endChapter, endVerse, -1, kjvVerseCount);
-    if (!start || !end) return { ...r };
-    const sc = chapterOf(start);
-    const ec = chapterOf(end);
-    if (r.verse === undefined) {
-      // Whole chapter(s): keep it chapter-only when the display chapters line up exactly.
-      const wholeStart = verseOf(start) === 1;
-      const wholeEnd = verseOf(end) === m.verseCount(r.book, ec);
-      if (wholeStart && wholeEnd) {
-        return ec === sc ? { book: r.book, chapter: sc } : { book: r.book, chapter: sc, endChapter: ec };
+    // Display ids of every KJV verse in the range, in KJV order.
+    const ids: number[] = [];
+    for (let c = r.chapter; c <= endChapter; c++) {
+      const from = c === r.chapter ? startVerse : 1;
+      const to = c === endChapter ? endVerse : kjvVerseCount(r.book, c);
+      for (let v = from; v <= to; v++) {
+        const id = vid(r.book, c, v);
+        if (m.kjvToSynodal(id).length === 0) ids.push(id); // unmapped: keep the KJV number
+        else displayIds(m, id)?.forEach((d) => ids.push(d));
       }
     }
-    const out: ReferenceRange = { book: r.book, chapter: sc, verse: verseOf(start) };
-    if (end !== start) {
-      if (ec !== sc) out.endChapter = ec;
-      out.endVerse = verseOf(end);
+    if (!ids.length) {
+      // Only titles in the range (Song 1:1): label the chapter it heads.
+      out.push({ book: r.book, chapter: displayChaptersFor(r.book, r.chapter, versification)[0] });
+      continue;
     }
-    return out;
-  });
-}
-
-/**
- * Display verse id at (or next to) a KJV verse, walking `dir` across verses
- * that have no number of their own. For dir=+1 the first numbered verse, for
- * dir=-1 the last.
- */
-function firstDisplay(
-  m: VersificationMapper,
-  book: number,
-  chapter: number,
-  verse: number,
-  dir: 1 | -1,
-  kjvVerseCount: (book: number, chapter: number) => number
-): number | null {
-  const max = kjvVerseCount(book, chapter);
-  for (let v = verse; v >= 1 && v <= Math.max(max, verse); v += dir) {
-    const id = vid(book, chapter, v);
-    const all = m.kjvToSynodal(id);
-    if (all.length === 0) return id; // unmapped: keep the KJV number
-    const ids = displayIds(m, id);
-    if (ids) return dir === 1 ? ids[0] : ids[ids.length - 1];
+    // Split where the order goes backwards.
+    let runStart = ids[0];
+    let runMax = ids[0];
+    const runs: [number, number][] = [];
+    for (const id of ids.slice(1)) {
+      if (id < runMax) {
+        runs.push([runStart, runMax]);
+        runStart = id;
+        runMax = id;
+      } else runMax = id;
+    }
+    runs.push([runStart, runMax]);
+    for (const [start, end] of runs) {
+      const sc = chapterOf(start);
+      const ec = chapterOf(end);
+      if (r.verse === undefined && verseOf(start) === 1 && verseOf(end) === m.verseCount(r.book, ec)) {
+        out.push(ec === sc ? { book: r.book, chapter: sc } : { book: r.book, chapter: sc, endChapter: ec });
+        continue;
+      }
+      const range: ReferenceRange = { book: r.book, chapter: sc, verse: verseOf(start) };
+      if (end !== start) {
+        if (ec !== sc) range.endChapter = ec;
+        range.endVerse = verseOf(end);
+      }
+      out.push(range);
+    }
   }
-  return null;
+  return out;
 }
 
 /**
@@ -188,11 +196,14 @@ export function displayChapterList(book: number, versification: DisplayVersifica
 
 /**
  * Chapter heading text for a KJV chapter in this numbering: "22" for KJV Ps 23,
- * "114-115" for KJV Ps 116. KJV numbering returns the chapter as is.
+ * "114-115" for KJV Ps 116, "16" for KJV Rom 16. KJV numbering returns the chapter as is.
  */
 export function displayChapterHeading(book: number, kjvChapter: number, versification: DisplayVersification | undefined): string {
   const chapters = displayChaptersFor(book, kjvChapter, versification);
-  return chapters.length > 1 ? `${chapters[0]}-${chapters[chapters.length - 1]}` : String(chapters[0]);
+  // "114-115" only for consecutive chapters in reading order; otherwise the
+  // first chapter, and verses from elsewhere carry "chapter:verse" labels.
+  const consecutive = chapters.every((c, i) => i === 0 || c === chapters[i - 1] + 1);
+  return chapters.length > 1 && consecutive ? `${chapters[0]}-${chapters[chapters.length - 1]}` : String(chapters[0]);
 }
 
 /** The shape {@link remapVersesForDisplay} reads and rewrites. */

@@ -36,6 +36,8 @@ describe('chapter labels', () => {
     expect(paneRef(PS, 51, 1, 'synodal', 'Psalms')).toBe('Psalms 50:3');
     expect(paneRef(PS, 51, 1, 'kjv', 'Psalms')).toBe('Psalms 51:1');
     expect(paneRef(PS, 23, null, 'synodal', 'Psalms')).toBe('Psalms 22');
+    expect(paneRef(64, 1, 14, 'synodal', '3 John')).toBe('3 John 14-15');
+    expect(paneChapterHeading(45, 16, 'synodal')).toBe('16');
   });
 });
 

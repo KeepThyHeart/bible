@@ -60,6 +60,23 @@ describe('Synodal display', () => {
     expect(toDisplayRanges([{ book: 22, chapter: 1, verse: 1, endVerse: 2 }], 'synodal')).toEqual([{ book: 22, chapter: 1, verse: 1 }]);
   });
 
+  it('KJV Rom 16 (16:25-27 are Synodal 14:24-26): heading, labels and ranges stay in order', () => {
+    expect(displayChaptersFor(45, 16, 'synodal')).toEqual([16, 14]);
+    expect(displayChapterHeading(45, 16, 'synodal')).toBe('16');
+    expect(displayVerseLabel(id(45, 16, 1), 'synodal', 16)).toBe('1');
+    expect(displayVerseLabel(id(45, 16, 25), 'synodal', 16)).toBe('14:24');
+    expect(toDisplayRanges([{ book: 45, chapter: 16 }], 'synodal')).toEqual([
+      { book: 45, chapter: 16 },
+      { book: 45, chapter: 14, verse: 24, endVerse: 26 },
+    ]);
+    expect(toDisplayRanges([{ book: 45, chapter: 16, verse: 20, endVerse: 27 }], 'synodal')).toEqual([
+      { book: 45, chapter: 16, verse: 20, endVerse: 24 },
+      { book: 45, chapter: 14, verse: 24, endVerse: 26 },
+    ]);
+    // KJV Rom 14 is all of Synodal 14:1-23 (14:24-26 live in KJV 16).
+    expect(toDisplayRanges([{ book: 45, chapter: 14 }], 'synodal')).toEqual([{ book: 45, chapter: 14, verse: 1, endVerse: 23 }]);
+  });
+
   it('chapter list and navigation', () => {
     const list = displayChapterList(PS, 'synodal', 150);
     expect(list[0]).toBe(1);

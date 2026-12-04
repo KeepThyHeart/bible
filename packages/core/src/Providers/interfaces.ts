@@ -72,6 +72,8 @@ export interface VotdData {
   text: string;
   text_html: string;
   holiday?: string;
+  /** The Bible the text came from, when the client asked for one (its numbering labels the reference). */
+  module?: string;
 }
 
 export interface BatchVerseTexts {
