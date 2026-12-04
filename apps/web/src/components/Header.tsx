@@ -11,11 +11,12 @@ import { focusSearchField } from '../utils/focusSearchField';
 import { isMobileLayout } from '../utils/isMobileLayout';
 import { AppSwitchSlot } from '../host/AppSwitchSlot';
 import { PaneHeaderButtons } from '../host/PaneHeaderButtons';
-import { stripBidiControls } from '@bible/core/browser';
+import { displayRangesForIds, stripBidiControls } from '@bible/core/browser';
 
 
 export { BOOK_ABBREV_MAP, headerBookAliases, parseReference } from '../utils/referenceParse';
 import { headerBookAliases, parseReference, setActiveTabSource } from '../utils/referenceParse';
+import { getReferenceNumbering } from '../utils/referenceNumbering';
 
 // parseReference's quick verse jump needs the reader's current chapter (Study-only state).
 setActiveTabSource(() => bibleStore.getActiveTab());
@@ -155,9 +156,16 @@ export function Header({ onSettingsClick, onHelpClick, onFeedbackClick, onLogoCl
       bibleStore.navigateTo(ref.book, ref.chapter, ref.verse, { endVerse: ref.endVerse });
       if (ref.fuzzyMatch && ref.correctedBookName) {
         // Show the corrected reference briefly so user sees what was matched
+        // `ref` is KJV; the user typed (and should read back) display numbers.
+        const base = ref.book * 1_000_000 + ref.chapter * 1000;
+        const [shown] = ref.verse
+          ? displayRangesForIds(base + ref.verse, undefined, getReferenceNumbering())
+          : displayRangesForIds(base + 1, base + 999, getReferenceNumbering());
+        const dCh = shown?.chapter ?? ref.chapter;
+        const dV = shown?.verse ?? ref.verse;
         const corrected = ref.verse
-          ? `${ref.correctedBookName} ${ref.chapter}:${ref.verse}`
-          : `${ref.correctedBookName} ${ref.chapter}`;
+          ? `${ref.correctedBookName} ${dCh}:${dV}`
+          : `${ref.correctedBookName} ${dCh}`;
         setValue(corrected);
         setTimeout(() => setValue(''), 2000);
       } else {

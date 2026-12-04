@@ -7,14 +7,13 @@ import { searchStore } from '../stores/searchStore';
 import { focusSearchField } from '../utils/focusSearchField';
 import { sanitizeHtml } from '../utils/sanitize';
 import type { VotdData } from '../providers/interfaces';
-import { toDisplayRanges } from '@bible/core/browser';
-import { numberingForModule } from '../utils/paneNumberingModule';
 import { formatPassageRef } from '../constants';
+import type { DisplayVersification } from '@bible/core/browser';
+import { useReferenceNumbering } from '../utils/referenceNumbering';
 
-/** The verse of the day labelled in the numbering of the Bible it came from; chapter only when the verse is title-only. */
-export function votdRefLabel(votd: VotdData): string {
-  const [shown] = toDisplayRanges([{ book: votd.book, chapter: votd.chapter, verse: votd.verse }], numberingForModule(votd.module));
-  return formatPassageRef(votd.book, shown.chapter, shown.verse);
+/** The verse of the day labelled in the app's numbering; `votd` holds KJV values and the formatter converts (once). */
+export function votdRefLabel(votd: VotdData, numbering?: DisplayVersification): string {
+  return formatPassageRef(votd.book, votd.chapter, votd.verse, undefined, numbering);
 }
 import { AppTileGrid } from '@bible/ui';
 import { openApp, prefetchApp } from '../host/appHost';
@@ -34,6 +33,7 @@ function tileHref(tile: NewTabTileContribution): string | undefined {
 
 export function HomeScreen({ onNavigate }: HomeScreenProps) {
   const { t } = useTranslation();
+  const numbering = useReferenceNumbering();
   const [votd, setVotd] = useState<VotdData | null>(null);
   const appEntries = useNavEntries(useNavItems('tiles'));
   const tileEntries = useSyncExternalStore(
@@ -131,7 +131,7 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
               dangerouslySetInnerHTML={{ __html: sanitizeHtml(votd.text_html || votd.text) }}
             />
             <span class="home-screen__votd-ref">
-              {votdRefLabel(votd)}
+              {votdRefLabel(votd, numbering)}
             </span>
           </button>
         ) : (

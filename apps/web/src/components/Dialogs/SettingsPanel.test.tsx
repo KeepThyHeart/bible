@@ -515,3 +515,22 @@ describe('SettingsPanel sections with a parent tab (module fields inside Theme)'
     expect(container.querySelector('[data-section="theme"]')).toBeTruthy();
   });
 });
+
+describe('SettingsPanel reference numbering control', () => {
+  it('is hidden in English and shown in Russian', async () => {
+    const i18nMod = (await import('../../i18n')).default as { language: string };
+    const { SettingsPanel } = await import('./SettingsPanel');
+    const open = () => {
+      const r = render(<SettingsPanel isOpen={true} onClose={() => {}} />);
+      fireEvent.click(r.container.querySelector<HTMLElement>('[data-tab="language"]')!);
+      return r.container;
+    };
+    expect(open().querySelector('#settings-reference-numbering')).toBeNull();
+    i18nMod.language = 'ru';
+    try {
+      expect(open().querySelector('#settings-reference-numbering')).toBeTruthy();
+    } finally {
+      i18nMod.language = 'en';
+    }
+  });
+});

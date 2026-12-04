@@ -35,6 +35,10 @@ import {
   printLayoutFormatId,
   printWantsRedLetters,
   buildPassageReference,
+  displayChaptersFor,
+  displayRangesForIds,
+  type DisplayVersification,
+  type ReferenceRange,
   type PrintPreferences,
 } from '@bible/core/browser';
 import { bibleStore } from '../../stores/bibleStore';
@@ -45,7 +49,7 @@ import { useModalFocus } from '../../hooks/useModalFocus';
 import { useLocalizer, useReferenceDataVersion } from '../../hooks/useLocalizer';
 import { formatPassageRef, localizedBookAliases } from '../../constants';
 import { paneHeadingChapter, paneVerses } from '../../utils/paneNumbering';
-import { numberingForModule } from '../../utils/paneNumberingModule';
+import { getReferenceNumbering, kjvRanges, useReferenceNumbering } from '../../utils/referenceNumbering';
 import { getAllBookNames } from '../../utils/bookNames';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { sanitizeHtml } from '../../utils/sanitize';
@@ -274,6 +278,50 @@ function parseReferenceRange(input: string, bookAliases: Record<string, number>)
   return null;
 }
 
+/** A typed selection in KJV numbers (what the dialog's state holds). */
+interface KjvSelection {
+  chapter: number;
+  startVerse: number;
+  endVerse: number;
+  endChapter?: number;
+}
+
+/**
+ * Converts a parsed reference, typed in the app's display numbering, to KJV state. Bookless input
+ * names the chapter the pane heading shows. Uses the first converted run; null when the reference
+ * has no KJV counterpart (Ps 151). KJV numbering passes through untouched.
+ */
+function toKjvSelection(p: ParsedReference, numbering: DisplayVersification, tabBook: number, tabChapter: number): KjvSelection | null {
+  const passthrough: KjvSelection = { chapter: p.chapter, startVerse: p.startVerse, endVerse: p.endVerse, endChapter: p.endChapter };
+  if (numbering === 'kjv' || p.wholeBook) return passthrough;
+  const book = p.bookNumber || tabBook;
+  const chapter = p.chapter || displayChaptersFor(book, tabChapter, numbering)[0] || tabChapter;
+  const whole = p.endVerse === Infinity;
+  const range: ReferenceRange = { book, chapter };
+  if (p.endChapter) range.endChapter = p.endChapter;
+  if (!(whole && p.startVerse === 1)) {
+    range.verse = p.startVerse;
+    if (!whole) range.endVerse = p.endVerse;
+  }
+  const [first] = kjvRanges([range], numbering);
+  if (!first) return null;
+  const sv = first.verse ?? 1;
+  const multi = first.endChapter !== undefined && first.endChapter > first.chapter;
+  const ev = first.verse === undefined || (multi && first.endVerse === undefined)
+    ? Infinity
+    : first.endVerse ?? first.verse;
+  return { chapter: first.chapter, startVerse: sv, endVerse: ev, endChapter: multi ? first.endChapter : undefined };
+}
+
+/** "Book Ch:V[-V]" built from EXACT display ranges so re-parsing it selects the same KJV verses. */
+function displayRefText(bookName: string, book: number, startId: number, endId: number | undefined, numbering: DisplayVersification): string {
+  const [r] = displayRangesForIds(startId, endId, numbering);
+  if (!r) return bookName;
+  const base = `${bookName} ${r.chapter}:${r.verse ?? 1}`;
+  if (r.endChapter && r.endChapter !== r.chapter) return `${base}-${r.endChapter}:${r.endVerse ?? 1}`;
+  return r.endVerse && r.endVerse !== r.verse ? `${base}-${r.endVerse}` : base;
+}
+
 /**
  * The preview, rendered from the block tree the formatter produced.
  *
@@ -379,6 +427,7 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
   const [parsedEndChapter, setParsedEndChapter] = useState(0);
 
   const tab = useStore(bibleStore, () => bibleStore.getActiveTab());
+  const numbering = useReferenceNumbering();
   const formatGroupName = useId();
 
   useEscapeKey(isOpen, onClose);
@@ -460,12 +509,21 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
         const other = tab.selectionEndVerse ?? highlighted;
         const verse = Math.min(highlighted, other) % 1000;
         const endV = Math.max(highlighted, other) % 1000;
-        const base = formatPassageRef(tab.book, tab.chapter, verse, bookName);
-        setRefInput(endV > verse ? `${base}-${endV}` : base);
+        const numbering = getReferenceNumbering();
+        if (numbering === 'kjv') {
+          const base = formatPassageRef(tab.book, tab.chapter, verse, bookName);
+          setRefInput(endV > verse ? `${base}-${endV}` : base);
+        } else {
+          const id = tab.book * 1_000_000 + tab.chapter * 1000;
+          setRefInput(displayRefText(bookName, tab.book, id + verse, endV > verse ? id + endV : undefined, numbering));
+        }
         setStartVerse(verse);
         setEndVerse(endV);
       } else {
-        setRefInput(formatPassageRef(tab.book, tab.chapter, 1, bookName));
+        const numbering = getReferenceNumbering();
+        setRefInput(numbering === 'kjv'
+          ? formatPassageRef(tab.book, tab.chapter, 1, bookName)
+          : displayRefText(bookName, tab.book, tab.book * 1_000_000 + tab.chapter * 1000 + 1, undefined, numbering));
         setStartVerse(1);
         setEndVerse(1);
       }
@@ -567,8 +625,10 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
 
   const handleRefChange = (value: string) => {
     setRefInput(value);
-    const parsed = parseReferenceRange(stripBidiControls(value), bookAliases);
-    if (parsed) {
+    const typed = parseReferenceRange(stripBidiControls(value), bookAliases);
+    const kjv = typed ? toKjvSelection(typed, numbering, tab.book ?? 0, tab.chapter ?? 0) : null;
+    if (typed && kjv) {
+      const parsed = { ...typed, ...kjv };
       setStartVerse(parsed.startVerse);
       setEndVerse(parsed.endVerse);
       setIsWholeBook(!!parsed.wholeBook);
@@ -610,7 +670,6 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
 
   // The pane's numbering (Synodal Bible: Synodal chapter and verse numbers in the output). Selection above
   // stays on stored KJV numbers - typed references are KJV - and only the copied text and reference change.
-  const numbering = numberingForModule(tab.moduleAbbr);
   const shownVerses = paneVerses(selectedVerses, numbering);
 
   // What the formatter needs to know about the passage. The reference itself is

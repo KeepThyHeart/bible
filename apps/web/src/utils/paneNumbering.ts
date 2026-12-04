@@ -58,6 +58,20 @@ export function paneRef(book: number, kjvChapter: number, verse: number | null |
   return isSingleChapter(book) ? `${bookName} ${shownVerse}${tail}` : `${bookName} ${chapter}:${shownVerse}${tail}`;
 }
 
+/** "Psalms 50:3-4", "Romans 14:24-26" for one display-numbered range (exact, no heading wording). */
+export function formatDisplayRange(r: ReferenceRange, bookName: string): string {
+  const single = isSingleChapter(r.book);
+  const endChapter = r.endChapter ?? r.chapter;
+  if (r.verse === undefined) {
+    if (single) return bookName;
+    return endChapter !== r.chapter ? `${bookName} ${r.chapter}-${endChapter}` : `${bookName} ${r.chapter}`;
+  }
+  let tail = '';
+  if (endChapter !== r.chapter) tail = `-${endChapter}:${r.endVerse ?? r.verse}`;
+  else if (r.endVerse !== undefined && r.endVerse !== r.verse) tail = `-${r.endVerse}`;
+  return single ? `${bookName} ${r.verse}${tail}` : `${bookName} ${r.chapter}:${r.verse}${tail}`;
+}
+
 /** The number printed beside a verse. "" means the verse has no number of its own (a Synodal title): show none, never hide the verse. */
 export function paneVerseLabel(verse: NumberedVerse, v: DisplayVersification): string {
   if (v === 'kjv') return String(verse.verse);

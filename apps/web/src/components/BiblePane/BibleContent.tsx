@@ -16,16 +16,17 @@ import { isInterlinearPending } from './interlinearPending';
 import { BookChapterPicker } from './BookChapterPicker';
 import { formatPassageRef, localizedBookAliases } from '../../constants';
 import { paneChapterHeading, paneChapterLabel } from '../../utils/paneNumbering';
-import { numberingForModule } from '../../utils/paneNumberingModule';
+import { useReferenceNumbering } from '../../utils/referenceNumbering';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { parseReference } from '../../utils/referenceParse';
 import { sanitizeHtml } from '../../utils/sanitize';
-import { directionForLanguage, stripBidiControls, toDisplayRanges } from '@bible/core/browser';
+import { directionForLanguage, stripBidiControls } from '@bible/core/browser';
 import type { InterlinearWordData, StrongsEntryData } from '../../types';
 import type { VotdData, IInterlinearDataProvider } from '../../providers/interfaces';
 
 function VerseOfTheDay() {
   const { t } = useTranslation();
+  const numbering = useReferenceNumbering();
   const [votd, setVotd] = useState<VotdData | null>(null);
 
   useEffect(() => {
@@ -36,10 +37,8 @@ function VerseOfTheDay() {
 
   if (!votd || !votd.text) return null;
 
-  // Labelled in the numbering of the Bible the text came from (a Synodal Bible shows Пс 22:1 for KJV Ps 23:1).
-  const [shown] = toDisplayRanges([{ book: votd.book, chapter: votd.chapter, verse: votd.verse }], numberingForModule(votd.module));
-  // A title-only verse has no display verse: label the chapter alone rather than mix numberings.
-  const ref = formatPassageRef(votd.book, shown.chapter, shown.verse);
+  // votd holds KJV values; the formatter converts to the app's numbering (once: Пс 22:1 for KJV Ps 23:1 in a Russian UI).
+  const ref = formatPassageRef(votd.book, votd.chapter, votd.verse, undefined, numbering);
 
   return (
     <div
@@ -254,8 +253,8 @@ export function BibleContent({
   // `apps/desktop/src/ui/components/BibleVerseList.tsx` for the same split.
   const contentLang = moduleStore.getBibleModules().find(m => m.abbreviation === tab.moduleAbbr)?.language_code;
   const contentDir = directionForLanguage(contentLang);
-  // Display numbering of this tab's Bible (Synodal chapter/verse numbers); ids stay KJV. See utils/paneNumbering.
-  const numbering = numberingForModule(tab.moduleAbbr);
+  // App-wide display numbering (Synodal chapter/verse numbers in a Russian UI); ids stay KJV. See utils/paneNumbering.
+  const numbering = useReferenceNumbering();
 
   // Chapter navigation helpers
   const book = tab.book ? moduleStore.getBookByNumber(tab.book) : null;

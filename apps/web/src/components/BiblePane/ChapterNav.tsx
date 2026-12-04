@@ -3,11 +3,12 @@ import { bibleStore } from '../../stores/bibleStore';
 import { moduleStore } from '../../stores/moduleStore';
 import { useStore } from '../../hooks/useStore';
 import { paneChapterLabel } from '../../utils/paneNumbering';
-import { numberingForModule } from '../../utils/paneNumberingModule';
+import { useReferenceNumbering } from '../../utils/referenceNumbering';
 
 export function ChapterNav() {
   const { t } = useTranslation();
   const tab = useStore(bibleStore, () => bibleStore.getActiveTab());
+  const numbering = useReferenceNumbering();
 
   if (!tab?.book || !tab.chapter) return null;
 
@@ -51,7 +52,7 @@ export function ChapterNav() {
       <button class="chapter-nav__btn" disabled={!canGoPrev} onClick={goToPrev}>
         {t('chapterNav.prev')}
       </button>
-      <span class="chapter-nav__label">{paneChapterLabel(tab.book, tab.chapter, numberingForModule(tab.moduleAbbr), bookName)}</span>
+      <span class="chapter-nav__label">{paneChapterLabel(tab.book, tab.chapter, numbering, bookName)}</span>
       <button class="chapter-nav__btn" disabled={!canGoNext} onClick={goToNext}>
         {t('chapterNav.next')}
       </button>

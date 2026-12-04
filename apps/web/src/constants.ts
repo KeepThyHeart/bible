@@ -2,6 +2,9 @@ import { LONG_NAMES, ENGLISH_BOOK_NAMES, MAX_CHAPTERS } from '@bible/core/browse
 import { getLocalizer } from '@bible/core/browser';
 import type { Localizer } from '@bible/core/browser';
 import { getLocalizedBookName } from './utils/bookNames';
+import { toDisplayRanges, type DisplayVersification } from '@bible/core/browser';
+import { getReferenceNumbering } from './utils/referenceNumbering';
+import { paneChapterLabel, paneRef } from './utils/paneNumbering';
 import { notifyExtraReferenceLocalesChanged } from './referenceLocaleSignal';
 
 /**
@@ -72,8 +75,21 @@ export function isSingleChapterBook(bookNumber: number): boolean {
  *   formatPassageRef(65, 1)       → "Jude"
  *   formatPassageRef(65, 1, 3)    → "Jude 3"
  */
-export function formatPassageRef(bookNumber: number, chapter: number, verse?: number | null, bookName?: string): string {
+export function formatPassageRef(
+  bookNumber: number,
+  chapter: number,
+  verse?: number | null,
+  bookName?: string,
+  numbering: DisplayVersification = getReferenceNumbering(),
+): string {
   const name = bookName ?? getLocalizedBookName(bookNumber);
+  // The values are stored KJV numbers; the label shows the app's numbering (Synodal for a Russian UI).
+  if (numbering !== 'kjv') {
+    if (!verse) return paneChapterLabel(bookNumber, chapter, numbering, name);
+    // A title-only verse has no display verse: label the chapter alone rather than mix numberings.
+    const [shown] = toDisplayRanges([{ book: bookNumber, chapter, verse }], numbering);
+    return shown.verse === undefined ? paneChapterLabel(bookNumber, shown.chapter ?? chapter, 'kjv', name) : paneRef(bookNumber, chapter, verse, numbering, name);
+  }
   const single = isSingleChapterBook(bookNumber);
   if (verse) {
     return single ? `${name} ${verse}` : `${name} ${chapter}:${verse}`;

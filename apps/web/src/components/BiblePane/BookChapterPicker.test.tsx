@@ -37,11 +37,12 @@ vi.mock('../../utils/bookNames', () => ({
   getAllBookNames: () => ({
     1: 'Genesis',
     2: 'Exodus',
+    19: 'Psalms',
     40: 'Matthew',
     43: 'John',
   }),
   getLocalizedBookName: (n: number) => {
-    const names: Record<number, string> = { 1: 'Genesis', 2: 'Exodus', 40: 'Matthew', 43: 'John' };
+    const names: Record<number, string> = { 1: 'Genesis', 2: 'Exodus', 19: 'Psalms', 40: 'Matthew', 43: 'John' };
     return names[n] ?? `Book ${n}`;
   },
 }));
@@ -113,6 +114,7 @@ vi.mock('../../stores/bibleStore', () => ({
 
 import { BookChapterPicker } from './BookChapterPicker';
 import { webSettings } from '../../stores/settingsRegistry';
+import { setReferenceNumberingForTests } from '../../utils/referenceNumbering';
 import { enString } from '../../testing/enCatalog';
 
 const defaultProps = {
@@ -415,6 +417,20 @@ describe('BookChapterPicker', () => {
   // ------------------------------------------------------------------
   // Web-specific behaviour layered on the shared picker (@bible/ui)
   // ------------------------------------------------------------------
+  it('reads a typed reference as Synodal in a Russian UI and stores KJV', () => {
+    setReferenceNumberingForTests('synodal');
+    try {
+      const onSelect = vi.fn();
+      const { container } = render(<BookChapterPicker {...defaultProps} onSelect={onSelect} />);
+      const input = container.querySelector<HTMLInputElement>('.kth-picker__input')!;
+      fireEvent.input(input, { target: { value: 'Psalms 22:1' } });
+      fireEvent.submit(container.querySelector('form')!);
+      expect(onSelect).toHaveBeenLastCalledWith(19, 23, 1, undefined); // KJV 19023001
+    } finally {
+      setReferenceNumberingForTests(null);
+    }
+  });
+
   it('accepts verse ranges (extended reference syntax; the single-chapter rules are tested in @bible/ui)', () => {
     const onSelect = vi.fn();
     const { container } = render(<BookChapterPicker {...defaultProps} onSelect={onSelect} />);

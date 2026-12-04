@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/preact';
+import { setReferenceNumberingForTests } from '../../utils/referenceNumbering';
 import { useLayoutEffect } from 'preact/hooks';
 import type { BibleTab } from '../../stores/bibleStore';
 import type { VerseData } from '../../types';
@@ -236,31 +237,41 @@ describe('BibleContent', () => {
     icons.forEach(i => expect(i.classList.contains('kth-rtl-mirror')).toBe(true));
   });
 
-  // Display numbering (SPEC 0244 E2): a tab whose Bible declares display_versification "synodal" shows
-  // Synodal chapter numbers; a KJV tab showing the same stored chapter is unchanged.
+  // Display numbering (SPEC 0244 E3): one app-wide numbering (Synodal when the UI is Russian) applies to every
+  // pane whatever its Bible declares.
   describe('Synodal display numbering', () => {
     const modules = [
       { module_id: 1, abbreviation: 'KJV', name: 'King James Version', type: 'bible', language_code: 'en' },
       { module_id: 2, abbreviation: 'RSY', name: 'Synthetic Synodal', type: 'bible', language_code: 'ru', display_versification: 'synodal' as const },
     ];
+    const psTab = (moduleAbbr: string) => makeTab({
+      moduleAbbr, book: 19, chapter: 23,
+      verses: [makeVerse({ verse_id: 19023001, book_number: 19, chapter: 23, verse: 1 })],
+    });
+    afterEach(() => setReferenceNumberingForTests(null));
 
-    it('heads KJV Ps 23 as chapter 22 in a Synodal tab and hands the numbering to each verse', () => {
+    it('heads KJV Ps 23 as chapter 22 in a Russian UI and hands the numbering to each verse', () => {
+      setReferenceNumberingForTests('synodal');
       mockBibleModules = modules;
-      mockActiveTab = makeTab({
-        moduleAbbr: 'RSY', book: 19, chapter: 23,
-        verses: [makeVerse({ verse_id: 19023001, book_number: 19, chapter: 23, verse: 1 })],
-      });
+      mockActiveTab = psTab('RSY');
       const { container } = render(<BibleContent />);
       expect(container.querySelector('.bible-content__chapter-title bdi')?.textContent).toBe('Book 19 22');
       expect(container.querySelector('[data-testid="verse-renderer"]')?.getAttribute('data-numbering')).toBe('synodal');
     });
 
-    it('leaves a KJV tab on the same stored chapter unchanged', () => {
+    it('shows Synodal numbers for an ordinary KJV Bible in a Russian UI', () => {
+      setReferenceNumberingForTests('synodal');
       mockBibleModules = modules;
-      mockActiveTab = makeTab({
-        moduleAbbr: 'KJV', book: 19, chapter: 23,
-        verses: [makeVerse({ verse_id: 19023001, book_number: 19, chapter: 23, verse: 1 })],
-      });
+      mockActiveTab = psTab('KJV');
+      const { container } = render(<BibleContent />);
+      expect(container.querySelector('.bible-content__chapter-title bdi')?.textContent).toBe('Book 19 22');
+      expect(container.querySelector('[data-testid="verse-renderer"]')?.getAttribute('data-numbering')).toBe('synodal');
+    });
+
+    it('shows KJV numbers for a Synodal-flagged Bible in an English UI', () => {
+      setReferenceNumberingForTests('kjv');
+      mockBibleModules = modules;
+      mockActiveTab = psTab('RSY');
       const { container } = render(<BibleContent />);
       expect(container.querySelector('.bible-content__chapter-title bdi')?.textContent).toBe('Book 19 23');
       expect(container.querySelector('[data-testid="verse-renderer"]')?.getAttribute('data-numbering')).toBe('kjv');

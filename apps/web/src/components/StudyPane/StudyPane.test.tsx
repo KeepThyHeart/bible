@@ -11,6 +11,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/preact';
 import { studyModes, studySections } from '../../host/slots';
 
 // ---- i18n ----------------------------------------------------------------
+vi.mock('../../utils/referenceNumbering', () => ({ getReferenceNumbering: () => 'kjv', useReferenceNumbering: () => 'kjv', onReferenceNumberingChange: () => () => {}, setReferenceNumberingForTests: () => {} }));
+vi.mock('../../utils/bookNames', () => ({ getLocalizedBookName: (n: number) => `Book ${n}`, getAllBookNames: () => ({}) }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { ns?: string }) => {

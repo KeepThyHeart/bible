@@ -10,7 +10,7 @@ import { SlotOutlet, readerToolbarItems } from '../../host/slots';
 import { Bdi } from '@bible/ui';
 import { PropsSlotOutlet, readerToolbarActions } from '../../host/slots';
 import { paneChapterLabel, paneRef } from '../../utils/paneNumbering';
-import { numberingForModule } from '../../utils/paneNumberingModule';
+import { useReferenceNumbering } from '../../utils/referenceNumbering';
 
 interface BibleToolbarProps {
   onOpenSettings?: (section?: string) => void;
@@ -29,8 +29,8 @@ export function BibleToolbar({ onOpenSettings }: BibleToolbarProps) {
   const historyRef = useRef<HTMLDivElement>(null);
   const [showTranslationDialog, setShowTranslationDialog] = useState(false);
 
+  const numbering = useReferenceNumbering();
   if (!tab) return null;
-  const numbering = numberingForModule(tab.moduleAbbr);
 
   const handleTranslationSelect = (abbr: string) => {
     bibleStore.setTabTranslation(tab.id, abbr);
@@ -160,7 +160,7 @@ export function BibleToolbar({ onOpenSettings }: BibleToolbarProps) {
                       >
                         <span class="bible-toolbar__history-dot" aria-hidden="true" />
                         <span class="bible-toolbar__history-label">
-                          <Bdi>{paneRef(entry.book, entry.chapter, entry.verse, numberingForModule(entry.moduleAbbr), bookName)}</Bdi>
+                          <Bdi>{paneRef(entry.book, entry.chapter, entry.verse, numbering, bookName)}</Bdi>
                         </span>
                         <span class="bible-toolbar__history-module"><Bdi>{entry.moduleAbbr}</Bdi></span>
                       </button>
