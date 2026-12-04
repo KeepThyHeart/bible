@@ -11,6 +11,7 @@ import { parseJsonField, stringifyJsonField, parseBoolField } from '../Core/Json
 import { isReadOnlyDatabaseError } from '../Core/Errors';
 import { parseVerseFormatting, stringifyVerseFormatting } from '../Text';
 import { Fts5Highlighter } from '../Access/Fts5/Fts5Highlighter';
+import { foldWord, isCjkLanguage, isEnglishLanguage, prepareIndexText, stemWord, tokenizerForLanguage, usesQueryStemming } from '../Access/Fts5/Fts5Language';
 
 /**
  * Repository for Bible translation module databases (bible_*.db)
@@ -252,7 +253,7 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
          LIMIT ?`,
         [query, limit]
       );
-      const highlighter = this.matchHighlighter ??= new Fts5Highlighter(this.sql);
+      const highlighter = this.matchHighlighter ??= new Fts5Highlighter(this.sql, undefined, this.moduleLanguage());
       return rows.map(row => {
         const verse = this.mapRowToVerse(row);
         const text = verse.text || '';
@@ -421,9 +422,23 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
 
     // Concatenate all verse text with spaces
     // Use text_plain if available, otherwise fall back to text
+    const language = this.moduleLanguage();
     return verses
-      .map(v => v.textPlain || v.text)
+      .map(v => prepareIndexText(v.textPlain || v.text, language))
       .join(' ');
+  }
+
+  /** `module_info.language_code`, read once; selects the proximity index's tokenizer and text preparation. */
+  private cachedLanguage: string | undefined | null = null;
+  private moduleLanguage(): string | undefined {
+    if (this.cachedLanguage === null) {
+      try {
+        this.cachedLanguage = this.getModuleInfo()?.languageCode;
+      } catch {
+        this.cachedLanguage = undefined;
+      }
+    }
+    return this.cachedLanguage;
   }
 
   /**
@@ -514,7 +529,7 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
       CREATE VIRTUAL TABLE IF NOT EXISTS book_search_index USING fts5(
         book_number UNINDEXED,
         text,
-        tokenize='porter unicode61'
+        tokenize='${tokenizerForLanguage(this.moduleLanguage())}'
       )
     `);
 
@@ -617,8 +632,10 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
 
       // 4. Insert verse positions
       let currentPosition = 0;
+      const language = this.moduleLanguage();
       for (const verse of verses) {
-        const text = verse.textPlain || verse.text;
+        // Positions are offsets into the indexed (prepared) book text.
+        const text = prepareIndexText(verse.textPlain || verse.text, language);
         const startIndex = currentPosition;
         const endIndex = currentPosition + text.length;
 
@@ -736,8 +753,23 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
    */
   searchProximityInBook(bookNumber: number, terms: string[], maxDistance: number): VerseId[] {
     // Step 1: Tokenize the entire book text into a flat word array
-    const bookText = this.getBookTextForIndex(bookNumber).toLowerCase();
-    const words = bookText.split(/\s+/);
+    const language = this.moduleLanguage();
+    const english = isEnglishLanguage(language);
+    // Words and terms are compared the way the language's index sees them: folded
+    // (diacritics, ё), and for es/pt/ru the term is its light stem, matched as a prefix.
+    const normalise = (w: string): string => (english ? w.toLowerCase() : foldWord(w, language));
+    const matchKey = (term: string): string =>
+      usesQueryStemming(language) ? stemWord(term, language) : normalise(term);
+    const bookText = this.getBookTextForIndex(bookNumber);
+    // Words and where each starts. CJK text has no spaces and its punctuation
+    // is not followed by one ("天，神"), so there a word is a run of letters.
+    const cjk = isCjkLanguage(language);
+    const words: string[] = [];
+    const wordStarts: number[] = [];
+    for (const m of bookText.matchAll(cjk ? /[\p{L}\p{N}_]+/gu : /\S+/g)) {
+      words.push(m[0]);
+      wordStarts.push(m.index ?? 0);
+    }
 
     // Step 2: Build a position index -- for each term, record all word indices where it appears
     const termPositions: Map<string, number[]> = new Map();
@@ -746,10 +778,12 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
     }
 
     for (let i = 0; i < words.length; i++) {
-      const word = words[i].replace(/[^\w]/g, ''); // Strip punctuation for matching
+      // Strip punctuation for matching (any script, not just ASCII word characters).
+      const word = normalise(words[i]).replace(/[^\p{L}\p{N}_]/gu, '');
       for (const term of terms) {
         // Match exact word or prefix (e.g., "walk" matches "walking")
-        if (word === term.toLowerCase() || word.startsWith(term.toLowerCase())) {
+        const key = matchKey(term);
+        if (word === key || word.startsWith(key)) {
           const positions = termPositions.get(term.toLowerCase());
           if (positions) positions.push(i);
         }
@@ -785,7 +819,7 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
       // Convert word positions to character offsets, then resolve to verse IDs
       for (const pos of nearbyPositions) {
         // Reconstruct character offset from word position (expensive -- see limitations above)
-        const charPos = words.slice(0, pos).join(' ').length + (pos > 0 ? 1 : 0);
+        const charPos = wordStarts[pos] ?? 0;
 
         const verseId = this.getVerseIdAtPosition(bookNumber, charPos);
         if (verseId) {

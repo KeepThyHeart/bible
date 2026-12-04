@@ -145,6 +145,17 @@ const registry = new Map<string, Stemmer>([
   ['de', suffixStripper(['ungen', 'ung', 'heit', 'keit', 'lich', 'en', 'er', 'es', 'em', 'et', 'st', 'te',
     'e', 'n', 's', 't'], 4)],
   ['nl', suffixStripper(['heden', 'heid', 'en', 'er', 'je', 'e', 's'], 4)],
+  // Russian: noun/adjective case endings and common verb endings. Conservative:
+  // the stem keeps at least three letters, and the input is expected to have
+  // had ё folded to е already. Used at query time as `stem*`.
+  ['ru', suffixStripper([
+    'ившись', 'ывшись', 'овать', 'ировать',
+    'ых', 'их', 'ого', 'его', 'ому', 'ему', 'ыми', 'ими', 'ами', 'ями', 'ешь', 'ишь', 'ете', 'ите', 'ают', 'яют', 'ует', 'уют',
+    'ать', 'ять', 'ить', 'еть', 'ыть', 'уть', 'ают', 'ает', 'яет', 'ают',
+    'ый', 'ий', 'ой', 'ая', 'яя', 'ое', 'ее', 'ые', 'ие', 'ую', 'юю', 'ым', 'им', 'ом', 'ем', 'ах', 'ях', 'ам', 'ям',
+    'ов', 'ев', 'ей', 'ию', 'ия', 'ие', 'ою', 'ею', 'ет', 'ит', 'ут', 'ют', 'ят', 'ал', 'ял', 'ил', 'ел', 'ла', 'ли', 'ло',
+    'а', 'я', 'о', 'е', 'ы', 'и', 'у', 'ю', 'ь', 'й',
+  ])],
 ]);
 
 /** Register (or replace) the stemmer for a primary language subtag such as `en`. */

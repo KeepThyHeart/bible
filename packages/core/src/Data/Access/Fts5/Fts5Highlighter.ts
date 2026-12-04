@@ -79,6 +79,12 @@ import { IHighlighter } from '../IHighlighter';
 import { KeywordQuery } from '../KeywordTypes';
 import { compileKeywordQuery } from './Fts5QueryCompiler';
 import { SIDECAR_TOKENIZER } from './sidecarSchema';
+import {
+  CJK_SEPARATOR_INVISIBLE,
+  prepareIndexText,
+  stripInvisibleSeparators,
+  tokenizerForLanguage,
+} from './Fts5Language';
 
 /** The one row `spans()` ever has in flight at a time; deleted after every call. */
 const HL_ROWID = 1;
@@ -101,10 +107,21 @@ export class Fts5Highlighter implements IHighlighter {
    * @param tokenizer  Defaults to {@link SIDECAR_TOKENIZER}; see the class doc
    *                   comment.
    */
+  private readonly tokenizer: string;
+
+  /**
+   * @param language   The module's `language_code` (task 0244). Picks the same
+   *                   tokenizer and text preparation the index was built with
+   *                   and compiles the query the way the sidecar does, so the
+   *                   word marked is the word that matched. Omitted: English.
+   */
   constructor(
     private readonly sql: ISql,
-    private readonly tokenizer: string = SIDECAR_TOKENIZER
-  ) {}
+    tokenizer?: string,
+    private readonly language?: string
+  ) {
+    this.tokenizer = tokenizer ?? (language === undefined ? SIDECAR_TOKENIZER : tokenizerForLanguage(language));
+  }
 
   /**
    * Find every match `q` would highlight inside `text`. See `IHighlighter`
@@ -118,7 +135,7 @@ export class Fts5Highlighter implements IHighlighter {
     // SidecarFts5Provider): a boolean expression with no FTS5 equivalent
     // compiles to '' and means "no matches", not "run MATCH ''" (which
     // SQLite rejects outright).
-    const compiled = compileKeywordQuery(q);
+    const compiled = compileKeywordQuery(q, this.language);
     if (compiled === '') return [];
 
     const highlighted = this.highlightMatch(text, compiled, MARK_START, MARK_END);
@@ -144,7 +161,10 @@ export class Fts5Highlighter implements IHighlighter {
     this.ensureTable();
 
     try {
-      this.sql.execute('INSERT INTO temp.hl(rowid, text) VALUES (?, ?)', [HL_ROWID, text]);
+      // CJK characters are separated with an invisible character that is
+      // stripped from the result again, so offsets stay in the caller's text.
+      const prepared = prepareIndexText(text, this.language, CJK_SEPARATOR_INVISIBLE);
+      this.sql.execute('INSERT INTO temp.hl(rowid, text) VALUES (?, ?)', [HL_ROWID, prepared]);
 
       const row = this.sql.queryOne<{ highlighted: string | null }>(
         'SELECT highlight(hl, 0, ?, ?) AS highlighted FROM temp.hl WHERE hl MATCH ?',
@@ -156,7 +176,7 @@ export class Fts5Highlighter implements IHighlighter {
       if (!row || row.highlighted === null || row.highlighted === undefined) {
         return null;
       }
-      return row.highlighted;
+      return stripInvisibleSeparators(row.highlighted);
     } finally {
       // Unconditional, so a thrown MATCH/highlight() error still leaves the
       // table empty for the next call - see the class doc comment on table

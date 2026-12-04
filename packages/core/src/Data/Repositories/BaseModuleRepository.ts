@@ -311,6 +311,7 @@ export abstract class BaseModuleRepository<TModuleInfo extends BaseModuleInfo> {
       moduleUuid: info?.moduleUuid ?? this.sql.getDatabasePath(),
       moduleType,
       contentSha256: info?.contentSha256 ?? '',
+      languageCode: info?.languageCode,
     };
   }
 

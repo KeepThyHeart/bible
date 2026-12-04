@@ -13,7 +13,9 @@ Two independent search stacks live in `@bible/core`: a complete, self-contained 
 | `src/Services/BibleSearchService.test.ts` | Runs against a real KJV fixture via `KJVTestHelper`; covers each search type, highlighting, dedup, ranking, auto-fuzzy, character variants. |
 | `src/Services/SearchQueryParser.ts` | Pure syntax classifier: Strong's, regex, `~Nv`, `~N`/`~Nw`, `~fuzzy`, boolean, phrase, multi-word. Also `validate`, `isReference`, `extractPhrases`, KJV spelling suggestions. |
 | `src/Services/SearchQueryParser.test.ts` | Query-type detection, term extraction, proximity/boolean parsing, validation, reference detection. |
-| `src/Data/Access/Fts5/Fts5QueryCompiler.ts` | `escapeFts5Term` / `escapeFts5Query` - quote the terms FTS5 would otherwise read as syntax. |
+| `src/Data/Access/Fts5/Fts5QueryCompiler.ts` | `escapeFts5Term` / `escapeFts5Query` - quote the terms FTS5 would otherwise read as syntax; `compileKeywordQuery(query, language?)` also stems es/pt/ru terms and phrases CJK ones. |
+| `src/Data/Access/Fts5/Fts5Language.ts` | Per-language tokenizer, index-text preparation (CJK spacing, `ё`), folding and stemming helpers. |
+| `src/Services/BibleSearchLanguages.test.ts` | es/pt/ru/zh-Hans/en fixture modules: tokenizer choice, phrases, folding, stemming, highlighting, two-character Chinese words, proximity, mixed-language isolation, English-only pieces. |
 | `src/Data/Access/Fts5/Fts5QueryCompiler.test.ts` | Escaping rules, including reserved words and embedded quotes. |
 | `src/types/search.ts` | `SearchResult`, `Match`, `MatchType`, `ParsedQuery`, `BooleanExpression`, plus re-exports of `SearchOptions`/`SearchScope`/`BibleRange`/`SavedSearch` from the `SavedSearch` model. |
 | `src/Data/Repositories/IBibleSearchRepository.ts` | Interface for the search tables: index metadata, verse positions, saved searches. |
@@ -83,6 +85,28 @@ Module schema v0.2 ships **no** FTS5 table (see [Module format](module-format.md
 - **Repositories** (`searchVerses`, `searchVersesWithHighlighting`, `searchEntries`, `searchSections`, `searchTopics`, filtered topic paging/counts) call `BaseModuleRepository.keywordIndexTable()`, which returns the module's own `*_fts` table or ATTACHes the sidecar as `kwi` and returns `kwi.kw`. Queries join on rowid exactly as before; `rank` works, but the sidecar is contentless, so `searchVersesWithHighlighting` marks verses up through `Fts5Highlighter.highlightMatch()` instead of `highlight()`. No index at all means no results for that module (logged once), never an exception.
 - **`BibleSearchService`** registers `InModuleFts5Provider` only for Bibles that ship `bible_verse_fts`, and the configured sidecar provider after it for the rest. It asks the registry once per module, because `maxResults` is a per-module limit and the registry treats `limit` as a total across provider groups.
 - **Building:** `ensureModuleKeywordIndexes()` builds whatever a set of module files is missing (current indexes cost one small read). `init:modules` runs it for the web target; the web server runs it before `listen`; the desktop builds after install and catches up at startup (`KeywordIndexService.buildMissingIndexes`).
+
+### Search per module language (task 0244)
+
+The keyword stack picks its behaviour from each module's `language_code` (primary subtag, so `zh-Hans` is `zh` and `pt-BR` is `pt`). `src/Data/Access/Fts5/Fts5Language.ts` holds the one set of helpers; the sidecar builder, `Fts5Highlighter`, `compileKeywordQuery(query, language)` and the book-level proximity index in `BibleRepository` all call it, so index time and query time agree.
+
+| Module language | Tokenizer (`kwi_meta.tokenizer`) | Query terms |
+|---|---|---|
+| `en`, or none recorded | `porter unicode61` (unchanged) | as typed; Porter stems both sides |
+| `es`, `pt`, `ru` | `unicode61 remove_diacritics 2`, no Porter | light stem from `Text/stemmers.ts`, searched as `stem*` |
+| other Latin/Cyrillic/Greek/Hebrew | `unicode61 remove_diacritics 2` | as typed |
+| `zh`, `ja` | `unicode61 remove_diacritics 2` | a CJK term becomes the FTS5 phrase of its single characters (`神爱世人` -> `"神 爱 世 人"`) |
+
+- **Folding.** `remove_diacritics 2` folds `á`, `ç`, `ã`, `ê` on both sides. Russian `ё` is folded to `е` by `prepareIndexText` in the indexed text and the highlighter's scratch table (same length, offsets unchanged) and by the stemmer's fold in the query.
+- **CJK.** `unicode61` would index a whole clause as one token, so the text fed to the index gets a space between consecutive Han/Kana characters (sidecar build, `getBookTextForIndex`, and the `verse_positions` offsets, which count the spaced text). The highlighter uses an invisible separator (U+200B) instead and strips it from the output, so match offsets stay in the verse's own text. Trigram was rejected: most Chinese words are two characters, which a 3-gram index cannot match. The book-level word proximity (`searchProximityInBook`) splits CJK text into letter runs because Chinese punctuation is not followed by a space.
+- **Stemming.** The index is not stemmed for es/pt/ru; the query is. `condenar` -> `conden*` finds `condene`. Highlighting marks the word that matched, since the highlighter runs the same compiled query over the same tokenizer. A caller-supplied `prefix` query (auto-fuzzy, `~fuzzy`) is not stemmed.
+- **Staleness.** `IndexTarget.languageCode` (filled by `buildIndexTarget` and `BibleSearchService.indexTargetFor`) selects the tokenizer; `status()` compares the stored tokenizer with the language's. Omit it and the language stored in `kwi_meta.language` is used, so a caller that does not know the language still queries correctly. `SIDECAR_BUILDER_VERSION` is `1.1.0`, so every index built before 0244 rebuilds once.
+- **English only.** Auto-fuzzy, the character-variant retry (`Aenon` -> `Ænon`), KJV spelling suggestions and the stop-word skipping in highlight/snippet helpers apply only to English modules (`BibleSearchService.englishOnlyOptions` narrows a mixed search to its English modules for the first two). `StopWords.ts` stays English.
+- **Boolean operators** stay `AND`/`OR`/`NOT` in every language.
+- **References.** `SearchQueryParser.isReference(query, uiLocale?, extraLocales?)` keeps the script-agnostic heuristic (`Ин 3:16`, `约翰福音3:16`) and, given a UI locale, also accepts anything `referenceEngineFor(uiLocale, extra)` parses once that locale's data is loaded. `SearchController.detectQueryType` forwards the same arguments.
+- **Mixed module sets.** Each target compiles the query with its own language, so a search over KJV + Reina-Valera + Synodal + CUV never applies one language's tokenizer or stemmer to another's index. Tests: `src/Services/BibleSearchLanguages.test.ts` (fixture modules built in a temp directory; John 3:16-17 are the public-domain samples recorded in the desktop locale `meta.json` notes, other verses are synthetic).
+
+Known gaps: an in-module `bible_verse_fts` (v0.1 modules) is always Porter, so a v0.1 non-English module still searches un-stemmed Porter-style; `unicode61` does not segment Japanese words (single characters only); the Russian stemmer is single-pass, so a query inflected with a longer ending than the text (`возлюбили` vs `возлюбил`) can miss.
 
 ### Semantic paths
 
