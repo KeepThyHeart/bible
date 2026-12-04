@@ -7,7 +7,6 @@ import type { Request } from 'express';
 import BetterSqlite3 from 'better-sqlite3-web';
 import type { DatabaseManager } from '../DatabaseManager.js';
 import type { ModuleType, ContentShape } from '@bible/core';
-import { displayVersificationOf } from '@bible/core';
 import { validateModuleName } from '../utils/validation.js';
 import { sendError, ErrorCodes } from '../utils/errorResponse.js';
 import { sendExtraError, ExtraErrorCodes } from '../utils/apiErrors.js';
@@ -34,6 +33,13 @@ const require = createRequire(import.meta.url);
  * consumers"; this makes it one more.
  */
 const CONTENT_MAP: Record<ModuleType, readonly ContentShape[]> = require('@bible/core').CONTENT_MAP;
+
+/**
+ * Star re-exports of `@bible/core`'s CommonJS build are invisible to an ESM named
+ * import under Node, so this comes through `require` like CONTENT_MAP (a named
+ * import crashed the server at startup).
+ */
+const { displayVersificationOf } = require('@bible/core') as Pick<typeof import('@bible/core'), 'displayVersificationOf'>;
 
 /** Suffix of the pre-compressed sibling written beside a cached lite copy. */
 const GZ_SUFFIX = '.gz';
