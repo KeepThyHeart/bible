@@ -499,7 +499,8 @@
     "printThisFormat": "Print this format…",
     "printSavePdf": "Save as PDF…",
     "printTitle": "Print Passage",
-    "printPdfHint": "To save a PDF, choose “Save as PDF” as the printer in the print window."
+    "printPdfHint": "To save a PDF, choose “Save as PDF” as the printer in the print window.",
+    "multiRunNote": "This reference names more than one passage; only the first is selected."
   },
   "ui": {
     "passageInsert": {

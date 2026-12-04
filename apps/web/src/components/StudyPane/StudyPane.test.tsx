@@ -215,6 +215,14 @@ describe('StudyPane', () => {
     expect(passageEl?.textContent).not.toContain(':');
   });
 
+  it('keeps the chapter in the KJV label of a one-chapter book ("Jude 1:5")', () => {
+    mockBook = 65;
+    mockChapter = 1;
+    mockVerse = 5;
+    const { container } = render(<StudyPane />);
+    expect(container.querySelector('.study-pane__passage')?.textContent).toBe('Book65 1:5');
+  });
+
   it('does not render passage label when book is null', () => {
     mockBook = null;
     mockChapter = null;

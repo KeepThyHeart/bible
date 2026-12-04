@@ -203,3 +203,23 @@ describe('completeBook', () => {
     expect(completeBook('3:16', ctx)).toBeNull();
   });
 });
+
+describe('parseCommand: Synodal numbering', () => {
+  const syn: CommandContext = { ...ctx, numbering: 'synodal' };
+  const NAMES_PS = { ...syn, resolveBook: (n: string) => (n.toLowerCase() === 'ps' ? 19 : n.toLowerCase() === 'rom' ? 45 : ctx.resolveBook(n)) };
+
+  it('reads typed chapter and verse as Synodal and returns KJV', () => {
+    expect(parseCommand('Ps 22:1', NAMES_PS)).toMatchObject({ type: 'passage', book: 19, chapter: 23, verseStart: 1 });
+    expect(parseCommand('Ps 50:1', NAMES_PS)).toMatchObject({ type: 'passage', book: 19, chapter: 51, verseStart: 1 });
+    expect(parseCommand('Ps 115', NAMES_PS)).toMatchObject({ type: 'passage', book: 19, chapter: 116, verseStart: 10, verseEnd: 19 });
+    expect(parseCommand('Rom 14:24', NAMES_PS)).toMatchObject({ type: 'passage', book: 45, chapter: 16, verseStart: 25 });
+  });
+
+  it('a Synodal-only verse is not a reference', () => {
+    expect(parseCommand('Ps 151', NAMES_PS).type).not.toBe('passage');
+  });
+
+  it('kjv context is unchanged', () => {
+    expect(parseCommand('Ps 22:1', { ...NAMES_PS, numbering: 'kjv' })).toEqual({ type: 'passage', book: 19, chapter: 22, verseStart: 1 });
+  });
+});

@@ -246,8 +246,10 @@ export function parseReference(input: string, bookAliases: Record<string, number
   if (!first) return null;
   const out: ParsedReference = { ...valid, book: first.book, chapter: first.chapter };
   if (valid.verse === undefined) {
-    delete out.verse;
     delete out.endVerse;
+    // A whole Synodal chapter that starts mid KJV chapter ("Пс 115" = KJV 116:10-19) opens at that verse.
+    if (first.verse !== undefined && first.verse > 1) out.verse = first.verse;
+    else delete out.verse;
     return out;
   }
   out.verse = first.verse ?? 1;

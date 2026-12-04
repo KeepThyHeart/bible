@@ -499,7 +499,8 @@
     "printThisFormat": "以此格式打印…",
     "printSavePdf": "另存为 PDF…",
     "printTitle": "打印经文",
-    "printPdfHint": "要保存为 PDF，请在打印窗口中选择“另存为 PDF”作为打印机。"
+    "printPdfHint": "要保存为 PDF，请在打印窗口中选择“另存为 PDF”作为打印机。",
+    "multiRunNote": "此引用包含多段经文；只选中了第一段。"
   },
   "ui": {
     "passageInsert": {

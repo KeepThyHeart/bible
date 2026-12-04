@@ -55,7 +55,10 @@ export function StudyPane({ onStrongsClick, onStrongsHover, onStrongsLeave, bibl
   let passageLabel = '';
   if (displayBook && displayChapter) {
     const bookName = t(String(displayBook), { ns: 'books' });
-    passageLabel = formatPassageRef(displayBook, displayChapter, displayVerse, bookName, numbering);
+    // KJV keeps the plain "Book Ch:V" label (formatPassageRef drops the chapter for one-chapter books).
+    passageLabel = numbering === 'kjv'
+      ? (displayVerse ? `${bookName} ${displayChapter}:${displayVerse}` : `${bookName} ${displayChapter}`)
+      : formatPassageRef(displayBook, displayChapter, displayVerse, bookName, numbering);
   }
 
   // Compute sync status using shared helper

@@ -179,6 +179,8 @@ export function BibleContent({
   );
   // The element that wraps the verses, handed to the paint controllers (a popup listens there).
   const [paintContainer, setPaintContainer] = useState<HTMLElement | null>(null);
+  // App-wide display numbering (Synodal chapter/verse numbers in a Russian UI); ids stay KJV. See utils/paneNumbering. A hook: keep above the early returns.
+  const numbering = useReferenceNumbering();
 
   if (!tab) return <div class="bible-content bible-content--empty">{t('bibleContent.noTabSelected')}</div>;
 
@@ -253,8 +255,6 @@ export function BibleContent({
   // `apps/desktop/src/ui/components/BibleVerseList.tsx` for the same split.
   const contentLang = moduleStore.getBibleModules().find(m => m.abbreviation === tab.moduleAbbr)?.language_code;
   const contentDir = directionForLanguage(contentLang);
-  // App-wide display numbering (Synodal chapter/verse numbers in a Russian UI); ids stay KJV. See utils/paneNumbering.
-  const numbering = useReferenceNumbering();
 
   // Chapter navigation helpers
   const book = tab.book ? moduleStore.getBookByNumber(tab.book) : null;

@@ -16,6 +16,8 @@
  * arrives through `CommandContext` (see `commandContext.ts` for the real one).
  */
 
+import { fromDisplayRanges, type DisplayVersification } from '@bible/core/browser';
+
 export type Command =
   | { type: 'none' }
   | {
@@ -59,6 +61,11 @@ export interface CommandContext {
   bookNames(): Array<{ book: number; name: string }>;
   /** "John 3:16" / "John 3:16-18" / "John 3", as the app writes references. */
   formatRef(book: number, chapter: number, verseStart?: number, verseEnd?: number): string;
+  /**
+   * The numbering typed chapters/verses are read in (default 'kjv'). A Synodal UI converts a typed
+   * passage to KJV here, the one conversion point, so everything downstream stays KJV.
+   */
+  numbering?: DisplayVersification;
   /** Translation used when the text names none (shown in the hint). */
   defaultModule?: string;
   /** The passage currently on screen, for the hint of a bare verse. */
@@ -168,6 +175,27 @@ function parsePassage(text: string, ctx: CommandContext): Command | null {
   return null;
 }
 
+/**
+ * A typed passage is in the app's numbering; the Command carries KJV. Only the first converted run
+ * is kept (a run crossing chapters keeps its start). No KJV counterpart (Ps 151) = not a reference.
+ */
+function toKjvPassage(cmd: Command, numbering: DisplayVersification): Command | null {
+  if (numbering === 'kjv' || cmd.type !== 'passage') return cmd;
+  const range: { book: number; chapter: number; verse?: number; endVerse?: number } = { book: cmd.book, chapter: cmd.chapter };
+  if (cmd.verseStart !== undefined) range.verse = cmd.verseStart;
+  if (cmd.verseEnd !== undefined) range.endVerse = cmd.verseEnd;
+  const [first] = fromDisplayRanges([range], numbering);
+  if (!first) return null;
+  const { verseStart: _vs, verseEnd: _ve, ...rest } = cmd;
+  const out: Command = { ...rest, book: first.book, chapter: first.chapter };
+  if (first.verse !== undefined && (first.verse > 1 || cmd.verseStart !== undefined)) {
+    out.verseStart = first.verse;
+    const sameChapter = first.endChapter === undefined || first.endChapter === first.chapter;
+    if (sameChapter && first.endVerse !== undefined && first.endVerse !== first.verse) out.verseEnd = first.endVerse;
+  }
+  return out;
+}
+
 // --- hymn ------------------------------------------------------------------
 
 const HYMN_PREFIX_RE = /^(?:h|hymns?|song)(?![a-z0-9])[\s:.\-–—]*(.+)$/i;
@@ -238,7 +266,8 @@ export function parseCommand(text: string, ctx: CommandContext): Command {
   if (verse) return verse;
 
   const passage = parsePassage(t, ctx);
-  if (passage) return passage;
+  const kjvPassage = passage ? toKjvPassage(passage, ctx.numbering ?? 'kjv') : null;
+  if (kjvPassage) return kjvPassage;
 
   const hymn = parseHymn(t);
   if (hymn) return hymn;

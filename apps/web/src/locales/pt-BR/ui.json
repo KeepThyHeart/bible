@@ -499,7 +499,8 @@
     "printThisFormat": "Imprimir neste formato…",
     "printSavePdf": "Salvar como PDF…",
     "printTitle": "Imprimir passagem",
-    "printPdfHint": "Para salvar um PDF, escolha “Salvar como PDF” como impressora na janela de impressão."
+    "printPdfHint": "Para salvar um PDF, escolha “Salvar como PDF” como impressora na janela de impressão.",
+    "multiRunNote": "Esta referência indica mais de uma passagem; somente a primeira é selecionada."
   },
   "ui": {
     "passageInsert": {

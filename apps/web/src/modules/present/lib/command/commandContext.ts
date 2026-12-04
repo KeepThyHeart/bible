@@ -9,7 +9,10 @@ import { getLocalizer } from '@bible/core/browser';
 import i18n from '../../../../i18n';
 import { headerBookAliases, parseReference } from '../../../../utils/referenceParse';
 import { getAllBookNames, getLocalizedBookName } from '../../../../utils/bookNames';
+import { displayRangesForIds } from '@bible/core/browser';
 import { formatPassageRef } from '../../../../constants';
+import { getReferenceNumbering } from '../../../../utils/referenceNumbering';
+import { formatDisplayRange } from '../../../../utils/paneNumbering';
 import { moduleStore } from '../../../../stores/moduleStore';
 import type { CommandContext } from './command';
 
@@ -63,7 +66,16 @@ export function buildCommandContext(opts: CommandContextOptions = {}): CommandCo
       for (let book = 1; book <= 66; book++) out.push({ book, name: moduleStore.getBookName(book) });
       return out;
     },
+    get numbering() { return getReferenceNumbering(); },
     formatRef: (book, chapter, verseStart, verseEnd) => {
+      const numbering = getReferenceNumbering();
+      if (numbering !== 'kjv' && verseStart !== undefined) {
+        // Book/chapter/verses are KJV: label with the exact display runs ("Пс 50:3" for KJV 51:1), never a raw KJV end verse.
+        const startId = book * 1000000 + chapter * 1000 + verseStart;
+        const endId = verseEnd !== undefined && verseEnd !== verseStart ? book * 1000000 + chapter * 1000 + verseEnd : undefined;
+        const runs = displayRangesForIds(startId, endId, numbering);
+        if (runs.length > 0) return runs.map(r => formatDisplayRange(r, moduleStore.getBookName(book))).join('; ');
+      }
       const base = formatPassageRef(book, chapter, verseStart ?? null, moduleStore.getBookName(book));
       return verseStart !== undefined && verseEnd !== undefined && verseEnd !== verseStart
         ? `${base}–${verseEnd}`

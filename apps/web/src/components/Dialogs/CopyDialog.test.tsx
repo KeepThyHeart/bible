@@ -421,6 +421,31 @@ describe('CopyDialog', () => {
       }
     });
 
+    it('synodal: a prefill spanning two display runs shows both, joined with "; "', async () => {
+      setReferenceNumberingForTests('synodal');
+      const id = (v: number) => 45 * 1000000 + 16 * 1000 + v;
+      mockActiveTab = makeTab({
+        book: 45, chapter: 16, studyVerse: id(24), selectionEndVerse: id(27),
+        verses: [24, 25, 26, 27].map((v) => verseOf(45, 16, v, `T${v}`)),
+      });
+      const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
+      await tick();
+      expect(refField(container).value).toMatch(/^Romans 16:24; Romans 14:24-26$/);
+    });
+
+    it('synodal: a typed reference naming two KJV runs selects the first and says so', async () => {
+      setReferenceNumberingForTests('synodal');
+      const { container } = openOn(45, 14, 1);
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeNull();
+      setRange(container, 'Romans 14');
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeTruthy();
+      setRange(container, 'Romans 13');
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeNull();
+    });
+
     it('kjv: the opening reference is unchanged', async () => {
       setReferenceNumberingForTests('kjv');
       const { container } = openOn(19, 116, 10);

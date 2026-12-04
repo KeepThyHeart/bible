@@ -499,7 +499,8 @@
     "printThisFormat": "Imprimir con este formato…",
     "printSavePdf": "Guardar como PDF…",
     "printTitle": "Imprimir pasaje",
-    "printPdfHint": "Para guardar un PDF, elige «Guardar como PDF» como impresora en la ventana de impresión."
+    "printPdfHint": "Para guardar un PDF, elige «Guardar como PDF» como impresora en la ventana de impresión.",
+    "multiRunNote": "Esta referencia indica más de un pasaje; solo se selecciona el primero."
   },
   "ui": {
     "passageInsert": {

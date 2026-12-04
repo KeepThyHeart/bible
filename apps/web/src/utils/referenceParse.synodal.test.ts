@@ -18,6 +18,13 @@ describe('parseReference numbering', () => {
     expect(parseReference('Rom 14:24')).toMatchObject({ book: 45, chapter: 16, verse: 25 });
   });
 
+  it('synodal: a whole chapter starting mid KJV chapter opens at that verse', () => {
+    setReferenceNumberingForTests('synodal');
+    expect(parseReference('Ps 115')).toMatchObject({ book: 19, chapter: 116, verse: 10 });
+    expect(parseReference('Ps 147')).toMatchObject({ book: 19, chapter: 147, verse: 12 });
+    expect(parseReference('Ps 22')?.verse).toBeUndefined();
+  });
+
   it('synodal: a verse with no KJV counterpart is not navigable', () => {
     setReferenceNumberingForTests('synodal');
     expect(parseReference('Ps 151')).toBeNull();

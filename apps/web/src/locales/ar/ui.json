@@ -499,7 +499,8 @@
     "printThisFormat": "طباعة بهذا التنسيق…",
     "printSavePdf": "حفظ كملف PDF…",
     "printTitle": "طباعة المقطع",
-    "printPdfHint": "لحفظ ملف PDF، اختر «حفظ كملف PDF» كطابعة في نافذة الطباعة."
+    "printPdfHint": "لحفظ ملف PDF، اختر «حفظ كملف PDF» كطابعة في نافذة الطباعة.",
+    "multiRunNote": "يشير هذا المرجع إلى أكثر من مقطع؛ تم تحديد الأول فقط."
   },
   "ui": {
     "passageInsert": {

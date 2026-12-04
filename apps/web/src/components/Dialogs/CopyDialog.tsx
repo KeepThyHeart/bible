@@ -284,11 +284,13 @@ interface KjvSelection {
   startVerse: number;
   endVerse: number;
   endChapter?: number;
+  /** How many further KJV runs the typed reference also names (e.g. Synodal Rom 14 = Rom 14 + 16:25-27). Not selected. */
+  extraRuns?: number;
 }
 
 /**
  * Converts a parsed reference, typed in the app's display numbering, to KJV state. Bookless input
- * names the chapter the pane heading shows. Uses the first converted run; null when the reference
+ * names the chapter the pane heading shows. The selection model is one span, so only the first converted run is selected (extraRuns counts the rest, for a visible note); null when the reference
  * has no KJV counterpart (Ps 151). KJV numbering passes through untouched.
  */
 function toKjvSelection(p: ParsedReference, numbering: DisplayVersification, tabBook: number, tabChapter: number): KjvSelection | null {
@@ -303,23 +305,26 @@ function toKjvSelection(p: ParsedReference, numbering: DisplayVersification, tab
     range.verse = p.startVerse;
     if (!whole) range.endVerse = p.endVerse;
   }
-  const [first] = kjvRanges([range], numbering);
+  const [first, ...more] = kjvRanges([range], numbering);
   if (!first) return null;
   const sv = first.verse ?? 1;
   const multi = first.endChapter !== undefined && first.endChapter > first.chapter;
   const ev = first.verse === undefined || (multi && first.endVerse === undefined)
     ? Infinity
     : first.endVerse ?? first.verse;
-  return { chapter: first.chapter, startVerse: sv, endVerse: ev, endChapter: multi ? first.endChapter : undefined };
+  return { chapter: first.chapter, startVerse: sv, endVerse: ev, endChapter: multi ? first.endChapter : undefined, extraRuns: more.length };
 }
 
 /** "Book Ch:V[-V]" built from EXACT display ranges so re-parsing it selects the same KJV verses. */
 function displayRefText(bookName: string, book: number, startId: number, endId: number | undefined, numbering: DisplayVersification): string {
-  const [r] = displayRangesForIds(startId, endId, numbering);
-  if (!r) return bookName;
-  const base = `${bookName} ${r.chapter}:${r.verse ?? 1}`;
-  if (r.endChapter && r.endChapter !== r.chapter) return `${base}-${r.endChapter}:${r.endVerse ?? 1}`;
-  return r.endVerse && r.endVerse !== r.verse ? `${base}-${r.endVerse}` : base;
+  const runs = displayRangesForIds(startId, endId, numbering);
+  if (runs.length === 0) return bookName;
+  // A KJV span can be several display runs (Rom 16:24-27); show them all, joined with "; ".
+  return runs.map((r) => {
+    const base = `${bookName} ${r.chapter}:${r.verse ?? 1}`;
+    if (r.endChapter && r.endChapter !== r.chapter) return `${base}-${r.endChapter}:${r.endVerse ?? 1}`;
+    return r.endVerse && r.endVerse !== r.verse ? `${base}-${r.endVerse}` : base;
+  }).join('; ');
 }
 
 /**
@@ -425,6 +430,7 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
   const [fetchingVerses, setFetchingVerses] = useState(false);
   const [isWholeBook, setIsWholeBook] = useState(false);
   const [parsedEndChapter, setParsedEndChapter] = useState(0);
+  const [extraRuns, setExtraRuns] = useState(0);
 
   const tab = useStore(bibleStore, () => bibleStore.getActiveTab());
   const numbering = useReferenceNumbering();
@@ -628,6 +634,7 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
     const typed = parseReferenceRange(stripBidiControls(value), bookAliases);
     const kjv = typed ? toKjvSelection(typed, numbering, tab.book ?? 0, tab.chapter ?? 0) : null;
     if (typed && kjv) {
+      setExtraRuns(kjv.extraRuns ?? 0);
       const parsed = { ...typed, ...kjv };
       setStartVerse(parsed.startVerse);
       setEndVerse(parsed.endVerse);
@@ -885,6 +892,11 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
               onInput={(e) => handleRefChange((e.target as HTMLInputElement).value)}
             />
           </label>
+          {extraRuns > 0 && (
+            <div class="copy-dialog__ref-note" role="note">
+              {t('copyDialog.multiRunNote', { defaultValue: 'This reference names more than one passage; only the first is selected.' })}
+            </div>
+          )}
         </div>
 
         {/* Formats and their options on the left, live preview on the right —
