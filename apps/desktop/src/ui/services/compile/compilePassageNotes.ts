@@ -126,7 +126,8 @@ export async function compilePassageNotes(
     displayVersionNumber: false,
     wordsOfChristInRed: o.redLetters,
     referencePosition: o.verseLabel === 'reference' ? 'before' : 'none',
-    verseNumbers: o.verseLabel === 'number' ? 'parenthetical' : 'none',
+    verseNumbers: o.verseLabel === 'number' ? 'number' : 'none',
+    parentheses: true,
     commentPlaceholders: false,
   } as Parameters<typeof buildInsertHtml>[3];
 

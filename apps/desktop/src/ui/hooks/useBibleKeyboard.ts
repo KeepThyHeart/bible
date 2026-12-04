@@ -57,6 +57,8 @@ interface UseBibleKeyboardParams {
   activeTab: BibleTabInfo | undefined;
   canGoBack: () => boolean;
   goBackWithScroll: () => void;
+  canGoForward?: () => boolean;
+  goForwardWithScroll?: () => void;
   handlePreviousChapter: () => void;
   handleNextChapter: () => void;
   setCopyOptionsDialog: React.Dispatch<React.SetStateAction<CopyOptionsDialogState | null>>;
@@ -92,6 +94,8 @@ export function useBibleKeyboard({
   activeTab,
   canGoBack,
   goBackWithScroll,
+  canGoForward,
+  goForwardWithScroll,
   handlePreviousChapter,
   handleNextChapter,
   setCopyOptionsDialog,
@@ -109,6 +113,8 @@ export function useBibleKeyboard({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!((e.ctrlKey || e.metaKey) && e.key === 'c')) return;
+      // Another widget already answered this Ctrl+C (a search result row copies itself).
+      if (e.defaultPrevented) return;
 
       // Where is the caret? A DOM text selection inside the Bible pane means
       // the reader wants those words; one outside it means they are copying
@@ -196,20 +202,21 @@ export function useBibleKeyboard({
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [currentVerses, selectedVerseId, selectionEndVerseId, setCopyOptionsDialog, panelId]);
 
-  // Alt+Left for navigation history. There is deliberately no Alt+Right: the
-  // pane has no forward button either - anything ahead of the cursor is
-  // reachable by name from the history menu.
+  // Alt+Left / Alt+Right: the toolbar's Back and Forward buttons.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && e.key === 'ArrowLeft' && canGoBack()) {
         e.preventDefault();
         goBackWithScroll();
+      } else if (e.altKey && e.key === 'ArrowRight' && canGoForward?.() && goForwardWithScroll) {
+        e.preventDefault();
+        goForwardWithScroll();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [canGoBack, goBackWithScroll]);
+  }, [canGoBack, goBackWithScroll, canGoForward, goForwardWithScroll]);
 
   // Alt+Up/Down for chapter navigation, Ctrl+G, Ctrl+Shift+N
   useEffect(() => {

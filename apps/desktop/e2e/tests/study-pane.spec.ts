@@ -150,11 +150,11 @@ test.describe('Study Pane', () => {
       await expect(pane.getByText(/Cross-References/)).toBeVisible({ timeout: 15000 });
       await expect(pane.getByText(/Treasury of Scripture Knowledge/).first()).toBeVisible();
 
-      // The references themselves, not just the section chrome. Abbreviated
-      // ("Jn 3:10"), because this pane now renders its references through
-      // `collapseReferencesStructured` at `format: 'short'` for parity with the
-      // web Study pane, rather than a full book name per entry on its own line.
-      await expect(pane.getByText(/Jn\s*3:\s*10/)).toBeVisible({ timeout: 15000 });
+      // The references themselves, not just the section chrome. Found by the
+      // link's accessible name, which is always the full reference: the visible
+      // label is collapsed, and a reference in the verse's own chapter prints as
+      // just "10" (TSK order, relative to the verse - see ReferenceCollapser).
+      await expect(pane.getByRole('button', { name: /John 3:10\b/ }).first()).toBeVisible({ timeout: 15000 });
     });
 
     test('should show commentary summaries with word counts', async ({ window }) => {

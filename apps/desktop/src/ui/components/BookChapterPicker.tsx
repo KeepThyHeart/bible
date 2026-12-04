@@ -17,6 +17,7 @@ import { sanitizeHtml } from '../utils/sanitize';
 // shared with the search distribution sparkline so a book is the same hue
 // wherever the reader meets it.
 import { sectionButtonStyle } from '../constants/bibleSections';
+import { PaneOverlay } from './shared/PaneOverlay';
 
 interface BookChapterPickerProps {
   isOpen: boolean;
@@ -118,10 +119,8 @@ const BookChapterPicker: React.FC<BookChapterPickerProps> = ({ isOpen, onClose, 
   };
 
   return (
-    <div
-      className="fixed inset-0 bg-background-overlay z-50 flex items-center justify-center"
-      onClick={onClose}
-    >
+    // Portalled out of the dockview pane so the splitter cannot paint over it - see PaneOverlay.
+    <PaneOverlay onDismiss={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -154,7 +153,7 @@ const BookChapterPicker: React.FC<BookChapterPickerProps> = ({ isOpen, onClose, 
           }}
         />
       </div>
-    </div>
+    </PaneOverlay>
   );
 };
 

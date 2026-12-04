@@ -515,6 +515,10 @@
         "heading-per-verse": {
           "name": "عنوان برای هر آیه",
           "description": "یک عنوان برای هر آیه و متن آیه در زیر آن"
+        },
+        "reference-first": {
+          "name": "Reference first",
+          "description": "Bold reference on the first verse, then verse numbers, one verse per line"
         }
       },
       "formatShortcutHint": "برای انتخاب قالب {first}–{last} را فشار دهید",
@@ -526,13 +530,17 @@
       "verseNumbersParenthetical": "در پرانتز (16)",
       "verseNumbersSuperscript": "بالانویس ¹⁶",
       "verseNumbersNone": "هیچ",
+      "verseNumbersNumber": "اعداد",
+      "referenceFirstVerse": "روی آیه اول",
+      "parenthesesLabel": "پرانتز",
       "headingLevelLabel": "سطح عنوان",
       "quoteMarksLabel": "نشانه‌های نقل‌قول",
       "quoteMarksNone": "هیچ",
       "commentPlaceholdersLabel": "جا برای نظر در زیر هر آیه",
       "verseHeading": "آیهٔ {verse}",
       "commentPlaceholderText": "[نظرات دربارهٔ {reference}]",
-      "verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها"
+      "verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها",
+      "boldReferencesLabel": "Bold references and verse numbers"
     }
   },
   "feedbackDialog": {
@@ -894,7 +902,7 @@
     "book": "کتاب {number}"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "یک ارجاع تایپ کنید یا جستجو کنید... (مثلاً یوحنا 3:16، نجات)",
+    "typeABookOrReference": "نام کتاب یا یک ارجاع را تایپ کنید... (مثلاً یوحنا 3:16)",
     "oldTestament": "عهد عتیق",
     "newTestament": "عهد جدید",
     "noMatchingBooks": "کتاب مطابقی یافت نشد",

@@ -515,6 +515,10 @@
         "heading-per-verse": {
           "name": "כותרות פסוקים",
           "description": "כותרת לכל פסוק ומתחתיה הפסוק המצוטט"
+        },
+        "reference-first": {
+          "name": "Reference first",
+          "description": "Bold reference on the first verse, then verse numbers, one verse per line"
         }
       },
       "formatShortcutHint": "יש ללחוץ על {first}–{last} כדי לבחור תבנית",
@@ -526,13 +530,17 @@
       "verseNumbersParenthetical": "בסוגריים (16)",
       "verseNumbersSuperscript": "כתב עילי ¹⁶",
       "verseNumbersNone": "ללא",
+      "verseNumbersNumber": "מספרים",
+      "referenceFirstVerse": "בפסוק הראשון",
+      "parenthesesLabel": "סוגריים",
       "headingLevelLabel": "רמת כותרת",
       "quoteMarksLabel": "סימני ציטוט",
       "quoteMarksNone": "ללא",
       "commentPlaceholdersLabel": "מקום להערות מתחת לכל פסוק",
       "verseHeading": "פסוק {verse}",
       "commentPlaceholderText": "[הערות עבור {reference}]",
-      "verseNumbersFirstFull": "הפניה מלאה בפסוק הראשון (יוחנן 3:16), ואחריו מספרים"
+      "verseNumbersFirstFull": "הפניה מלאה בפסוק הראשון (יוחנן 3:16), ואחריו מספרים",
+      "boldReferencesLabel": "Bold references and verse numbers"
     }
   },
   "feedbackDialog": {
@@ -894,7 +902,7 @@
     "book": "ספר {number}"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "יש להקליד הפניה או חיפוש... (למשל יוחנן 3:16, גאולה)",
+    "typeABookOrReference": "יש להקליד ספר או הפניה... (למשל יוחנן 3:16)",
     "oldTestament": "הברית הישנה",
     "newTestament": "הברית החדשה",
     "noMatchingBooks": "אין ספרים תואמים",

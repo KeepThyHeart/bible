@@ -515,6 +515,10 @@
         "heading-per-verse": {
           "name": "逐节标题",
           "description": "每节经文单独设标题，正文引用列于标题之下"
+        },
+        "reference-first": {
+          "name": "出处在前",
+          "description": "首节以粗体显示出处，其后为节号，每节一行"
         }
       },
       "formatShortcutHint": "按 {first}–{last} 选择格式",
@@ -526,13 +530,17 @@
       "verseNumbersParenthetical": "括号形式 (16)",
       "verseNumbersSuperscript": "上标 ¹⁶",
       "verseNumbersNone": "无",
+      "verseNumbersNumber": "数字",
+      "referenceFirstVerse": "在第一节",
+      "parenthesesLabel": "括号",
       "headingLevelLabel": "标题级别",
       "quoteMarksLabel": "引号",
       "quoteMarksNone": "无",
       "commentPlaceholdersLabel": "在每节经文下方留出批注空间",
       "verseHeading": "第 {verse} 节",
       "commentPlaceholderText": "[{reference} 的批注]",
-      "verseNumbersFirstFull": "首节显示完整出处（约 3:16），其后只显示节号"
+      "verseNumbersFirstFull": "首节显示完整出处（约 3:16），其后只显示节号",
+      "boldReferencesLabel": "出处和节号加粗"
     }
   },
   "feedbackDialog": {
@@ -894,7 +902,7 @@
     "book": "第 {number} 卷"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "输入经文出处或搜索内容…（例如：约翰福音 3:16、救赎）",
+    "typeABookOrReference": "输入书卷名或经文出处...（例如：约翰福音 3:16）",
     "oldTestament": "旧约",
     "newTestament": "新约",
     "noMatchingBooks": "没有匹配的书卷",

@@ -13,9 +13,12 @@ import React, { useMemo } from 'react';
 import PassageDialog from './PassageDialog';
 import type { BibleVerse, VerseContext } from '../services/verseCopyService';
 import { getDisplayReference } from '../services/verseRangeService';
+import { getLocalizedReferenceParser } from '../services/localizedReferenceParser';
 
 export interface CopyOptionsDialogProps {
   verses: BibleVerse | BibleVerse[];
+  /** `verses` split into separate passages (several search results), each copied on its own. */
+  passages?: BibleVerse[][];
   context: VerseContext;
   /** Bible translation abbreviation for fetching new verses */
   bibleAbbreviation?: string;
@@ -27,6 +30,7 @@ export interface CopyOptionsDialogProps {
 
 const CopyOptionsDialog: React.FC<CopyOptionsDialogProps> = ({
   verses,
+  passages,
   context,
   bibleAbbreviation,
   onClose,
@@ -34,15 +38,21 @@ const CopyOptionsDialog: React.FC<CopyOptionsDialogProps> = ({
   printFirst,
 }) => {
   const versesArray = useMemo(() => (Array.isArray(verses) ? verses : [verses]), [verses]);
+  // Several passages: "John 3:16; Matthew 2:15", which the reference box reads back as the same passages.
   const reference = useMemo(
-    () => getDisplayReference(versesArray, context.bookName),
-    [versesArray, context.bookName],
+    () => passages && passages.length > 1
+      ? passages
+        .map(p => getDisplayReference(p, getLocalizedReferenceParser().getBookName(p[0].book_number)))
+        .join('; ')
+      : getDisplayReference(versesArray, context.bookName),
+    [passages, versesArray, context.bookName],
   );
 
   return (
     <PassageDialog
       mode="copy"
       verses={versesArray}
+      passages={passages}
       referenceText={reference}
       translation={bibleAbbreviation || context.translation}
       onClose={onClose}

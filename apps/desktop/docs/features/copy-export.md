@@ -76,7 +76,7 @@ John 3:16-17 (KJV) “For God so loved the world, ... For God sent not his Son, 
 | `src/ui/components/notes/editor/usePassageResolver.ts` | Reference parsing, translation choice and **debounced** fetching, shared by every mode. Parses with `allowWholeBook: true` (this dialog only ever takes a reference, so a bare `"John"` is unambiguous - unlike the search box, where it is a word to look for) and resolves the span with `verseExpansionService.resolveReferenceRange` rather than its own arithmetic, so `"John 3"`, `"John 3-5"` and a whole book all resolve to the end of the span rather than to a single verse. Seeded with `initialVerses` so a caller that already has a passage does not blank and re-fetch |
 | `src/ui/components/shared/VerseFormatPicker.tsx` | The format chooser - one radio per format in `formatCatalog` order, each with its number badge, name and description. The descriptions are load-bearing: the list is short because two entries would otherwise look alike, and saying what each one does is the other half of that. A retired format appears only when it is the one selected |
 | `src/ui/components/FormatOptionsPanel.tsx` | The two options every format understands: "Display translation" and "Words of Christ in red". Rendered by every mode of the passage dialog |
-| `src/ui/components/PassageMarkupOptionsPanel.tsx` | The shape controls for whichever of the four note-insertion formats is selected - reference placement, verse numbering ("In parentheses (16)" / "Superscript ¹⁶" / "None"), heading level, quote marks, comment room |
+| `src/ui/components/PassageMarkupOptionsPanel.tsx` | The shape controls for whichever of the four note-insertion formats is selected - reference placement, verse numbering ("Numbers" / "Superscript ¹⁶" / "None"), parentheses, bold, heading level, quote marks, comment room. Parentheses and bold are hidden while the other choices leave them nothing to apply to |
 
 ### Services
 
@@ -179,8 +179,10 @@ Three things the clipboard path decides for these shapes:
 
 | Option | Formats | Effect |
 |---|---|---|
-| `referencePosition` | all four | Reference **Before**, **After**, or **None** |
-| `verseNumbers` | all four | **In parentheses (16)**, **Superscript ¹⁶**, **Full reference on first verse**, or **None**. Each option is a *name* with its example beside it. *Full reference on first verse* writes `(John 3:16)` before the first verse and a bare `(17)` before each later one, switching to `(4:1)` where a multi-chapter passage crosses a chapter; the separate reference block is dropped for this style (it would only repeat the first verse), and an inline quote already leads with its reference so it is unchanged. Stored in the note's expansion options like the others |
+| `referencePosition` | all but Reference first | Reference **Before**, **After**, **On first verse**, or **None**. *On first verse* writes the reference in place of the first verse's number (`John 3:16 For God...`) instead of as a block; after it, only the verse where a chapter changes carries the chapter (`4:1`). Reference first is always *On first verse*. An inline quote does not offer it and reads it as *Before* |
+| `verseNumbers` | all | **Numbers**, **Superscript ¹⁶**, or **None**. A number carries the chapter (`4:1`) in a passage that crosses one. Older builds stored `parenthetical`, `first-full` and `first-full-bare`; `resolvePassageMarkupOptions` reads them as Numbers with parentheses, and the last two also as reference *On first verse* (`first-full-bare` without parentheses). Stored in the note's expansion options like the others |
+| `parentheses` | all | `(16)` rather than `16`, and `(John 3:16)` rather than `John 3:16` for a reference on the first verse. Shown only when there is a plain number or a first-verse reference; a superscript never takes them |
+| `boldReferences` | all | Bold the reference wherever it is placed (the block before or after, an inline quote's, the first verse's) and every verse number. Shown only when there is a reference or a number |
 | `headingLevel` | Verse headings | H1-H3 (`EDITOR_HEADING_LEVELS`; the note editor's schema has no more, though the core type allows H1-H6) |
 | `quoteMarks` | Inline quote | `“”`, `‘’`, or none |
 | `commentPlaceholders` | the per-verse shapes | A labelled paragraph under each verse to write into |

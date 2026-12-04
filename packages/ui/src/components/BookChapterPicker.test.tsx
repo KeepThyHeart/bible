@@ -16,7 +16,7 @@ function setup(props: Partial<BookChapterPickerProps> = {}) {
   return { onPick, onClose, ...utils };
 }
 
-const input = () => screen.getByPlaceholderText(/Type a reference/);
+const input = () => screen.getByPlaceholderText(/Type a book or reference/);
 
 describe('BookChapterPicker: book list', () => {
   it('shows the heading, both testaments and one cell per book', () => {

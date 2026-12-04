@@ -53,7 +53,7 @@ export const DEFAULT_BOOK_CHAPTER_PICKER_LABELS: BookChapterPickerLabels = {
   back: 'Back',
   close: 'Close',
   go: 'Go',
-  referencePlaceholder: 'Type a reference or search... (e.g. John 3:16, love)',
+  referencePlaceholder: 'Type a book or reference... (e.g. John 3:16)',
   oldTestament: 'Old Testament',
   newTestament: 'New Testament',
   noMatchingBooks: 'No matching books',

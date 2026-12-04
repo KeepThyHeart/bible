@@ -90,12 +90,14 @@ describe('the toolbar and Tab open the same passage dialog', () => {
     availableBibles = [{ abbreviation: 'KJV', name: 'King James Version' }];
   });
 
-  it('asks for a reference, and offers nothing to format until it has one', async () => {
+  it('asks for a reference, offering the formats but no preview until it has one', async () => {
     await openFromToolbar();
 
     expect(await screen.findByTestId('passage-reference-input')).toBeInTheDocument();
-    // No preview and no format list yet - there is nothing to lay out.
+    // A format can be chosen first; only the preview waits for verses.
+    expect(screen.getAllByRole('radio').length).toBeGreaterThan(0);
     expect(screen.queryByTestId('verse-expand-preview')).not.toBeInTheDocument();
+    expect(screen.getByTestId('passage-reference-status')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Insert' })).toBeDisabled();
   });
 
@@ -212,16 +214,16 @@ describe('the toolbar and Tab open the same passage dialog', () => {
     await screen.findByTestId('verse-expand-preview', {}, { timeout: 3000 });
 
     input.focus();
-    fireEvent.keyDown(input, { key: '3' });
+    fireEvent.keyDown(input, { key: '4' });
 
-    // Still on the shape the toolbar entry point names, not on format 3.
+    // Still on the shape the toolbar entry point names, not on format 4.
     expect((screen.getByRole('radio', { name: /Block quote/ }) as HTMLInputElement).checked)
       .toBe(true);
 
     // Out of the field, the same key picks a format.
     const picker = screen.getByRole('radio', { name: /Block quote/ });
     picker.focus();
-    fireEvent.keyDown(picker, { key: '3' });
+    fireEvent.keyDown(picker, { key: '4' });
     expect((screen.getByRole('radio', { name: /Inline quote/ }) as HTMLInputElement).checked)
       .toBe(true);
   });
@@ -234,7 +236,7 @@ describe('the toolbar and Tab open the same passage dialog', () => {
     });
     await screen.findByTestId('verse-expand-preview', {}, { timeout: 3000 });
 
-    expect(screen.getByTestId('format-shortcut-hint').textContent).toMatch(/1.*5/);
+    expect(screen.getByTestId('format-shortcut-hint').textContent).toMatch(/1.*6/);
   });
 
   // "Always use this format" governs what Tab does. From the toolbar the user

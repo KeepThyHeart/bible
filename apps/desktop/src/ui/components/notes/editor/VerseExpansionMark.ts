@@ -22,6 +22,7 @@
 import { Mark, mergeAttributes } from '@tiptap/core';
 import type {
   HeadingLevel,
+  LegacyVerseNumberStyle,
   PassageInsertOptions,
   PassageReferencePosition,
   QuoteMarkStyle,
@@ -45,8 +46,9 @@ export function newExpansionId(): string {
   return `exp-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
 }
 
-const REFERENCE_POSITIONS = ['before', 'after', 'none'];
-const VERSE_NUMBER_STYLES = ['parenthetical', 'superscript', 'none'];
+const REFERENCE_POSITIONS = ['before', 'after', 'first-verse', 'none'];
+// Today's values and those of earlier builds; `resolvePassageMarkupOptions` turns the old ones into today's.
+const VERSE_NUMBER_STYLES = ['number', 'superscript', 'none', 'parenthetical', 'first-full', 'first-full-bare'];
 const QUOTE_MARK_STYLES = ['double', 'single', 'none'];
 
 function readEnum<T extends string>(value: unknown, allowed: string[]): T | undefined {
@@ -78,8 +80,10 @@ function parseOptions(value: string | null): PassageInsertOptions | null {
     // what lets "change format" reopen an H2-per-verse passage as an H2 one.
     const referencePosition = readEnum<PassageReferencePosition>(parsed.referencePosition, REFERENCE_POSITIONS);
     if (referencePosition) options.referencePosition = referencePosition;
-    const verseNumbers = readEnum<VerseNumberStyle>(parsed.verseNumbers, VERSE_NUMBER_STYLES);
+    const verseNumbers = readEnum<VerseNumberStyle | LegacyVerseNumberStyle>(parsed.verseNumbers, VERSE_NUMBER_STYLES);
     if (verseNumbers) options.verseNumbers = verseNumbers;
+    if (typeof parsed.parentheses === 'boolean') options.parentheses = parsed.parentheses;
+    if (typeof parsed.boldReferences === 'boolean') options.boldReferences = parsed.boldReferences;
     const quoteMarks = readEnum<QuoteMarkStyle>(parsed.quoteMarks, QUOTE_MARK_STYLES);
     if (quoteMarks) options.quoteMarks = quoteMarks;
     if (

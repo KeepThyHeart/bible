@@ -101,6 +101,7 @@ export const createTabSlice: StateCreator<BibleState, [], [], TabSlice> = (set, 
           bookName: currentBookName,
           abbreviation,
         }],
+        forwardStack: [],
         studyOptionsByTab: newStudyOptionsMap,
       }, createDefaultPanelState)
     });

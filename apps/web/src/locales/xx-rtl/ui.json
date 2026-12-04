@@ -512,6 +512,10 @@
           "name": "‏Inline quote‏",
           "description": "‏Reference and quotation on one line, inside the sentence‏"
         },
+        "reference-first": {
+          "name": "‏Reference first‏",
+          "description": "‏Bold reference on the first verse, then verse numbers, one verse per line‏"
+        },
         "heading-per-verse": {
           "name": "‏Verse headings‏",
           "description": "‏A heading per verse with the verse quoted beneath it‏"
@@ -526,13 +530,17 @@
       "verseNumbersParenthetical": "‏In parentheses (16)‏",
       "verseNumbersSuperscript": "‏Superscript ¹⁶‏",
       "verseNumbersNone": "‏None‏",
+      "verseNumbersNumber": "‏Numbers‏",
+      "referenceFirstVerse": "‏On first verse‏",
+      "parenthesesLabel": "‏Parentheses‏",
       "headingLevelLabel": "‏Heading level‏",
       "quoteMarksLabel": "‏Quote marks‏",
       "quoteMarksNone": "‏None‏",
       "commentPlaceholdersLabel": "‏Room to comment under each verse‏",
       "verseHeading": "‏Verse {verse}‏",
       "commentPlaceholderText": "‏[Comments for {reference}]‏",
-      "verseNumbersFirstFull": "‏Full reference on first verse (John 3:16), then numbers‏"
+      "verseNumbersFirstFull": "‏Full reference on first verse (John 3:16), then numbers‏",
+      "boldReferencesLabel": "‏Bold references and verse numbers‏"
     }
   },
   "feedbackDialog": {
@@ -894,7 +902,7 @@
     "book": "‏Book {number}‏"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "‏Type a reference or search... (e.g. John 3:16, redemption)‏",
+    "typeABookOrReference": "‏Type a book or reference... (e.g. John 3:16)‏",
     "oldTestament": "‏Old Testament‏",
     "newTestament": "‏New Testament‏",
     "noMatchingBooks": "‏No matching books‏",
