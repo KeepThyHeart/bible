@@ -44,8 +44,8 @@ modules:
       - install -Dm755 keep-thy-heart-bible-reader.sh /app/bin/keep-thy-heart-bible-reader
       - install -Dm644 com.keepthyheart.BibleReader.desktop /app/share/applications/com.keepthyheart.BibleReader.desktop
       - install -Dm644 com.keepthyheart.BibleReader.metainfo.xml /app/share/metainfo/com.keepthyheart.BibleReader.metainfo.xml
-      - install -Dm644 icon-256.png /app/share/icons/hicolor/256x256/apps/com.keepthyheart.BibleReader.png
-      - install -Dm644 icon-512.png /app/share/icons/hicolor/512x512/apps/com.keepthyheart.BibleReader.png
+      # The icon the deb ships (rasterised from admin/brand/icon.svg at build time), renamed to the app id.
+      - install -Dm644 extracted/usr/share/icons/hicolor/512x512/apps/keep-thy-heart-bible-reader.png /app/share/icons/hicolor/512x512/apps/com.keepthyheart.BibleReader.png
     sources:
       # RELEASE-UPDATE: change url + sha256 for each new version.
       - type: file
@@ -68,9 +68,3 @@ modules:
         path: com.keepthyheart.BibleReader.desktop
       - type: file
         path: com.keepthyheart.BibleReader.metainfo.xml
-      - type: file
-        path: icons/256.png
-        dest-filename: icon-256.png
-      - type: file
-        path: icons/512.png
-        dest-filename: icon-512.png

@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: KeepThyHeart.BibleReader
+PackageVersion: 1.0.0
+PackageLocale: en-US
+Publisher: Keep Thy Heart
+PublisherUrl: https://github.com/KeepThyHeart
+PublisherSupportUrl: https://github.com/KeepThyHeart/bible/issues
+PackageName: Keep Thy Heart Bible Reader
+PackageUrl: https://docs.bible.keepthyheart.com
+License: GPL-3.0-or-later
+LicenseUrl: https://github.com/KeepThyHeart/bible/blob/v1.0.0/LICENSE
+Copyright: Copyright (C) Peter Rankin
+ShortDescription: An open-source Bible study app that works offline.
+Description: |-
+  Keep Thy Heart Bible Reader is a free, open-source Bible study app. Read the
+  King James Version with commentaries, dictionaries and Strong's lexicons,
+  search, and keep notes, all stored on your own computer. No ads, no tracking.
+Moniker: keepthyheart-bible
+Tags:
+  - bible
+  - kjv
+  - scripture
+  - offline
+  - study
+  - open-source
+ReleaseNotesUrl: https://github.com/KeepThyHeart/bible/releases/tag/v1.0.0
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0
