@@ -22,7 +22,7 @@ import { isReadOnlyDatabaseError } from '../Data/Core/Errors';
 import { BibleVerse } from '../Data/Models/Bible/BibleVerse';
 import { WordFamilyService, WordFamilyMember } from './WordFamilyService';
 import { ENGLISH_STOP_WORDS } from './Search/StopWords';
-import { isEnglishLanguage } from '../Data/Access/Fts5/Fts5Language';
+import { foldWord, isEnglishLanguage } from '../Data/Access/Fts5/Fts5Language';
 import { hasModuleTable, moduleKeywordIndex } from '../Data/Access/Fts5/ModuleKeywordIndex';
 
 /**
@@ -293,8 +293,15 @@ export class BibleSearchService implements ISearchService {
 
   /** The `language_code` of a registered module (undefined when unknown, which counts as English). */
   private languageOf(moduleAbbr: string): string | undefined {
-    return this.bibleModules.get(this.canonicalModuleName(moduleAbbr))?.getModuleInfo()?.languageCode;
+    const repo = this.bibleModules.get(this.canonicalModuleName(moduleAbbr));
+    if (!repo) return undefined;
+    // Cached per repository instance: a reopened module is a new instance, so it is read again.
+    if (this.languageCache.get(repo) === undefined) {
+      this.languageCache.set(repo, { value: repo.getModuleInfo()?.languageCode });
+    }
+    return this.languageCache.get(repo)!.value;
   }
+  private readonly languageCache = new WeakMap<object, { value: string | undefined }>();
 
   /** The registered modules among `options`' selection whose language is English. */
   private englishOnlyOptions<T extends SearchOptions>(options: T): T | null {
@@ -1396,7 +1403,13 @@ export class BibleSearchService implements ISearchService {
   private highlighterFor(moduleAbbr: string, repo: IBibleRepository): Fts5Highlighter {
     let highlighter = this.highlighters.get(moduleAbbr);
     if (!highlighter) {
-      highlighter = new Fts5Highlighter(repo.getSql(), undefined, repo.getModuleInfo()?.languageCode);
+      // A v0.1 module's own `bible_verse_fts` is always Porter and is queried without a
+      // language, so its highlighter must behave the same way (no language = English).
+      highlighter = new Fts5Highlighter(
+        repo.getSql(),
+        undefined,
+        shipsInModuleIndex(repo) ? undefined : repo.getModuleInfo()?.languageCode
+      );
       this.highlighters.set(moduleAbbr, highlighter);
     }
     return highlighter;
@@ -1437,6 +1450,20 @@ export class BibleSearchService implements ISearchService {
   private async highlightMatches(text: string, terms: string[], language?: string): Promise<string> {
     let highlighted = text;
 
+    if (!isEnglishLanguage(language)) {
+      // Folding-aware: marks the text as written ("Señor" for `senor`, "ё" for `е`).
+      const ranges = this.foldedTermRanges(text, terms, language)
+        .sort((a, b) => a.startPos - b.startPos || b.endPos - a.endPos);
+      let out = '';
+      let cursor = 0;
+      for (const r of ranges) {
+        if (r.startPos < cursor) continue;
+        out += `${text.slice(cursor, r.startPos)}<strong><u>${text.slice(r.startPos, r.endPos)}</u></strong>`;
+        cursor = r.endPos;
+      }
+      return out + text.slice(cursor);
+    }
+
     for (const term of terms) {
       // Skip common stop words - they match nearly every verse and add noise
       if (isEnglishLanguage(language) && ENGLISH_STOP_WORDS.has(term.toLowerCase())) continue;
@@ -1448,9 +1475,35 @@ export class BibleSearchService implements ISearchService {
   }
 
   /**
+   * Where each term occurs in `text` when diacritics (and Russian ё) are ignored,
+   * as the module's index ignores them. The fold keeps one character per
+   * character, so offsets are valid in the original text.
+   */
+  private foldedTermRanges(text: string, terms: string[], language?: string): Match[] {
+    const fold = (s: string): string =>
+      Array.from(s).map(ch => {
+        const f = foldWord(ch, language);
+        return f.length === ch.length ? f : ch;
+      }).join('');
+    const folded = fold(text);
+    const out: Match[] = [];
+    for (const term of terms) {
+      const t = fold(term);
+      if (!t) continue;
+      const regex = new RegExp(this.escapeRegex(t), 'g');
+      let m;
+      while ((m = regex.exec(folded)) !== null) {
+        out.push({ term, startPos: m.index, endPos: m.index + t.length });
+      }
+    }
+    return out;
+  }
+
+  /**
    * Extract match positions from text
    */
   private extractMatches(text: string, terms: string[], language?: string): Match[] {
+    if (!isEnglishLanguage(language)) return this.foldedTermRanges(text, terms, language);
     const matches: Match[] = [];
 
     for (const term of terms) {
@@ -1624,7 +1677,11 @@ export class BibleSearchService implements ISearchService {
     // Find positions of all matched terms (deduplicated by position to avoid counting overlapping matches)
     const matchPositions: Array<{ pos: number; term: string }> = [];
 
-    for (const term of terms) {
+    if (!isEnglishLanguage(language)) {
+      for (const m of this.foldedTermRanges(text, terms, language)) matchPositions.push({ pos: m.startPos, term: m.term });
+    }
+
+    for (const term of isEnglishLanguage(language) ? terms : []) {
       if (isEnglishLanguage(language) && ENGLISH_STOP_WORDS.has(term.toLowerCase())) continue;
       const regex = new RegExp(this.escapeRegex(term), 'gi');
       let match;

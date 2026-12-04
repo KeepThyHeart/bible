@@ -35,6 +35,10 @@ import { foldWord, isCjkLanguage, isEnglishLanguage, prepareIndexText, stemWord,
  * const chapter = repo.getChapter(43, 3); // John 3
  * ```
  */
+/** Version of the book-level proximity index builder; bump to force a rebuild of existing indexes. */
+const BOOK_SEARCH_BUILDER_VERSION = '2';
+const BOOK_SEARCH_VERSION_TABLE = 'book_search_builder';
+
 export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> implements IBibleRepository {
   constructor(sql: ISql) { super(sql); }
 
@@ -496,18 +500,23 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
    *
    * @returns true when the tables are present and usable.
    */
+  private searchTablesChecked = false;
   ensureSearchTablesExist(): boolean {
     const tableExists = this.sql.queryOne(`
       SELECT name FROM sqlite_master
       WHERE type='table' AND name='book_search_metadata'
     `);
 
-    if (tableExists) {
+    if (tableExists && this.searchTablesChecked) return true;
+    if (tableExists && !this.bookSearchIndexIsStale()) {
+      this.searchTablesChecked = true;
       return true;
     }
 
     try {
+      if (tableExists) this.dropBookSearchTables();
       this.createBookSearchTables();
+      this.searchTablesChecked = true;
       return true;
     } catch (e) {
       // Read-only module (the normal case for a shipped file). Not an error:
@@ -517,6 +526,33 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
       }
       throw e;
     }
+  }
+
+  /**
+   * Is the existing book-level proximity index built by an older builder or with
+   * another tokenizer than this module's language needs (an old Porter index on
+   * a Spanish module, or Chinese positions counted on unprepared text)? Such an
+   * index is dropped and rebuilt lazily.
+   */
+  private bookSearchIndexIsStale(): boolean {
+    const wanted = tokenizerForLanguage(this.moduleLanguage());
+    const row = this.sql.queryOne<{ sql: string }>(
+      "SELECT sql FROM sqlite_master WHERE name = 'book_search_index'"
+    );
+    if (!row || !String(row.sql).includes(`tokenize='${wanted}'`)) return true;
+    const version = this.sql.queryOne<{ name: string }>(
+      `SELECT name FROM sqlite_master WHERE type='table' AND name = '${BOOK_SEARCH_VERSION_TABLE}'`
+    );
+    if (!version) return true;
+    const v = this.sql.queryOne<{ version: string }>(`SELECT version FROM ${BOOK_SEARCH_VERSION_TABLE} LIMIT 1`);
+    return v?.version !== BOOK_SEARCH_BUILDER_VERSION;
+  }
+
+  private dropBookSearchTables(): void {
+    this.sql.execute('DROP TABLE IF EXISTS book_search_index');
+    this.sql.execute('DROP TABLE IF EXISTS book_search_metadata');
+    this.sql.execute('DROP TABLE IF EXISTS verse_positions');
+    this.sql.execute(`DROP TABLE IF EXISTS ${BOOK_SEARCH_VERSION_TABLE}`);
   }
 
   /**
@@ -532,6 +568,11 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
         tokenize='${tokenizerForLanguage(this.moduleLanguage())}'
       )
     `);
+
+    this.sql.execute(`CREATE TABLE IF NOT EXISTS ${BOOK_SEARCH_VERSION_TABLE} (version TEXT NOT NULL)`);
+    if (!this.sql.queryOne(`SELECT 1 AS x FROM ${BOOK_SEARCH_VERSION_TABLE}`)) {
+      this.sql.execute(`INSERT INTO ${BOOK_SEARCH_VERSION_TABLE} (version) VALUES (?)`, [BOOK_SEARCH_BUILDER_VERSION]);
+    }
 
     // Create metadata table
     this.sql.execute(`
@@ -777,10 +818,22 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
       termPositions.set(term.toLowerCase(), []);
     }
 
+    // CJK words are indexed one character per token, so a multi-character term
+    // matches a run of consecutive tokens; the run counts as one word, at its first position.
+    const cleaned = words.map(w => normalise(w).replace(/[^\p{L}\p{N}_]/gu, ''));
+    const cjkSeq = new Map<string, string[]>();
+    if (cjk) {
+      for (const term of terms) cjkSeq.set(term, Array.from(normalise(term)).filter(c => /[\p{L}\p{N}_]/u.test(c)));
+    }
     for (let i = 0; i < words.length; i++) {
       // Strip punctuation for matching (any script, not just ASCII word characters).
-      const word = normalise(words[i]).replace(/[^\p{L}\p{N}_]/gu, '');
+      const word = cleaned[i];
       for (const term of terms) {
+        const seq = cjkSeq.get(term);
+        if (seq && seq.length > 0) {
+          if (seq.every((ch, k) => cleaned[i + k] === ch)) termPositions.get(term.toLowerCase())?.push(i);
+          continue;
+        }
         // Match exact word or prefix (e.g., "walk" matches "walking")
         const key = matchKey(term);
         if (word === key || word.startsWith(key)) {

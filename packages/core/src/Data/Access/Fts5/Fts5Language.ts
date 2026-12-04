@@ -69,11 +69,11 @@ export function containsCjk(text: string): boolean {
  * {@link CJK_SEPARATOR_INVISIBLE} for highlighting, so the inserted
  * characters can be removed again afterwards.
  */
-export function prepareIndexText(text: string, language: string | undefined, separator = ' '): string {
+export function prepareIndexText(text: string, language: string | undefined, separator = ' ', foldRussian = true): string {
   if (!text) return text;
   let out = text;
   const l = canonicalLanguage(language);
-  if (l === 'ru') out = out.replace(/ё/g, 'е').replace(/Ё/g, 'Е');
+  if (l === 'ru' && foldRussian) out = out.replace(/ё/g, 'е').replace(/Ё/g, 'Е');
   if ((l === 'zh' || l === 'ja') && CJK_CHAR.test(out)) out = out.replace(CJK_RUN, `$1${separator}`);
   return out;
 }

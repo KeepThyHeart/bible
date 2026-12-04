@@ -6,12 +6,12 @@
  * Fixture text. John 3:16-17 in each language are the vetted public-domain
  * samples recorded in `apps/desktop/locales/<tag>/meta.json` and the strings it
  * names (Reina-Valera 1909, old Almeida, Synodal 1876, CUV 1919 "Shen"); the
- * closing words of 3:16 ("vida eterna", "жизнь вечную", "永生") complete the
+ * closing words of 3:16 ("vida eterna" / "a vida eterna", "жизнь вечную", "永生") complete the
  * clause the `{link}` placeholder stands for. The other verses are SYNTHETIC
  * sentences written only to exercise the tokenizer (cedilla, tilde, ё, a
  * two-character Chinese word, proximity); they are not claimed Scripture.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -42,9 +42,10 @@ const FIXTURES: Fixture[] = [
     [J16, 'Porque de tal manera amó Dios al mundo, que ha dado á su Hijo unigénito, para que todo aquel que en él cree, no se pierda, mas tenga vida eterna.'],
     [J17, 'Porque no envió Dios á su Hijo al mundo, para que condene al mundo, mas para que el mundo sea salvo por él.'],
     [SYNTH1, 'Mundo sintético: el amor y la fe llegan lejos.'],
+    [SYNTH2, 'El Señor es mi pastor, soy feliz.'],
   ] },
   { abbr: 'ALM', lang: 'pt-BR', verses: [
-    [J16, 'Porque assim amou Deus ao mundo, que deu a seu Filho unigênito, para que todo aquele que nele crê não pereça, mas tenha vida eterna.'],
+    [J16, 'Porque assim amou Deus ao mundo, que deu a seu Filho unigênito, para que todo aquele que nele crê não pereça, mas tenha a vida eterna.'],
     [J17, 'Porque Deus enviou o seu Filho ao mundo, não para que condenasse o mundo, mas para que o mundo fosse salvo por ele.'],
     [SYNTH1, 'Frase sintética: a ação do coração é pura.'],
   ] },
@@ -268,6 +269,74 @@ describe('Chinese (C1)', () => {
   it('word proximity works between Chinese words', async () => {
         const r = await search('爱 神', ['CUV'], { proximityDistance: 3 });
     expect(covered(r)).toContain(SYNTH2);
+  });
+});
+
+describe('review fixes: proximity, highlighting, short stems, index rebuild', () => {
+  it('Chinese proximity between two two-character words', async () => {
+    const r = await search('合成 天地', ['CUV'], { proximityDistance: 5 });
+    expect(covered(r)).toContain(SYNTH1);
+    // 合成 is in SYNTH2 as well, but 天地 is not: only SYNTH1 holds both.
+    expect(covered(r)).not.toContain(J16);
+    const none = await search('合成 永生', ['CUV'], { proximityDistance: 1 });
+    expect(covered(none)).toEqual([]);
+  });
+
+  it('proximity highlighting folds: senor marks Señor, елка marks Ёлка', async () => {
+    const es = await search('senor pastor', ['RV09'], { proximityDistance: 3 });
+    const hit = es.find(x => (x.verseIds ?? [x.verseId]).includes(SYNTH2))!;
+    expect(marked(hit.text)).toEqual(expect.arrayContaining(['Señor', 'pastor']));
+    expect(hit.matches.length).toBeGreaterThan(0);
+    const ru = await search('елка стоит', ['SYN'], { proximityDistance: 3 });
+    expect(marked(ru[0].text)).toEqual(expect.arrayContaining(['Ёлка']));
+  });
+
+  it('a two-letter word is not stem-prefixed: fe does not match feliz', async () => {
+    expect(ids(await search('fe', ['RV09']))).toEqual([SYNTH1]);
+    expect(compileKeywordQuery({ kind: 'terms', terms: ['fe'], all: true }, 'es')).toBe('fe');
+    expect(compileKeywordQuery({ kind: 'terms', terms: ['condenar'], all: true }, 'es')).toBe('conden*');
+    expect(compileKeywordQuery({ kind: 'terms', terms: ['amor'], all: true }, 'es')).toBe('amor*');
+  });
+
+  it('the highlighter keeps ё in its output', () => {
+    const hl = new Fts5Highlighter(repos.get('SYN')!.getSql(), undefined, 'ru');
+    const m = compileKeywordQuery({ kind: 'terms', terms: ['елка'], all: true }, 'ru');
+    expect(hl.highlightMatch('Ёлка стоит', m, '[', ']')).toBe('[Ёлка] стоит');
+  });
+
+  it('language lookups are cached per module', async () => {
+    await search('Dios', ['RV09']);
+    const repo = repos.get('RV09')!;
+    const spy = vi.spyOn(repo, 'getModuleInfo');
+    await search('Dios', ['RV09']);
+    const warm = spy.mock.calls.length;
+    spy.mockClear();
+    await search('mundo', ['RV09']);
+    expect(spy.mock.calls.length).toBeLessThanOrEqual(warm);
+    expect(warm).toBeLessThanOrEqual(3);
+    spy.mockRestore();
+  });
+
+  it('an old Porter book index on a Spanish module is dropped and rebuilt', () => {
+    const sql = new TestSqliteProvider(join(dir, 'stale.db'));
+    opened.push(sql);
+    sql.exec(loadSchemaSql(SCHEMA));
+    sql.execute(
+      `INSERT INTO module_info (info_id, module_uuid, module_type, abbreviation, full_name, format, format_version,
+                                language_code, content_sha256)
+       VALUES (1, 'uuid-stale', 'bible', 'STL', 'STL', 'bible-module', '0.2', 'es', ?)`,
+      ['5'.repeat(64)]
+    );
+    sql.execute(`CREATE VIRTUAL TABLE book_search_index USING fts5(book_number UNINDEXED, text, tokenize='porter unicode61')`);
+    sql.execute(`CREATE TABLE book_search_metadata (metadata_id INTEGER PRIMARY KEY AUTOINCREMENT, book_number INTEGER NOT NULL UNIQUE,
+      is_indexed INTEGER DEFAULT 0, last_indexed TEXT, verse_count INTEGER, char_count INTEGER, metadata TEXT)`);
+    sql.execute(`INSERT INTO book_search_metadata (book_number, is_indexed) VALUES (43, 1)`);
+    const repo = new BibleRepository(sql);
+    expect(repo.ensureSearchTablesExist()).toBe(true);
+    const ddl = sql.queryOne<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'book_search_index'")!.sql;
+    expect(ddl).toContain('unicode61 remove_diacritics 2');
+    expect(ddl).not.toContain('porter');
+    expect(repo.isBookIndexed(43)).toBe(false);
   });
 });
 

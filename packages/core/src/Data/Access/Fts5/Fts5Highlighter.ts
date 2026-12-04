@@ -168,7 +168,7 @@ export class Fts5Highlighter implements IHighlighter {
 
       const row = this.sql.queryOne<{ highlighted: string | null }>(
         'SELECT highlight(hl, 0, ?, ?) AS highlighted FROM temp.hl WHERE hl MATCH ?',
-        [open, close, match]
+        [MARK_START, MARK_END, match]
       );
 
       // No row back means `text` did not match under this tokenizer - an
@@ -176,7 +176,17 @@ export class Fts5Highlighter implements IHighlighter {
       if (!row || row.highlighted === null || row.highlighted === undefined) {
         return null;
       }
-      return stripInvisibleSeparators(row.highlighted);
+      // The scratch text was folded (ё -> е), which keeps its length: put the
+      // markers back onto the unfolded text by offset so the output is the caller's own.
+      const original = prepareIndexText(text, this.language, CJK_SEPARATOR_INVISIBLE, false);
+      let out = '';
+      let pos = 0;
+      for (const m of parseMarkedText(row.highlighted)) {
+        out += original.slice(pos, m.startPos) + open + original.slice(m.startPos, m.endPos) + close;
+        pos = m.endPos;
+      }
+      out += original.slice(pos);
+      return stripInvisibleSeparators(out);
     } finally {
       // Unconditional, so a thrown MATCH/highlight() error still leaves the
       // table empty for the next call - see the class doc comment on table
