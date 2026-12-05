@@ -354,3 +354,52 @@ describe('a restored tab whose Bible was not registered yet', () => {
     expect(getChapter).not.toHaveBeenCalled();
   });
 });
+
+describe('updating a module that is open in a pane', () => {
+  const kjvV1 = { module_id: 1, module_type: 'bible', abbreviation: 'KJV', version: '1.0', user_hidden: false, module_uuid: 'u-kjv' };
+  const kjvV2 = { ...kjvV1, module_id: 11, version: '1.1' };
+  const asv = { module_id: 2, module_type: 'bible', abbreviation: 'ASV', version: '1.0', user_hidden: false, module_uuid: 'u-asv' };
+
+  it('reloads the chapter of the updated Bible tab only', async () => {
+    // One Bible tab per panel, so use two panels.
+    useBibleStore.getState().openBible(PANEL, 'KJV', 'King James Version');
+    useBibleStore.getState().initPanel('asv_panel');
+    useBibleStore.getState().openBible('asv_panel', 'ASV', 'American Standard Version');
+    getAvailableBibles.mockResolvedValue([{ ...KJV, module_id: 11 }, { abbreviation: 'ASV', name: 'ASV', database_path: 'x', module_id: 2 }]);
+    useModuleStore.setState({ installedModules: [kjvV1, asv] as never });
+    getInstalledModules.mockResolvedValue([kjvV2, asv]);
+    getChapter.mockClear();
+
+    await useModuleStore.getState().loadInstalledModules();
+
+    const abbreviations = getChapter.mock.calls.map(c => c[0]);
+    expect(abbreviations).toContain('KJV');
+    expect(abbreviations).not.toContain('ASV');
+    // The tab picks up the new numeric module id.
+    expect(panelTabs()[0].moduleId).toBe(11);
+  });
+
+  it('reloads the open entries of an updated commentary', async () => {
+    const wesleyV1 = { module_id: 5, module_type: 'commentary', abbreviation: 'Wesley', version: '1.0', user_hidden: false, module_uuid: 'u-w' };
+    const wesleyV2 = { ...wesleyV1, module_id: 15, version: '2.0' };
+    getAvailableCommentaries.mockResolvedValue([{ abbreviation: 'Wesley', name: 'Wesley' }]);
+    const cs = useCommentaryStore.getState();
+    cs.initPanel('cp');
+    cs.openCommentary('cp', 'Wesley', 'Wesley');
+    useCommentaryStore.setState({
+      panels: new Map(useCommentaryStore.getState().panels).set('cp', {
+        ...useCommentaryStore.getState().getPanelState('cp'),
+        currentVerseId: 43003016,
+      }),
+    });
+    useModuleStore.setState({ installedModules: [wesleyV1] as never });
+    getInstalledModules.mockResolvedValue([wesleyV2]);
+    const getEntries = vi.mocked((await import('../../services/electronAPI')).commentaryAPI.getEntriesForVerse);
+    getEntries.mockClear();
+    getEntries.mockResolvedValue([{ entry_id: 1 } as never]);
+
+    await useModuleStore.getState().loadInstalledModules();
+
+    expect(getEntries).toHaveBeenCalledWith('Wesley', 43003016);
+  });
+});

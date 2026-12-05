@@ -252,6 +252,11 @@ interface DictionaryState {
   toggleBrowseMode: (panelId: string, abbreviation: string) => void;
   clearError: (panelId: string, abbreviation: string) => void;
   preloadBackgroundTabs: (panelId: string) => void;
+  /**
+   * Re-fetch the open entry (and an open browse list) of every tab showing one
+   * of the given modules, after an in-place update. The nav trail is untouched.
+   */
+  reloadModules: (abbreviations: string[]) => Promise<void>;
 
   // === SESSION MANAGEMENT ===
   restoreFromSession: (panelId: string, sessionData: {
@@ -438,6 +443,21 @@ export const useDictionaryStore = create<DictionaryState>((set, get) => {
     // === PER-PANEL ACTIONS ===
 
     // Open a new dictionary tab
+    reloadModules: async (abbreviations: string[]) => {
+      const targets = new Set(abbreviations);
+      const loads: Promise<void>[] = [];
+      for (const [panelId, ps] of get().panels) {
+        for (const { abbreviation } of ps.openTabs) {
+          if (!targets.has(abbreviation)) continue;
+          const entry = ps.entriesByTab.get(abbreviation);
+          if (entry) loads.push(get().lookupEntry(panelId, abbreviation, entry.entry_key, { fromNavigation: true }));
+          const listed = ps.allEntriesByTab.get(abbreviation)?.length ?? 0;
+          if (listed > 0) loads.push(get().loadAllEntries(panelId, abbreviation, listed, 0, false));
+        }
+      }
+      await Promise.allSettled(loads);
+    },
+
     openDictionary: (panelId: string, abbreviation: string, name: string) => {
       const ps = get().getPanelState(panelId);
 

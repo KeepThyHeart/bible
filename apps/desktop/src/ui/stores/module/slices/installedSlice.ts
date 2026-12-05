@@ -48,6 +48,26 @@ function changedModuleTypes(before: ModuleMetadata[], after: ModuleMetadata[]): 
   return changed;
 }
 
+/**
+ * Abbreviations of modules present in both snapshots whose version or numeric
+ * module id changed - an in-place update. Modules are matched by `module_uuid`
+ * (falling back to abbreviation); a module only hidden/unhidden is not an update.
+ */
+export function updatedModuleAbbreviations(before: ModuleMetadata[], after: ModuleMetadata[]): string[] {
+  // module_uuid is sent by the main process but not yet in the renderer type.
+  const keyOf = (m: ModuleMetadata): string => {
+    const uuid = (m as ModuleMetadata & { module_uuid?: string }).module_uuid;
+    return uuid ? `uuid:${uuid}` : `abbr:${m.abbreviation}`;
+  };
+  const prev = new Map(before.map(m => [keyOf(m), m]));
+  const updated = new Set<string>();
+  for (const m of after) {
+    const old = prev.get(keyOf(m));
+    if (old && (old.version !== m.version || old.module_id !== m.module_id)) updated.add(m.abbreviation);
+  }
+  return [...updated];
+}
+
 export const createInstalledSlice: StateCreator<ModuleState, [], [], InstalledSlice> = (set, get) => ({
   installedModules: [],
   loadingInstalled: false,
@@ -70,7 +90,11 @@ export const createInstalledSlice: StateCreator<ModuleState, [], [], InstalledSl
       // the reload is the one place that sees a finished change.
       const changedTypes = changedModuleTypes(before, after);
       if (changedTypes.length > 0) {
-        await notifyLibraryChanged({ moduleTypes: changedTypes });
+        const updatedAbbreviations = updatedModuleAbbreviations(before, after);
+        await notifyLibraryChanged({
+          moduleTypes: changedTypes,
+          ...(updatedAbbreviations.length > 0 ? { updatedAbbreviations } : {}),
+        });
       }
     } catch (error) {
       console.error('[ModuleStore] Error loading installed modules:', error);

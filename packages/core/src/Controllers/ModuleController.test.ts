@@ -322,4 +322,98 @@ describe('ModuleController', () => {
       expect(downloadService.startDownload).not.toHaveBeenCalled();
     });
   });
+
+  // ==========================================================================
+  // updates (task 0250)
+  // ==========================================================================
+
+  describe('updates', () => {
+    const installedKjv = (overrides?: Record<string, unknown>) => ({
+      moduleId: 5,
+      moduleUuid: 'uuid-1',
+      moduleType: 'bible',
+      moduleName: 'King James Version',
+      abbreviation: 'KJV',
+      version: '1.0',
+      ...overrides,
+    });
+
+    const setup = (installed: unknown, catalog: CatalogModule[]) => {
+      (moduleMetadataRepo.getById as ReturnType<typeof vi.fn>).mockReturnValue(installed);
+      (catalogService.getAllAvailableModules as ReturnType<typeof vi.fn>).mockReturnValue(catalog);
+    };
+
+    it('updateModule installs with replaceModuleId and never uninstalls itself', async () => {
+      setup(installedKjv(), [makeCatalogModule({ module_uuid: 'uuid-1', version: '1.1' })]);
+
+      const result = await controller.updateModule(5);
+
+      expect(result.success).toBe(true);
+      const call = (installationService.installModule as ReturnType<typeof vi.fn>).mock.calls[0]!;
+      expect(call[4]).toEqual({ replaceModuleId: 5 });
+      expect(call[1].version).toBe('1.1');
+      expect(installationService.uninstallModule).not.toHaveBeenCalled();
+    });
+
+    it('a failed download leaves the installed module alone', async () => {
+      setup(installedKjv(), [makeCatalogModule({ module_uuid: 'uuid-1', version: '1.1' })]);
+      (downloadService.startDownload as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('network down'));
+
+      const result = await controller.updateModule(5);
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('network down');
+      expect(installationService.uninstallModule).not.toHaveBeenCalled();
+      expect(installationService.installModule).not.toHaveBeenCalled();
+    });
+
+    it.each(['1.0', '1.0.0', '0.9'])('reports "No update available" when the catalog has %s', async (v) => {
+      setup(installedKjv(), [makeCatalogModule({ module_uuid: 'uuid-1', version: v })]);
+
+      const result = await controller.updateModule(5);
+
+      expect(result).toEqual({ success: false, error: 'No update available' });
+      expect(downloadService.startDownload).not.toHaveBeenCalled();
+    });
+
+    it('updateModule reports an unknown module', async () => {
+      const result = await controller.updateModule(99);
+      expect(result).toEqual({ success: false, error: 'Module not found' });
+    });
+
+    it('checkForUpdate reports a real upgrade', async () => {
+      setup(installedKjv(), [makeCatalogModule({ module_uuid: 'uuid-1', version: '1.1' })]);
+      const r = await controller.checkForUpdate(5);
+      expect(r).toMatchObject({ hasUpdate: true, currentVersion: '1.0', availableVersion: '1.1' });
+    });
+
+    it('checkForUpdate does not report a downgrade', async () => {
+      setup(installedKjv({ version: '2.0' }), [makeCatalogModule({ module_uuid: 'uuid-1', version: '1.0' })]);
+      const r = await controller.checkForUpdate(5);
+      expect(r.hasUpdate).toBe(false);
+      expect(r.currentVersion).toBe('2.0');
+    });
+
+    it('checkForUpdate ignores an abbreviation clash with a different uuid', async () => {
+      setup(installedKjv(), [makeCatalogModule({ module_uuid: 'uuid-other', version: '9.0' })]);
+      expect((await controller.checkForUpdate(5)).hasUpdate).toBe(false);
+    });
+
+    it('syncUpdateMarks records the ids of the modules with updates', () => {
+      const setUpdateAvailable = vi.fn();
+      (moduleMetadataRepo as unknown as { setUpdateAvailable: unknown }).setUpdateAvailable = setUpdateAvailable;
+      (moduleMetadataRepo.getAll as ReturnType<typeof vi.fn>).mockReturnValue([
+        installedKjv({ moduleId: 5 }),
+        installedKjv({ moduleId: 6, moduleUuid: 'uuid-2', abbreviation: 'NIV', version: '3.0' }),
+      ]);
+      (catalogService.getAllAvailableModules as ReturnType<typeof vi.fn>).mockReturnValue([
+        makeCatalogModule({ module_uuid: 'uuid-1', version: '1.1' }),
+      ]);
+
+      const updates = controller.syncUpdateMarks();
+
+      expect(updates.map((u) => u.installedModuleId)).toEqual([5]);
+      expect(setUpdateAvailable).toHaveBeenCalledWith([5]);
+    });
+  });
 });

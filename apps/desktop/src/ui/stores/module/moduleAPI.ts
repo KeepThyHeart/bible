@@ -11,8 +11,9 @@ import { searchAPI } from '../../services/electronAPI';
 import type { KeywordIndexStatusDto } from '../../../../electron/services/KeywordIndexService';
 
 import type { InstallJob } from '../../../../electron/services/ModuleInstallManager';
+import type { ModuleUpdateCandidate } from '@bible/core';
 
-export type { KeywordIndexStatusDto, InstallJob };
+export type { KeywordIndexStatusDto, InstallJob, ModuleUpdateCandidate };
 
 export const moduleAPI = {
   async init() {
@@ -69,6 +70,14 @@ export const moduleAPI = {
   },
   async checkForUpdates(moduleId: number) {
     return unwrap(requireElectronAPI().moduleManager.checkForUpdates(moduleId));
+  },
+  /** Installed modules with a newer catalog version, from the cached catalogs (no network). */
+  async getUpdates(): Promise<ModuleUpdateCandidate[]> {
+    return unwrap(requireElectronAPI().moduleManager.getUpdates());
+  },
+  /** Queue a background update; progress arrives through `getInstallJobs`. */
+  async startUpdate(installedModuleId: number): Promise<InstallJob> {
+    return unwrap(requireElectronAPI().moduleManager.startUpdate(installedModuleId));
   },
   async getModuleDetails(moduleId: number) {
     return unwrap(requireElectronAPI().moduleManager.getModuleDetails(moduleId));
