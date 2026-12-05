@@ -38,6 +38,10 @@ const CORPUS: Array<[number, string]> = [
   [id(43, 3, 16), 'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.'],
   [id(43, 15, 19), 'If ye were of the world, the world would love his own: but because ye are not of the world, therefore the world hateth you.'],
   [id(62, 4, 11), 'Beloved, if God so loved us, we ought also to love one another.'],
+  [id(19, 1, 1), 'I fear and know the LORD.'],
+  [id(20, 1, 7), 'The fear of the LORD is the beginning of knowledge.'],
+  [id(1, 41, 26), 'The seven good kine are seven years.'],
+  [id(1, 5, 12), 'And Cainan lived seventy years.'],
 ];
 
 const words = (text: string): string[] => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
@@ -63,6 +67,10 @@ function makeRepo(): IBibleRepository {
       const found = CORPUS.find(([id]) => id === verseId);
       return found ? new BibleVerse({ verseId: found[0], text: found[1], textPlain: found[1] }) : undefined;
     },
+    getBook: (book: number) =>
+      CORPUS
+        .filter(([verseId]) => VerseIdHelper.parse(verseId).bookNumber === book)
+        .map(([verseId, text]) => new BibleVerse({ verseId, text, textPlain: text })),
     searchVersesWithHighlighting: (query: string, options?: { limit?: number }) =>
       CORPUS
         .filter(([, text]) => matches(query, text))
@@ -85,12 +93,12 @@ describe('BibleSearchService approximate-match gate', () => {
     service = new BibleSearchService(new Map([['kjv', makeRepo()]]), bookRepo);
   });
 
-  const search = (query: string, fuzzyGate?: 'any-term' | 'coverage') =>
-    service.search(query, { modules: ['kjv'], maxResults: 200, fuzzyGate });
+  const search = (query: string, extra: Record<string, unknown> = {}) =>
+    service.search(query, { modules: ['kjv'], maxResults: 200, ...extra });
 
-  describe("fuzzyGate: 'coverage'", () => {
+  describe('coverage gate (the default)', () => {
     it('keeps the exact match first and does not pull in verses that only share "God"', async () => {
-      const results = await search('God so loved the world', 'coverage');
+      const results = await search('God so loved the world');
 
       expect(results[0].verseId).toBe(id(43, 3, 16));
       expect(results[0].type).toBe('exact');
@@ -102,7 +110,7 @@ describe('BibleSearchService approximate-match gate', () => {
     });
 
     it('offers verses that match enough of the significant terms', async () => {
-      const results = await search('God so loved the world', 'coverage');
+      const results = await search('God so loved the world');
       const approximate = results.filter(r => r.type === 'fuzzy').map(r => r.verseId);
 
       // God + loved (2 of 3 significant terms), and loved-as-"love" + world.
@@ -113,7 +121,7 @@ describe('BibleSearchService approximate-match gate', () => {
     it('ignores stop words: a stop word alone never qualifies a verse', async () => {
       // "the" and "so" are in nearly every verse; without the gate they would
       // qualify all of them.
-      const results = await search('so the world', 'coverage');
+      const results = await search('so the world');
       const ids = results.map(r => r.verseId);
       // "world" is the only significant term, so all terms are required.
       for (const verseId of ids) {
@@ -123,7 +131,7 @@ describe('BibleSearchService approximate-match gate', () => {
     });
 
     it('requires every term when the query is only stop words plus one word', async () => {
-      const results = await search('God so', 'coverage');
+      const results = await search('God so');
       // Verses with "God" but no "so" (Genesis 1:x) must not appear.
       expect(results.map(r => r.verseId)).not.toContain(id(1, 1, 1));
       expect(results.map(r => r.verseId).sort()).toEqual([id(43, 3, 16), id(62, 4, 11)].sort());
@@ -131,7 +139,7 @@ describe('BibleSearchService approximate-match gate', () => {
 
     it('ranks approximate matches by term coverage, then by how close the matches sit', async () => {
       // Three significant terms: God, loved, world.
-      const results = await search('God so loved world', 'coverage');
+      const results = await search('God so loved world');
       const approximate = results.filter(r => r.type === 'fuzzy');
       for (let i = 1; i < approximate.length; i++) {
         const prev = approximate[i - 1];
@@ -142,36 +150,76 @@ describe('BibleSearchService approximate-match gate', () => {
     });
 
     it('lists exact matches before approximate ones', async () => {
-      const results = await search('God so loved the world', 'coverage');
+      const results = await search('God so loved the world');
       const firstFuzzy = results.findIndex(r => r.type === 'fuzzy');
       const lastExact = results.map(r => r.type).lastIndexOf('exact');
       expect(lastExact).toBeLessThan(firstFuzzy === -1 ? Infinity : firstFuzzy);
     });
 
-    it('does not alter exact results or phrase search', async () => {
-      const gated = await search('God so loved the world', 'coverage');
-      const plain = await search('God so loved the world', 'any-term');
-      const exact = (rs: typeof gated) => rs.filter(r => r.type === 'exact').map(r => r.verseId);
-      expect(exact(gated)).toEqual(exact(plain));
+    it('keeps exact results and phrase search intact', async () => {
+      const results = await search('God so loved the world');
+      expect(results.filter(r => r.type === 'exact').map(r => r.verseId)).toEqual([id(43, 3, 16)]);
 
-      const phrase = await search('"so loved the world"', 'coverage');
+      const phrase = await search('"so loved the world"');
       expect(phrase.map(r => r.verseId)).toEqual([id(43, 3, 16)]);
     });
 
     it('adds nothing when the exact search already found enough', async () => {
       // Ten or more exact matches: the supplement does not run at all.
-      const results = await search('God', 'coverage');
+      const results = await search('God');
       expect(results.filter(r => r.type === 'fuzzy')).toHaveLength(0);
     });
   });
 
-  describe('default gate (unchanged behaviour)', () => {
-    it('still accepts a verse that matches any one term', async () => {
-      // Documents what callers that do not opt in (the desktop app) keep
-      // getting: a lone common word is enough.
-      const results = await search('God so loved the world');
-      const approximate = results.filter(r => r.type === 'fuzzy').map(r => r.verseId);
-      expect(approximate).toContain(id(1, 1, 1));
+  describe('word forms only', () => {
+    it('does not let "knowledge" qualify a verse for "know"', async () => {
+      const results = await search('fear know');
+      expect(results.filter(r => r.type === 'exact').map(r => r.verseId)).toEqual([id(19, 1, 1)]);
+      expect(results.map(r => r.verseId)).not.toContain(id(20, 1, 7));
+    });
+
+    it('does not let "seventy" qualify a verse for "seven"', async () => {
+      const results = await search('seven years');
+      expect(results.map(r => r.verseId)).toContain(id(1, 41, 26));
+      expect(results.map(r => r.verseId)).not.toContain(id(1, 5, 12));
+    });
+  });
+
+  describe('one-word queries', () => {
+    it('get no approximate rows when there are few exact hits', async () => {
+      const results = await search('beloved');
+      expect(results.map(r => r.verseId)).toEqual([id(62, 4, 11)]);
+      expect(results.filter(r => r.type === 'fuzzy')).toHaveLength(0);
+    });
+  });
+
+  describe('spelling correction when nothing matches exactly', () => {
+    it('re-runs a misspelled word as the nearest real word and marks rows fuzzy', async () => {
+      // "wrold" is one transposition from "world"
+      const results = await search('wrold');
+      const ids = results.map(r => r.verseId).sort();
+      expect(ids).toEqual([id(43, 1, 10), id(43, 3, 16), id(43, 15, 19)].sort());
+      expect(results.every(r => r.type === 'fuzzy')).toBe(true);
+    });
+
+    it('corrects one word of a multi-word query', async () => {
+      const results = await search('loved wrold');
+      expect(results.map(r => r.verseId)).toContain(id(43, 3, 16));
+      expect(results.every(r => r.type === 'fuzzy')).toBe(true);
+    });
+
+    it('is turned off by autoFuzzy: false', async () => {
+      expect(await search('wrold', { autoFuzzy: false })).toHaveLength(0);
+    });
+
+    it('returns nothing when a word cannot be corrected', async () => {
+      expect(await search('zzzzzzzz')).toHaveLength(0);
+      expect(await search('loved zzzzzzzz')).toHaveLength(0);
+    });
+
+    it('returns nothing when all words exist but never occur together', async () => {
+      // both words are in the vocabulary; nothing suggests a typo
+      expect(await search('firmament world')).toHaveLength(0);
     });
   });
 });
