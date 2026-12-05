@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
   <!-- PLACEHOLDER app id: Peter must confirm it (see packaging/README.md, Flathub section). -->
-  <id>com.keepthyheart.BibleReader</id>
+  <id>com.keepthyheart.bible-desktop</id>
   <name>Keep Thy Heart Bible Reader</name>
   <summary>Offline Bible study with commentaries, lexicons and notes</summary>
   <metadata_license>CC0-1.0</metadata_license>
@@ -28,7 +28,7 @@
       downloads from the project's module catalog. It does not collect usage statistics.
     </p>
   </description>
-  <launchable type="desktop-id">com.keepthyheart.BibleReader.desktop</launchable>
+  <launchable type="desktop-id">com.keepthyheart.bible-desktop.desktop</launchable>
   <url type="homepage">https://docs.bible.keepthyheart.com</url>
   <url type="bugtracker">https://github.com/KeepThyHeart/bible/issues</url>
   <url type="vcs-browser">https://github.com/KeepThyHeart/bible</url>

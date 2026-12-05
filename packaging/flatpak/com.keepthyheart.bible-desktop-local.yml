@@ -1,9 +1,10 @@
-# Flatpak manifest for Keep Thy Heart Bible Reader (Flathub submission form).
-# Repackages the official, attested GitHub release .deb; nothing is compiled here.
+# LOCAL TEST variant of com.keepthyheart.bible-desktop.yml: identical except it takes a locally
+# built deb from packaging/flatpak/local/keep-thy-heart-bible-reader.deb (git-ignored) instead of
+# the release URL. Never submit this file to Flathub.
 #
-# PLACEHOLDER app id (Peter must confirm, see packaging/README.md): com.keepthyheart.BibleReader.
+# App id (decided 2026-12-05; domain verification, see packaging/README.md): com.keepthyheart.bible-desktop.
 # Per release, update the `url` and `sha256` of the deb source below (and add a <release> to the metainfo).
-app-id: com.keepthyheart.BibleReader
+app-id: com.keepthyheart.bible-desktop
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
@@ -42,22 +43,15 @@ modules:
       # chrome-sandbox cannot be setuid in a Flatpak; zypak provides the sandbox instead.
       - rm -f /app/main/chrome-sandbox
       - install -Dm755 keep-thy-heart-bible-reader.sh /app/bin/keep-thy-heart-bible-reader
-      - install -Dm644 com.keepthyheart.BibleReader.desktop /app/share/applications/com.keepthyheart.BibleReader.desktop
-      - install -Dm644 com.keepthyheart.BibleReader.metainfo.xml /app/share/metainfo/com.keepthyheart.BibleReader.metainfo.xml
+      - install -Dm644 com.keepthyheart.bible-desktop.desktop /app/share/applications/com.keepthyheart.bible-desktop.desktop
+      - install -Dm644 com.keepthyheart.bible-desktop.metainfo.xml /app/share/metainfo/com.keepthyheart.bible-desktop.metainfo.xml
       # The icon the deb ships (rasterised from admin/brand/icon.svg at build time), renamed to the app id.
-      - install -Dm644 extracted/usr/share/icons/hicolor/512x512/apps/keep-thy-heart-bible-reader.png /app/share/icons/hicolor/512x512/apps/com.keepthyheart.BibleReader.png
+      - install -Dm644 extracted/usr/share/icons/hicolor/512x512/apps/keep-thy-heart-bible-reader.png /app/share/icons/hicolor/512x512/apps/com.keepthyheart.bible-desktop.png
     sources:
-      # RELEASE-UPDATE: change url + sha256 for each new version.
+      # LOCAL TEST: set to a locally built deb (copy it next to this file or edit the path).
       - type: file
-        url: https://github.com/KeepThyHeart/bible/releases/download/v1.0.0/keep-thy-heart-bible-reader_1.0.0_amd64.deb
-        sha256: b85eaae39112483e3b2844a0c40846e43c7f4d64fdc6545570ddb390ddff4cdf
+        path: local/keep-thy-heart-bible-reader.deb
         dest-filename: keep-thy-heart-bible-reader.deb
-        only-arches: [x86_64]
-        x-checker-data:
-          type: json
-          url: https://api.github.com/repos/KeepThyHeart/bible/releases/latest
-          version-query: .tag_name | sub("^v"; "")
-          url-query: .assets[] | select(.name|endswith("_amd64.deb")) | .browser_download_url
       - type: script
         dest-filename: keep-thy-heart-bible-reader.sh
         commands:
@@ -65,6 +59,6 @@ modules:
           - mkdir -p "$TMPDIR"
           - exec zypak-wrapper /app/main/keep-thy-heart-bible-reader --ozone-platform-hint=auto "$@"
       - type: file
-        path: com.keepthyheart.BibleReader.desktop
+        path: com.keepthyheart.bible-desktop.desktop
       - type: file
-        path: com.keepthyheart.BibleReader.metainfo.xml
+        path: com.keepthyheart.bible-desktop.metainfo.xml

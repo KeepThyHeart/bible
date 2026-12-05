@@ -212,9 +212,9 @@ pnpm --filter @bible/desktop run package:code-only:appx
 
 **Files:** `packaging/winget/templates/` (version, installer, defaultLocale
 templates, schema 1.10.0) and generated manifests under
-`packaging/winget/manifests/k/KeepThyHeart/BibleReader/<version>/`
+`packaging/winget/manifests/k/KeepThyHeart/BibleDesktop/<version>/`
 (1.0.0 is already generated from the real release). Package identifier
-`KeepThyHeart.BibleReader` is a placeholder to confirm before the first PR.
+`KeepThyHeart.BibleDesktop` is the decided package identifier (confirmed 2026-12-05).
 The installer entry is the NSIS `.exe`: per-user, x64, silent switches
 `/S /currentuser`, ProductCode `d159dead-52c2-56b9-8a81-6c170917f41d` (the
 pinned NSIS uninstall key).
@@ -232,20 +232,20 @@ release, computes the SHA-256 and writes the manifest directory.
 Test on Windows:
 
 ```powershell
-winget validate --manifest packaging\winget\manifests\k\KeepThyHeart\BibleReader\<version>
+winget validate --manifest packaging\winget\manifests\k\KeepThyHeart\BibleDesktop\<version>
 winget settings --enable LocalManifestFiles      # admin, once
-winget install --manifest packaging\winget\manifests\k\KeepThyHeart\BibleReader\<version>
-winget uninstall KeepThyHeart.BibleReader
+winget install --manifest packaging\winget\manifests\k\KeepThyHeart\BibleDesktop\<version>
+winget uninstall KeepThyHeart.BibleDesktop
 ```
 
 Submit (you, never automated), either:
 
 - `wingetcreate token --store`, then `wingetcreate submit <manifest dir>`
-  (first release), or later `wingetcreate update KeepThyHeart.BibleReader
+  (first release), or later `wingetcreate update KeepThyHeart.BibleDesktop
   --version <version> --urls "<installer URL>" --submit`; or
 - fork `microsoft/winget-pkgs`, copy the version directory to
-  `manifests/k/KeepThyHeart/BibleReader/`, open a PR titled
-  "New package: KeepThyHeart.BibleReader version <version>" (later: "New
+  `manifests/k/KeepThyHeart/BibleDesktop/`, open a PR titled
+  "New package: KeepThyHeart.BibleDesktop version <version>" (later: "New
   version: ...").
 
 winget accepts unsigned installers, but its pipeline scans them and users see
@@ -258,15 +258,15 @@ replaced, regenerate (the hash changes) and resubmit.
 
 **Files:** `packaging/flatpak/`
 
-- `com.keepthyheart.BibleReader.yml`: the manifest for Flathub. It repackages
+- `com.keepthyheart.bible-desktop.yml`: the manifest for Flathub. It repackages
   the release `.deb` (url + sha256), runs the app through `zypak-wrapper` on
   `org.electronjs.Electron2.BaseApp` 26.08, and has `x-checker-data` so
   Flathub's bot proposes updates for new releases.
-- `com.keepthyheart.BibleReader-local.yml`: the same, but takes
+- `com.keepthyheart.bible-desktop-local.yml`: the same, but takes
   `packaging/flatpak/local/keep-thy-heart-bible-reader.deb` (git-ignored) for
   testing a local build. Never submit it.
-- `com.keepthyheart.BibleReader.metainfo.xml` (AppStream: description, OARS
-  rating, releases, screenshots) and `com.keepthyheart.BibleReader.desktop`.
+- `com.keepthyheart.bible-desktop.metainfo.xml` (AppStream: description, OARS
+  rating, releases, screenshots) and `com.keepthyheart.bible-desktop.desktop`.
 
 Permissions (finish-args): Wayland with X11 fallback, GPU, PulseAudio
 (playback and the optional microphone), network, and the Secret Service
@@ -276,11 +276,13 @@ through the file chooser portal. In a Flatpak the in-app updater stands down
 
 You must:
 
-1. Confirm the app id. `com.keepthyheart.BibleReader` is a placeholder: Flathub
-   wants an id under a domain you control (verified on the Flathub developer
-   page by a token at `https://keepthyheart.com/.well-known/org.flathub.VerifiedApps.txt`)
-   or `io.github.KeepThyHeart.BibleReader`. It must not end in `.desktop`. If it
-   changes, rename the three files and replace the id inside them.
+1. Verify the domain. The app id `com.keepthyheart.bible-desktop` is decided
+   (the dash in the last component and the lowercase domain part are allowed by
+   the Flathub rules). Flathub wants the id's domain verified on the Flathub
+   developer page by a token at
+   `https://keepthyheart.com/.well-known/org.flathub.VerifiedApps.txt`
+   (Peter is verifying keepthyheart.com). It must not end in `.desktop`. If it
+   ever changes, rename the four files and replace the id inside them.
 2. Replace the placeholder screenshot in the metainfo with real, stable
    screenshot URLs (the current one returns 404) and captions.
 3. Confirm the OARS rating (empty = no ads, purchases or user-to-user
@@ -301,12 +303,12 @@ flatpak --user install -y flathub org.flatpak.Builder
 cp apps/desktop/dist/*_amd64.deb packaging/flatpak/local/keep-thy-heart-bible-reader.deb
 cd packaging/flatpak
 flatpak run org.flatpak.Builder --user --install-deps-from=flathub --force-clean --install \
-  --repo=/tmp/fp-repo --state-dir=/tmp/fp-state /tmp/fp-build com.keepthyheart.BibleReader-local.yml
-flatpak run --user com.keepthyheart.BibleReader
-flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest com.keepthyheart.BibleReader.yml
+  --repo=/tmp/fp-repo --state-dir=/tmp/fp-state /tmp/fp-build com.keepthyheart.bible-desktop-local.yml
+flatpak run --user com.keepthyheart.bible-desktop
+flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest com.keepthyheart.bible-desktop.yml
 flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo /tmp/fp-repo
-appstreamcli validate --pedantic com.keepthyheart.BibleReader.metainfo.xml
-desktop-file-validate com.keepthyheart.BibleReader.desktop
+appstreamcli validate --pedantic com.keepthyheart.bible-desktop.metainfo.xml
+desktop-file-validate com.keepthyheart.bible-desktop.desktop
 ```
 
 ---

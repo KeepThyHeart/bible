@@ -12,7 +12,7 @@
 //   --installer <path>      local NSIS installer; its hash is used, the URL still points at the release
 //   --url <url>             override the InstallerUrl
 //   --release-date <date>   YYYY-MM-DD; default: the GitHub release's publish date, else today
-//   --id <PackageIdentifier>  default KeepThyHeart.BibleReader
+//   --id <PackageIdentifier>  default KeepThyHeart.BibleDesktop
 //   --out <dir>             manifests root, default packaging/winget/manifests
 //   --dry-run               print the manifests, write nothing
 //   --keep-download <dir>   cache the downloaded installer here (default: temp dir, deleted)
@@ -60,7 +60,7 @@ const version = opts.version ?? (opts.tag ? opts.tag.replace(/^v/, '') : pkgVers
 // winget accepts more, but our releases are plain semver, optionally with a prerelease tag.
 if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) die(`invalid version "${version}" (expected x.y.z)`)
 const tag = opts.tag ?? `v${version}`
-const packageId = opts.id ?? 'KeepThyHeart.BibleReader'
+const packageId = opts.id ?? 'KeepThyHeart.BibleDesktop'
 if (!/^[^.\s\\/:*?"<>|]+(\.[^.\s\\/:*?"<>|]+){1,7}$/.test(packageId)) die(`invalid PackageIdentifier "${packageId}"`)
 if (opts['release-date'] && !/^\d{4}-\d{2}-\d{2}$/.test(opts['release-date'])) die('--release-date must be YYYY-MM-DD')
 
