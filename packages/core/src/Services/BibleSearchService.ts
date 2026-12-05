@@ -1918,7 +1918,11 @@ export class BibleSearchService implements ISearchService {
 
     const vocabularies = [...this.getModulesToSearch(options).values()].map(repo => this.vocabularyFor(repo));
     if (vocabularies.length === 0) return [];
-    const known = (word: string) => vocabularies.some(v => v.has(word));
+    // "lord's" is stored as "lord" + "s": a term is known when all its pieces are.
+    const known = (word: string) => {
+      const pieces = wordsOf(word);
+      return pieces.length > 0 && pieces.every(piece => vocabularies.some(v => v.has(piece)));
+    };
 
     let changed = false;
     const corrected: string[] = [];
@@ -1935,6 +1939,10 @@ export class BibleSearchService implements ISearchService {
     let rows = isPhrase
       ? await this.searchPhrase(corrected.join(' '), options)
       : await this.searchMultiWord(corrected, options);
+    // These match the whole corrected query: rank them as full coverage, ahead
+    // of the partial-coverage rows added below (rankResults compares coverage
+    // only between rows that both carry it).
+    for (const row of rows) { row.termCoverage = 1; row.matchSpan = 0; }
     if (rows.length < 10 && !isPhrase && corrected.length > 1) {
       rows = [...rows, ...(await this.addCoverageFuzzyMatches(corrected, rows, options))];
     }

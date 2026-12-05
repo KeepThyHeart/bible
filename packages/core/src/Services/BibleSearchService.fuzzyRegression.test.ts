@@ -155,4 +155,27 @@ describe.skipIf(!KJV_AVAILABLE)('BibleSearchService fuzzy search regression (rea
       expect(results.length, 'query "rightousness" with autoFuzzy false').toBe(0);
     });
   });
+  describe('review follow-ups', () => {
+    it("an apostrophe word is not 'corrected': lord's suppr finds 1 Cor 11:20", async () => {
+      const results = await run("lord's suppr");
+      const ids = results.map(r => r.verseId);
+      expect(ids, 'query "lord\'s suppr"').toContain(VerseIdHelper.calculate(Book.FirstCorinthians, 11, 20));
+      // (Mark 6:21 "his lords" can still come back: the index tokenizes "lord's" as "lord" + "s"
+      // for every search, exact or not. The point here is that "lord's" itself is not replaced.)
+      expect(results[0]?.verseId, 'query "lord\'s suppr": 1 Cor 11:20 first').toBe(VerseIdHelper.calculate(Book.FirstCorinthians, 11, 20));
+    });
+
+    it('corrected full matches rank ahead of partial-coverage rows (beleive on the Lord Jesus)', async () => {
+      const results = await run('beleive on the Lord Jesus');
+      expect(results.length).toBeGreaterThan(0);
+      const coverage = results.map(r => r.termCoverage ?? 0);
+      const firstPartial = coverage.findIndex(c => c < 1);
+      if (firstPartial >= 0) {
+        expect(coverage.slice(firstPartial).every(c => c < 1), 'full matches must all come first').toBe(true);
+      }
+      expect(results[0].verseId, 'Acts 16:31 is a full match').toBeDefined();
+      expect(results.slice(0, firstPartial < 0 ? results.length : firstPartial).map(r => r.verseId))
+        .toContain(VerseIdHelper.calculate(Book.Acts, 16, 31));
+    });
+  });
 });
