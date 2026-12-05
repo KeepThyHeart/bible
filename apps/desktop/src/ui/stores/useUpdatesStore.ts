@@ -397,15 +397,17 @@ export const useUpdatesStore = create<UpdatesState>((set, get) => {
     }
 
     if (open.size > 0) {
-      let stillOffered: Set<number>;
+      // Unknown (the registry could not be asked either) counts as failed:
+      // never report an update that may not have happened.
+      let stillOffered: Set<number> | null;
       try {
         stillOffered = new Set((await moduleAPI.getUpdates()).map((u) => u.installedModuleId));
       } catch {
-        stillOffered = new Set();
+        stillOffered = null;
       }
       for (const jobId of open) {
         const installedModuleId = jobs.get(jobId)!;
-        if (stillOffered.has(installedModuleId)) {
+        if (!stillOffered || stillOffered.has(installedModuleId)) {
           patchModule(installedModuleId, { status: 'failed', errorKind: 'other' });
         } else {
           patchModule(installedModuleId, { status: 'updated', percent: 100 });
@@ -524,6 +526,8 @@ export const useUpdatesStore = create<UpdatesState>((set, get) => {
         set({ offline: true });
         return;
       }
+      // A second click while the switch was being read must not start a second run.
+      if (get().phase === 'installing' || get().phase === 'checking') return;
       const moduleItems = items.filter((i): i is ModuleUpdateItem => i.kind === 'module');
       const includeApp = items.some((i) => i.kind === 'app');
       const runKeys = new Set(items.map((i) => i.key));

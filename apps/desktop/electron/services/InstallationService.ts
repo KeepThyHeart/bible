@@ -132,8 +132,14 @@ export class InstallationService implements IInstallationService {
       // shifted-canon module resolves every reference to plausible text from the
       // wrong book, silently and permanently, so it must be refused before it is
       // ever registered - not merely "is this a SQLite file".
+      // A download refused below is discarded too; a user's own file is kept.
+      const discardRefusedDownload = () => {
+        if (!verification) return;
+        for (const file of new Set([sourcePath, dbPath])) fs.rmSync(file, { force: true });
+      };
       const isValid = await this.verifyModule(dbPath);
       if (!isValid) {
+        discardRefusedDownload();
         return {
           success: false,
           error: 'Module verification failed'
@@ -142,6 +148,7 @@ export class InstallationService implements IInstallationService {
 
       const conformance = await runValidationInWorker(dbPath, this.loadCanonChapters());
       if (!conformance.ok) {
+        discardRefusedDownload();
         return {
           success: false,
           error: `Module failed conformance validation: ${conformance.errors.join('; ')}`
@@ -324,8 +331,16 @@ export class InstallationService implements IInstallationService {
     }
 
     const moduleType = moduleInfo.moduleType ?? existing.moduleType;
-    const destinationPath = this.getModulePath(moduleType, moduleInfo.abbreviation || existing.abbreviation || path.basename(dbPath, '.db'));
     const oldPath = path.resolve(path.dirname(this.modulesBasePath), existing.databasePath);
+    // The update takes the old file's place. Only a change of type moves it,
+    // and never onto a file that is already there (another module's).
+    const destinationPath = moduleType === existing.moduleType
+      ? oldPath
+      : this.getModulePath(moduleType, moduleInfo.abbreviation || existing.abbreviation || path.basename(dbPath, '.db'));
+    if (destinationPath !== oldPath && fs.existsSync(destinationPath)) {
+      discardDownload();
+      return { success: false, error: 'Another module already uses the file this update would be installed to' };
+    }
     const stagedPath = `${destinationPath}.new`;
     const backupPath = `${oldPath}.old`;
     fs.mkdirSync(path.dirname(destinationPath), { recursive: true });
@@ -370,7 +385,7 @@ export class InstallationService implements IInstallationService {
         moduleType,
         moduleName: moduleInfo.moduleName ?? existing.moduleName,
         abbreviation: moduleInfo.abbreviation ?? existing.abbreviation,
-        version: moduleInfo.version,
+        version: moduleInfo.version ?? existing.version,
         languageCode: moduleInfo.languageCode ?? existing.languageCode,
         installedDate: existing.installedDate,
         lastUpdated: new Date().toISOString(),
@@ -382,8 +397,11 @@ export class InstallationService implements IInstallationService {
         // Keep what the user set on the row (usage, hidden) and take the catalog's description fields.
         metadata: { ...(existing.metadata ?? {}), ...(moduleInfo.metadata ?? {}) },
       });
-      this.moduleMetadataRepo.update(updated);
-      this.mainDb.execute('UPDATE module_metadata SET update_available = 0 WHERE module_id = ?', [replaceModuleId]);
+      // One transaction: the row moves to the new version whole, or not at all.
+      this.mainDb.transaction(() => {
+        this.moduleMetadataRepo.update(updated);
+        this.mainDb.execute('UPDATE module_metadata SET update_available = 0 WHERE module_id = ?', [replaceModuleId]);
+      });
     } catch (error) {
       log.error(`[InstallationService] Update of module ${replaceModuleId} failed; restoring the installed version:`, error);
       try {
@@ -396,11 +414,8 @@ export class InstallationService implements IInstallationService {
       return { success: false, error: `Could not replace the installed version: ${(error as Error).message}` };
     }
 
-    // 4. Committed: drop the old file, and anything still caching the old content.
-    fs.rmSync(backupPath, { force: true });
-    if (oldPath !== destinationPath) {
-      for (const ext of ['-wal', '-shm', '-journal']) fs.rmSync(oldPath + ext, { force: true });
-    }
+    // 4. Committed. Everything from here is best-effort cleanup: a failure is
+    // logged and never turns the finished update into a reported failure.
     const abbreviation = moduleInfo.abbreviation ?? existing.abbreviation;
     if (abbreviation) {
       try {
@@ -409,12 +424,22 @@ export class InstallationService implements IInstallationService {
         log.warn(`[InstallationService] Failed to reset cached handles for ${abbreviation}:`, error);
       }
     }
+    try {
+      fs.rmSync(backupPath, { force: true });
+      if (oldPath !== destinationPath) {
+        for (const ext of ['-wal', '-shm', '-journal']) fs.rmSync(oldPath + ext, { force: true });
+      }
+    } catch (error) {
+      log.warn(`[InstallationService] Could not delete the replaced file ${backupPath}:`, error);
+    }
     // The content changed, so the keyword index is rebuilt (best-effort, not awaited).
     if (this.keywordIndexService) {
-      try {
-        await this.keywordIndexService.pruneIndex(moduleUuid, moduleType);
-      } catch (error) {
-        log.warn(`[InstallationService] Failed to prune keyword index for module ${replaceModuleId}:`, error);
+      for (const uuid of new Set([existing.moduleUuid, moduleUuid].filter(Boolean))) {
+        try {
+          await this.keywordIndexService.pruneIndex(uuid, existing.moduleType);
+        } catch (error) {
+          log.warn(`[InstallationService] Failed to prune keyword index for module ${replaceModuleId}:`, error);
+        }
       }
       this.keywordIndexService.triggerBuildAfterInstall({ moduleType, absoluteDatabasePath: destinationPath });
     }

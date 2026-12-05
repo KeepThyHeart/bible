@@ -173,8 +173,8 @@ export function wireStoreSync(): void {
     const reloads: Promise<unknown>[] = [];
     if (changed.has('bible')) {
       const updatedSet = new Set(updated);
-      // The update registered a new numeric module id; tabs keep the old one
-      // (used to key bookmarks and highlights) until it is refreshed here.
+      // An update keeps the module's numeric id (the row is updated in place);
+      // this only re-reads it, so a tab never holds a stale one.
       const fresh = new Map(useBibleStore.getState().availableBibles.map(b => [b.abbreviation, b.module_id]));
       const panels = new Map(useBibleStore.getState().panels);
       for (const [panelId, ps] of panels) {

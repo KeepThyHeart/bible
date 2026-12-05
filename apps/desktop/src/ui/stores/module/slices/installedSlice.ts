@@ -54,15 +54,21 @@ function changedModuleTypes(before: ModuleMetadata[], after: ModuleMetadata[]): 
  * (falling back to abbreviation); a module only hidden/unhidden is not an update.
  */
 export function updatedModuleAbbreviations(before: ModuleMetadata[], after: ModuleMetadata[]): string[] {
-  // module_uuid is sent by the main process but not yet in the renderer type.
+  // An update keeps the registry row and its module_id (it is updated in
+  // place), so the id identifies the same module before and after, even if
+  // its uuid or abbreviation changed. module_uuid is the fallback for a row
+  // that was re-registered.
   const keyOf = (m: ModuleMetadata): string => {
     const uuid = (m as ModuleMetadata & { module_uuid?: string }).module_uuid;
-    return uuid ? `uuid:${uuid}` : `abbr:${m.abbreviation}`;
+    return m.module_id !== undefined ? `id:${m.module_id}` : uuid ? `uuid:${uuid}` : `abbr:${m.abbreviation}`;
   };
   const prev = new Map(before.map(m => [keyOf(m), m]));
+  const uuidOf = (m: ModuleMetadata) => (m as ModuleMetadata & { module_uuid?: string }).module_uuid;
+  const byUuid = new Map(before.filter(m => uuidOf(m)).map(m => [uuidOf(m), m]));
   const updated = new Set<string>();
   for (const m of after) {
-    const old = prev.get(keyOf(m));
+    const uuid = uuidOf(m);
+    const old = prev.get(keyOf(m)) ?? (uuid ? byUuid.get(uuid) : undefined);
     if (old && (old.version !== m.version || old.module_id !== m.module_id)) updated.add(m.abbreviation);
   }
   return [...updated];

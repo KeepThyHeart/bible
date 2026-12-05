@@ -257,7 +257,7 @@ export class ModuleController {
    * one is replaced only then (`replaceModuleId`), so a failed download or a
    * file that fails verification leaves the installed module untouched. User
    * data keyed to the module (highlights, notes) is kept: the installation
-   * service re-links it to the new registry row.
+   * service keeps the registry row (and its id) and updates it in place.
    */
   async updateModule(moduleId: number, hooks?: InstallHooks): Promise<InstallationResult> {
     try {
