@@ -75,6 +75,12 @@ export class ModuleMetadata {
   features: ModuleFeature[];
   swordMetadata?: Metadata;
   metadata?: Metadata;
+  /**
+   * A catalog offers a newer version (`module_metadata.update_available`). Set
+   * after each catalog refresh by `ModuleController.syncUpdateMarks`; a fresh
+   * install starts without it.
+   */
+  updateAvailable: boolean;
 
   constructor(data: {
     moduleId?: number;
@@ -93,6 +99,7 @@ export class ModuleMetadata {
     features?: ModuleFeature[];
     swordMetadata?: Metadata;
     metadata?: Metadata;
+    updateAvailable?: boolean;
   }) {
     this.moduleId = data.moduleId;
     this.moduleUuid = data.moduleUuid;
@@ -110,6 +117,7 @@ export class ModuleMetadata {
     this.features = data.features ?? [];
     this.swordMetadata = data.swordMetadata;
     this.metadata = data.metadata;
+    this.updateAvailable = data.updateAvailable ?? false;
   }
 
   /**
@@ -200,7 +208,7 @@ export class ModuleMetadata {
       metadata: this.metadata,
       description: (this.metadata?.description as string | undefined),
       repository_id: (this.metadata?.repository_id as string | undefined),
-      update_available: false,
+      update_available: this.updateAvailable,
       last_used_date: (this.metadata?.last_used_date as string | undefined),
       usage_count: (this.metadata?.usage_count as number | undefined) ?? 0,
       user_hidden: (this.metadata?.user_hidden as boolean | undefined) ?? false

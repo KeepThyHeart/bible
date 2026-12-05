@@ -13,7 +13,7 @@ import {
   hasSqliteHeader,
 } from '@bible/core';
 import type { InstallationResult } from '@bible/core';
-import type { IInstallationService, InstallVerification, InstallHooks } from '@bible/core';
+import type { IInstallationService, InstallVerification, InstallHooks, InstallOptions } from '@bible/core';
 import { readHeaderBytes, validateModuleFileForInstall } from './moduleInstallValidation';
 import { runValidationInWorker } from './runValidationInWorker';
 import { getSharedUserDb } from './sharedUserDb';
@@ -81,8 +81,13 @@ export class InstallationService implements IInstallationService {
      * `keepSource`: the file is the user's own (Upload Module, drag-and-drop),
      * not a download this app staged. It is copied into the modules folder and
      * left where it was, so uninstalling never deletes the user's only copy.
+     *
+     * `replaceModuleId`: an update (task 0250). That installed module is
+     * removed - keeping its user data - only here, after the new file passed
+     * every check above, so a bad download never costs the user the version
+     * they had.
      */
-    options?: { keepSource?: boolean }
+    options?: InstallOptions
   ): Promise<InstallationResult> {
     try {
       hooks?.onStage?.('verifying');
@@ -167,6 +172,17 @@ export class InstallationService implements IInstallationService {
       }
 
       hooks?.onStage?.('installing');
+
+      if (options?.replaceModuleId !== undefined) {
+        const removed = await this.uninstallModule(options.replaceModuleId, false);
+        if (!removed) {
+          return {
+            success: false,
+            error: 'Could not remove the installed version to replace it'
+          };
+        }
+      }
+
       // Determine module type and ID from filename or metadata
       const moduleType = moduleInfo.moduleType!;
       const moduleId = moduleInfo.abbreviation || path.basename(dbPath, '.db');

@@ -351,6 +351,8 @@ export const TYPED_IPC_CHANNELS = [
   'module:uninstall',
   'module:update',
   'module:check-for-updates',
+  'module:get-updates',
+  'module:update-start',
   'module:get-details',
   'module:get-provenance',
   'module:get-keyword-index-status',
