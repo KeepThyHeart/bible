@@ -17,6 +17,7 @@ import {
   type AppUpdateItem,
 } from './useUpdatesStore';
 import { useNetworkStore } from './useNetworkStore';
+import { IpcResultError } from '../services/ipcResult';
 import { useModuleStore } from './module/useModuleStore';
 
 const ok = <T,>(value: T) => ({ ok: true as const, value });
@@ -261,6 +262,76 @@ describe('installSelected', () => {
     await useUpdatesStore.getState().installSelected();
     expect(useUpdatesStore.getState().phase).toBe('idle');
     expect(api.startUpdate).not.toHaveBeenCalled();
+  });
+
+  it('does not install, and flags offline, when web requests are off', async () => {
+    useNetworkStore.setState({ allowWebRequests: false });
+    useUpdatesStore.setState({ modules: [moduleItem(1, 'KJV')], app: appItem() });
+    await useUpdatesStore.getState().installSelected();
+    const s = useUpdatesStore.getState();
+    expect(s.offline).toBe(true);
+    expect(s.phase).toBe('idle');
+    expect(api.startUpdate).not.toHaveBeenCalled();
+    expect(updates.download).not.toHaveBeenCalled();
+    expect(s.modules[0]!.status).toBe('available');
+  });
+
+  it('a module with no update any more (not_found on start) counts as updated', async () => {
+    api.startUpdate.mockImplementation(async (id: number) => {
+      if (id === 1) throw new IpcResultError('not_found', 'No update');
+      return { jobId: 102, stage: 'queued', percent: 0 };
+    });
+    api.getInstallJobs.mockResolvedValue([{ jobId: 102, stage: 'done' }]);
+    useUpdatesStore.setState({ modules: [moduleItem(1, 'KJV'), moduleItem(2, 'ESV')] });
+
+    await runWithTimers(() => useUpdatesStore.getState().installSelected());
+
+    const { modules } = useUpdatesStore.getState();
+    expect(modules[0]).toMatchObject({ status: 'updated' });
+    expect(modules[0]!.error).toBeUndefined();
+    expect(modules[1]).toMatchObject({ status: 'updated' });
+  });
+
+  it('stops polling after 10 failed job lists in a row and settles from the catalogs', async () => {
+    api.startUpdate.mockResolvedValue({ jobId: 101, stage: 'queued', percent: 0 });
+    api.getInstallJobs.mockRejectedValue(new Error('ipc down'));
+    api.getUpdates.mockResolvedValue([]); // no longer offered: it was installed
+    useUpdatesStore.setState({ modules: [moduleItem(1, 'KJV')] });
+
+    await runWithTimers(() => useUpdatesStore.getState().installSelected());
+
+    expect(api.getInstallJobs).toHaveBeenCalledTimes(10);
+    expect(useUpdatesStore.getState().modules[0]).toMatchObject({ status: 'updated' });
+    expect(useUpdatesStore.getState().phase).toBe('finished');
+  });
+
+  it('a failed poll in between does not count towards the limit', async () => {
+    api.startUpdate.mockResolvedValue({ jobId: 101, stage: 'queued', percent: 0 });
+    let calls = 0;
+    api.getInstallJobs.mockImplementation(async () => {
+      calls += 1;
+      if (calls < 20 && calls % 2 === 1) throw new Error('blip');
+      return [{ jobId: 101, stage: calls < 20 ? 'downloading' : 'done', percent: 50 }];
+    });
+    useUpdatesStore.setState({ modules: [moduleItem(1, 'KJV')] });
+
+    await runWithTimers(() => useUpdatesStore.getState().installSelected());
+
+    expect(api.getUpdates).not.toHaveBeenCalled();
+    expect(useUpdatesStore.getState().modules[0]).toMatchObject({ status: 'updated' });
+  });
+
+  it('stops polling a run that has gone on for over 30 minutes', async () => {
+    api.startUpdate.mockResolvedValue({ jobId: 101, stage: 'queued', percent: 0 });
+    api.getInstallJobs.mockResolvedValue([{ jobId: 101, stage: 'downloading', percent: 1 }]);
+    api.getUpdates.mockResolvedValue([{ installedModuleId: 1 }]); // still offered: not installed
+    useUpdatesStore.setState({ modules: [moduleItem(1, 'KJV')] });
+
+    await runWithTimers(() => useUpdatesStore.getState().installSelected());
+
+    expect(api.getUpdates).toHaveBeenCalled();
+    expect(useUpdatesStore.getState().modules[0]).toMatchObject({ status: 'failed' });
+    expect(useUpdatesStore.getState().phase).toBe('finished');
   });
 
   it('never installs a download-page app row', async () => {

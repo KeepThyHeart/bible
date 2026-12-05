@@ -35,7 +35,7 @@ or installed without the user asking; "Allow web requests" governs every check.
 
 - An installed module matches a catalog entry by `module_uuid` when the entry publishes one (an entry with a
   different uuid never matches, even with the same abbreviation); otherwise by abbreviation,
-  case-insensitively.
+  case-insensitively, within the same module type.
 - Only a provably newer version is an update: `compareModuleVersions(catalog, installed) === 'newer'`.
   Same, older (no downgrades) and incomparable versions (dates, edition years) are not offered, nor is an
   entry whose `format_version` this build cannot read. With several catalogs, the highest version wins.
@@ -43,16 +43,20 @@ or installed without the user asking; "Allow web requests" governs every check.
 `ModuleController.syncUpdateMarks()` runs the detection over the cached catalogs and writes
 `module_metadata.update_available` (`ModuleMetadataRepository.setUpdateAvailable`). It runs after every
 `repository:refresh-all` / `repository:refresh-catalog`, and on `module:get-updates`. A freshly installed row
-starts unmarked.
+starts unmarked, and an update clears the mark on its row.
 
 ## Installing a module update safely
 
 `ModuleController.updateModule` downloads the new version and passes `replaceModuleId` to
-`InstallationService.installModule`. The old version is removed only after the new file has passed every
-check (checksum, SQLite header, conformance, module uuid), right before it is moved into place, so a failed
-download or a bad file leaves the installed module as it was. User data is kept: the old version is removed with
-`removeUserData: false`, and `registerModule` re-links highlights to the new registry row
-(`stabilizeModuleLinkage`), as for any reinstall.
+`InstallationService.installModule`. Nothing installed is touched until the new file has passed every check
+(checksum, SQLite header, conformance, module uuid). Then `replaceInPlace` swaps the files in stages: the new
+file is staged as `<dest>.new`, the old one renamed `<old>.old`, the new one moved into place, and the
+registry row **updated in place**; the `.old` file is deleted only after that succeeded. Any error in between
+removes the new file, renames the old one back and leaves the row as it was, so a failed update never costs
+the user the version they had.
+
+Because the row is updated rather than deleted and re-created, its `module_id` stays the same, and everything
+in the user database keyed to it (highlights, pins, per-module display options, history) is untouched.
 
 Update jobs run in the background install manager (`ModuleInstallManager.enqueueUpdate`, job `kind: 'update'`),
 so they get the same stages, progress and concurrency limit as installs. After a run the renderer reloads the
@@ -76,7 +80,7 @@ with the app, from `updates:can-install` (no network):
 |---|---|
 | `packages/core/src/Data/Core/ModuleUpdates.ts` | Matching and version rules for module updates |
 | `packages/core/src/Controllers/ModuleController.ts` | `updateModule`, `checkForUpdate`, `getModuleUpdates`, `syncUpdateMarks` |
-| `electron/services/InstallationService.ts` | `replaceModuleId`: replace the old version only after verification |
+| `electron/services/InstallationService.ts` | `replaceModuleId` / `replaceInPlace`: verify, then swap the file and update the row in place, with rollback |
 | `electron/services/ModuleInstallManager.ts` | Background update jobs with progress |
 | `electron/ipc/moduleHandlers.ts` | `module:get-updates`, `module:update-start`; marks after catalog refreshes |
 | `electron/services/UpdateCheckService.ts`, `UpdateInstallService.ts`, `electron/ipc/updateHandlers.ts` | App check, download and restart (task 0234) |

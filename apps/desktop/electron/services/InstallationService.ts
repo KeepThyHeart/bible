@@ -174,13 +174,7 @@ export class InstallationService implements IInstallationService {
       hooks?.onStage?.('installing');
 
       if (options?.replaceModuleId !== undefined) {
-        const removed = await this.uninstallModule(options.replaceModuleId, false);
-        if (!removed) {
-          return {
-            success: false,
-            error: 'Could not remove the installed version to replace it'
-          };
-        }
+        return await this.replaceInPlace(options.replaceModuleId, sourcePath, dbPath, moduleInfo, moduleUuid);
       }
 
       // Determine module type and ID from filename or metadata
@@ -291,6 +285,141 @@ export class InstallationService implements IInstallationService {
         error: (error as Error).message
       };
     }
+  }
+
+  /**
+   * Update an installed module in place (task 0250). Called only once the new
+   * file has passed every check.
+   *
+   * The registry row is UPDATED, not deleted and re-created, so its
+   * `module_id` - which highlights, pins, per-module display options and
+   * history in the user database point at - stays the same. The file swap is
+   * staged so that any failure puts the old version back:
+   *
+   *   1. the new file is moved beside the destination as `<dest>.new`;
+   *   2. open handles on the old file are closed and it is renamed `<old>.old`;
+   *   3. `<dest>.new` becomes `<dest>`, and the row is updated;
+   *   4. only then is `<old>.old` deleted.
+   *
+   * On an error in 2-3 the new file is removed and `<old>.old` renamed back,
+   * and the row is left as it was.
+   */
+  private async replaceInPlace(
+    replaceModuleId: number,
+    sourcePath: string,
+    dbPath: string,
+    moduleInfo: Partial<ModuleMetadata>,
+    moduleUuid: string
+  ): Promise<InstallationResult> {
+    const discardDownload = () => {
+      for (const file of new Set([sourcePath, dbPath])) {
+        for (const ext of ['', '-wal', '-shm', '-journal']) fs.rmSync(file + ext, { force: true });
+      }
+    };
+
+    const existing = this.moduleMetadataRepo.getById(replaceModuleId);
+    if (!existing) {
+      discardDownload();
+      return { success: false, error: 'The installed version to replace was not found' };
+    }
+
+    const moduleType = moduleInfo.moduleType ?? existing.moduleType;
+    const destinationPath = this.getModulePath(moduleType, moduleInfo.abbreviation || existing.abbreviation || path.basename(dbPath, '.db'));
+    const oldPath = path.resolve(path.dirname(this.modulesBasePath), existing.databasePath);
+    const stagedPath = `${destinationPath}.new`;
+    const backupPath = `${oldPath}.old`;
+    fs.mkdirSync(path.dirname(destinationPath), { recursive: true });
+
+    // 1. Stage the new file next to its destination (same volume, so the swap is a rename).
+    try {
+      fs.rmSync(stagedPath, { force: true });
+      try {
+        fs.renameSync(dbPath, stagedPath);
+      } catch (moveError) {
+        if ((moveError as NodeJS.ErrnoException).code !== 'EXDEV') throw moveError;
+        await fs.promises.copyFile(dbPath, stagedPath);
+      }
+    } catch (error) {
+      fs.rmSync(stagedPath, { force: true });
+      discardDownload();
+      return { success: false, error: `Could not stage the update: ${(error as Error).message}` };
+    }
+    discardDownload();
+
+    // 2-3. Swap the files and update the row, rolling back on any error.
+    let movedOld = false;
+    let movedNew = false;
+    try {
+      try {
+        if (existing.abbreviation) ModuleLoader.evictEverywhere(existing.abbreviation);
+        getModuleDatabaseRegistry().close(oldPath);
+      } catch (error) {
+        log.warn(`[InstallationService] Failed to close handles for module ${replaceModuleId}:`, error);
+      }
+      if (fs.existsSync(oldPath)) {
+        fs.renameSync(oldPath, backupPath);
+        movedOld = true;
+      }
+      for (const ext of ['-wal', '-shm', '-journal']) fs.rmSync(oldPath + ext, { force: true });
+      fs.renameSync(stagedPath, destinationPath);
+      movedNew = true;
+
+      const updated = new ModuleMetadata({
+        moduleId: replaceModuleId,
+        moduleUuid,
+        moduleType,
+        moduleName: moduleInfo.moduleName ?? existing.moduleName,
+        abbreviation: moduleInfo.abbreviation ?? existing.abbreviation,
+        version: moduleInfo.version,
+        languageCode: moduleInfo.languageCode ?? existing.languageCode,
+        installedDate: existing.installedDate,
+        lastUpdated: new Date().toISOString(),
+        databasePath: normalizeRegistryPath(path.relative(path.dirname(this.modulesBasePath), destinationPath)),
+        sizeBytes: await this.getModuleSize(destinationPath),
+        isIndexed: false,
+        features: moduleInfo.features ?? existing.features,
+        swordMetadata: existing.swordMetadata,
+        // Keep what the user set on the row (usage, hidden) and take the catalog's description fields.
+        metadata: { ...(existing.metadata ?? {}), ...(moduleInfo.metadata ?? {}) },
+      });
+      this.moduleMetadataRepo.update(updated);
+      this.mainDb.execute('UPDATE module_metadata SET update_available = 0 WHERE module_id = ?', [replaceModuleId]);
+    } catch (error) {
+      log.error(`[InstallationService] Update of module ${replaceModuleId} failed; restoring the installed version:`, error);
+      try {
+        if (movedNew) fs.rmSync(destinationPath, { force: true });
+        fs.rmSync(stagedPath, { force: true });
+        if (movedOld) fs.renameSync(backupPath, oldPath);
+      } catch (restoreError) {
+        log.error('[InstallationService] Could not restore the installed version:', restoreError);
+      }
+      return { success: false, error: `Could not replace the installed version: ${(error as Error).message}` };
+    }
+
+    // 4. Committed: drop the old file, and anything still caching the old content.
+    fs.rmSync(backupPath, { force: true });
+    if (oldPath !== destinationPath) {
+      for (const ext of ['-wal', '-shm', '-journal']) fs.rmSync(oldPath + ext, { force: true });
+    }
+    const abbreviation = moduleInfo.abbreviation ?? existing.abbreviation;
+    if (abbreviation) {
+      try {
+        ModuleLoader.evictEverywhere(abbreviation);
+      } catch (error) {
+        log.warn(`[InstallationService] Failed to reset cached handles for ${abbreviation}:`, error);
+      }
+    }
+    // The content changed, so the keyword index is rebuilt (best-effort, not awaited).
+    if (this.keywordIndexService) {
+      try {
+        await this.keywordIndexService.pruneIndex(moduleUuid, moduleType);
+      } catch (error) {
+        log.warn(`[InstallationService] Failed to prune keyword index for module ${replaceModuleId}:`, error);
+      }
+      this.keywordIndexService.triggerBuildAfterInstall({ moduleType, absoluteDatabasePath: destinationPath });
+    }
+
+    return { success: true, moduleId: replaceModuleId, moduleName: moduleInfo.moduleName ?? existing.moduleName };
   }
 
   /**

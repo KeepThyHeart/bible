@@ -15,6 +15,7 @@
 // current call site is `App.tsx`.
 
 import { isEnabled } from '../settings/featureFlags';
+import { clearVerseFetchCacheFor } from '../services/verseFetchCache';
 import { useBibleStore } from './useBibleStore';
 import { useCommentaryStore } from './useCommentaryStore';
 import { useDictionaryStore } from './useDictionaryStore';
@@ -167,6 +168,8 @@ export function wireStoreSync(): void {
     // once the lists are fresh. User data (highlights, notes) is not touched.
     const updated = change.updatedAbbreviations ?? [];
     if (updated.length === 0) return;
+    // Cached verse text (hover previews, note expansions) is per abbreviation, so drop the old version's.
+    clearVerseFetchCacheFor(updated);
     const reloads: Promise<unknown>[] = [];
     if (changed.has('bible')) {
       const updatedSet = new Set(updated);

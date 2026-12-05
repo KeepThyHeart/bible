@@ -26,7 +26,7 @@
  */
 
 import { create } from 'zustand';
-import { unwrap } from '../services/ipcResult';
+import { IpcResultError, unwrap } from '../services/ipcResult';
 import { moduleAPI, type InstallJob, type ModuleUpdateCandidate } from './module/moduleAPI';
 import { useModuleStore } from './module/useModuleStore';
 import { useNetworkStore } from './useNetworkStore';
@@ -127,6 +127,10 @@ export interface UpdatesState {
 
 /** How often a run polls the install jobs. */
 export const UPDATE_POLL_MS = 400;
+/** Give up on a run's polling after this many failed job lists in a row... */
+export const UPDATE_POLL_MAX_FAILURES = 10;
+/** ...or when it has been polling this long (the jobs are then settled from the catalogs). */
+export const UPDATE_POLL_MAX_MS = 30 * 60 * 1000;
 
 const ACTIVE_STAGES = new Set(['queued', 'downloading', 'verifying', 'installing']);
 
@@ -335,18 +339,29 @@ export const useUpdatesStore = create<UpdatesState>((set, get) => {
         jobs.set(job.jobId, item.installedModuleId);
         patchModule(item.installedModuleId, { status: stageToStatus(job.stage), percent: job.percent });
       } catch (error) {
-        patchModule(item.installedModuleId, { status: 'failed', error: messageOf(error), errorKind: 'other' });
+        if (error instanceof IpcResultError && error.code === 'not_found') {
+          // The module has no update any more: it was updated elsewhere.
+          patchModule(item.installedModuleId, { status: 'updated', percent: 100, error: undefined, errorKind: undefined });
+        } else {
+          patchModule(item.installedModuleId, { status: 'failed', error: messageOf(error), errorKind: 'other' });
+        }
       }
     }
 
     const open = new Set(jobs.keys());
     let missingRounds = 0;
+    let failedPolls = 0;
+    const startedAt = Date.now();
     while (open.size > 0) {
       await sleep(UPDATE_POLL_MS);
+      if (Date.now() - startedAt > UPDATE_POLL_MAX_MS) break;
       let list: InstallJob[];
       try {
         list = await moduleAPI.getInstallJobs();
+        failedPolls = 0;
       } catch {
+        failedPolls += 1;
+        if (failedPolls >= UPDATE_POLL_MAX_FAILURES) break;
         continue;
       }
       const byId = new Map(list.map((job) => [job.jobId, job]));
@@ -503,6 +518,12 @@ export const useUpdatesStore = create<UpdatesState>((set, get) => {
       if (get().phase === 'installing' || get().phase === 'checking') return;
       const items = selectInstallable(get());
       if (items.length === 0) return;
+      // Installing contacts the network (downloads), so it honours the switch like a check does.
+      await useNetworkStore.getState().load(); // allow-getstate: store action
+      if (!useNetworkStore.getState().allowWebRequests) { // allow-getstate: store action
+        set({ offline: true });
+        return;
+      }
       const moduleItems = items.filter((i): i is ModuleUpdateItem => i.kind === 'module');
       const includeApp = items.some((i) => i.kind === 'app');
       const runKeys = new Set(items.map((i) => i.key));

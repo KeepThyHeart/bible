@@ -402,4 +402,18 @@ describe('updating a module that is open in a pane', () => {
 
     expect(getEntries).toHaveBeenCalledWith('Wesley', 43003016);
   });
+
+  it('drops the cached verse text of an updated translation only', async () => {
+    const { primeVerseCache, isVerseRangeCached, __clearVerseFetchCache } = await import('../../services/verseFetchCache');
+    __clearVerseFetchCache();
+    primeVerseCache('KJV', 1, 2, []);
+    primeVerseCache('ASV', 1, 2, []);
+
+    const { notifyLibraryChanged } = await import('../crossStoreBridge');
+    await notifyLibraryChanged({ moduleTypes: ['bible'], updatedAbbreviations: ['KJV'] });
+
+    expect(isVerseRangeCached('KJV', 1, 2)).toBe(false);
+    expect(isVerseRangeCached('ASV', 1, 2)).toBe(true);
+    __clearVerseFetchCache();
+  });
 });

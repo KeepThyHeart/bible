@@ -159,7 +159,10 @@ const UpdatesDialog: React.FC<UpdatesDialogProps> = ({ onClose }) => {
     const name = t('updates.appName', { product: getProductName(), version: a.toVersion });
     return (
       <li key="app" className="flex items-start gap-3 py-2" data-testid="updates-item-app">
-        {a.mode === 'in-app' && checkbox(a, name)}
+        {a.mode === 'in-app'
+          ? checkbox(a, name)
+          // No checkbox here: keep its width so the text lines up with the module rows.
+          : <span className="w-[13px] mt-1 shrink-0" aria-hidden="true" data-testid="updates-checkbox-spacer" />}
         <div className="min-w-0">
           <div className="text-text-primary font-medium">{name}</div>
           <div className="text-xs text-text-muted">{t('updates.versionChange', { from: a.fromVersion, to: a.toVersion })}</div>
@@ -279,17 +282,25 @@ const UpdatesDialog: React.FC<UpdatesDialogProps> = ({ onClose }) => {
             </p>
           )}
 
-          <div aria-live="polite" className="flex flex-col gap-2">
-            {progress !== null && (
-              <div data-testid="updates-progress">
-                <div className="h-2 w-full rounded bg-background-warm overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-                  <div className="h-full bg-accent transition-[width]" style={{ width: `${progress}%` }} />
-                </div>
-                {phase === 'installing' && (
-                  <p className="text-xs text-text-secondary mt-1">{t('updates.installing', { percent: progress })}</p>
-                )}
+          {progress !== null && (
+            <div data-testid="updates-progress">
+              <div
+                className="h-2 w-full rounded bg-background-warm overflow-hidden"
+                role="progressbar"
+                aria-label={t('updates.title')}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progress}
+              >
+                <div className="h-full bg-accent transition-[width]" style={{ width: `${progress}%` }} />
               </div>
-            )}
+              {phase === 'installing' && (
+                <p className="text-xs text-text-secondary mt-1">{t('updates.installing', { percent: progress })}</p>
+              )}
+            </div>
+          )}
+          {/* Only the outcome is announced; the progress percent changes every poll and would flood a screen reader. */}
+          <div aria-live="polite" className="flex flex-col gap-2">
             {phase === 'finished' && (
               <p className={failedCount > 0 ? 'text-danger' : 'text-text-primary'} data-testid="updates-finished">
                 {failedCount > 0

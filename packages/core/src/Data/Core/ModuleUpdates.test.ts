@@ -63,6 +63,11 @@ describe('catalogEntryMatches', () => {
     expect(catalogEntryMatches(installed(), entry({ abbreviation: 'kjv' }))).toBe(true);
     expect(catalogEntryMatches(installed(), entry({ module_uuid: null, abbreviation: 'NIV' }))).toBe(false);
   });
+
+  it('without a uuid, the same abbreviation in a different module type is not a match', () => {
+    expect(catalogEntryMatches(installed(), entry({ module_uuid: null, module_type: 'commentary' }))).toBe(false);
+    expect(catalogEntryMatches(installed(), entry({ module_uuid: null, module_type: 'bible' }))).toBe(true);
+  });
 });
 
 describe('findModuleUpdate', () => {

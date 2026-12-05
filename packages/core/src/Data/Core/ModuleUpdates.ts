@@ -15,7 +15,7 @@
  *      module with that same uuid - never another module that happens to share
  *      its abbreviation.
  *   2. An entry without a `module_uuid` (an older catalog) falls back to the
- *      abbreviation, compared case-insensitively.
+ *      abbreviation, compared case-insensitively, within the same module type.
  *
  * ## When it is an update
  *
@@ -63,7 +63,9 @@ export function catalogEntryMatches(installed: InstalledModuleForUpdate, entry: 
   if (entry.module_uuid) {
     return !!installed.moduleUuid && sameText(entry.module_uuid, installed.moduleUuid);
   }
-  return sameText(entry.abbreviation, installed.abbreviation);
+  // Without a uuid the abbreviation only identifies a module within its type:
+  // a "TSK" cross-reference module is not an update of a "TSK" commentary.
+  return entry.module_type === installed.moduleType && sameText(entry.abbreviation, installed.abbreviation);
 }
 
 /**

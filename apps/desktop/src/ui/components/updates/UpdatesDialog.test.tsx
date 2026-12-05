@@ -93,6 +93,26 @@ describe('UpdatesDialog', () => {
     expect(screen.getByTestId('updates-open-download')).toBeInTheDocument();
   });
 
+  it('keeps a checkbox-wide spacer on the download-page app row so its text lines up', () => {
+    setStore({ app: appItem({ mode: 'download-page' }), modules: [mod('KJV')] });
+    render(<UpdatesDialog onClose={() => undefined} />);
+    expect(screen.getByTestId('updates-checkbox-spacer')).toBeInTheDocument();
+  });
+
+  it('labels the progress bar and keeps the progress out of the live region', () => {
+    setStore({ phase: 'installing', modules: [mod('KJV', { inRun: true, status: 'downloading', percent: 40 })] });
+    render(<UpdatesDialog onClose={() => undefined} />);
+    const bar = screen.getByRole('progressbar');
+    expect(bar).toHaveAttribute('aria-label', 'updates.title');
+    expect(bar.closest('[aria-live]')).toBeNull();
+  });
+
+  it('announces the finished message in the live region', () => {
+    setStore({ phase: 'finished', modules: [mod('KJV', { inRun: true, status: 'updated' })] });
+    render(<UpdatesDialog onClose={() => undefined} />);
+    expect(screen.getByTestId('updates-finished').closest('[aria-live="polite"]')).not.toBeNull();
+  });
+
   it('offers Restart now and Later when the app update is downloaded', async () => {
     setStore({ phase: 'finished', app: appItem({ status: 'ready-to-restart', inRun: true }) });
     render(<UpdatesDialog onClose={() => undefined} />);
