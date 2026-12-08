@@ -33,7 +33,7 @@ h2 { font-size: 16px; }
 .strong { font-weight: 600; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
-.num { text-align: right; font-variant-numeric: tabular-nums; }
+.num { text-align: end; font-variant-numeric: tabular-nums; }
 .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--muted); }
 .row { display: flex; } .col { display: flex; flex-direction: column; }
 .wrap { flex-wrap: wrap; } .between { justify-content: space-between; } .end { justify-content: flex-end; }
@@ -75,9 +75,9 @@ select, input[type='date'], input[type='password'] { border: 1px solid var(--lin
 .chart-body { display: flex; gap: 8px; margin-top: 4px; padding-top: 8px; }
 .yaxis { position: relative; width: 38px; flex: none; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* Each label sits on its gridline: same percentage as the line, centred on it. */
-.yaxis span { position: absolute; right: 0; transform: translateY(50%); line-height: 1; }
+.yaxis span { position: absolute; inset-inline-end: 0; transform: translateY(50%); line-height: 1; }
 .plot { position: relative; flex: 1; min-width: 0; border-bottom: 1px solid var(--axis); }
-.grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--grid); pointer-events: none; }
+.grid { position: absolute; inset-inline: 0; height: 0; border-top: 1px solid var(--grid); pointer-events: none; }
 .bars { position: absolute; inset: 0; display: flex; align-items: stretch; gap: 2px; }
 .cbar { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; outline: none; }
 
@@ -88,7 +88,7 @@ select, input[type='date'], input[type='password'] { border: 1px solid var(--lin
 .prevline path { fill: none; stroke: var(--prev); stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
 .tip { position: absolute; transform: translateX(-50%); background: #1f2328; color: #fff; border-radius: 6px; padding: 6px 9px; font-size: 12px; display: flex; flex-direction: column; white-space: nowrap; pointer-events: none; z-index: 3; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
 .tip-prev { color: #f3c58f; }
-.xaxis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 6px; padding-left: 46px; }
+.xaxis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 6px; padding-inline-start: 46px; }
 
 /* Geo */
 .crumbs { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; align-items: center; }
@@ -113,11 +113,11 @@ select, input[type='date'], input[type='password'] { border: 1px solid var(--lin
 .s3 { background: var(--s3); fill: var(--s3); } .s4 { background: var(--s4); fill: var(--s4); }
 .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: auto; }
 .sw { width: 18px; height: 10px; display: inline-block; }
-.sw.hatch { margin-left: 12px; border: 1px solid var(--line3); background: repeating-linear-gradient(45deg, var(--hatch-a), var(--hatch-a) 3px, var(--hatch-b) 3px, var(--hatch-b) 6px); }
+.sw.hatch { margin-inline-start: 12px; border: 1px solid var(--line3); background: repeating-linear-gradient(45deg, var(--hatch-a), var(--hatch-a) 3px, var(--hatch-b) 3px, var(--hatch-b) 6px); }
 .notice { border: 1px solid var(--warn-line); background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
 .geo-head, .geo-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 110px; gap: 8px; align-items: center; }
 .geo-head { font-size: 12px; color: var(--muted); font-weight: 600; padding: 0 10px 6px; border-bottom: 1px solid var(--line); }
-.geo-row { text-align: left; width: 100%; min-height: 40px; padding: 6px 10px; border: none; border-bottom: 1px solid var(--line2); background: var(--card); font-size: 13px; cursor: default; }
+.geo-row { text-align: start; width: 100%; min-height: 40px; padding: 6px 10px; border: none; border-bottom: 1px solid var(--line2); background: var(--card); font-size: 13px; cursor: default; }
 .geo-row.click { cursor: pointer; }
 .geo-row.click:hover { background: var(--panel); }
 .name { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; min-width: 0; }
@@ -126,7 +126,7 @@ select, input[type='date'], input[type='password'] { border: 1px solid var(--lin
 .tag.unknown { background: var(--tag-unk); color: var(--tag-unk-ink); }
 .tag.not-recorded { background: var(--tag-co); color: var(--tag-co-ink); }
 .share { display: flex; align-items: center; gap: 6px; }
-.pctn { width: 30px; text-align: right; }
+.pctn { width: 30px; text-align: end; }
 .meter { flex: 1; height: 6px; background: var(--line2); border-radius: 3px; overflow: hidden; display: block; }
 .meter.wide { grid-column: 1 / -1; flex: none; }
 .fill { display: block; height: 100%; background: var(--accent); }
@@ -142,10 +142,10 @@ select, input[type='date'], input[type='password'] { border: 1px solid var(--lin
 .book { height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 11px; font-weight: 600; }
 .book.s3, .book.s4 { color: var(--s-ink-light); }
 table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 420px; }
-th { text-align: left; color: var(--muted); font-size: 12px; font-weight: 600; }
+th { text-align: start; color: var(--muted); font-size: 12px; font-weight: 600; }
 th, td { padding: 6px 8px; border-bottom: 1px solid var(--line2); }
 th { border-bottom-color: var(--line); }
-th.num, td.num { text-align: right; }
+th.num, td.num { text-align: end; }
 .rank { width: 36px; }
 .panel { gap: 10px; }
 .bar-item { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 4px 10px; align-items: center; font-size: 13px; }
@@ -161,8 +161,8 @@ th.num, td.num { text-align: right; }
 .login input { padding: 10px; font-size: 14px; width: 100%; }
 
 @media (max-width: 520px) {
-  .top-in, .main { padding-left: 16px; padding-right: 16px; }
+  .top-in, .main { padding-inline: 16px; }
   .geo-head, .geo-row { grid-template-columns: minmax(0, 1fr) 64px 90px; }
   .card { padding: 14px; }
-  .xaxis { padding-left: 0; }
+  .xaxis { padding-inline-start: 0; }
 }

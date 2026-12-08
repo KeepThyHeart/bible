@@ -135,6 +135,7 @@ export function GeoMap({ level, countryCode, region, rows, markers, metric, onPi
           );
         })}
       </svg>
+      {/* rtl-physical: tooltip placed at the mouse x/y in pixels */}
       {tip && <div class="maptip" style={{ left: `${tip.x + 12}px`, top: `${tip.y + 12}px` }} role="tooltip">{tip.text}</div>}
     </div>
   );
