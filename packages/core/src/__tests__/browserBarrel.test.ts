@@ -137,7 +137,9 @@ describe('@bible/core/browser barrel', { timeout: 60_000 }, () => {
     // Raised by 15: feature module contribution points and views (task 0113).
     // Raised by 40: accounts and sync, user schema and repositories (task 0150). Raised by 25 when that
     // met main's 1.0 additions (online meaning search 0190 and the rest; task 0206).
-    expect(files.size).toBeLessThan(375);
+    // Raised by 10: language wave 1 (Synodal display numbering, UI-language default Bible,
+    // English-only Ideas heuristic; task 0244).
+    expect(files.size).toBeLessThan(385);
   });
 
   it('exports the highlight palette helpers the shared UI needs', async () => {

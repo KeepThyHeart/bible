@@ -5,7 +5,9 @@
  * schema, so these run fast and cover the offset arithmetic that every
  * downstream feature (right-click expansion, caret preview, Tab) depends on.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import { VerseIdHelper } from '@bible/core';
+import { setReferenceNumberingForTests } from '../../../services/referenceNumbering';
 import { getSchema } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
@@ -14,6 +16,7 @@ import {
   findRangeContainingPos,
   findRangeEndingAt,
   findRangeAtCaret,
+  refsOf,
 } from './verseReferenceRanges';
 
 const schema = getSchema([StarterKit]);
@@ -202,5 +205,39 @@ describe('range lookup helpers', () => {
     expect(findRangeAtCaret([], 5)).toBeNull();
     expect(findRangeContainingPos([], 5)).toBeNull();
     expect(findRangeEndingAt([], 5)).toBeNull();
+  });
+});
+
+describe('findVerseReferenceRanges with Synodal numbering', () => {
+  afterEach(() => setReferenceNumberingForTests(null));
+
+  it('converts a typed Synodal reference to KJV at scan time and keeps the text span', () => {
+    setReferenceNumberingForTests('synodal');
+    const d = doc('See Ps 22:1 here');
+    const [range] = findVerseReferenceRanges(d);
+    expect(range.text).toBe('Ps 22:1');
+    expect(range.ref.book).toBe(19);
+    expect(range.ref.chapter).toBe(23);
+    expect(range.ref.verse).toBe(1);
+    expect(VerseIdHelper.calculate(range.ref.book!, range.ref.chapter!, range.ref.verse!)).toBe(19023001);
+  });
+
+  it('keeps every KJV run of a reference that splits (Synodal Rom 14)', () => {
+    setReferenceNumberingForTests('synodal');
+    const [range] = findVerseReferenceRanges(doc('Rom 14'));
+    expect(range.refs).toHaveLength(2);
+    expect(refsOf(range).map(r => [r.chapter, r.verse])).toEqual([[14, undefined], [16, 25]]);
+  });
+
+  it('drops a reference with no KJV counterpart (Ps 151)', () => {
+    setReferenceNumberingForTests('synodal');
+    expect(findVerseReferenceRanges(doc('Ps 151:1'))).toEqual([]);
+  });
+
+  it('leaves KJV references untouched', () => {
+    setReferenceNumberingForTests('kjv');
+    const [range] = findVerseReferenceRanges(doc('Ps 22:1'));
+    expect(range.ref.chapter).toBe(22);
+    expect(range.refs).toBeUndefined();
   });
 });

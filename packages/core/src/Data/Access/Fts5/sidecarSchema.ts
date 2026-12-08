@@ -66,6 +66,15 @@
 export const SIDECAR_TOKENIZER = 'porter unicode61';
 
 /**
+ * The tokenizer a module of `language` is indexed with (task 0244, C1): the
+ * Porter tokenizer above for English, `unicode61 remove_diacritics 2` for every
+ * other language. {@link SIDECAR_TOKENIZER} remains the English/default value.
+ * The choice is written to `kwi_meta.tokenizer`, so an index built under a
+ * different one reports stale.
+ */
+export { tokenizerForLanguage } from './Fts5Language';
+
+/**
  * The builder's own version, written to `kwi_meta.builder` and compared on
  * `status()` exactly as the tokenizer is.
  *
@@ -76,7 +85,9 @@ export const SIDECAR_TOKENIZER = 'porter unicode61';
  * what goes INTO the index does. Design doc §4.4's "tokenizer/builder changed
  * -> stale -> rebuild in place" row is exactly this knob.
  */
-export const SIDECAR_BUILDER_VERSION = '1.0.0';
+export const SIDECAR_BUILDER_VERSION = '1.1.0';
+// 1.1.0 (task 0244): per-language tokenizer, CJK character separation and
+// Russian ё folding in the indexed text; `kwi_meta.language` added.
 
 /** `kwi_meta.format`: the sidecar container format, independent of the module format version. */
 export const KWI_FORMAT = 'kwi/1';
@@ -87,6 +98,7 @@ export const KWI_META_KEYS = {
   providerId: 'provider_id',
   tokenizer: 'tokenizer',
   builder: 'builder',
+  language: 'language',
   moduleUuid: 'module_uuid',
   contentSha256: 'content_sha256',
   source: 'source',
@@ -111,7 +123,7 @@ export const KWI_META_KEYS = {
  * equal, and the `KeywordHit.rowId` a caller resolves against its repository
  * must be the SOURCE rowid, never the index's own.
  */
-export const SIDECAR_SCHEMA_SQL = `
+export const sidecarSchemaSql = (tokenizer: string): string => `
 PRAGMA page_size = 4096;
 
 -- Provenance and staleness keys. Read by SidecarFts5Provider.status() on every
@@ -136,7 +148,7 @@ CREATE TABLE kwi_meta (
 -- name appears nowhere in this SQL, so it is not written out here.
 CREATE VIRTUAL TABLE kw USING fts5(
     text,
-    tokenize = '${SIDECAR_TOKENIZER}',
+    tokenize = '${tokenizer}',
     content = '',
     contentless_delete = 1
 );
@@ -158,3 +170,6 @@ CREATE INDEX idx_kw_doc_range  ON kw_doc(start_verse_id, end_verse_id);
 -- because the schema is the same either way.
 CREATE INDEX idx_kw_doc_module ON kw_doc(module_uuid, source_rowid);
 `;
+
+/** The DDL with the default (English) tokenizer. */
+export const SIDECAR_SCHEMA_SQL = sidecarSchemaSql(SIDECAR_TOKENIZER);

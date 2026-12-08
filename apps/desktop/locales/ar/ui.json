@@ -986,6 +986,10 @@
   "preferencesDialog.languageLabel": "اللغة",
   "preferencesDialog.languageDescription": "يغيّر لغة الواجهة، ومعها اتجاه النص. يُطبَّق فورًا — أما الأجزاء التي فصلتها في نوافذ مستقلة فتبقى باللغة السابقة حتى تعيد فتحها.",
   "preferencesDialog.languageMoreComingNote": "المزيد من اللغات قادم. لا تُعرض هنا سوى الترجمات التي راجعها متحدث أصلي؛ ويمكنك أيضًا إضافة ترجمتك بوضع مجلد اللغة في مجلد بيانات التطبيق.",
+  "preferencesDialog.referenceNumberingLabel": "ترقيم الآيات",
+  "preferencesDialog.referenceNumberingDescription": "تُرقّم الأناجيل الروسية تقليديًا المزامير وبعض المقاطع الأخرى بطريقة مختلفة (الترقيم السينودسي). اختر كيف تُقرأ المراجع وتُعرض.",
+  "preferencesDialog.referenceNumberingSynodal": "السينودسي (التقليد الروسي)",
+  "preferencesDialog.referenceNumberingKjv": "KJV",
   "preferencesDialog.localePreviewBadge": "معاينة",
   "preferencesDialog.localePreviewTooltip": "ترجمة آلية لم يراجعها متحدث أصلي بعد. اللغة الإنجليزية مدعومة بالكامل.",
   "prayerListConfigDialog.createFailed": "تعذّر إنشاء قائمة الصلاة",
@@ -2808,5 +2812,10 @@
   "updates.badgeLabel": "التحديثات المتاحة: {count}",
   "updates.startupAvailable": "تتوفر تحديثات ({count}). افتح «التحديثات» لمراجعتها.",
   "moduleManagerDialog.openUpdates": "فتح التحديثات",
-  "moduleManagerDialog.openUpdatesCount": "فتح التحديثات ({count})"
+  "moduleManagerDialog.openUpdatesCount": "فتح التحديثات ({count})",
+  "searchResultsPane.semanticNote.englishOnly": "البحث عن الأفكار دون اتصال يفهم الإنجليزية فقط؛ بدّل إلى الإنترنت من التفضيلات ‏> البحث، أو ابحث بالإنجليزية.",
+  "searchResultsPane.semanticNote.englishOnlyNoOnline": "البحث عن الأفكار دون اتصال يفهم الإنجليزية فقط. ابحث بالإنجليزية.",
+  "moduleManager.languageFilterLabel": "تصفية حسب اللغة",
+  "moduleManager.allLanguages": "كل اللغات",
+  "moduleTable.sortByLanguage": "الترتيب حسب اللغة"
 }

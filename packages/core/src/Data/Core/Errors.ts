@@ -73,3 +73,12 @@ export function isReadOnlyDatabaseError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return /readonly|attempt to write a readonly database/i.test(message);
 }
+
+/** SQLite reports the database as busy or locked by another connection (a transient condition). */
+export function isBusyDatabaseError(error: unknown): boolean {
+  if (error === null || typeof error !== 'object') return false;
+  const code = (error as { code?: unknown }).code;
+  if (typeof code === 'string' && /^SQLITE_(BUSY|LOCKED)/.test(code)) return true;
+  const message = error instanceof Error ? error.message : String(error);
+  return /database is (locked|busy)|database table is locked/i.test(message);
+}

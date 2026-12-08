@@ -12,6 +12,8 @@ import { studyStore } from '../../stores/studyStore';
 import { bibleStore } from '../../stores/bibleStore';
 import { commentaryStore } from '../../stores/commentaryStore';
 import { useStore } from '../../hooks/useStore';
+import { formatPassageRef } from '../../constants';
+import { useReferenceNumbering } from '../../utils/referenceNumbering';
 import { parseVerseId } from '../../utils/verseId';
 import { getSyncStatus } from '../../utils/syncStatus';
 import type { IBibleDataProvider } from '../../providers/interfaces';
@@ -46,15 +48,17 @@ export function StudyPane({ onStrongsClick, onStrongsHover, onStrongsLeave, bibl
   const activeMode = modes.find((m) => m.id === openMode);
 
   // Passage labels
+  const numbering = useReferenceNumbering();
   const displayBook = pinned ? pinnedBook : book;
   const displayChapter = pinned ? pinnedChapter : chapter;
   const displayVerse = pinned ? pinnedVerse : verse;
   let passageLabel = '';
   if (displayBook && displayChapter) {
     const bookName = t(String(displayBook), { ns: 'books' });
-    passageLabel = displayVerse
-      ? `${bookName} ${displayChapter}:${displayVerse}`
-      : `${bookName} ${displayChapter}`;
+    // KJV keeps the plain "Book Ch:V" label (formatPassageRef drops the chapter for one-chapter books).
+    passageLabel = numbering === 'kjv'
+      ? (displayVerse ? `${bookName} ${displayChapter}:${displayVerse}` : `${bookName} ${displayChapter}`)
+      : formatPassageRef(displayBook, displayChapter, displayVerse, bookName, numbering);
   }
 
   // Compute sync status using shared helper

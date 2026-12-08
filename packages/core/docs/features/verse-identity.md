@@ -48,8 +48,23 @@ The formula is restated in a handful of hot paths (`toUSFM.ts`, `parseUSFM.ts`,
 imported, so a change to it is not a single edit. `VerseIdHelper.calculate` /
 `.parse` are the canonical implementation.
 
-Versification is fixed: 66 books, standard English (KJV) numbering, one scheme.
-There is no versification mapping layer, by design.
+Versification of storage is fixed: 66 books, standard English (KJV) numbering, one scheme. Storage has no versification mapping layer, by design: every module, including a Bible converted from another numbering, stores KJV verse ids and keeps `versification = 'kjv-english'`.
+
+Display and input have one, and only when the interface language is Russian. The app then uses Synodal numbering everywhere (every pane, whatever its Bible, plus search results, notes, bookmarks, links and the verse-of-the-day): labels show Synodal numbers and typed references are read as Synodal, then converted to KJV ids. In any other interface language everything is KJV, including a pane showing a Russian Bible. `effectiveNumbering(uiLocale, pref)` decides (`ru` and a pref other than `kjv` give `synodal`); a Preferences/Settings choice switches a Russian interface back to KJV. A Bible's `"display_versification": "synodal"` declaration is kept as metadata but no longer switches anything. Links, notes, cross-references, TSK, commentaries, bookmark text, note paths and URLs stay on KJV ids.
+
+### The Synodal mapping table
+
+`src/Data/Versification/synodal-kjv.json` maps every Synodal verse that differs from its KJV id. It is generated from SWORD's own Synodal canon and KJV mapping (`canon_synodal.h` run through `VersificationMgr::translateVerse`); its `source` block records the SWORD version. Do not edit it by hand. The bible-scripts converter reads the same file from this repo, so the converter and the app cannot disagree.
+
+- Ids on both sides use the same formula with KJV book numbers 1-66. Verse 0 is a title: a Psalm superscription, or the Synodal heading of Song of Songs 1. A KJV verse 0 is stored as the `psalm_title` heading of verse 1.
+- `groups` lists each connected set of Synodal and KJV verses that correspond (1:1 shifts, merges, splits and N:M cases such as Ps 9/10, 114-116, 147, Rom 14:24-26 = KJV 16:25-27). A verse in no group has the same id in both schemes.
+- `synodalOnly` lists Synodal verses with no KJV counterpart (Ps 151, Josh 24:34-36, Prov 4:28-29, 13:14, 18:8); `omitted` lists those SWORD maps to deuterocanonical books (Dan 3:24-90, Dan 13-14). Neither is stored.
+- `corrections` lists the few hand-checked fixes applied on top of SWORD's output, each with its reason (Synodal 1 Sam 20:43 is the second half of KJV 1 Sam 20:42, which SWORD does not map; the LXX additions in Prov 13 and 18 sit at 13:14 and 18:8 in CrossWire RusSynodal, not at the chapter ends as SWORD's canon assumes; eBible's russyn1876eb numbers Prov 18 differently, and the table follows CrossWire, the source bible-scripts converts).
+- `kjvWithoutSynodal` lists KJV verses no Synodal verse reaches in SWORD's data (Isa 3:26, 2 Cor 11:33).
+
+`DisplayNumbering.ts` is the display seam both apps use: `displayChaptersFor`, `displayChapterHeading`, `displayVerseLabel`, `displayVerseNumbers` / `remapVersesForDisplay` (copies with display chapter/verse for copy and print; `verse_id` stays KJV), `toDisplayRanges` (KJV ranges in, display ranges out, then formatted by the reference engine), `displayChapterList` and `kjvLocationForDisplayChapter` (a picked display chapter's stored location). A KJV verse that is several Synodal verses shows as a range, one whose only counterpart is a title shows no number, and one with no counterpart keeps its KJV number: labels never hide a verse. Each app has one `paneNumbering` helper over it (see the Bible pane docs); components do not do numbering arithmetic. The input side is `fromDisplayRanges` (Synodal ranges in, contiguous KJV runs out: Synodal Rom 14 is KJV Rom 14 plus 16:25-27; a verse that is only a KJV title lands on verse 1; Ps 151 and the LXX additions give an empty result, so they are not navigable), `kjvVerseIdForDisplay`, `displayVerseCount` / `displayChapterCount` (for validating typed numbers) and `displayRangesForIds` (stored KJV id spans to display ranges for labels). Any reference text the app writes and later re-parses (copy-dialog openers, compile prefills, note expansion marks) is built from exact display ranges, never from heading labels; note expansion marks stamp the numbering they were written in (`data-expansion-numbering`, absent = KJV).
+
+`SynodalKjv.ts` holds the typed loader, `validateVersificationTable` (each KJV verse reached at most once, every Synodal verse in the Synodal canon) and `VersificationMapper` (`synodalToKjv`, `kjvToSynodal`, Synodal chapter and verse counts). `displayVersificationOf(metadata)` reads a module's declaration.
 
 ## Range convention
 

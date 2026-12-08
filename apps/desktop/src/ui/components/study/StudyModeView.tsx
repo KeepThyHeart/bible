@@ -4,7 +4,9 @@ import { StudyModeOptions } from '../../stores/useBibleStore';
 import { useBiblePanel } from '../../stores/hooks/useBiblePanel';
 import { useI18n } from '../../contexts/useI18n';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
-import { verseLabelText, verseGutterClass } from '../../utils/verseLabel';
+import { verseGutterClass } from '../../utils/verseLabel';
+import { useReferenceNumbering } from '../../services/referenceNumbering';
+import { paneVerseLabel } from '../../utils/paneNumbering';
 import { useVerseLabelWidth } from '../../hooks/useVerseLabelWidth';
 import BibleHeader from '../BibleHeader';
 import StudyControls from './StudyControls';
@@ -172,6 +174,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
   // none, where naming a Bible here only guessed at one.
   const activeTab = openTabs[activeTabIndex];
   const currentAbbreviation = activeTab?.abbreviation ?? '';
+  const numbering = useReferenceNumbering();
 
   // Interlinear availability is populated by useBibleStore when chapters load -
   // no separate IPC call needed (avoids multi-second IPC queue delay)
@@ -455,7 +458,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
                       onClick={(e) => onVerseClick(verse.verse_id, e.shiftKey)}
                     >
                       <span data-verse-label="">
-                        {verseLabelText(verseLabelMode, { book: verse.book_number, chapter: verse.chapter, verse: verse.verse }, localizer)}
+                        {paneVerseLabel(verseLabelMode, verse, numbering, localizer)}
                       </span>
                     </span>
                   )}

@@ -34,6 +34,13 @@ const require = createRequire(import.meta.url);
  */
 const CONTENT_MAP: Record<ModuleType, readonly ContentShape[]> = require('@bible/core').CONTENT_MAP;
 
+/**
+ * Star re-exports of `@bible/core`'s CommonJS build are invisible to an ESM named
+ * import under Node, so this comes through `require` like CONTENT_MAP (a named
+ * import crashed the server at startup).
+ */
+const { displayVersificationOf } = require('@bible/core') as Pick<typeof import('@bible/core'), 'displayVersificationOf'>;
+
 /** Suffix of the pre-compressed sibling written beside a cached lite copy. */
 const GZ_SUFFIX = '.gz';
 
@@ -376,6 +383,7 @@ export function createModuleRoutes(db: DatabaseManager, siteSettings: SiteSettin
           name: entry?.title || m.moduleName,
           type: m.moduleType,
           language_code: m.languageCode,
+          display_versification: displayVersificationOf(m.metadata),
         };
       }));
     } catch (error) {

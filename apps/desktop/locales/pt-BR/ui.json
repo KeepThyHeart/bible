@@ -988,6 +988,10 @@
   "preferencesDialog.languageLabel": "Idioma",
   "preferencesDialog.languageDescription": "Altera o idioma da interface e, com ele, a direção do texto. Vale imediatamente — os painéis que você já desacoplou em janelas próprias mantêm o idioma anterior até serem reabertos.",
   "preferencesDialog.languageMoreComingNote": "Mais idiomas estão a caminho. Somente traduções revisadas por um falante nativo são oferecidas aqui; você também pode adicionar as suas colocando uma pasta de idioma no diretório de dados do aplicativo.",
+  "preferencesDialog.referenceNumberingLabel": "Numeração dos versículos",
+  "preferencesDialog.referenceNumberingDescription": "As Bíblias russas numeram tradicionalmente os Salmos e algumas outras passagens de outra forma (numeração sinodal). Escolha como as referências são lidas e mostradas.",
+  "preferencesDialog.referenceNumberingSynodal": "Sinodal (tradição russa)",
+  "preferencesDialog.referenceNumberingKjv": "KJV",
   "preferencesDialog.localePreviewBadge": "Prévia",
   "preferencesDialog.localePreviewTooltip": "Tradução automática, ainda não revisada por um falante nativo. O inglês tem suporte completo.",
   "prayerListConfigDialog.createFailed": "Não foi possível criar a lista de oração",
@@ -2808,5 +2812,10 @@
   "updates.badgeLabel": "Atualizações disponíveis: {count}",
   "updates.startupAvailable": "Há atualizações disponíveis ({count}). Abra Atualizações para revisá-las.",
   "moduleManagerDialog.openUpdates": "Abrir Atualizações",
-  "moduleManagerDialog.openUpdatesCount": "Abrir Atualizações ({count})"
+  "moduleManagerDialog.openUpdatesCount": "Abrir Atualizações ({count})",
+  "searchResultsPane.semanticNote.englishOnly": "A busca de ideias offline só entende inglês; mude para online em Preferências > Pesquisa ou pesquise em inglês.",
+  "searchResultsPane.semanticNote.englishOnlyNoOnline": "A busca de ideias offline só entende inglês. Pesquise em inglês.",
+  "moduleManager.languageFilterLabel": "Filtrar por idioma",
+  "moduleManager.allLanguages": "Todos os idiomas",
+  "moduleTable.sortByLanguage": "Ordenar por idioma"
 }

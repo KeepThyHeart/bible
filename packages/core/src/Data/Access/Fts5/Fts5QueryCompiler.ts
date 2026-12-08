@@ -22,6 +22,14 @@
 
 import { KeywordQuery } from '../KeywordTypes';
 import { BooleanExpression } from '../../../types/search';
+import {
+  containsCjk,
+  isCjkLanguage,
+  isPlainWord,
+  plainWordMatch,
+  prepareIndexText,
+  usesQueryStemming,
+} from './Fts5Language';
 
 /** FTS5 bare words that are query operators unless quoted. */
 const FTS5_RESERVED_WORDS = ['and', 'or', 'not', 'near'];
@@ -98,6 +106,39 @@ function splitLeafTerms(leaf: string): string[] {
   return terms;
 }
 
+/**
+ * One search term as an FTS5 expression for a module language.
+ *
+ * - CJK term in a `zh`/`ja` module: the phrase of its single characters.
+ * - A plain word in an `es`/`pt`/`ru` module: its light stem as a prefix
+ *   (`amor*`), because the index there is not stemmed.
+ * - Anything else: the ordinary escaped term.
+ *
+ * `asPrefix` is for callers that already want `term*`.
+ */
+export function compileTerm(term: string, language?: string, asPrefix = false): string {
+  const star = asPrefix ? '*' : '';
+  if (language !== undefined) {
+    if (isCjkLanguage(language) && containsCjk(term)) {
+      return `${quoteFts5Phrase(prepareIndexText(term, language, ' '))}${star}`;
+    }
+    if (usesQueryStemming(language) && isPlainWord(term)) {
+      const { key, prefix } = plainWordMatch(term, language);
+      return prefix ? `${escapeFts5Term(key)}*` : escapeFts5Term(key);
+    }
+    const prepared = prepareIndexText(term, language, ' ');
+    if (prepared !== term) return `${escapeFts5Term(prepared)}${star}`;
+  }
+  return `${escapeFts5Term(term)}${star}`;
+}
+
+/** A caller-supplied prefix: used as typed (no stemming), with the language's text preparation. */
+function prefixTerm(stem: string, language?: string): string {
+  if (language === undefined) return `${escapeFts5Term(stem)}*`;
+  if (isCjkLanguage(language) && containsCjk(stem)) return compileTerm(stem, language, true);
+  return `${escapeFts5Term(prepareIndexText(stem, language, ' '))}*`;
+}
+
 /** Is this operand a negation with nothing of its own to exclude from? */
 function isBareNegation(operand: BooleanExpression | string): boolean {
   return (
@@ -112,14 +153,14 @@ function isBareNegation(operand: BooleanExpression | string): boolean {
  * FTS5 fragment. Returns `''` when the node has no FTS5 equivalent - see
  * `compileKeywordQuery`'s boolean case for what that means to a caller.
  */
-function compileBooleanNode(node: BooleanExpression | string): string {
+function compileBooleanNode(node: BooleanExpression | string, language?: string): string {
   if (typeof node === 'string') {
     const terms = splitLeafTerms(node);
     if (terms.length === 0) return '';
     // FTS5 defaults to OR when terms are space-separated; explicit AND
     // ensures all terms in a leaf must appear (matching ordinary multi-word
     // search semantics for a run of bare words).
-    return terms.map(escapeFts5Term).join(' AND ');
+    return terms.map(t => compileTerm(t, language)).join(' AND ');
   }
 
   const { operator, left, right } = node;
@@ -127,29 +168,30 @@ function compileBooleanNode(node: BooleanExpression | string): string {
   // A unary NOT as an operand IS expressible when it has something to
   // subtract from: `faith AND NOT works` is FTS5's `faith NOT works`.
   if (operator === 'AND' && right !== undefined && isBareNegation(right)) {
-    return combineBoolean(left, (right as BooleanExpression).left, 'NOT');
+    return combineBoolean(left, (right as BooleanExpression).left, 'NOT', language);
   }
 
   if (right === undefined) {
     // Unary NOT at this position has no left-hand set to exclude from.
     if (operator === 'NOT') return '';
-    return compileBooleanNode(left);
+    return compileBooleanNode(left, language);
   }
 
   // `a OR NOT b` has no FTS5 equivalent for the same reason as a bare
   // negation: the right operand is a complement, not a match set.
   if (isBareNegation(right)) return '';
 
-  return combineBoolean(left, right, operator);
+  return combineBoolean(left, right, operator, language);
 }
 
 function combineBoolean(
   left: BooleanExpression | string,
   right: BooleanExpression | string,
-  operator: 'AND' | 'OR' | 'NOT'
+  operator: 'AND' | 'OR' | 'NOT',
+  language?: string
 ): string {
-  const compiledLeft = compileBooleanNode(left);
-  const compiledRight = compileBooleanNode(right);
+  const compiledLeft = compileBooleanNode(left, language);
+  const compiledRight = compileBooleanNode(right, language);
 
   // An empty operand collapses rather than poisoning the whole query: for
   // AND and NOT the surviving side still constrains the result, and for OR
@@ -177,24 +219,24 @@ function combineBoolean(
  * `escapeFts5Query` already uses. `searchBoolean` in `BibleSearchService`
  * treats that result as "no results" rather than querying with it.
  */
-export function compileKeywordQuery(query: KeywordQuery): string {
+export function compileKeywordQuery(query: KeywordQuery, language?: string): string {
   switch (query.kind) {
     case 'terms': {
-      const escaped = query.terms.map(escapeFts5Term);
+      const escaped = query.terms.map(t => compileTerm(t, language));
       return escaped.join(query.all ? ' AND ' : ' OR ');
     }
 
     case 'phrase':
-      return quoteFts5Phrase(query.phrase);
+      return quoteFts5Phrase(language === undefined ? query.phrase : prepareIndexText(query.phrase, language, ' '));
 
     case 'prefix':
-      return `${escapeFts5Term(query.stem)}*`;
+      return prefixTerm(query.stem, language);
 
     case 'prefixes':
-      return query.stems.map(stem => `${escapeFts5Term(stem)}*`).join(query.all ? ' AND ' : ' OR ');
+      return query.stems.map(stem => prefixTerm(stem, language)).join(query.all ? ' AND ' : ' OR ');
 
     case 'near': {
-      const escaped = query.terms.map(escapeFts5Term);
+      const escaped = query.terms.map(t => compileTerm(t, language));
       return `NEAR(${escaped.join(' ')}, ${query.distance})`;
     }
 

@@ -15,6 +15,7 @@ import { getVersesCached } from '../../../services/verseFetchCache';
 import { getActiveTranslation } from '../../../services/verseExpansionService';
 import { getBookNameFromCache } from '../../../utils/verseReference';
 import { getLocalizedReferenceParser } from '../../../services/localizedReferenceParser';
+import { useReferenceNumbering } from '../../../services/referenceNumbering';
 import { parsePassageList, type PassageSpec } from '../../../services/compile/parsePassageList';
 import {
   compilePassageNotes,
@@ -85,6 +86,7 @@ const CompilePassageNotesDialog: React.FC<CompilePassageNotesDialogProps> = ({
   const [folder, setFolder] = useState('');
   const [templateId, setTemplateId] = useState('blank');
   const [result, setResult] = useState<CompileResult | null>(null);
+  const numbering = useReferenceNumbering();
   const [unrecognized, setUnrecognized] = useState<string[]>([]);
   const [labels, setLabels] = useState<string[]>([]);
   const [compiling, setCompiling] = useState(false);
@@ -140,7 +142,7 @@ const CompilePassageNotesDialog: React.FC<CompilePassageNotesDialogProps> = ({
         let specs: PassageSpec[] = [];
         let unrec: string[] = [];
         try {
-          const parsed = parsePassageList(text, { canonical: options.canonicalOrder });
+          const parsed = parsePassageList(text, { canonical: options.canonicalOrder, numbering });
           specs = parsed.passages;
           unrec = parsed.unrecognized;
         } catch {
@@ -167,7 +169,7 @@ const CompilePassageNotesDialog: React.FC<CompilePassageNotesDialogProps> = ({
       })();
     }, PREVIEW_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [open, text, options, effectiveTranslation]);
+  }, [open, text, options, effectiveTranslation, numbering]);
 
   // Default title until the user edits it.
   useEffect(() => {

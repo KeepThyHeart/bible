@@ -1,0 +1,7 @@
+{
+  "$schema": "../schemas/meta.schema.json",
+  "locale.name": "Portuguese (Brazil)",
+  "locale.nativeName": "Português (Brasil)",
+  "locale.status": "beta",
+  "locale.direction": "ltr"
+}

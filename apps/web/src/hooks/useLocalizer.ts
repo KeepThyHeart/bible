@@ -9,11 +9,28 @@
  * rather than the OS locale.
  */
 
-import { useMemo } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
-import { getLocalizer, type Localizer } from '@bible/core/browser';
+import { extraReferenceLocalesVersion, onExtraReferenceLocalesChanged } from '../referenceLocaleSignal';
+import { getLocalizer, onReferenceLocalesChanged, referenceLocalesVersion, type Localizer } from '@bible/core/browser';
 
 export function useLocalizer(): Localizer {
   const { i18n } = useTranslation();
   return useMemo(() => getLocalizer(i18n.language), [i18n.language]);
+}
+
+/** Changes when more reference-engine data loads (the UI language's or an installed Bible's); add it to the deps of memoized book-alias tables. */
+export function useReferenceDataVersion(): number {
+  const read = () => referenceLocalesVersion() + extraReferenceLocalesVersion();
+  const [version, setVersion] = useState(read);
+  useEffect(() => {
+    setVersion(read());
+    const offCore = onReferenceLocalesChanged(() => setVersion(read()));
+    const offExtra = onExtraReferenceLocalesChanged(() => setVersion(read()));
+    return () => {
+      offCore();
+      offExtra();
+    };
+  }, []);
+  return version;
 }

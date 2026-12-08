@@ -2,6 +2,8 @@ import React from 'react';
 import { isRecommendedModule, type ModuleRow } from '../../stores/module/moduleRows';
 import type { DownloadProgress } from '../../stores/module/types';
 import { useTd } from './moduleManagerI18n';
+import { useI18n } from '../../contexts/useI18n';
+import { languageDisplayName } from './languageNames';
 import { ProgressRing } from '../shared/ProgressRing';
 import type { InstallJob } from '../../stores/module/moduleAPI';
 import { InstallProgressCell } from './InstallProgressCell';
@@ -98,6 +100,7 @@ export const ModuleTableRow: React.FC<ModuleTableRowProps> = ({
   onUpdate,
 }) => {
   const td = useTd();
+  const { locale } = useI18n();
   const status = getRowStatus(row);
   const abbrev = row.abbreviation;
 
@@ -157,8 +160,12 @@ export const ModuleTableRow: React.FC<ModuleTableRowProps> = ({
           <span className="block text-xs text-text-secondary font-mono">{abbrev}</span>
         </button>
       </td>
-      <td className="px-4 py-2 text-sm text-text-secondary whitespace-nowrap">
-        {row.language_code ? row.language_code.toUpperCase() : '—'}
+      <td
+        className="px-4 py-2 text-sm text-text-secondary whitespace-nowrap"
+        title={row.language_code || undefined}
+        data-language-code={row.language_code || undefined}
+      >
+        {row.language_code ? languageDisplayName(row.language_code, locale) : '—'}
       </td>
       <td dir="ltr" className="px-4 py-2 text-sm text-text-secondary whitespace-nowrap text-start">{versionText}</td>
       <td dir="ltr" className="px-4 py-2 text-sm text-text-secondary whitespace-nowrap text-start">

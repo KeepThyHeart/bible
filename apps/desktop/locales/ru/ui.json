@@ -988,6 +988,10 @@
   "preferencesDialog.languageLabel": "Язык",
   "preferencesDialog.languageDescription": "Меняет язык интерфейса, а вместе с ним и направление письма. Применяется сразу; панели, уже откреплённые в отдельные окна, сохраняют прежний язык, пока вы не откроете их заново.",
   "preferencesDialog.languageMoreComingNote": "Скоро появятся и другие языки. Здесь предлагаются только переводы, проверенные носителями языка; вы также можете добавить свой, поместив папку локали в каталог данных приложения.",
+  "preferencesDialog.referenceNumberingLabel": "Нумерация стихов",
+  "preferencesDialog.referenceNumberingDescription": "В русской традиции псалмы и некоторые другие места нумеруются иначе (Синодальная нумерация). Выберите, как читать и показывать ссылки.",
+  "preferencesDialog.referenceNumberingSynodal": "Синодальная (русская традиция)",
+  "preferencesDialog.referenceNumberingKjv": "KJV (английская)",
   "preferencesDialog.localePreviewBadge": "Предварительная версия",
   "preferencesDialog.localePreviewTooltip": "Машинный перевод, ещё не проверенный носителем языка. Английский поддерживается полностью.",
   "prayerListConfigDialog.createFailed": "Не удалось создать молитвенный список",
@@ -2808,5 +2812,10 @@
   "updates.badgeLabel": "Доступно обновлений: {count}",
   "updates.startupAvailable": "Доступны обновления ({count}). Откройте «Обновления», чтобы просмотреть их.",
   "moduleManagerDialog.openUpdates": "Открыть «Обновления»",
-  "moduleManagerDialog.openUpdatesCount": "Открыть «Обновления» ({count})"
+  "moduleManagerDialog.openUpdatesCount": "Открыть «Обновления» ({count})",
+  "searchResultsPane.semanticNote.englishOnly": "Офлайн-поиск идей понимает только английский; переключитесь на онлайн в разделе «Настройки» > «Поиск» или ищите по-английски.",
+  "searchResultsPane.semanticNote.englishOnlyNoOnline": "Офлайн-поиск идей понимает только английский. Ищите по-английски.",
+  "moduleManager.languageFilterLabel": "Фильтр по языку",
+  "moduleManager.allLanguages": "Все языки",
+  "moduleTable.sortByLanguage": "Сортировать по языку"
 }

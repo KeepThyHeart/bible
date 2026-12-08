@@ -990,6 +990,10 @@
   "preferencesDialog.languageLabel": "‏Language‏",
   "preferencesDialog.languageDescription": "‏Changes the interface language, and the text direction with it. Applies immediately — panes you have already popped out to their own window keep the previous language until you reopen them.‏",
   "preferencesDialog.languageMoreComingNote": "‏More languages are on the way. Only translations that have been reviewed by a native speaker are offered here; you can also add your own by dropping a locale folder into the app’s data directory.‏",
+  "preferencesDialog.referenceNumberingLabel": "‏Verse numbering‏",
+  "preferencesDialog.referenceNumberingDescription": "‏Russian Bibles traditionally number the Psalms and a few other passages differently (Synodal numbering). Choose how references are read and shown.‏",
+  "preferencesDialog.referenceNumberingSynodal": "‏Synodal (Russian tradition)‏",
+  "preferencesDialog.referenceNumberingKjv": "‏KJV‏",
   "preferencesDialog.localePreviewBadge": "‏Preview‏",
   "preferencesDialog.localePreviewTooltip": "‏Machine-translated and not yet reviewed by a native speaker. English is fully supported.‏",
   "prayerListConfigDialog.createFailed": "‏Failed to create prayer list‏",
@@ -2794,5 +2798,10 @@
   "updates.badgeLabel": "‏Updates available: {count}‏",
   "updates.startupAvailable": "‏Updates are available ({count}). Open Updates to review them.‏",
   "moduleManagerDialog.openUpdates": "‏Open Updates‏",
-  "moduleManagerDialog.openUpdatesCount": "‏Open Updates ({count})‏"
+  "moduleManagerDialog.openUpdatesCount": "‏Open Updates ({count})‏",
+  "searchResultsPane.semanticNote.englishOnly": "‏Offline Ideas search understands English only; switch to online in Preferences > Search, or search in English.‏",
+  "searchResultsPane.semanticNote.englishOnlyNoOnline": "‏Offline Ideas search understands English only. Search in English.‏",
+  "moduleManager.languageFilterLabel": "‏Filter by language‏",
+  "moduleManager.allLanguages": "‏All languages‏",
+  "moduleTable.sortByLanguage": "‏Sort by language‏"
 }

@@ -122,6 +122,33 @@ interface DetectedModuleInfo {
    * `validateModuleFile`'s doc comment in `@bible/core`.
    */
   formatVersionKind?: FormatVersionKind;
+  /** `module_info.metadata` (parsed JSON), e.g. `display_versification`. */
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * The module file's own `module_info.metadata` JSON column, or `undefined` when
+ * the column is absent, empty or not a JSON object. This is where a module
+ * declares `display_versification` (shared contract); the handlers read the same
+ * key from `main.db`'s `module_metadata.metadata`, so registration must copy it.
+ */
+export function readModuleInfoMetadata(dbPath: string): Record<string, unknown> | undefined {
+  try {
+    const db = new SqliteProvider(dbPath);
+    try {
+      const row = db.queryOne('SELECT metadata FROM module_info WHERE info_id = 1');
+      const raw = row?.metadata;
+      if (typeof raw !== 'string' || raw === '') return undefined;
+      const parsed: unknown = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : undefined;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -262,6 +289,7 @@ function getModuleInfoFromDatabase(
     if (result) {
       const validation = validateModuleFile(db, nodeCodecRegistry());
       result.formatVersionKind = validation.formatVersionKind;
+      result.metadata = readModuleInfoMetadata(dbPath);
     }
 
     db.close();
@@ -434,6 +462,25 @@ function* detectionSteps(): Generator<void, ModuleDetectionResult, void> {
       }
     }
 
+    // Rows registered by earlier builds (or by the init script) carry no
+    // `metadata`, so a Bible that declares `display_versification` in its own
+    // module_info never showed its display numbering. Fill the NULL ones from
+    // the module file once; an empty object marks "looked, nothing declared" so
+    // the file is not reopened on every launch.
+    for (const registered of allRegistered) {
+      if (registered.moduleType !== 'bible' || registered.metadata != null) continue;
+      if (registered.moduleId === undefined) continue;
+      const base = toRegistryPath(registered.databasePath).split('/').pop() ?? '';
+      const dir = filesByDir.find(entry => entry.moduleFiles.includes(base));
+      if (!dir) continue;
+      try {
+        registered.metadata = readModuleInfoMetadata(join(dir.dir.path, base)) ?? {};
+        metadataRepo.update(registered);
+      } catch (error) {
+        log.warn(`Could not backfill metadata for ${registered.databasePath}: ${error}`);
+      }
+    }
+
     for (const { dir: moduleDir, moduleFiles } of filesByDir) {
       log.info(`Found ${moduleFiles.length} potential module files in ${moduleDir.label} dir`);
 
@@ -535,7 +582,8 @@ function* detectionSteps(): Generator<void, ModuleDetectionResult, void> {
             databasePath: relativePath,
             sizeBytes,
             isIndexed: false,
-            features: []
+            features: [],
+            metadata: moduleInfo.metadata
           });
 
           metadataRepo.create(metadata);

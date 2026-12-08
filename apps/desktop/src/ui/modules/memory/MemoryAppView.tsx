@@ -44,7 +44,7 @@ export const MemoryAppView: React.FC = () => {
     });
     const offCards = onMemoryCardsRequest(() => handle.showCards());
     const offPractice = onMemoryPracticeRequest((id) => handle.practice(id));
-    const offVerse = subscribeActiveVerseBroadcast((change) => handle.setActiveReference(formatVerseReference(change.verseId)));
+    const offVerse = subscribeActiveVerseBroadcast((change) => handle.setActiveReference(formatVerseReference(change.verseId, undefined, 'kjv')));
     return () => {
       offVerse();
       offCards();

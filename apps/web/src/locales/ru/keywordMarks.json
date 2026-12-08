@@ -1,0 +1,19 @@
+{
+  "$schema": "../schemas/keywordMarks.schema.json",
+  "keywordMarks": {
+    "button": "Ключевые слова",
+    "buttonTitle": "Пометки ключевых слов",
+    "toggle": "Пометки ключевых слов",
+    "showMarks": "Показывать пометки",
+    "empty": "В этой главе нет совпадений с ключевыми словами.",
+    "count": "{count, plural, one {# вхождение} few {# вхождения} many {# вхождений} other {# вхождения}}",
+    "show": "Показать: {label}",
+    "hide": "Скрыть: {label}",
+    "next": "Далее: {label}",
+    "prev": "Назад: {label}",
+    "approximate": "прибл.",
+    "approximateHint": "Приблизительно: совпадение по форме слова, а не по слову на языке оригинала",
+    "interlinearNote": "Для пометок по номерам Стронга нужен подстрочный перевод.",
+    "announce": "{label}, стих {verse}, {index} из {total}"
+  }
+}

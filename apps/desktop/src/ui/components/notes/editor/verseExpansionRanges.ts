@@ -6,6 +6,7 @@
  * Pure - no editor view, no DOM, no layout.
  */
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import type { DisplayVersification } from '@bible/core';
 import type { PassageInsertOptions } from '../../../services/copyFormats';
 import { expansionContentHash } from '../../../services/verseExpansionService';
 import type { VerseRefRange } from './verseReferenceRanges';
@@ -17,6 +18,8 @@ export interface ExpansionRange {
   to: number;
   expansionId: string;
   reference: string;
+  /** The numbering `reference` was written in (stamped at insert; absent on old marks = KJV). */
+  numbering: DisplayVersification;
   formatId: string;
   options: PassageInsertOptions | null;
   /** Concatenated text of every marked run, in document order. */
@@ -60,6 +63,7 @@ export function findExpansionRange(
   let to = Number.NEGATIVE_INFINITY;
   interface FoundAttrs {
     reference: string;
+    numbering: DisplayVersification;
     formatId: string;
     options: PassageInsertOptions | null;
     contentHash: string | null;
@@ -96,6 +100,7 @@ export function findExpansionRange(
       if (foundAttrs.length === 0) {
         foundAttrs.push({
           reference: (mark.attrs.reference as string | null) ?? '',
+          numbering: mark.attrs.numbering === 'synodal' ? 'synodal' : 'kjv',
           formatId: (mark.attrs.formatId as string | null) ?? '',
           options: (mark.attrs.options as PassageInsertOptions | null) ?? null,
           contentHash: (mark.attrs.contentHash as string | null) ?? null,
@@ -119,6 +124,7 @@ export function findExpansionRange(
     to,
     expansionId,
     reference: found.reference,
+    numbering: found.numbering,
     formatId: found.formatId,
     options: found.options,
     text,

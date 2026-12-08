@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/preact';
+import { setReferenceNumberingForTests } from '../../utils/referenceNumbering';
 import { useLayoutEffect } from 'preact/hooks';
 import type { BibleTab } from '../../stores/bibleStore';
 import type { VerseData } from '../../types';
@@ -28,8 +29,9 @@ vi.mock('react-i18next', () => ({
 vi.mock('./VerseRenderer', () => ({
   // Surfaces `isInRange` and the click callback so the selection wiring can be
   // asserted without rendering the real verse markup.
-  VerseRenderer: ({ verse, isInRange, resolved, onVerseClick }: {
+  VerseRenderer: ({ verse, isInRange, resolved, onVerseClick, numbering }: {
     verse: VerseData;
+    numbering?: string;
     isInRange?: boolean;
     resolved?: unknown;
     onVerseClick: (verseId: number, extend: boolean) => void;
@@ -39,6 +41,7 @@ vi.mock('./VerseRenderer', () => ({
       data-verse-id={verse.verse_id}
       data-in-range={isInRange ? 'true' : 'false'}
       data-painted={resolved ? 'true' : 'false'}
+      data-numbering={numbering}
       onClick={(e) => onVerseClick(verse.verse_id, (e as unknown as MouseEvent).shiftKey)}
     >{verse.text}</div>
   ),
@@ -106,6 +109,7 @@ let mockActiveTab: BibleTab | null = makeTab();
 let mockStudyShowInterlinear = false;
 let mockStudyShowNotes = false;
 let mockShowBookPicker = false;
+let mockBibleModules: { module_id: number; abbreviation: string; name: string; type: string; language_code: string; display_versification?: 'kjv' | 'synodal' }[] = [];
 
 vi.mock('../../hooks/useStore', () => ({
   useStore: (_store: unknown, selector: () => unknown) => selector(),
@@ -156,7 +160,7 @@ vi.mock('../../stores/moduleStore', () => ({
     // Content direction reads the active tab's module language via this -
     // an empty list is fine here, since none of these tests are about RTL;
     // `directionForLanguage(undefined)` just falls back to 'ltr'.
-    getBibleModules: () => [],
+    getBibleModules: () => mockBibleModules,
   },
 }));
 
@@ -175,6 +179,7 @@ describe('BibleContent', () => {
     mockStudyShowInterlinear = false;
     mockStudyShowNotes = false;
     mockShowBookPicker = false;
+    mockBibleModules = [];
     mockGetVerseOfTheDay.mockResolvedValue(null);
     mockGetBookByNumber.mockImplementation((n: number) => ({
       book_number: n, book_name: 'John', chapter_count: 21,
@@ -230,6 +235,47 @@ describe('BibleContent', () => {
     const icons = container.querySelectorAll('.bible-content__chapter-header .bible-content__nav-btn i');
     expect(icons).toHaveLength(2);
     icons.forEach(i => expect(i.classList.contains('kth-rtl-mirror')).toBe(true));
+  });
+
+  // Display numbering (SPEC 0244 E3): one app-wide numbering (Synodal when the UI is Russian) applies to every
+  // pane whatever its Bible declares.
+  describe('Synodal display numbering', () => {
+    const modules = [
+      { module_id: 1, abbreviation: 'KJV', name: 'King James Version', type: 'bible', language_code: 'en' },
+      { module_id: 2, abbreviation: 'RSY', name: 'Synthetic Synodal', type: 'bible', language_code: 'ru', display_versification: 'synodal' as const },
+    ];
+    const psTab = (moduleAbbr: string) => makeTab({
+      moduleAbbr, book: 19, chapter: 23,
+      verses: [makeVerse({ verse_id: 19023001, book_number: 19, chapter: 23, verse: 1 })],
+    });
+    afterEach(() => setReferenceNumberingForTests(null));
+
+    it('heads KJV Ps 23 as chapter 22 in a Russian UI and hands the numbering to each verse', () => {
+      setReferenceNumberingForTests('synodal');
+      mockBibleModules = modules;
+      mockActiveTab = psTab('RSY');
+      const { container } = render(<BibleContent />);
+      expect(container.querySelector('.bible-content__chapter-title bdi')?.textContent).toBe('Book 19 22');
+      expect(container.querySelector('[data-testid="verse-renderer"]')?.getAttribute('data-numbering')).toBe('synodal');
+    });
+
+    it('shows Synodal numbers for an ordinary KJV Bible in a Russian UI', () => {
+      setReferenceNumberingForTests('synodal');
+      mockBibleModules = modules;
+      mockActiveTab = psTab('KJV');
+      const { container } = render(<BibleContent />);
+      expect(container.querySelector('.bible-content__chapter-title bdi')?.textContent).toBe('Book 19 22');
+      expect(container.querySelector('[data-testid="verse-renderer"]')?.getAttribute('data-numbering')).toBe('synodal');
+    });
+
+    it('shows KJV numbers for a Synodal-flagged Bible in an English UI', () => {
+      setReferenceNumberingForTests('kjv');
+      mockBibleModules = modules;
+      mockActiveTab = psTab('RSY');
+      const { container } = render(<BibleContent />);
+      expect(container.querySelector('.bible-content__chapter-title bdi')?.textContent).toBe('Book 19 23');
+      expect(container.querySelector('[data-testid="verse-renderer"]')?.getAttribute('data-numbering')).toBe('kjv');
+    });
   });
 
   it('calls openBookPicker when chapter title is clicked', () => {

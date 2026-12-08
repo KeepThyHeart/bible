@@ -69,3 +69,24 @@ describe('rangeToIds', () => {
     expect(rangeToIds({ book: 99, chapter: 1 } as never)).toBeNull();
   });
 });
+
+describe('parsePassageList with Synodal numbering', () => {
+  const syn = (t: string) => parsePassageList(t, { engine, numbering: 'synodal' });
+
+  it('"Rom 14" yields two specs (KJV Rom 14 and Rom 16:25-27), labelled in Synodal', () => {
+    const r = syn('Rom 14');
+    expect(r.unrecognized).toEqual([]);
+    expect(r.passages.map((p) => [p.startId, p.endId])).toEqual([[45014001, 45014999], [45016025, 45016027]]);
+    expect(r.passages[1].label).toMatch(/14:24-26/);
+  });
+
+  it('Ps 113 is KJV Ps 114-115 and Ps 151 is unrecognized', () => {
+    expect(syn('Ps 113').passages.map((p) => [p.startId, p.endId])).toEqual([[19114001, 19115999]]);
+    expect(syn('Ps 151').unrecognized).toEqual(['Ps 151']);
+  });
+
+  it('KJV numbering is unchanged', () => {
+    const r = parsePassageList('Rom 14', { engine, numbering: 'kjv' });
+    expect(r.passages.map((p) => [p.startId, p.endId])).toEqual([[45014001, 45014999]]);
+  });
+});

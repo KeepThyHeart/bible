@@ -1,7 +1,10 @@
 import type { StateCreator } from 'zustand';
 import { VerseIdHelper } from '@bible/core';
 import { setExtraReferenceLocales } from '../../../services/localizedReferenceParser';
+import { getReferenceNumbering } from '../../../services/referenceNumbering';
+import { paneChapterLabel } from '../../../utils/paneNumbering';
 import { bibleAPI } from '../../../services/electronAPI';
+import { i18nService } from '../../../services/I18nService';
 import { pickDefaultBible } from '../../../../../electron/ipc/defaultBible';
 import { encodeBibleContentKey } from '../contentKey';
 import { DEFAULT_PANEL_ID, updatePanelState } from '../../helpers/panelStateHelpers';
@@ -244,6 +247,7 @@ export const createSharedSlice: StateCreator<BibleState, [], [], SharedSlice> = 
     return pickDefaultBible(
       availableBibles,
       isInstalled(preferred) ? preferred : onScreen,
+      i18nService.currentLocale,
     );
   },
 
@@ -293,7 +297,7 @@ export const createSharedSlice: StateCreator<BibleState, [], [], SharedSlice> = 
         const createdId = layoutState.addPanel(
           'bible',
           encodeBibleContentKey({ abbreviation, book: bookNumber, chapter, selectedVerseId: verseId }),
-          `${bookName} ${chapter}`,
+          paneChapterLabel(bookName, bookNumber, chapter, getReferenceNumbering()),
           { referenceGroup: newTab.group, direction: 'within', ...(index >= 0 ? { index } : {}) },
           abbreviation,
         );

@@ -88,3 +88,11 @@ describe('settingsStore delegating to the registry', () => {
     expect(settingsStore.swipeChapterThresholdPx).toBe(100);
   });
 });
+
+describe('referenceNumbering setting', () => {
+  it('is an auto|kjv enum defaulting to auto', () => {
+    const def = WEB_SETTINGS.get('referenceNumbering') as { values: string[]; default: string } | undefined;
+    expect(def?.default).toBe('auto');
+    expect(def?.values).toEqual(['auto', 'kjv']);
+  });
+});

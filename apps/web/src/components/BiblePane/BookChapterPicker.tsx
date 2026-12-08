@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'preact/compat';
 import { useTranslation } from 'react-i18next';
 import { BookChapterPicker as SharedBookChapterPicker } from '@bible/ui';
 import type { BookChapterPickerLabels } from '@bible/ui';
-import { verseCount } from '@bible/core/browser';
+import { displayVerseCount, kjvVerseIdForDisplay } from '@bible/core/browser';
 import { localizedBookAliases } from '../../constants';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { bibleStore } from '../../stores/bibleStore';
@@ -11,10 +11,12 @@ import { searchStore } from '../../stores/searchStore';
 import { webSettings } from '../../stores/settingsRegistry';
 import { useStore } from '../../hooks/useStore';
 import { useModalFocus } from '../../hooks/useModalFocus';
-import { useLocalizer } from '../../hooks/useLocalizer';
+import { useLocalizer, useReferenceDataVersion } from '../../hooks/useLocalizer';
 import { SearchResultItem } from '../Search/SearchResultItem';
 import { TranslationDialog } from './TranslationDialog';
 import { parseVerseId } from '../../utils/verseId';
+import { kjvLocationForPickedChapter, paneChapterList, paneHeadingChapter } from '../../utils/paneNumbering';
+import { useReferenceNumbering } from '../../utils/referenceNumbering';
 import type { BookTopic, SearchResultData } from '../../types';
 
 interface BookChapterPickerProps {
@@ -167,11 +169,35 @@ function focusReaderIfFocusLost() {
 function PickerDialog({ onClose, onSelect: onSelectProp, currentBook, currentChapter, moduleAbbr, onChangeTranslation }: Omit<BookChapterPickerProps, 'isOpen'>) {
   const { t } = useTranslation();
   const localizer = useLocalizer();
+  const refDataVersion = useReferenceDataVersion();
   const onSelect: BookChapterPickerProps['onSelect'] = (...args) => {
     onSelectProp(...args);
     focusReaderIfFocusLost();
   };
-  const bookAliases = useMemo(() => localizedBookAliases(localizer), [localizer]);
+  const bookAliases = useMemo(() => localizedBookAliases(localizer), [localizer, refDataVersion]);
+  // The Bible the pick will open in decides the chapter numbers the grid lists (Synodal chapters for a
+  // Synodal Bible). Typed references stay KJV; the verse step is off for a Synodal Bible.
+  const numbering = useReferenceNumbering();
+  // Everything the picker shows and hands back is in the app's numbering; one path converts it to KJV for storage.
+  const onPick: BookChapterPickerProps['onSelect'] = (book, chapter, verse, endVerse) => {
+    if (numbering === 'kjv') {
+      if (verse === undefined && endVerse === undefined) onSelect(book, chapter);
+      else onSelect(book, chapter, verse, endVerse);
+      return;
+    }
+    if (!verse) {
+      const at = kjvLocationForPickedChapter(book, chapter, numbering);
+      onSelect(book, at.chapter, at.verse);
+      return;
+    }
+    const id = kjvVerseIdForDisplay(book, chapter, verse, numbering);
+    if (id === null) return;
+    const kChapter = Math.floor((id % 1_000_000) / 1000);
+    const kVerse = id % 1000;
+    const endId = endVerse ? kjvVerseIdForDisplay(book, chapter, endVerse, numbering) : null;
+    const kEnd = endId !== null && Math.floor((endId % 1_000_000) / 1000) === kChapter && endId % 1000 > kVerse ? endId % 1000 : undefined;
+    onSelect(book, kChapter, kVerse, kEnd);
+  };
   const [showTranslationDialog, setShowTranslationDialog] = useState(false);
   // Mounted only while open: focus returns to whatever opened it when it unmounts (B-156).
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -206,12 +232,16 @@ function PickerDialog({ onClose, onSelect: onSelectProp, currentBook, currentCha
     <div class="book-chapter-picker__overlay" onClick={onClose}>
       <div class="book-chapter-picker" ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('bookChapterPicker.goToPassage')} onClick={(e) => e.stopPropagation()}>
         <SharedBookChapterPicker
-          current={{ book: currentBook ?? null, chapter: currentChapter }}
-          onPick={onSelect}
+          current={{
+            book: currentBook ?? null,
+            chapter: currentBook && currentChapter ? paneHeadingChapter(currentBook, currentChapter, numbering) : currentChapter,
+          }}
+          onPick={onPick}
           onClose={onClose}
           bookName={getLocalizedBookName}
           bookAliases={bookAliases}
-          verseCount={verseCount}
+          verseCount={(book, chapter) => displayVerseCount(book, chapter, numbering)}
+          chapters={(book) => paneChapterList(book, numbering)}
           verseStep={pickerVerseStep}
           onVerseStepChange={(on) => { webSettings.set('pickerVerseStep', on); }}
           labels={labels}

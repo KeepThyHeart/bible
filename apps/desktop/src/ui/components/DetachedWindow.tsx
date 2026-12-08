@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useReferenceNumbering } from '../services/referenceNumbering';
+import { paneChapterLabel } from '../utils/paneNumbering';
 import { i18nService } from '../services/I18nService';
 import BiblePane from './BiblePane';
 import CommentaryPane from './CommentaryPane';
@@ -108,10 +110,11 @@ export function DetachedWindow() {
   // A Bible window's passage changes as the reader navigates (Next Chapter), and the pane's heading
   // reads this window's own panel state, so the title follows that rather than the handover payload
   // (which is also what the pane was seeded from, so the two cannot disagree once it has loaded).
+  const numbering = useReferenceNumbering();
   const livePassage = useBibleStore((s) => {
     const ps = s.panels.get(DEFAULT_PANEL_ID);
     return ps && ps.openTabs.length > 0 && ps.currentBookName && ps.currentChapter
-      ? `${ps.currentBookName} ${ps.currentChapter}`
+      ? paneChapterLabel(ps.currentBookName, ps.currentBook, ps.currentChapter, numbering)
       : undefined;
   });
   const suffixRef = useRef<string | null>(null);

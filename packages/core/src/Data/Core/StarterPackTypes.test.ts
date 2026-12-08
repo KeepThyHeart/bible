@@ -44,7 +44,7 @@ describe('parseStarterPack', () => {
 
   describe('pack_id', () => {
     it.each([
-      ['uppercase', 'Starter-ES'],
+      ['uppercase (so the zh-Hans pack must be `starter-zh-hans`)', 'starter-zh-Hans'],
       ['a leading dash', '-starter'],
       ['a space', 'starter es'],
       ['an empty string', ''],
@@ -220,6 +220,41 @@ describe('selectStarterPacksForLanguage', () => {
     expect(selectStarterPacksForLanguage([pack('es', ['es'])], 'hi')).toEqual([]);
   });
 
+  describe('wave-1 starter packs (shared contract 5)', () => {
+    const packs = [
+      pack('starter-es', ['es']),
+      pack('starter-pt', ['pt', 'pt-BR', 'pt-PT']),
+      pack('starter-ru', ['ru']),
+      pack('starter-zh-hans', ['zh-Hans', 'zh-CN', 'zh-SG']),
+    ];
+    const ids = (locale: string) => selectStarterPacksForLanguage(packs, locale).map((p) => p.pack_id);
+
+    it('matches a pt-BR UI to the pt pack', () => {
+      expect(ids('pt-BR')).toEqual(['starter-pt']);
+    });
+    it('matches a bare pt pack for a pt-BR UI via primary subtag', () => {
+      expect(selectStarterPacksForLanguage([pack('pt-only', ['pt'])], 'pt-BR')).toHaveLength(1);
+    });
+    it('matches a zh-Hans UI to the zh-Hans pack', () => {
+      expect(ids('zh-Hans')).toEqual(['starter-zh-hans']);
+    });
+    it('matches a zh-CN system locale to the zh-Hans pack, even when only zh-Hans is listed', () => {
+      expect(ids('zh-CN')).toEqual(['starter-zh-hans']);
+      expect(selectStarterPacksForLanguage([pack('z', ['zh-Hans'])], 'zh-CN')).toHaveLength(1);
+    });
+    it('never offers the zh-Hans pack to Traditional-script or Traditional-region locales', () => {
+      for (const locale of ['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant', 'zh-Hant-TW']) {
+        expect(ids(locale), locale).toEqual([]);
+        expect(selectStarterPacksForLanguage([pack('z', ['zh'])], locale), locale).toHaveLength(1);
+      }
+      expect(selectStarterPacksForLanguage([pack('z', ['zh-Hans'])], 'zh-TW')).toEqual([]);
+    });
+    it('matches ru and es', () => {
+      expect(ids('ru')).toEqual(['starter-ru']);
+      expect(ids('es-MX')).toEqual(['starter-es']);
+    });
+  });
+
   const emptyLocales: Array<[string | undefined, string]> = [
     ['', 'empty'],
     [undefined, 'undefined'],
@@ -230,8 +265,8 @@ describe('selectStarterPacksForLanguage', () => {
 });
 
 describe('SUPPORTED_CONTENT_LANGUAGES', () => {
-  it('is the agreed four', () => {
-    expect([...SUPPORTED_CONTENT_LANGUAGES]).toEqual(['en', 'es', 'hi', 'zh-Hans']);
+  it('is the agreed six', () => {
+    expect([...SUPPORTED_CONTENT_LANGUAGES]).toEqual(['en', 'es', 'hi', 'pt', 'ru', 'zh-Hans']);
   });
 
   it('narrows only exact tags', () => {

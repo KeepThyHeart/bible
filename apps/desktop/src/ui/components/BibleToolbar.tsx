@@ -10,6 +10,8 @@ import ToolbarPopover from './bible/ToolbarPopover';
 import { useOverlayDismissal } from '../hooks/useOverlayDismissal';
 import { openModuleManager } from '../utils/openModuleManager';
 import { ReaderToolbarItems } from '../modules/host/slots';
+import { usePaneNumbering } from './bible/usePaneNumbering';
+import { paneChapterLabel } from '../utils/paneNumbering';
 
 /** One shared empty list, so the history selector returns a stable value for a panel without one. */
 const NO_HISTORY: never[] = [];
@@ -31,6 +33,7 @@ const NO_HISTORY: never[] = [];
 const BibleToolbar: React.FC = () => {
   const { t } = useI18n();
   const ctx = useBiblePaneContext();
+  const numbering = usePaneNumbering();
 
   const {
     panelId,
@@ -201,11 +204,11 @@ const BibleToolbar: React.FC = () => {
             padding: '8px 12px',
           }}
           title={t('biblePane.goToBookChapterTitle')}
-          aria-label={t('biblePane.currentReferenceLabel', { reference: `${currentBookName} ${currentChapter}` })}
+          aria-label={t('biblePane.currentReferenceLabel', { reference: paneChapterLabel(currentBookName, currentBook, currentChapter, numbering) })}
           aria-haspopup="dialog"
           data-testid="toolbar-reference"
         >
-          <Bdi className="truncate">{currentBookName} {currentChapter}</Bdi>
+          <Bdi className="truncate">{paneChapterLabel(currentBookName, currentBook, currentChapter, numbering)}</Bdi>
           <svg className="w-3 h-3 flex-shrink-0" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
           </svg>

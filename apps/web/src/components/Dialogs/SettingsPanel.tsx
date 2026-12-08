@@ -601,6 +601,22 @@ export function SettingsPanel({ isOpen, onClose, scrollToSection }: SettingsPane
                   {!anyDraftListed && !anyBetaListed && (
                     <p class="settings-panel__hint">{t('settings.language.moreComingNote')}</p>
                   )}
+                  {/* Russian UI only: Synodal (Psalms, Romans 14-16 ...) or KJV numbering for references. */}
+                  {(i18n.language || '').toLowerCase().split(/[-_]/)[0] === 'ru' && (
+                    <div class="settings-panel__field" data-field="referenceNumbering">
+                      <label for="settings-reference-numbering">{t('settings.language.referenceNumbering')}</label>
+                      <select
+                        id="settings-reference-numbering"
+                        class="settings-select"
+                        value={String(webSettings.get('referenceNumbering'))}
+                        onChange={(e) => { webSettings.set('referenceNumbering', (e.target as HTMLSelectElement).value); }}
+                      >
+                        <option value="auto">{t('settings.language.referenceNumberingSynodal')}</option>
+                        <option value="kjv">{t('settings.language.referenceNumberingKjv')}</option>
+                      </select>
+                      <p class="settings-panel__hint">{t('settings.language.referenceNumberingDescription')}</p>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

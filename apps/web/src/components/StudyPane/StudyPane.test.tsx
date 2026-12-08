@@ -11,6 +11,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/preact';
 import { studyModes, studySections } from '../../host/slots';
 
 // ---- i18n ----------------------------------------------------------------
+vi.mock('../../utils/referenceNumbering', () => ({ getReferenceNumbering: () => 'kjv', useReferenceNumbering: () => 'kjv', onReferenceNumberingChange: () => () => {}, setReferenceNumberingForTests: () => {} }));
+vi.mock('../../utils/bookNames', () => ({ getLocalizedBookName: (n: number) => `Book ${n}`, getAllBookNames: () => ({}) }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { ns?: string }) => {
@@ -211,6 +213,14 @@ describe('StudyPane', () => {
     expect(passageEl?.textContent).toContain('Book43');
     expect(passageEl?.textContent).toContain('3');
     expect(passageEl?.textContent).not.toContain(':');
+  });
+
+  it('keeps the chapter in the KJV label of a one-chapter book ("Jude 1:5")', () => {
+    mockBook = 65;
+    mockChapter = 1;
+    mockVerse = 5;
+    const { container } = render(<StudyPane />);
+    expect(container.querySelector('.study-pane__passage')?.textContent).toBe('Book65 1:5');
   });
 
   it('does not render passage label when book is null', () => {

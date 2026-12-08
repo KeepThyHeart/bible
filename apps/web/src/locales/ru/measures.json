@@ -1,0 +1,21 @@
+{
+  "$schema": "../schemas/measures.schema.json",
+  "measures": {
+    "popup": {
+      "range": "Диапазон",
+      "rangeHint": "в зависимости от принятого значения",
+      "verseNote": "В этом стихе",
+      "usageIllustrative": "Иллюстративно",
+      "usageFigurative": "Образно",
+      "usageHintIllustrative": "Примерная сумма; точная цифра не важна",
+      "usageHintFigurative": "Образное употребление; цифра не буквальна",
+      "draft": "Черновик – ещё не проверено",
+      "sources": "Источники",
+      "units": "Единицы…"
+    },
+    "study": {
+      "title": "Меры, вес и деньги",
+      "listLabel": "Меры веса, длины и деньги в этом стихе: {count}"
+    }
+  }
+}

@@ -4,7 +4,8 @@
  *
  * Display names and verse-id parsing come from @bible/core.
  */
-import { MEDIUM_NAMES, VerseIdHelper, getBookName as coreGetBookName, getLocalizer, type Localizer } from '@bible/core';
+import { MEDIUM_NAMES, VerseIdHelper, getBookName as coreGetBookName, getLocalizer, type DisplayVersification, type Localizer } from '@bible/core';
+import { labelForKjvIds } from './referenceLabels';
 
 
 // Book abbreviations: core's English medium names (SBL style, "Exod", "Ps"),
@@ -47,38 +48,36 @@ export function getBookAbbreviation(bookNumber: number): string {
  * Format verse ID as human-readable reference
  * Examples: "John 3:16", "Genesis 1:1"
  */
-export function formatVerseReference(verseId: number, useAbbreviation: boolean = false): string {
-  const { bookNumber, chapter, verse } = parseVerseId(verseId);
+export function formatVerseReference(verseId: number, useAbbreviation: boolean = false, numbering?: DisplayVersification): string {
+  const { bookNumber } = parseVerseId(verseId);
   const bookName = useAbbreviation ? getBookAbbreviation(bookNumber) : getBookName(bookNumber);
-  return `${bookName} ${chapter}:${verse}`;
+  return labelForKjvIds(verseId, undefined, bookName, numbering);
 }
 
 /**
  * Format verse range as human-readable reference
  * Examples: "John 3:16-18", "Genesis 1:1-2:3"
  */
-export function formatVerseRange(startVerseId: number, endVerseId?: number, useAbbreviation: boolean = false): string {
+export function formatVerseRange(
+  startVerseId: number,
+  endVerseId?: number,
+  useAbbreviation: boolean = false,
+  numbering?: DisplayVersification,
+): string {
   if (!endVerseId || endVerseId === startVerseId) {
-    return formatVerseReference(startVerseId, useAbbreviation);
+    return formatVerseReference(startVerseId, useAbbreviation, numbering);
   }
 
   const start = parseVerseId(startVerseId);
   const end = parseVerseId(endVerseId);
 
-  const bookName = useAbbreviation ? getBookAbbreviation(start.bookNumber) : getBookName(start.bookNumber);
-
-  // Same chapter
-  if (start.bookNumber === end.bookNumber && start.chapter === end.chapter) {
-    return `${bookName} ${start.chapter}:${start.verse}-${end.verse}`;
-  }
-
-  // Different chapters
-  if (start.bookNumber === end.bookNumber) {
-    return `${bookName} ${start.chapter}:${start.verse}-${end.chapter}:${end.verse}`;
-  }
-
   // Different books (rare)
-  return `${formatVerseReference(startVerseId, useAbbreviation)}-${formatVerseReference(endVerseId, useAbbreviation)}`;
+  if (start.bookNumber !== end.bookNumber) {
+    return `${formatVerseReference(startVerseId, useAbbreviation, numbering)}-${formatVerseReference(endVerseId, useAbbreviation, numbering)}`;
+  }
+
+  const bookName = useAbbreviation ? getBookAbbreviation(start.bookNumber) : getBookName(start.bookNumber);
+  return labelForKjvIds(startVerseId, endVerseId, bookName, numbering, { chapterRangeSep: '-' });
 }
 
 /**

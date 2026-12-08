@@ -148,6 +148,18 @@ export async function ensureLocaleLoaded(code: string): Promise<void> {
   await referenceData;
 }
 
+/**
+ * Load the reference-engine data (book names, separators, digits) for the
+ * languages of the installed Bible modules, beside the UI language's own
+ * (task 0244). `language_code` values (`pt`, `ru`, `zh`) resolve to the data
+ * tag (`pt-BR`, `ru`, `zh-Hans`); empty and unknown ones are skipped. Safe to
+ * call repeatedly; never rejects. Resolves to the data tags now loaded.
+ */
+export function loadInstalledReferenceLocales(languageCodes: readonly (string | null | undefined)[]): Promise<string[]> {
+  const tags = [...new Set(languageCodes.filter((c): c is string => !!c))].sort();
+  return tags.length ? loadReferenceLocales(tags) : Promise.resolve([]);
+}
+
 async function loadLocaleCatalogs(code: string): Promise<void> {
   const results = await Promise.all(
     NAMESPACES.map(async (ns) => {

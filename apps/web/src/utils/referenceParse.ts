@@ -6,7 +6,9 @@
  */
 import { getAllBookNames, getLocalizedBookName } from './bookNames';
 import { localizedBookAliases, MAX_CHAPTERS, isSingleChapterBook } from '../constants';
-import type { Localizer } from '@bible/core/browser';
+import { displayChaptersFor } from '@bible/core/browser';
+import type { DisplayVersification, Localizer, ReferenceRange } from '@bible/core/browser';
+import { getReferenceNumbering, kjvRanges } from './referenceNumbering';
 
 /**
  * Where the "current chapter" for quick verse jumps ("5", "17:5") comes from. Study's header
@@ -225,12 +227,39 @@ function validRef(r: ParsedReference): ParsedReference | null {
   return r;
 }
 
+/**
+ * Parses typed input into a KJV reference. In Synodal numbering (Russian UI) the typed numbers are
+ * Synodal and are converted here, the one conversion point: "Пс 22" -> KJV Ps 23. Returns null when
+ * the Synodal reference has no KJV counterpart (Ps 151), so the Header falls through to a search.
+ * The result names the FIRST converted run only; a run that crosses chapters keeps just its start
+ * (no endVerse), so navigation lands on the start instead of a wrong range.
+ */
 export function parseReference(input: string, bookAliases: Record<string, number> = BOOK_ABBREV_MAP): ParsedReference | null {
-  const r = parseReferenceRaw(input, bookAliases);
-  return r ? validRef(r) : null;
+  const numbering = getReferenceNumbering();
+  const r = parseReferenceRaw(input, bookAliases, numbering);
+  const valid = r ? validRef(r) : null;
+  if (!valid || numbering === 'kjv') return valid;
+  const range: ReferenceRange = { book: valid.book, chapter: valid.chapter };
+  if (valid.verse !== undefined) range.verse = valid.verse;
+  if (valid.endVerse !== undefined) range.endVerse = valid.endVerse;
+  const [first] = kjvRanges([range], numbering);
+  if (!first) return null;
+  const out: ParsedReference = { ...valid, book: first.book, chapter: first.chapter };
+  if (valid.verse === undefined) {
+    delete out.endVerse;
+    // A whole Synodal chapter that starts mid KJV chapter ("Пс 115" = KJV 116:10-19) opens at that verse.
+    if (first.verse !== undefined && first.verse > 1) out.verse = first.verse;
+    else delete out.verse;
+    return out;
+  }
+  out.verse = first.verse ?? 1;
+  if (first.endChapter !== undefined && first.endChapter !== first.chapter) delete out.endVerse;
+  else if (first.endVerse !== undefined && first.endVerse !== out.verse) out.endVerse = first.endVerse;
+  else delete out.endVerse;
+  return out;
 }
 
-function parseReferenceRaw(input: string, bookAliases: Record<string, number>): ParsedReference | null {
+function parseReferenceRaw(input: string, bookAliases: Record<string, number>, numbering: DisplayVersification = 'kjv'): ParsedReference | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
 
@@ -289,6 +318,9 @@ function parseReferenceRaw(input: string, bookAliases: Record<string, number>): 
   // Quick verse jump: "5" → verse 5 of current chapter, "17:5" → chapter 17 verse 5
   const tab = activeTabSource?.();
   if (tab?.book && tab?.chapter) {
+    // Typed numbers are display numbers: a bookless "5" means verse 5 of the chapter the heading
+    // names (Synodal Ps 22 for KJV Ps 23). parseReference converts to KJV afterwards.
+    const shownChapter = numbering === 'kjv' ? tab.chapter : (displayChaptersFor(tab.book, tab.chapter, numbering)[0] ?? tab.chapter);
     const chapterVerseMatch = trimmed.match(/^(\d+):(\d+)(?:\s*[-–—]\s*(\d+))?$/);
     if (chapterVerseMatch) {
       return {
@@ -302,7 +334,7 @@ function parseReferenceRaw(input: string, bookAliases: Record<string, number>): 
     if (verseOnlyMatch) {
       return {
         book: tab.book,
-        chapter: tab.chapter,
+        chapter: shownChapter,
         verse: parseInt(verseOnlyMatch[1], 10),
         endVerse: verseOnlyMatch[2] ? parseInt(verseOnlyMatch[2], 10) : undefined,
       };

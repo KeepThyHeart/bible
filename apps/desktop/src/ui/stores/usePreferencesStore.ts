@@ -1,9 +1,10 @@
+import { registerReferenceNumberingSource } from '../services/referenceNumbering';
 import { create } from 'zustand';
 import { whenContextService } from '../services/WhenContextService';
 import { preferencesChanged } from '../modules/host/readerHooks';
 import { useTextSettingsStore } from './useTextSettingsStore';
 import type { SearchResultsPlacement } from './useLayoutStore';
-import type { AppSwitcherMode, FontKind, FontOrigin } from '@bible/core/browser';
+import type { AppSwitcherMode, FontKind, FontOrigin, ReferenceNumberingPref } from '@bible/core/browser';
 import { FONT_CATALOG } from '@bible/core/browser';
 import { THEME_TOKENS, isValidThemeId, type ThemeId } from '../styles/themeTokens';
 
@@ -233,6 +234,8 @@ interface PreferencesState {
   appRailLabels: boolean;
   /** The Go to Passage picker goes on to a verse grid after the chapter ("Also choose a verse"). Default off. */
   pickerVerseStep: boolean;
+  /** Verse numbering for typed references and labels: `auto` = Synodal when the UI is Russian, `kjv` = always KJV (task 0244). */
+  referenceNumbering: ReferenceNumberingPref;
 
   /** App switcher rail: `auto` (only with more than one app), `rail` (always), `none` (task 0080). */
   appSwitcher: AppSwitcherMode;
@@ -262,6 +265,7 @@ interface PreferencesState {
   setReadingPlanAgendaView: (view: ReadingPlanAgendaView) => void;
   setAppRailLabels: (show: boolean) => void;
   setPickerVerseStep: (on: boolean) => void;
+  setReferenceNumbering: (pref: ReferenceNumberingPref) => void;
   setAppSwitcher: (mode: AppSwitcherMode) => void;
   setScrollbarSize: (size: ScrollbarSize) => void;
   setAppOrder: (ids: readonly string[]) => void;
@@ -294,6 +298,7 @@ interface PreferencesState {
     readingPlanAgendaView?: unknown;
     appRailLabels?: unknown;
     pickerVerseStep?: unknown;
+    referenceNumbering?: unknown;
     appSwitcher?: unknown;
     scrollbarSize?: unknown;
     appOrder?: unknown;
@@ -317,6 +322,7 @@ interface PreferencesState {
     readingPlanAgendaView: ReadingPlanAgendaView;
     appRailLabels: boolean;
     pickerVerseStep: boolean;
+    referenceNumbering: ReferenceNumberingPref;
     appSwitcher: AppSwitcherMode;
     scrollbarSize: ScrollbarSize;
     appOrder: string[];
@@ -360,6 +366,10 @@ function applyScrollbarSizeToDOM(size: ScrollbarSize): void {
     if (size === 'large') document.documentElement.setAttribute('data-scrollbar-size', 'large');
     else document.documentElement.removeAttribute('data-scrollbar-size');
   }
+}
+
+function sanitizeReferenceNumbering(raw: unknown): ReferenceNumberingPref {
+  return raw === 'kjv' ? 'kjv' : 'auto';
 }
 
 function sanitizeAppSwitcher(raw: unknown): AppSwitcherMode {
@@ -559,6 +569,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   readingPlanAgendaView: 'list',
   appRailLabels: true,
   pickerVerseStep: false,
+  referenceNumbering: 'auto',
   appSwitcher: 'auto',
   scrollbarSize: 'standard',
   appOrder: [],
@@ -642,6 +653,11 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setPickerVerseStep: (on: boolean) => {
     set({ pickerVerseStep: on });
+    markSessionDirty();
+  },
+
+  setReferenceNumbering: (pref: ReferenceNumberingPref) => {
+    set({ referenceNumbering: sanitizeReferenceNumbering(pref) });
     markSessionDirty();
   },
 
@@ -736,6 +752,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const readingPlanAgendaView = toAgendaView(data.readingPlanAgendaView);
     const appRailLabels = typeof data.appRailLabels === 'boolean' ? data.appRailLabels : true;
     const pickerVerseStep = data.pickerVerseStep === true;
+    const referenceNumbering = sanitizeReferenceNumbering(data.referenceNumbering);
 
     const searchResultsPlacement = sanitizeSearchResultsPlacement(data.searchResultsPlacement);
     // Absent (every session written before 0224) means the private default: off.
@@ -752,7 +769,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     set({
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     });
     applyThemeToDOM(theme);
@@ -767,13 +784,13 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     } = get();
     return {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     };
   }
@@ -807,3 +824,7 @@ registerSessionSerializer('preferences', () => usePreferencesStore.getState().ge
 // instead of DEFAULT_TYPOGRAPHY. loadFromSession() (called once the real
 // session loads) re-syncs to the saved/actual typography afterward.
 applyTypographyToDOM(usePreferencesStore.getState().typography);
+
+// The numbering module reads the reference-numbering preference through this
+// registration instead of importing the store (see referenceNumbering.ts).
+registerReferenceNumberingSource(usePreferencesStore);

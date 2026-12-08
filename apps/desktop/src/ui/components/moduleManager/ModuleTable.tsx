@@ -1,9 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ModuleRow } from '../../stores/module/moduleRows';
 import type { ModuleInstallFilter, ModuleType, DownloadProgress } from '../../stores/module/types';
 import { ModuleTableRow, findRowDownload, findRowInstallJob, isRowSelectable } from './ModuleRow';
 import type { InstallJob } from '../../stores/module/moduleAPI';
 import { useTd } from './moduleManagerI18n';
+import { useI18n } from '../../contexts/useI18n';
+import { languageDisplayName } from './languageNames';
 
 /**
  * Rows for one type tab: the type, the All/Installed/Updates chip and the
@@ -15,11 +17,13 @@ export function filterModuleRows(
   rows: ModuleRow[],
   type: ModuleType,
   installFilter: ModuleInstallFilter,
-  searchQuery: string
+  searchQuery: string,
+  languageFilter = ''
 ): ModuleRow[] {
   const query = searchQuery.trim().toLowerCase();
   return rows.filter((row) => {
     if (row.module_type !== type) return false;
+    if (languageFilter && row.language_code !== languageFilter) return false;
     if (installFilter === 'installed' && !row.installed) return false;
     if (installFilter === 'updates' && !row.updateAvailable) return false;
     if (query) {
@@ -38,6 +42,8 @@ export interface ModuleTableProps {
   rows: ModuleRow[];
   installFilter: ModuleInstallFilter;
   searchQuery: string;
+  /** Show only this language (a module `language_code`); empty or absent shows every language. */
+  languageFilter?: string;
   /** Abbreviation of the selected row, if any. */
   selectedAbbreviation: string | null;
   /** Catalog/installed data is still loading; a spinner shows only while there is nothing to list yet. */
@@ -80,6 +86,7 @@ export const ModuleTable: React.FC<ModuleTableProps> = ({
   rows,
   installFilter,
   searchQuery,
+  languageFilter = '',
   selectedAbbreviation,
   loading = false,
   offline = false,
@@ -99,7 +106,21 @@ export const ModuleTable: React.FC<ModuleTableProps> = ({
   onUpdate,
 }) => {
   const td = useTd();
-  const visible = filterModuleRows(rows, type, installFilter, searchQuery);
+  const { locale } = useI18n();
+  // Language column sort: off (catalog order), then A-Z, then Z-A, by the
+  // language's name in the UI language. Stable, so ties keep catalog order.
+  const [languageSort, setLanguageSort] = useState<'none' | 'asc' | 'desc'>('none');
+  const filtered = filterModuleRows(rows, type, installFilter, searchQuery, languageFilter);
+  const visible = (() => {
+    if (languageSort === 'none') return filtered;
+    const collator = new Intl.Collator([locale]);
+    const sign = languageSort === 'asc' ? 1 : -1;
+    return [...filtered].sort(
+      (a, b) =>
+        sign *
+        collator.compare(languageDisplayName(a.language_code, locale), languageDisplayName(b.language_code, locale))
+    );
+  })();
   const showCheckbox = !!onToggleCheck;
   const isCheckable = (row: ModuleRow) => isRowSelectable(row) && !findRowInstallJob(row, installJobs);
   const checkableRows = visible.filter(isCheckable);
@@ -179,8 +200,21 @@ export const ModuleTable: React.FC<ModuleTableProps> = ({
             <th scope="col" className="px-4 py-2 text-start font-medium">
               {td('moduleTable.colName', 'Name')}
             </th>
-            <th scope="col" className="px-4 py-2 text-start font-medium">
-              {td('moduleTable.colLanguage', 'Language')}
+            <th
+              scope="col"
+              className="px-4 py-2 text-start font-medium"
+              aria-sort={languageSort === 'none' ? undefined : languageSort === 'asc' ? 'ascending' : 'descending'}
+            >
+              <button
+                type="button"
+                data-testid={`module-table-sort-language-${type}`}
+                onClick={() => setLanguageSort((s) => (s === 'none' ? 'asc' : s === 'asc' ? 'desc' : 'none'))}
+                className="uppercase tracking-wide focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+                title={td('moduleTable.sortByLanguage', 'Sort by language')}
+              >
+                {td('moduleTable.colLanguage', 'Language')}
+                {languageSort === 'asc' ? ' \u25B2' : languageSort === 'desc' ? ' \u25BC' : ''}
+              </button>
             </th>
             <th scope="col" className="px-4 py-2 text-start font-medium">
               {td('moduleTable.colVersion', 'Version')}

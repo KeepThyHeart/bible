@@ -86,6 +86,31 @@ describe('RemoteSemanticClient', () => {
     expect(r.rateLimit.resetAtMs).toBe(1_000_000 + 3_600_000);
   });
 
+  it('never sends a lang filter, for English or any other query (the service indexes en only)', async () => {
+    for (const q of ['perdonar a quem nos ofende', 'перестань бояться и тревожиться', '神爱世人', 'forgiving those who wrong you']) {
+      const { client, fetchMock } = make([res(200, OK)]);
+      await client.search(q, { k: 5, lang: 'ru', translation: undefined } as any);
+      const url = String(fetchMock.mock.calls[0][0]);
+      expect(url, q).not.toMatch(/[?&]lang=/);
+    }
+    // The POST path (long query) sends no lang either, and carries the Cyrillic text as UTF-8 JSON.
+    const long = 'перестань бояться и тревожиться '.repeat(10).trim();
+    const { client, fetchMock } = make([res(200, OK)]);
+    await client.search(long, { lang: 'ru' });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(init.method).toBe('POST');
+    expect(String(url)).not.toContain('lang');
+    const body = JSON.parse(init.body);
+    expect(body.lang).toBeUndefined();
+    expect(body.query).toContain('перестань');
+  });
+
+  it('accepts Spanish, Portuguese, Russian and Chinese queries through the guard', async () => {
+    for (const q of ['perdonar a los que te ofenden', 'perdoar quem nos ofende', 'прощение обидчиков', '神爱世人']) {
+      expect(checkRemoteQuery(q).ok, q).toBe(true);
+    }
+  });
+
   it('never sends a non-finite k (W-010)', async () => {
     for (const [given, sent] of [[NaN, 'k=10'], [Infinity, 'k=10'], [-Infinity, 'k=10'], [0, 'k=1'], [-5, 'k=1'], [7.9, 'k=7'], [500, 'k=100']] as const) {
       const { client, fetchMock } = make([res(200, OK)]);

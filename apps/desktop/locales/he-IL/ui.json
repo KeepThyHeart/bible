@@ -986,6 +986,10 @@
   "preferencesDialog.languageLabel": "שפה",
   "preferencesDialog.languageDescription": "משנה את שפת הממשק ואת כיוון הטקסט יחד איתה. השינוי חל מיד — חלוניות שכבר הוצאו לחלון משלהן שומרות על השפה הקודמת עד שייפתחו מחדש.",
   "preferencesDialog.languageMoreComingNote": "שפות נוספות בדרך. כאן מוצעים רק תרגומים שנבדקו בידי דובר שפת אם; ניתן גם להוסיף שפה משלך על ידי הנחת תיקיית locale בתיקיית הנתונים של היישום.",
+  "preferencesDialog.referenceNumberingLabel": "מספור פסוקים",
+  "preferencesDialog.referenceNumberingDescription": "בתנ״ך הרוסי ממוספרים באופן מסורתי תהלים ועוד כמה קטעים בצורה שונה (מספור סינודלי). בחרו כיצד הפניות ייקראו ויוצגו.",
+  "preferencesDialog.referenceNumberingSynodal": "סינודלי (המסורת הרוסית)",
+  "preferencesDialog.referenceNumberingKjv": "KJV",
   "preferencesDialog.localePreviewBadge": "תצוגה מקדימה",
   "preferencesDialog.localePreviewTooltip": "תרגום מכונה שטרם נבדק על ידי דובר שפת אם. אנגלית נתמכת במלואה.",
   "prayerListConfigDialog.createFailed": "יצירת רשימת התפילה נכשלה",
@@ -2793,5 +2797,10 @@
   "updates.badgeLabel": "עדכונים זמינים: {count}",
   "updates.startupAvailable": "יש עדכונים זמינים ({count}). פתחו את עדכונים כדי לעיין בהם.",
   "moduleManagerDialog.openUpdates": "פתח עדכונים",
-  "moduleManagerDialog.openUpdatesCount": "פתח עדכונים ({count})"
+  "moduleManagerDialog.openUpdatesCount": "פתח עדכונים ({count})",
+  "searchResultsPane.semanticNote.englishOnly": "חיפוש רעיונות לא מקוון מבין אנגלית בלבד; עברו למקוון ב-העדפות > חיפוש, או חפשו באנגלית.",
+  "searchResultsPane.semanticNote.englishOnlyNoOnline": "חיפוש רעיונות לא מקוון מבין אנגלית בלבד. חפשו באנגלית.",
+  "moduleManager.languageFilterLabel": "סינון לפי שפה",
+  "moduleManager.allLanguages": "כל השפות",
+  "moduleTable.sortByLanguage": "מיון לפי שפה"
 }

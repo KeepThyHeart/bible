@@ -38,7 +38,7 @@ import { readStoredLocale } from '../../utils/documentDirection';
  *    which opens the full list (the detected language is marked there). With
  *    no match, the full list is shown straight away. See `suggestedLocale`.
  *
- *    In the list, the four languages in `SUPPORTED_CONTENT_LANGUAGES` are
+ *    In the list, the languages in `SUPPORTED_CONTENT_LANGUAGES` are
  *    listed first because those are the ones we intend to have study content
  *    for. Every other *offered* locale stays reachable behind a disclosure -
  *    hiding a working translation to keep a list short would be a regression,
@@ -353,13 +353,16 @@ const LanguageFirstRun: React.FC = () => {
   // `SUPPORTED_CONTENT_LANGUAGES` drives the order so the list does not
   // reshuffle as translation status changes.
   const { featured, others } = useMemo(() => {
-    const byCode = new Map(allLocales.map((info) => [info.code, info]));
     const featuredList: LocaleMetadata[] = [];
     for (const code of SUPPORTED_CONTENT_LANGUAGES) {
-      const info = byCode.get(code);
-      // A supported language whose catalog failed to load is simply absent
-      // rather than a broken row - the picker must still work.
-      if (info) featuredList.push(info);
+      // A content language matches a UI locale exactly or by primary subtag
+      // (`pt` content <-> `pt-BR` UI). A scripted content tag (`zh-Hans`) only
+      // matches itself. A supported language whose catalog failed to load is
+      // simply absent rather than a broken row - the picker must still work.
+      const info =
+        allLocales.find((candidate) => candidate.code === code) ??
+        (code.includes('-') ? undefined : allLocales.find((candidate) => candidate.code.split('-')[0] === code));
+      if (info && !featuredList.includes(info)) featuredList.push(info);
     }
     const featuredCodes = new Set(featuredList.map((i) => i.code));
     const otherList = allLocales.filter((info) => !featuredCodes.has(info.code));

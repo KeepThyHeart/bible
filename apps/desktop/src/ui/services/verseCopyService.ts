@@ -7,7 +7,9 @@
 // Re-export format system types and functions
 export * from './copyFormats';
 
-import { stripBidiControls } from '@bible/core/browser';
+import { stripBidiControls, remapVersesForDisplay, type NumberedVerse } from '@bible/core/browser';
+import { getReferenceNumbering } from './referenceNumbering';
+import { labelForKjvIds } from '../utils/referenceLabels';
 import {
   BibleVerse as FormatBibleVerse,
   VerseContext as FormatVerseContext,
@@ -202,6 +204,43 @@ export function setLastUsedFormatOptions(options: FormatOptions): void {
  * template) is read here and handed over: core's formats do not reach for
  * storage themselves, which is what let the engine leave this package.
  */
+/**
+ * Copies of `verses` carrying the app-wide display numbers (idempotent: derived
+ * from `verse_id`; callers that already remapped are unaffected). KJV numbering
+ * returns the input; verses without ids pass through.
+ */
+function remapForCopy<T>(verses: T[]): T[] {
+  const numbering = getReferenceNumbering();
+  if (numbering === 'kjv') return verses;
+  const ok = verses.every((v) => {
+    const n = v as unknown as Partial<NumberedVerse>;
+    return typeof n.verse_id === 'number' && typeof n.book_number === 'number';
+  });
+  return ok ? (remapVersesForDisplay(verses as unknown as NumberedVerse[], numbering) as unknown as T[]) : verses;
+}
+
+/**
+ * Header reference for already remapped verses. KJV: `Book chapter:first-last`
+ * with the caller's chapter (unchanged). Synodal: the display chapter of the
+ * verses when they share one, otherwise the exact multi-run label built from
+ * the KJV ids (never a backwards or hidden range).
+ */
+function copyReference(verses: BibleVerse[], context: VerseContext): string {
+  const first = verses[0];
+  const last = verses[verses.length - 1];
+  const numbering = getReferenceNumbering();
+  if (numbering === 'synodal' && first.verse_id && last.verse_id) {
+    if (first.chapter === last.chapter) {
+      return first.verse === last.verse
+        ? `${context.bookName} ${first.chapter}:${first.verse}`
+        : `${context.bookName} ${first.chapter}:${first.verse}-${last.verse}`;
+    }
+    return labelForKjvIds(first.verse_id, last.verse_id, context.bookName, numbering, { chapterRangeSep: '-' });
+  }
+  if (verses.length === 1 || first.verse === last.verse) return `${context.bookName} ${context.chapter}:${first.verse}`;
+  return `${context.bookName} ${context.chapter}:${first.verse}-${last.verse}`;
+}
+
 export function formatVersesWithFormat(
   verses: BibleVerse | BibleVerse[],
   context: VerseContext,
@@ -209,6 +248,7 @@ export function formatVersesWithFormat(
   options: FormatOptions
 ): string {
   const format = getFormatById(formatId) || getDefaultFormat();
+  verses = Array.isArray(verses) ? remapForCopy(verses) : remapForCopy([verses])[0];
   return format.format(verses, context, options, loadCopyFormatSettings());
 }
 
@@ -274,22 +314,13 @@ export function formatMultipleVerses(
   if (verses.length === 0) {
     return '';
   }
+  verses = remapForCopy(verses);
 
   const lines: string[] = [];
 
   // Add reference header if requested
   if (includeReference) {
-    const firstVerse = verses[0];
-    const lastVerse = verses[verses.length - 1];
-
-    let reference: string;
-    if (verses.length === 1) {
-      reference = `${context.bookName} ${context.chapter}:${firstVerse.verse}`;
-    } else if (firstVerse.verse === lastVerse.verse) {
-      reference = `${context.bookName} ${context.chapter}:${firstVerse.verse}`;
-    } else {
-      reference = `${context.bookName} ${context.chapter}:${firstVerse.verse}-${lastVerse.verse}`;
-    }
+    const reference = copyReference(verses, context);
 
     const translation = context.translation ? ` (${context.translation})` : '';
     lines.push(`${reference}${translation}`);
@@ -321,7 +352,7 @@ export function formatVersesWithOptions(
   context: VerseContext,
   options: CopyOptions
 ): string {
-  const versesArray = Array.isArray(verses) ? verses : [verses];
+  const versesArray = remapForCopy(Array.isArray(verses) ? verses : [verses]);
 
   if (versesArray.length === 0) {
     return '';
@@ -331,17 +362,7 @@ export function formatVersesWithOptions(
 
   // Add reference header if requested
   if (options.includeReference) {
-    const firstVerse = versesArray[0];
-    const lastVerse = versesArray[versesArray.length - 1];
-
-    let reference: string;
-    if (versesArray.length === 1) {
-      reference = `${context.bookName} ${context.chapter}:${firstVerse.verse}`;
-    } else if (firstVerse.verse === lastVerse.verse) {
-      reference = `${context.bookName} ${context.chapter}:${firstVerse.verse}`;
-    } else {
-      reference = `${context.bookName} ${context.chapter}:${firstVerse.verse}-${lastVerse.verse}`;
-    }
+    const reference = copyReference(versesArray, context);
 
     const translation = options.includeTranslation && context.translation
       ? ` (${context.translation})`

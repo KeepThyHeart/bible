@@ -1,0 +1,42 @@
+{
+  "$schema": "../schemas/notifications.schema.json",
+  "notifications": {
+    "votd": {
+      "label": "Versículo do dia",
+      "description": "Um versículo por dia, no horário que você escolher.",
+      "title": "Versículo do dia",
+      "body": "{reference} — {text}"
+    },
+    "test": {
+      "title": "Notificação de teste",
+      "body": "As notificações estão funcionando."
+    },
+    "collapsed": "{count, plural, one {# lembrete está aguardando} other {# lembretes estão aguardando}}",
+    "scheduledCount": "{count, plural, one {# agendado} other {# agendados}}",
+    "labels": {
+      "statusGranted": "As notificações estão permitidas.",
+      "statusDenied": "As notificações estão bloqueadas. Permita-as nas configurações do navegador para este site.",
+      "statusPrompt": "As notificações ainda não estão permitidas.",
+      "statusUnsupported": "Este navegador ou dispositivo não pode exibir notificações.",
+      "allow": "Permitir notificações",
+      "whenClosedFires": "Os lembretes continuam chegando enquanto o aplicativo roda em segundo plano.",
+      "whenClosedNever": "Os lembretes chegam apenas enquanto o aplicativo está aberto.",
+      "whenClosedBackgroundOnly": "Os lembretes só chegam enquanto o aplicativo está aberto em uma aba do navegador, mesmo que a aba esteja em segundo plano.",
+      "enabled": "Mostrar notificações",
+      "quietHours": "Horário de silêncio",
+      "quietFrom": "De",
+      "quietTo": "Até",
+      "quietHelp": "As notificações devidas no horário de silêncio aguardam até ele terminar.",
+      "sources": "Lembretes",
+      "noSources": "Nenhum recurso usa notificações ainda.",
+      "dailyTime": "Horário para {source}",
+      "next": "Próxima: {time}",
+      "scheduled": "{count} agendados",
+      "device": "Quando a janela está fechada",
+      "tray": "Continuar em execução na bandeja",
+      "openAtLogin": "Iniciar ao fazer login (na bandeja)",
+      "sendTest": "Enviar uma notificação de teste",
+      "general": "Geral"
+    }
+  }
+}

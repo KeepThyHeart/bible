@@ -988,6 +988,10 @@
   "preferencesDialog.languageLabel": "भाषा",
   "preferencesDialog.languageDescription": "यह इंटरफ़ेस की भाषा बदलता है, और उसके साथ पाठ की दिशा भी। बदलाव तुरंत लागू होता है — जो फलक आप पहले ही अलग विंडो में खोल चुके हैं, वे दोबारा खोलने तक पिछली भाषा में ही रहेंगे।",
   "preferencesDialog.languageMoreComingNote": "और भाषाएँ जल्द आ रही हैं। यहाँ केवल वही अनुवाद दिए जाते हैं जिनकी समीक्षा किसी मातृभाषी ने की है; आप ऐप की डेटा डायरेक्टरी में locale फ़ोल्डर डालकर अपना अनुवाद भी जोड़ सकते हैं।",
+  "preferencesDialog.referenceNumberingLabel": "पद क्रमांकन",
+  "preferencesDialog.referenceNumberingDescription": "रूसी बाइबलें परंपरागत रूप से भजन संहिता और कुछ अन्य अंशों को अलग ढंग से क्रमांकित करती हैं (सिनोडल क्रमांकन)। चुनें कि संदर्भ कैसे पढ़े और दिखाए जाएँ।",
+  "preferencesDialog.referenceNumberingSynodal": "सिनोडल (रूसी परंपरा)",
+  "preferencesDialog.referenceNumberingKjv": "KJV",
   "preferencesDialog.localePreviewBadge": "पूर्वावलोकन",
   "preferencesDialog.localePreviewTooltip": "मशीन अनुवाद, जिसे अभी किसी मूल वक्ता ने नहीं जाँचा है। अंग्रेज़ी पूरी तरह समर्थित है।",
   "prayerListConfigDialog.createFailed": "प्रार्थना सूची नहीं बन सकी",
@@ -2808,5 +2812,10 @@
   "updates.badgeLabel": "उपलब्ध अपडेट: {count}",
   "updates.startupAvailable": "अपडेट उपलब्ध हैं ({count})। उन्हें देखने के लिए अपडेट खोलें।",
   "moduleManagerDialog.openUpdates": "अपडेट खोलें",
-  "moduleManagerDialog.openUpdatesCount": "अपडेट खोलें ({count})"
+  "moduleManagerDialog.openUpdatesCount": "अपडेट खोलें ({count})",
+  "searchResultsPane.semanticNote.englishOnly": "ऑफ़लाइन विचार खोज केवल अंग्रेज़ी समझती है; वरीयताएँ > खोज में ऑनलाइन पर जाएँ, या अंग्रेज़ी में खोजें।",
+  "searchResultsPane.semanticNote.englishOnlyNoOnline": "ऑफ़लाइन विचार खोज केवल अंग्रेज़ी समझती है। अंग्रेज़ी में खोजें।",
+  "moduleManager.languageFilterLabel": "भाषा के अनुसार फ़िल्टर करें",
+  "moduleManager.allLanguages": "सभी भाषाएँ",
+  "moduleTable.sortByLanguage": "भाषा के अनुसार क्रमबद्ध करें"
 }

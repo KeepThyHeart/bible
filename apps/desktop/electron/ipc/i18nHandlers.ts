@@ -21,6 +21,7 @@
 
 import type { IpcMain } from 'electron';
 import { setMainLocale } from '../services/MainI18n';
+import { setMainReferenceNumberingPref } from '../services/mainReferenceNumbering';
 import { ensureReferenceLocales } from '../services/localizedReferenceParser';
 import { app } from 'electron';
 import { promises as fs } from 'fs';
@@ -101,5 +102,10 @@ export function registerI18nHandlers(ipcMain: IpcMain): void {
     setMainLocale(locale);
     // Reference parsing data for the new UI language (task 0077: on demand).
     void ensureReferenceLocales([locale]);
+  });
+  // Verse numbering preference ('auto' | 'kjv'): main labels and indexes with it too.
+  ipcMain.handle('i18n:setReferenceNumbering', (_event, pref: unknown) => {
+    if (pref !== 'auto' && pref !== 'kjv') return;
+    setMainReferenceNumberingPref(pref);
   });
 }

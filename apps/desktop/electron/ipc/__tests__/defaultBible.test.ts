@@ -45,4 +45,27 @@ describe('pickDefaultBible', () => {
     expect(pickDefaultBible([ASV, KJV], null)).toBe('KJV');
     expect(pickDefaultBible([ASV, KJV], '')).toBe('KJV');
   });
+
+  describe('UI-language default', () => {
+    const en = { abbreviation: 'KJV', language_code: 'en' };
+    const ru = { abbreviation: 'Synodal', language_code: 'ru' };
+    const pt = { abbreviation: 'Almeida', language_code: 'pt' };
+    const zh = { abbreviation: 'CUV', language_code: 'zh-Hans' };
+
+    it('prefers a Bible in the UI language over KJV when nothing was chosen', () => {
+      expect(pickDefaultBible([en, ru], undefined, 'ru')).toBe('Synodal');
+      expect(pickDefaultBible([en, pt], null, 'pt-BR')).toBe('Almeida');
+      expect(pickDefaultBible([en, zh], undefined, 'zh-Hans')).toBe('CUV');
+    });
+
+    it('never overrides the reader\'s own choice', () => {
+      expect(pickDefaultBible([en, ru], 'KJV', 'ru')).toBe('KJV');
+    });
+
+    it('stays on KJV for an English UI, or when no Bible in the UI language is installed', () => {
+      expect(pickDefaultBible([en, ru], undefined, 'en')).toBe('KJV');
+      expect(pickDefaultBible([en], undefined, 'ru')).toBe('KJV');
+      expect(pickDefaultBible([en, ru])).toBe('KJV');
+    });
+  });
 });

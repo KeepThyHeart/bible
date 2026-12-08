@@ -36,8 +36,8 @@ export class SearchController {
    * Determine if query is a Bible reference or a search query
    * Returns { isReference: boolean, query: string }
    */
-  detectQueryType(query: string): { isReference: boolean; query: string } {
-    const isRef = this.parser.isReference(query);
+  detectQueryType(query: string, uiLocale?: string, extraLocales: readonly string[] = []): { isReference: boolean; query: string } {
+    const isRef = this.parser.isReference(query, uiLocale, extraLocales);
     return {
       isReference: isRef,
       query: query.trim(),

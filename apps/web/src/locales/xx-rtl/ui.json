@@ -395,7 +395,11 @@
       "auto": "‏Auto-detect‏",
       "localePreviewBadge": "‏Preview‏",
       "localePreviewTooltip": "‏Machine-translated and not yet reviewed by a native speaker. English is fully supported.‏",
-      "moreComingNote": "‏More languages are on the way. Only translations that have been reviewed by a native speaker are offered here without a badge.‏"
+      "moreComingNote": "‏More languages are on the way. Only translations that have been reviewed by a native speaker are offered here without a badge.‏",
+      "referenceNumbering": "‏Verse numbering‏",
+      "referenceNumberingDescription": "‏Russian Bibles traditionally number the Psalms and a few other passages differently (Synodal numbering). Choose how references are read and shown.‏",
+      "referenceNumberingSynodal": "‏Synodal (Russian tradition)‏",
+      "referenceNumberingKjv": "‏KJV‏"
     },
     "keywords": {
       "colorSafe": "‏Colour-safe keyword marks (extra underline and symbol cues)‏",
@@ -502,7 +506,8 @@
     "printThisFormat": "‏Print this format…‏",
     "printSavePdf": "‏Save as PDF…‏",
     "printTitle": "‏Print Passage‏",
-    "printPdfHint": "‏To save a PDF, choose “Save as PDF” as the printer in the print window.‏"
+    "printPdfHint": "‏To save a PDF, choose “Save as PDF” as the printer in the print window.‏",
+    "multiRunNote": "‏This reference names more than one passage; only the first is selected.‏"
   },
   "ui": {
     "passageInsert": {
@@ -1033,7 +1038,8 @@
       "quotaNoTime": "‏Daily limit for meaning search reached. Showing keyword results.‏",
       "paused": "‏Meaning search is paused for a while. Showing keyword results.‏",
       "unavailable": "‏Meaning search is unavailable right now. Showing keyword results.‏",
-      "rephrase": "‏Try a longer or different phrase for meaning search. Showing keyword results.‏"
+      "rephrase": "‏Try a longer or different phrase for meaning search. Showing keyword results.‏",
+      "englishOnly": "‏Meaning search on this site understands English only. Try searching in English.‏"
     },
     "settings": {
       "title": "‏Search‏",

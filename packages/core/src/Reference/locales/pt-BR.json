@@ -1,0 +1,527 @@
+{
+  "tag": "pt-BR",
+  "name": "Portuguese (Brazil)",
+  "status": "draft",
+  "direction": "ltr",
+  "source": "Almeida tradition, Brazilian abbreviations (task 0244). Bare \"Jo\" is João (John) by Brazilian convention; Job is \"Jó\".",
+  "books": {
+    "1": {
+      "long": "Gênesis",
+      "short": "Gn",
+      "aliases": [
+        "gen"
+      ]
+    },
+    "2": {
+      "long": "Êxodo",
+      "short": "Êx",
+      "aliases": [
+        "ex"
+      ]
+    },
+    "3": {
+      "long": "Levítico",
+      "short": "Lv",
+      "aliases": [
+        "lev"
+      ]
+    },
+    "4": {
+      "long": "Números",
+      "short": "Nm",
+      "aliases": [
+        "num"
+      ]
+    },
+    "5": {
+      "long": "Deuteronômio",
+      "short": "Dt",
+      "aliases": [
+        "deut",
+        "deuteronomio"
+      ]
+    },
+    "6": {
+      "long": "Josué",
+      "short": "Js",
+      "aliases": [
+        "jos"
+      ]
+    },
+    "7": {
+      "long": "Juízes",
+      "short": "Jz",
+      "aliases": [
+        "jui"
+      ]
+    },
+    "8": {
+      "long": "Rute",
+      "short": "Rt",
+      "aliases": [
+        "rut"
+      ]
+    },
+    "9": {
+      "long": "1 Samuel",
+      "short": "1Sm",
+      "aliases": [
+        "1 sm",
+        "1sam",
+        "1 sam"
+      ]
+    },
+    "10": {
+      "long": "2 Samuel",
+      "short": "2Sm",
+      "aliases": [
+        "2 sm",
+        "2sam",
+        "2 sam"
+      ]
+    },
+    "11": {
+      "long": "1 Reis",
+      "short": "1Rs",
+      "aliases": [
+        "1 rs",
+        "1re"
+      ]
+    },
+    "12": {
+      "long": "2 Reis",
+      "short": "2Rs",
+      "aliases": [
+        "2 rs",
+        "2re"
+      ]
+    },
+    "13": {
+      "long": "1 Crônicas",
+      "short": "1Cr",
+      "aliases": [
+        "1 cr",
+        "1cro"
+      ]
+    },
+    "14": {
+      "long": "2 Crônicas",
+      "short": "2Cr",
+      "aliases": [
+        "2 cr",
+        "2cro"
+      ]
+    },
+    "15": {
+      "long": "Esdras",
+      "short": "Ed",
+      "aliases": [
+        "esd"
+      ]
+    },
+    "16": {
+      "long": "Neemias",
+      "short": "Ne",
+      "aliases": [
+        "nee"
+      ]
+    },
+    "17": {
+      "long": "Ester",
+      "short": "Et",
+      "aliases": [
+        "est"
+      ]
+    },
+    "18": {
+      "long": "Jó",
+      "short": "Jó",
+      "aliases": [
+        "job"
+      ]
+    },
+    "19": {
+      "long": "Salmos",
+      "short": "Sl",
+      "aliases": [
+        "salmo",
+        "sal"
+      ]
+    },
+    "20": {
+      "long": "Provérbios",
+      "short": "Pv",
+      "aliases": [
+        "prov",
+        "pr"
+      ]
+    },
+    "21": {
+      "long": "Eclesiastes",
+      "short": "Ec",
+      "aliases": [
+        "ecl"
+      ]
+    },
+    "22": {
+      "long": "Cânticos",
+      "short": "Ct",
+      "aliases": [
+        "cântico dos cânticos",
+        "cantares",
+        "cantico",
+        "cant"
+      ]
+    },
+    "23": {
+      "long": "Isaías",
+      "short": "Is",
+      "aliases": [
+        "isa"
+      ]
+    },
+    "24": {
+      "long": "Jeremias",
+      "short": "Jr",
+      "aliases": [
+        "jer"
+      ]
+    },
+    "25": {
+      "long": "Lamentações",
+      "short": "Lm",
+      "aliases": [
+        "lam"
+      ]
+    },
+    "26": {
+      "long": "Ezequiel",
+      "short": "Ez",
+      "aliases": [
+        "eze"
+      ]
+    },
+    "27": {
+      "long": "Daniel",
+      "short": "Dn",
+      "aliases": [
+        "dan"
+      ]
+    },
+    "28": {
+      "long": "Oseias",
+      "short": "Os",
+      "aliases": [
+        "oséias",
+        "ose"
+      ]
+    },
+    "29": {
+      "long": "Joel",
+      "short": "Jl"
+    },
+    "30": {
+      "long": "Amós",
+      "short": "Am"
+    },
+    "31": {
+      "long": "Obadias",
+      "short": "Ob",
+      "aliases": [
+        "abdias",
+        "obd"
+      ]
+    },
+    "32": {
+      "long": "Jonas",
+      "short": "Jn",
+      "aliases": [
+        "jon"
+      ]
+    },
+    "33": {
+      "long": "Miqueias",
+      "short": "Mq",
+      "aliases": [
+        "miquéias",
+        "miq"
+      ]
+    },
+    "34": {
+      "long": "Naum",
+      "short": "Na"
+    },
+    "35": {
+      "long": "Habacuque",
+      "short": "Hc",
+      "aliases": [
+        "hab"
+      ]
+    },
+    "36": {
+      "long": "Sofonias",
+      "short": "Sf",
+      "aliases": [
+        "sof"
+      ]
+    },
+    "37": {
+      "long": "Ageu",
+      "short": "Ag"
+    },
+    "38": {
+      "long": "Zacarias",
+      "short": "Zc",
+      "aliases": [
+        "zac"
+      ]
+    },
+    "39": {
+      "long": "Malaquias",
+      "short": "Ml",
+      "aliases": [
+        "mal"
+      ]
+    },
+    "40": {
+      "long": "Mateus",
+      "short": "Mt",
+      "aliases": [
+        "mat"
+      ]
+    },
+    "41": {
+      "long": "Marcos",
+      "short": "Mc",
+      "aliases": [
+        "mar",
+        "mr"
+      ]
+    },
+    "42": {
+      "long": "Lucas",
+      "short": "Lc",
+      "aliases": [
+        "luc"
+      ]
+    },
+    "43": {
+      "long": "João",
+      "short": "Jo",
+      "aliases": [
+        "joão evangelista"
+      ]
+    },
+    "44": {
+      "long": "Atos",
+      "short": "At",
+      "aliases": [
+        "atos dos apóstolos",
+        "ato"
+      ]
+    },
+    "45": {
+      "long": "Romanos",
+      "short": "Rm",
+      "aliases": [
+        "rom"
+      ]
+    },
+    "46": {
+      "long": "1 Coríntios",
+      "short": "1Co",
+      "aliases": [
+        "1 co",
+        "1cor",
+        "1 cor"
+      ]
+    },
+    "47": {
+      "long": "2 Coríntios",
+      "short": "2Co",
+      "aliases": [
+        "2 co",
+        "2cor",
+        "2 cor"
+      ]
+    },
+    "48": {
+      "long": "Gálatas",
+      "short": "Gl",
+      "aliases": [
+        "gal"
+      ]
+    },
+    "49": {
+      "long": "Efésios",
+      "short": "Ef",
+      "aliases": [
+        "efe"
+      ]
+    },
+    "50": {
+      "long": "Filipenses",
+      "short": "Fp",
+      "aliases": [
+        "fil"
+      ]
+    },
+    "51": {
+      "long": "Colossenses",
+      "short": "Cl",
+      "aliases": [
+        "col"
+      ]
+    },
+    "52": {
+      "long": "1 Tessalonicenses",
+      "short": "1Ts",
+      "aliases": [
+        "1 ts",
+        "1tes",
+        "1 tes"
+      ]
+    },
+    "53": {
+      "long": "2 Tessalonicenses",
+      "short": "2Ts",
+      "aliases": [
+        "2 ts",
+        "2tes",
+        "2 tes"
+      ]
+    },
+    "54": {
+      "long": "1 Timóteo",
+      "short": "1Tm",
+      "aliases": [
+        "1 tm",
+        "1tim",
+        "1 tim"
+      ]
+    },
+    "55": {
+      "long": "2 Timóteo",
+      "short": "2Tm",
+      "aliases": [
+        "2 tm",
+        "2tim",
+        "2 tim"
+      ]
+    },
+    "56": {
+      "long": "Tito",
+      "short": "Tt",
+      "aliases": [
+        "tit"
+      ]
+    },
+    "57": {
+      "long": "Filemom",
+      "short": "Fm",
+      "aliases": [
+        "filemon",
+        "flm"
+      ]
+    },
+    "58": {
+      "long": "Hebreus",
+      "short": "Hb",
+      "aliases": [
+        "heb"
+      ]
+    },
+    "59": {
+      "long": "Tiago",
+      "short": "Tg",
+      "aliases": [
+        "tia"
+      ]
+    },
+    "60": {
+      "long": "1 Pedro",
+      "short": "1Pe",
+      "aliases": [
+        "1 pe",
+        "1ped",
+        "1 ped"
+      ]
+    },
+    "61": {
+      "long": "2 Pedro",
+      "short": "2Pe",
+      "aliases": [
+        "2 pe",
+        "2ped",
+        "2 ped"
+      ]
+    },
+    "62": {
+      "long": "1 João",
+      "short": "1Jo",
+      "aliases": [
+        "1 jo"
+      ]
+    },
+    "63": {
+      "long": "2 João",
+      "short": "2Jo",
+      "aliases": [
+        "2 jo"
+      ]
+    },
+    "64": {
+      "long": "3 João",
+      "short": "3Jo",
+      "aliases": [
+        "3 jo"
+      ]
+    },
+    "65": {
+      "long": "Judas",
+      "short": "Jd",
+      "aliases": [
+        "jud"
+      ]
+    },
+    "66": {
+      "long": "Apocalipse",
+      "short": "Ap",
+      "aliases": [
+        "apoc",
+        "revelação"
+      ]
+    }
+  },
+  "ordinals": {
+    "1": [
+      "I",
+      "Primeiro",
+      "Primeira",
+      "1º",
+      "1ª"
+    ],
+    "2": [
+      "II",
+      "Segundo",
+      "Segunda",
+      "2º",
+      "2ª"
+    ],
+    "3": [
+      "III",
+      "Terceiro",
+      "Terceira",
+      "3º",
+      "3ª"
+    ]
+  },
+  "ambiguous": {
+    "jo": {
+      "prefer": 43,
+      "also": [
+        18
+      ]
+    }
+  }
+}

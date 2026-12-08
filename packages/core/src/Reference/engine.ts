@@ -466,9 +466,10 @@ export class ReferenceEngine {
     const origEnd = (i: number) => (i > 0 ? norm.end[i - 1] : 0);
 
     let i = 0;
+    let inputOnlyEnd = 0;
     outer: while (i < s.length) {
       const ch = s[i];
-      if (ch === ' ') {
+      if (ch === ' ' || i < inputOnlyEnd) {
         i++;
         continue;
       }
@@ -479,10 +480,25 @@ export class ReferenceEngine {
           if (isLetter(prev) || isDigit(prev)) continue;
         }
         for (const cand of this.candidatesAt(loc, s, i, folds)) {
-          if (cand.t.inputOnly) continue;
+          if (cand.t.inputOnly) {
+            // A typed-only name is not a reference in prose: "First" in "First John 4:8"
+            // is an ordinary word, so John 4:8 still scans. But when the words after the
+            // ordinal are no name of their own ("Первое послание Иоанна"), a shorter
+            // name inside them ("Иоанна", the Gospel) must not match either.
+            const stem = s.indexOf(' ', i) + 1;
+            const stemIsName = stem > 0 && stem < cand.end && this.locs.some((l) => this.candidatesAt(l, s, stem, folds).some((x) => !x.t.inputOnly));
+            if (!stemIsName) inputOnlyEnd = Math.max(inputOnlyEnd, cand.end);
+            continue;
+          }
           if (requireCapital) {
-            const firstLetter = [...s.slice(i, cand.end)].find((c) => isLetter(c));
-            if (firstLetter && hasCase(firstLetter) && firstLetter !== firstLetter.toUpperCase()) continue;
+            // Some word of the name must start with a capital: "Job 3", and also
+            // "1 послание Иоанна" / "послание к Римлянам", whose first word is lower case.
+            const initials = s
+              .slice(i, cand.end)
+              .split(' ')
+              .map((w) => [...w].find((c) => isLetter(c)))
+              .filter((c): c is string => !!c && hasCase(c));
+            if (initials.length && !initials.some((c) => c === c.toUpperCase())) continue;
           }
           // At most one space between name and number in prose.
           let j = cand.end;

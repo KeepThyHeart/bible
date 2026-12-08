@@ -131,6 +131,16 @@ export interface BookChapterPickerProps {
    * verse step on and off; the app stores the choice and passes it back as `verseStep`.
    */
   onVerseStepChange?: (on: boolean) => void;
+  /**
+   * Chapter numbers the chapter grid lists for a book (default: 1..chapterCount). A Bible with its own
+   * chapter numbering (Synodal) passes its display chapters; see `onPickChapter`.
+   */
+  chapters?: (book: number) => number[];
+  /**
+   * Called instead of `onPick` when a chapter is picked from the chapter grid. Lets the app translate a
+   * display chapter into the stored one without touching typed references, which `onPick` still carries.
+   */
+  onPickChapter?: (book: number, chapter: number) => void;
   /** Rendered under the chapter grid for the chosen book (web: topics). */
   chapterExtras?: (book: number) => ReactNode;
 }
@@ -160,6 +170,8 @@ export function BookChapterPicker({
   verseCount,
   verseStep = true,
   onVerseStepChange,
+  chapters,
+  onPickChapter,
 }: BookChapterPickerProps) {
   const labels: BookChapterPickerLabels = { ...DEFAULT_BOOK_CHAPTER_PICKER_LABELS, ...labelOverrides };
   const uid = useId();
@@ -268,7 +280,7 @@ export function BookChapterPicker({
   const pickChapter = (book: number, chapter: number) => {
     // A single-verse chapter has nothing to choose between; skip the step.
     if (verseCount && verseStep && verseCount(book, chapter) > 1) setSelectedChapter(chapter);
-    else onPick(book, chapter);
+    else (onPickChapter ?? onPick)(book, chapter);
   };
 
   const bookFilter = !selectedBook && !searchMode ? getBookFilterText(refValue) : '';
@@ -362,7 +374,7 @@ export function BookChapterPicker({
       <div className="kth-picker__body kth-picker__chapters">
         <div id={labelId} className="kth-picker__label">{labels.selectChapter}</div>
         <div role="group" aria-labelledby={labelId} className="kth-picker__grid">
-          {Array.from({ length: chapterCount(book) }, (_, i) => i + 1).map((ch) => {
+          {(chapters ? chapters(book) : Array.from({ length: chapterCount(book) }, (_, i) => i + 1)).map((ch) => {
             const isCurrent = book === currentBook && ch === currentChapter;
             return (
               <button

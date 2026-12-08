@@ -267,6 +267,11 @@ The browser calls bibsearch directly (`RemoteSemanticClient` with `credentials: 
 - The CSP `connect-src` gains exactly the bibsearch origin (and nothing else, and only in this mode).
 - bibsearch sees each user's IP. The consent notice says so.
 
+### Other languages (task 0244)
+
+- The service has only `en` indexed (KJV-based verse ids), so no `lang` filter is ever sent (`RemoteSemanticClient` drops it). A Spanish, Portuguese or Russian query goes as typed; hits are hydrated by verse id from the reader's translation (`modules` on `/api/search/semantic`, or `getVerseTexts` for `via: "browser"`). The `via: "server"` provider re-labels each hit's reference with the UI language's book names (`formatVerseRange`) because the server's labels are English.
+- The site's own Ideas engines (`search.mode` `server` and `browser`) understand English only. For a query that is not English (`RemoteSemantic.isLikelyNonEnglishQuery`, in core) `SearchResultsPanel` shows `EnglishOnlyNote` (`remoteSemantic.note.englishOnly`) under the other semantic note. It never blocks the search and is not shown in remote mode, whose hosted service handles other languages.
+
 ### Privacy and consent
 
 - The first semantic search shows a notice (search words go to an outside AI provider, without name or account; with `via: "browser"` also that the IP is visible). Nothing is sent before the user agrees: no search, no `/v1/info` probe, no warm-up. The server enforces this with the consent header.

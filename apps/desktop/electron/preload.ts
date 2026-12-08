@@ -247,7 +247,7 @@ export interface ElectronAPI {
     semanticAvailable: () => Promise<Result<boolean>>;
     semanticSearch: (query: string, options?: { maxResults?: number; levels?: string[] }) => Promise<Result<any[]>>;
     /** Online service first (with consent), then the installed pack; see `ipc/semanticSearchEx.ts`. */
-    semanticSearchEx: (query: string, options?: { maxResults?: number; levels?: string[] }) => Promise<Result<SemanticSearchExResult>>;
+    semanticSearchEx: (query: string, options?: { maxResults?: number; levels?: string[]; module?: string }) => Promise<Result<SemanticSearchExResult>>;
   };
 
   /** Online meaning search: build-time availability and the first-use consent record (task 0190). */
@@ -357,6 +357,8 @@ export interface ElectronAPI {
     readUserCatalog: (locale: string, namespace: string) => Promise<Record<string, string>>;
     /** Tell main which locale to build menus, dialogs and window titles in. */
     setLocale: (locale: string) => Promise<void>;
+    /** Tell main the verse numbering preference ('auto' | 'kjv'). */
+    setReferenceNumbering: (pref: 'auto' | 'kjv') => Promise<void>;
   };
 
   // Window management methods
@@ -963,7 +965,7 @@ const electronAPI: ElectronAPI = {
       ipcRenderer.invoke('search:semanticAvailable'),
     semanticSearch: (query: string, options?: { maxResults?: number; levels?: string[] }) =>
       ipcRenderer.invoke('search:semanticSearch', query, options),
-    semanticSearchEx: (query: string, options?: { maxResults?: number; levels?: string[] }) =>
+    semanticSearchEx: (query: string, options?: { maxResults?: number; levels?: string[]; module?: string }) =>
       ipcRenderer.invoke('search:semanticSearchEx', query, options),
   },
 
@@ -1116,6 +1118,7 @@ const electronAPI: ElectronAPI = {
     readUserCatalog: (locale: string, namespace: string) =>
       ipcRenderer.invoke('i18n:readUserCatalog', locale, namespace),
     setLocale: (locale: string) => ipcRenderer.invoke('i18n:setLocale', locale),
+    setReferenceNumbering: (pref: 'auto' | 'kjv') => ipcRenderer.invoke('i18n:setReferenceNumbering', pref),
   },
 
   window: {

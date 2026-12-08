@@ -10,8 +10,18 @@
  * separators is ignored; anything else is reported as unrecognized.
  * `extractReferences` is deliberately not used.
  */
-import { MAX_CHAPTERS, VerseIdHelper, referenceEngineFor, type ReferenceEngine, type ReferenceRange } from '@bible/core/browser';
+import {
+  MAX_CHAPTERS,
+  VerseIdHelper,
+  fromDisplayRanges,
+  referenceEngineFor,
+  toDisplayRanges,
+  type DisplayVersification,
+  type ReferenceEngine,
+  type ReferenceRange,
+} from '@bible/core/browser';
 import { i18nService } from '../I18nService';
+import { getReferenceNumbering } from '../referenceNumbering';
 
 export interface PassageSpec {
   label: string;
@@ -78,22 +88,30 @@ interface Positioned {
 
 export function parsePassageList(
   text: string,
-  opts: { canonical?: boolean; engine?: ReferenceEngine } = {},
+  opts: { canonical?: boolean; engine?: ReferenceEngine; numbering?: DisplayVersification } = {},
 ): ParsePassageListResult {
   const engine = opts.engine ?? referenceEngineFor(i18nService.currentLocale);
+  const numbering = opts.numbering ?? getReferenceNumbering();
   const found: Positioned[] = [];
   const unrecognized: string[] = [];
 
-  const add = (range: ReferenceRange, source: string, offset: number): void => {
-    const ids = rangeToIds(range);
-    if (!ids) {
+  // The one conversion point: the text is read in `numbering`, specs hold KJV
+  // ids. A typed range can name several KJV runs ("Рим 14" = Rom 14 + Rom 16:25-27);
+  // each becomes its own spec, labelled in the typed numbering.
+  const add = (typed: ReferenceRange, source: string, offset: number): void => {
+    const runs = fromDisplayRanges([typed], numbering);
+    const specs: PassageSpec[] = [];
+    for (const run of runs) {
+      const ids = rangeToIds(run);
+      if (!ids) continue;
+      const label = toDisplayRanges([run], numbering).map((d) => engine.format(d)).join('; ');
+      specs.push({ label, book: run.book as number, ...ids, source: source.trim() });
+    }
+    if (specs.length === 0) {
       unrecognized.push(source.trim());
       return;
     }
-    found.push({
-      offset,
-      spec: { label: engine.format(range), book: range.book as number, ...ids, source: source.trim() },
-    });
+    for (const spec of specs) found.push({ offset, spec });
   };
 
   const matches = engine.scan(text, { requireCapital: false });

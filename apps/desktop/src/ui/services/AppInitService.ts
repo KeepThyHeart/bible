@@ -28,6 +28,7 @@ import { useTextSettingsStore } from '../stores/useTextSettingsStore';
 import { stashRestoredSessionUi } from '../stores/helpers/sessionRegistry';
 import { useFileNotesStore, type RecentFile } from '../stores/useFileNotesStore';
 import { sessionAPI } from './electronAPI';
+import { startMainReferenceNumberingSync } from './referenceNumbering';
 import { flushActiveNote } from './activeNoteFlush';
 import { DEFAULT_PANEL_ID, panelIdFromLayout, panelIdsFromLayout } from '../stores/helpers/panelStateHelpers';
 import { stageSessionForModules } from '../stores/helpers/sessionRegistry';
@@ -255,11 +256,13 @@ export async function initializeApp(
       // bootstrap apply before session data is available.
       if (sessionData.ui?.preferences) {
         usePreferencesStore.getState().loadFromSession(sessionData.ui.preferences);
+        startMainReferenceNumberingSync();
       } else {
         // No saved preferences on this session (e.g. it predates this field) -
         // (re-)apply current (default) state explicitly rather than relying on
         // the module-load bootstrap having already done so.
         usePreferencesStore.getState().applyAll();
+        startMainReferenceNumberingSync();
       }
 
       if (sessionData.ui?.textSettings) {
@@ -376,6 +379,7 @@ export async function initializeApp(
       // explicitly here too so this path's behavior doesn't silently depend
       // on that side effect.
       usePreferencesStore.getState().applyAll();
+      startMainReferenceNumberingSync();
       publishLayout(null);
 
       // No session data, perform default initialization.

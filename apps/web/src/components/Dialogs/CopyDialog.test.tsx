@@ -21,7 +21,7 @@
  * element's attributes, so the red-letter span and the verse number in front
  * of it both vanish. Browsers have a real DOM and are unaffected.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/preact';
 
 // ---- i18n ----------------------------------------------------------------
@@ -130,13 +130,14 @@ vi.mock('../../stores/bibleStore', () => ({
 
 vi.mock('../../stores/moduleStore', () => ({
   moduleStore: {
-    getBookName: () => 'John',
+    getBookName: (b?: number) => ({ 19: 'Psalms', 45: 'Romans' } as Record<number, string>)[b ?? 43] ?? 'John',
+    getBibleModules: () => [],
     getBookByNumber: () => ({ book_number: 43, book_name: 'John', chapter_count: 21 }),
   },
 }));
 
 vi.mock('../../utils/bookNames', () => ({
-  getAllBookNames: () => ({ '43': 'John' }),
+  getAllBookNames: () => ({ '19': 'Psalms', '43': 'John', '45': 'Romans' }),
 }));
 
 vi.mock('../../constants', () => ({
@@ -190,6 +191,7 @@ async function writtenFlavours(): Promise<Record<string, string>> {
 import { enString } from '../../testing/enCatalog';
 import { CopyDialog } from './CopyDialog';
 import { COPY_PREFERENCE_KEYS } from './copyPreferences';
+import { setReferenceNumberingForTests } from '../../utils/referenceNumbering';
 
 // ---- Helpers -------------------------------------------------------------
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -229,6 +231,8 @@ const toggleMarkdown = (c: Element) => fireEvent.click(optionCheckbox(c, 'Markdo
 
 describe('CopyDialog', () => {
   const onClose = vi.fn();
+
+  afterEach(() => setReferenceNumberingForTests(null));
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -387,6 +391,81 @@ describe('CopyDialog', () => {
   // Names, order and numbers come from core's catalog, which both apps read —
   // so "3 is inline quote" means the same thing here as in the desktop app.
   // ------------------------------------------------------------------
+  describe('global reference numbering', () => {
+    const verseOf = (book: number, chapter: number, verse: number, text: string) => ({
+      verse_id: book * 1000000 + chapter * 1000 + verse, book_number: book, chapter, verse, text,
+      text_html: `<span>${text}</span>`, is_paragraph_start: false, words_of_christ: false,
+    });
+    const openOn = (book: number, chapter: number, verse: number) => {
+      mockActiveTab = makeTab({
+        book, chapter, studyVerse: book * 1000000 + chapter * 1000 + verse,
+        verses: [verseOf(book, chapter, verse, `TEXT-${book}-${chapter}-${verse}`), verseOf(book, chapter, verse === 1 ? 2 : 1, 'OTHER')],
+      });
+      return render(<CopyDialog isOpen={true} onClose={onClose} />);
+    };
+    const refField = (c: Element) => c.querySelector<HTMLInputElement>('.copy-dialog__ref-field input')!;
+
+    it('synodal: the opening reference is in display numbers and round-trips (Ps 116:10, Rom 16:25)', async () => {
+      setReferenceNumberingForTests('synodal');
+      for (const [book, ch, v, label] of [[19, 116, 10, 'Psalms 115:1'], [45, 16, 25, 'Romans 14:24']] as const) {
+        const { container, unmount } = openOn(book, ch, v);
+        await tick();
+        expect(refField(container).value).toBe(label);
+        setRange(container, 'John 3:1');
+        setRange(container, label);
+        await tick();
+        expect(previewText(container)).toContain(`TEXT-${book}-${ch}-${v}`);
+        expect(previewText(container)).not.toContain('OTHER');
+        unmount();
+        cleanup();
+      }
+    });
+
+    it('synodal: a prefill spanning two display runs shows both, joined with "; "', async () => {
+      setReferenceNumberingForTests('synodal');
+      const id = (v: number) => 45 * 1000000 + 16 * 1000 + v;
+      mockActiveTab = makeTab({
+        book: 45, chapter: 16, studyVerse: id(24), selectionEndVerse: id(27),
+        verses: [24, 25, 26, 27].map((v) => verseOf(45, 16, v, `T${v}`)),
+      });
+      const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
+      await tick();
+      expect(refField(container).value).toMatch(/^Romans 16:24; Romans 14:24-26$/);
+    });
+
+    it('synodal: a typed reference naming two KJV runs selects the first and says so', async () => {
+      setReferenceNumberingForTests('synodal');
+      const { container } = openOn(45, 14, 1);
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeNull();
+      setRange(container, 'Romans 14');
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeTruthy();
+      setRange(container, 'Romans 13');
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeNull();
+    });
+
+    it('synodal: the multi-run note clears when the typed reference stops parsing', async () => {
+      setReferenceNumberingForTests('synodal');
+      const { container } = openOn(45, 14, 1);
+      await tick();
+      setRange(container, 'Romans 14');
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeTruthy();
+      setRange(container, 'zzzz qqqq');
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeNull();
+    });
+
+    it('kjv: the opening reference is unchanged', async () => {
+      setReferenceNumberingForTests('kjv');
+      const { container } = openOn(19, 116, 10);
+      await tick();
+      expect(refField(container).value).toBe('Psalms 3:10');
+    });
+  });
+
   describe('format list', () => {
     it('offers the five markup shapes, in catalog order under their catalog numbers', () => {
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);

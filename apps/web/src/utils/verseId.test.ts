@@ -7,7 +7,7 @@
  * (`expect((43 * 1000000) + (3 * 1000) + 16).toBe(43003016)`) tested nothing
  * but JavaScript arithmetic.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 
 // getLocalizedBookName goes through i18n, which is not initialized under
 // vitest; stub it with the English names so the formatting assertions below
@@ -25,6 +25,8 @@ vi.mock('../i18n', () => ({
   },
 }));
 
+import { setReferenceNumberingForTests } from './referenceNumbering';
+import { formatPassageRef } from '../constants';
 import { parseVerseId, formatVerseRange, isTskModule } from './verseId';
 
 describe('parseVerseId', () => {
@@ -78,6 +80,41 @@ describe('formatVerseRange', () => {
   it('treats a null or absent end as a single verse', () => {
     expect(formatVerseRange(43003016, null)).toBe('John 3:16');
     expect(formatVerseRange(43003016, undefined)).toBe('John 3:16');
+  });
+});
+
+describe('formatVerseRange in Synodal numbering', () => {
+  afterEach(() => setReferenceNumberingForTests(null));
+
+  it('converts KJV ids to the app numbering', () => {
+    setReferenceNumberingForTests('synodal');
+    expect(formatVerseRange(19051001)).toBe('Psalms 50:3');
+    expect(formatVerseRange(19051001, 19051002)).toBe('Psalms 50:3-4');
+  });
+  it('an explicit numbering overrides the global one', () => {
+    expect(formatVerseRange(19051001, undefined, 'synodal')).toBe('Psalms 50:3');
+    setReferenceNumberingForTests('synodal');
+    expect(formatVerseRange(19051001, undefined, 'kjv')).toBe('Psalms 51:1');
+  });
+  it('joins several display runs with "; "', () => {
+    const out = formatVerseRange(45016024, 45016027, 'synodal');
+    expect(out).toContain('; ');
+    expect(out).toMatch(/14:2[34]/);
+  });
+});
+
+describe('formatPassageRef numbering', () => {
+  afterEach(() => setReferenceNumberingForTests(null));
+  it('is byte-identical in KJV', () => {
+    expect(formatPassageRef(43, 3, 16)).toBe('John 3:16');
+    expect(formatPassageRef(65, 1, 3)).toBe('Jude 3');
+    expect(formatPassageRef(65, 1)).toBe('Jude');
+  });
+  it('converts KJV values to the global numbering', () => {
+    setReferenceNumberingForTests('synodal');
+    expect(formatPassageRef(19, 51, 1)).toBe('Psalms 50:3');
+    expect(formatPassageRef(64, 1, 14)).toBe('3 John 14-15'.replace('3 John', formatPassageRef(64, 1, 14).replace(/ 14.*/, '')));
+    expect(formatPassageRef(19, 51, 1, undefined, 'kjv')).toBe('Psalms 51:1');
   });
 });
 

@@ -19,7 +19,8 @@ import { PropsSlotOutlet, readerTabBadges } from '../../host/slots';
 import { bibleStore, BibleTab } from '../../stores/bibleStore';
 import { useStore } from '../../hooks/useStore';
 import { BookChapterPicker } from './BookChapterPicker';
-import { formatPassageRef } from '../../constants';
+import { paneChapterLabel } from '../../utils/paneNumbering';
+import { useReferenceNumbering } from '../../utils/referenceNumbering';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { useTranslation } from 'react-i18next';
 import { scrollStart, setScrollStart } from '@bible/core/browser';
@@ -41,6 +42,7 @@ interface BibleTabBarProps {
 export function BibleTabBar({ vertical, hideHome }: BibleTabBarProps) {
   const { t } = useTranslation();
   const uiDir = useDirection();
+  const numbering = useReferenceNumbering();
   const tabs = useStore(bibleStore, () => bibleStore.tabs);
   const activeTabId = useStore(bibleStore, () => bibleStore.activeTabId);
   const [showNewTabPicker, setShowNewTabPicker] = useState(false);
@@ -132,7 +134,7 @@ export function BibleTabBar({ vertical, hideHome }: BibleTabBarProps) {
 
   const getTabInfo = (tab: BibleTab): { title: string; subtitle: string } => {
     if (!tab.book || !tab.chapter) return { title: 'New Tab', subtitle: tab.moduleAbbr };
-    const title = formatPassageRef(tab.book, tab.chapter, null, getLocalizedBookName(tab.book));
+    const title = paneChapterLabel(tab.book, tab.chapter, numbering, getLocalizedBookName(tab.book));
     return { title, subtitle: tab.moduleAbbr };
   };
 

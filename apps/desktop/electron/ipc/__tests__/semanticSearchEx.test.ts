@@ -91,6 +91,26 @@ describe('runSemanticSearchEx', () => {
     expect(r.notice).toBeUndefined();
   });
 
+  it('sends a Spanish, Portuguese or Russian query without a lang filter and hydrates in the active Bible', async () => {
+    for (const q of ['perdonar a los que nos ofenden', 'perdoar quem nos ofende', 'прощение обидчиков']) {
+      const t = setup({ consent: 'granted' });
+      const r = await runSemanticSearchEx(t.deps, q, { module: 'RST' });
+      expect(r.source).toBe('remote');
+      const [url] = t.fetchMock.mock.calls[0]! as [string, RequestInit];
+      const u = new URL(url);
+      expect(u.searchParams.get('query')).toBe(q);
+      expect(u.searchParams.has('lang')).toBe(false);
+      expect(u.searchParams.has('translation')).toBe(false);
+      expect(t.hydrate).toHaveBeenCalledWith(expect.any(Array), 'RST');
+    }
+  });
+
+  it('passes the active Bible to the local pack as well', async () => {
+    const t = setup({ consent: undefined });
+    await runSemanticSearchEx(t.deps, 'прощение обидчиков', { module: 'RST' });
+    expect(t.runLocal).toHaveBeenCalledWith('прощение обидчиков', expect.objectContaining({ module: 'RST' }));
+  });
+
   it('a degraded remote answer carries the degraded notice', async () => {
     const t = setup({ consent: 'granted', fetch: vi.fn(async () => json({ ...okBody, degraded: true })) });
     const r = await runSemanticSearchEx(t.deps, 'love your enemies');

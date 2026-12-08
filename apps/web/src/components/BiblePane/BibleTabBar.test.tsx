@@ -115,6 +115,7 @@ vi.mock('../../stores/bibleStore', () => ({
 vi.mock('../../stores/moduleStore', () => ({
   moduleStore: {
     getBookName: (n: number) => (n === 43 ? 'John' : `Book${n}`),
+    getBibleModules: () => [],
   },
 }));
 

@@ -23,6 +23,7 @@
 import React from 'react';
 import PassageDialog from '../../PassageDialog';
 import type { PassageInsertOptions } from '../../../services/copyFormats';
+import type { DisplayVersification } from '@bible/core/browser';
 import type { CachedVerse } from '../../../services/verseFetchCache';
 
 export interface VerseExpandPopoverProps {
@@ -64,6 +65,8 @@ export interface VerseExpandPopoverProps {
    * sentence), so even a one-line format has to be a block.
    */
   asBlock?: boolean;
+  /** Re-format: the numbering `referenceText` was written in (the mark's stamp). */
+  referenceNumbering?: DisplayVersification;
 }
 
 const VerseExpandPopover: React.FC<VerseExpandPopoverProps> = ({
@@ -78,6 +81,7 @@ const VerseExpandPopover: React.FC<VerseExpandPopoverProps> = ({
   initialOptions,
   isReformat = false,
   asBlock = false,
+  referenceNumbering,
 }) => (
   <PassageDialog
     mode={isReformat ? 'reformat' : 'insert'}
@@ -91,6 +95,7 @@ const VerseExpandPopover: React.FC<VerseExpandPopoverProps> = ({
     initialFormatId={initialFormatId}
     initialOptions={initialOptions}
     asBlock={asBlock}
+    referenceNumbering={referenceNumbering}
     offerSkipFormatMenu={!isReformat && !promptForReference}
   />
 );

@@ -858,6 +858,26 @@ function mergeModules(catalogs, log) {
   return { entries, sourceOf };
 }
 
+/**
+ * The starter packs the loaded catalogs publish, as presets (pack_id -> module
+ * ids), so a language catalog's `starter-ru` can be chosen with
+ * `--select=starter-ru` or at the prompt like the bundled sets.  A pack only
+ * names modules of its own catalog; the first catalog to publish a pack_id
+ * wins, and the shape is checked here because a catalog is untrusted input.
+ */
+function catalogPackPresets(catalogs) {
+  const presets = {};
+  for (const { catalog } of catalogs) {
+    if (!Array.isArray(catalog.starter_packs)) continue;
+    for (const pack of catalog.starter_packs) {
+      if (!pack || typeof pack.pack_id !== 'string' || !Array.isArray(pack.module_ids)) continue;
+      if (Object.prototype.hasOwnProperty.call(presets, pack.pack_id)) continue;
+      presets[pack.pack_id] = pack.module_ids.filter((id) => typeof id === 'string');
+    }
+  }
+  return presets;
+}
+
 // ============================================================================
 // Selection
 // ============================================================================
@@ -1202,7 +1222,8 @@ function sha256OfFile(file) {
  * `select` may name presets from `presets` (name -> abbreviations) as well as
  * modules; so may an answer at the prompt.
  */
-async function runCatalogInstall({ source, modulesDir, select, presets = {}, assumeYes, log }) {
+async function runCatalogInstall({ source, modulesDir, select, presets: bundledPresets = {}, assumeYes, log }) {
+  let presets = bundledPresets;
   const url = source || defaultCatalogUrl();
   if (!url) {
     log.error('No catalog URL: none was given, BIBLE_MODULE_CATALOG_URL is not set, and');
@@ -1218,6 +1239,8 @@ async function runCatalogInstall({ source, modulesDir, select, presets = {}, ass
       log.info(`  ${catalog.repository?.name ?? 'Catalog'}: ${catalog.modules.length} module(s) offered.`);
     }
     const { entries, sourceOf } = mergeModules(catalogs, log);
+    // A pack a catalog publishes takes precedence over a bundled one of the same name.
+    presets = { ...presets, ...catalogPackPresets(catalogs) };
     if (entries.length === 0) {
       log.warn('No catalog lists any modules.');
       return 'nothing';
@@ -1284,6 +1307,7 @@ module.exports = {
   indexUrlFor,
   readCatalogIndex,
   mergeModules,
+  catalogPackPresets,
   readOfficialTrust,
   vouchMessage,
   findVouchedKey,
