@@ -383,6 +383,7 @@
   "studyControls.interlinearLayoutLegend": "अंतरपंक्तिक लेआउट",
   "studyControls.interlinearLoading": "अंतरपंक्तिक डेटा लोड हो रहा है…",
   "studyControls.interlinearUnavailable": "इस अनुवाद के लिए अंतरपंक्तिक डेटा उपलब्ध नहीं है।",
+  "studyControls.showStrongsNumbers": "स्ट्रॉन्ग संख्याएँ दिखाएँ",
   "exportUtility.copyFailed": "क्लिपबोर्ड पर कॉपी नहीं हो सका",
   "exportUtility.referencePlaceholder": "जैसे: यूहन्ना 3:16-17, यूह 3, यूहन्ना 3-5, यूहन्ना",
   "exportUtility.loadingVerses": "पद लोड हो रहे हैं...",

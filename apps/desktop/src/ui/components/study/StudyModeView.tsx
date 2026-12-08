@@ -13,6 +13,7 @@ import CrossReferenceDisplay from './CrossReferenceDisplay';
 import InterlinearDisplay, { InterlinearWord } from './InterlinearDisplay';
 import VerseLinksDisplay from './VerseLinksDisplay';
 import { useChapterStudyData } from './useChapterStudyData';
+import { numbersNeedingLemma, resolveLemmas } from '../../services/interlinearLemma';
 import { FormattingData } from '@bible/core';
 import { HighlightedVerse } from '../highlights/HighlightRenderer';
 import { isPrefaceVerse, getSectionHeading, SectionHeadingBlock, PREFACE_TEXT_CLASSNAME } from '../bible/SectionHeading';
@@ -132,6 +133,13 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
   // State for interlinear and cross-reference data
   const [interlinearDataByVerse, setInterlinearDataByVerse] = useState<Map<number, InterlinearWord[]>>(new Map());
   /**
+   * Lexical forms for the chapter's rows that have no original word of their
+   * own (every Old Testament row of the KJV module). Resolved together with the
+   * interlinear fetch, before the verses paint, so the Hebrew line is never
+   * added to a verse that is already on screen.
+   */
+  const [lemmaByStrongs, setLemmaByStrongs] = useState<ReadonlyMap<string, string>>(new Map());
+  /**
    * A fetch for the current chapter is in flight. Kept separate from
    * `interlinearResolved` because "nothing loaded yet" and "loaded, and this
    * chapter genuinely has no interlinear rows" are different states that the
@@ -197,6 +205,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
   useEffect(() => {
     if (!studyOptions.showInterlinear || !hasInterlinearData) {
       setInterlinearDataByVerse(new Map());
+      setLemmaByStrongs(new Map());
       setInterlinearLoading(false);
       setInterlinearResolved(false);
       return;
@@ -204,6 +213,8 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
 
     setInterlinearLoading(true);
     setInterlinearResolved(false);
+    // A slower earlier chapter must not overwrite a later one's data.
+    let cancelled = false;
 
     const fetchInterlinearData = async () => {
       try {
@@ -214,6 +225,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
           currentChapter
         );
 
+        if (cancelled) return;
         // Convert plain object back to Map
         const dataMap = new Map<number, InterlinearWord[]>();
         for (const [verseIdStr, words] of Object.entries(result)) {
@@ -223,19 +235,37 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
           }
         }
 
+        // Lexical forms for rows with no surface word. Never fatal: without
+        // them those words simply show no original-language line.
+        let lemmas: ReadonlyMap<string, string> = new Map();
+        try {
+          lemmas = await resolveLemmas(numbersNeedingLemma([...dataMap.values()].flat()));
+        } catch (lemmaError) {
+          console.warn('[StudyModeView] Could not look up lexical forms:', lemmaError);
+        }
+
+        if (cancelled) return;
+        setLemmaByStrongs(lemmas);
         setInterlinearDataByVerse(dataMap);
       } catch (error) {
+        if (cancelled) return;
         console.error('[StudyModeView] Error fetching interlinear data for chapter:', error);
         setInterlinearDataByVerse(new Map());
+        setLemmaByStrongs(new Map());
       } finally {
+        if (!cancelled) {
         // Resolved either way: a failed fetch must still let the verses paint
         // (as plain text) rather than leaving the chapter blank forever.
         setInterlinearLoading(false);
         setInterlinearResolved(true);
+        }
       }
     };
 
     fetchInterlinearData();
+    return () => {
+      cancelled = true;
+    };
   }, [currentBookNumber, currentChapter, studyOptions.showInterlinear, hasInterlinearData, currentAbbreviation]);
 
   // Scroll the selected verse into view once the verses first paint.
@@ -430,7 +460,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
                     </span>
                   )}
 
-                  <div className={`flex-1 space-y-4 ${isPreface ? PREFACE_TEXT_CLASSNAME : ''}`}>
+                  <div className={`flex-1 space-y-2 ${isPreface ? PREFACE_TEXT_CLASSNAME : ''}`}>
                     {/* Verse text (with or without interlinear).
                         The click target is this wrapper, NOT the whole verse
                         block: footnotes, cross-reference links and verse links
@@ -460,6 +490,8 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
                         englishText={verse.text_html || verse.text}
                         layout={studyOptions.interlinearLayout}
                         onStrongsClick={onStrongsClick}
+                        showStrongsNumbers={studyOptions.showStrongsNumbers === true}
+                        lemmaByStrongs={lemmaByStrongs}
                         verseId={verse.verse_id}
                         moduleId={moduleId}
                         layerTabId={tabId}

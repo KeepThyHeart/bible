@@ -383,6 +383,7 @@
   "studyControls.interlinearLayoutLegend": "تخطيط النص بين السطور",
   "studyControls.interlinearLoading": "جارٍ تحميل بيانات النص بين السطور…",
   "studyControls.interlinearUnavailable": "بيانات النص بين السطور غير متاحة لهذه الترجمة.",
+  "studyControls.showStrongsNumbers": "إظهار أرقام سترونج",
   "exportUtility.copyFailed": "تعذّر النسخ إلى الحافظة",
   "exportUtility.referencePlaceholder": "مثل: يوحنا 3:16-17، يو 3، يوحنا 3-5، يوحنا",
   "exportUtility.loadingVerses": "جارٍ تحميل الأعداد...",

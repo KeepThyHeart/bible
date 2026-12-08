@@ -383,6 +383,7 @@
   "studyControls.interlinearLayoutLegend": "Расположение подстрочника",
   "studyControls.interlinearLoading": "Загрузка данных подстрочника…",
   "studyControls.interlinearUnavailable": "Данные подстрочника для этого перевода недоступны.",
+  "studyControls.showStrongsNumbers": "Показывать номера Стронга",
   "exportUtility.copyFailed": "Не удалось скопировать в буфер обмена",
   "exportUtility.referencePlaceholder": "например: Иоанна 3:16-17, Ин 3, Иоанна 3-5, Иоанна",
   "exportUtility.loadingVerses": "Загрузка стихов...",

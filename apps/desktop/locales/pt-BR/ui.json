@@ -383,6 +383,7 @@
   "studyControls.interlinearLayoutLegend": "Layout do interlinear",
   "studyControls.interlinearLoading": "Carregando os dados do interlinear…",
   "studyControls.interlinearUnavailable": "Não há dados de interlinear para esta tradução.",
+  "studyControls.showStrongsNumbers": "Mostrar números de Strong",
   "exportUtility.copyFailed": "Não foi possível copiar para a área de transferência",
   "exportUtility.referencePlaceholder": "por exemplo: João 3:16-17, Jo 3, João 3-5, João",
   "exportUtility.loadingVerses": "Carregando versículos...",

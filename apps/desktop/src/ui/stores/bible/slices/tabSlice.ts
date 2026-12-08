@@ -74,7 +74,7 @@ export const createTabSlice: StateCreator<BibleState, [], [], TabSlice> = (set, 
         bookName: currentBookName
       }],
       historyIndex: 0,
-      ...(isStudyMode ? { showInterlinear: true } : {}),
+      ...(isStudyMode ? { showInterlinear: true, showNotes: false, showCommentaryLinks: false, showStrongsNumbers: false } : {}),
     };
 
     const newStudyOptionsMap = new Map(ps.studyOptionsByTab);

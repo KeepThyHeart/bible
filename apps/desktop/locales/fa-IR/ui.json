@@ -383,6 +383,7 @@
   "studyControls.interlinearLayoutLegend": "چیدمان بین‌خطی",
   "studyControls.interlinearLoading": "در حال بارگیری داده‌های بین‌خطی…",
   "studyControls.interlinearUnavailable": "داده‌های بین‌خطی برای این ترجمه موجود نیست.",
+  "studyControls.showStrongsNumbers": "نمایش شماره‌های استرانگ",
   "exportUtility.copyFailed": "کپی در کلیپ‌بورد ناموفق بود",
   "exportUtility.referencePlaceholder": "مثلاً John 3:16-17، Jn 3، John 3-5، John",
   "exportUtility.loadingVerses": "در حال بارگیری آیه‌ها...",

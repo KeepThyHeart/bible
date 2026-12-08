@@ -190,7 +190,7 @@ describe('StudyModeView highlight wiring', () => {
       // Prove we are on the interlinear path and not silently falling back to
       // the plain renderer, which would make everything below vacuous.
       await screen.findByTestId('interlinear-container');
-      expect(screen.getAllByTestId('strongs-number').length).toBeGreaterThan(0);
+      expect(screen.getAllByTestId('interlinear-word').length).toBeGreaterThan(0);
       return result;
     }
 

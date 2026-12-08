@@ -383,6 +383,7 @@
   "studyControls.interlinearLayoutLegend": "פריסה בין-שורתית",
   "studyControls.interlinearLoading": "נתונים בין-שורתיים נטענים…",
   "studyControls.interlinearUnavailable": "נתונים בין-שורתיים אינם זמינים לתרגום זה.",
+  "studyControls.showStrongsNumbers": "הצג מספרי סטרונג",
   "exportUtility.copyFailed": "ההעתקה ללוח נכשלה",
   "exportUtility.referencePlaceholder": "למשל יוחנן 3:16-17, יוח׳ 3, יוחנן 3-5, יוחנן",
   "exportUtility.loadingVerses": "טוען פסוקים...",

@@ -1,4 +1,5 @@
 import { parseStrongsHeadline } from '../../services/strongsHeadline';
+import { canonicalStrongs } from '../../services/interlinearLemma';
 import { requestPanel, usePanelAvailable } from '../../modules/host/panelRequests';
 import React, { useState, useEffect, useMemo } from 'react';
 import { stripOsisTags, truncateAtWordBoundary, UserTextMarkup } from '@bible/core';
@@ -53,6 +54,20 @@ interface InterlinearDisplayProps {
   englishText: string;
   layout: 'stacked' | 'inline';
   onStrongsClick?: (strongsNumber: string) => void;
+  /**
+   * Show the Strong's-number row (stacked) / numbers in the parenthetical
+   * (inline). Study mode passes its `showStrongsNumbers` option, which is off
+   * by default: the original-language word is itself the Strong's link. The
+   * component's own default is on, so a caller that says nothing keeps the
+   * numbers it always had.
+   */
+  showStrongsNumbers?: boolean;
+  /**
+   * Lexical forms by canonical Strong's number (`canonicalStrongs`), used for
+   * a row that has no surface word of its own - every Old Testament row of the
+   * KJV module. See `services/interlinearLemma.ts`.
+   */
+  lemmaByStrongs?: ReadonlyMap<string, string>;
   /** Verse being rendered. Required: highlights are stored per verse. */
   verseId: number;
   /** Owning module. Required: highlights are stored per module. */
@@ -453,6 +468,22 @@ function cleanInterlinearWord(word: InterlinearWord): InterlinearWord {
 }
 
 /**
+ * A row with no original word of its own takes its Strong's number's lexical
+ * form, if one was looked up. A surface word that is present always wins:
+ * keeping the inflected form the text actually uses is the point of an
+ * interlinear.
+ */
+export function withLemmaFallback(
+  word: InterlinearWord,
+  lemmaByStrongs: ReadonlyMap<string, string> | undefined,
+): InterlinearWord {
+  if (word.originalWord?.trim() || !lemmaByStrongs || !word.strongsNumber) return word;
+  const key = canonicalStrongs(word.strongsNumber);
+  const lemma = key ? lemmaByStrongs.get(key) : undefined;
+  return lemma ? { ...word, originalWord: lemma } : word;
+}
+
+/**
  * Displays interlinear data (Greek/Hebrew with English) for Study Mode.
  * Supports both stacked (above/below) and inline (parenthetical) layouts.
  *
@@ -468,16 +499,19 @@ const InterlinearDisplay: React.FC<InterlinearDisplayProps> = ({
   englishText,
   layout,
   onStrongsClick,
+  showStrongsNumbers = true,
+  lemmaByStrongs,
   verseId,
   moduleId,
   layerTabId,
   onWordMouseEnter,
   onWordMouseLeave,
 }) => {
-  // Clean up any XML/OSIS markup in the interlinear data
+  // Clean up any XML/OSIS markup in the interlinear data, then give a row that
+  // has no surface word its lexical form (when one has been looked up).
   const cleanedWords = useMemo(
-    () => interlinearWords.map(cleanInterlinearWord),
-    [interlinearWords]
+    () => interlinearWords.map(cleanInterlinearWord).map((word) => withLemmaFallback(word, lemmaByStrongs)),
+    [interlinearWords, lemmaByStrongs]
   );
 
   const displayHtml = useMemo(() => toDisplayHtml(englishText), [englishText]);
@@ -540,6 +574,7 @@ const InterlinearDisplay: React.FC<InterlinearDisplayProps> = ({
         verseId={verseId}
         highlights={highlights}
         onStrongsClick={onStrongsClick}
+        showStrongsNumbers={showStrongsNumbers}
         resolved={resolved}
         layerTabId={layerTabId}
         onWordMouseEnter={onWordMouseEnter}
@@ -556,6 +591,7 @@ const InterlinearDisplay: React.FC<InterlinearDisplayProps> = ({
       onWordMouseEnter={onWordMouseEnter}
       onWordMouseLeave={onWordMouseLeave}
       onStrongsClick={onStrongsClick}
+      showStrongsNumbers={showStrongsNumbers}
       resolved={resolved}
       layerTabId={layerTabId}
     />
@@ -675,22 +711,84 @@ function cellStrongsNumbers(cell: InterlinearCell): string[] {
 }
 
 /**
- * `dir`/`lang` for a cell's original-language word. The interlinear original
+ * `dir`/`lang` for one original-language word. The interlinear original
  * follows its OWN script, not the module's language or the UI: Hebrew is RTL,
- * Greek LTR, whatever the surrounding text. Strong's numbers (H/G prefix) are
- * the reliable signal; the Hebrew block is the fallback.
+ * Greek LTR, whatever the surrounding text. The Strong's prefix (H/G) is the
+ * reliable signal; the Hebrew block is the fallback.
  */
-function originalWordAttrs(cell: InterlinearCell, strongs: string[]): { dir: 'ltr' | 'rtl'; lang: string } {
-  const hebrew = strongs[0]?.toUpperCase().startsWith('H')
-    || /[\u0590-\u05FF]/.test(cell.source?.originalWord ?? '');
+function originalWordAttrs(word: { text: string; strongs?: string }): { dir: 'ltr' | 'rtl'; lang: string } {
+  const hebrew = word.strongs?.toUpperCase().startsWith('H') || /[\u0590-\u05FF]/.test(word.text);
   return hebrew ? { dir: 'rtl', lang: 'he' } : { dir: 'ltr', lang: 'grc' };
 }
+
+/** One original-language word of a cell, with the Strong's number it links to. */
+interface CellOriginalWord {
+  text: string;
+  strongs?: string;
+}
+
+/**
+ * The original-language words of a cell: its own row first, then the rows
+ * pinned to it (John 3:16's two spare Greek articles at index 0). A row with no
+ * word to show contributes none; its number is still in `cellStrongsNumbers`.
+ */
+function cellOriginalWords(cell: InterlinearCell): CellOriginalWord[] {
+  const words: CellOriginalWord[] = [];
+  for (const row of [cell.source, ...cell.extraSources]) {
+    const text = row?.originalWord?.trim();
+    if (row && text) words.push({ text, strongs: row.strongsNumber || undefined });
+  }
+  return words;
+}
+
+/**
+ * An original-language word, coloured, and the Strong's link itself: click and
+ * hover do what the number chip does. With no number to link to it is plain
+ * text.
+ */
+const OriginalWord: React.FC<{
+  word: CellOriginalWord;
+  onStrongsClick?: (strongsNumber: string) => void;
+  onHover?: (strongsNumber: string, e: React.MouseEvent) => void;
+  onLeave?: () => void;
+}> = ({ word, onStrongsClick, onHover, onLeave }) => {
+  const { t } = useI18n();
+  const attrs = originalWordAttrs(word);
+  const hebrew = attrs.dir === 'rtl';
+  const className = `interlinear-original ${hebrew ? 'font-hebrew' : 'font-greek'} bidi-isolate`;
+  const { strongs } = word;
+  if (!strongs) {
+    return (
+      <span className={`${className} cursor-default`} data-testid="interlinear-original" {...attrs}>
+        {word.text}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={`${className} interlinear-original-link`}
+      data-testid="interlinear-original"
+      data-strongs={strongs}
+      title={t('ui.interlinear.clickForDictionary')}
+      aria-label={`${word.text}, Strong's ${strongs}`}
+      onClick={() => onStrongsClick?.(strongs)}
+      onMouseEnter={(e) => onHover?.(strongs, e)}
+      onMouseLeave={onLeave}
+      {...attrs}
+    >
+      {word.text}
+    </button>
+  );
+};
 
 interface LayoutProps {
   cells: InterlinearCell[];
   verseId: number;
   highlights: UserTextMarkup[];
   onStrongsClick?: (strongsNumber: string) => void;
+  /** The Strong's-number row (stacked) or numbers in the parenthetical (inline). */
+  showStrongsNumbers: boolean;
   resolved: ResolvedVerse | null;
   /** Bible tab the Strong's tooltip's module-added actions target. */
   layerTabId?: string;
@@ -708,7 +806,7 @@ interface LayoutProps {
  * Stacked layout - one `inline-block` column per cell: English on top, then
  * original language, transliteration and Strong's numbers.
  */
-const StackedLayout: React.FC<LayoutProps> = ({ cells, verseId, highlights, onStrongsClick, resolved, layerTabId, onWordMouseEnter, onWordMouseLeave }) => {
+const StackedLayout: React.FC<LayoutProps> = ({ cells, verseId, highlights, onStrongsClick, showStrongsNumbers, resolved, layerTabId, onWordMouseEnter, onWordMouseLeave }) => {
   // Hover tooltip state. Show/hide timing (300ms show delay, 200ms hide
   // delay so the pointer can reach the tooltip) is shared with InlineLayout
   // via useHoverIntent rather than each layout keeping its own timeout refs.
@@ -736,15 +834,16 @@ const StackedLayout: React.FC<LayoutProps> = ({ cells, verseId, highlights, onSt
     // baseline. `items-start` is the flex equivalent of the `align-top` this
     // replaces.
     <div
-      className="flex flex-wrap items-start gap-x-4 gap-y-4 interlinear-stacked"
+      className="flex flex-wrap items-start interlinear-stacked"
       data-testid="interlinear-container"
     >
       {cells.map((cell) => {
         const strongs = cellStrongsNumbers(cell);
+        const originalWords = cellOriginalWords(cell);
         return (
           <div
             key={cell.wordStart}
-            className="flex flex-col items-center"
+            className="flex flex-col items-center interlinear-cell"
             data-testid="interlinear-word"
             // Hover handlers live on the whole word block, not just the original-word
             // line: every shipped KJV-family module has original_word = NULL, so a
@@ -756,26 +855,30 @@ const StackedLayout: React.FC<LayoutProps> = ({ cells, verseId, highlights, onSt
           >
             {/* English (top) - the highlightable, selectable, findable layer */}
             <div
-              className="text-center text-sm text-text-primary font-semibold mb-1 interlinear-english"
+              className="text-center text-text-primary interlinear-english"
               data-testid="interlinear-gloss"
             >
               <CellEnglish cell={cell} verseId={verseId} highlights={highlights} resolved={resolved} onWordMouseEnter={onWordMouseEnter} onWordMouseLeave={onWordMouseLeave} />
             </div>
 
-            {/* Original language word (middle) */}
-            {cell.source?.originalWord ? (
-              <div
-                className="text-center text-base font-greek text-text-primary cursor-default"
-                data-testid="interlinear-original"
-                {...originalWordAttrs(cell, strongs)}
-              >
-                {cell.source.originalWord}
+            {/* Original language word(s): coloured, and the Strong's link. */}
+            {originalWords.length > 0 ? (
+              <div className="interlinear-original-row" data-testid="interlinear-original-row" dir={originalWords.every((w) => originalWordAttrs(w).dir === 'rtl') ? 'rtl' : 'ltr'}>
+                {originalWords.map((word, i) => (
+                  <OriginalWord
+                    key={`${word.strongs ?? ''}-${i}`}
+                    word={word}
+                    onStrongsClick={onStrongsClick}
+                    onHover={handleChipHover}
+                    onLeave={scheduleHide}
+                  />
+                ))}
               </div>
             ) : null}
 
             {/* Transliteration */}
             {cell.source?.transliteration && (
-              <div className="text-center text-xs italic text-text-secondary kth-bidi-isolate" data-testid="interlinear-transliteration">
+              <div className="text-center italic text-text-secondary kth-bidi-isolate interlinear-translit" data-testid="interlinear-transliteration">
                 {cell.source.transliteration}
               </div>
             )}
@@ -783,8 +886,8 @@ const StackedLayout: React.FC<LayoutProps> = ({ cells, verseId, highlights, onSt
             {/* Strong's numbers (clickable, bottom). More than one appears when
                 extra original-language words are pinned to the same English
                 position - John 3:16's two spare Greek articles at index 0. */}
-            {strongs.length > 0 && (
-              <div className="text-center text-xs flex flex-wrap justify-center gap-x-1">
+            {(showStrongsNumbers || originalWords.length === 0) && strongs.length > 0 && (
+              <div className="text-center flex flex-wrap justify-center gap-x-1 interlinear-strongs-row">
                 {strongs.map((number, i) => (
                   <StrongsChip
                     key={`${number}-${i}`}
@@ -818,7 +921,7 @@ const StackedLayout: React.FC<LayoutProps> = ({ cells, verseId, highlights, onSt
  * Inline layout - English text reads as prose, with each cell's original
  * language, transliteration and Strong's numbers in a small parenthetical.
  */
-const InlineLayout: React.FC<LayoutProps> = ({ cells, verseId, highlights, onStrongsClick, resolved, layerTabId, onWordMouseEnter, onWordMouseLeave }) => {
+const InlineLayout: React.FC<LayoutProps> = ({ cells, verseId, highlights, onStrongsClick, showStrongsNumbers, resolved, layerTabId, onWordMouseEnter, onWordMouseLeave }) => {
   // Hover tooltip state
   const [hoveredStrongs, setHoveredStrongs] = useState<HoveredStrongs | null>(null);
   const { scheduleShow, scheduleHide, cancelHide } = useAmbientHoverIntent<HoveredStrongs>({
@@ -841,7 +944,10 @@ const InlineLayout: React.FC<LayoutProps> = ({ cells, verseId, highlights, onStr
     <p className="study-verse-text leading-loose interlinear-inline" data-testid="interlinear-container">
       {cells.map((cell, index) => {
         const strongs = cellStrongsNumbers(cell);
-        const hasAnnotation = strongs.length > 0 || Boolean(cell.source?.originalWord);
+        const originalWords = cellOriginalWords(cell);
+        // A word with no original-language text has no link to click, so its number stays.
+        const shownNumbers = showStrongsNumbers || originalWords.length === 0 ? strongs : [];
+        const hasAnnotation = shownNumbers.length > 0 || originalWords.length > 0;
 
         return (
           <React.Fragment key={cell.wordStart}>
@@ -869,16 +975,24 @@ const InlineLayout: React.FC<LayoutProps> = ({ cells, verseId, highlights, onStr
                   onMouseLeave={scheduleHide}
                 >
                   (
-                  {cell.source?.originalWord && (
-                    <span className="font-greek" data-testid="interlinear-original" {...originalWordAttrs(cell, strongs)}>{cell.source.originalWord}</span>
-                  )}
+                  {originalWords.map((word, i) => (
+                    <React.Fragment key={`${word.strongs ?? ''}-${i}`}>
+                      {i > 0 && ' '}
+                      <OriginalWord
+                        word={word}
+                        onStrongsClick={onStrongsClick}
+                        onHover={handleChipHover}
+                        onLeave={scheduleHide}
+                      />
+                    </React.Fragment>
+                  ))}
                   {cell.source?.transliteration && (
                     <>
                       {' '}
                       <span className="italic kth-bidi-isolate" data-testid="interlinear-transliteration">{cell.source.transliteration}</span>
                     </>
                   )}
-                  {strongs.map((number, i) => (
+                  {shownNumbers.map((number, i) => (
                     <React.Fragment key={`${number}-${i}`}>
                       {' '}
                       <StrongsChip

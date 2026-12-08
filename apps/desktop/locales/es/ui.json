@@ -383,6 +383,7 @@
   "studyControls.interlinearLayoutLegend": "Disposición del interlineal",
   "studyControls.interlinearLoading": "Cargando los datos del interlineal…",
   "studyControls.interlinearUnavailable": "No hay datos de interlineal disponibles para esta traducción.",
+  "studyControls.showStrongsNumbers": "Mostrar números de Strong",
   "exportUtility.copyFailed": "No se ha podido copiar al portapapeles",
   "exportUtility.referencePlaceholder": "por ejemplo: Juan 3:16-17, Jn 3, Juan 3-5, Juan",
   "exportUtility.loadingVerses": "Cargando versículos...",

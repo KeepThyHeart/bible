@@ -383,6 +383,7 @@
   "studyControls.interlinearLayoutLegend": "原文对照布局",
   "studyControls.interlinearLoading": "正在加载原文对照数据…",
   "studyControls.interlinearUnavailable": "此译本没有原文对照数据。",
+  "studyControls.showStrongsNumbers": "显示斯特朗编号",
   "exportUtility.copyFailed": "复制到剪贴板失败",
   "exportUtility.referencePlaceholder": "例如：约翰福音 3:16-17、约 3、约翰福音 3-5、约翰福音",
   "exportUtility.loadingVerses": "正在加载经节...",
