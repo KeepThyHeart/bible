@@ -1,0 +1,156 @@
+/* Scripture Memory - Home screen. Scoped under .sm-app, logical properties only, start-aligned. */
+
+.sm-app .sm-home {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sm-s4);
+  container-type: inline-size;
+  container-name: sm-home;
+  max-inline-size: 60rem;
+}
+
+.sm-app .sm-home .sm-screen-title:focus-visible {
+  outline: 2px solid var(--sm-focus);
+  outline-offset: 2px;
+}
+
+/* Offer and reminders rows */
+.sm-app .sm-home-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sm-s2) var(--sm-s3);
+  padding: var(--sm-s2) var(--sm-s3);
+  border: 1px solid var(--sm-border);
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface);
+}
+
+.sm-app .sm-home-row-text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/* Practice card */
+.sm-app .sm-home-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sm-s2);
+  padding: var(--sm-s3) var(--sm-s4);
+  border: 1px solid var(--sm-border);
+  border-radius: var(--sm-radius-lg);
+  background: var(--sm-surface-raised);
+  color: var(--sm-text);
+  text-align: start;
+}
+
+.sm-app .sm-home-practice-line {
+  margin: 0;
+  font-size: 1.1em;
+  font-weight: 600;
+  color: var(--sm-heading);
+}
+
+.sm-app .sm-home-practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sm-s2) var(--sm-s3);
+}
+
+.sm-app .sm-home-done-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sm-s2);
+  margin: 0;
+  font-size: 1.1em;
+  font-weight: 600;
+  color: var(--sm-heading);
+}
+
+.sm-app .sm-home-check {
+  color: var(--sm-success);
+}
+
+.sm-app .sm-home-meta,
+.sm-app .sm-home-focus-note {
+  margin: 0;
+  color: var(--sm-text-dim);
+}
+
+.sm-app .sm-home-focus-note {
+  font-size: 0.9em;
+}
+
+/* List tiles (shared markup: packages/ui/css/kth-classes.css .kth-progress-tile) */
+.sm-app .sm-home-tile-focus {
+  border-color: var(--sm-accent);
+}
+
+.sm-app .sm-home-tile .kth-progress-tile__body {
+  flex: 1 1 auto;
+}
+
+.sm-app .sm-home-tag {
+  flex: none;
+  margin-block: 2px;
+  padding: 0 var(--sm-s2);
+  border: 1px solid var(--sm-accent);
+  border-radius: 999px;
+  color: var(--sm-accent);
+  font-size: 0.75em;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* First open */
+.sm-app .sm-home-first {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sm-s3);
+  padding-block: var(--sm-s4);
+}
+
+.sm-app .sm-home-welcome {
+  margin: 0;
+  font-size: 1.4em;
+  font-weight: 600;
+  color: var(--sm-heading);
+}
+
+.sm-app .sm-home-first .sm-today-add {
+  align-self: stretch;
+}
+
+.sm-app .sm-home-first-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sm-s2);
+}
+
+.sm-app .sm-home-tip {
+  margin: 0;
+}
+
+/* Tiles: room for long list names (wrap instead of cutting them off) */
+.sm-app .sm-home-tile {
+  padding-block: var(--sm-s3);
+  padding-inline: var(--sm-s4);
+  gap: var(--sm-s3);
+  min-inline-size: 0;
+}
+/* Equal-width columns; long titles wrap inside their column */
+.sm-app .sm-home-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: var(--sm-s3);
+}
+.sm-app .sm-home-tile .kth-progress-tile__body > .kth-progress-tile__title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}

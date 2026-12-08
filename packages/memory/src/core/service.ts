@@ -1745,7 +1745,20 @@ export class MemoryService implements MemoryApi {
 
     this.sessions.set(session.sessionId, session);
     this.sessionStartedAt.set(session.sessionId, now);
-    return session.view();
+    const firstLook = await this.takeFirstLook(passage);
+    return firstLook ? { ...session.view(), firstLook: true } : session.view();
+  }
+
+  /**
+   * True the first time a verse is met in any activity, and records it (setting `seenFull:...`, keyed
+   * by translation and range so it syncs and survives a re-add). A verse with earlier attempts counts
+   * as already seen, so existing users are not asked.
+   */
+  private async takeFirstLook(passage: Passage): Promise<boolean> {
+    const key = `seenFull:${passage.moduleId}:${passage.startVerseId}-${passage.endVerseId}`;
+    if ((await this.store.getSetting(key)) !== undefined) return false;
+    await this.store.setSetting(key, '1');
+    return (await this.store.listTierProgress([passage.id])).length === 0;
   }
 
   /**
