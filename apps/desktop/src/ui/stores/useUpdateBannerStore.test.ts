@@ -14,8 +14,10 @@ const mod = (key: string, toVersion: string): ModuleUpdateItem => ({
 beforeEach(() => useUpdateBannerStore.setState({ visible: false, count: 0, pending: [], dismissed: [] }));
 
 describe('update banner store', () => {
-  it('lists pending ids, skipping applied updates', () => {
+  it('lists pending ids, skipping applied, running and restart-pending updates', () => {
     expect(pendingUpdateIds({ app: app('2', 'updated'), modules: [mod('m', '3')] })).toEqual(['m@3']);
+    expect(pendingUpdateIds({ app: app('2', 'ready-to-restart'), modules: [] })).toEqual([]);
+    expect(pendingUpdateIds({ app: app('2', 'downloading'), modules: [] })).toEqual([]);
   });
 
   it('shows for app and module updates alike, with the count', () => {

@@ -15,9 +15,10 @@ type PendingSource = Pick<UpdatesState, 'app' | 'modules'>;
 /** One id per pending update, including its target version ("app@2", "module:x@3"). */
 export function pendingUpdateIds(state: PendingSource): string[] {
   const ids: string[] = [];
-  if (state.app && state.app.status !== 'updated') ids.push(`app@${state.app.toVersion}`);
+  const open = (status: string) => status === 'available' || status === 'failed';
+  if (state.app && open(state.app.status)) ids.push(`app@${state.app.toVersion}`);
   for (const m of state.modules) {
-    if (m.status !== 'updated') ids.push(`${m.key}@${m.toVersion}`);
+    if (open(m.status)) ids.push(`${m.key}@${m.toVersion}`);
   }
   return ids;
 }

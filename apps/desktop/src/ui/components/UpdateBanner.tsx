@@ -1,6 +1,7 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { useI18n } from '../contexts/useI18n';
-import { useUpdateBannerStore } from '../stores/useUpdateBannerStore';
+import { useUpdateBannerStore, pendingUpdateIds } from '../stores/useUpdateBannerStore';
+import { useUpdatesStore } from '../stores/useUpdatesStore';
 
 /**
  * Banner across the top of the window when the opt-in startup check found
@@ -11,13 +12,23 @@ import { useUpdateBannerStore } from '../stores/useUpdateBannerStore';
  */
 const UpdateBanner: React.FC = () => {
   const { t } = useI18n();
-  const visible = useUpdateBannerStore((s) => s.visible);
-  const count = useUpdateBannerStore((s) => s.count);
+  const raised = useUpdateBannerStore((s) => s.visible);
+  const dismissed = useUpdateBannerStore((s) => s.dismissed);
+  // Follows the live updates state, so installing updates (from any route) shrinks or removes the banner.
+  const pendingKey = useUpdatesStore((s) => pendingUpdateIds(s).join('\n'));
+  const pending = pendingKey ? pendingKey.split('\n') : [];
+  const count = pending.length;
+  const visible = raised && pending.some((id) => !dismissed.includes(id));
   const dismiss = useUpdateBannerStore((s) => s.dismiss);
   const hide = useUpdateBannerStore((s) => s.hide);
 
+  // The Updates dialog opened by any route (banner, header badge, menu): the notice has done its job.
+  useEffect(() => {
+    window.addEventListener('command:app:checkForUpdates', hide);
+    return () => window.removeEventListener('command:app:checkForUpdates', hide);
+  }, [hide]);
+
   const view = useCallback(() => {
-    hide();
     window.dispatchEvent(new CustomEvent('command:app:checkForUpdates'));
   }, [hide]);
 
@@ -38,7 +49,7 @@ const UpdateBanner: React.FC = () => {
         type="button"
         onClick={view}
         data-testid="update-banner-view"
-        className="flex-shrink-0 px-md py-xs text-sm rounded bg-accent text-text-on-accent hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="flex-shrink-0 px-md py-xs text-sm rounded bg-accent text-text-on-accent hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-primary focus-visible:ring-offset-2"
       >
         {t('updates.bannerView')}
       </button>

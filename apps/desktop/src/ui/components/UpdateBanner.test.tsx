@@ -1,9 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import UpdateBanner from './UpdateBanner';
 import { ContextProvider, type AppServices } from '../contexts/ContextProvider';
 import { useUpdateBannerStore } from '../stores/useUpdateBannerStore';
+import { useUpdatesStore, type AppUpdateItem } from '../stores/useUpdatesStore';
+
+const appItem = (status: AppUpdateItem['status'] = 'available'): AppUpdateItem => ({
+  kind: 'app', key: 'app', fromVersion: '1', toVersion: '2', releaseNotes: '', releaseUrl: '',
+  mode: 'in-app', selected: true, status,
+});
 
 function createMockServices(): AppServices {
   return {
@@ -30,7 +36,10 @@ function renderBar() {
   );
 }
 
-beforeEach(() => useUpdateBannerStore.setState({ visible: false, count: 0, pending: [], dismissed: [] }));
+beforeEach(() => {
+  useUpdateBannerStore.setState({ visible: false, count: 0, pending: [], dismissed: [] });
+  useUpdatesStore.setState({ app: appItem(), modules: [] });
+});
 
 describe('UpdateBanner', () => {
   it('renders nothing while hidden', () => {
@@ -54,6 +63,28 @@ describe('UpdateBanner', () => {
     await userEvent.click(screen.getByTestId('update-banner-dismiss'));
     expect(screen.queryByTestId('update-banner')).toBeNull();
     expect(useUpdateBannerStore.getState().dismissed).toEqual(['app@2']);
+  });
+
+  it('hides once the updates are installed, by any route', () => {
+    useUpdateBannerStore.setState({ visible: true, count: 1, pending: ['app@2'] });
+    renderBar();
+    expect(screen.getByTestId('update-banner')).toBeTruthy();
+    act(() => useUpdatesStore.setState({ app: appItem('updated') }));
+    expect(screen.queryByTestId('update-banner')).toBeNull();
+  });
+
+  it('does not count an app update that only awaits a restart', () => {
+    useUpdatesStore.setState({ app: appItem('ready-to-restart') });
+    useUpdateBannerStore.setState({ visible: true, count: 1, pending: ['app@2'] });
+    renderBar();
+    expect(screen.queryByTestId('update-banner')).toBeNull();
+  });
+
+  it('opening the updates dialog by another route hides it', () => {
+    useUpdateBannerStore.setState({ visible: true, count: 1 });
+    renderBar();
+    act(() => { window.dispatchEvent(new CustomEvent('command:app:checkForUpdates')); });
+    expect(screen.queryByTestId('update-banner')).toBeNull();
   });
 
   it('View updates opens the updates dialog and hides the banner', async () => {

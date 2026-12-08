@@ -104,9 +104,14 @@ test('startup check shows the top update banner; View updates opens the dialog; 
     expect(bannerBox?.y).toBeLessThan(5);
     await window.screenshot({ path: path.join(testInfo.outputDir, 'update-banner.png') });
 
-    await window.getByTestId('update-banner-view').click();
-    await expect(window.getByTestId('updates-dialog')).toBeVisible();
+    // Close hides it for the session; the header badge still shows the update.
+    await window.getByTestId('update-banner-dismiss').click();
     await expect(banner).toHaveCount(0);
+    await expect(window.getByTestId('header-updates')).toBeVisible();
+
+    // Opening the Updates view from the badge works too.
+    await window.getByTestId('header-updates').click();
+    await expect(window.getByTestId('updates-dialog')).toBeVisible();
   } finally {
     await app?.close().catch(() => undefined);
     await feed.close();
