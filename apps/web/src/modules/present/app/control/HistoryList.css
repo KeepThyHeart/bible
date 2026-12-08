@@ -1,0 +1,22 @@
+.pz-history { display: flex; flex-direction: column; gap: 4px; }
+.pz-history__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pz-history__title { font-size: 0.8em; color: var(--text-secondary); }
+.pz-history__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pz-history__item {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pz-history__item:hover, .pz-history__item:focus-visible { background: var(--bg-tertiary); }
+.pz-history .pz-btn { padding: 3px 8px; font-size: 12px; }

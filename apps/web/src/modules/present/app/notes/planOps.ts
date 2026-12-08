@@ -3,7 +3,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { PresentItem, PresentPlanEntry } from '../../lib/protocol';
 import { LIMITS } from '../../lib/reducer';
 import { docFromJSON, notesSchema as s, type ProseMirrorJSON } from './editor/schema';
-import type { DetectResult, NoteHighlight, NotesItem } from './types';
+import type { DetectResult, NoteHighlight, NotesItem, PinAttrs } from './types';
 
 /**
  * Pure plan logic: the plan is not stored anywhere, it is the notes' detected
@@ -195,6 +195,18 @@ export function unlinkItemInDoc(json: ProseMirrorJSON | null, item: NotesItem): 
     .removeMark(from, to, s.marks.pin)
     .removeMark(from, to, s.marks.unlink)
     .addMark(from, to, s.marks.unlink.create());
+  return tr.doc.toJSON() as ProseMirrorJSON;
+}
+
+/** The document with the item's text pinned to `choice` (replaces any earlier pin or unlink); no editor needed. */
+export function pinItemInDoc(json: ProseMirrorJSON | null, item: NotesItem, choice: PinAttrs): ProseMirrorJSON {
+  const doc = docFromJSON(json);
+  const from = item.blockPos + 1 + item.from;
+  const to = (item.endBlockPos ?? item.blockPos) + 1 + (item.endTo ?? item.to);
+  const tr = EditorState.create({ doc }).tr
+    .removeMark(from, to, s.marks.pin)
+    .removeMark(from, to, s.marks.unlink)
+    .addMark(from, to, s.marks.pin.create({ choice }));
   return tr.doc.toJSON() as ProseMirrorJSON;
 }
 

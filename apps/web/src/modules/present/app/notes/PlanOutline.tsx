@@ -4,8 +4,8 @@ import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type D
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useStore } from '../../../../hooks/useStore';
-import { focusCommandBox } from '../../lib/command';
 import { focusFirstMenuItem, handleMenuKey, useExclusiveMenu } from '../../lib/menuKeys';
+import { itemDialogStore } from '../items/itemDialogStore';
 import { notesStore, type PlanItem } from './notesStore';
 
 /**
@@ -87,12 +87,30 @@ function PlanCard(props: { p: PlanItem; index: number; count: number; live: bool
       >
         <i class="fa-solid fa-grip-vertical" aria-hidden="true" />
       </button>
-      <button type="button" class="pn-plan__label" disabled={!p.item} onClick={() => notesStore.showPlanItem(p.id)}>
+      <button
+        type="button"
+        class="pn-plan__label"
+        title={t('present.notes.plan.editHint', { defaultValue: 'Edit this item' }) as string}
+        onClick={() => itemDialogStore.open({ mode: 'edit', itemId: p.id })}
+      >
         <span class="pn-plan__ref">{p.label}</span>
+        {p.item?.kind === 'hymn' && p.item.verseOrder && p.item.verseOrder.length > 0 && (
+          <span class="pn-plan__hl">{t('present.notes.plan.verses', { order: p.item.verseOrder.join(' '), defaultValue: 'Verses {order}' })}</span>
+        )}
         {reason && <span class="pn-plan__reason">{reason}</span>}
         {p.highlights.length > 0 && (
           <span class="pn-plan__hl">{t('present.notes.plan.highlights', { count: p.highlights.length })}</span>
         )}
+      </button>
+      <button
+        type="button"
+        class="pn-plan__show"
+        disabled={!p.item}
+        aria-label={t('present.notes.plan.showFor', { label: p.label, defaultValue: 'Show {label}' }) as string}
+        title={t('present.notes.plan.show', { defaultValue: 'Show on screen' }) as string}
+        onClick={() => notesStore.showPlanItem(p.id)}
+      >
+        <i class="fa-solid fa-play" aria-hidden="true" />
       </button>
       <div class="pn-plan__menu-wrap" ref={menuRef}>
         <button
@@ -114,15 +132,8 @@ function PlanCard(props: { p: PlanItem; index: number; count: number; live: bool
             <button type="button" role="menuitem" disabled={props.index === props.count - 1} onClick={run(() => notesStore.moveItem(p.id, props.index + 1), true)}>
               {t('present.notes.plan.moveDown')}
             </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={(e) => {
-                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                run(() => notesStore.openChooser({ mode: 'item', id: p.id, anchor: rect }))();
-              }}
-            >
-              {t('present.notes.plan.change')}
+            <button type="button" role="menuitem" onClick={run(() => itemDialogStore.open({ mode: 'edit', itemId: p.id }))}>
+              {t('present.notes.plan.edit', { defaultValue: 'Edit' })}
             </button>
             <button type="button" role="menuitem" class="is-danger" onClick={run(() => props.onRemove(props.index))}>
               {t('present.notes.plan.remove')}
@@ -139,10 +150,7 @@ export function PlanOutline() {
   const items = useStore(notesStore, () => notesStore.planItems);
   const live = useStore(notesStore, () => notesStore.livePlanItemId);
   const removed = useStore(notesStore, () => notesStore.removed);
-  const [adding, setAdding] = useState(false);
   const listRef = useRef<HTMLOListElement>(null);
-  const addWrapRef = useRef<HTMLDivElement>(null);
-  const addBtnRef = useRef<HTMLButtonElement>(null);
   /** After Remove: where focus goes once the row has gone (the next row's More actions, else Add). */
   const afterRemove = useRef<{ index: number; count: number } | null>(null);
 
@@ -151,19 +159,9 @@ export function PlanOutline() {
     if (!pending || items.length >= pending.count) return;
     afterRemove.current = null;
     const buttons = listRef.current?.querySelectorAll<HTMLElement>('.pn-plan__more');
-    const target = buttons && buttons.length > 0 ? buttons[Math.min(pending.index, buttons.length - 1)] : document.querySelector<HTMLElement>('.pn-plan__add-btn');
+    const target = buttons && buttons.length > 0 ? buttons[Math.min(pending.index, buttons.length - 1)] : null;
     target?.focus();
   }, [items]);
-
-  // The Add disclosure collapses on an outside press (focus stays where the press put it).
-  useEffect(() => {
-    if (!adding) return undefined;
-    const away = (event: Event): void => {
-      if (addWrapRef.current && !addWrapRef.current.contains(event.target as Node)) setAdding(false);
-    };
-    document.addEventListener('pointerdown', away);
-    return () => document.removeEventListener('pointerdown', away);
-  }, [adding]);
 
   const remove = (index: number) => {
     afterRemove.current = { index, count: items.length };
@@ -179,17 +177,10 @@ export function PlanOutline() {
     if (to >= 0) notesStore.moveItem(active.id as string, to);
   };
 
-  const add = (kind: 'verse' | 'hymn' | 'quote') => {
-    setAdding(false);
-    if (kind === 'verse') focusCommandBox();
-    else if (kind === 'hymn') notesStore.openChooser({ mode: 'insert', anchor: new DOMRect(window.innerWidth / 3, 120, 0, 0) });
-    else notesStore.addQuoteLine();
-  };
-
   return (
     <div class="pn-plan">
       {items.length === 0 ? (
-        <p class="pn-plan__empty">{t('present.notes.plan.empty')}</p>
+        <p class="pn-plan__empty">{t('present.notes.plan.emptyHint', { defaultValue: 'Nothing planned yet. Press “+ Add” above to add a Bible passage, a hymn or a quote.' })}</p>
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
@@ -201,28 +192,6 @@ export function PlanOutline() {
           </SortableContext>
         </DndContext>
       )}
-      <div
-        class="pn-plan__add"
-        ref={addWrapRef}
-        onKeyDown={(event: KeyboardEvent) => {
-          if (event.key !== 'Escape' || !adding) return;
-          event.preventDefault();
-          event.stopPropagation();
-          setAdding(false);
-          addBtnRef.current?.focus();
-        }}
-      >
-        <button type="button" class="pn-plan__add-btn" ref={addBtnRef} aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
-          <i class="fa-solid fa-plus" aria-hidden="true" /> {t('present.notes.plan.add')}
-        </button>
-        {adding && (
-          <span class="pn-plan__add-choices">
-            {(['verse', 'hymn', 'quote'] as const).map((k) => (
-              <button key={k} type="button" onClick={() => add(k)}>{t(`present.notes.plan.addKind.${k}`)}</button>
-            ))}
-          </span>
-        )}
-      </div>
       {removed && (
         <div class="pn-plan__snack" role="status">
           <span>{t('present.notes.plan.removed', { label: removed.label })}</span>
@@ -230,7 +199,7 @@ export function PlanOutline() {
             type="button"
             onClick={() => {
               notesStore.undoRemove();
-              document.querySelector<HTMLElement>('.pn-plan__add-btn')?.focus();
+              document.querySelector<HTMLElement>('.pn-plan__label')?.focus();
             }}
           >
             {t('present.notes.plan.undo')}

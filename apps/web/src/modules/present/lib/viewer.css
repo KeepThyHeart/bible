@@ -638,6 +638,9 @@ body {
 .pv-menu-btn {
   font: inherit;
   color: inherit;
+  /* Also used on an <a> (Follow along instead): look like the other buttons. */
+  text-decoration: none;
+  display: inline-block;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 0.4em;
@@ -691,4 +694,97 @@ body {
   text-align: center;
   font-size: 1.1rem;
   opacity: 0.6;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Pairing screen (/present/screen), peek button and link notice              */
+/* ------------------------------------------------------------------------- */
+
+/* Same look as the lobby, larger: it is read from the back of the room. */
+.pv-setup {
+  gap: 1.6vh;
+}
+
+.pv-setup-title {
+  margin: 0;
+  font-size: 7vh;
+  font-weight: 700;
+  color: var(--pv-fg);
+}
+
+.pv-setup-qr {
+  width: 34vh;
+  height: 34vh;
+  box-sizing: border-box;
+}
+
+.pv-setup-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pv-setup-code {
+  font-size: 14vh;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.pv-setup-steps {
+  max-inline-size: 80vw;
+  font-size: 3.6vh;
+  line-height: 1.35;
+  color: var(--pv-fg);
+}
+
+/* Settings hidden: only this, low contrast, for a few seconds of mouse movement. */
+.pv-peek {
+  position: absolute;
+  inset-block-end: 2vh;
+  inset-inline-end: 2vw;
+  z-index: 10;
+  padding: 0.3em 0.8em;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  font-size: 1.7vh;
+  color: #f2ece1;
+  background: rgba(20, 18, 16, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 0.4em;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.pv-peek:hover,
+.pv-peek:focus-visible {
+  opacity: 1;
+  background: rgba(20, 18, 16, 0.85);
+}
+
+.pv-notice {
+  position: fixed;
+  inset-block-start: 3vh;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: max-content;
+  max-inline-size: 90vw;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding: 0.7em 1.2em;
+  border-radius: 0.6em;
+  background: rgba(20, 18, 16, 0.9);
+  color: #f2ece1;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  font-size: 2.2vh;
+}
+
+.pv-notice-button {
+  font: inherit;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 0.4em;
+  padding: 0.2em 0.8em;
+  cursor: pointer;
 }

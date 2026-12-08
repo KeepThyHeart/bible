@@ -65,6 +65,12 @@ export interface ViewerAppProps {
    * stream is opened; null shows the lobby.
    */
   localState?: PresentState | null;
+  /** Follow this join code instead of reading it from the path (the pairing screen page). */
+  joinCode?: string;
+  /** Shows "Unlink this screen" in the screen menu. */
+  onUnlink?(): void;
+  /** Called once when the followed session has ended (the closed screen is showing). */
+  onClosed?(): void;
 }
 
 /** Whether this page was asked for the interactive layer (`?interactive=1`). */
@@ -80,7 +86,7 @@ const SR_ONLY = {
 
 export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
   const isLocal = props.localState !== undefined;
-  const joinCode = useMemo(() => (isLocal ? '' : joinCodeFromLocation(window.location.pathname)), [isLocal]);
+  const joinCode = useMemo(() => (isLocal ? '' : props.joinCode ?? joinCodeFromLocation(window.location.pathname)), [isLocal, props.joinCode]);
   /**
    * The same page, rendered small inside the controller as a preview.
    *
@@ -101,6 +107,12 @@ export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
     ? (props.localState ? { status: 'live', state: props.localState } : { status: 'connecting' })
     : streamed;
   const state = displayedState(connection);
+
+  const closed = connection.status === 'closed';
+  const onClosed = props.onClosed;
+  useEffect(() => {
+    if (closed) onClosed?.();
+  }, [closed]); // eslint-disable-line react-hooks/exhaustive-deps -- fire on the transition only
 
   // Decided once: a sink that changed identity on every render would
   // re-register the pointer layer's key handler each time.
@@ -147,7 +159,9 @@ export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
   // The hover menu is a screen's own affordance, not a mirror's: it never
   // appears in the controller's preview, and there is nothing to adjust the
   // display of before anything is on the wall.
-  const menuVisible = useHoverMenu(isPreview || !state?.live);
+  // A linked screen (`ScreenApp`) offers the menu in its lobby too, so it can be unlinked
+  // before anything is shown.
+  const menuMode = useHoverMenu(isPreview || (!state?.live && !props.onUnlink));
 
   // The old viewer's fade between passages, reproduced as a brief cross-fade
   // whenever the live item itself changes (not on `next`/`previous`).
@@ -173,7 +187,7 @@ export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
       {flashSeq > 0 && <div key={flashSeq} class="pv-curtain-flash" aria-hidden="true" />}
       {isPreview ? null : (
         <ScreenMenu
-          visible={menuVisible}
+          mode={menuMode}
           theme={display.theme}
           fontStep={display.fontStep}
           hasOverride={override.hasOverride}
@@ -185,6 +199,7 @@ export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
           isFullscreen={isFullscreen}
           onToggleFullscreen={toggle}
           joinCode={joinCode}
+          onUnlink={props.onUnlink}
         />
       )}
     </div>
@@ -594,7 +609,7 @@ function Lobby(props: {
           <span>Join code appears when you go live</span>
         </div>
       )}
-      <p class="pv-lobby-hint">Waiting for the presenter.</p>
+      <p class="pv-lobby-hint">{props.isPreview ? 'Nothing on screen yet.' : 'Waiting for the presenter.'}</p>
       {/*
         For a phone with no working camera, or someone who would rather type
         than scan: a short address to key in by hand, plus the code already on

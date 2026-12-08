@@ -309,39 +309,90 @@ export function useItemTransitionFlash(key: string | null): number {
 /** How long the pointer may sit still before the menu hides again. */
 const HOVER_HIDE_MS = 3000;
 
+export type HoverMenuMode = 'menu' | 'peek' | 'none';
+
+const MENU_HIDDEN_KEY = 'present-viewer-menu-hidden';
+const MENU_HIDDEN_EVENT = 'present-viewer-menu-hidden-change';
+
+/** Whether this browser asked for the display settings to stay out of the way. Pure storage read, so it is testable. */
+export function readMenuHidden(): boolean {
+  try {
+    return localStorage.getItem(MENU_HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Remember the choice and tell any mounted `useHoverMenu`. Private mode: lasts until reload only. */
+export function writeMenuHidden(hidden: boolean): void {
+  try {
+    if (hidden) localStorage.setItem(MENU_HIDDEN_KEY, '1');
+    else localStorage.removeItem(MENU_HIDDEN_KEY);
+  } catch {
+    // Not remembered; the live listeners below still update.
+  }
+  window.dispatchEvent(new CustomEvent(MENU_HIDDEN_EVENT, { detail: hidden }));
+}
+
 /**
- * Whether the hover options (`ScreenMenu.tsx`) should currently be shown: on
- * pointer movement, hidden again after `HOVER_HIDE_MS` of stillness.
+ * What the hover options (`ScreenMenu.tsx`) should currently show: the full
+ * `menu` on pointer movement (hidden again after `HOVER_HIDE_MS` of
+ * stillness), or -- when this screen has chosen to hide its settings -- only a
+ * small `peek` button for the same few seconds. Key `S` toggles the choice, so
+ * a keyboard at the lectern machine can always bring the menu back.
  *
- * `disabled` covers two cases that must never show it: the controller's own
- * preview (a rendering of the wall, not a screen someone is standing in front
- * of) and a lobby with nothing yet on the wall (nothing to adjust the display
- * of). A screen with no mouse attached simply never moves one, so it never
- * appears there either -- no separate "is this a TV" detection is needed.
+ * `disabled` covers two cases that must never show anything: the controller's
+ * own preview (a rendering of the wall, not a screen someone is standing in
+ * front of) and a lobby with nothing yet on the wall. A screen with no mouse
+ * attached simply never moves one, so it never appears there either.
  */
-export function useHoverMenu(disabled: boolean): boolean {
-  const [visible, setVisible] = useState(false);
+export function useHoverMenu(disabled: boolean): HoverMenuMode {
+  const [active, setActive] = useState(false);
+  const [hidden, setHidden] = useState<boolean>(() => readMenuHidden());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (disabled) {
-      setVisible(false);
+      setActive(false);
       return;
     }
 
-    const onMove = (): void => {
-      setVisible(true);
+    const wake = (): void => {
+      setActive(true);
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setVisible(false), HOVER_HIDE_MS);
+      timer.current = setTimeout(() => setActive(false), HOVER_HIDE_MS);
+    };
+    const onHidden = (event: Event): void => {
+      const next = Boolean((event as CustomEvent<boolean>).detail);
+      setHidden(next);
+      // Showing it again (click on the peek button, or S) should show it now.
+      if (next) {
+        setActive(false);
+      } else {
+        wake();
+      }
+    };
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key !== 's' && event.key !== 'S') return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      writeMenuHidden(!readMenuHidden());
+      event.preventDefault();
     };
 
-    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mousemove', wake);
+    window.addEventListener(MENU_HIDDEN_EVENT, onHidden);
+    window.addEventListener('keydown', onKey);
     return () => {
-      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mousemove', wake);
+      window.removeEventListener(MENU_HIDDEN_EVENT, onHidden);
+      window.removeEventListener('keydown', onKey);
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
     };
   }, [disabled]);
 
-  return visible && !disabled;
+  if (disabled || !active) return 'none';
+  return hidden ? 'peek' : 'menu';
 }

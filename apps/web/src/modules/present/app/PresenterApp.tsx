@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
+import { Tabs, tabPanelProps } from '@bible/ui';
 import { useStore } from '../../../hooks/useStore';
 import { presentStore } from '../stores/presentStore';
 import { presenterIsLive, presenterSend, presenterToggleBlank, usePresenterState } from './presenterSink';
@@ -16,6 +17,9 @@ import {
   controlFractionFromDrag, EMPTY_PREFS, fit16x9, layoutForWidth, loadPrefs, notesFractionFor,
   notesFractionFromDrag, rightRows, savePrefs, type LayoutPrefs,
 } from './layoutPrefs';
+import { presentBoot } from '../binding';
+import { ItemDialog } from './items/ItemDialog';
+import { itemDialogStore } from './items/itemDialogStore';
 import { NotesPane } from './notes/NotesPane';
 import { notesStore } from './notes/notesStore';
 import { ServiceMenu } from './notes/services/ServiceMenu';
@@ -24,12 +28,34 @@ import { backToStudy, isAppActive } from '../../../host/appHost';
 import { AppSwitchSlot } from '../../../host/AppSwitchSlot';
 import { useIsActiveApp } from '../../../host/useIsActiveApp';
 import { Splitter } from './Splitter';
+import { DisplaysTab } from './session/DisplaysTab';
+import { SettingsTab } from './session/SettingsTab';
+import { ensureControllerSession } from './session/ensureSession';
+import { linkOutcomeText } from './session/linkMessages';
+import { linkScreenWithRetry } from './session/linkWithRetry';
+import { useSameBrowserNotice } from './session/sameBrowser';
+import { deviceRoleStore, SCREEN_PATH, setDeviceRole } from './setup/deviceRole';
+import { RoleChooser } from './setup/RoleChooser';
+import './setup/setup.css';
 import './PresenterApp.css';
 // Strip, panel and reader styles: with this chunk too, so it never renders before module.ts loads them.
 import '../present.scss';
 
 const SPLITTER_PX = 6;
 const NUDGE = 0.02;
+
+type RightTab = 'control' | 'displays' | 'settings';
+const RIGHT_TAB_KEY = 'present-right-tab';
+const TAB_PREFIX = 'present-right';
+
+/** The tab this device had open; the first time on a device it is Displays (where the setup is). */
+function loadRightTab(): RightTab {
+  try {
+    const stored = localStorage.getItem(RIGHT_TAB_KEY);
+    if (stored === 'control' || stored === 'displays' || stored === 'settings') return stored;
+  } catch { /* not remembered */ }
+  return 'displays';
+}
 
 /**
  * The Presenter: a full page under a slim app bar, the app host's `present` app
@@ -38,9 +64,16 @@ const NUDGE = 0.02;
  * draggable and remembered per device. It takes no props and reads only its own
  * stores, so moving it into the app host later is a registration.
  *
- * Plug-in points for the next parts:
+ * The right column is Control | Displays | Settings tabs over the Preview
+ * (50/50 by default). A device first picks its role (`RoleChooser`). There is no "go live" step, but the
+ * session is not started just because the Presenter opened: it starts (or a
+ * saved one is restored) when the Displays tab opens, a pair code is linked, or
+ * a screen in this browser waits. Until then everything runs on the local
+ * session and the preview.
+ *
+ * Plug-in points:
  *  - `NotesPane` (notes/NotesPane.tsx) is the whole Notes column.
- *  - `CommandArea` (control/CommandArea.tsx) is the command box and search results at the top of Control.
+ *  - `ControlPane` (control/ControlPane.tsx) is the Control tab.
  *  - `onAddToNotes` below is what the pickers and search results call; it inserts into `notesStore`.
  */
 export function PresenterApp() {
@@ -52,6 +85,11 @@ export function PresenterApp() {
   const [width, setWidth] = useState(() => window.innerWidth);
   const [prefs, setPrefs] = useState<LayoutPrefs>(loadPrefs);
   const [helpOpen, setHelpOpen] = useState(false);
+  const role = useStore(deviceRoleStore, () => deviceRoleStore.role);
+  const dialogTarget = useStore(itemDialogStore, () => itemDialogStore.target);
+  const [tab, setTab] = useState<RightTab>(loadRightTab);
+  const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
+  const sameBrowserLinked = useSameBrowserNotice(role === 'controller');
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
   const gridRef = useRef<HTMLDivElement>(null);
@@ -71,6 +109,28 @@ export function PresenterApp() {
   };
 
   const layout = layoutForWidth(width);
+
+  const selectTab = (next: string): void => {
+    setTab(next as RightTab);
+    try { localStorage.setItem(RIGHT_TAB_KEY, next); } catch { /* not remembered */ }
+  };
+
+  // Boot hand-offs, once. A pairing code from a scanned screen QR (`/present/p/<code>`) makes
+  // this device a controller, starts the session and links that screen. A control link
+  // (`presentBoot.adopted`) also makes it a controller: such a device has no role yet and
+  // must not be shown the role chooser. Nothing else starts a session here (see the header).
+  useEffect(() => {
+    const code = presentBoot.pairCode;
+    if (presentBoot.adopted && deviceRoleStore.role !== 'controller') setDeviceRole('controller');
+    if (!code) return;
+    presentBoot.pairCode = null;
+    setDeviceRole('controller');
+    void (async () => {
+      await ensureControllerSession();
+      const outcome = await linkScreenWithRetry(code);
+      setNotice({ ok: outcome === 'ok', text: linkOutcomeText(t, outcome) });
+    })();
+  }, []);
 
   useEffect(() => {
     const onResize = (): void => setWidth(window.innerWidth);
@@ -121,7 +181,7 @@ export function PresenterApp() {
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [layout === 'phone']);
+  }, [layout === 'phone', role === null]);
 
   const update = (next: LayoutPrefs, persist: boolean): void => {
     setPrefs(next);
@@ -153,6 +213,17 @@ export function PresenterApp() {
   const screen = fit16x9(right.w, rows.previewHeight);
   const notesFraction = notesFractionFor(width, prefs);
   const connected = view.connection === 'live';
+  const sameBrowserText = sameBrowserLinked
+    ? t('present.displays.sameBrowserLinked', { defaultValue: 'A screen in this browser was linked' })
+    : null;
+  const shownNotice = notice ?? (sameBrowserText ? { ok: true, text: sameBrowserText } : null);
+  const resetLayout = (): void => update(EMPTY_PREFS, true);
+
+  const tabs = [
+    { id: 'control', label: t('present.app.control') },
+    { id: 'displays', label: t('present.displays.tab', { defaultValue: 'Displays' }) },
+    { id: 'settings', label: t('present.settings.tab', { defaultValue: 'Settings' }) },
+  ];
 
   return (
     <div class="presenter-app" data-layout={layout}>
@@ -161,35 +232,64 @@ export function PresenterApp() {
           <i class="fa-solid fa-chevron-left" aria-hidden="true" />
           {t('present.app.back')}
         </button>
-        <ServiceMenu
-          currentId={notesStore.currentServiceId}
-          onSelect={s => void notesStore.openService(s.id)}
-          onDeleted={id => void notesStore.onServiceDeleted(id)}
-        />
+        {role === 'controller' && (
+          <ServiceMenu
+            currentId={notesStore.currentServiceId}
+            onSelect={s => void notesStore.openService(s.id)}
+            onDeleted={id => void notesStore.onServiceDeleted(id)}
+          />
+        )}
         <span class="pz-appbar__spacer" />
+        {role === 'controller' && layout !== 'phone' && session && (
+          <button
+            type="button"
+            class={`pz-btn pz-screens-chip ${connected ? '' : 'pz-status__viewers--offline'}`}
+            onClick={() => selectTab('displays')}
+            title={t('present.viewersTooltip')}
+          >
+            <i class="fa-solid fa-tv" aria-hidden="true" />
+            {t('present.viewersCount', { count: connected ? view.viewers : '…', defaultValue: 'Screens: {count}' })}
+          </button>
+        )}
         {/* Shows on the phone layout and when the wide-screen rail is off. */}
         <AppSwitchSlot className="pz-btn pz-btn--icon pz-appbar__switch" />
-        {/* A glanceable copy for sighted users on the phone; the status row below (StatusRow) is the one assistive tech reads. */}
-        {layout === 'phone' && (
-          <span aria-hidden="true" class={`pz-appbar__live ${session ? 'pz-appbar__live--on' : ''}`}>
-            {session
-              ? <>
-                <span class="pz-status__dot" aria-hidden="true" />
-                {t('present.app.live')} · <i class="fa-solid fa-tv" aria-hidden="true" /> {connected ? view.viewers : '…'}
-              </>
-              : t('present.app.notLive')}
-          </span>
-        )}
         <button
-          type="button" class="pz-btn pz-btn--icon" onClick={() => setHelpOpen(true)}
+          type="button" class="pz-btn" onClick={() => setHelpOpen(true)}
           aria-haspopup="dialog" aria-expanded={helpOpen}
-          title={t('present.help')} aria-label={t('present.help')}
+          title={t('present.help')}
         >
-          <i class="fa-solid fa-circle-question" aria-hidden="true" />
+          <i class="fa-solid fa-circle-question" aria-hidden="true" />{' '}
+          {t('present.helpButton', { defaultValue: 'Help' })}
         </button>
       </header>
 
-      {layout === 'phone' ? (
+      {role === 'viewer' && (
+        <div class="pz-notice" role="status">
+          <span class="pz-notice__text">
+            {t('present.role.viewerNotice', { defaultValue: 'This device is set up as a screen.' })}
+          </span>
+          <button type="button" class="pz-btn pz-btn--primary" onClick={() => window.location.assign(SCREEN_PATH)}>
+            {t('present.role.openScreen', { defaultValue: 'Open the screen' })}
+          </button>
+          <button type="button" class="pz-btn" onClick={() => setDeviceRole('controller')}>
+            {t('present.role.useController', { defaultValue: 'Use as controller' })}
+          </button>
+        </div>
+      )}
+      {shownNotice && (
+        <div class="pz-notice" role="status">
+          <span class="pz-notice__text">{shownNotice.text}</span>
+          {notice && (
+            <button type="button" class="pz-btn pz-btn--icon" onClick={() => setNotice(null)} aria-label={t('common.close')}>
+              <i class="fa-solid fa-xmark" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {role === 'viewer' ? null : role === null ? (
+        <RoleChooser />
+      ) : layout === 'phone' ? (
         <PhoneLayout onOpenHelp={() => setHelpOpen(true)} onAddToNotes={onAddToNotes} />
       ) : (
         <div
@@ -207,7 +307,21 @@ export function PresenterApp() {
           />
           <div class="pz-right" ref={rightRef}>
             <div class="pz-right__control" style={{ height: `${rows.controlHeight}px` }}>
-              <ControlPane onOpenHelp={() => setHelpOpen(true)} onResetLayout={() => update(EMPTY_PREFS, true)} onAddToNotes={onAddToNotes} />
+              <Tabs
+                tabs={tabs}
+                value={tab}
+                onChange={selectTab}
+                label={t('present.app.rightTabs', { defaultValue: 'Presenter panels' })}
+                idPrefix={TAB_PREFIX}
+                className="pz-right__tabs"
+              />
+              <div class="pz-right__panel" {...tabPanelProps(TAB_PREFIX, tab)}>
+                {tab === 'control' && (
+                  <ControlPane onOpenHelp={() => setHelpOpen(true)} onAddToNotes={onAddToNotes} />
+                )}
+                {tab === 'displays' && <DisplaysTab />}
+                {tab === 'settings' && <SettingsTab onResetLayout={resetLayout} />}
+              </div>
             </div>
             <Splitter
               orientation="horizontal"
@@ -217,7 +331,7 @@ export function PresenterApp() {
               onNudge={nudgeRows}
             />
             <section class="pz-pane pz-preview" aria-label={t('present.app.preview')} style={{ height: `${rows.previewHeight}px` }}>
-              {/* Before going live the preview runs on the local, offline session. */}
+              {/* Without a session the preview runs on the local, offline copy. */}
               <div class="pz-preview__screen" style={{ width: `${screen.width}px` }}>
                 <PresentPreview
                   joinCode={session?.joinCode}
@@ -231,6 +345,7 @@ export function PresenterApp() {
         </div>
       )}
 
+      {dialogTarget && <ItemDialog target={dialogTarget} onClose={() => itemDialogStore.close()} />}
       <PresentHelp isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );

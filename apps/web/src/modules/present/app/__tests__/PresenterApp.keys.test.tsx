@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('react-i18next', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-i18next')>()),
-  useTranslation: () => ({ t: (_k: string, d?: string) => d ?? _k }),
+  useTranslation: () => ({ t: (_k: string, d?: string | { defaultValue?: string }) => (typeof d === 'string' ? d : d?.defaultValue ?? _k) }),
 }));
 vi.mock('../../../../utils/bootGuard', () => ({ reloadForUpdateOnce: () => false }));
 vi.mock('../../../../hooks/useStore', () => ({ useStore: (_s: unknown, sel: () => unknown) => sel() }));
@@ -45,6 +45,14 @@ vi.mock('../../lib/command', async () => {
     },
   };
 });
+vi.mock('../../binding', () => ({ presentBoot: { pairCode: null, adopted: null, followCode: null, taken: true } }));
+vi.mock('../../lib/screenLink', () => ({ linkScreen: vi.fn(async () => 'ok') }));
+vi.mock('../session/ensureSession', () => ({ ensureControllerSession: vi.fn(async () => ({ phase: 'idle', error: null })) }));
+vi.mock('../session/sameBrowser', () => ({ useSameBrowserNotice: () => false }));
+vi.mock('../session/DisplaysTab', () => ({ DisplaysTab: () => <div id="displays" /> }));
+vi.mock('../session/SettingsTab', () => ({ SettingsTab: () => <div id="settings" /> }));
+vi.mock('../items/ItemDialog', () => ({ ItemDialog: () => null }));
+vi.mock('../items/itemDialogStore', () => ({ itemDialogStore: { target: null, subscribe: () => () => {}, close: () => {} } }));
 vi.mock('../control/ControlPane', () => ({ ControlPane: () => null }));
 vi.mock('../notes/NotesPane', () => ({ NotesPane: () => null }));
 vi.mock('../notes/services/ServiceMenu', () => ({ ServiceMenu: () => null }));
@@ -58,6 +66,7 @@ vi.mock('../notes/notesStore', () => ({
 
 import { appHost, appRegistry, addAppBinding, activateWithRecovery } from '../../../../host/appHost';
 import { PresenterApp } from '../PresenterApp';
+import { deviceRoleStore } from '../setup/deviceRole';
 
 const desc = (id: string) => ({
   id, title: { key: id, fallback: id }, icon: { kind: 'builtin' as const, name: 'x' }, order: 0,
@@ -69,7 +78,7 @@ const press = (key: string, init: KeyboardEventInit = {}) => {
 };
 
 describe('PresenterApp keys while kept alive behind Study', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); deviceRoleStore.set('controller'); });
 
   it('answers keys only while it is the active app', async () => {
     appRegistry.register(desc('study'), { kind: 'builtin', moduleId: 'study' });

@@ -37,13 +37,21 @@ export interface NotesEditorProps {
 
 /**
  * ProseMirror mounted in Preact. The editor owns the live document; `doc`
- * only seeds it and replaces it when the host hands over a different object
- * than the last one this editor emitted.
+ * only seeds it and replaces it when the host hands over a document this
+ * editor did not emit itself (another service, a remote copy).
+ *
+ * Every emitted document is remembered (weakly), not just the last one: the
+ * `doc` prop a render carries can be several keystrokes old by the time the
+ * effect below runs (Preact runs effects after paint, and a busy page renders
+ * often). Comparing it with only the latest emission mistook that stale copy
+ * for a new document and reset the editor to it, which threw the caret back to
+ * the start while typing (task 0237, bug 1).
  */
 export function NotesEditor(props: NotesEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const lastEmitted = useRef<ProseMirrorJSON | null>(null);
+  const emitted = useRef(new WeakSet<object>());
   const propsRef = useRef(props);
   propsRef.current = props;
   const [tick, setTick] = useState(0);
@@ -76,6 +84,7 @@ export function NotesEditor(props: NotesEditorProps) {
         if (tr.docChanged) {
           const json = next.doc.toJSON() as ProseMirrorJSON;
           lastEmitted.current = json;
+          emitted.current.add(json);
           propsRef.current.onChange(json);
         }
         setTick((n) => n + 1);
@@ -83,6 +92,7 @@ export function NotesEditor(props: NotesEditorProps) {
     });
     viewRef.current = v;
     lastEmitted.current = props.doc;
+    if (props.doc) emitted.current.add(props.doc);
     setView(v);
     props.onReady?.(v);
     return () => {
@@ -96,7 +106,10 @@ export function NotesEditor(props: NotesEditorProps) {
   useEffect(() => {
     const v = viewRef.current;
     if (!v || props.doc === lastEmitted.current) return;
+    // One of our own, possibly stale: the editor already holds a newer document.
+    if (props.doc && emitted.current.has(props.doc)) return;
     lastEmitted.current = props.doc;
+    if (props.doc) emitted.current.add(props.doc);
     v.updateState(makeState(props.doc));
     setTick((n) => n + 1);
   }, [props.doc]);

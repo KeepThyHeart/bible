@@ -29,6 +29,7 @@ import { qrSvg } from '../../../src/modules/present/lib/qr.js';
 import { applyIntent, validateIntent, validatePlan, LIMITS } from './reducer.js';
 import type { IntentContext } from './reducer.js';
 import { isValidSessionId, normalizeJoinCode, verifyControlToken } from './tokens.js';
+import { ScreenPairs } from './screenPairs.js';
 import { HymnLibrary } from './hymns/HymnLibrary.js';
 import { sharedHymnLibrary } from './hymnRoutes.js';
 import type { PresentSessionRow } from './PresentStore.js';
@@ -62,6 +63,8 @@ export interface PresentRouteOptions {
   store?: PresentStore;
   hub?: PresentHub;
   library?: HymnLibrary;
+  /** Overridable for tests (injected clock). */
+  screenPairs?: ScreenPairs;
 }
 
 export function createPresentRoutes(options: PresentRouteOptions): Router {
@@ -296,7 +299,7 @@ export function createPresentRoutes(options: PresentRouteOptions): Router {
     }
 
     res.type('image/svg+xml');
-    // The code for a given session never changes, but it is not shared content
+    // The code in this URL belongs to one session until it is rotated, but it is not shared content
     // either: `private` keeps it out of any intermediary cache.
     res.set('Cache-Control', 'private, max-age=3600');
     res.send(svg);
@@ -362,6 +365,87 @@ export function createPresentRoutes(options: PresentRouteOptions): Router {
   });
 
   // ---------------------------------------------------------------------------
+  // Screen pairing (design 4a)
+  // ---------------------------------------------------------------------------
+
+  const screenPairs = options.screenPairs ?? new ScreenPairs();
+
+  // A screen that opened /present/screen first asks for a code; the controller
+  // links it. A screen never holds a control token: all it can ever learn here
+  // is a join code, which every viewer already has, so a guessed pair code can
+  // point a screen at a session but never drive one.
+  const SCREEN_REQUEST_LIMIT = 30;
+  const SCREEN_REQUEST_WINDOW_MS = 10 * 60_000;
+  const screenRequests = new Map<string, Attempts>();
+
+  /** Drop expired per-address records so the map cannot grow without bound. */
+  function pruneScreenRequests(): void {
+    if (screenRequests.size < 256) return;
+    const now = Date.now();
+    for (const [ip, r] of screenRequests) {
+      if (now - r.first > SCREEN_REQUEST_WINDOW_MS) screenRequests.delete(ip);
+    }
+  }
+
+  router.post('/screens', (req, res): void => {
+    pruneScreenRequests();
+    const ip = clientIp(req);
+    const record = screenRequests.get(ip);
+    if (!record || Date.now() - record.first > SCREEN_REQUEST_WINDOW_MS) {
+      screenRequests.set(ip, { count: 1, first: Date.now() });
+    } else if (record.count >= SCREEN_REQUEST_LIMIT) {
+      res.setHeader('Retry-After', String(Math.ceil(SCREEN_REQUEST_WINDOW_MS / 1000)));
+      sendError(res, 429, ErrorCodes.RATE_LIMITED, 'Too many screen requests');
+      return;
+    } else {
+      record.count++;
+    }
+
+    const created = screenPairs.create();
+    if (!created) {
+      sendError(res, 503, ErrorCodes.INTERNAL_ERROR, 'Too many waiting screens');
+      return;
+    }
+    res.status(201).json(created);
+  });
+
+  router.get('/screens/:pairCode', (req, res): void => {
+    // Reading needs the screen's own secret, so join codes cannot be collected by walking pair codes.
+    if (joinThrottled(req)) {
+      res.setHeader('Retry-After', String(Math.ceil(JOIN_ATTEMPT_WINDOW_MS / 1000)));
+      sendError(res, 429, ErrorCodes.RATE_LIMITED, 'Too many attempts');
+      return;
+    }
+    const secret = req.get('X-Screen-Secret');
+    const read = screenPairs.read(String(req.params.pairCode).toUpperCase(), secret);
+    if (!read) {
+      recordFailedJoin(req);
+      sendError(res, 404, ErrorCodes.NOT_FOUND, 'Screen code not found');
+      return;
+    }
+    res.json(read);
+  });
+
+  router.post('/s/:sessionId/screens', (req, res): void => {
+    if (joinThrottled(req)) {
+      res.setHeader('Retry-After', String(Math.ceil(JOIN_ATTEMPT_WINDOW_MS / 1000)));
+      sendError(res, 429, ErrorCodes.RATE_LIMITED, 'Too many attempts');
+      return;
+    }
+    const row = resolveControl(req, res);
+    if (!row) return;
+
+    const pairCode = typeof req.body?.pairCode === 'string' ? req.body.pairCode.toUpperCase() : '';
+    if (!screenPairs.link(pairCode, row.joinCode)) {
+      // Guessing codes is throttled exactly like guessing join codes.
+      recordFailedJoin(req);
+      sendError(res, 404, ErrorCodes.NOT_FOUND, 'Screen code not found');
+      return;
+    }
+    res.json({ joinCode: row.joinCode });
+  });
+
+  // ---------------------------------------------------------------------------
   // Writing: control token required
   // ---------------------------------------------------------------------------
 
@@ -405,6 +489,28 @@ export function createPresentRoutes(options: PresentRouteOptions): Router {
     // Answering with the new state means the controller does not have to wait
     // for its own broadcast to round-trip before its UI catches up.
     res.json({ state: wire });
+  });
+
+  /**
+   * Rotate the join code / QR. Screens already watching stay linked (their
+   * stream is keyed by session id and is told the new code in the broadcast);
+   * the old code, QR and viewer links stop working immediately.
+   */
+  router.post('/s/:sessionId/rotate-code', (req, res): void => {
+    const row = resolveControl(req, res);
+    if (!row) return;
+
+    const rotated = store.rotateJoinCode(row.sessionId);
+    if (!rotated) {
+      sendError(res, 503, ErrorCodes.INTERNAL_ERROR, 'Could not make a new code');
+      return;
+    }
+    const { joinCode, state: committed } = rotated;
+
+    const wire = toWireState({ ...row, joinCode, state: committed, version: committed.version });
+    hub.broadcast(row.sessionId, wire);
+    logger.info(`[present] join code rotated: ${row.sessionId}`);
+    res.json({ joinCode, state: wire });
   });
 
   router.get('/s/:sessionId/plan', (req, res): void => {
@@ -498,6 +604,9 @@ export function createPresentRoutes(options: PresentRouteOptions): Router {
 // The notes route carries a document up to 256 KB (the route enforces the cap),
 // so it gets its own parser ahead of the server's general 100 KB one.
 registerBodyParser({ path: '/api/present/s/:sessionId/notes', limit: '300kb' });
+
+// POST /screens and /s/:sessionId/screens carry tiny JSON bodies; the server's
+// general JSON parser already covers them, so no registerBodyParser is needed.
 
 registerRoute({
   path: '/api/present',

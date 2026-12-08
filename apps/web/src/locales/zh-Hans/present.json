@@ -104,7 +104,8 @@
       "notLive": "未直播",
       "resetLayout": "重置布局",
       "resizeColumns": "调整“备注”和“控制”栏的宽度",
-      "resizeRows": "调整“控制”和“预览”的高度"
+      "resizeRows": "调整“控制”和“预览”的高度",
+      "rightTabs": "演示台面板"
     },
     "control": {
       "addToNotes": "添加到备注",
@@ -129,7 +130,10 @@
       "chipReveal": "在屏幕上显示此高亮（或按 H 显示下一个）",
       "chipPending": "经文正在加载",
       "chipsClear": "清除",
-      "chipsClearTip": "清除屏幕上的所有高亮 (X)"
+      "chipsClearTip": "清除屏幕上的所有高亮 (X)",
+      "nothing": "暂无",
+      "screenHidden": "屏幕已隐藏",
+      "showing": "正在显示：{label}"
     },
     "command": {
       "label": "命令",
@@ -220,7 +224,7 @@
         "hymnLibraryUnavailable": "诗歌库尚未加载"
       },
       "view": {
-        "notes": "备注",
+        "notes": "原始备注",
         "plan": "计划"
       },
       "chooser": {
@@ -251,7 +255,13 @@
         "removed": "已移除 {label}",
         "undo": "撤销",
         "moreFor": "{label} 的更多操作",
-        "reorderFor": "拖动以调整 {label} 的顺序"
+        "reorderFor": "拖动以调整 {label} 的顺序",
+        "edit": "编辑",
+        "editHint": "编辑此项目",
+        "emptyHint": "尚无计划内容。点击上方的“+ 添加”来添加圣经经文、诗歌或引文。",
+        "show": "在屏幕上显示",
+        "showFor": "显示 {label}",
+        "verses": "诗节 {order}"
       },
       "viewsLabel": "笔记视图",
       "show": {
@@ -304,7 +314,8 @@
       "empty": "您的计划为空。请在上方添加经文、诗歌或引文。",
       "planLabel": "计划",
       "removed": "已移除 {label}",
-      "undo": "撤销"
+      "undo": "撤销",
+      "editItem": "编辑"
     },
     "hymnAddToNotesFor": "将 {title} 添加到笔记",
     "viewersLabel": "屏幕",
@@ -332,6 +343,96 @@
       "addAria": "将 {label} 添加到备注",
       "more": "另外 {count} 项",
       "fewer": "收起"
+    },
+    "displays": {
+      "copyFollow": "复制跟随链接",
+      "end": "结束演示",
+      "ended": "所有屏幕上的演示已结束。",
+      "failedHint": "您可以继续准备；预览无需连接即可使用。",
+      "followHint": "供用自己手机跟随的人使用的链接。",
+      "followTitle": "跟随",
+      "howto1": "打开屏幕：在此电脑上打开窗口，在另一台设备上扫描二维码，或输入等待中的屏幕显示的代码。",
+      "howto2": "选择要显示的内容：在框中输入，或点按计划中卡片上的 ▶。",
+      "howto3": "用“下一个”和“上一个”继续，或使用翻页笔按键。",
+      "howtoGotIt": "知道了",
+      "howtoTitle": "如何演示",
+      "joinHint": "在另一台设备上，扫描此二维码，或打开该地址并输入代码。",
+      "linkBad": "该代码无效",
+      "linkButton": "链接",
+      "linkError": "无法连接服务器",
+      "linkHint": "等待中的屏幕会显示 6 位代码。请在此输入。",
+      "linkLabel": "屏幕代码",
+      "linkTitle": "链接屏幕",
+      "linked": "屏幕已链接",
+      "noSession": "没有已连接的屏幕。",
+      "openWindow": "打开屏幕窗口",
+      "openWindowHint": "用于本电脑的第二台显示器或投影仪。",
+      "sameBrowserLinked": "已链接此浏览器中的一个屏幕",
+      "screens": "已连接的屏幕：{count}",
+      "startNew": "开始新的演示",
+      "starting": "正在开始演示…",
+      "tab": "屏幕",
+      "tryAgain": "重试",
+      "linkUnknown": "该代码无效或已过期",
+      "linkEnded": "此演示已结束。请开始新的演示后再试",
+      "linkStartFailed": "无法开始用于连接屏幕的演示",
+      "linkThrottled": "尝试次数过多。请等待几分钟后再试。"
+    },
+    "helpButton": "帮助",
+    "history": {
+      "clear": "清除",
+      "clearAria": "清除历史记录",
+      "heading": "历史记录",
+      "showAria": "再次显示 {label}"
+    },
+    "item": {
+      "addButton": "添加",
+      "addToPlan": "添加到计划",
+      "cancel": "取消",
+      "chapterFailed": "无法加载此章。",
+      "chapterVerses": "经文",
+      "chooseKind": "选择要添加的内容",
+      "displayButton": "显示",
+      "displayNow": "立即显示",
+      "hymnResults": "诗歌",
+      "kindHymn": "诗歌",
+      "kindLabel": "项目类型",
+      "kindPassage": "圣经经文",
+      "kindQuote": "引文",
+      "order": "顺序：",
+      "pickHymn": "选择一首诗歌以选取其节。",
+      "quoteAttribution": "出处",
+      "quoteText": "引文",
+      "rangeHint": "点击一节开始；按住 Shift 点击以结束范围。",
+      "reference": "引用",
+      "referencePlaceholder": "约翰福音 3:16-18",
+      "referenceUnknown": "还不是圣经引用。请试试“约翰福音 3:16-18”。",
+      "save": "保存",
+      "titleAdd": "添加项目",
+      "titleDisplay": "显示项目",
+      "titleEdit": "编辑项目",
+      "verse": "第 {n} 节",
+      "view": "查看",
+      "viewWholeChapter": "查看整章",
+      "saveAndDisplay": "保存并显示"
+    },
+    "role": {
+      "controller": "控制器",
+      "controllerText": "我想用这台设备来控制演示（例如我的笔记本电脑）。",
+      "openScreen": "打开屏幕",
+      "title": "这台设备用于什么？",
+      "useController": "用作控制器",
+      "viewer": "查看器",
+      "viewerNotice": "这台设备已设置为屏幕。",
+      "viewerText": "这是用于查看内容的屏幕，例如投影仪或显示屏。"
+    },
+    "settings": {
+      "changeRole": "更改",
+      "device": "此设备：",
+      "tab": "设置",
+      "changeRoleConfirm": "更改角色后，此设备将不再控制演示。",
+      "changeRoleYes": "更改角色",
+      "changeRoleTitle": "更改角色"
     }
   }
 }

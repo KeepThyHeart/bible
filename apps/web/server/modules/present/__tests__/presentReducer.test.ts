@@ -522,6 +522,14 @@ describe('applyIntent', () => {
     expect(applyIntent(ranged, { type: 'previous' }, ctx)?.position.index).toBe(16);
   });
 
+  it('steps both ways from a single verse shown in its chapter (0237 bug 2)', () => {
+    // A notes item "John 3:16": verseStart without verseEnd, shown at 16.
+    const single = showing(16, { ...JOHN_3, verseStart: 16 });
+    expect(applyIntent(single, { type: 'next' }, ctx)?.position.index).toBe(17);
+    expect(applyIntent(single, { type: 'previous' }, ctx)?.position.index).toBe(15);
+    expect(applyIntent(single, { type: 'goTo', index: 3 }, ctx)?.position.index).toBe(3);
+  });
+
   it('still advances when the chapter length is unknown', () => {
     // A module that is not installed should not freeze the wall.
     expect(applyIntent(showing(16), { type: 'next' }, noModules)?.position.index).toBe(17);
