@@ -33,6 +33,14 @@ const CHANNEL_KEYS: Record<UpdateChannel, { label: string; description: string }
   alpha: { label: 'preferencesDialog.updatesChannelAlpha', description: 'preferencesDialog.updatesChannelAlphaDescription' },
 };
 
+/** The Preferences note shown for each reason an install cannot update itself. */
+const NOTE_KEYS: Record<UnsupportedReason, string | null> = {
+  'linux-package-manager': 'preferencesDialog.updatesNoteLinuxPackage',
+  'macos-unsigned': 'preferencesDialog.updatesNoteMacUnsigned',
+  'store-package': 'preferencesDialog.updatesNoteStorePackage',
+  'not-packaged': null,
+};
+
 export const UpdatesSection: React.FC = () => {
   const { t } = useI18n();
   const allowWebRequests = useNetworkStore((s) => s.allowWebRequests);
@@ -81,12 +89,8 @@ export const UpdatesSection: React.FC = () => {
     return () => { cancelled = true; };
   }, [loadNetwork]);
 
-  const note =
-    unsupported === 'linux-package-manager'
-      ? t('preferencesDialog.updatesNoteLinuxPackage')
-      : unsupported === 'macos-unsigned'
-        ? t('preferencesDialog.updatesNoteMacUnsigned')
-        : null;
+  const noteKey = unsupported ? NOTE_KEYS[unsupported] : null;
+  const note = noteKey ? t(noteKey) : null;
 
   return (
     <div className="space-y-6" data-testid="updates-section">

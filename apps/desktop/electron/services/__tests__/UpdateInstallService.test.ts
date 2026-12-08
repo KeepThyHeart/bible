@@ -10,7 +10,7 @@
  * checked by `scripts/check-lazy-imports.mjs`.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import type { AppUpdater } from 'electron-updater';
 
@@ -29,7 +29,7 @@ vi.mock('electron-log', () => ({
 }));
 vi.mock('../../ipc/networkHandlers', () => ({ isNetworkAllowed: () => true }));
 
-import { UpdateInstallService } from '../UpdateInstallService';
+import { UpdateInstallService, resolveUnsupportedReason } from '../UpdateInstallService';
 import { pickAutoUpdater, pickExport } from '../updaterLoader';
 
 function fakeUpdater() {
@@ -60,6 +60,9 @@ function esmNamespaceOverCjs(updater: unknown) {
 }
 
 beforeEach(() => {
+  delete process.env.FLATPAK_ID;
+  delete process.env.SNAP;
+  delete (process as { windowsStore?: boolean }).windowsStore;
   appState.packaged = true;
   delete process.env.APPIMAGE;
   process.env.APPIMAGE = '/tmp/x.AppImage';
@@ -171,5 +174,59 @@ describe('UpdateInstallService release channel', () => {
     expect([beta.allowPrerelease, beta.channel, beta.allowDowngrade]).toEqual([true, 'beta', false]);
     const alpha = await run('1.0.0-beta.2', 'alpha');
     expect([alpha.allowPrerelease, alpha.channel, alpha.allowDowngrade]).toEqual([true, 'alpha', false]);
+  });
+});
+
+describe('resolveUnsupportedReason: store installs', () => {
+  const proc = process as { windowsStore?: boolean };
+  afterEach(() => {
+    delete proc.windowsStore;
+    delete process.env.FLATPAK_ID;
+    delete process.env.SNAP;
+  });
+
+  it('is supported for a plain AppImage', () => {
+    if (process.platform === 'linux') expect(resolveUnsupportedReason()).toBeNull();
+  });
+
+  it('reports store-package for a Microsoft Store (appx/MSIX) install', () => {
+    proc.windowsStore = true;
+    expect(resolveUnsupportedReason()).toBe('store-package');
+  });
+
+  const realExecPath = process.execPath;
+  afterEach(() => {
+    process.execPath = realExecPath;
+  });
+
+  it.each([
+    ['FLATPAK_ID', 'com.example.App', '/app/main/app'],
+    ['SNAP', '/snap/app/12', '/snap/app/12/app/app'],
+  ])('reports store-package on Linux when %s is set and the app runs inside it', (name, value, exe) => {
+    if (process.platform !== 'linux') return;
+    delete process.env.APPIMAGE;
+    process.env[name] = value;
+    process.execPath = exe;
+    expect(resolveUnsupportedReason()).toBe('store-package');
+  });
+
+  it('ignores SNAP inherited from a snap-packaged launcher (an AppImage started from a snap terminal)', () => {
+    if (process.platform !== 'linux') return;
+    process.env.SNAP = '/snap/code/200';
+    process.env.APPIMAGE = '/home/u/App.AppImage';
+    process.execPath = '/tmp/.mount_App/app';
+    expect(resolveUnsupportedReason()).toBeNull();
+  });
+
+  it('still reports linux-package-manager for a plain deb/rpm install', () => {
+    if (process.platform !== 'linux') return;
+    delete process.env.APPIMAGE;
+    expect(resolveUnsupportedReason()).toBe('linux-package-manager');
+  });
+
+  it('keeps not-packaged first', () => {
+    appState.packaged = false;
+    proc.windowsStore = true;
+    expect(resolveUnsupportedReason()).toBe('not-packaged');
   });
 });

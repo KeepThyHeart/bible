@@ -57,7 +57,8 @@ import { isNetworkAllowed } from '../ipc/networkHandlers';
 export type UnsupportedReason =
   | 'linux-package-manager'
   | 'macos-unsigned'
-  | 'not-packaged';
+  | 'not-packaged'
+  | 'store-package';
 
 export type UpdateDownloadOutcome =
   | { status: 'downloaded'; version: string }
@@ -85,6 +86,13 @@ function testFeedUrl(): string {
   return (process.env.BIBLE_E2E_UPDATE_FEED_URL ?? '').trim();
 }
 
+function isInsideLinuxStorePackage(): boolean {
+  const exe = process.execPath;
+  if (process.env.FLATPAK_ID && exe.startsWith('/app/')) return true;
+  const snap = process.env.SNAP;
+  return Boolean(snap && exe.startsWith(`${snap}/`));
+}
+
 /**
  * Can this install apply an update in place?
  *
@@ -94,6 +102,16 @@ function testFeedUrl(): string {
  */
 export function resolveUnsupportedReason(): UnsupportedReason | null {
   if (!app.isPackaged) return testFeedUrl() ? null : 'not-packaged';
+
+  // Microsoft Store (MSIX/appx), Flathub and the Snap Store own updates for
+  // their installs; electron-updater must not try to replace the app there.
+  // Electron sets `process.windowsStore` inside an appx package.
+  if (process.windowsStore) return 'store-package';
+  // FLATPAK_ID and SNAP are inherited by anything started from a Flatpak or
+  // snap (e.g. an AppImage launched from a snap-packaged terminal), so the
+  // executable must also live inside the sandbox: /app for a Flatpak, $SNAP for
+  // a snap.
+  if (process.platform === 'linux' && isInsideLinuxStorePackage()) return 'store-package';
 
   if (process.platform === 'linux') {
     // electron-updater sets/reads APPIMAGE; its absence means the app was

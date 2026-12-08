@@ -2721,6 +2721,7 @@
   "preferencesDialog.updatesStartupNeedsWebOpenPrivacy": "‏Open Privacy‏",
   "preferencesDialog.updatesStartupNeedsWebOk": "‏OK‏",
   "preferencesDialog.updatesNoteLinuxPackage": "‏This copy was installed from a .deb or .rpm package, so updates come through your system’s package manager. “Check for updates” will point you to the download page.‏",
+  "preferencesDialog.updatesNoteStorePackage": "‏This copy was installed from an app store (Microsoft Store, Flathub or Snap Store), so updates come through the store.‏",
   "preferencesDialog.updatesNoteMacUnsigned": "‏This macOS build is not signed, so it can find updates but cannot install them itself. Download the new version from the download page and replace this app.‏",
   "preferencesDialog.updatesStartupAvailable": "‏Version {version} is available. Open Preferences → Updates to get it.‏",
   "updates.title": "‏Updates‏",

@@ -2736,6 +2736,7 @@
   "preferencesDialog.updatesStartupNeedsWebOpenPrivacy": "Abrir Privacidade",
   "preferencesDialog.updatesStartupNeedsWebOk": "OK",
   "preferencesDialog.updatesNoteLinuxPackage": "Esta cópia foi instalada a partir de um pacote .deb ou .rpm, então as atualizações vêm pelo gerenciador de pacotes do sistema. “Verificar atualizações” indicará a página de download.",
+  "preferencesDialog.updatesNoteStorePackage": "Esta cópia foi instalada a partir de uma loja de aplicativos (Microsoft Store, Flathub ou Snap Store), então as atualizações vêm pela loja.",
   "preferencesDialog.updatesNoteMacUnsigned": "Esta versão para macOS não é assinada, então pode encontrar atualizações, mas não consegue instalá-las sozinha. Baixe a nova versão na página de download e substitua este aplicativo.",
   "preferencesDialog.updatesStartupAvailable": "A versão {version} está disponível. Abra Configurações → Atualizações para obtê-la.",
   "updates.title": "Atualizações",

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration "app-files" (slug: app-files, or set the
+  SIGNPATH_APP_CONFIG_SLUG variable). Paste it into the SignPath project.
+
+  Input: the GitHub artifact "signpath-unsigned-app" from release.yml, i.e. the
+  zipped win-unpacked folder electron-builder produces with the win "dir" target.
+  Output: the same folder with these files Authenticode-signed; release.yml then
+  builds the NSIS installer from it as a prepackaged app.
+
+  The app's own exe must be there (exactly one match). Native Node modules and
+  Electron's DLLs are signed where present, so Smart App Control finds no
+  unsigned code loaded by the app. If SignPath's policy for the project does not
+  allow signing third-party binaries (Electron's DLLs, prebuilt native modules),
+  drop those includes; the app still runs, but those files carry no signature.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file-set>
+      <include path="Keep Thy Heart Bible Reader.exe" />
+      <include path="*.dll" min-matches="0" max-matches="unbounded" />
+      <include path="resources/app.asar.unpacked/**/*.node" min-matches="0" max-matches="unbounded" />
+      <include path="resources/app.asar.unpacked/**/*.dll" min-matches="0" max-matches="unbounded" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>
