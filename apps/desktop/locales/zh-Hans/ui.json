@@ -2783,8 +2783,8 @@
   "updates.badgeLabel": "可用更新：{count}",
   "moduleManagerDialog.openUpdates": "打开“更新”",
   "moduleManagerDialog.openUpdatesCount": "打开“更新”（{count}）",
-  "updates.bannerMessage": "Updates are available ({count}).",
-  "updates.bannerView": "View updates",
-  "updates.bannerDismiss": "Dismiss",
-  "updates.bannerRegionLabel": "Update notice"
+  "updates.bannerMessage": "有可用更新（{count}）。",
+  "updates.bannerView": "查看更新",
+  "updates.bannerDismiss": "忽略",
+  "updates.bannerRegionLabel": "更新通知"
 }

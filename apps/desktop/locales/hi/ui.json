@@ -2781,8 +2781,8 @@
   "updates.badgeLabel": "उपलब्ध अपडेट: {count}",
   "moduleManagerDialog.openUpdates": "अपडेट खोलें",
   "moduleManagerDialog.openUpdatesCount": "अपडेट खोलें ({count})",
-  "updates.bannerMessage": "Updates are available ({count}).",
-  "updates.bannerView": "View updates",
-  "updates.bannerDismiss": "Dismiss",
-  "updates.bannerRegionLabel": "Update notice"
+  "updates.bannerMessage": "अपडेट उपलब्ध हैं ({count})।",
+  "updates.bannerView": "अपडेट देखें",
+  "updates.bannerDismiss": "खारिज करें",
+  "updates.bannerRegionLabel": "अपडेट सूचना"
 }

@@ -2781,8 +2781,8 @@
   "updates.badgeLabel": "Atualizações disponíveis: {count}",
   "moduleManagerDialog.openUpdates": "Abrir Atualizações",
   "moduleManagerDialog.openUpdatesCount": "Abrir Atualizações ({count})",
-  "updates.bannerMessage": "Updates are available ({count}).",
-  "updates.bannerView": "View updates",
-  "updates.bannerDismiss": "Dismiss",
-  "updates.bannerRegionLabel": "Update notice"
+  "updates.bannerMessage": "Há atualizações disponíveis ({count}).",
+  "updates.bannerView": "Ver atualizações",
+  "updates.bannerDismiss": "Dispensar",
+  "updates.bannerRegionLabel": "Aviso de atualização"
 }

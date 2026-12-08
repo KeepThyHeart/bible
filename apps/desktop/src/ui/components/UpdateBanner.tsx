@@ -39,9 +39,14 @@ const UpdateBanner: React.FC = () => {
       role="region"
       aria-label={t('updates.bannerRegionLabel')}
       data-testid="update-banner"
-      className="flex-shrink-0 flex items-center gap-md border-b border-border bg-accent-soft px-lg py-sm"
+      className="flex-shrink-0 flex items-center gap-md border-b-2 border-accent-hover bg-accent px-lg py-sm text-text-on-accent shadow-sm"
     >
-      <p role="status" className="flex-1 min-w-0 text-sm text-text-primary" data-testid="update-banner-message">
+      {/* Download-arrow icon: with the solid accent fill it keeps this notice apart from the quieter "Take a tour" hint. */}
+      <svg className="w-5 h-5 flex-shrink-0" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" data-testid="update-banner-icon">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7.5v8m0 0l-3.5-3.5M12 15.5l3.5-3.5" />
+      </svg>
+      <p role="status" className="flex-1 min-w-0 text-sm font-medium" data-testid="update-banner-message">
         {t('updates.bannerMessage', { count })}
       </p>
 
@@ -49,7 +54,7 @@ const UpdateBanner: React.FC = () => {
         type="button"
         onClick={view}
         data-testid="update-banner-view"
-        className="flex-shrink-0 px-md py-xs text-sm rounded bg-accent text-text-on-accent hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-primary focus-visible:ring-offset-2"
+        className="flex-shrink-0 px-md py-xs text-sm font-medium rounded border border-text-on-accent hover:bg-text-on-accent/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-text-on-accent focus-visible:ring-offset-2 focus-visible:ring-offset-accent"
       >
         {t('updates.bannerView')}
       </button>
@@ -60,7 +65,7 @@ const UpdateBanner: React.FC = () => {
         data-testid="update-banner-dismiss"
         aria-label={t('updates.bannerDismiss')}
         title={t('updates.bannerDismiss')}
-        className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded text-text-secondary hover:bg-background-hover hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded hover:bg-text-on-accent/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-text-on-accent focus-visible:ring-offset-2 focus-visible:ring-offset-accent"
       >
         <span aria-hidden="true">✕</span>
       </button>

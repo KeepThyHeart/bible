@@ -2766,8 +2766,8 @@
   "updates.badgeLabel": "به‌روزرسانی‌های موجود: {count}",
   "moduleManagerDialog.openUpdates": "باز کردن به‌روزرسانی‌ها",
   "moduleManagerDialog.openUpdatesCount": "باز کردن به‌روزرسانی‌ها ({count})",
-  "updates.bannerMessage": "Updates are available ({count}).",
-  "updates.bannerView": "View updates",
-  "updates.bannerDismiss": "Dismiss",
-  "updates.bannerRegionLabel": "Update notice"
+  "updates.bannerMessage": "به‌روزرسانی‌هایی موجود است ({count}).",
+  "updates.bannerView": "مشاهده به‌روزرسانی‌ها",
+  "updates.bannerDismiss": "نادیده گرفتن",
+  "updates.bannerRegionLabel": "اعلان به‌روزرسانی"
 }

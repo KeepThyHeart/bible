@@ -2781,8 +2781,8 @@
   "updates.badgeLabel": "التحديثات المتاحة: {count}",
   "moduleManagerDialog.openUpdates": "فتح التحديثات",
   "moduleManagerDialog.openUpdatesCount": "فتح التحديثات ({count})",
-  "updates.bannerMessage": "Updates are available ({count}).",
-  "updates.bannerView": "View updates",
-  "updates.bannerDismiss": "Dismiss",
-  "updates.bannerRegionLabel": "Update notice"
+  "updates.bannerMessage": "تتوفر تحديثات ({count}).",
+  "updates.bannerView": "عرض التحديثات",
+  "updates.bannerDismiss": "تجاهل",
+  "updates.bannerRegionLabel": "إشعار التحديث"
 }

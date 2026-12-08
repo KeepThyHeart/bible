@@ -2766,8 +2766,8 @@
   "updates.badgeLabel": "עדכונים זמינים: {count}",
   "moduleManagerDialog.openUpdates": "פתח עדכונים",
   "moduleManagerDialog.openUpdatesCount": "פתח עדכונים ({count})",
-  "updates.bannerMessage": "Updates are available ({count}).",
-  "updates.bannerView": "View updates",
-  "updates.bannerDismiss": "Dismiss",
-  "updates.bannerRegionLabel": "Update notice"
+  "updates.bannerMessage": "יש עדכונים זמינים ({count}).",
+  "updates.bannerView": "הצגת עדכונים",
+  "updates.bannerDismiss": "התעלמות",
+  "updates.bannerRegionLabel": "הודעת עדכון"
 }

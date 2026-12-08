@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -96,5 +98,22 @@ describe('UpdateBanner', () => {
     window.removeEventListener('command:app:checkForUpdates', handler);
     expect(handler).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('update-banner')).toBeNull();
+  });
+
+  it('shows an icon so it stands apart from the tour hint', () => {
+    useUpdateBannerStore.getState().announce(useUpdatesStore.getState());
+    renderBar();
+    expect(screen.getByTestId('update-banner-icon')).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+describe('UpdateBanner strings', () => {
+  const keys = ['updates.bannerMessage', 'updates.bannerView', 'updates.bannerDismiss', 'updates.bannerRegionLabel'];
+  const load = (l: string) => JSON.parse(readFileSync(resolve(__dirname, `../../../locales/${l}/ui.json`), 'utf8')) as Record<string, string>;
+  const en = load('en');
+  it.each(['ar', 'es', 'fa-IR', 'he-IL', 'hi', 'pt-BR', 'ru', 'zh-Hans'])('%s is translated, keeps {count}', (l) => {
+    const t = load(l);
+    for (const k of keys) expect(t[k], `${l} ${k}`).not.toBe(en[k]);
+    expect(t['updates.bannerMessage']).toContain('{count}');
   });
 });
