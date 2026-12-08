@@ -225,7 +225,8 @@
       "offline": "دون اتصال",
       "about": "حول",
       "notifications": "الإشعارات",
-      "account": "الحساب"
+      "account": "الحساب",
+      "privacy": "الخصوصية"
     },
     "textSize": {
       "decreaseAll": "تصغير مقياس النص (الكتاب المقدس والدراسة والواجهة)",
@@ -384,6 +385,7 @@
       "desktopOnly": "الملاحظات والتظليلات والإشارات المرجعية وحفظ الأعداد وخطط القراءة وقوائم الصلاة متاحة في تطبيق سطح المكتب.",
       "license": "مرخَّص بموجب <strong>رخصة جنو العمومية الإصدار 3.0</strong> (GPL-3.0).",
       "licenseDetails": "هذا البرنامج حر في الاستخدام والتعديل والتوزيع بموجب شروط GPL v3. ونرحّب بالشيفرة المصدرية والمساهمات.",
+      "geoipCredit": "تحديد الموقع الجغرافي لعنوان IP بواسطة DB-IP",
       "viewOnGithub": "عرض على GitHub",
       "credits": "تم تحويل معظم نسخ الكتاب المقدس والتفاسير والقواميس من وحدات مشروع The SWORD Project، التي توزعها جمعية CrossWire Bible Society (crosswire.org). تسري حقوق النشر والترخيص الخاصان بكل وحدة."
     },
@@ -520,6 +522,10 @@
         "heading-per-verse": {
           "name": "عناوين الأعداد",
           "description": "عنوان لكل عدد مع اقتباس العدد تحته"
+        },
+        "reference-first": {
+          "name": "Reference first",
+          "description": "Bold reference on the first verse, then verse numbers, one verse per line"
         }
       },
       "formatShortcutHint": "اضغط {first}–{last} لاختيار تنسيق",
@@ -531,13 +537,17 @@
       "verseNumbersParenthetical": "بين قوسين (16)",
       "verseNumbersSuperscript": "مرتفعة ¹⁶",
       "verseNumbersNone": "بلا",
+      "verseNumbersNumber": "أرقام",
+      "referenceFirstVerse": "عند الآية الأولى",
+      "parenthesesLabel": "أقواس",
       "headingLevelLabel": "مستوى العنوان",
       "quoteMarksLabel": "علامات الاقتباس",
       "quoteMarksNone": "بلا",
       "commentPlaceholdersLabel": "مساحة للتعليق تحت كل عدد",
       "verseHeading": "العدد {verse}",
       "commentPlaceholderText": "[تعليقات على {reference}]",
-      "verseNumbersFirstFull": "المرجع كاملاً عند الآية الأولى (يو 3:16)، ثم الأرقام"
+      "verseNumbersFirstFull": "المرجع كاملاً عند الآية الأولى (يو 3:16)، ثم الأرقام",
+      "boldReferencesLabel": "Bold references and verse numbers"
     }
   },
   "feedbackDialog": {
@@ -899,7 +909,7 @@
     "book": "سفر {number}"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "اكتب مرجعًا أو ابحث... (مثل يوحنا 3:16، فداء)",
+    "typeABookOrReference": "اكتب سفرًا أو مرجعًا... (مثل: يوحنا 3:16)",
     "oldTestament": "العهد القديم",
     "newTestament": "العهد الجديد",
     "noMatchingBooks": "لا توجد أسفار مطابقة",

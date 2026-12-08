@@ -22,6 +22,7 @@ import ExtensionSettingsRenderer from './extensions/ExtensionSettingsRenderer';
 import type { BlockDecision } from './extensions/marketplaceTypes';
 import { useExtensionUiStore } from '../extensions/extensionUiStore';
 import { useVerseDecorationStore } from '../extensions/verseDecorationStore';
+import { openModuleManager } from '../utils/openModuleManager';
 
 /**
  * "Show verse decorations" toggle (task 0036, P0.1a; design doc §13).
@@ -442,6 +443,24 @@ export function ExtensionsSection({ initialExpand }: ExtensionsSectionProps): JS
       >
         {t('extensionsSection.experimentalNote')}
       </p>
+      {/* Content modules (Bibles, commentaries, dictionaries...) are not extensions, but this is
+          where people look for "what is installed". Point them at the Module Manager. */}
+      <div
+        data-testid="extensions-modules-pointer"
+        className="flex items-center justify-between gap-3 text-sm rounded px-3 py-2"
+        style={{ border: '1px solid var(--theme-border-primary)', color: 'var(--theme-text-secondary)' }}
+      >
+        <span>{t('extensionsSection.modulesPointer')}</span>
+        <button
+          type="button"
+          data-testid="extensions-open-module-manager"
+          onClick={() => openModuleManager()}
+          className="shrink-0 px-3 py-1.5 text-sm font-medium rounded"
+          style={{ border: '1px solid var(--theme-border-primary)', color: 'var(--theme-text-primary)' }}
+        >
+          {t('extensionsSection.openModuleManager')}
+        </button>
+      </div>
       <div
         role="tablist"
         aria-label={t('extensions.tabs.label')}

@@ -52,7 +52,7 @@ const inst = (abbreviation: string, name: string, module_id: number, update = fa
   is_indexed: true, update_available: update, usage_count: 0, user_hidden: false,
 });
 const job = (abbreviation: string, stage: InstallJob['stage'], jobId: number): InstallJob => ({
-  jobId, moduleId: `cat-${abbreviation}`, name: abbreviation, abbreviation, stage, bytesDone: 0, updatedAt: 0,
+  jobId, kind: 'install', moduleId: `cat-${abbreviation}`, name: abbreviation, abbreviation, stage, bytesDone: 0, updatedAt: 0,
 });
 
 function setJobs(...jobs: InstallJob[]) {

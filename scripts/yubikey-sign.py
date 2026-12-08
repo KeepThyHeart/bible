@@ -324,6 +324,18 @@ def cmd_setup(args):
             sys.exit(f'OpenPGP applet {session.version} cannot generate Ed25519 keys '
                      '(needs YubiKey firmware 5.2.3 or later).')
 
+        # Refuse to destroy a pinned catalog key: once it is gone, installs that
+        # trust only it can never accept another catalog.
+        try:
+            current = raw_public_key(card_public_key(session)) \
+                if session.get_algorithm_attributes(KEY_REF.SIG).algorithm_id == EDDSA_ALGORITHM_ID else None
+        except Exception:  # empty slot / unreadable: nothing pinned to lose
+            current = None
+        if current and current in pinned_keys() and not args.destroy_pinned_key:
+            sys.exit(f'This YubiKey holds a PINNED catalog signing key ({current[:8]}...); `setup` would '
+                     'destroy it permanently.\nPin and vouch for a replacement key first (see '
+                     'trustedCatalogKeys.ts), then re-run with --destroy-pinned-key if you really mean it.')
+
         print(f'Resetting OpenPGP applet on YubiKey {info.serial}...', file=sys.stderr)
         session.reset()
         session.verify_admin(DEFAULT_ADMIN_PIN)
@@ -505,6 +517,8 @@ def main():
                        help='confirm wiping all existing OpenPGP keys on the YubiKey')
     setup.add_argument('--no-touch', action='store_true',
                        help='do not require a physical touch for each signature')
+    setup.add_argument('--destroy-pinned-key', action='store_true',
+                       help='allow wiping a key that is pinned in OFFICIAL_PUBLIC_KEYS (irrecoverable)')
     setup.set_defaults(func=cmd_setup)
 
     pubkey = sub.add_parser('pubkey', help='print the hex public key of the signing slot')

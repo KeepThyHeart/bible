@@ -225,7 +225,8 @@
       "offline": "آفلاین",
       "about": "درباره",
       "notifications": "اعلان‌ها",
-      "account": "حساب"
+      "account": "حساب",
+      "privacy": "حریم خصوصی"
     },
     "textSize": {
       "decreaseAll": "کاهش مقیاس متن (کتاب مقدس، مطالعه و رابط)",
@@ -384,6 +385,7 @@
       "desktopOnly": "یادداشت‌ها، هایلایت‌ها، نشانک‌ها، حفظ کلام، برنامه‌های مطالعه و فهرست‌های دعا در برنامهٔ رایانه‌ای موجودند.",
       "license": "تحت مجوز <strong>GNU General Public License v3.0</strong> (GPL-3.0) منتشر شده است.",
       "licenseDetails": "این نرم‌افزار طبق شرایط GPL v3 برای استفاده، تغییر و توزیع آزاد است. کد منبع و مشارکت‌ها پذیرفته می‌شود.",
+      "geoipCredit": "موقعیت‌یابی جغرافیایی IP از DB-IP",
       "viewOnGithub": "مشاهده در GitHub",
       "credits": "بیشتر کتاب‌های مقدس، تفسیرها و فرهنگ‌های لغت از ماژول‌های The SWORD Project تبدیل شده‌اند که توسط CrossWire Bible Society (crosswire.org) توزیع می‌شوند. حق نشر و مجوز هر ماژول به‌طور جداگانه اعمال می‌شود."
     },
@@ -520,6 +522,10 @@
         "heading-per-verse": {
           "name": "عنوان برای هر آیه",
           "description": "یک عنوان برای هر آیه و متن آیه در زیر آن"
+        },
+        "reference-first": {
+          "name": "Reference first",
+          "description": "Bold reference on the first verse, then verse numbers, one verse per line"
         }
       },
       "formatShortcutHint": "برای انتخاب قالب {first}–{last} را فشار دهید",
@@ -531,13 +537,17 @@
       "verseNumbersParenthetical": "در پرانتز (16)",
       "verseNumbersSuperscript": "بالانویس ¹⁶",
       "verseNumbersNone": "هیچ",
+      "verseNumbersNumber": "اعداد",
+      "referenceFirstVerse": "روی آیه اول",
+      "parenthesesLabel": "پرانتز",
       "headingLevelLabel": "سطح عنوان",
       "quoteMarksLabel": "نشانه‌های نقل‌قول",
       "quoteMarksNone": "هیچ",
       "commentPlaceholdersLabel": "جا برای نظر در زیر هر آیه",
       "verseHeading": "آیهٔ {verse}",
       "commentPlaceholderText": "[نظرات دربارهٔ {reference}]",
-      "verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها"
+      "verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها",
+      "boldReferencesLabel": "Bold references and verse numbers"
     }
   },
   "feedbackDialog": {
@@ -899,7 +909,7 @@
     "book": "کتاب {number}"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "یک ارجاع تایپ کنید یا جستجو کنید... (مثلاً یوحنا 3:16، نجات)",
+    "typeABookOrReference": "نام کتاب یا یک ارجاع را تایپ کنید... (مثلاً یوحنا 3:16)",
     "oldTestament": "عهد عتیق",
     "newTestament": "عهد جدید",
     "noMatchingBooks": "کتاب مطابقی یافت نشد",

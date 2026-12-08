@@ -1,5 +1,5 @@
 {
-  "downloads.description": "Vozes e outros downloads opcionais. Cada um é verificado antes de ser usado. Os downloads exigem que as solicitações web sejam permitidas em Privacidade.",
+  "downloads.description": "Downloads salvos neste dispositivo, como as vozes para leitura em voz alta. Cada recurso baixa o que precisa na primeira vez que é usado. Remover um libera espaço; ele é baixado de novo quando for preciso.",
   "downloads.download": "Baixar",
   "downloads.update": "Atualizar",
   "downloads.retry": "Tentar novamente",
@@ -9,7 +9,7 @@
   "downloads.downloading": "{percent}%",
   "downloads.installed": "Instalado",
   "downloads.total": "Neste dispositivo: {size}",
-  "downloads.empty": "Nada para baixar.",
+  "downloads.empty": "Nada foi baixado ainda.",
   "downloads.unverified": "não verificado",
   "downloads.managedInModuleManager": "Gerenciado no Gerenciador de módulos"
 }

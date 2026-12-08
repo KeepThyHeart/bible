@@ -125,6 +125,7 @@ export interface BiblePaneContextValue {
   setSelectedVerse: (verseId: number) => void;
   canGoBack: () => boolean;
   goBack: () => void;
+  canGoForward: () => boolean;
   getHistory: () => any[];
   navigateToHistoryEntry: (index: number) => void;
   saveScrollPosition: (scrollTop: number) => void;
@@ -177,6 +178,7 @@ export interface BiblePaneContextValue {
   handlePreviousChapter: () => void;
   handleNextChapter: () => void;
   goBackWithScroll: () => void;
+  goForwardWithScroll: () => void;
   navigateToHistoryEntryWithScroll: (index: number) => void;
 
   // Verse interaction

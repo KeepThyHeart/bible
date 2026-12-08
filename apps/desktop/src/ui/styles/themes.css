@@ -2394,6 +2394,23 @@
   --theme-verse-select-rgb: 250 204 21;
 }
 
+/* Original-language (Greek/Hebrew) words in Study mode's interlinear. A green
+   that stays apart from the blue Strong's links and the amber selection:
+   green-700 (5.0:1 on white) on light grounds, green-400 (9:1 on near-black)
+   on dark ones. */
+:root {
+  --theme-interlinear-original: #15803D;
+  --theme-interlinear-original-hover: #166534;
+}
+[data-theme="dark"],
+[data-theme="midnight"],
+[data-theme="high-contrast"],
+[data-theme="slate"],
+[data-theme="sunset"] {
+  --theme-interlinear-original: #4ADE80;
+  --theme-interlinear-original-hover: #86EFAC;
+}
+
 :root {
   --theme-verse-select-border: rgb(var(--theme-verse-select-rgb));
   /* Mixed into the page background rather than laid over it with alpha -

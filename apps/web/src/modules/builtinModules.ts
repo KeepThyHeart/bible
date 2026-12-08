@@ -24,6 +24,7 @@ import { gamesModule } from './games/binding';
 import { annotationsModule } from './annotations/binding';
 import { memoryWebModule } from './memory/binding';
 import { accountsModule } from './accounts/binding';
+import { usageStatsModule } from './usage-stats/binding';
 
 const plain = ([manifest, binding]: readonly [FeatureModuleManifest, FeatureModuleBinding?]): WebFeatureModule => ({ manifest, binding });
 
@@ -44,6 +45,7 @@ export const BUILTIN_MODULES: readonly WebFeatureModule[] = [
   notificationsModule,
   gamesModule,
   annotationsModule,
+  usageStatsModule,
   memoryWebModule, // flag `localUserDb` (off by default): web Memory needs the local user database
   accountsModule,
 ];

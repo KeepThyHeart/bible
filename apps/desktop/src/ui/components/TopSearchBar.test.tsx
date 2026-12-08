@@ -14,6 +14,9 @@ vi.mock('../stores/useSearchStore', async () => {
     // through it, so a stub would be asserting the test's own rule.
     normalizeSearchQuery: actual.normalizeSearchQuery,
     isIdeasSelectable: actual.isIdeasSelectable,
+    // Real rule over the mocked state; web requests treated as allowed.
+    useIdeasNeedsWebRequests: () =>
+      actual.ideasNeedsWebRequests(mockSearchState as any, { allowWebRequests: true, loaded: true }),
     useSearchStore: (selector?: (s: any) => any) => selector ? selector(mockSearchState) : mockSearchState,
   };
 });

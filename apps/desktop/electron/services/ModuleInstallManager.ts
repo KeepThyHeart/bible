@@ -32,6 +32,14 @@ export type InstallJobStage =
 
 export interface InstallJob {
   jobId: number;
+  /**
+   * `install` adds a module; `update` replaces an installed one with the newer
+   * catalog version (task 0250), keeping the old one until the new file is
+   * verified.
+   */
+  kind: 'install' | 'update';
+  /** For an update: the registry id of the installed copy being replaced. */
+  replacesModuleId?: number;
   /** Catalog module id (the key `module:install` takes). */
   moduleId: string;
   catalogId?: number;
@@ -52,6 +60,7 @@ export interface InstallJob {
 /** The slice of `ModuleController` the manager needs (a seam for tests). */
 export interface InstallController {
   installModule(moduleId: string, catalogId?: number, hooks?: InstallHooks): Promise<InstallationResult>;
+  updateModule(installedModuleId: number, hooks?: InstallHooks): Promise<InstallationResult>;
   cancelDownload(queueId: number): void;
   getDownloadProgress(queueId: number): DownloadProgress | undefined;
   getAvailableModules(): CatalogModule[];
@@ -91,6 +100,7 @@ export class ModuleInstallManager {
     const catalogEntry = this.safeCatalog().find((m) => m.module_id === moduleId);
     const job: InstallJob = {
       jobId: this.nextJobId++,
+      kind: 'install',
       moduleId,
       catalogId,
       name: catalogEntry?.name ?? moduleId,
@@ -105,11 +115,57 @@ export class ModuleInstallManager {
     return { ...job };
   }
 
+  /**
+   * Queue an update of an installed module to the catalog version `update`
+   * names. Same de-duplication as {@link enqueue}: a module already queued or
+   * running (install or update) returns that job.
+   */
+  enqueueUpdate(update: {
+    installedModuleId: number;
+    catalogModuleId: string;
+    name: string;
+    abbreviation: string;
+    downloadSizeBytes?: number;
+  }): InstallJob {
+    for (const state of this.jobs.values()) {
+      if (state.job.moduleId !== update.catalogModuleId) continue;
+      if (this.isActive(state.job)) return { ...state.job };
+    }
+    for (const [id, state] of this.jobs) {
+      if (state.job.moduleId === update.catalogModuleId) this.jobs.delete(id);
+    }
+    const job: InstallJob = {
+      jobId: this.nextJobId++,
+      kind: 'update',
+      replacesModuleId: update.installedModuleId,
+      moduleId: update.catalogModuleId,
+      name: update.name,
+      abbreviation: update.abbreviation,
+      stage: 'queued',
+      bytesDone: 0,
+      bytesTotal: update.downloadSizeBytes || undefined,
+      updatedAt: this.now(),
+    };
+    this.jobs.set(job.jobId, { job, cancelRequested: false });
+    this.pump();
+    return { ...job };
+  }
+
   /** Retry a failed or cancelled job: queue its module again. */
   retry(jobId: number): InstallJob | undefined {
     const state = this.jobs.get(jobId);
     if (!state || (state.job.stage !== 'failed' && state.job.stage !== 'cancelled')) return undefined;
-    return this.enqueue(state.job.moduleId, state.job.catalogId);
+    const { job } = state;
+    if (job.kind === 'update' && job.replacesModuleId !== undefined) {
+      return this.enqueueUpdate({
+        installedModuleId: job.replacesModuleId,
+        catalogModuleId: job.moduleId,
+        name: job.name,
+        abbreviation: job.abbreviation,
+        downloadSizeBytes: job.bytesTotal,
+      });
+    }
+    return this.enqueue(job.moduleId, job.catalogId);
   }
 
   /**
@@ -211,7 +267,7 @@ export class ModuleInstallManager {
   private async run(state: JobState): Promise<void> {
     const { job } = state;
     try {
-      const result = await this.getController().installModule(job.moduleId, job.catalogId, {
+      const hooks: InstallHooks = {
         onQueued: (queueId) => {
           state.queueId = queueId;
           // A cancel that arrived before the queue entry existed.
@@ -220,7 +276,10 @@ export class ModuleInstallManager {
         onStage: (stage) => {
           if (!state.cancelRequested) this.setStage(state, stage);
         },
-      });
+      };
+      const result = job.kind === 'update' && job.replacesModuleId !== undefined
+        ? await this.getController().updateModule(job.replacesModuleId, hooks)
+        : await this.getController().installModule(job.moduleId, job.catalogId, hooks);
       if (result.success) {
         // Installed and registered: report it even if a cancel arrived too late to stop it.
         job.installedModuleId = result.moduleId;

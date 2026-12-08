@@ -1,0 +1,70 @@
+# Flatpak manifest for Keep Thy Heart Bible Reader (Flathub submission form).
+# Repackages the official, attested GitHub release .deb; nothing is compiled here.
+#
+# App id (decided 2026-12-05; domain verification, see packaging/README.md): com.keepthyheart.bible-desktop.
+# Per release, update the `url` and `sha256` of the deb source below (and add a <release> to the metainfo).
+app-id: com.keepthyheart.bible-desktop
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: '26.08'
+command: keep-thy-heart-bible-reader
+separate-locales: false
+
+finish-args:
+  # Display: Wayland where available, X11 as fallback; shared IPC is needed by X11 (MIT-SHM).
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  # GPU rendering for Chromium.
+  - --device=dri
+  # Audio playback (audio passages, recitation feedback) and microphone (optional recitation
+  # feature; speech is processed locally). PulseAudio socket covers both.
+  - --socket=pulseaudio
+  # Module catalog downloads and the optional web requests.
+  - --share=network
+  # Electron's safeStorage keeps the database encryption key in the Secret Service (libsecret).
+  - --talk-name=org.freedesktop.secrets
+  # No filesystem access: import/export uses the file chooser portal.
+  # User data lives in the sandbox's ~/.var/app/<app-id>/config, not ~/.config as with the deb.
+
+modules:
+  - name: keep-thy-heart-bible-reader
+    buildsystem: simple
+    build-commands:
+      # Unpack the deb (an ar archive holding data.tar.xz); flatpak-builder cannot do this itself.
+      - ar x keep-thy-heart-bible-reader.deb
+      - mkdir -p extracted && tar -xf data.tar.xz -C extracted
+      # electron-builder installs to "/opt/Keep Thy Heart Bible Reader/" (note the spaces).
+      - mkdir -p /app/main
+      - cp -a "extracted/opt/Keep Thy Heart Bible Reader/." /app/main/
+      # chrome-sandbox cannot be setuid in a Flatpak; zypak provides the sandbox instead.
+      - rm -f /app/main/chrome-sandbox
+      - install -Dm755 keep-thy-heart-bible-reader.sh /app/bin/keep-thy-heart-bible-reader
+      - install -Dm644 com.keepthyheart.bible-desktop.desktop /app/share/applications/com.keepthyheart.bible-desktop.desktop
+      - install -Dm644 com.keepthyheart.bible-desktop.metainfo.xml /app/share/metainfo/com.keepthyheart.bible-desktop.metainfo.xml
+      # The icon the deb ships (rasterised from admin/brand/icon.svg at build time), renamed to the app id.
+      - install -Dm644 extracted/usr/share/icons/hicolor/512x512/apps/keep-thy-heart-bible-reader.png /app/share/icons/hicolor/512x512/apps/com.keepthyheart.bible-desktop.png
+    sources:
+      # RELEASE-UPDATE: change url + sha256 for each new version.
+      - type: file
+        url: https://github.com/KeepThyHeart/bible/releases/download/v1.0.0/keep-thy-heart-bible-reader_1.0.0_amd64.deb
+        sha256: b85eaae39112483e3b2844a0c40846e43c7f4d64fdc6545570ddb390ddff4cdf
+        dest-filename: keep-thy-heart-bible-reader.deb
+        only-arches: [x86_64]
+        x-checker-data:
+          type: json
+          url: https://api.github.com/repos/KeepThyHeart/bible/releases/latest
+          version-query: .tag_name | sub("^v"; "")
+          url-query: .assets[] | select(.name|endswith("_amd64.deb")) | .browser_download_url
+      - type: script
+        dest-filename: keep-thy-heart-bible-reader.sh
+        commands:
+          - export TMPDIR="$XDG_RUNTIME_DIR/app/$FLATPAK_ID"
+          - mkdir -p "$TMPDIR"
+          - exec zypak-wrapper /app/main/keep-thy-heart-bible-reader --ozone-platform-hint=auto "$@"
+      - type: file
+        path: com.keepthyheart.bible-desktop.desktop
+      - type: file
+        path: com.keepthyheart.bible-desktop.metainfo.xml

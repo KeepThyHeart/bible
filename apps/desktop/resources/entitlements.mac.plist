@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Hardened-runtime entitlements for the notarised macOS build (used only when
+  electron-builder.branding.cjs turns hardenedRuntime on, i.e. when Developer ID
+  signing and notarisation credentials are present).
+
+  The first three are electron-builder's defaults, which Electron needs.
+  audio-input is added because the hardened runtime otherwise denies microphone
+  access outright (no permission prompt appears), and the optional recitation
+  feature listens to the user. NSMicrophoneUsageDescription in the Info.plist is
+  still required on top of this; it is set in the electron-builder configs.
+-->
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+  </dict>
+</plist>

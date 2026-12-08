@@ -23,7 +23,7 @@ interface ModuleProvenanceDto {
   license_spdx: string | null;
   license_url: string | null;
 }
-import type { StarterPack, OfferedStarterPack, CatalogModule } from '@bible/core';
+import type { StarterPack, OfferedStarterPack, CatalogModule, ModuleUpdateCandidate } from '@bible/core';
 import { DownloadService } from '../services/DownloadService';
 import { validateString, validatePositiveInt } from '../utils/validation';
 import { ModuleInstallManager, type InstallJob } from '../services/ModuleInstallManager';
@@ -552,6 +552,22 @@ async function installModulePackFromPath(
 }
 
 /**
+ * After any catalog refresh, mark the installed modules the fresh catalogs
+ * offer a newer version of (task 0250). Best-effort: a failure here must not
+ * turn a successful refresh into an error.
+ */
+function syncUpdateMarksAfterRefresh(): void {
+  try {
+    const updates = requireModuleController().syncUpdateMarks();
+    if (updates.length > 0) {
+      log.info(`[ModuleManager] ${updates.length} module update(s) available: ${updates.map((u) => `${u.abbreviation} ${u.installedVersion} -> ${u.availableVersion}`).join(', ')}`);
+    }
+  } catch (error) {
+    log.warn('[ModuleManager] Could not mark module updates after a catalog refresh:', error);
+  }
+}
+
+/**
  * Register module management IPC handlers
  */
 export function registerModuleHandlers(_ipc: IpcMain): void {
@@ -987,6 +1003,35 @@ export function registerModuleHandlers(_ipc: IpcMain): void {
     }
   );
 
+  // Every installed module with a newer version in the cached catalogs (task
+  // 0250). No network: it reads what the last catalog refresh stored, and
+  // records the result in `update_available` for the Module Manager's badge.
+  ipcHandler<[], ModuleUpdateCandidate[]>('module:get-updates', () => {
+    initializeModuleManager();
+    return requireModuleController().syncUpdateMarks();
+  });
+
+  // Queue an update in the background install manager (task 0250): the new
+  // version is downloaded and verified before it replaces the installed one.
+  // Progress is polled through `module:install-jobs`, like an install.
+  ipcHandler<[number], InstallJob>('module:update-start', (installedModuleId) => {
+    validatePositiveInt(installedModuleId, 'installedModuleId');
+    initializeModuleManager();
+    const update = requireModuleController()
+      .getModuleUpdates()
+      .find((u) => u.installedModuleId === installedModuleId);
+    if (!update) {
+      throw new IpcKnownError('not_found', 'No update available for this module');
+    }
+    return installManager.enqueueUpdate({
+      installedModuleId,
+      catalogModuleId: update.catalogModuleId,
+      name: update.name,
+      abbreviation: update.abbreviation,
+      downloadSizeBytes: update.downloadSizeBytes,
+    });
+  });
+
   // Check for updates
   ipcHandler<[number], { hasUpdate: boolean; currentVersion?: string; availableVersion?: string }>(
     'module:check-for-updates',
@@ -1168,7 +1213,9 @@ export function registerModuleHandlers(_ipc: IpcMain): void {
       validatePositiveInt(repositoryId, 'repositoryId');
       initializeModuleManager();
       log.info(`[IPC] Refreshing catalog for repository: ${repositoryId}`);
-      return await requireCatalogController().refreshCatalog(repositoryId);
+      const refreshed = await requireCatalogController().refreshCatalog(repositoryId);
+      syncUpdateMarksAfterRefresh();
+      return refreshed;
     }
   );
 
@@ -1177,7 +1224,9 @@ export function registerModuleHandlers(_ipc: IpcMain): void {
     async () => {
       initializeModuleManager();
       log.info('[IPC] Refreshing all catalogs');
-      return await requireCatalogController().refreshAllCatalogs();
+      const refreshed = await requireCatalogController().refreshAllCatalogs();
+      syncUpdateMarksAfterRefresh();
+      return refreshed;
     }
   );
 

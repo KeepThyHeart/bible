@@ -18,6 +18,7 @@ import { xrefGraphManifest } from './xref-graph/manifest.js';
 import { audioManifest } from './audio/manifest.js';
 import { gamesManifest } from './games/manifest.js';
 import { accountsManifest } from './accounts/manifest.js';
+import { usageStatsManifest } from './usage-stats/manifest.js';
 
 export interface ServerModuleEntry {
   readonly manifest: FeatureModuleManifest;
@@ -46,4 +47,5 @@ export const serverModules: readonly ServerModuleEntry[] = [
     },
   },
   { manifest: accountsManifest, load: () => import('./accounts/routes.js') },
+  { manifest: usageStatsManifest, load: () => import('./usage-stats/routes.js') },
 ];

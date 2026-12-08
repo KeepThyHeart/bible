@@ -15,6 +15,7 @@ import {
 } from '../internals/navigationHistory';
 import {
   canGoBackVisit as canGoBackVisitStack,
+  currentVisit,
   popVisit,
   pushVisit,
   saveVisitScrollTop,
@@ -40,6 +41,10 @@ export interface NavigationSlice {
   canGoBackVisit: (panelId: string) => boolean;
   /** Undo the last view change: return to the chapter viewed before this one. */
   goBackVisit: (panelId: string) => Promise<void>;
+  /** True when Back has been used and nothing has navigated since. */
+  canGoForwardVisit: (panelId: string) => boolean;
+  /** Redo a Back: return to the chapter Back last left. */
+  goForwardVisit: (panelId: string) => Promise<void>;
   /** The Back button's stack, oldest first. Exposed for tests and the toolbar. */
   getVisitStack: (panelId: string) => ChapterVisit[];
   /** Record a chapter view. Called by every path that changes the chapter. */
@@ -200,6 +205,7 @@ export const createNavigationSlice: StateCreator<BibleState, [], [], NavigationS
         navigationHistory: [entry],
         historyIndex: 0,
         visitStack: [visit],
+        forwardStack: [],
         openTabs,
       }, createDefaultPanelState);
     }
@@ -218,19 +224,37 @@ export const createNavigationSlice: StateCreator<BibleState, [], [], NavigationS
 
   _pushVisit: (panelId: string, visit: ChapterVisit) => {
     const ps = get().getPanelState(panelId);
+    const top = currentVisit(ps.visitStack);
+    // A new view change abandons whatever Back had stepped off, as in a
+    // browser. Staying in the chapter on screen is not a view change.
+    const sameChapter = !!top && top.bookNumber === visit.bookNumber && top.chapter === visit.chapter;
     set({
       panels: updatePanelState(get().panels, panelId, {
         visitStack: pushVisit(ps.visitStack, visit),
+        ...(sameChapter || ps.forwardStack.length === 0 ? {} : { forwardStack: [] }),
       }, createDefaultPanelState),
     });
   },
 
   goBackVisit: async (panelId: string) => {
-    const popped = popVisit(get().getPanelState(panelId).visitStack);
-    if (!popped) return;
+    const ps = get().getPanelState(panelId);
+    const leaving = currentVisit(ps.visitStack);
+    const popped = popVisit(ps.visitStack);
+    if (!popped || !leaving) return;
 
     set({
-      panels: updatePanelState(get().panels, panelId, { visitStack: popped.stack }, createDefaultPanelState),
+      panels: updatePanelState(get().panels, panelId, {
+        visitStack: popped.stack,
+        // Forward returns here, to the verse and scroll offset being left.
+        forwardStack: [...ps.forwardStack, {
+          ...leaving,
+          // The top is recorded on arrival; the reader may have moved on to
+          // another verse of the chapter since.
+          ...(ps.selectedVerseId && ps.currentBook === leaving.bookNumber && ps.currentChapter === leaving.chapter
+            ? { verseId: ps.selectedVerseId }
+            : {}),
+        }],
+      }, createDefaultPanelState),
     });
 
     syncHistoryCursorToChapter(get(), set as (partial: Partial<BibleState>) => void, panelId, popped.target);
@@ -243,6 +267,33 @@ export const createNavigationSlice: StateCreator<BibleState, [], [], NavigationS
       popped.target.bookNumber,
       popped.target.chapter,
       popped.target.verseId,
+      { recordVisit: false },
+    );
+  },
+
+  canGoForwardVisit: (panelId: string) => get().getPanelState(panelId).forwardStack.length > 0,
+
+  goForwardVisit: async (panelId: string) => {
+    const ps = get().getPanelState(panelId);
+    const target = ps.forwardStack[ps.forwardStack.length - 1];
+    if (!target) return;
+
+    // Pushed here rather than through `_pushVisit`, which would empty the
+    // forward stack this step is walking.
+    set({
+      panels: updatePanelState(get().panels, panelId, {
+        visitStack: pushVisit(ps.visitStack, target),
+        forwardStack: ps.forwardStack.slice(0, -1),
+      }, createDefaultPanelState),
+    });
+
+    syncHistoryCursorToChapter(get(), set as (partial: Partial<BibleState>) => void, panelId, target);
+
+    await get()._navigateWithoutHistory(
+      panelId,
+      target.bookNumber,
+      target.chapter,
+      target.verseId,
       { recordVisit: false },
     );
   },

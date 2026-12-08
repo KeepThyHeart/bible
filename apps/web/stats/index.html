@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Usage stats</title>
+  <!--
+    The operator dashboard: a second HTML entry, like games/play.html. It loads only src/stats
+    (no stores, plugin host or service worker registration). Served by the usage-stats module
+    at /stats to an allow-listed IP; `?mock=1` shows canned sample data (no server needed).
+  -->
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/src/stats/main.tsx"></script>
+</body>
+</html>

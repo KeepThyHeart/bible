@@ -7,8 +7,16 @@
  * modal explaining what Advanced mode is and that the Layout button can
  * always restore the default arrangement instead.
  *
+ * Exception: dragging a tab within its own tab strip (reordering) is always
+ * allowed. `onWillDragPanel` therefore does not cancel; instead each place the
+ * tab could land is judged with `isAllowedWithoutAdvanced`, in
+ * `onWillShowOverlay` (suppresses the drop overlay, so no drop is offered) and
+ * `onWillDrop` (backstop). The dialog is raised once, when such a drag ends
+ * after hovering a disallowed target.
+ *
  * dockview offers three cancelable hooks for this:
- *   - `onWillDragPanel` / `onWillDragGroup` - fire *before* the drag begins.
+ *   - `onWillDragGroup` (and, for the rest of this paragraph's wording,
+ *     `onWillDragPanel` when it is cancelled) - fire *before* the drag begins.
  *     Cancel via `event.nativeEvent.preventDefault()`. Preferred: the user
  *     never sees a drag start at all, which reads better than starting a drag
  *     and then rejecting the drop.
@@ -37,6 +45,29 @@
 /** Whether a drag-and-drop pane operation should be intercepted right now. */
 export function shouldGateDrag(advancedPaneManagerEnabled: boolean): boolean {
   return !advancedPaneManagerEnabled;
+}
+
+/** Where dockview is about to offer a drop (its `DockviewGroupDropLocation`). */
+export type DropLocationKind = 'tab' | 'header_space' | 'content' | 'edge';
+
+/**
+ * Is this drop allowed while Advanced layout features are off?
+ *
+ * Reordering a tab inside its own tab strip is always allowed (the web app does
+ * the same). Anything else - another group, a pane edge, a group's content area
+ * (split / merge), or a drag whose source we cannot identify - stays advanced.
+ *
+ * @param kind where the drop would land
+ * @param sourceGroupId the dragged panel's group (from dockview's panel data)
+ * @param targetGroupId the group under the pointer (`undefined` for a pane edge)
+ */
+export function isAllowedWithoutAdvanced(
+  kind: DropLocationKind,
+  sourceGroupId: string | undefined,
+  targetGroupId: string | undefined,
+): boolean {
+  if (kind !== 'tab' && kind !== 'header_space') return false;
+  return !!sourceGroupId && sourceGroupId === targetGroupId;
 }
 
 /** A pointer position, in client coordinates. */

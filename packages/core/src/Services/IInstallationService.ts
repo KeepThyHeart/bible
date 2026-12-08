@@ -28,6 +28,17 @@ export interface InstallHooks {
  * Installation service interface
  * Handles module installation, verification, and removal
  */
+/** Extra install behaviour. */
+export interface InstallOptions {
+  /**
+   * The file is the user's own (Upload Module, drag-and-drop), not a download
+   * this app staged: copy it and leave it where it was.
+   */
+  keepSource?: boolean;
+  /** Update in place: replace this installed module once the new file is verified. */
+  replaceModuleId?: number;
+}
+
 export interface IInstallationService {
   /**
    * Install a native format module
@@ -35,13 +46,18 @@ export interface IInstallationService {
    * @param moduleInfo - Module metadata from catalog
    * @param verification - For a download: checked after unpacking and before
    *   the file is opened; a file that fails it is discarded.
+   * @param options - `replaceModuleId`: an update. The installed module with
+   *   this id is removed (its user data kept) only once the new file has passed
+   *   every check, just before it takes the old one's place, so a download or
+   *   verification failure leaves the installed version as it was.
    * @returns Installation result with module ID
    */
   installModule(
     sourcePath: string,
     moduleInfo: Partial<ModuleMetadata>,
     verification?: InstallVerification,
-    hooks?: InstallHooks
+    hooks?: InstallHooks,
+    options?: InstallOptions
   ): Promise<InstallationResult>;
 
   /**

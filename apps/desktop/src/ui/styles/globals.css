@@ -270,7 +270,10 @@
   }
 
   .font-hebrew {
-    font-family: 'Ezra SIL', 'Noto Serif', serif;
+    /* Pointed (vocalised) Hebrew needs a face with the niqqud and cantillation
+       marks: SBL Hebrew and Ezra SIL ship them, as do the system Hebrew fonts
+       listed after. */
+    font-family: 'SBL Hebrew', 'Ezra SIL', 'Noto Serif Hebrew', 'Noto Sans Hebrew', 'Times New Roman', 'Noto Serif', serif;
     font-size: 1.1em;
     direction: rtl;
   }

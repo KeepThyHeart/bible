@@ -188,7 +188,7 @@ describe('ModuleManagerDialog body (tabs, filter chips, table, details)', () => 
       cancelInstall,
       installJobs: [
         {
-          jobId: 1, moduleId: 'cat-BBB', name: 'Beta Bible', abbreviation: 'BBB', stage: 'downloading',
+          jobId: 1, kind: 'install', moduleId: 'cat-BBB', name: 'Beta Bible', abbreviation: 'BBB', stage: 'downloading',
           percent: 40, bytesDone: 400, bytesTotal: 1000, updatedAt: 0,
         },
       ],
@@ -212,7 +212,7 @@ describe('ModuleManagerDialog body (tabs, filter chips, table, details)', () => 
       retryInstall,
       installJobs: [
         {
-          jobId: 2, moduleId: 'cat-BBB', name: 'Beta Bible', abbreviation: 'BBB', stage: 'failed',
+          jobId: 2, kind: 'install', moduleId: 'cat-BBB', name: 'Beta Bible', abbreviation: 'BBB', stage: 'failed',
           error: 'Checksum verification failed', bytesDone: 0, updatedAt: 0,
         },
       ],

@@ -1,5 +1,5 @@
 {
-  "downloads.description": "‏Voices and other optional downloads. Each one is checked before it is used. Downloads need web requests to be allowed in Privacy.‏",
+  "downloads.description": "‏Downloads saved on this device, such as voices for reading aloud. Each feature downloads what it needs the first time it is used. Removing one frees space; it is downloaded again when next needed.‏",
   "downloads.download": "‏Download‏",
   "downloads.update": "‏Update‏",
   "downloads.retry": "‏Retry‏",
@@ -9,7 +9,7 @@
   "downloads.downloading": "‏{percent}%‏",
   "downloads.installed": "‏Installed‏",
   "downloads.total": "‏On this device: {size}‏",
-  "downloads.empty": "‏Nothing to download.‏",
+  "downloads.empty": "‏Nothing has been downloaded yet.‏",
   "downloads.unverified": "‏unverified‏",
   "downloads.managedInModuleManager": "‏Managed in Module Manager‏"
 }

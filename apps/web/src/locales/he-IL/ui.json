@@ -225,7 +225,8 @@
       "offline": "לא מקוון",
       "about": "אודות",
       "notifications": "התראות",
-      "account": "חשבון"
+      "account": "חשבון",
+      "privacy": "פרטיות"
     },
     "textSize": {
       "decreaseAll": "הקטנת קנה המידה של הטקסט (מקרא, לימוד וממשק)",
@@ -384,6 +385,7 @@
       "desktopOnly": "הערות, הדגשות, סימניות, שינון כתבי הקודש, תוכניות קריאה ורשימות תפילה זמינים ביישום לשולחן העבודה.",
       "license": "ברישיון <strong>GNU General Public License v3.0</strong> (GPL-3.0).",
       "licenseDetails": "תוכנה זו חופשית לשימוש, לשינוי ולהפצה בהתאם לתנאי ה-GPL v3. קוד המקור ותרומות מתקבלים בברכה.",
+      "geoipCredit": "מיקום גיאוגרפי לפי IP מאת DB-IP",
       "viewOnGithub": "צפייה ב-GitHub",
       "credits": "רוב המקראות, הפירושים והמילונים הומרו ממודולים של The SWORD Project, המופצים על ידי CrossWire Bible Society (crosswire.org). זכויות היוצרים והרישיון של כל מודול חלים."
     },
@@ -520,6 +522,10 @@
         "heading-per-verse": {
           "name": "כותרות פסוקים",
           "description": "כותרת לכל פסוק ומתחתיה הפסוק המצוטט"
+        },
+        "reference-first": {
+          "name": "Reference first",
+          "description": "Bold reference on the first verse, then verse numbers, one verse per line"
         }
       },
       "formatShortcutHint": "יש ללחוץ על {first}–{last} כדי לבחור תבנית",
@@ -531,13 +537,17 @@
       "verseNumbersParenthetical": "בסוגריים (16)",
       "verseNumbersSuperscript": "כתב עילי ¹⁶",
       "verseNumbersNone": "ללא",
+      "verseNumbersNumber": "מספרים",
+      "referenceFirstVerse": "בפסוק הראשון",
+      "parenthesesLabel": "סוגריים",
       "headingLevelLabel": "רמת כותרת",
       "quoteMarksLabel": "סימני ציטוט",
       "quoteMarksNone": "ללא",
       "commentPlaceholdersLabel": "מקום להערות מתחת לכל פסוק",
       "verseHeading": "פסוק {verse}",
       "commentPlaceholderText": "[הערות עבור {reference}]",
-      "verseNumbersFirstFull": "הפניה מלאה בפסוק הראשון (יוחנן 3:16), ואחריו מספרים"
+      "verseNumbersFirstFull": "הפניה מלאה בפסוק הראשון (יוחנן 3:16), ואחריו מספרים",
+      "boldReferencesLabel": "Bold references and verse numbers"
     }
   },
   "feedbackDialog": {
@@ -899,7 +909,7 @@
     "book": "ספר {number}"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "יש להקליד הפניה או חיפוש... (למשל יוחנן 3:16, גאולה)",
+    "typeABookOrReference": "יש להקליד ספר או הפניה... (למשל יוחנן 3:16)",
     "oldTestament": "הברית הישנה",
     "newTestament": "הברית החדשה",
     "noMatchingBooks": "אין ספרים תואמים",

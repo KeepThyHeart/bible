@@ -96,6 +96,8 @@ function normalizeTab(raw: unknown, fallback: {
     // Absent = on, matching DEFAULT_STUDY_OPTIONS: every session written before
     // this switch existed had the commentary-links row showing.
     showCommentaryLinks: raw.showCommentaryLinks !== false,
+    // Absent = off, the default: the Strong's row did not exist before.
+    showStrongsNumbers: raw.showStrongsNumbers === true,
   };
 }
 

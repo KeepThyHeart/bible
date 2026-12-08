@@ -29,8 +29,8 @@ const ok = <T,>(value: T) => Promise.resolve(value);
 
 function entry(over: Record<string, unknown> = {}) {
   return {
-    id: 'tts-voice:amy', kind: 'tts-voice', title: 'Amy', license: 'CC-BY-4.0', status: 'available',
-    version: '1', size: 1000, storedBytes: 0, pinned: false, verified: true, ...over,
+    id: 'tts-voice:amy', kind: 'tts-voice', title: 'Amy', license: 'CC-BY-4.0', status: 'installed',
+    version: '1', size: 1000, storedBytes: 1000, pinned: false, verified: true, ...over,
   };
 }
 const snap = (entries: unknown[], active = 0, storedBytes = 0) => ({ entries, active, storedBytes });
@@ -50,18 +50,40 @@ afterEach(() => {
 });
 
 describe('DownloadsSection', () => {
-  it('re-reads the catalogs on open, so newly offered assets appear without a restart', async () => {
-    mocks.refresh.mockImplementation(() => ok(snap([entry(), entry({ id: 'similar-neighbours', kind: 'data', title: 'Similar passages' })])));
+  it('re-reads the catalogs on open, so an update offered since startup shows without a restart', async () => {
+    mocks.refresh.mockImplementation(() => ok(snap([entry(), entry({ id: 'similar-neighbours', kind: 'data', title: 'Similar passages', status: 'update-available', storedBytes: 900 })])));
     render(<DownloadsSection />);
     expect(await screen.findByText('Similar passages')).toBeInTheDocument();
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('renders manager rows and installs by id', async () => {
+  it('lists only what is on the device, not everything a catalog offers', async () => {
+    mocks.list.mockImplementation(() => ok(snap([
+      entry({ id: 'tts-voice:amy', title: 'Amy', status: 'installed', storedBytes: 1000 }),
+      entry({ id: 'tts-voice:ryan', title: 'Ryan', status: 'available' }),
+      entry({ id: 'tts-voice:joe', title: 'Joe', status: 'downloading', progress: { id: 'x', loaded: 1, total: 10 } }),
+    ], 0, 1000)));
     render(<DownloadsSection />);
     expect(await screen.findByText('Amy')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /downloads.download/ }));
+    expect(screen.getByText('Joe')).toBeInTheDocument();
+    expect(screen.queryByText('Ryan')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /downloads.download/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the empty text when nothing has been downloaded', async () => {
+    mocks.list.mockImplementation(() => ok(snap([entry({ status: 'available', storedBytes: 0 })])));
+    render(<DownloadsSection />);
+    expect(await screen.findByText('downloads.empty')).toBeInTheDocument();
+    expect(screen.queryByText('Amy')).not.toBeInTheDocument();
+  });
+
+  it('updates and removes on-device rows by id', async () => {
+    mocks.list.mockImplementation(() => ok(snap([entry({ status: 'update-available', storedBytes: 1000 })], 0, 1000)));
+    render(<DownloadsSection />);
+    await userEvent.click(await screen.findByRole('button', { name: 'downloads.update: Amy' }));
     expect(mocks.install).toHaveBeenCalledWith('tts-voice:amy');
+    await userEvent.click(screen.getByRole('button', { name: 'downloads.remove: Amy' }));
+    expect(mocks.remove).toHaveBeenCalledWith('tts-voice:amy');
   });
 
   it('shows the entry error text when the code has no catalog entry', async () => {

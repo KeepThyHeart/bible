@@ -46,8 +46,8 @@ const BibleToolbar: React.FC = () => {
     displayMode,
     showHistoryDropdown,
     setShowHistoryDropdown,
-    canGoBack,
     goBackWithScroll,
+    goForwardWithScroll,
     navigateToHistoryEntryWithScroll,
     setVersionSelectorTabId,
     setShowSelector,
@@ -72,6 +72,10 @@ const BibleToolbar: React.FC = () => {
   // getState() so the open menu re-renders when a click navigates.
   const history = useBibleStore(s => s.panels.get(panelId)?.navigationHistory ?? NO_HISTORY);
   const historyIndex = useBibleStore(s => s.panels.get(panelId)?.historyIndex ?? -1);
+  // Subscribed, not called through the context's canGoBack(), so the buttons
+  // enable and disable the moment either stack changes.
+  const canBack = useBibleStore(s => (s.panels.get(panelId)?.visitStack?.length ?? 0) > 1);
+  const canForward = useBibleStore(s => (s.panels.get(panelId)?.forwardStack?.length ?? 0) > 0);
 
   if (!activeTab || openTabs.length === 0) return null;
 
@@ -84,22 +88,36 @@ const BibleToolbar: React.FC = () => {
     >
       {/* Left: History + Display mode + Parallel */}
       <div className="flex flex-wrap items-stretch min-w-0 flex-shrink">
-        {/* Back: undoes the last view change, off the visit stack rather than
-            the history cursor. See stores/bible/internals/visitStack.ts. */}
+        {/* Back / Forward: browser-style, off the visit stack rather than the
+            history cursor. See stores/bible/internals/visitStack.ts. Plain
+            arrows (rtl-flipped), not chevrons, so they don't read as the
+            previous/next chapter controls. */}
         <button
           onClick={() => goBackWithScroll()}
-          disabled={!canGoBack()}
+          disabled={!canBack}
           className="flex items-center px-2.5 hover:bg-background-active disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           style={{ borderInlineEnd: '1px solid var(--theme-border-primary)', borderRadius: 0 }}
           title={t('biblePane.goBackTitle')}
           aria-label={t('biblePane.goBackTitle')}
+          data-testid="bible-nav-back"
         >
-          <svg className="w-4 h-4" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+          <svg className="w-4 h-4 rtl-mirror" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
           </svg>
         </button>
-        {/* No forward button: Back plus the history menu covers it, and the
-            menu names where it is going instead of leaving the reader to guess. */}
+        <button
+          onClick={() => goForwardWithScroll()}
+          disabled={!canForward}
+          className="flex items-center px-2.5 hover:bg-background-active disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          style={{ borderInlineEnd: '1px solid var(--theme-border-primary)', borderRadius: 0 }}
+          title={t('biblePane.goForwardTitle')}
+          aria-label={t('biblePane.goForwardTitle')}
+          data-testid="bible-nav-forward"
+        >
+          <svg className="w-4 h-4 rtl-mirror" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          </svg>
+        </button>
         {/* History dropdown */}
         <div className="relative flex items-stretch" ref={historyAnchorRef}>
           <button

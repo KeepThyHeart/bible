@@ -64,7 +64,8 @@ SearchController.performSearch(query, options)
                 | searchVerseProximity | searchBoolean | searchFuzzy
                 | searchRegex | searchStrongs
       -> (0 results?) retry with generateCharacterVariantQuery()   // "Aenon" -> "Ænon"
-      -> (1..9 results?) addFuzzyMatches()
+      -> (1..9 results?) addFuzzyMatches()          // coverage gate, multi-word only
+      -> (0 results?)    correctSpelling()          // misspelled words -> nearest real word
       -> filter by options.range
       -> deduplicateResults() -> rankResults() -> slice(maxResults ?? 200)
 ```
@@ -74,6 +75,47 @@ Modules are held in a `Map<abbreviation, IBibleRepository>` passed to the constr
 - `searchVersesWithHighlighting(fts5Query, {limit})` - verse-level FTS5 with `highlight()`, returning `<strong><u>...</u></strong>` markup. `extractMatchesFromHighlightedText` walks that markup to recover match offsets in plain text, which is how stemmed matches ("walk" -> "walked") get highlighted correctly.
 - Proximity uses a **book-level** index inside the module DB: `ensureSearchTablesExist()`, `isBookIndexed(book)`, `buildBookIndex(book)`, then `searchBookFTS5(book, "NEAR(a b, 10)")`. When FTS5 returns no `offsets()` for the NEAR query, the service falls back to `searchProximityInBook(book, terms, distance)`; otherwise it maps character offsets back to verses via `getVerseIdAtPosition` / `getVersePosition`.
 - Strong's search goes to `searchByStrongsNumber(variants, range)` on the interlinear table, with the range pushed into SQL. `WordFamilyService` (injected via `setWordFamilyService`) supplies related numbers when `options.includeRelatedWords` is set; relatives score 0.8 against the primary's 1.0.
+
+### Approximate (fuzzy) matches
+
+One rule set, in core, for desktop, web and every other caller (task 0248; the
+web-only `fuzzyGate: 'coverage'` option and the old `'any-term'` default are
+gone). The rules themselves live in `src/Services/Search/FuzzyMatching.ts`; the
+service applies them. All of it is behind `options.autoFuzzy` (default on), and
+every row it adds has `type: 'fuzzy'`.
+
+- **1-9 exact hits, multi-word query** (`addFuzzyMatches` ->
+  `addCoverageFuzzyMatches`): stop words (`ENGLISH_STOP_WORDS` plus
+  thou/thee/thy/thine/ye/unto/hath/doth/shalt/wilt/art/o) neither count nor are
+  required. With N significant terms a verse must match `max(2, ceil(0.6 N))` of
+  them; with fewer than two significant terms, every term. A term matches a
+  verse word only if the word is one of its *forms* (`isWordForm`: the stem plus
+  one short inflectional ending - `loved` -> love, loveth, loving, lovers - with
+  a doubled final consonant allowed: `sin` -> sinned). A different word that
+  merely starts the same way does not count ("knowledge" for "know", "seventy"
+  for "seven", "against" for "again", "faithfully" for "faith"), and one word
+  counts for one term at most. Ranked by coverage, then match span, then Bible
+  order; at most 30 rows. One-word queries get nothing (the index already
+  stems), and phrase/boolean/proximity/regex/Strong's queries are not
+  supplemented.
+- **0 hits, multi-word query or quoted phrase** (`correctSpelling`): each word
+  the module's vocabulary lacks is replaced by `suggestCorrection` - the nearest
+  vocabulary word with the same first letter, within `maxEditsForLength` edits
+  (under 4 letters: none; 4-5: 1; 6-8: 2; 9+: 3; an adjacent swap is one edit),
+  ties to the more frequent word; stop words are never corrected. The query
+  then runs again (plus the coverage supplement if that finds under 10). If any
+  unknown word has no correction the result stays empty, and so does a query
+  whose words all exist but never occur together ("prodigal son") - an empty
+  list, and the Ideas suggestion, beat a guess. The vocabulary is read once per
+  repository (`vocabularyFor`, ~0.3 s for the KJV) and cached.
+- **`~word`** (`searchFuzzy`): the prefix search it always was, plus the
+  vocabulary words at the *nearest* edit distance (capped by length), so
+  `~sheperd` finds "shepherd" and not "shewed".
+
+Tests: `src/Services/Search/FuzzyMatching.test.ts` (the rules),
+`BibleSearchService.fuzzyGate.test.ts` (in-memory stand-in, no module data) and
+`BibleSearchService.fuzzyRegression.test.ts` (real KJV: expected verses present,
+known junk absent, misspellings recovered).
 
 ### Where the keyword index lives
 
@@ -137,7 +179,7 @@ When chasing a ranking bug, trace where the target verse sits after each stage -
 - **Boolean queries need parentheses.** `SearchQueryParser.hasBooleanOperators` returns true only when the query contains one, so `faith OR hope` is a literal multi-word search while `(faith OR hope)` is a boolean one. That is deliberate - it keeps `believed not` from being read as an operator - but it is not discoverable, and the operators are matched case-insensitively so `(love and peace)` works too.
 - **Bare negation returns nothing.** FTS5's `NOT` is binary, so `(NOT wicked)` has no left-hand match set to subtract from and `searchBoolean` returns `[]` rather than scanning the whole Bible. Use the binary form, `(faith NOT works)` or `(faith AND NOT works)`. (Until this was fixed, `(NOT wicked)` returned the verses that *contain* "wicked" - the exact opposite of the query.)
 - **Proximity search silently skips read-only modules.** The book index is written *into the module database*, so a bundled module inside a macOS `.app` or a mounted AppImage cannot be indexed. `ensureSearchTablesExist()` returning true is not sufficient - a shipped module can carry empty index tables - so `buildBookIndex` is wrapped and `isReadOnlyDatabaseError` failures `continue` rather than throw. That module contributes no proximity results at all, with no user-visible signal.
-- **"Fuzzy" is wildcard prefix matching, not edit distance.** `buildFuzzyPattern` emits `term*`. `levenshteinDistance` exists but is only used by `findFuzzyMatchedWords` to decide what to *highlight*. Auto-fuzzy only fires when the result count is between 1 and 9 - zero results deliberately skip it.
+- **Approximate matches are word forms and spelling corrections, never "any word of the query".** See "Approximate (fuzzy) matches" above. Before task 0248 the desktop default added every verse sharing any single query word (Genesis 1:1 led the approximate list for almost any query), and zero results were never corrected.
 - **Regex search is O(whole Bible) in JavaScript.** FTS5 cannot do it, so `searchRegex` calls `repo.getBook()` for every book in scope and tests each verse.
 - **Deduplication is by `verseId` alone, across modules.** Searching KJV and ESV together yields each verse once, from whichever module the `Map` iterated first. Insertion order therefore decides which translation the user sees.
 - **`score` is nearly decorative for keyword results.** Almost every path assigns `1.0` (Strong's word-family relatives get `0.8`). Ordering comes from `rankResults`: exact before fuzzy, then an exact-phrase boost for multi-word queries, then canonical verse order.

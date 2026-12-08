@@ -95,8 +95,10 @@ do nothing is absent rather than inert. Which ones apply comes from core's
 
 | Option | Formats | Effect |
 |---|---|---|
-| Reference | all four | Before, After, or None |
-| Verse numbers | all four | In parentheses (16), Superscript ¹⁶, Full reference on first verse (`(John 3:16)` then `(17)`; the separate reference block is dropped), or None |
+| Reference | all but Reference first | Before, After, On first verse (in place of the first verse's number, instead of a block; not offered for an inline quote), or None. Reference first is always On first verse |
+| Verse numbers | all | Numbers, Superscript ¹⁶, or None. Older saved styles (`parenthetical`, `first-full`, `first-full-bare`) are read as Numbers plus the matching reference and parentheses settings |
+| Parentheses | all | `(16)` and `(John 3:16)` rather than bare; shown only when there is a plain number or a first-verse reference |
+| Bold references and verse numbers | all | The reference wherever it is placed, and every verse number; shown only when there is something to bold |
 | Heading level | Verse headings | H1–H6 |
 | Quote marks | Inline quote | `“”`, `‘’`, or none |
 | Room to comment | Numbered quote, Verse headings | A labelled paragraph under each verse |

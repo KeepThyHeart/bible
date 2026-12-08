@@ -130,9 +130,78 @@
           "type": "boolean",
           "description": "Accounts with end-to-end encrypted sync (the sync server at /api/sync/v1 and the account screens). Needs localUserDb. Settings live in the accounts block; see docs/accounts/operator.md.",
           "default": false
+        },
+        "usageStats": {
+          "type": "boolean",
+          "description": "Privacy-first usage statistics (web only; the desktop app never sends any): daily aggregate counts by country, region and city (only where at least k visitors were seen), chapters, searches and features, kept in <app state dir>/usage-stats/stats.db and shown on the operator dashboard at /stats. See the usageStats block. Needs usageStats.operatorToken and usageStats.allowIps for the dashboard.",
+          "default": false
         }
       },
       "additionalProperties": false
+    },
+    "usageStats": {
+      "type": "object",
+      "description": "Usage stats settings (used when features.usageStats is true). Never sent to browsers.",
+      "additionalProperties": false,
+      "properties": {
+        "operatorToken": {
+          "type": "string",
+          "minLength": 24,
+          "description": "Secret the operator signs in to /stats with (at least 24 characters). Without it, or without allowIps, the dashboard is off (404)."
+        },
+        "allowIps": {
+          "type": "array",
+          "description": "IPs or CIDR ranges (IPv4 or IPv6) allowed to reach /stats. Anyone else gets 403. Empty means nobody.",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "k": {
+          "type": "integer",
+          "minimum": 2,
+          "description": "Minimum visitors a region or city needs in a day before it is stored or shown; smaller places are folded into the country (Redacted).",
+          "default": 10
+        },
+        "restrictedCountries": {
+          "type": "array",
+          "description": "ISO 3166 alpha-2 codes of countries recorded at country level only (no region or city). Replaces the built-in list.",
+          "items": { "type": "string", "pattern": "^[A-Za-z]{2}$" }
+        },
+        "extraRestrictedCountries": {
+          "type": "array",
+          "description": "Country codes added to the restricted list (built-in or restrictedCountries).",
+          "items": { "type": "string", "pattern": "^[A-Za-z]{2}$" },
+          "default": []
+        },
+        "geoipFile": {
+          "type": "string",
+          "description": "GeoIP City database (MMDB), relative to the data directory. Without it every visitor is recorded as location unknown.",
+          "default": "geoip/dbip-city-lite.mmdb"
+        },
+        "dbFile": {
+          "type": "string",
+          "description": "The stats database, relative to the app state directory.",
+          "default": "usage-stats/stats.db"
+        },
+        "retentionDays": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "description": "Delete daily rows older than this many days. null keeps everything.",
+          "default": null
+        },
+        "flushSeconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 3600,
+          "description": "How often today's counts are written to the database.",
+          "default": 60
+        },
+        "site": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,40}$",
+          "description": "Name of this site; mixed into the daily visitor hash and shown on the dashboard.",
+          "default": "web"
+        }
+      }
     },
     "assets": {
       "type": "object",

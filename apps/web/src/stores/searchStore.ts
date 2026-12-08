@@ -1,4 +1,5 @@
 import { Store } from './Store';
+import { noteSearch } from '../modules/usage-stats/signal';
 import { bibleStore } from './bibleStore';
 import { STRONGS_LOAD_MORE_STEP, SEMANTIC_LOAD_MORE_STEP, SEMANTIC_MAX_RESULTS } from './searchPaging';
 import { parseReference, headerBookAliases } from '../components/Header';
@@ -244,15 +245,16 @@ class SearchStore extends Store {
 
   /** Run the current search again with the same type and translations (e.g. once the connection is back, B-184). */
   retryLast(): Promise<void> {
-    return this.performSearch(this.query, this.searchType, this.lastKeywordModules.length > 0 ? this.lastKeywordModules : undefined);
+    return this.performSearch(this.query, this.searchType, this.lastKeywordModules.length > 0 ? this.lastKeywordModules : undefined, { count: false });
   }
 
-  async performSearch(query: string, type?: 'keyword' | 'semantic', modules?: string[]): Promise<void> {
+  /** `opts.count: false` marks an internal re-run (retry, toggle, type switch) that must not count as a new search in the usage stats. */
+  async performSearch(query: string, type?: 'keyword' | 'semantic', modules?: string[], opts?: { count?: boolean }): Promise<void> {
     if (!this.search || !query.trim()) return;
 
     // Auto-detect Strong's numbers
     if (STRONGS_PATTERN.test(query.trim())) {
-      return this.performStrongsSearch(query.trim(), modules);
+      return this.performStrongsSearch(query.trim(), modules, opts);
     }
 
     this.query = query;
@@ -293,6 +295,8 @@ class SearchStore extends Store {
     // A pasted RTL reference can carry RLM/LRM marks; the header strips them too.
     const ref = parseReference(stripBidiControls(query), headerBookAliases(getLocalizer(i18n.language)));
     this.detectedRefVerseId = ref ? refToVerseId(ref.book, ref.chapter, ref.verse) : null;
+    // Anonymous usage stats: the search TYPE only, never the query (no-op while the module is off).
+    if (opts?.count !== false) noteSearch(this.searchType === 'semantic' ? 'semantic' : ref ? 'reference' : 'keyword');
 
     this.notify();
 
@@ -349,8 +353,9 @@ class SearchStore extends Store {
   /**
    * Perform a Strong's number search with word family resolution.
    */
-  async performStrongsSearch(number: string, modules?: string[]): Promise<void> {
+  async performStrongsSearch(number: string, modules?: string[], opts?: { count?: boolean }): Promise<void> {
     if (!this.search) return;
+    if (opts?.count !== false) noteSearch('strongs');
 
     // Strip optional strongs: prefix for display
     const displayNum = number.replace(/^strongs:/i, '').toUpperCase();
@@ -564,7 +569,7 @@ class SearchStore extends Store {
   toggleIncludeRelated(): void {
     this.includeRelated = !this.includeRelated;
     if (this.strongsMode && this.query) {
-      this.performStrongsSearch(this.query, this.strongsModules);
+      this.performStrongsSearch(this.query, this.strongsModules, { count: false });
     }
   }
 
@@ -644,7 +649,7 @@ class SearchStore extends Store {
 
   /** Switch from semantic results to keyword results view */
   switchToKeywordResults(modules?: string[]): void {
-    this.performSearch(this.query, 'keyword', modules ?? this.lastKeywordModules);
+    this.performSearch(this.query, 'keyword', modules ?? this.lastKeywordModules, { count: false });
   }
 
   close(): void {
@@ -703,7 +708,7 @@ class SearchStore extends Store {
         : this.lastSemanticModules;
       const active = bibleStore.getActiveTab()?.moduleAbbr;
       const modules = remembered.length > 0 ? remembered : (active ? [active] : undefined);
-      this.performSearch(this.query, type, modules);
+      this.performSearch(this.query, type, modules, { count: false });
     }
   }
 

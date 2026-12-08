@@ -212,6 +212,84 @@
    land on the English line and not on the Strong's button below it.
    ============================================= */
 
+/* Compact stacked layout.
+
+   Sizes are em multiples of the pane's own Bible font size (the value Ctrl+wheel,
+   the Fonts preferences and the Global Font Scale slider all feed), NOT fixed
+   Tailwind sizes: that is what makes the interlinear follow the same zoom as
+   Standard and Reading text. A column is as wide as the longer of its English
+   and its original word, columns sit a small gap apart, and nothing carries a
+   margin beyond that gap - a verse takes about the room SwordSearcher gives it. */
+.interlinear-stacked,
+.interlinear-inline {
+  --interlinear-fs: calc(
+    var(--pane-font-size-bible, var(--bible-font-size, 20px))
+    * var(--global-font-scale, 1)
+  );
+}
+
+.interlinear-stacked {
+  font-size: calc(var(--interlinear-fs) * var(--interlinear-english-scale, 0.8));
+  line-height: 1.2;
+  column-gap: 0.7em;
+  row-gap: 0.5em;
+}
+
+.interlinear-stacked .interlinear-english {
+  line-height: 1.2;
+}
+
+.interlinear-stacked .interlinear-original-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.5em;
+  /* Pointed Hebrew carries marks above and below the letters; a tighter line
+     height lets them touch the English above. */
+  line-height: 1.45;
+}
+
+.interlinear-stacked .interlinear-translit,
+.interlinear-stacked .interlinear-strongs-row {
+  font-size: 0.8em;
+  line-height: 1.2;
+}
+
+/* The original word: coloured by a theme token (light and dark values in
+   themes.css) and, when it carries a Strong's number, the link itself. */
+.interlinear-original {
+  color: var(--theme-interlinear-original);
+  font-size: 1.05em;
+}
+
+.interlinear-original.font-hebrew {
+  font-size: 1.15em;
+}
+
+.interlinear-inline .interlinear-original {
+  font-size: 1.1em;
+}
+
+.interlinear-original-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-align: center;
+}
+
+.interlinear-original-link:hover {
+  color: var(--theme-interlinear-original-hover);
+  text-decoration: underline;
+}
+
+.interlinear-original-link:focus-visible {
+  outline: 2px solid var(--theme-interlinear-original);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 /* The wash must hug the token. Any padding here would bleed the highlight into
    the gap between two columns and read as a wider selection than was made.
 

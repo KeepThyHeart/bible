@@ -67,6 +67,8 @@ export interface ModuleCrossReferences {
 
 interface CrossReferenceDisplayProps {
   moduleRefs: ModuleCrossReferences[];
+  /** The verse these are cross-references from: its own chapter and book print relative to it. */
+  verseId?: number;
   onNavigateToVerse?: (verseId: number) => void;
   showUserRefs?: boolean;
   userRefCount?: number;
@@ -174,6 +176,12 @@ export const ReferenceRun: React.FC<{
    * passes 'short' to match the web pane.
    */
   format?: BookNameFormat;
+  /**
+   * The verse these are cross-references from. A leading run in its own book
+   * prints relative to it ("19", "1:18-23"), as TSK does, so in-chapter
+   * references read as such.
+   */
+  contextVerseId?: number;
   onNavigateToVerse?: (verseId: number, endVerseId?: number) => void;
   onHoverReference?: (verseId: number, endVerseId: number | undefined, event: React.MouseEvent) => void;
   onLeaveReference?: () => void;
@@ -181,6 +189,7 @@ export const ReferenceRun: React.FC<{
   verseIds,
   maxRefs = MAX_COLLAPSED_REFS,
   format = 'medium',
+  contextVerseId,
   onNavigateToVerse,
   onHoverReference,
   onLeaveReference,
@@ -189,8 +198,10 @@ export const ReferenceRun: React.FC<{
   const [expanded, setExpanded] = useState(false);
 
   const segments = useMemo(
-    () => collapseReferencesStructured(verseIds, { format }),
-    [verseIds, format]
+    // The module's own order, not canon order: TSK lists the references
+    // nearest the verse first (its chapter, then its book).
+    () => collapseReferencesStructured(verseIds, { format, preserveOrder: true, contextVerseId }),
+    [verseIds, format, contextVerseId]
   );
 
   const refCount = segments.filter(s => s.type === 'ref').length;
@@ -277,10 +288,11 @@ export const ReferenceRun: React.FC<{
  */
 const ModuleRefRow: React.FC<{
   moduleRefs: ModuleCrossReferences;
+  verseId?: number;
   onNavigateToVerse?: (verseId: number) => void;
   onHoverReference?: (verseId: number, endVerseId: number | undefined, event: React.MouseEvent) => void;
   onLeaveReference?: () => void;
-}> = ({ moduleRefs, onNavigateToVerse, onHoverReference, onLeaveReference }) => {
+}> = ({ moduleRefs, verseId, onNavigateToVerse, onHoverReference, onLeaveReference }) => {
   const { t } = useI18n();
 
   if (moduleRefs.groups.length === 0) return null;
@@ -314,6 +326,7 @@ const ModuleRefRow: React.FC<{
               </strong>{' '}
               <ReferenceRun
                 verseIds={group.verseIds}
+                contextVerseId={verseId}
                 onNavigateToVerse={onNavigateToVerse}
                 onHoverReference={onHoverReference}
                 onLeaveReference={onLeaveReference}
@@ -337,6 +350,7 @@ const ModuleRefRow: React.FC<{
  */
 const CrossReferenceDisplay: React.FC<CrossReferenceDisplayProps> = ({
   moduleRefs,
+  verseId,
   onNavigateToVerse,
   showUserRefs = true,
   userRefCount = 0,
@@ -357,6 +371,7 @@ const CrossReferenceDisplay: React.FC<CrossReferenceDisplayProps> = ({
         <ModuleRefRow
           key={module.abbreviation}
           moduleRefs={module}
+          verseId={verseId}
           onNavigateToVerse={onNavigateToVerse}
           onHoverReference={show}
           onLeaveReference={hide}

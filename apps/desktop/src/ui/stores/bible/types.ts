@@ -48,6 +48,13 @@ export interface StudyModeOptions {
    * every verse can say so, not to hide the feature.
    */
   showCommentaryLinks: boolean;
+  /**
+   * The Strong's-number row under each interlinear word. Off by default: the
+   * original-language word is itself the Strong's link, so the number row only
+   * duplicates it. This switch brings the numbers back for readers who want to
+   * see them.
+   */
+  showStrongsNumbers: boolean;
 }
 
 import type { ChapterVisit } from './internals/visitStack';
@@ -62,14 +69,24 @@ export interface HistoryEntry {
   scrollTop?: number; // Scroll position to restore when navigating back/forward
 }
 
-// Default study mode options
+// Default study mode options for a pane that has never been configured: a
+// compact stacked interlinear and nothing else. (Saved choices always win over
+// these - see `sessionSlice.studyOptionsFor`.)
+//
+// `showInterlinear` is false HERE on purpose, though a Study pane opens with it
+// on: it is seeded on - in both `studyOptionsByTab` and the tab's toolbar
+// toggle - by `openBible`/`setDisplayMode` the first time a passage enters
+// Study mode (see useBibleStore.studyInterlinearDefault.test.ts). A Standard or
+// Reading tab must not report it on, or its toolbar icon and its options
+// disagree.
 export const DEFAULT_STUDY_OPTIONS: StudyModeOptions = {
-  showFootnotes: true,
-  showCrossReferences: true,
+  showFootnotes: false,
+  showCrossReferences: false,
   showInterlinear: false,
-  interlinearLayout: 'inline',
-  showUserCrossRefs: true,
-  showCommentaryLinks: true
+  interlinearLayout: 'stacked',
+  showUserCrossRefs: false,
+  showCommentaryLinks: false,
+  showStrongsNumbers: false,
 };
 
 // Open Bible translation tab
@@ -97,11 +114,14 @@ export interface BibleTab {
   showInterlinear?: boolean;
   showNotes?: boolean;
   /**
-   * Study mode's "Commentaries:" verse-links row. Undefined = on, matching
-   * `DEFAULT_STUDY_OPTIONS.showCommentaryLinks`, so a session written before
-   * this switch existed restores with the row still showing.
+   * Study mode's "Commentaries:" verse-links row. Undefined means a session
+   * written before this switch existed, which restores as on (the row was
+   * showing). New Study tabs write `false` explicitly - see `openBible` and
+   * `setDisplayMode`.
    */
   showCommentaryLinks?: boolean;
+  /** Study mode's Strong's-number row. Undefined = off (the default). */
+  showStrongsNumbers?: boolean;
 }
 
 /**
@@ -233,6 +253,12 @@ export interface BiblePanelState {
    * `internals/visitStack.ts`.
    */
   visitStack: ChapterVisit[];
+  /**
+   * Forward button state - chapters Back has stepped off, the most recent
+   * last. Back pushes here; Forward pops; any other chapter change empties it,
+   * as a browser does. Session-only: never persisted.
+   */
+  forwardStack: ChapterVisit[];
   versesByTab: Map<string, BibleVerse[]>;
   loadingByTab: Map<string, boolean>;
   errorByTab: Map<string, string | null>;
@@ -259,6 +285,7 @@ export function createDefaultPanelState(): BiblePanelState {
     historyIndex: -1,
     maxHistorySize: 10,
     visitStack: [],
+    forwardStack: [],
     versesByTab: new Map(),
     loadingByTab: new Map(),
     errorByTab: new Map(),

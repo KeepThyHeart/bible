@@ -16,7 +16,7 @@ import { useBiblePaneContext } from '../BiblePaneContext';
 import { GearIcon } from './PassageSettingsMenu';
 import ToolbarPopover from './ToolbarPopover';
 
-/** Preferences > Typography's list (font id as the value) and Preferences > Fonts' list (face name). */
+/** Preferences > Fonts' typography list (font id as the value) and its per-pane list (face name). */
 const TYPOGRAPHY_FONTS: PickableFont[] = AVAILABLE_FONT_FAMILIES.map(f => ({ ...f, value: f.id }));
 const PANE_FONTS: PickableFont[] = AVAILABLE_FONTS.map(f => ({ ...f, value: f.name, stack: f.css }));
 
@@ -100,12 +100,12 @@ const BibleSettingsMenu: React.FC = () => {
 
   const openAllSettings = () => {
     setOpen(false);
-    // The section where this pane's font values live: Fonts once the Bible pane
-    // has its own override there, Typography otherwise.
+    // Both open the Fonts tab: at the Bible pane's own panel once it has an
+    // override there, at the top (the global typography settings) otherwise.
     if (customized) {
       window.dispatchEvent(new CustomEvent('open-preferences-fonts', { detail: 'bible' }));
     } else {
-      window.dispatchEvent(new CustomEvent('open-preferences-section', { detail: 'typography' }));
+      window.dispatchEvent(new CustomEvent('open-preferences-section', { detail: 'fonts' }));
     }
   };
 

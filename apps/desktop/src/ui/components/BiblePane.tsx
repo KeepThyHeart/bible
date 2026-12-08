@@ -126,12 +126,13 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
   const highlights = useBibleHighlights(activeTab, currentBook, currentChapter, currentVerses, bibleTextRef);
 
   const {
-    goBackWithScroll, navigateToHistoryEntryWithScroll,
+    goBackWithScroll, goForwardWithScroll, navigateToHistoryEntryWithScroll,
   } = useBibleScrolling(
     panelId, bibleTextRef, selectedVerseRef, selectedVerseId,
     panel.previewVerseId,
     panel.scrollTrigger, panel.scrollMode, currentVerses, isLoading,
     panel.saveScrollPosition, panel.goBackVisit, panel.navigateToHistoryEntry,
+    panel.goForwardVisit,
   );
 
   const { handleMouseUpWithToolbar } = useBibleSelection(highlights.showFloatingToolbar);
@@ -173,6 +174,8 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
     selectionEndVerseId,
     activeTab, canGoBack: panel.canGoBackVisit,
     goBackWithScroll,
+    canGoForward: panel.canGoForwardVisit,
+    goForwardWithScroll,
     handlePreviousChapter, handleNextChapter,
     setCopyOptionsDialog: copyDialog.setCopyOptionsDialog,
     buildSelectionFromDOM: highlights.buildSelectionFromDOM,
@@ -239,7 +242,7 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
     setStudyPaneActiveTab: verseHandlers.setStudyPaneActiveTab,
     handleDetachPane,
     handlePreviousChapter, handleNextChapter,
-    goBackWithScroll, navigateToHistoryEntryWithScroll,
+    goBackWithScroll, goForwardWithScroll, navigateToHistoryEntryWithScroll,
     handleMouseUpWithToolbar, handleSetDisplayMode,
     versesWithNotes,
   });

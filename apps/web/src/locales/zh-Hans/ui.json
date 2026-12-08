@@ -225,7 +225,8 @@
       "offline": "离线",
       "about": "关于",
       "notifications": "通知",
-      "account": "账户"
+      "account": "账户",
+      "privacy": "隐私"
     },
     "textSize": {
       "decreaseAll": "缩小文字缩放（圣经、学习和界面文字）",
@@ -384,6 +385,7 @@
       "desktopOnly": "笔记、高亮、书签、经文背诵、读经计划和祷告清单可在桌面应用中使用。",
       "license": "采用 <strong>GNU 通用公共许可证 v3.0</strong>（GPL-3.0）授权。",
       "licenseDetails": "本软件可依据 GPL v3 条款自由使用、修改和分发。欢迎查看源代码并提交贡献。",
+      "geoipCredit": "IP 地理定位由 DB-IP 提供",
       "viewOnGithub": "在 GitHub 上查看",
       "credits": "大多数圣经、注释和词典均转换自 The SWORD Project 的模块，由 CrossWire Bible Society（crosswire.org）发布。每个模块各自的版权和许可协议仍然适用。"
     },
@@ -520,6 +522,10 @@
         "heading-per-verse": {
           "name": "逐节标题",
           "description": "每节经文单独设标题，正文引用列于标题之下"
+        },
+        "reference-first": {
+          "name": "出处在前",
+          "description": "首节以粗体显示出处，其后为节号，每节一行"
         }
       },
       "formatShortcutHint": "按 {first}–{last} 选择格式",
@@ -531,13 +537,17 @@
       "verseNumbersParenthetical": "括号形式 (16)",
       "verseNumbersSuperscript": "上标 ¹⁶",
       "verseNumbersNone": "无",
+      "verseNumbersNumber": "数字",
+      "referenceFirstVerse": "在第一节",
+      "parenthesesLabel": "括号",
       "headingLevelLabel": "标题级别",
       "quoteMarksLabel": "引号",
       "quoteMarksNone": "无",
       "commentPlaceholdersLabel": "在每节经文下方留出批注空间",
       "verseHeading": "第 {verse} 节",
       "commentPlaceholderText": "[{reference} 的批注]",
-      "verseNumbersFirstFull": "首节显示完整出处（约 3:16），其后只显示节号"
+      "verseNumbersFirstFull": "首节显示完整出处（约 3:16），其后只显示节号",
+      "boldReferencesLabel": "出处和节号加粗"
     }
   },
   "feedbackDialog": {
@@ -899,7 +909,7 @@
     "book": "第 {number} 卷"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "输入经文出处或搜索内容…（例如：约翰福音 3:16、救赎）",
+    "typeABookOrReference": "输入书卷名或经文出处...（例如：约翰福音 3:16）",
     "oldTestament": "旧约",
     "newTestament": "新约",
     "noMatchingBooks": "没有匹配的书卷",

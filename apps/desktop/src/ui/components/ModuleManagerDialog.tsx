@@ -3,6 +3,7 @@ import { MODULE_TYPES } from '@bible/core';
 import { useI18n } from '../contexts/useI18n';
 import { useModuleStore, ModuleType } from '../stores/useModuleStore';
 import type { ModuleInstallFilter, ModuleManagerTab } from '../stores/module/types';
+import { useUpdatesStore } from '../stores/useUpdatesStore';
 import { useNetworkStore } from '../stores/useNetworkStore';
 import { moduleAPI } from '../stores/module/moduleAPI';
 import { mergeAndSortModules, getTabTypes, type ModuleRow } from '../stores/module/moduleRows';
@@ -434,6 +435,8 @@ const ModuleManagerDialog: React.FC<ModuleManagerDialogProps> = ({ onClose, init
     [startBatch]
   );
 
+  const installedUpdateCount = installedModules.filter((m) => m.update_available).length;
+
   const handleInstallRow = (row: ModuleRow) => {
     const catalogModule = row.catalogModule;
     if (!catalogModule) return;
@@ -444,7 +447,11 @@ const ModuleManagerDialog: React.FC<ModuleManagerDialogProps> = ({ onClose, init
   const handleUpdateRow = (row: ModuleRow) => {
     const installedModule = row.installedModule;
     if (!installedModule) return;
-    void runRowAction(row, () => updateModule(installedModule.module_id));
+    void runRowAction(row, async () => {
+      await updateModule(installedModule.module_id);
+      // Drop it from the header badge's count.
+      void useUpdatesStore.getState().refreshModuleUpdates();
+    });
   };
 
   // Uninstall is destructive: it always goes through the confirm dialog first.
@@ -1105,7 +1112,21 @@ const ModuleManagerDialog: React.FC<ModuleManagerDialogProps> = ({ onClose, init
                     : t('moduleManagerDialog.footerInstalled')}
                 </span>
               )}
-              {!panelTab && installFilter === 'updates' && <span>{t('moduleManagerDialog.checkUpdates')}</span>}
+              {!panelTab && installFilter === 'updates' && (
+                <button
+                  type="button"
+                  className="text-accent hover:underline"
+                  onClick={() => {
+                    onClose();
+                    window.dispatchEvent(new CustomEvent('command:app:checkForUpdates'));
+                  }}
+                  data-testid="module-manager-open-updates"
+                >
+                  {installedUpdateCount > 0
+                    ? t('moduleManagerDialog.openUpdatesCount', { count: installedUpdateCount })
+                    : t('moduleManagerDialog.openUpdates')}
+                </button>
+              )}
             </div>
             <button
               onClick={onClose}

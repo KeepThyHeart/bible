@@ -1,6 +1,6 @@
 {
   "name": "bible",
-  "version": "1.0.0-beta.2",
+  "version": "1.0.0",
   "description": "Bible study software",
   "private": false,
   "workspaces": [
@@ -26,6 +26,7 @@
     "init:check": "node scripts/init/checks.js",
     "verify": "node admin/scripts/verify.js",
     "test:installer": "node admin/scripts/test-installer.js",
+    "winget:manifests": "node packaging/winget/update-manifests.mjs",
     "set-version": "node admin/scripts/set-version.js",
     "dev": "pnpm --filter @bible/desktop run dev",
     "dev:web": "pnpm --filter @bible/web run dev",

@@ -90,6 +90,14 @@ export interface LibraryChange {
    * hide/unhide). Consumers only care about the types they render.
    */
   moduleTypes: string[];
+  /**
+   * Abbreviations of modules that were updated in place: installed both before
+   * and after the reload (matched by `module_uuid`, else by abbreviation) with
+   * a different version or numeric module id. Open panes showing one of them
+   * must reload their content; the file name and abbreviation are unchanged,
+   * so nothing else tells them.
+   */
+  updatedAbbreviations?: string[];
 }
 
 /**

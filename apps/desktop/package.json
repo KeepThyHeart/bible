@@ -1,6 +1,6 @@
 {
   "name": "@bible/desktop",
-  "version": "1.0.0-beta.2",
+  "version": "1.0.0",
   "description": "Electron desktop application for Bible study",
   "main": "out/main/index.js",
   "scripts": {
@@ -12,7 +12,8 @@
     "prebuild": "pnpm run fonts && pnpm run icons",
     "dev": "cross-env ELECTRON_DISABLE_SANDBOX=1 electron-vite dev",
     "build": "electron-vite build",
-    "postbuild": "pnpm run rebuild-native",
+    "postbuild": "pnpm run rebuild-native && pnpm run check:lazy-imports",
+    "check:lazy-imports": "node scripts/check-lazy-imports.mjs",
     "i18n:pseudo": "node scripts/i18n-pseudo.js && node scripts/i18n-pseudo.js --rtl",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "typecheck:e2e": "tsc --noEmit -p e2e/tsconfig.json",
@@ -30,6 +31,9 @@
     "package:code-only:win": "pnpm run build && electron-builder --win --config electron-builder.code-only.yml",
     "package:code-only:mac": "pnpm run build && electron-builder --mac --config electron-builder.code-only.yml",
     "package:code-only:linux": "pnpm run build && electron-builder --linux --config electron-builder.code-only.yml",
+    "package:code-only:appx": "pnpm run build && pnpm run generate:appx-assets && electron-builder --win appx --config electron-builder.code-only.yml",
+    "package:code-only:snap": "pnpm run build && electron-builder --linux snap --config electron-builder.code-only.yml",
+    "generate:appx-assets": "node scripts/generate-appx-assets.mjs",
     "install:local": "node scripts/install-local.mjs",
     "uninstall:local": "node scripts/install-local.mjs --uninstall",
     "test": "vitest run",

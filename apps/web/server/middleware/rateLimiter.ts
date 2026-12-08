@@ -89,6 +89,8 @@ const TIER_BY_PREFIX: Record<string, RateLimitTier> = {
   'word-study': 'search',
   present: 'present',
   games: 'games',
+  // Usage beacons (task 0236): cheap and frequent, so the content tier; they also have their own per-client limit.
+  usage: 'content',
   hymns: 'content',
   bible: 'content',
   commentary: 'content',

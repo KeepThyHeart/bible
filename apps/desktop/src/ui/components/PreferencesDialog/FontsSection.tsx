@@ -1,17 +1,26 @@
 /**
  * FontsSection.tsx
  *
- * "Fonts" tab of the Preferences dialog: a list of collapsible
- * per-pane font settings panels. Extracted from PreferencesDialog.tsx
- * as part of the 2026-04-14 desktop cleanup (item 2.1).
+ * "Fonts" tab of the Preferences dialog. Everything about text size and
+ * typefaces lives here, in one tab:
+ *
+ *   1. Text scale and UI size (`TextScaleSettings`, formerly in General);
+ *   2. the global typography settings (`TypographySection`, formerly its own
+ *      "Typography" tab);
+ *   3. the collapsible per-pane font panels.
+ *
+ * The old `typography` section id is still accepted by the dialog and opens
+ * this tab (see PreferencesDialog's `SECTION_ALIASES`).
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PaneType, useTextSettingsStore } from '../../stores/useTextSettingsStore';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import { useI18n } from '../../contexts/useI18n';
 import { PANE_NAME_KEYS } from '../../utils/paneNames';
 import { PaneFontSettings } from './PaneFontSettings';
+import { TextScaleSettings } from './TextScaleSettings';
+import { TypographySection } from './TypographySection';
 
 /**
  * The panes that get their own font panel, and the catalog key for each one's
@@ -45,10 +54,14 @@ export const FontsSection: React.FC<{ initialPane?: PaneType }> = ({ initialPane
   const { globalFontScale } = usePreferencesStore();
   const [expandedPane, setExpandedPane] = useState<PaneType | null>(initialPane ?? null);
 
-  // When the section opens with a specific pane, expand it
+  const perPaneRef = useRef<HTMLElement>(null);
+
+  // When the section opens with a specific pane, expand it and bring the
+  // per-pane panels (below the global settings) into view.
   useEffect(() => {
     if (initialPane) {
       setExpandedPane(initialPane);
+      perPaneRef.current?.scrollIntoView?.({ block: 'start' });
     }
   }, [initialPane]);
 
@@ -56,33 +69,50 @@ export const FontsSection: React.FC<{ initialPane?: PaneType }> = ({ initialPane
     setExpandedPane((prev) => (prev === paneType ? null : paneType));
   }, []);
 
-  return (
-    <div className="space-y-3">
-      <p
-        className="text-xs mb-4"
-        style={{ color: 'var(--theme-text-secondary)' }}
-      >
-        {t('preferencesDialog.fontsIntro', { percent: Math.round(globalFontScale * 100) })}
-      </p>
+  const divider = { borderTop: '1px solid var(--theme-border-primary)' };
 
-      {PANE_CONFIGS.map((config) => (
-        <PaneFontSettings
-          key={config.type}
-          paneType={config.type}
-          label={t('preferencesDialog.paneFontLabel', {
-            // A nested catalog reference: `I18nService.resolveParams` flattens
-            // `{ key }` to a string before ICU sees it.
-            paneName: { key: PANE_NAME_KEYS[config.type] },
-          })}
-          sampleText={t(config.sampleKey)}
-          settings={settings[config.type]}
-          isExpanded={expandedPane === config.type}
-          onToggle={() => togglePane(config.type)}
-          onUpdate={(newSettings) => updateSettings(config.type, newSettings)}
-          onReset={() => resetSettings(config.type)}
-          globalFontScale={globalFontScale}
-        />
-      ))}
+  return (
+    <div className="space-y-8">
+      <TextScaleSettings />
+
+      <div className="pt-6" style={divider}>
+        <TypographySection />
+      </div>
+
+      <section ref={perPaneRef} className="space-y-3 pt-6" style={divider} aria-labelledby="fonts-per-pane-heading">
+        <h4
+          id="fonts-per-pane-heading"
+          className="text-sm font-semibold"
+          style={{ color: 'var(--theme-text-heading)' }}
+        >
+          {t('preferencesDialog.paneFontsHeading')}
+        </h4>
+        <p
+          className="text-xs mb-4"
+          style={{ color: 'var(--theme-text-secondary)' }}
+        >
+          {t('preferencesDialog.fontsIntro', { percent: Math.round(globalFontScale * 100) })}
+        </p>
+
+        {PANE_CONFIGS.map((config) => (
+          <PaneFontSettings
+            key={config.type}
+            paneType={config.type}
+            label={t('preferencesDialog.paneFontLabel', {
+              // A nested catalog reference: `I18nService.resolveParams` flattens
+              // `{ key }` to a string before ICU sees it.
+              paneName: { key: PANE_NAME_KEYS[config.type] },
+            })}
+            sampleText={t(config.sampleKey)}
+            settings={settings[config.type]}
+            isExpanded={expandedPane === config.type}
+            onToggle={() => togglePane(config.type)}
+            onUpdate={(newSettings) => updateSettings(config.type, newSettings)}
+            onReset={() => resetSettings(config.type)}
+            globalFontScale={globalFontScale}
+          />
+        ))}
+      </section>
     </div>
   );
 };

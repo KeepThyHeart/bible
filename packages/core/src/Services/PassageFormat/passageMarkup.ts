@@ -35,6 +35,7 @@ export const PASSAGE_MARKUP_FORMAT_IDS = [
   'blockquote-numbered',
   'heading-per-verse',
   'inline-quote',
+  'reference-first',
 ] as const;
 
 export type PassageMarkupFormatId = (typeof PASSAGE_MARKUP_FORMAT_IDS)[number];
@@ -44,13 +45,21 @@ export function isPassageMarkupFormat(id: string): id is PassageMarkupFormatId {
 }
 
 /**
- * How a verse number is written in front of its text.
- *
- * `first-full` writes the whole reference in parentheses before the first verse - `(John 3:16)` - and a bare
- * `(17)` before each later one, switching to `(4:1)` where a multi-chapter passage crosses a chapter. The
- * passage's own reference block is dropped for this style (it would only repeat what the first verse says).
+ * How a verse number is written in front of its text: `16` (or `(16)` with
+ * {@link PassageMarkupShapeOptions.parentheses}), superscript `¹⁶`, or nothing. Where a multi-chapter
+ * passage crosses a chapter the number carries it: `4:1`.
  */
-export type VerseNumberStyle = 'parenthetical' | 'superscript' | 'none' | 'first-full';
+export type VerseNumberStyle = 'number' | 'superscript' | 'none';
+
+/**
+ * Verse-number values written by earlier builds, still read from saved settings and from passages already
+ * in notes. {@link resolvePassageMarkupOptions} turns each into today's three settings:
+ *
+ * - `parenthetical` - `number` with parentheses.
+ * - `first-full` - reference `first-verse`, `number`, parentheses: `(John 3:16)` then `(17)`.
+ * - `first-full-bare` - the same without parentheses: `John 3:16` then `17`.
+ */
+export type LegacyVerseNumberStyle = 'parenthetical' | 'first-full' | 'first-full-bare';
 
 /** Quote marks around an inline quotation. */
 export type QuoteMarkStyle = 'double' | 'single' | 'none';
@@ -58,12 +67,12 @@ export type QuoteMarkStyle = 'double' | 'single' | 'none';
 /**
  * Where the reference goes.
  *
- * Deliberately the same three choices as the Advanced copy format's
- * `ReferencePosition`, spelled `before`/`after` rather than `start`/`end`
- * because here it names a *block* on one side of the passage, not a position
- * within a line.
+ * `before`/`after` name a *block* on one side of the passage (an inline quote
+ * puts it on the same line). `first-verse` puts it where the first verse's
+ * number would be - `John 3:16 For God...` - in place of a separate block. An
+ * inline quote has no first-verse label and treats it as `before`.
  */
-export type PassageReferencePosition = 'before' | 'after' | 'none';
+export type PassageReferencePosition = 'before' | 'after' | 'first-verse' | 'none';
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -71,6 +80,11 @@ export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export interface PassageMarkupShapeOptions {
   referencePosition: PassageReferencePosition;
   verseNumbers: VerseNumberStyle;
+  /**
+   * Parentheses around a plain verse number - `(16)` - and around the reference when it is on the first
+   * verse - `(John 3:16)`. A superscript number never takes them.
+   */
+  parentheses: boolean;
   /** Heading level for `heading-per-verse`. */
   headingLevel: HeadingLevel;
   /** Quote marks for `inline-quote`. */
@@ -85,6 +99,11 @@ export interface PassageMarkupShapeOptions {
    * in a passage rendered as one quotation.
    */
   commentPlaceholders: boolean;
+  /**
+   * Set the reference and verse numbers in bold (`<strong>` in HTML; the plain-text flavour never carries
+   * markup): the reference wherever it is placed, and every verse number shown.
+   */
+  boldReferences: boolean;
 }
 
 /** A fully resolved option set for one markup format. */
@@ -99,7 +118,10 @@ export interface PassageMarkupOptions extends FormatOptions, PassageMarkupShapeO
  * at all and a markup one written by an older build may be missing a field
  * added since.
  */
-export type PassageInsertOptions = FormatOptions & Partial<PassageMarkupShapeOptions>;
+export type PassageInsertOptions = FormatOptions &
+  Partial<Omit<PassageMarkupShapeOptions, 'verseNumbers'>> & {
+    verseNumbers?: VerseNumberStyle | LegacyVerseNumberStyle;
+  };
 
 /** One rendered line: the same content as HTML and as plain text. */
 export interface PassageMarkupLine {
@@ -152,25 +174,32 @@ export const PASSAGE_MARKUP_FORMATS: readonly PassageMarkupFormatMeta[] = [
     id: 'blockquote',
     name: 'Block quote',
     description: 'The whole passage as one quote, broken only where the text is',
-    controls: ['referencePosition', 'verseNumbers'],
+    controls: ['referencePosition', 'verseNumbers', 'parentheses', 'boldReferences'],
   },
   {
     id: 'blockquote-numbered',
     name: 'Numbered quote',
     description: 'A quote with each verse numbered, on its own line',
-    controls: ['referencePosition', 'verseNumbers', 'commentPlaceholders'],
+    controls: ['referencePosition', 'verseNumbers', 'parentheses', 'boldReferences', 'commentPlaceholders'],
   },
   {
     id: 'heading-per-verse',
     name: 'Verse headings',
     description: 'A heading per verse with the verse quoted beneath it',
-    controls: ['referencePosition', 'verseNumbers', 'headingLevel', 'commentPlaceholders'],
+    controls: ['referencePosition', 'verseNumbers', 'parentheses', 'boldReferences', 'headingLevel', 'commentPlaceholders'],
   },
   {
     id: 'inline-quote',
     name: 'Inline quote',
     description: 'Reference and quotation on one line, inside the sentence',
-    controls: ['referencePosition', 'verseNumbers', 'quoteMarks'],
+    controls: ['referencePosition', 'verseNumbers', 'parentheses', 'boldReferences', 'quoteMarks'],
+  },
+  {
+    id: 'reference-first',
+    name: 'Reference first',
+    description: 'The reference in bold on the first verse, then bare verse numbers, one verse per line',
+    // The reference is always on the first verse here, so there is no reference control.
+    controls: ['verseNumbers', 'parentheses', 'boldReferences'],
   },
 ];
 
@@ -193,33 +222,51 @@ export const DEFAULT_PASSAGE_MARKUP_OPTIONS: Readonly<
     ...DEFAULT_FORMAT_OPTIONS,
     referencePosition: 'after',
     verseNumbers: 'none',
+    parentheses: true,
     headingLevel: 3,
     quoteMarks: 'none',
     commentPlaceholders: false,
+    boldReferences: false,
   },
   'blockquote-numbered': {
     ...DEFAULT_FORMAT_OPTIONS,
     referencePosition: 'before',
-    verseNumbers: 'parenthetical',
+    verseNumbers: 'number',
+    parentheses: true,
     headingLevel: 3,
     quoteMarks: 'none',
     commentPlaceholders: false,
+    boldReferences: false,
   },
   'heading-per-verse': {
     ...DEFAULT_FORMAT_OPTIONS,
     referencePosition: 'before',
-    verseNumbers: 'parenthetical',
+    verseNumbers: 'number',
+    parentheses: true,
     headingLevel: 3,
     quoteMarks: 'none',
     commentPlaceholders: false,
+    boldReferences: false,
   },
   'inline-quote': {
     ...DEFAULT_FORMAT_OPTIONS,
     referencePosition: 'before',
     verseNumbers: 'none',
+    parentheses: true,
     headingLevel: 3,
     quoteMarks: 'double',
     commentPlaceholders: false,
+    boldReferences: false,
+  },
+  'reference-first': {
+    ...DEFAULT_FORMAT_OPTIONS,
+    referencePosition: 'first-verse',
+    verseNumbers: 'number',
+    parentheses: false,
+    headingLevel: 3,
+    quoteMarks: 'none',
+    commentPlaceholders: false,
+    boldReferences: true,
   },
 };
 
@@ -239,12 +286,50 @@ export function resolvePassageMarkupOptions(
       typeof options.wordsOfChristInRed === 'boolean'
         ? options.wordsOfChristInRed
         : defaults.wordsOfChristInRed,
-    referencePosition: options.referencePosition ?? defaults.referencePosition,
-    verseNumbers: options.verseNumbers ?? defaults.verseNumbers,
+    ...resolveNumbering(formatId, options, defaults),
     headingLevel: options.headingLevel ?? defaults.headingLevel,
     quoteMarks: options.quoteMarks ?? defaults.quoteMarks,
     commentPlaceholders: options.commentPlaceholders ?? defaults.commentPlaceholders,
+    boldReferences:
+      typeof options.boldReferences === 'boolean' ? options.boldReferences : defaults.boldReferences,
   };
+}
+
+/**
+ * Reference position, verse numbers and parentheses together, because a legacy verse-number value
+ * ({@link LegacyVerseNumberStyle}) sets all three. An explicit `parentheses` still wins over the one a
+ * legacy value implies.
+ */
+function resolveNumbering(
+  formatId: PassageMarkupFormatId,
+  options: PassageInsertOptions,
+  defaults: PassageMarkupOptions,
+): Pick<PassageMarkupOptions, 'referencePosition' | 'verseNumbers' | 'parentheses'> {
+  let referencePosition = options.referencePosition ?? defaults.referencePosition;
+  let verseNumbers: VerseNumberStyle;
+  let impliedParentheses: boolean | undefined;
+  switch (options.verseNumbers) {
+    case 'parenthetical':
+      verseNumbers = 'number';
+      impliedParentheses = true;
+      break;
+    case 'first-full':
+    case 'first-full-bare':
+      verseNumbers = 'number';
+      impliedParentheses = options.verseNumbers === 'first-full';
+      referencePosition = 'first-verse';
+      break;
+    case undefined:
+      verseNumbers = defaults.verseNumbers;
+      break;
+    default:
+      verseNumbers = options.verseNumbers;
+  }
+  // Reference first is defined by where its reference goes.
+  if (formatId === 'reference-first') referencePosition = 'first-verse';
+  const parentheses =
+    typeof options.parentheses === 'boolean' ? options.parentheses : impliedParentheses ?? defaults.parentheses;
+  return { referencePosition, verseNumbers, parentheses };
 }
 
 const QUOTE_MARKS: Record<QuoteMarkStyle, { open: string; close: string }> = {
@@ -312,11 +397,13 @@ function prefix(label: PassageMarkupLine, line: PassageMarkupLine): PassageMarku
 }
 
 /**
- * The number in front of a verse.
+ * The label in front of a verse: its number, or - for the first verse, when the reference goes there -
+ * the reference itself.
  *
- * Carries the chapter when the passage crosses one, because in a numbered
- * quote of "John 3:35-4:2" a bare `(1)` says nothing about which chapter it
- * came from - the same rule the Advanced copy format uses for its labels.
+ * A number carries the chapter when the passage crosses one, because in a numbered quote of
+ * "John 3:35-4:2" a bare `(1)` says nothing about which chapter it came from - the same rule the Advanced
+ * copy format uses for its labels. After a first-verse reference only the verse where the chapter changes
+ * carries it: the reference already named the starting chapter.
  */
 function verseLabel(
   verse: PassageVerse,
@@ -324,28 +411,47 @@ function verseLabel(
   multiChapter: boolean,
   position?: { list: PassageVerse[]; index: number; context: VerseContext },
 ): PassageMarkupLine {
-  let number = multiChapter ? `${verse.chapter}:${verse.verse}` : String(verse.verse);
-  let style = options.verseNumbers;
-  if (style === 'first-full') {
-    style = 'parenthetical';
-    if (position?.index === 0) {
-      // Already inside the label's parentheses, so the version follows a comma: (John 3:16, KJV).
-      number = buildPassageReference([verse], position.context, options.displayVersionNumber, 'appended');
-    } else if (position && position.list[position.index - 1]?.chapter !== verse.chapter) {
-      number = `${verse.chapter}:${verse.verse}`;
-    } else {
-      number = String(verse.verse);
-    }
+  const bold = (html: string): string => (options.boldReferences ? `<strong>${html}</strong>` : html);
+  const firstVerseReference = options.referencePosition === 'first-verse';
+
+  if (firstVerseReference && position?.index === 0) {
+    // Parenthesised, the version follows a comma inside the label: (John 3:16, KJV). Bare, it follows the
+    // reference the usual way: John 3:16 (KJV).
+    const reference = buildPassageReference(
+      [verse],
+      position.context,
+      options.displayVersionNumber,
+      options.parentheses ? 'appended' : undefined,
+    );
+    const text = options.parentheses ? `(${reference})` : reference;
+    return { html: `${bold(escapeHtml(text))} `, text: `${text} ` };
   }
-  switch (style) {
-    case 'parenthetical':
-      return plain(`(${number}) `);
+
+  let number: string;
+  if (firstVerseReference && position) {
+    number = position.list[position.index - 1]?.chapter !== verse.chapter
+      ? `${verse.chapter}:${verse.verse}`
+      : String(verse.verse);
+  } else {
+    number = multiChapter ? `${verse.chapter}:${verse.verse}` : String(verse.verse);
+  }
+
+  switch (options.verseNumbers) {
+    case 'number': {
+      const text = options.parentheses ? `(${number})` : number;
+      return { html: `${bold(escapeHtml(text))} `, text: `${text} ` };
+    }
     case 'superscript':
-      return { html: `<sup>${escapeHtml(number)}</sup> `, text: `${number} ` };
+      return { html: `${bold(`<sup>${escapeHtml(number)}</sup>`)} `, text: `${number} ` };
     case 'none':
     default:
       return { html: '', text: '' };
   }
+}
+
+/** A reference standing on its own (a block before or after the passage, or an inline quote's), bold if asked. */
+function referenceLine(text: string, options: PassageMarkupOptions): PassageMarkupLine {
+  return options.boldReferences ? { html: `<strong>${escapeHtml(text)}</strong>`, text } : plain(text);
 }
 
 /** Group verses into paragraphs the way the source text marks them. */
@@ -365,13 +471,15 @@ function paragraphsOf(verses: PassageVerse[]): PassageVerse[][] {
 
 function referenceBlocks(
   reference: string,
-  position: PassageReferencePosition,
+  options: PassageMarkupOptions,
 ): { before: PassageMarkupBlock[]; after: PassageMarkupBlock[] } {
-  if (!reference || position === 'none') return { before: [], after: [] };
+  const position = options.referencePosition;
+  // `first-verse`: the first verse's label carries it instead.
+  if (!reference || position === 'none' || position === 'first-verse') return { before: [], after: [] };
   if (position === 'before') {
-    return { before: [{ kind: 'paragraph', line: plain(reference) }], after: [] };
+    return { before: [{ kind: 'paragraph', line: referenceLine(reference, options) }], after: [] };
   }
-  return { before: [], after: [{ kind: 'paragraph', line: plain(`— ${reference}`) }] };
+  return { before: [], after: [{ kind: 'paragraph', line: prefix(plain('— '), referenceLine(reference, options)) }] };
 }
 
 /**
@@ -399,11 +507,18 @@ export function renderPassageMarkup(
   }
 
   const reference = buildPassageReference(list, context, resolved.displayVersionNumber);
-  // `first-full` puts the reference on the first verse, so a separate reference block would only repeat it.
-  const { before, after } = referenceBlocks(
-    reference,
-    resolved.verseNumbers === 'first-full' ? 'none' : resolved.referencePosition,
-  );
+  const { before, after } = referenceBlocks(reference, resolved);
+
+  if (formatId === 'reference-first') {
+    // One paragraph, one verse per line (soft breaks): pastes into Word and mail without blank lines.
+    const line = joinLines(
+      list.map((verse, index) =>
+        prefix(verseLabel(verse, resolved, multiChapter, { list, index, context }), verseText(verse, resolved)),
+      ),
+      SOFT_BREAK,
+    );
+    return { inline: false, blocks: [{ kind: 'paragraph', line }] };
+  }
 
   if (formatId === 'heading-per-verse') {
     const blocks: PassageMarkupBlock[] = [...before];
@@ -494,8 +609,14 @@ function renderInlineQuote(
   const marks = QUOTE_MARKS[options.quoteMarks];
   const body = joinLines(
     verses.map((verse, index) =>
-      // The first verse's number is redundant - the reference just gave it.
-      prefix(index === 0 ? { html: '', text: '' } : verseLabel(verse, options, multiChapter, { list: verses, index, context }), verseText(verse, options)),
+      // The first verse's number is redundant - the reference just gave it. Later labels are plain
+      // numbers: the reference is never inside the quote, so `first-verse` reads as `before` here.
+      prefix(
+        index === 0
+          ? { html: '', text: '' }
+          : verseLabel(verse, { ...options, referencePosition: 'before' }, multiChapter, { list: verses, index, context }),
+        verseText(verse, options),
+      ),
     ),
   );
   const quoted: PassageMarkupLine = {
@@ -503,15 +624,18 @@ function renderInlineQuote(
     text: `${marks.open}${body.text}${marks.close}`,
   };
 
-  if (options.referencePosition === 'before') {
+  if (options.referencePosition === 'before' || options.referencePosition === 'first-verse') {
     const reference = buildPassageReference(verses, context, options.displayVersionNumber);
-    return { inline: true, blocks: [{ kind: 'paragraph', line: prefix(plain(`${reference}: `), quoted) }] };
+    return {
+      inline: true,
+      blocks: [{ kind: 'paragraph', line: prefix(prefix(referenceLine(reference, options), plain(': ')), quoted) }],
+    };
   }
   if (options.referencePosition === 'after') {
     // 'appended' - the parentheses are added here, so the translation must not
     // bring a second pair: "(John 3:16, KJV)", never "(John 3:16 (KJV))".
     const reference = buildPassageReference(verses, context, options.displayVersionNumber, 'appended');
-    const tail = plain(` (${reference})`);
+    const tail = prefix(plain(' ('), prefix(referenceLine(reference, options), plain(')')));
     return {
       inline: true,
       blocks: [{ kind: 'paragraph', line: { html: `${quoted.html}${tail.html}`, text: `${quoted.text}${tail.text}` } }],

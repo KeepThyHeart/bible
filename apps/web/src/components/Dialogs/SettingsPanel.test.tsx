@@ -6,6 +6,7 @@
  * useStore is mocked to call the selector immediately (no subscription).
  * fetch is stubbed to avoid real network calls.
  */
+import { featureFlags } from '../../utils/featureFlags';
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/preact';
 import { webSettings } from '../../stores/settingsRegistry';
@@ -260,6 +261,22 @@ describe('SettingsPanel', () => {
     const aboutTab = container.querySelector<HTMLElement>('[data-tab="about"]')!;
     fireEvent.click(aboutTab);
     expect(container.querySelector('[data-section="about"]')).toBeTruthy();
+  });
+
+  it('credits DB-IP in About only when usageStats is on', () => {
+    const spy = vi.spyOn(featureFlags, 'isEnabled').mockImplementation((n: string) => n === 'usageStats');
+    const { container, unmount } = render(<SettingsPanel isOpen={true} onClose={onClose} />);
+    fireEvent.click(container.querySelector<HTMLElement>('[data-tab="about"]')!);
+    const a = container.querySelector<HTMLAnchorElement>('[data-testid="about-geoip-credit"] a')!;
+    expect(a.href).toContain('https://db-ip.com');
+    expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(a.target).toBe('_blank');
+    unmount();
+    spy.mockImplementation(() => false);
+    const r2 = render(<SettingsPanel isOpen={true} onClose={onClose} />);
+    fireEvent.click(r2.container.querySelector<HTMLElement>('[data-tab="about"]')!);
+    expect(r2.container.querySelector('[data-testid="about-geoip-credit"]')).toBeNull();
+    spy.mockRestore();
   });
 
   it('renders the language picker from selectableLocaleInfos(), not a hard-coded option', () => {

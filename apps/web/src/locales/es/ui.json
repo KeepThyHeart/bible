@@ -225,7 +225,8 @@
       "offline": "Sin conexión",
       "about": "Acerca de",
       "notifications": "Notificaciones",
-      "account": "Cuenta"
+      "account": "Cuenta",
+      "privacy": "Privacidad"
     },
     "textSize": {
       "decreaseAll": "Reducir la escala del texto (Biblia, estudio e interfaz)",
@@ -384,6 +385,7 @@
       "desktopOnly": "Las notas, los resaltados, los marcadores, la memorización de Escritura, los planes de lectura y las listas de oración están disponibles en la aplicación de escritorio.",
       "license": "Con licencia <strong>GNU General Public License v3.0</strong> (GPL-3.0).",
       "licenseDetails": "Este software se puede usar, modificar y distribuir libremente según los términos de la GPL v3. Se agradecen el código fuente y las contribuciones.",
+      "geoipCredit": "Geolocalización por IP de DB-IP",
       "viewOnGithub": "Ver en GitHub",
       "credits": "La mayoría de las Biblias, comentarios y diccionarios se convirtieron a partir de módulos de The SWORD Project, distribuidos por la CrossWire Bible Society (crosswire.org). Se aplican los derechos de autor y la licencia propios de cada módulo."
     },
@@ -520,6 +522,10 @@
         "heading-per-verse": {
           "name": "Encabezados de versículo",
           "description": "Un encabezado por versículo, con el versículo citado debajo"
+        },
+        "reference-first": {
+          "name": "Referencia primero",
+          "description": "Referencia en negrita en el primer versículo, luego números de versículo, un versículo por línea"
         }
       },
       "formatShortcutHint": "Pulse {first}–{last} para elegir un formato",
@@ -531,13 +537,17 @@
       "verseNumbersParenthetical": "Entre paréntesis (16)",
       "verseNumbersSuperscript": "Superíndice ¹⁶",
       "verseNumbersNone": "Ninguno",
+      "verseNumbersNumber": "Números",
+      "referenceFirstVerse": "En el primer versículo",
+      "parenthesesLabel": "Paréntesis",
       "headingLevelLabel": "Nivel de encabezado",
       "quoteMarksLabel": "Comillas",
       "quoteMarksNone": "Ninguna",
       "commentPlaceholdersLabel": "Espacio para comentar debajo de cada versículo",
       "verseHeading": "Versículo {verse}",
       "commentPlaceholderText": "[Comentarios sobre {reference}]",
-      "verseNumbersFirstFull": "Referencia completa en el primer versículo (Jn 3:16), luego números"
+      "verseNumbersFirstFull": "Referencia completa en el primer versículo (Jn 3:16), luego números",
+      "boldReferencesLabel": "Referencias y números de versículo en negrita"
     }
   },
   "feedbackDialog": {
@@ -899,7 +909,7 @@
     "book": "Libro {number}"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "Escriba una referencia o busque... (p. ej., Juan 3:16, redención)",
+    "typeABookOrReference": "Escriba un libro o una referencia... (p. ej., Juan 3:16)",
     "oldTestament": "Antiguo Testamento",
     "newTestament": "Nuevo Testamento",
     "noMatchingBooks": "Ningún libro coincide",

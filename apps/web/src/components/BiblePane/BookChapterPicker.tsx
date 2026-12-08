@@ -185,7 +185,7 @@ function PickerDialog({ onClose, onSelect: onSelectProp, currentBook, currentCha
     back: t('bookChapterPicker.back'),
     close: t('common.close'),
     go: t('bibleContent.go'),
-    referencePlaceholder: t('bookChapterPicker.typeAReferenceOrSearch'),
+    referencePlaceholder: t('bookChapterPicker.typeABookOrReference'),
     oldTestament: t('bookChapterPicker.oldTestament'),
     newTestament: t('bookChapterPicker.newTestament'),
     noMatchingBooks: t('bookChapterPicker.noMatchingBooks'),

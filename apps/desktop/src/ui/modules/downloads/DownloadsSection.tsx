@@ -1,9 +1,15 @@
 /**
  * DownloadsSection.tsx
  *
- * "Downloads & storage" tab of the Preferences dialog (task 0090): one list of
- * everything downloadable (voices, runtimes, packs) with sizes, progress and
- * Download / Cancel / Remove. Rows come from the main-process AssetManager
+ * "Downloads & storage" tab of the Preferences dialog (task 0090): what is
+ * actually on this device (voices, runtimes, packs, data files) with sizes,
+ * progress and Cancel / Update / Remove.
+ *
+ * Catalog entries that were never downloaded are left out: each feature fetches
+ * what it needs the first time it is used (the speech module its voice, Similar
+ * verses its table), so a list of everything *available* only asks the user to
+ * guess - and grows with every voice and, later, audio Bible. A row shows once
+ * a download is queued, running, failed or done. Rows come from the main-process AssetManager
  * (`assets:list`); the semantic-search pack is not an asset, so it is merged in
  * as an adapter row that is removed through `featurePackAPI` and installed in
  * the Module Manager.
@@ -33,6 +39,14 @@ function formatBytes(n: number): string {
   let i = 0;
   while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
   return `${i === 0 ? v : v.toFixed(1)} ${units[i]}`;
+}
+
+/**
+ * True for an entry that exists, or is on its way, on this device; false for one a catalog only offers.
+ * A failed first download (`error`) stays listed with Retry for the rest of the session, so the failure is visible.
+ */
+export function isOnDevice(e: AssetEntry): boolean {
+  return e.status !== 'available';
 }
 
 export const DownloadsSection: React.FC = () => {
@@ -88,7 +102,7 @@ export const DownloadsSection: React.FC = () => {
     return text === key ? e.message : text;
   }, []);
 
-  const rows: AssetListRow[] = (snapshot?.entries ?? []).map((e) => {
+  const rows: AssetListRow[] = (snapshot?.entries ?? []).filter(isOnDevice).map((e) => {
     const p = e.progress;
     return {
       id: e.id,

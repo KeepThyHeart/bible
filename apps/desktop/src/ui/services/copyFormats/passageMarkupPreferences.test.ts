@@ -31,7 +31,16 @@ describe('per-format option persistence', () => {
     );
     // Different formats have deliberately different defaults.
     expect(loadPassageMarkupOptions('blockquote').verseNumbers).toBe('none');
-    expect(loadPassageMarkupOptions('blockquote-numbered').verseNumbers).toBe('parenthetical');
+    expect(loadPassageMarkupOptions('blockquote-numbered')).toMatchObject({ verseNumbers: 'number', parentheses: true });
+  });
+
+  it('remembers parentheses per format', () => {
+    savePassageMarkupOptions('blockquote-numbered', {
+      ...DEFAULT_PASSAGE_MARKUP_OPTIONS['blockquote-numbered'],
+      parentheses: false,
+    });
+    expect(loadPassageMarkupOptions('blockquote-numbered').parentheses).toBe(false);
+    expect(loadPassageMarkupOptions('heading-per-verse').parentheses).toBe(true);
   });
 
   it('round-trips a format’s options across a restart', () => {

@@ -26,6 +26,12 @@ export interface RepositoryInfo {
  */
 export interface CatalogModule {
   module_id: string;
+  /**
+   * The module's stable identity (its file's `module_info.module_uuid`), when
+   * the catalog publishes it. Update detection matches on it before falling
+   * back to the abbreviation (see `ModuleUpdates.ts`).
+   */
+  module_uuid?: string | null;
   module_type: ModuleType;
   name: string;
   abbreviation: string;
@@ -37,6 +43,13 @@ export interface CatalogModule {
   year_published?: number | null;
   license: string;
   license_url?: string | null;
+  /**
+   * Source credit shown before install: a copy of the module's
+   * `module_info.metadata.provenance.attribution` (e.g. "Converted from the
+   * SWORD module "KJV" (version 3.1), distributed by the CrossWire Bible
+   * Society (crosswire.org)."). Absent for modules with no recorded source.
+   */
+  attribution?: string | null;
   download_url: string;
   download_size_bytes: number;
   installed_size_bytes: number;

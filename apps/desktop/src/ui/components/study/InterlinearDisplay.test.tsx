@@ -724,3 +724,94 @@ describe('toDisplayHtml', () => {
     expect(toDisplayHtml('')).toBe('');
   });
 });
+
+describe('InterlinearDisplay: coloured original word as the Strong\'s link', () => {
+  const click = vi.fn();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useHighlightStore.setState({ highlightsByModule: new Map() });
+  });
+
+  it('makes the original word itself the Strong\'s link', async () => {
+    renderInterlinear({ interlinearWords: mockWords, englishText: 'So for', layout: 'stacked', onStrongsClick: click });
+    const link = screen.getByText('Οὕτως');
+    expect(link.tagName).toBe('BUTTON');
+    expect(link).toHaveClass('interlinear-original');
+    expect(link).toHaveAttribute('data-strongs', 'G3779');
+    await userEvent.click(link);
+    expect(click).toHaveBeenCalledWith('G3779');
+  });
+
+  it('shows the Strong\'s number row only when asked', () => {
+    const { rerender } = render(
+      <ContextProvider services={createMockServices()}>
+        <InterlinearDisplay interlinearWords={mockWords} englishText="So for" layout="stacked" verseId={VERSE_ID} moduleId={MODULE_ID} showStrongsNumbers={false} />
+      </ContextProvider>
+    );
+    expect(screen.queryAllByTestId('strongs-number')).toHaveLength(0);
+    // Two rows per word: English and the original word.
+    expect(screen.getAllByTestId('interlinear-original')).toHaveLength(2);
+
+    rerender(
+      <ContextProvider services={createMockServices()}>
+        <InterlinearDisplay interlinearWords={mockWords} englishText="So for" layout="stacked" verseId={VERSE_ID} moduleId={MODULE_ID} showStrongsNumbers />
+      </ContextProvider>
+    );
+    expect(screen.getAllByTestId('strongs-number').map(n => n.textContent)).toEqual(['G3779', 'G1063']);
+  });
+
+  it('drops the numbers from the inline parenthetical too, keeping the linked word', () => {
+    render(
+      <ContextProvider services={createMockServices()}>
+        <InterlinearDisplay interlinearWords={mockWords} englishText="So for" layout="inline" verseId={VERSE_ID} moduleId={MODULE_ID} showStrongsNumbers={false} />
+      </ContextProvider>
+    );
+    expect(screen.queryAllByTestId('strongs-number')).toHaveLength(0);
+    expect(screen.getByText('γὰρ').tagName).toBe('BUTTON');
+  });
+
+  it('shows a lexical Hebrew form, right-to-left, for an Old Testament row with no surface word', () => {
+    const ot: InterlinearWord[] = [
+      { wordPositionStart: 0, wordPositionEnd: 1, originalWord: '', strongsNumber: 'H0559', gloss: 'And said' },
+      { wordPositionStart: 2, wordPositionEnd: 2, originalWord: '', strongsNumber: 'H09999', gloss: 'unknown' },
+    ];
+    render(
+      <ContextProvider services={createMockServices()}>
+        <InterlinearDisplay
+          interlinearWords={ot}
+          englishText="And said unknown"
+          layout="stacked"
+          verseId={VERSE_ID}
+          moduleId={MODULE_ID}
+          showStrongsNumbers={false}
+          lemmaByStrongs={new Map([['H559', 'אָמַר']])}
+        />
+      </ContextProvider>
+    );
+    const hebrew = screen.getByText('אָמַר');
+    expect(hebrew).toHaveAttribute('dir', 'rtl');
+    expect(hebrew).toHaveAttribute('lang', 'he');
+    expect(hebrew).toHaveClass('font-hebrew', 'interlinear-original');
+    expect(hebrew).toHaveAttribute('data-strongs', 'H0559');
+    // The word with nothing to show gets no original line, and loses no English.
+    expect(screen.getAllByTestId('interlinear-original')).toHaveLength(1);
+    expect(document.body.textContent).toContain('unknown');
+  });
+
+  it('keeps a surface word that is present rather than replacing it with the lexical form', () => {
+    render(
+      <ContextProvider services={createMockServices()}>
+        <InterlinearDisplay
+          interlinearWords={[{ wordPositionStart: 0, wordPositionEnd: 0, originalWord: 'εξεπορευετο', strongsNumber: 'G1607', gloss: 'went out' }]}
+          englishText="went out"
+          layout="stacked"
+          verseId={VERSE_ID}
+          moduleId={MODULE_ID}
+          lemmaByStrongs={new Map([['G1607', 'ἐκπορεύομαι']])}
+        />
+      </ContextProvider>
+    );
+    expect(screen.getByText('εξεπορευετο')).toBeInTheDocument();
+    expect(screen.queryByText('ἐκπορεύομαι')).not.toBeInTheDocument();
+  });
+});

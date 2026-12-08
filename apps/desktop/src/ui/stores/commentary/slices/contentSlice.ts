@@ -10,6 +10,12 @@ export interface ContentSlice {
   loadEntrySummaries: (panelId: string, abbreviation: string) => Promise<void>;
   /** User pressed Retry: forget the unavailable / failed flags for the tab so the next load hits IPC once. */
   clearTabUnavailable: (panelId: string, abbreviation: string) => void;
+  /**
+   * Re-fetch what every open tab of the given modules shows, after the module
+   * was updated in place (same abbreviation, new content). Cached entries,
+   * summaries and the overview are dropped first so nothing old survives.
+   */
+  reloadModules: (abbreviations: string[]) => Promise<void>;
 }
 
 export const createContentSlice: StateCreator<CommentaryState, [], [], ContentSlice> = (set, get) => ({
@@ -21,6 +27,40 @@ export const createContentSlice: StateCreator<CommentaryState, [], [], ContentSl
     failed.delete(abbreviation);
     resetModuleErrorLog('commentary', abbreviation);
     set({ panels: updatePanelState(get().panels, panelId, { unavailableByTab: unavailable, summariesFailedByTab: failed }, createDefaultPanelState) });
+  },
+
+  reloadModules: async (abbreviations: string[]) => {
+    const targets = new Set(abbreviations);
+    const loads: Promise<void>[] = [];
+    for (const [panelId, ps] of get().panels) {
+      const tabs = ps.openTabs.filter(t => targets.has(t.abbreviation));
+      if (tabs.length === 0) continue;
+      const unavailable = new Map(ps.unavailableByTab);
+      const failed = new Map(ps.summariesFailedByTab);
+      const summaries = new Map(ps.entrySummariesByTab);
+      const hadSummaries: string[] = [];
+      for (const { abbreviation } of tabs) {
+        unavailable.delete(abbreviation);
+        failed.delete(abbreviation);
+        if (summaries.delete(abbreviation)) hadSummaries.push(abbreviation);
+        resetModuleErrorLog('commentary', abbreviation);
+      }
+      set({
+        panels: updatePanelState(get().panels, panelId, {
+          unavailableByTab: unavailable,
+          summariesFailedByTab: failed,
+          entrySummariesByTab: summaries,
+          homeData: [],
+          homeDataVerseId: null,
+        }, createDefaultPanelState),
+      });
+      for (const { abbreviation } of tabs) {
+        if (ps.currentVerseId !== null) loads.push(get().loadCommentaryForVerse(panelId, abbreviation, ps.currentVerseId));
+        if (hadSummaries.includes(abbreviation)) loads.push(get().loadEntrySummaries(panelId, abbreviation));
+      }
+      if (ps.currentVerseId !== null) loads.push(get().loadHomeData(panelId, ps.currentVerseId));
+    }
+    await Promise.allSettled(loads);
   },
 
   loadCommentaryForVerse: async (panelId: string, abbreviation: string, verseId: number) => {

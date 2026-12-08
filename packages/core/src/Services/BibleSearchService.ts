@@ -22,6 +22,17 @@ import { isReadOnlyDatabaseError } from '../Data/Core/Errors';
 import { BibleVerse } from '../Data/Models/Bible/BibleVerse';
 import { WordFamilyService, WordFamilyMember } from './WordFamilyService';
 import { ENGLISH_STOP_WORDS } from './Search/StopWords';
+import {
+  buildVocabulary,
+  isStopWord,
+  isWordForm,
+  maxEditsForLength,
+  nearWords,
+  stemPrefix,
+  suggestCorrection,
+  wordsOf,
+  type Vocabulary,
+} from './Search/FuzzyMatching';
 import { hasModuleTable, moduleKeywordIndex } from '../Data/Access/Fts5/ModuleKeywordIndex';
 
 /**
@@ -125,6 +136,12 @@ export class BibleSearchService implements ISearchService {
   private lastSkippedTargets: KeywordSearchResponse['skipped'] = [];
   /** Extra name -> registered module name, for a Bible added again under another name (W-002). */
   private readonly moduleAliases = new Map<string, string>();
+  /**
+   * Each module's word list, built on first need (a misspelled query or a
+   * `~word` search) and kept for the life of the repository object. See
+   * `vocabularyFor()`.
+   */
+  private readonly vocabularies = new WeakMap<IBibleRepository, Vocabulary>();
 
   constructor(
     private bibleModules: Map<string, IBibleRepository>,
@@ -555,13 +572,17 @@ export class BibleSearchService implements ISearchService {
       }
     }
 
-    // Auto-fuzzy: when exact search returns few results, supplement with fuzzy
-    // matches (e.g., stemmed forms, typos) so the user doesn't get a near-empty page.
-    // Only triggers when there ARE some results - zero results suggest a bad query
-    // rather than a spelling variant, so we skip fuzzy to avoid noise.
+    // Auto-fuzzy, two cases (see docs/features/search.md, "Approximate matches"):
+    //  - A few exact hits (1-9): add verses that match most of the query's
+    //    meaningful words (addFuzzyMatches). Never verses that share one word.
+    //  - None at all: if a word is not in the Bible's vocabulary, search again
+    //    with the nearest real word (correctSpelling). A query whose words all
+    //    exist but never occur together stays empty - nothing suggests a typo.
     if (options.autoFuzzy !== false && results.length < 10 && results.length > 0) {
-      const fuzzyResults = await this.addFuzzyMatches(query, results, options);
+      const fuzzyResults = await this.addFuzzyMatches(parsed, results, options);
       results = [...results, ...fuzzyResults];
+    } else if (options.autoFuzzy !== false && results.length === 0) {
+      results = await this.correctSpelling(parsed, options);
     }
 
     // Scope results to the requested book/chapter range.
@@ -1047,16 +1068,35 @@ export class BibleSearchService implements ISearchService {
     distance: number,
     options: SearchOptions
   ): Promise<SearchResult[]> {
-    // Cap edit distance relative to word length to avoid nonsensical matches.
-    // "God" (3 chars) with distance 2 would match nearly anything; length/4
-    // keeps short-word fuzzy tight while allowing more slack for longer words.
-    const maxDistance = Math.max(1, Math.floor(term.length / 4));
-    const actualDistance = Math.min(distance, maxDistance);
+    // `~word`: the word and its forms (a prefix search, as it always was),
+    // plus the real words spelled nearest to it. The distance is capped by
+    // length (maxEditsForLength: two edits from "God" is almost every
+    // three-letter word), and only the nearest spellings are kept - "sheperd"
+    // means "shepherd" (one edit), not "shewed" (two).
+    const prefixRows = await this.searchMultiWord([this.buildFuzzyPattern(term, distance)], options);
+    const maxEdits = Math.min(distance, maxEditsForLength(term.length));
+    const near = new Set<string>();
+    for (const [, repo] of this.getModulesToSearch(options)) {
+      const candidates = nearWords(term, this.vocabularyFor(repo), maxEdits);
+      const nearest = candidates.filter(c => c.distance === candidates[0].distance);
+      for (const { word } of nearest.slice(0, BibleSearchService.FUZZY_MAX_NEAR_WORDS)) near.add(word);
+    }
+    if (near.size === 0) return prefixRows;
 
-    // Simplified fuzzy: use wildcard patterns
-    // Full implementation would use Levenshtein distance algorithm
-    const pattern = this.buildFuzzyPattern(term, actualDistance);
-    return this.searchMultiWord([pattern], options);
+    const words = [...near];
+    const nearRows = await this.searchViaKeywordIndex(
+      { kind: 'terms', terms: words, all: false },
+      this.getModulesToSearch(options),
+      options,
+      words
+    );
+    const seen = new Set(prefixRows.map(r => `${r.module}|${r.verseId}`));
+    for (const row of nearRows) {
+      if (seen.has(`${row.module}|${row.verseId}`)) continue;
+      row.type = 'fuzzy';
+      prefixRows.push(row);
+    }
+    return prefixRows;
   }
 
   /**
@@ -1840,60 +1880,94 @@ export class BibleSearchService implements ISearchService {
   }
 
   /**
-   * Add fuzzy matches if original results < 10
+   * Approximate rows for a query that found only a few (1-9) exact verses.
+   *
+   * Only a plain multi-word query is supplemented, and only through the
+   * coverage gate ({@link addCoverageFuzzyMatches}). A one-word query gets
+   * nothing: its word forms are already exact hits (the index stems), and
+   * anything else would be a different word.
    */
   private async addFuzzyMatches(
-    query: string,
+    parsed: ParsedQuery,
     existingResults: SearchResult[],
     options: SearchOptions
   ): Promise<SearchResult[]> {
-    // Extract terms from query
-    const parsed = this.parseQuery(query, options);
+    if (parsed.searchType !== 'multi-word') return [];
     const terms = parsed.terms || [];
-
-    if (terms.length === 0) return [];
-
-    // A multi-word query is judged on how much of it a verse matches, rather
-    // than on any one word of it. Opt-in: see SearchOptions.fuzzyGate.
-    if (options.fuzzyGate === 'coverage' && terms.length > 1) {
-      return this.addCoverageFuzzyMatches(terms, existingResults, options);
-    }
-
-    // Search with fuzzy variants
-    const fuzzyResults: SearchResult[] = [];
-
-    for (const term of terms) {
-      // Calculate intelligent fuzzy distance: word length / 4, minimum 1
-      // This prevents overly fuzzy matches for short words
-      const maxDistance = Math.max(1, Math.floor(term.length / 4));
-
-      // Use wildcard for fuzzy matching (simplified approach)
-      // For short words (length <= 4), only use prefix matching with wildcards at the end
-      // For longer words, we can be more permissive
-      const fuzzyPattern = this.buildFuzzyPattern(term, maxDistance);
-
-      const results = await this.searchMultiWord([fuzzyPattern], {
-        ...options,
-        maxResults: 20,
-      });
-
-      // Mark as fuzzy matches
-      for (const result of results) {
-        result.type = 'fuzzy';
-        fuzzyResults.push(result);
-      }
-    }
-
-    // Filter out results that already exist
-    const existingIds = new Set(existingResults.map(r => r.verseId));
-    return fuzzyResults.filter(r => !existingIds.has(r.verseId));
+    if (terms.length < 2) return [];
+    return this.addCoverageFuzzyMatches(terms, existingResults, options);
   }
 
   /**
-   * The gate for approximate matches to a multi-word query (`fuzzyGate:
-   * 'coverage'`).
+   * Spelling recovery for a query that found nothing.
    *
-   * The historical supplement (see {@link addFuzzyMatches}) searches each term
+   * Each word the searched Bible does not contain is replaced by the nearest
+   * word it does contain ({@link suggestCorrection}: same first letter, an
+   * edit distance that grows with length, never for stop words or words under
+   * four letters), and the query runs again. A word that cannot be corrected
+   * ends it: an empty result beats a guess. Rows found this way are `'fuzzy'`.
+   *
+   * Applies to plain multi-word queries and quoted phrases; operators, regex,
+   * Strong's numbers and proximity are taken literally.
+   */
+  private async correctSpelling(parsed: ParsedQuery, options: SearchOptions): Promise<SearchResult[]> {
+    const isPhrase = parsed.searchType === 'phrase';
+    if (parsed.searchType !== 'multi-word' && !isPhrase) return [];
+    const terms = isPhrase ? wordsOf(parsed.phrase || '') : (parsed.terms || []);
+    if (terms.length === 0 || terms.length > BibleSearchService.FUZZY_MAX_TERMS) return [];
+
+    const vocabularies = [...this.getModulesToSearch(options).values()].map(repo => this.vocabularyFor(repo));
+    if (vocabularies.length === 0) return [];
+    // "lord's" is stored as "lord" + "s": a term is known when all its pieces are.
+    const known = (word: string) => {
+      const pieces = wordsOf(word);
+      return pieces.length > 0 && pieces.every(piece => vocabularies.some(v => v.has(piece)));
+    };
+
+    let changed = false;
+    const corrected: string[] = [];
+    for (const term of terms) {
+      const lower = term.toLowerCase();
+      if (known(lower) || isStopWord(lower)) { corrected.push(term); continue; }
+      const fix = vocabularies.map(v => suggestCorrection(lower, v)).find(w => w !== undefined);
+      if (!fix) return [];
+      corrected.push(fix);
+      changed = true;
+    }
+    if (!changed) return [];
+
+    let rows = isPhrase
+      ? await this.searchPhrase(corrected.join(' '), options)
+      : await this.searchMultiWord(corrected, options);
+    // These match the whole corrected query: rank them as full coverage, ahead
+    // of the partial-coverage rows added below (rankResults compares coverage
+    // only between rows that both carry it).
+    for (const row of rows) { row.termCoverage = 1; row.matchSpan = 0; }
+    if (rows.length < 10 && !isPhrase && corrected.length > 1) {
+      rows = [...rows, ...(await this.addCoverageFuzzyMatches(corrected, rows, options))];
+    }
+    for (const row of rows) row.type = 'fuzzy';
+    return rows;
+  }
+
+  /** A module's words and their counts, read once from its verse text. */
+  private vocabularyFor(repo: IBibleRepository): Vocabulary {
+    let vocab = this.vocabularies.get(repo);
+    if (!vocab) {
+      const texts: string[] = [];
+      for (let book = 1; book <= 66; book++) {
+        for (const verse of repo.getBook(book)) texts.push(verse.textPlain || verse.text);
+      }
+      vocab = buildVocabulary(texts);
+      this.vocabularies.set(repo, vocab);
+    }
+    return vocab;
+  }
+
+  /**
+   * The gate for approximate matches to a multi-word query.
+   *
+   * The historical supplement (task 0248 removed it) searched each term
    * on its own and keeps whatever any of them finds. For "God so loved the
    * world" that means every verse with "God*", "so*" or "the*" in it — a
    * 20-row slice of them per term, taken in Bible order, which is how Genesis
@@ -1906,9 +1980,11 @@ export class BibleSearchService implements ISearchService {
    *     nor are required, so they cannot carry a verse in.
    *  2. With N significant terms left, a verse must match at least
    *     `max(2, ceil(0.6 * N))` of them: 2 of 2, 2 of 3, 3 of 4, 3 of 5, 4 of 6.
-   *     Word forms count (a term matches a word that begins with its stem, so
-   *     "loved" finds "loveth" and "loving"), which is what "approximate" is
-   *     for; a single stray word does not.
+   *     Word forms count ("loved" finds "loveth" and "loving": the stem plus a
+   *     short inflectional ending, see `isWordForm`), which is what
+   *     "approximate" is for; a different word that merely starts the same way
+   *     ("knowledge" for "know", "seventy" for "seven") does not, and neither
+   *     does a single stray word.
    *  3. When fewer than two significant terms remain (the query is mostly stop
    *     words, e.g. "God so"), there is nothing to weigh coverage against, so
    *     every term must match, as a word form.
@@ -1923,7 +1999,7 @@ export class BibleSearchService implements ISearchService {
     existingResults: SearchResult[],
     options: SearchOptions
   ): Promise<SearchResult[]> {
-    const significant = terms.filter(t => !BibleSearchService.isStopWord(t));
+    const significant = terms.filter(t => !isStopWord(t));
     const useCoverage = significant.length >= 2;
     const scored = useCoverage ? significant : terms;
     const requiredAll = useCoverage
@@ -1932,7 +2008,7 @@ export class BibleSearchService implements ISearchService {
 
     // Repeated and surplus terms add nothing to coverage but multiply the
     // combinations below (a 120-word query ran for minutes, B-169).
-    const prefixes = [...new Set(scored.map(t => BibleSearchService.stemPrefix(t)))]
+    const prefixes = [...new Set(scored.map(t => stemPrefix(t)))]
       .slice(0, BibleSearchService.FUZZY_MAX_TERMS);
     const required = Math.min(requiredAll, prefixes.length);
     // Largest combinations first: a verse matching every term is the best
@@ -1990,28 +2066,8 @@ export class BibleSearchService implements ISearchService {
   private static readonly FUZZY_MAX_COMBINATIONS = 30;
   /** Distinct significant terms weighed for coverage; the rest of a very long query is ignored. */
   private static readonly FUZZY_MAX_TERMS = 8;
-  /** Words too common in Bible English to say anything about a match, beyond the general list. */
-  private static readonly ARCHAIC_STOP_WORDS = new Set([
-    'thou', 'thee', 'thy', 'thine', 'ye', 'unto', 'hath', 'doth', 'shalt', 'wilt', 'art', 'o',
-  ]);
-
-  private static isStopWord(term: string): boolean {
-    const t = term.toLowerCase();
-    return ENGLISH_STOP_WORDS.has(t) || BibleSearchService.ARCHAIC_STOP_WORDS.has(t);
-  }
-
-  /**
-   * The part of a word that its inflected forms share: "loved" -> "lov"
-   * (love, loved, loveth, loving, lovers). Only strips a suffix when at least
-   * three letters remain, so short words are left alone.
-   */
-  private static stemPrefix(term: string): string {
-    const t = term.toLowerCase().replace(/[^a-z0-9]/g, '');
-    for (const suffix of ['eth', 'est', 'ing', 'ed', 'es', 'ly', 's', 'e']) {
-      if (t.endsWith(suffix) && t.length - suffix.length >= 3) return t.slice(0, -suffix.length);
-    }
-    return t;
-  }
+  /** Most near spellings a `~word` search adds, per module. */
+  private static readonly FUZZY_MAX_NEAR_WORDS = 10;
 
   /** All k-element index subsets of 0..n-1, in lexicographic order. */
   private static combinations(n: number, k: number, limit = Infinity): number[][] {
@@ -2030,15 +2086,21 @@ export class BibleSearchService implements ISearchService {
   }
 
   /**
-   * How many of `prefixes` occur in `text` as the start of a word, and how many
+   * How many of `prefixes` occur in `text` as a word form (`isWordForm`), and how many
    * words the smallest window holding one occurrence of each matched prefix
    * spans (1 = a single word; larger = more spread out).
    */
   private measureCoverage(text: string, prefixes: string[]): { matched: number; span: number } {
-    const words = text.replace(/<[^>]*>/g, ' ').toLowerCase().match(/[a-z0-9']+/g) ?? [];
+    const words = wordsOf(text);
     const positions: number[][] = prefixes.map(() => []);
     words.forEach((word, idx) => {
-      prefixes.forEach((prefix, p) => { if (prefix && word.startsWith(prefix)) positions[p].push(idx); });
+      // A word counts for one term at most - the longest stem it is a form of -
+      // so "seventy" cannot stand in for both "seventy" and "seven".
+      let best = -1;
+      prefixes.forEach((prefix, p) => {
+        if (isWordForm(word, prefix) && (best < 0 || prefix.length > prefixes[best].length)) best = p;
+      });
+      if (best >= 0) positions[best].push(idx);
     });
     const present = positions.filter(list => list.length > 0);
     if (present.length === 0) return { matched: 0, span: Number.MAX_SAFE_INTEGER };
