@@ -8,6 +8,8 @@ function catalogEntry(id: string, size = 1000): CatalogModule {
 
 interface Pending {
   id: string;
+  /** For an update: the installed module id being replaced. */
+  updateOf?: number;
   hooks: InstallHooks;
   resolve: (r: InstallationResult) => void;
   reject: (e: Error) => void;
@@ -23,6 +25,13 @@ function fakeController(ids: string[]) {
       new Promise<InstallationResult>((resolve, reject) => {
         const entry: Pending = { id, hooks: hooks ?? {}, resolve, reject };
         pending.push(entry);
+        const queueId = nextQueue++;
+        hooks?.onQueued?.(queueId);
+        hooks?.onStage?.('downloading');
+      }),
+    updateModule: (installedId, hooks) =>
+      new Promise<InstallationResult>((resolve, reject) => {
+        pending.push({ id: `update:${installedId}`, updateOf: installedId, hooks: hooks ?? {}, resolve, reject });
         const queueId = nextQueue++;
         hooks?.onQueued?.(queueId);
         hooks?.onStage?.('downloading');
@@ -149,5 +158,54 @@ describe('ModuleInstallManager', () => {
     manager.dismiss(a.jobId);
     manager.dismiss(b.jobId);
     expect(manager.list().map((j) => j.moduleId)).toEqual(['b']);
+  });
+
+  describe('updates (task 0250)', () => {
+    const update = (installedModuleId: number, catalogModuleId: string) => ({
+      installedModuleId,
+      catalogModuleId,
+      name: `Module ${catalogModuleId}`,
+      abbreviation: catalogModuleId.toUpperCase(),
+      downloadSizeBytes: 500,
+    });
+
+    it('runs an update job through updateModule with the installed id, and reports progress', async () => {
+      const { controller, pending, progress } = fakeController([]);
+      const manager = new ModuleInstallManager(() => controller);
+      const job = manager.enqueueUpdate(update(7, 'a'));
+      expect(job).toMatchObject({ kind: 'update', replacesModuleId: 7, moduleId: 'a', bytesTotal: 500 });
+      expect(pending[0]!.updateOf).toBe(7);
+
+      progress.set(100, { queueId: 100, progressBytes: 250, totalBytes: 500, speedBps: 1 } as DownloadProgress);
+      expect(manager.list()[0]).toMatchObject({ stage: 'downloading', percent: 50 });
+
+      pending[0]!.resolve({ success: true, moduleId: 8 });
+      await flush();
+      expect(manager.list()[0]).toMatchObject({ kind: 'update', stage: 'done', installedModuleId: 8 });
+    });
+
+    it('does not queue a second job for a module that is already being installed or updated', () => {
+      const { controller, pending } = fakeController(['a']);
+      const manager = new ModuleInstallManager(() => controller);
+      const install = manager.enqueue('a');
+      const again = manager.enqueueUpdate(update(7, 'a'));
+      expect(again.jobId).toBe(install.jobId);
+      expect(pending).toHaveLength(1);
+    });
+
+    it('keeps other updates going when one fails, and retries a failed update as an update', async () => {
+      const { controller, pending } = fakeController([]);
+      const manager = new ModuleInstallManager(() => controller);
+      const a = manager.enqueueUpdate(update(1, 'a'));
+      manager.enqueueUpdate(update(2, 'b'));
+      pending[0]!.resolve({ success: false, error: 'Checksum verification failed' });
+      pending[1]!.resolve({ success: true, moduleId: 9 });
+      await flush();
+      expect(manager.list().map((j) => j.stage)).toEqual(['failed', 'done']);
+
+      const retried = manager.retry(a.jobId);
+      expect(retried).toMatchObject({ kind: 'update', replacesModuleId: 1, stage: 'downloading' });
+      expect(pending[2]!.updateOf).toBe(1);
+    });
   });
 });

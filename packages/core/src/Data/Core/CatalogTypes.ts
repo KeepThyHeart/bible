@@ -26,6 +26,12 @@ export interface RepositoryInfo {
  */
 export interface CatalogModule {
   module_id: string;
+  /**
+   * The module's stable identity (its file's `module_info.module_uuid`), when
+   * the catalog publishes it. Update detection matches on it before falling
+   * back to the abbreviation (see `ModuleUpdates.ts`).
+   */
+  module_uuid?: string | null;
   module_type: ModuleType;
   name: string;
   abbreviation: string;

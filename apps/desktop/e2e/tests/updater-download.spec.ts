@@ -1,5 +1,5 @@
 /**
- * Updater e2e (task 0234): Check for Updates -> Download & Update, driven in the
+ * Updater e2e (task 0234): Updates dialog -> Check -> Update all, driven in the
  * real Electron app against a local fake update feed, with the REAL
  * electron-updater (no mocks).
  *
@@ -92,16 +92,16 @@ test('Download & Update gets past configure() and downloads from the feed', asyn
     await window.waitForSelector('[data-testid="app-loaded"]', { timeout: 30000 });
     await dismissFirstRunDialog(window);
 
-    const dialog = window.getByTestId('update-check-dialog');
+    const dialog = window.getByTestId('updates-dialog');
     await window.evaluate(() => globalThis.dispatchEvent(new CustomEvent('command:app:checkForUpdates')));
     await expect(dialog).toBeVisible();
-    await window.getByTestId('update-check-confirm').click();
-    await expect(window.getByTestId('update-available')).toBeVisible({ timeout: 15000 });
+    await window.getByTestId('updates-check').click();
+    await expect(window.getByTestId('updates-item-app')).toBeVisible({ timeout: 15000 });
     await window.screenshot({ path: path.join(testInfo.outputDir, 'update-available.png') });
 
-    await window.getByTestId('update-download-install').click();
-    await expect(window.getByTestId('update-downloaded')).toBeVisible({ timeout: 30000 });
-    await expect(window.getByTestId('update-download-failed')).toHaveCount(0);
+    await window.getByTestId('updates-install').click();
+    await expect(window.getByTestId('updates-status-app')).toHaveAttribute('data-status', 'ready-to-restart', { timeout: 30000 });
+    await expect(window.locator('[data-testid="updates-status-app"][data-status="failed"]')).toHaveCount(0);
     await expect(dialog).not.toContainText('autoDownload');
     await window.screenshot({ path: path.join(testInfo.outputDir, 'update-downloaded.png') });
 

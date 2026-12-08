@@ -38,6 +38,7 @@ import { useBackupStore } from './stores/useBackupStore';
 import { getIssueReportUrl, getProductName } from './config/appConfig';
 import { useI18n } from './contexts/useI18n';
 import { runStartupUpdateCheck } from './services/startupUpdateCheck';
+import { useUpdatesStore } from './stores/useUpdatesStore';
 import { ShellOverlays } from './modules/host/slots';
 import './styles/highlights.css';
 import './styles/extensionDecorations.css';
@@ -58,7 +59,7 @@ const LazyDialogs = {
   CrashReportDialog: React.lazy(() => import('./components/diagnostics/CrashReportDialog')),
   ReportIssueDialog: React.lazy(() => import('./components/diagnostics/ReportIssueDialog')),
   ExtensionConsentDialog: React.lazy(() => import('./components/extensions/ExtensionConsentDialog')),
-  UpdateCheckDialog: React.lazy(() => import('./components/UpdateCheckDialog')),
+  UpdatesDialog: React.lazy(() => import('./components/updates/UpdatesDialog')),
   GuidedTour: React.lazy(() => import('./components/onboarding/GuidedTour')),
   LanguageFirstRun: React.lazy(() => import('./components/onboarding/LanguageFirstRun')),
   RemoteConsentDialog: React.lazy(() => import('./components/RemoteConsentDialog')),
@@ -75,7 +76,7 @@ const ManageBookmarksDialog = LazyDialogs.ManageBookmarksDialog;
 const CrashReportDialog = LazyDialogs.CrashReportDialog;
 const ReportIssueDialog = LazyDialogs.ReportIssueDialog;
 const ExtensionConsentDialog = LazyDialogs.ExtensionConsentDialog;
-const UpdateCheckDialog = LazyDialogs.UpdateCheckDialog;
+const UpdatesDialog = LazyDialogs.UpdatesDialog;
 const GuidedTour = LazyDialogs.GuidedTour;
 const LanguageFirstRun = LazyDialogs.LanguageFirstRun;
 const BackupRestoreDialog = LazyDialogs.BackupRestoreDialog;
@@ -230,7 +231,9 @@ function App() {
       setLayoutDecided(true);
       void restoreActiveApp(persistedAppHost);
       // Opt-in only (Settings > Updates, default off); preferences are loaded by now. Checks, never downloads.
-      void runStartupUpdateCheck((version) => tRef.current('preferencesDialog.updatesStartupAvailable', { version }));
+      // Local only (no network): puts module updates known from the last catalog refresh on the header badge.
+      void useUpdatesStore.getState().refreshModuleUpdates(); // allow-getstate: one-shot startup call
+      void runStartupUpdateCheck((count) => tRef.current('updates.startupAvailable', { count }));
     });
 
     registerSaveBeforeCloseHandler();
@@ -545,7 +548,7 @@ function App() {
         {/* Manual "Check for Updates". User-initiated only - the
             dialog shows the host before contacting it and is blocked offline. */}
         {showUpdateCheck && (
-          <UpdateCheckDialog onClose={() => setShowUpdateCheck(false)} />
+          <UpdatesDialog onClose={() => setShowUpdateCheck(false)} />
         )}
 
         {/* Online meaning-search first-use consent (renders nothing unless asked) */}

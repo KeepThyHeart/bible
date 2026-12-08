@@ -43,6 +43,7 @@ function typedInvoke<T = any>(channel: IpcChannel, ...args: unknown[]): Promise<
 }
 import type { Result } from './ipc/result';
 import type { InstallJob } from './services/ModuleInstallManager';
+import type { ModuleUpdateCandidate } from '@bible/core';
 
 import type { BackupSummary, BackupInspection, BackupApplyResult } from './ipc/backupTypes';
 import type { UpdateCheckInfo, UpdateCheckOutcome } from './services/UpdateCheckService';
@@ -508,6 +509,10 @@ export interface ElectronAPI {
     updateModule: (moduleId: number) => Promise<Result<{ moduleId?: number; moduleName?: string }>>;
     // Check for updates
     checkForUpdates: (moduleId: number) => Promise<Result<{ hasUpdate: boolean; currentVersion?: string; availableVersion?: string }>>;
+    /** Installed modules with a newer version in the cached catalogs (no network). Also refreshes `update_available`. */
+    getUpdates: () => Promise<Result<ModuleUpdateCandidate[]>>;
+    /** Queue a background update of an installed module; poll `getInstallJobs` for progress. */
+    startUpdate: (installedModuleId: number) => Promise<Result<InstallJob>>;
     // Get module details
     getModuleDetails: (moduleId: number) => Promise<Result<any>>;
     // Attribution/source of an installed module, from its own module_info
@@ -1229,6 +1234,8 @@ const electronAPI: ElectronAPI = {
     updateModule: (moduleId: number) => typedInvoke('module:update', moduleId),
     // Check for updates
     checkForUpdates: (moduleId: number) => typedInvoke('module:check-for-updates', moduleId),
+    getUpdates: () => typedInvoke('module:get-updates'),
+    startUpdate: (installedModuleId: number) => typedInvoke('module:update-start', installedModuleId),
     // Get module details
     getModuleDetails: (moduleId: number) => typedInvoke('module:get-details', moduleId),
     getModuleProvenance: (moduleId: number) => typedInvoke('module:get-provenance', moduleId),

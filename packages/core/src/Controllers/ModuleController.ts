@@ -13,6 +13,11 @@ import {
   UpdateCheckResult
 } from '../Data/Core/CatalogTypes';
 import { isReadableFormatVersion } from '../Data/Format/ModuleFormat';
+import {
+  detectModuleUpdates,
+  findModuleUpdate,
+  type ModuleUpdateCandidate
+} from '../Data/Core/ModuleUpdates';
 
 /**
  * Module Controller
@@ -132,95 +137,110 @@ export class ModuleController {
         };
       }
 
-      // Create download queue entry
-      const downloadQueue = new DownloadQueue({
-        moduleId: moduleInfo.module_id,
-        moduleName: moduleInfo.name,
-        downloadUrl: moduleInfo.download_url,
-        downloadSizeBytes: moduleInfo.download_size_bytes,
-        status: 'pending'
-      });
-
-      const queueEntry = this.downloadQueueRepo.create(downloadQueue);
-      this.queueModules.set(queueEntry.queueId!, {
-        moduleId: moduleInfo.module_id,
-        moduleName: moduleInfo.name
-      });
-      hooks?.onQueued?.(queueEntry.queueId!);
-      hooks?.onStage?.('downloading');
-
-      // Determine temp file path. The extension follows what download_url
-      // actually names, rather than assuming `.db.gz`: InstallationService's
-      // own installModule() downstream branches on `sourcePath.endsWith('.gz')`
-      // to decide whether to decompress, so this temp filename must agree with
-      // the real payload or that branch picks the wrong path (attempts to
-      // gunzip a non-gzip file, or skips decompressing one that needs it).
-      // `.gz` (transport compression) is stripped first so a `.db.gz` payload
-      // still contributes its real `.db` extension underneath, rather than
-      // collapsing to just `.gz`.
-      const downloadUrlPath = new URL(moduleInfo.download_url).pathname;
-      const isGzipped = downloadUrlPath.endsWith('.gz');
-      const withoutGz = isGzipped ? downloadUrlPath.slice(0, -'.gz'.length) : downloadUrlPath;
-      const lastDot = withoutGz.lastIndexOf('.');
-      const baseExtension = lastDot >= 0 ? withoutGz.slice(lastDot) : '.db';
-      const extension = isGzipped ? `${baseExtension}.gz` : baseExtension;
-      const fileName = `${moduleInfo.module_id}_v${moduleInfo.version}${extension}`;
-      const tempFilePath = `${this.tempDownloadPath}/${fileName}`;
-
-      // Start download. The catalog's checksum covers the unpacked module, so
-      // the installation service checks it after unpacking, not the download.
-      let downloadedPath: string;
-      try {
-        downloadedPath = await this.downloadService.startDownload(
-          queueEntry.queueId!,
-          moduleInfo.download_url,
-          tempFilePath
-        );
-      } catch (downloadError) {
-        // Leave the queue row honest: a failed or cancelled download is not 'pending' forever.
-        try {
-          this.downloadQueueRepo.updateStatus(queueEntry.queueId!, 'failed', (downloadError as Error).message);
-        } catch {
-          /* best effort */
-        }
-        throw downloadError;
-      } finally {
-        this.queueModules.delete(queueEntry.queueId!);
-      }
-
-      // Mark download as completed in queue
-      this.downloadQueueRepo.updateStatus(queueEntry.queueId!, 'completed');
-
-      // Install module
-      const installResult = await this.installationService.installModule(downloadedPath, {
-        moduleType: moduleInfo.module_type,
-        moduleName: moduleInfo.name,
-        abbreviation: moduleInfo.abbreviation,
-        version: moduleInfo.version,
-        languageCode: moduleInfo.language_code,
-        features: moduleInfo.features as ModuleFeature[],
-        metadata: {
-          description: moduleInfo.description,
-          author: moduleInfo.author,
-          publisher: moduleInfo.publisher,
-          year_published: moduleInfo.year_published,
-          license: moduleInfo.license,
-          license_url: moduleInfo.license_url,
-        }
-      }, moduleInfo.checksum
-        ? {
-            sha256: moduleInfo.checksum.replace('sha256:', ''),
-            maxBytes: moduleInfo.installed_size_bytes || undefined,
-          }
-        : undefined, hooks);
-
-      return installResult;
+      return await this.downloadAndInstall(moduleInfo, hooks);
     } catch (error) {
       return {
         success: false,
         error: (error as Error).message
       };
     }
+  }
+
+  /**
+   * Download a catalog module and hand it to the installation service.
+   * `replaceModuleId` makes it an update: the installed copy is replaced only
+   * after the new file has been downloaded and verified (see
+   * `IInstallationService.installModule`). Throws on a failed download.
+   */
+  private async downloadAndInstall(
+    moduleInfo: CatalogModule,
+    hooks?: InstallHooks,
+    replaceModuleId?: number
+  ): Promise<InstallationResult> {
+    // Create download queue entry
+    const downloadQueue = new DownloadQueue({
+      moduleId: moduleInfo.module_id,
+      moduleName: moduleInfo.name,
+      downloadUrl: moduleInfo.download_url,
+      downloadSizeBytes: moduleInfo.download_size_bytes,
+      status: 'pending'
+    });
+
+    const queueEntry = this.downloadQueueRepo.create(downloadQueue);
+    this.queueModules.set(queueEntry.queueId!, {
+      moduleId: moduleInfo.module_id,
+      moduleName: moduleInfo.name
+    });
+    hooks?.onQueued?.(queueEntry.queueId!);
+    hooks?.onStage?.('downloading');
+
+    // Determine temp file path. The extension follows what download_url
+    // actually names, rather than assuming `.db.gz`: InstallationService's
+    // own installModule() downstream branches on `sourcePath.endsWith('.gz')`
+    // to decide whether to decompress, so this temp filename must agree with
+    // the real payload or that branch picks the wrong path (attempts to
+    // gunzip a non-gzip file, or skips decompressing one that needs it).
+    // `.gz` (transport compression) is stripped first so a `.db.gz` payload
+    // still contributes its real `.db` extension underneath, rather than
+    // collapsing to just `.gz`.
+    const downloadUrlPath = new URL(moduleInfo.download_url).pathname;
+    const isGzipped = downloadUrlPath.endsWith('.gz');
+    const withoutGz = isGzipped ? downloadUrlPath.slice(0, -'.gz'.length) : downloadUrlPath;
+    const lastDot = withoutGz.lastIndexOf('.');
+    const baseExtension = lastDot >= 0 ? withoutGz.slice(lastDot) : '.db';
+    const extension = isGzipped ? `${baseExtension}.gz` : baseExtension;
+    const fileName = `${moduleInfo.module_id}_v${moduleInfo.version}${extension}`;
+    const tempFilePath = `${this.tempDownloadPath}/${fileName}`;
+
+    // Start download. The catalog's checksum covers the unpacked module, so
+    // the installation service checks it after unpacking, not the download.
+    let downloadedPath: string;
+    try {
+      downloadedPath = await this.downloadService.startDownload(
+        queueEntry.queueId!,
+        moduleInfo.download_url,
+        tempFilePath
+      );
+    } catch (downloadError) {
+      // Leave the queue row honest: a failed or cancelled download is not 'pending' forever.
+      try {
+        this.downloadQueueRepo.updateStatus(queueEntry.queueId!, 'failed', (downloadError as Error).message);
+      } catch {
+        /* best effort */
+      }
+      throw downloadError;
+    } finally {
+      this.queueModules.delete(queueEntry.queueId!);
+    }
+
+    // Mark download as completed in queue
+    this.downloadQueueRepo.updateStatus(queueEntry.queueId!, 'completed');
+
+    // Install module
+    const installResult = await this.installationService.installModule(downloadedPath, {
+      moduleType: moduleInfo.module_type,
+      moduleName: moduleInfo.name,
+      abbreviation: moduleInfo.abbreviation,
+      version: moduleInfo.version,
+      languageCode: moduleInfo.language_code,
+      features: moduleInfo.features as ModuleFeature[],
+      metadata: {
+        description: moduleInfo.description,
+        author: moduleInfo.author,
+        publisher: moduleInfo.publisher,
+        year_published: moduleInfo.year_published,
+        license: moduleInfo.license,
+        license_url: moduleInfo.license_url,
+      }
+    }, moduleInfo.checksum
+      ? {
+          sha256: moduleInfo.checksum.replace('sha256:', ''),
+          maxBytes: moduleInfo.installed_size_bytes || undefined,
+        }
+      : undefined, hooks,
+      replaceModuleId !== undefined ? { replaceModuleId } : undefined);
+
+    return installResult;
   }
 
   /**
@@ -231,43 +251,27 @@ export class ModuleController {
   }
 
   /**
-   * Update a module
+   * Update an installed module to the newest version its catalogs offer.
+   *
+   * Safe order: the new version is downloaded and verified first, and the old
+   * one is replaced only then (`replaceModuleId`), so a failed download or a
+   * file that fails verification leaves the installed module untouched. User
+   * data keyed to the module (highlights, notes) is kept: the installation
+   * service keeps the registry row (and its id) and updates it in place.
    */
-  async updateModule(moduleId: number): Promise<InstallationResult> {
+  async updateModule(moduleId: number, hooks?: InstallHooks): Promise<InstallationResult> {
     try {
-      // Get current module
       const currentModule = this.moduleMetadataRepo.getById(moduleId);
       if (!currentModule) {
-        return {
-          success: false,
-          error: 'Module not found'
-        };
+        return { success: false, error: 'Module not found' };
       }
 
-      // Check for available update
-      const updateInfo = await this.checkForUpdate(moduleId);
-      if (!updateInfo.hasUpdate) {
-        return {
-          success: false,
-          error: 'No update available'
-        };
-      }
-
-      // Uninstall old version
-      await this.uninstallModule(moduleId, false);
-
-      // Install new version using module abbreviation to find it in catalog
-      const catalogModule = this.catalogService.getAllAvailableModules()
-        .find(m => m.abbreviation === currentModule.abbreviation);
-
+      const catalogModule = findModuleUpdate(currentModule, this.catalogService.getAllAvailableModules());
       if (!catalogModule) {
-        return {
-          success: false,
-          error: 'Module not found in catalog'
-        };
+        return { success: false, error: 'No update available' };
       }
 
-      return this.installModule(catalogModule.module_id);
+      return await this.downloadAndInstall(catalogModule, hooks, moduleId);
     } catch (error) {
       return {
         success: false,
@@ -277,7 +281,9 @@ export class ModuleController {
   }
 
   /**
-   * Check for module update
+   * Check one installed module for an update in the cached catalogs (no
+   * network). Matches by module uuid, then abbreviation, and only reports a
+   * provably newer version - never a downgrade (see `ModuleUpdates.ts`).
    */
   async checkForUpdate(moduleId: number): Promise<UpdateCheckResult> {
     const module = this.moduleMetadataRepo.getById(moduleId);
@@ -288,10 +294,7 @@ export class ModuleController {
       };
     }
 
-    // Find module in catalog
-    const catalogModule = this.catalogService.getAllAvailableModules()
-      .find(m => m.abbreviation === module.abbreviation);
-
+    const catalogModule = findModuleUpdate(module, this.catalogService.getAllAvailableModules());
     if (!catalogModule) {
       return {
         hasUpdate: false,
@@ -299,16 +302,32 @@ export class ModuleController {
       };
     }
 
-    // Compare versions
-    const hasUpdate = catalogModule.version !== module.version;
-
     return {
-      hasUpdate,
+      hasUpdate: true,
       currentVersion: module.version || '',
       availableVersion: catalogModule.version,
       downloadUrl: catalogModule.download_url,
       downloadSizeBytes: catalogModule.download_size_bytes
     };
+  }
+
+  /**
+   * Every installed module with an update in the cached catalogs. No network:
+   * call after a catalog refresh to see what it brought.
+   */
+  getModuleUpdates(): ModuleUpdateCandidate[] {
+    return detectModuleUpdates(this.moduleMetadataRepo.getAll(), this.catalogService.getAllAvailableModules());
+  }
+
+  /**
+   * `getModuleUpdates`, and record the result in the registry
+   * (`update_available`), so the Module Manager's badge and filter agree with
+   * the Updates view. Run after every catalog refresh.
+   */
+  syncUpdateMarks(): ModuleUpdateCandidate[] {
+    const updates = this.getModuleUpdates();
+    this.moduleMetadataRepo.setUpdateAvailable?.(updates.map((u) => u.installedModuleId));
+    return updates;
   }
 
   /**
