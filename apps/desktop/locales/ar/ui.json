@@ -2779,7 +2779,10 @@
   "updates.later": "لاحقًا",
   "updates.close": "إغلاق",
   "updates.badgeLabel": "التحديثات المتاحة: {count}",
-  "updates.startupAvailable": "تتوفر تحديثات ({count}). افتح «التحديثات» لمراجعتها.",
   "moduleManagerDialog.openUpdates": "فتح التحديثات",
-  "moduleManagerDialog.openUpdatesCount": "فتح التحديثات ({count})"
+  "moduleManagerDialog.openUpdatesCount": "فتح التحديثات ({count})",
+  "updates.bannerMessage": "Updates are available ({count}).",
+  "updates.bannerView": "View updates",
+  "updates.bannerDismiss": "Dismiss",
+  "updates.bannerRegionLabel": "Update notice"
 }

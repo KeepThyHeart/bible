@@ -2764,7 +2764,10 @@
   "updates.later": "بعداً",
   "updates.close": "بستن",
   "updates.badgeLabel": "به‌روزرسانی‌های موجود: {count}",
-  "updates.startupAvailable": "به‌روزرسانی‌هایی موجود است ({count}). برای مرور آن‌ها «به‌روزرسانی‌ها» را باز کنید.",
   "moduleManagerDialog.openUpdates": "باز کردن به‌روزرسانی‌ها",
-  "moduleManagerDialog.openUpdatesCount": "باز کردن به‌روزرسانی‌ها ({count})"
+  "moduleManagerDialog.openUpdatesCount": "باز کردن به‌روزرسانی‌ها ({count})",
+  "updates.bannerMessage": "Updates are available ({count}).",
+  "updates.bannerView": "View updates",
+  "updates.bannerDismiss": "Dismiss",
+  "updates.bannerRegionLabel": "Update notice"
 }

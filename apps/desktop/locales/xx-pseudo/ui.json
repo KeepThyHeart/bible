@@ -2764,7 +2764,10 @@
   "updates.later": "⟦Ļåţéŕ ··⟧",
   "updates.close": "⟦Çļøšé ··⟧",
   "updates.badgeLabel": "⟦Üþðåţéš åṽåîļåƀļé: {count} ·····⟧",
-  "updates.startupAvailable": "⟦Üþðåţéš åŕé åṽåîļåƀļé ({count}). Øþéñ Üþðåţéš ţø ŕéṽîéŵ ţĥéɱ. ················⟧",
   "moduleManagerDialog.openUpdates": "⟦Øþéñ Üþðåţéš ···⟧",
-  "moduleManagerDialog.openUpdatesCount": "⟦Øþéñ Üþðåţéš ({count}) ····⟧"
+  "moduleManagerDialog.openUpdatesCount": "⟦Øþéñ Üþðåţéš ({count}) ····⟧",
+  "updates.bannerMessage": "Updates are available ({count}).",
+  "updates.bannerView": "View updates",
+  "updates.bannerDismiss": "Dismiss",
+  "updates.bannerRegionLabel": "Update notice"
 }

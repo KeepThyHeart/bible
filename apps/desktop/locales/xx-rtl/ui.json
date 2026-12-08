@@ -2764,7 +2764,10 @@
   "updates.later": "‏Later‏",
   "updates.close": "‏Close‏",
   "updates.badgeLabel": "‏Updates available: {count}‏",
-  "updates.startupAvailable": "‏Updates are available ({count}). Open Updates to review them.‏",
   "moduleManagerDialog.openUpdates": "‏Open Updates‏",
-  "moduleManagerDialog.openUpdatesCount": "‏Open Updates ({count})‏"
+  "moduleManagerDialog.openUpdatesCount": "‏Open Updates ({count})‏",
+  "updates.bannerMessage": "Updates are available ({count}).",
+  "updates.bannerView": "View updates",
+  "updates.bannerDismiss": "Dismiss",
+  "updates.bannerRegionLabel": "Update notice"
 }

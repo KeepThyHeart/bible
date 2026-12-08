@@ -2781,7 +2781,10 @@
   "updates.later": "稍后",
   "updates.close": "关闭",
   "updates.badgeLabel": "可用更新：{count}",
-  "updates.startupAvailable": "有可用更新（{count}）。打开“更新”进行查看。",
   "moduleManagerDialog.openUpdates": "打开“更新”",
-  "moduleManagerDialog.openUpdatesCount": "打开“更新”（{count}）"
+  "moduleManagerDialog.openUpdatesCount": "打开“更新”（{count}）",
+  "updates.bannerMessage": "Updates are available ({count}).",
+  "updates.bannerView": "View updates",
+  "updates.bannerDismiss": "Dismiss",
+  "updates.bannerRegionLabel": "Update notice"
 }

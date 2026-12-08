@@ -2779,7 +2779,10 @@
   "updates.later": "बाद में",
   "updates.close": "बंद करें",
   "updates.badgeLabel": "उपलब्ध अपडेट: {count}",
-  "updates.startupAvailable": "अपडेट उपलब्ध हैं ({count})। उन्हें देखने के लिए अपडेट खोलें।",
   "moduleManagerDialog.openUpdates": "अपडेट खोलें",
-  "moduleManagerDialog.openUpdatesCount": "अपडेट खोलें ({count})"
+  "moduleManagerDialog.openUpdatesCount": "अपडेट खोलें ({count})",
+  "updates.bannerMessage": "Updates are available ({count}).",
+  "updates.bannerView": "View updates",
+  "updates.bannerDismiss": "Dismiss",
+  "updates.bannerRegionLabel": "Update notice"
 }
