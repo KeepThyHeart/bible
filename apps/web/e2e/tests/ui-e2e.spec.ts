@@ -238,10 +238,10 @@ test.describe('UI E2E Tests', () => {
     await expect(page.locator('.copy-dialog-overlay')).toBeVisible();
     await expect(page.locator('.copy-dialog')).toBeVisible();
 
-    // The format list is a radio group of the four passage shapes core's
-    // catalog offers; the fifth entry, Custom Template, stays hidden on the web.
+    // The format list is a radio group of the five passage shapes core's
+    // catalog offers; Custom Template stays hidden on the web.
     await expect(page.locator('.copy-dialog__formats[role="radiogroup"]')).toBeVisible();
-    await expect(page.locator('.copy-dialog__format')).toHaveCount(4);
+    await expect(page.locator('.copy-dialog__format')).toHaveCount(5);
 
     // Press Escape to close
     await page.keyboard.press('Escape');

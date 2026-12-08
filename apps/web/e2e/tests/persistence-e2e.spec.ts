@@ -17,7 +17,6 @@ test.describe('Session Persistence', () => {
     await expect(page.locator('.kth-picker__books')).toBeVisible({ timeout: 3000 });
     await page.locator('.kth-picker__cell--book').first().click();
     await page.locator('.kth-picker__cell--chapter').first().click();
-    await page.locator('.kth-picker__chapter-go').click(); // the verse step: go to the whole chapter
     await waitForVerses(page);
 
     // Verify 2 tabs before reload
@@ -109,7 +108,6 @@ test.describe('Session Persistence', () => {
     await expect(page.locator('.kth-picker__books')).toBeVisible({ timeout: 3000 });
     await page.locator('.kth-picker__cell--book').first().click();
     await page.locator('.kth-picker__cell--chapter').first().click();
-    await page.locator('.kth-picker__chapter-go').click(); // the verse step: go to the whole chapter
     await waitForVerses(page);
 
     // Study mode loads the chapter's commentary. Let that finish before reloading: WebKit reports
