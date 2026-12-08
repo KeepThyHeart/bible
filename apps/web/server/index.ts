@@ -33,6 +33,7 @@ import './routes/desktopReportRoutes.js';
 import { getRegisteredRoutes, getRegisteredBodyParsers } from './routes/routeRegistry.js';
 import { loadServerModules, listServerModules, disabledModuleIds } from './modules/loadServerModules.js';
 import { createUnavailableRoutes } from './modules/unavailableRoutes.js';
+import { stopUsageStats } from './modules/usage-stats/runtime.js';
 import type { ISearchPipeline, IVectorSearch } from '@bible/core';
 import { createSearchPipelineWithComponents } from './search/SearchPipelineFactory.js';
 import type { SqliteVectorSearch } from './search/SqliteVectorSearch.js';
@@ -190,7 +191,7 @@ app.use('/api', (req, res, next) => {
 });
 
 // Unified configuration (site-config.json or legacy fallback)
-const siteConfig = new SiteConfig(dataDir);
+const siteConfig = new SiteConfig(dataDir, appStateDir);
 
 // Apply privacy mode to the logger as early as possible, so any subsequent
 // startup logging honors the configured posture.
@@ -435,6 +436,9 @@ const searchRouteOptions = {
     return searchScoringConfig;
   },
 };
+const usageStatsParsed = siteConfig.isEnabled('usageStats') ? siteConfig.usageStats : undefined;
+const usageStatsConfig = usageStatsParsed?.config;
+for (const w of usageStatsParsed?.warnings ?? []) logger.warn(`[usage-stats] ${w}`); // warnings never contain secrets
 const routeDeps = {
   db,
   siteSettings: siteConfig.modules,
@@ -467,6 +471,8 @@ const routeDeps = {
     privacyMode,
     // Shared token the desktop uploader must present. Empty accepts any build.
     desktopReportToken: siteConfig.desktopReports.token,
+    // Parsed `usageStats` block (holds the operator token): server-side only, and only when the flag is on.
+    usageStats: usageStatsConfig,
   } as Record<string, unknown>,
 };
 for (const reg of getRegisteredRoutes()) {
@@ -641,6 +647,7 @@ function shutdown() {
   logger.info('Shutting down...');
   pluginManager.shutdown().catch(err => logger.error('Plugin shutdown error:', err));
   searchPipeline?.dispose().catch(() => {});
+  stopUsageStats();
   db.closeAll();
   server.close();
 }

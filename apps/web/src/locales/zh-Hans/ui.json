@@ -221,7 +221,8 @@
       "audio": "音频",
       "offline": "离线",
       "about": "关于",
-      "notifications": "通知"
+      "notifications": "通知",
+      "privacy": "隐私"
     },
     "textSize": {
       "decreaseAll": "缩小文字缩放（圣经、学习和界面文字）",
@@ -379,6 +380,7 @@
       "desktopOnly": "笔记、高亮、书签、经文背诵、读经计划和祷告清单可在桌面应用中使用。",
       "license": "采用 <strong>GNU 通用公共许可证 v3.0</strong>（GPL-3.0）授权。",
       "licenseDetails": "本软件可依据 GPL v3 条款自由使用、修改和分发。欢迎查看源代码并提交贡献。",
+      "geoipCredit": "IP 地理定位由 DB-IP 提供",
       "viewOnGithub": "在 GitHub 上查看",
       "credits": "大多数圣经、注释和词典均转换自 The SWORD Project 的模块，由 CrossWire Bible Society（crosswire.org）发布。每个模块各自的版权和许可协议仍然适用。"
     },

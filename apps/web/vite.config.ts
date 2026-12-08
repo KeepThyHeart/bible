@@ -374,6 +374,23 @@ function presentWatchDevPlugin(): Plugin {
   };
 }
 
+/** Dev: serve the usage-stats dashboard entry at /stats (the server module does this in production). */
+function statsDevPlugin(): Plugin {
+  return {
+    name: 'stats-dev',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url && /^\/stats\/?(?:[?#]|$)/.test(req.url)) {
+          const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+          req.url = '/stats/index.html' + query;
+        }
+        next();
+      });
+    },
+  };
+}
+
 /**
  * Serve the Games phone page for its pretty URLs during development
  * (`/games/play`, `/games/screen`, `/games/solo`, with their query strings).
@@ -444,6 +461,7 @@ export default defineConfig({
     presentViewerDevPlugin(),
     presentWatchDevPlugin(),
     gamesPlayDevPlugin(),
+    statsDevPlugin(),
     chunkReport(),
     wasmPlugin(),
     ortWasmPlugin(),
@@ -577,6 +595,12 @@ export default defineConfig({
       },
       // Audio Bible recordings and TTS engine files (server route, when enabled).
       [`${basePath.replace(/\/$/, '')}/audio`]: {
+        target: 'http://localhost:3100',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(new RegExp(`^${basePath.replace(/\/$/, '')}`), ''),
+      },
+      // Usage-stats dashboard API (server/modules/usage-stats).
+      [`${basePath.replace(/\/$/, '')}/stats/api`]: {
         target: 'http://localhost:3100',
         changeOrigin: true,
         rewrite: (path) => path.replace(new RegExp(`^${basePath.replace(/\/$/, '')}`), ''),
