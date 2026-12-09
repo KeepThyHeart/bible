@@ -209,6 +209,18 @@ test('updates a module in place (user data stays linked) and rolls a failed upda
     await expect(window.locator('[data-testid="verse-1"] .bookmark-indicator')).toHaveCount(1);
     await window.screenshot({ path: path.join(testInfo.outputDir, 'after-update-linked.png') });
 
+    // Search still works on the updated Bible. Search keeps its own handle on the
+    // default Bible, which the update closed; it must reopen the new file rather
+    // than fail with "The database connection is not open".
+    const search = await window.evaluate(async () => {
+      const api = (globalThis as unknown as { electron: { search: { performSearch(q: string, o: unknown): Promise<{ ok: boolean; value?: Array<{ verseId: number }>; error?: { message: string } }> } } }).electron;
+      const r = await api.search.performSearch('God so loved the world', { scope: 'currentModule', maxResults: 50, autoFuzzy: true });
+      return { ok: r.ok, error: r.error?.message, verseIds: (r.value ?? []).map((v) => v.verseId) };
+    });
+    expect(search.error).toBeUndefined();
+    expect(search.ok).toBe(true);
+    expect(search.verseIds).toContain(43003016);
+
     // The verse note is still there: the verse menu now offers Edit Note (it knows the note) and opens the same text.
     expect(await selectVerse(window, 1)).toBe(true);
     await window.locator('[data-testid="verse-1"]').click({ button: 'right', force: true });

@@ -5,7 +5,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { stripOsisTags, truncateAtWordBoundary, UserTextMarkup } from '@bible/core';
 import { dictionaryAPI } from '../../services/electronAPI';
 import { useI18n } from '../../contexts/useI18n';
-import { usePopupPosition } from '../../hooks/usePopupPosition';
+import { usePopupPosition, PopupPortal } from '../../hooks/usePopupPosition';
 import { useAmbientHoverIntent } from '../../hooks/useAmbientHoverIntent';
 import { useHighlightStore } from '../../stores/useHighlightStore';
 import { useSearchStore } from '../../stores/useSearchStore';
@@ -285,95 +285,101 @@ const StrongsPreviewTooltip: React.FC<{
     }
   }
 
+  // Portaled to <body>: the position is viewport-relative (`position: fixed`),
+  // and Dockview's `contain: layout` makes each pane the containing block of
+  // fixed descendants, which drew the tooltip offset down and to the right by
+  // the pane's distance from the window's top-left corner.
   return (
-    <div
-      ref={tooltipRef}
-      className="z-50 bg-surface-elevated border border-border-secondary rounded-lg shadow-xl p-3"
-      style={popupStyle}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onClose}
-    >
-      {loading ? (
-        <div className="text-text-secondary text-sm">{t('ui.common.loading')}</div>
-      ) : error ? (
-        <div className="text-text-secondary text-sm">{error}</div>
-      ) : !definition ? (
-        <div className="text-text-secondary text-sm">
-          No Strong&apos;s entry found for {strongsNumber}
-        </div>
-      ) : (
-        <div className="text-sm" data-testid="strongs-tooltip-content">
-          <div className="font-semibold text-text-primary mb-1">
-            {strongsNumber}
-            {(headline?.word ?? definition.word) && (
-              <span className="ms-2 text-text-secondary font-normal">{headline?.word ?? definition.word}</span>
+    <PopupPortal>
+      <div
+        ref={tooltipRef}
+        className="z-50 bg-surface-elevated border border-border-secondary rounded-lg shadow-xl p-3"
+        style={popupStyle}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onClose}
+      >
+        {loading ? (
+          <div className="text-text-secondary text-sm">{t('ui.common.loading')}</div>
+        ) : error ? (
+          <div className="text-text-secondary text-sm">{error}</div>
+        ) : !definition ? (
+          <div className="text-text-secondary text-sm">
+            No Strong&apos;s entry found for {strongsNumber}
+          </div>
+        ) : (
+          <div className="text-sm" data-testid="strongs-tooltip-content">
+            <div className="font-semibold text-text-primary mb-1">
+              {strongsNumber}
+              {(headline?.word ?? definition.word) && (
+                <span className="ms-2 text-text-secondary font-normal">{headline?.word ?? definition.word}</span>
+              )}
+              {transliteration && (
+                <span className="ms-2 text-text-secondary font-normal italic" data-testid="strongs-tooltip-translit">
+                  {transliteration}
+                </span>
+              )}
+              {pronunciation && pronunciation !== transliteration && (
+                <span className="ms-1 text-text-tertiary font-normal">[{pronunciation}]</span>
+              )}
+            </div>
+            {partOfSpeech && (
+              <div className="text-text-secondary text-xs italic mb-1" data-testid="strongs-tooltip-pos">
+                {partOfSpeech}
+              </div>
             )}
-            {transliteration && (
-              <span className="ms-2 text-text-secondary font-normal italic" data-testid="strongs-tooltip-translit">
-                {transliteration}
-              </span>
+            {glosses && (
+              <div className="text-text-primary text-xs mb-1" data-testid="strongs-tooltip-glosses">
+                {glosses}
+              </div>
             )}
-            {pronunciation && pronunciation !== transliteration && (
-              <span className="ms-1 text-text-tertiary font-normal">[{pronunciation}]</span>
+            {shortDescription && (
+              <div className="text-text-secondary text-xs leading-relaxed" data-testid="strongs-tooltip-def">
+                {shortDescription}
+              </div>
             )}
           </div>
-          {partOfSpeech && (
-            <div className="text-text-secondary text-xs italic mb-1" data-testid="strongs-tooltip-pos">
-              {partOfSpeech}
-            </div>
-          )}
-          {glosses && (
-            <div className="text-text-primary text-xs mb-1" data-testid="strongs-tooltip-glosses">
-              {glosses}
-            </div>
-          )}
-          {shortDescription && (
-            <div className="text-text-secondary text-xs leading-relaxed" data-testid="strongs-tooltip-def">
-              {shortDescription}
-            </div>
-          )}
-        </div>
-      )}
-      {/* "Search all occurrences" - the one gesture that gets a reader from a
-          word to every place it is used. Rendered as soon as the lookup
-          settles, entry or not: a Strong's search runs against the interlinear
-          index and does not need the dictionary that just came up empty.
-          Mirrors the web app's StrongsPopup action. */}
-      {!loading && (
-        <div className="mt-2 flex gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            void searchStrongsNumber(strongsNumber);
-            onClose();
-          }}
-          className="flex-1 flex items-center justify-center gap-1 px-2 py-1 rounded border border-border text-xs text-accent-strong hover:bg-accent-light hover:border-accent cursor-pointer transition-colors"
-          data-testid="strongs-search-occurrences"
-        >
-          <svg className="w-3 h-3 rtl-mirror" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          {t('ui.interlinear.searchOccurrences')}
-        </button>
-        {wordStudyAvailable && (
-        <button
-          type="button"
-          onClick={() => {
-            requestPanel('wordStudy', { kind: 'strongs', strongs: strongsNumber });
-            onClose();
-          }}
-          className="flex-1 flex items-center justify-center gap-1 px-2 py-1 rounded border border-border text-xs text-accent-strong hover:bg-accent-light hover:border-accent cursor-pointer transition-colors"
-          data-testid="strongs-word-study"
-        >
-          {t('wordStudy.tooltipButton')}
-        </button>
         )}
-        </div>
-      )}
-      {!loading && layerTabId && (
-        <StrongsTooltipActions tabId={layerTabId} strongsNumber={strongsNumber} onClose={onClose} />
-      )}
-    </div>
+        {/* "Search all occurrences" - the one gesture that gets a reader from a
+            word to every place it is used. Rendered as soon as the lookup
+            settles, entry or not: a Strong's search runs against the interlinear
+            index and does not need the dictionary that just came up empty.
+            Mirrors the web app's StrongsPopup action. */}
+        {!loading && (
+          <div className="mt-2 flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              void searchStrongsNumber(strongsNumber);
+              onClose();
+            }}
+            className="flex-1 flex items-center justify-center gap-1 px-2 py-1 rounded border border-border text-xs text-accent-strong hover:bg-accent-light hover:border-accent cursor-pointer transition-colors"
+            data-testid="strongs-search-occurrences"
+          >
+            <svg className="w-3 h-3 rtl-mirror" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            {t('ui.interlinear.searchOccurrences')}
+          </button>
+          {wordStudyAvailable && (
+          <button
+            type="button"
+            onClick={() => {
+              requestPanel('wordStudy', { kind: 'strongs', strongs: strongsNumber });
+              onClose();
+            }}
+            className="flex-1 flex items-center justify-center gap-1 px-2 py-1 rounded border border-border text-xs text-accent-strong hover:bg-accent-light hover:border-accent cursor-pointer transition-colors"
+            data-testid="strongs-word-study"
+          >
+            {t('wordStudy.tooltipButton')}
+          </button>
+          )}
+          </div>
+        )}
+        {!loading && layerTabId && (
+          <StrongsTooltipActions tabId={layerTabId} strongsNumber={strongsNumber} onClose={onClose} />
+        )}
+      </div>
+    </PopupPortal>
   );
 };
 

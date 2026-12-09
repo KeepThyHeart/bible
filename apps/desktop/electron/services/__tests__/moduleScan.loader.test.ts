@@ -95,4 +95,16 @@ describe('module loaders and the startup scan', () => {
     await expect(whenModuleScanSettled()).resolves.toBeUndefined();
     expect(order).toEqual(['finished', 'awaiter']);
   });
+
+  it('tells onEvict listeners about every install, update or uninstall until they unsubscribe', () => {
+    // The search service holds its Bible outside any loader; an in-place update
+    // closes that connection, so search must hear about it and reopen.
+    const seen: string[] = [];
+    const off = ModuleLoader.onEvict((abbreviation) => seen.push(abbreviation));
+    ModuleLoader.evictEverywhere('KJV');
+    ModuleLoader.evictEverywhere('StrongsGreek');
+    off();
+    ModuleLoader.evictEverywhere('KJV');
+    expect(seen).toEqual(['KJV', 'StrongsGreek']);
+  });
 });

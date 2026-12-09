@@ -28,6 +28,7 @@ import { getDictionaryRepository } from './dictionaryHandlers';
 import { validateString, validatePositiveInt } from '../utils/validation';
 import { getSharedMainDb, getSharedModuleMetadataRepo, getSharedBookRepo } from '../services/sharedMainDb';
 import { getModuleDatabaseRegistry } from '../services/ModuleDatabaseRegistry';
+import { ModuleLoader } from '../services/ModuleLoader';
 import { resolveSemanticIndexPath, resolveSemanticModelsPath } from '../utils/appPaths';
 import { pickDefaultBible } from './defaultBible';
 import {
@@ -73,6 +74,37 @@ let semanticEmbedderLoading: Promise<any> | null = null;
  * entry (and on Windows, a lock on a file the installer is about to replace).
  */
 let semanticDbPathInUse: string | null = null;
+
+/**
+ * Lower-cased abbreviations of the Strong's dictionaries the WordFamilyService
+ * was wired with, so an update of one of them can reset the search service.
+ */
+const wordFamilyAbbreviations = new Set<string>();
+
+/**
+ * Forget the search Bible and the search service built on it, so the next
+ * search opens them again. Called when the module is installed again, updated
+ * in place or uninstalled: the registry closes its connection then, and a
+ * handle kept here would fail every search with "The database connection is
+ * not open". The connection itself belongs to the registry, which has closed
+ * it or is about to, so it is not closed here.
+ */
+function resetSearchModules(): void {
+  bibleDb = null;
+  bibleRepo = null;
+  searchBibleAbbreviation = null;
+  searchService = null;
+  searchController = null;
+  wordFamilyAbbreviations.clear();
+}
+
+ModuleLoader.onEvict((abbreviation) => {
+  const key = abbreviation.toLowerCase();
+  if (searchBibleAbbreviation?.toLowerCase() === key || wordFamilyAbbreviations.has(key)) {
+    log.info(`[search] ${abbreviation} was installed, updated or removed; search will reopen its modules`);
+    resetSearchModules();
+  }
+});
 
 /** Task 0034 (finishing M11): the factory `bibleRepo`'s construction below routes through. */
 const repositoryFactory: IModuleRepositoryFactory = new SqliteModuleRepositoryFactory();
@@ -152,9 +184,11 @@ function initializeSearchServices(): void {
         const abbr = m.abbreviation.toLowerCase();
         if (!greekDict && /strong.*greek|greek.*strong/.test(abbr)) {
           greekDict = getDictionaryRepository(m.abbreviation);
+          if (greekDict) wordFamilyAbbreviations.add(abbr);
         }
         if (!hebrewDict && /strong.*hebrew|hebrew.*strong/.test(abbr)) {
           hebrewDict = getDictionaryRepository(m.abbreviation);
+          if (hebrewDict) wordFamilyAbbreviations.add(abbr);
         }
       }
       if (greekDict || hebrewDict) {
@@ -439,6 +473,7 @@ export function registerSearchHandlers(_ipcMain: IpcMain, opts: SearchHandlersOp
     'search:getBookIndexStatus',
     (_moduleAbbr) => {
       const sharedBookRepo = getSharedBookRepo();
+      if (!bibleRepo) initializeSearchServices();
       if (!bibleRepo || !sharedBookRepo) {
         throw new IpcKnownError('unavailable', 'Bible or book repository not initialized');
       }
@@ -543,6 +578,9 @@ async function runLocalSemanticSearch(
   const bookRepo = getSharedBookRepo();
   const bookName = (bookNumber: number): string =>
     bookRepo.getByBookNumber(bookNumber)?.bookName || `Book ${bookNumber}`;
+
+  // Reopened here if an update of the search Bible reset it since the last search.
+  if (!bibleRepo) initializeSearchServices();
 
   return results.map(r => {
     const reference = formatSemanticReference(r.startVerseId, r.endVerseId, bookName);
