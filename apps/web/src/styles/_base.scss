@@ -1,3 +1,18 @@
+// Devanagari (Hindi, task 0262): font stacks (FONT_CATALOG) list these two aliases before their generic
+// family. Nothing is bundled: they resolve to the Devanagari fonts the system has, for Devanagari only.
+@font-face {
+  font-family: 'KTH Devanagari Serif';
+  src: local('Noto Serif Devanagari'), local('Kohinoor Devanagari'), local('Devanagari Sangam MN'),
+    local('Mangal'), local('Nirmala UI'), local('Lohit Devanagari'), local('Noto Sans Devanagari');
+  unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: 'KTH Devanagari Sans';
+  src: local('Nirmala UI'), local('Kohinoor Devanagari'), local('Devanagari Sangam MN'),
+    local('Noto Sans Devanagari'), local('Lohit Devanagari'), local('Mangal'), local('Noto Serif Devanagari');
+  unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF;
+}
+
 // Reset & base
 *, *::before, *::after {
   box-sizing: border-box;
