@@ -97,8 +97,11 @@ function catalogJson(fixtures: Fixture[], base: string): string {
   });
 }
 
-/** Serve the catalog and module files; the large one is throttled so its progress is observable. */
-function startServer(fixtures: Fixture[]): Promise<{ server: http.Server; base: string }> {
+/**
+ * Serve the catalog and module files. The large one is throttled and, halfway through, held until the
+ * test opens `gate`, so its in-progress state stays observable however fast the machine or the loopback is.
+ */
+function startServer(fixtures: Fixture[], gate: { open: boolean }): Promise<{ server: http.Server; base: string }> {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const url = (req.url ?? '').split('?')[0]!;
@@ -120,6 +123,10 @@ function startServer(fixtures: Fixture[]): Promise<{ server: http.Server; base: 
       let offset = 0;
       const pump = (): void => {
         if (res.destroyed) return;
+        if (throttled && !gate.open && offset >= f.gz.length / 2) {
+          setTimeout(pump, 50);
+          return;
+        }
         for (let i = 0; i < (throttled ? perTick : 64) && offset < f.gz.length; i++) {
           res.write(f.gz.subarray(offset, offset + chunk));
           offset += chunk;
@@ -156,7 +163,8 @@ test.describe('Module Manager background installs', () => {
     fs.mkdirSync(fixtureDir);
 
     const fixtures = makeFixtures(fixtureDir);
-    const { server, base } = await startServer(fixtures);
+    const gate = { open: false };
+    const { server, base } = await startServer(fixtures, gate);
     const guard = createConsoleGuard();
 
     const app = await electron.launch({
@@ -218,6 +226,7 @@ test.describe('Module Manager background installs', () => {
       await expect(popover.locator('[data-testid="install-popover-stage"]')).toHaveText(/Downloading|Waiting/);
       await shot(window, '2-large-install-ring-popover');
       await window.keyboard.press('Escape');
+      gate.open = true; // progress was observed while held; let the large download finish
 
       // Small ones finish and flip to Installed; the failure shows in its row with a Retry.
       for (const abbr of ['TINYA', 'TINYB', 'SYNTHESIS']) {

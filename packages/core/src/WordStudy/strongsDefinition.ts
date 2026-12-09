@@ -21,9 +21,10 @@ export function parseStrongsDefinition(raw: string, language: 'Greek' | 'Hebrew'
   const def = raw ?? '';
   const numMatch = def.match(/^\s*(\d+)/);
   const sep = def.indexOf(':--');
-  // Greek: "25 ἀγαπάω ajgapavw agapao {ag-ap-ah'-o} ..."
+  // Greek (old): "25 ἀγαπάω ajgapavw agapao {ag-ap-ah'-o} ..."
+  // Greek (rebuilt, betacode token dropped, line break after the word): "25 ἀγαπάω\nagapao {ag-ap-ah'-o} ..."
   // Hebrew: "157 'ahab aw-hab' or raheb {aw-habe'}; ..." (transliteration, pronunciation, optional variant, optional braces)
-  const greek = language === 'Greek' ? def.match(/^\s*(\d+)\s+(\S+)\s+\S+\s+(\S+)\s*\{([^}]*)\}/) : null;
+  const greek = language === 'Greek' ? def.match(/^\s*(\d+)\s+([^\s{]+)\s+(?:[^\s{]+\s+)?([^\s{]+)\s*\{([^}]*)\}/) : null;
   const hebrew = language === 'Hebrew' ? def.match(/^\s*(\d+)\s+(\S+)\s+(\S+)(?:\s+or\s+\S+)?(?:\s*\{[^}]*\})?\s*;?/) : null;
   const header = greek ?? hebrew;
   const headerEnd = header ? (header.index ?? 0) + header[0].length : 0;
