@@ -71,7 +71,7 @@
   "documentationDialog.search.advancedWholeWord": "⟦<šţŕøñĝ>Ŵĥøļé Ŵøŕð</šţŕøñĝ> -- Øñļý ɱåţçĥ çøɱþļéţé ŵøŕðš, ñøţ þåŕţîåļ ɱåţçĥéš. ·······················⟧",
   "documentationDialog.search.advancedFuzzy": "⟦<šţŕøñĝ>Ƒüžžý Šéåŕçĥ</šţŕøñĝ> -- Ƒîñð ŵøŕðš ŵîţĥ šîɱîļåŕ šþéļļîñĝ (çøñƒîĝüŕåƀļé ðîšţåñçé). Üšéƒüļ ŵĥéñ ýøü åŕé ñøţ šüŕé øƒ éẋåçţ ŵøŕðîñĝ. ·········································⟧",
   "documentationDialog.search.advancedProximity": "⟦<šţŕøñĝ>Þŕøẋîɱîţý Šéåŕçĥ</šţŕøñĝ> -- Ƒîñð ţŵø øŕ ɱøŕé ŵøŕðš ţĥåţ åþþéåŕ ñéåŕ éåçĥ øţĥéŕ ŵîţĥîñ å šþéçîƒîéð ñüɱƀéŕ øƒ ŵøŕðš. ····································⟧",
-  "documentationDialog.search.advancedAutoFuzzy": "⟦<šţŕøñĝ>Åüţø-Ƒüžžý</šţŕøñĝ> -- Åüţøɱåţîçåļļý éñåƀļéš ƒüžžý ɱåţçĥîñĝ ŵĥéñ ƒéŵéŕ ţĥåñ 3 ŕéšüļţš åŕé ƒøüñð. ·······························⟧",
+  "documentationDialog.search.advancedAutoFuzzy": "⟦<šţŕøñĝ>Åüţø-Ƒüžžý</šţŕøñĝ> -- Ŵĥéñ å šéåŕçĥ ƒîñðš ƒéŵéŕ ţĥåñ 10 ṽéŕšéš, åððš çļøšé ɱåţçĥéš ţĥåţ çøñţåîñ ɱøšţ øƒ ýøüŕ ŵøŕðš; ŵĥéñ îţ ƒîñðš ñøñé, çøŕŕéçţš ɱîššþéļļéð ŵøŕðš (\"ŕîĝĥţøüšñéšš\" ƒîñðš ŕîĝĥţéøüšñéšš). Åþþŕøẋîɱåţé ɱåţçĥéš åŕé ļîšţéð šéþåŕåţéļý. ···········································································⟧",
   "documentationDialog.search.resultsHeading": "⟦Šéåŕçĥ Ŕéšüļţš ····⟧",
   "documentationDialog.search.resultsBody": "⟦Ŕéšüļţš åŕé ðîšþļåýéð îñ ţĥé Šéåŕçĥ Ŕéšüļţš ţåƀ øñ ţĥé ŕîĝĥţ þåñé. Ƒéåţüŕéš îñçļüðé: ·························⟧",
   "documentationDialog.search.resultsItem1": "⟦Å <šţŕøñĝ>ðîšţŕîƀüţîøñ ĝŕåþĥ</šţŕøñĝ> šĥøŵîñĝ ŵĥîçĥ Ɓîƀļé ƀøøķš çøñţåîñ ţĥé ɱøšţ ɱåţçĥéš. ··························⟧",
@@ -682,7 +682,7 @@
   "advancedSearchDialog.caseSensitive": "⟦Çåšé šéñšîţîṽé ····⟧",
   "advancedSearchDialog.wholeWordOnly": "⟦Ŵĥøļé ŵøŕð øñļý ····⟧",
   "advancedSearchDialog.includeContext": "⟦Îñçļüðé šüŕŕøüñðîñĝ ṽéŕšéš îñ ŕéšüļţš ···········⟧",
-  "advancedSearchDialog.autoFuzzy": "⟦Åüţø-ƒüžžý ƒåļļƀåçķ îƒ ŕéšüļţš < 10 ··········⟧",
+  "advancedSearchDialog.autoFuzzy": "⟦Åþþŕøẋîɱåţé ɱåţçĥéš åñð šþéļļîñĝ ƒîẋéš ŵĥéñ ŕéšüļţš < 10 ················⟧",
   "advancedSearchDialog.cancel": "⟦Çåñçéļ ··⟧",
   "advancedSearchDialog.fuzzyDistanceHint": "⟦Éðîţ ðîšţåñçé ƒøŕ ƒüžžý ɱåţçĥîñĝ (1-3) ···········⟧",
   "advancedSearchDialog.fuzzyDistanceLabel": "⟦Ƒüžžý ðîšţåñçé ····⟧",
@@ -2764,7 +2764,10 @@
   "updates.later": "⟦Ļåţéŕ ··⟧",
   "updates.close": "⟦Çļøšé ··⟧",
   "updates.badgeLabel": "⟦Üþðåţéš åṽåîļåƀļé: {count} ·····⟧",
-  "updates.startupAvailable": "⟦Üþðåţéš åŕé åṽåîļåƀļé ({count}). Øþéñ Üþðåţéš ţø ŕéṽîéŵ ţĥéɱ. ················⟧",
   "moduleManagerDialog.openUpdates": "⟦Øþéñ Üþðåţéš ···⟧",
-  "moduleManagerDialog.openUpdatesCount": "⟦Øþéñ Üþðåţéš ({count}) ····⟧"
+  "moduleManagerDialog.openUpdatesCount": "⟦Øþéñ Üþðåţéš ({count}) ····⟧",
+  "updates.bannerMessage": "⟦Üþðåţéš åŕé åṽåîļåƀļé ({count}). ·······⟧",
+  "updates.bannerView": "⟦Ṽîéŵ üþðåţéš ···⟧",
+  "updates.bannerDismiss": "⟦Ðîšɱîšš ··⟧",
+  "updates.bannerRegionLabel": "⟦Üþðåţé ñøţîçé ···⟧"
 }

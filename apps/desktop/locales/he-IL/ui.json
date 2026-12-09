@@ -2764,7 +2764,10 @@
   "updates.later": "מאוחר יותר",
   "updates.close": "סגור",
   "updates.badgeLabel": "עדכונים זמינים: {count}",
-  "updates.startupAvailable": "יש עדכונים זמינים ({count}). פתחו את עדכונים כדי לעיין בהם.",
   "moduleManagerDialog.openUpdates": "פתח עדכונים",
-  "moduleManagerDialog.openUpdatesCount": "פתח עדכונים ({count})"
+  "moduleManagerDialog.openUpdatesCount": "פתח עדכונים ({count})",
+  "updates.bannerMessage": "יש עדכונים זמינים ({count}).",
+  "updates.bannerView": "הצגת עדכונים",
+  "updates.bannerDismiss": "התעלמות",
+  "updates.bannerRegionLabel": "הודעת עדכון"
 }

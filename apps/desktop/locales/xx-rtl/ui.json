@@ -71,7 +71,7 @@
   "documentationDialog.search.advancedWholeWord": "‏<strong>Whole Word</strong> -- Only match complete words, not partial matches.‏",
   "documentationDialog.search.advancedFuzzy": "‏<strong>Fuzzy Search</strong> -- Find words with similar spelling (configurable distance). Useful when you are not sure of exact wording.‏",
   "documentationDialog.search.advancedProximity": "‏<strong>Proximity Search</strong> -- Find two or more words that appear near each other within a specified number of words.‏",
-  "documentationDialog.search.advancedAutoFuzzy": "‏<strong>Auto-Fuzzy</strong> -- Automatically enables fuzzy matching when fewer than 3 results are found.‏",
+  "documentationDialog.search.advancedAutoFuzzy": "‏<strong>Auto-Fuzzy</strong> -- When a search finds fewer than 10 verses, adds close matches that contain most of your words; when it finds none, corrects misspelled words (\"rightousness\" finds righteousness). Approximate matches are listed separately.‏",
   "documentationDialog.search.resultsHeading": "‏Search Results‏",
   "documentationDialog.search.resultsBody": "‏Results are displayed in the Search Results tab on the right pane. Features include:‏",
   "documentationDialog.search.resultsItem1": "‏A <strong>distribution graph</strong> showing which Bible books contain the most matches.‏",
@@ -682,7 +682,7 @@
   "advancedSearchDialog.caseSensitive": "‏Case sensitive‏",
   "advancedSearchDialog.wholeWordOnly": "‏Whole word only‏",
   "advancedSearchDialog.includeContext": "‏Include surrounding verses in results‏",
-  "advancedSearchDialog.autoFuzzy": "‏Auto-fuzzy fallback if results < 10‏",
+  "advancedSearchDialog.autoFuzzy": "‏Approximate matches and spelling fixes when results < 10‏",
   "advancedSearchDialog.cancel": "‏Cancel‏",
   "advancedSearchDialog.fuzzyDistanceHint": "‏Edit distance for fuzzy matching (1-3)‏",
   "advancedSearchDialog.fuzzyDistanceLabel": "‏Fuzzy distance‏",
@@ -2764,7 +2764,10 @@
   "updates.later": "‏Later‏",
   "updates.close": "‏Close‏",
   "updates.badgeLabel": "‏Updates available: {count}‏",
-  "updates.startupAvailable": "‏Updates are available ({count}). Open Updates to review them.‏",
   "moduleManagerDialog.openUpdates": "‏Open Updates‏",
-  "moduleManagerDialog.openUpdatesCount": "‏Open Updates ({count})‏"
+  "moduleManagerDialog.openUpdatesCount": "‏Open Updates ({count})‏",
+  "updates.bannerMessage": "‏Updates are available ({count}).‏",
+  "updates.bannerView": "‏View updates‏",
+  "updates.bannerDismiss": "‏Dismiss‏",
+  "updates.bannerRegionLabel": "‏Update notice‏"
 }

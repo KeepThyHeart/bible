@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import React from 'react';
 import ErrorBoundary from './components/ErrorBoundary';
 import TopSearchBar from './components/TopSearchBar';
@@ -6,6 +6,7 @@ import LayoutDropdown from './components/LayoutDropdown';
 import ExtensionUiHost from './components/extensions/ExtensionUiHost';
 import CompilePassageNotesHost from './components/notes/compile/CompilePassageNotesHost';
 import ToastContainer from './components/ToastContainer';
+import UpdateBanner from './components/UpdateBanner';
 import LiveAnnouncer from './components/LiveAnnouncer';
 import DesktopAppStage from './apps/DesktopAppStage';
 import CompanionSlot from './apps/CompanionSlot';
@@ -184,9 +185,6 @@ function App() {
   const [showModuleManager, setShowModuleManager] = useState(false);
   const [moduleManagerFilter, setModuleManagerFilter] = useState<ModuleManagerTab | null>(null);
   const [showUpdateCheck, setShowUpdateCheck] = useState(false);
-  const { t: translate } = useI18n();
-  const tRef = useRef(translate); // latest translator for one-shot startup callbacks
-  tRef.current = translate;
   const [showPreferences, setShowPreferences] = useState(false);
   const [preferencesInitialSection, setPreferencesInitialSection] = useState<string>('general');
   const [preferencesFontPane, setPreferencesFontPane] = useState<PaneType | undefined>(undefined);
@@ -233,7 +231,7 @@ function App() {
       // Opt-in only (Settings > Updates, default off); preferences are loaded by now. Checks, never downloads.
       // Local only (no network): puts module updates known from the last catalog refresh on the header badge.
       void useUpdatesStore.getState().refreshModuleUpdates(); // allow-getstate: one-shot startup call
-      void runStartupUpdateCheck((count) => tRef.current('updates.startupAvailable', { count }));
+      void runStartupUpdateCheck();
     });
 
     registerSaveBeforeCloseHandler();
@@ -497,6 +495,8 @@ function App() {
           one-frame gap while its chunk loads is invisible. */}
       <React.Suspense fallback={null}>
       <div className="flex flex-col h-screen bg-background overflow-hidden" data-testid="app-loaded">
+        {/* Update notice (opt-in startup check); renders nothing otherwise */}
+        <UpdateBanner />
         {/* Top bar */}
         <header data-kth-region="header" className="relative z-30 border-b border-border px-lg py-sm flex-shrink-0" style={{ backgroundColor: 'var(--theme-pane-header-bg)' }}>
           <div className="flex flex-wrap items-center gap-x-lg gap-y-sm min-w-0">

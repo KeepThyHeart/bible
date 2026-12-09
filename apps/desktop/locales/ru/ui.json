@@ -2779,7 +2779,10 @@
   "updates.later": "Позже",
   "updates.close": "Закрыть",
   "updates.badgeLabel": "Доступно обновлений: {count}",
-  "updates.startupAvailable": "Доступны обновления ({count}). Откройте «Обновления», чтобы просмотреть их.",
   "moduleManagerDialog.openUpdates": "Открыть «Обновления»",
-  "moduleManagerDialog.openUpdatesCount": "Открыть «Обновления» ({count})"
+  "moduleManagerDialog.openUpdatesCount": "Открыть «Обновления» ({count})",
+  "updates.bannerMessage": "Доступны обновления ({count}).",
+  "updates.bannerView": "Просмотреть обновления",
+  "updates.bannerDismiss": "Скрыть",
+  "updates.bannerRegionLabel": "Уведомление об обновлении"
 }

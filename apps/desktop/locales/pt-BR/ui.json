@@ -2779,7 +2779,10 @@
   "updates.later": "Mais tarde",
   "updates.close": "Fechar",
   "updates.badgeLabel": "Atualizações disponíveis: {count}",
-  "updates.startupAvailable": "Há atualizações disponíveis ({count}). Abra Atualizações para revisá-las.",
   "moduleManagerDialog.openUpdates": "Abrir Atualizações",
-  "moduleManagerDialog.openUpdatesCount": "Abrir Atualizações ({count})"
+  "moduleManagerDialog.openUpdatesCount": "Abrir Atualizações ({count})",
+  "updates.bannerMessage": "Há atualizações disponíveis ({count}).",
+  "updates.bannerView": "Ver atualizações",
+  "updates.bannerDismiss": "Dispensar",
+  "updates.bannerRegionLabel": "Aviso de atualização"
 }
