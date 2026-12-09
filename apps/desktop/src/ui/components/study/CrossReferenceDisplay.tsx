@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { collapseReferencesStructured, type BookNameFormat, type CollapsedSegment } from '@bible/core';
+import { collapseReferencesStructured, referenceEngineFor, type BookNameFormat, type CollapsedSegment } from '@bible/core';
 import { useI18n } from '../../contexts/useI18n';
-import { tskPhraseAside, tskPhraseKeyword } from '../../utils/tskPhrase';
+import { mergeGroupVerseIds, tskPhraseAside, tskPhraseKeyword, tskReferencesOnly } from '../../utils/tskPhrase';
 import { crossReferenceModuleLabel } from '../../utils/moduleNaming';
 import VersePreviewTooltip from '../VersePreviewTooltip';
 import { Bdi } from '@bible/ui';
@@ -156,6 +156,17 @@ export function useVerseHoverPreview(): {
  * Truncation happens on `ref` segments only, never mid-separator, so a
  * collapsed run never ends in a dangling "; ".
  */
+/**
+ * Book names from the reference engine for a non-English UI language, or undefined for English.
+ * Locale data loads on demand; until it has, the engine's own fallback (English, then OSIS ids) shows.
+ */
+function localizedBookNameFn(locale: string | undefined): ((book: number, format: BookNameFormat) => string) | undefined {
+  const tag = (locale ?? '').split(/[-_]/)[0].toLowerCase();
+  if (!tag || tag === 'en' || tag.startsWith('xx')) return undefined;
+  const engine = referenceEngineFor(locale as string);
+  return (book, format) => engine.bookName(book, format, locale);
+}
+
 export const ReferenceRun: React.FC<{
   verseIds: number[];
   /**
@@ -194,14 +205,18 @@ export const ReferenceRun: React.FC<{
   onHoverReference,
   onLeaveReference,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [expanded, setExpanded] = useState(false);
 
   const segments = useMemo(
     // The module's own order, not canon order: TSK lists the references
-    // nearest the verse first (its chapter, then its book).
-    () => collapseReferencesStructured(verseIds, { format, preserveOrder: true, contextVerseId }),
-    [verseIds, format, contextVerseId]
+    // nearest the verse first (its chapter, then its book). Book names follow the UI language
+    // (English stays on core's own tables).
+    () => collapseReferencesStructured(verseIds, {
+      format, preserveOrder: true, contextVerseId,
+      bookName: localizedBookNameFn(locale),
+    }),
+    [verseIds, format, contextVerseId, locale]
   );
 
   const refCount = segments.filter(s => s.type === 'ref').length;
@@ -293,9 +308,11 @@ const ModuleRefRow: React.FC<{
   onHoverReference?: (verseId: number, endVerseId: number | undefined, event: React.MouseEvent) => void;
   onLeaveReference?: () => void;
 }> = ({ moduleRefs, verseId, onNavigateToVerse, onHoverReference, onLeaveReference }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   if (moduleRefs.groups.length === 0) return null;
+  // Non-English UI: the English keywords go, the references stay (one run, book names in the reader's language).
+  const referencesOnly = tskReferencesOnly(locale, moduleRefs.language);
 
   return (
     <div
@@ -306,7 +323,15 @@ const ModuleRefRow: React.FC<{
         <Bdi>{crossReferenceModuleLabel(moduleRefs.abbreviation)}</Bdi>:
       </span>
       <span className="text-text-secondary">
-        {moduleRefs.groups.map((group, index) => {
+        {referencesOnly ? (
+          <ReferenceRun
+            verseIds={mergeGroupVerseIds(moduleRefs.groups)}
+            contextVerseId={verseId}
+            onNavigateToVerse={onNavigateToVerse}
+            onHoverReference={onHoverReference}
+            onLeaveReference={onLeaveReference}
+          />
+        ) : moduleRefs.groups.map((group, index) => {
           // The raw phrase routinely carries an editorial aside run together
           // with the keyword ("locusts.The word {arbeh,}..."). Printed inline it
           // reads as corrupt data, so only the keyword goes in the flow; the

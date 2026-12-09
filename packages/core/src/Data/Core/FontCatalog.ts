@@ -29,6 +29,14 @@ export interface FontCatalogEntry {
   origin: FontOrigin;
 }
 
+/**
+ * Devanagari (Hindi) faces bundled by `scripts/fetch-fonts.mjs` (Noto Serif / Sans Devanagari, OFL), declared with
+ * `unicode-range: U+0900-097F`, so they only ever draw Devanagari. They sit before the generic family in every
+ * stack, which is how a Latin reading font such as Merriweather still gets a face with conjuncts and vowel signs.
+ */
+export const DEVANAGARI_SERIF_FACE = '"KTH Devanagari Serif"';
+export const DEVANAGARI_SANS_FACE = '"KTH Devanagari Sans"';
+
 const SERIF = 'serif';
 const SANS = 'sans-serif';
 
@@ -41,7 +49,7 @@ function entry(
   family: string = label,
 ): FontCatalogEntry {
   const generic = kind === 'serif' ? SERIF : SANS;
-  return { id, label, family, kind, origin, stack: `"${family}"${fallbacks ? `, ${fallbacks}` : ''}, ${generic}` };
+  return { id, label, family, kind, origin, stack: `"${family}"${fallbacks ? `, ${fallbacks}` : ''}, ${kind === 'serif' ? DEVANAGARI_SERIF_FACE : DEVANAGARI_SANS_FACE}, ${generic}` };
 }
 
 export const FONT_CATALOG: readonly FontCatalogEntry[] = [

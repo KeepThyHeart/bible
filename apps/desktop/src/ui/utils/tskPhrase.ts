@@ -74,3 +74,36 @@ export function tskPhraseAside(phrase: string): string | null {
   const aside = splitTskPhrase(phrase.replace(/\.+$/, '')).aside;
   return aside === null ? null : aside.replace(/\.+$/, '');
 }
+
+/**
+ * Should TSK be shown as references only (task 0262)? Its keywords ("Concerning.", "mighty.") and
+ * chapter outlines are English text, so a reader whose UI is in another language gets just the
+ * references, written with their own book names. The English UI is unchanged. A module that
+ * declares a non-English language of its own keeps its phrases: they are in the language it declares.
+ */
+export function tskReferencesOnly(uiLocale: string | undefined, moduleLanguage?: string | null): boolean {
+  const ui = (uiLocale ?? '').toLowerCase().split(/[-_]/)[0];
+  if (ui === '' || ui === 'en' || ui.startsWith('xx')) return false;
+  const mod = (moduleLanguage ?? '').toLowerCase().split(/[-_]/)[0];
+  return mod === '' || mod === 'en' || mod === 'eng';
+}
+
+/** Is this module TSK (the registry key is `TSK`, `TSKxref`, `commentary_tsk`...)? */
+export function isTskModule(abbreviation: string | undefined): boolean {
+  return /(^|[^a-z])tsk/i.test(abbreviation ?? '');
+}
+
+/** The union of every group's target ids, in module order and without repeats. */
+export function mergeGroupVerseIds(groups: ReadonlyArray<{ verseIds: readonly number[] }>): number[] {
+  const seen = new Set<number>();
+  const out: number[] = [];
+  for (const g of groups) {
+    for (const id of g.verseIds) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    }
+  }
+  return out;
+}

@@ -1,6 +1,6 @@
 import type { ReferenceParseResult, ReferenceRange } from '../types';
 
-export const LOCALE_TAGS = ['en', 'es', 'zh-Hans', 'ar', 'he', 'fa'] as const;
+export const LOCALE_TAGS = ['en', 'es', 'zh-Hans', 'ar', 'he', 'fa', 'hi'] as const;
 
 /** "book:chapter[:verse][-[chapter:]verse]" for one range, or "book:whole". */
 export function encodeRange(r: ReferenceRange): string {

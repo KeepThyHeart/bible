@@ -15,8 +15,9 @@ import { render, screen } from '@testing-library/react';
 import CommentaryEntryView from './CommentaryEntryView';
 import type { CommentaryEntry } from '../../stores/useCommentaryStore';
 
+const ui = vi.hoisted(() => ({ locale: 'en' }));
 vi.mock('../../contexts/useI18n', () => ({
-  useI18n: () => ({ t: (key: string) => key, locale: 'en', i18n: {} }),
+  useI18n: () => ({ t: (key: string) => key, locale: ui.locale, i18n: {} }),
 }));
 
 vi.mock('../../stores/useBibleStore', () => ({
@@ -77,5 +78,35 @@ describe('CommentaryEntryView — Markdown detection', () => {
     const content = screen.getByTestId('commentary-entry-content');
     expect(content.querySelector('strong')?.textContent).toBe('the world');
     expect(content.textContent).toContain('For God so loved');
+  });
+});
+
+
+describe('TSK entry in a non-English UI (task 0262)', () => {
+  const TSK_ENTRY: CommentaryEntry = {
+    entry_id: 9,
+    verse_id_start: 43003016,
+    entry_level: 'verse',
+    content:
+      '<br />God.<br /><a href="passagestudy.jsp?action=showRef&type=scripRef&value=Lu+2%3A14%3B+Ro+5%3A8&module=">Lu 2:14; Ro 5:8</a>' +
+      '<br />gave.<br /><a href="passagestudy.jsp?action=showRef&type=scripRef&value=1%3A14%2C18&module=">1:14,18</a>',
+  };
+
+  it('keeps the English keywords in the English UI', () => {
+    ui.locale = 'en';
+    render(<CommentaryEntryView entry={TSK_ENTRY} showDivider={false} tsk />);
+    expect(screen.getByTestId('commentary-entry-content').textContent).toContain('gave.');
+  });
+
+  it('shows only the references in a Hindi UI, each one clickable', () => {
+    ui.locale = 'hi';
+    try {
+      render(<CommentaryEntryView entry={TSK_ENTRY} showDivider={false} tsk />);
+      const el = screen.getByTestId('commentary-entry-content');
+      expect(el.textContent).not.toMatch(/God|gave/);
+      expect(el.querySelectorAll('button')).toHaveLength(4); // Lu 2:14, Ro 5:8, Joh 1:14, 1:18
+    } finally {
+      ui.locale = 'en';
+    }
   });
 });

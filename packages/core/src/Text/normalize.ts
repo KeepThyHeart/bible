@@ -9,6 +9,7 @@
  */
 
 import { canonicalLanguage } from './language';
+import { foldDevanagari, hasDevanagari, isDevanagariChar } from './devanagari';
 
 const EDGE_PUNCT = /^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu;
 const EDGE_TRIM_MARKS = /^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu;
@@ -30,15 +31,19 @@ export function normalizeToken(text: string, matchCase = false): string {
  * Fold a word for accent- and case-insensitive comparison in any script.
  * NFD, drop combining marks (Greek accents/breathings, Hebrew niqqud and
  * cantillation, Latin diacritics), lowercase, final sigma to sigma, drop
- * apostrophes.
+ * apostrophes. Devanagari keeps its vowel signs (they are letters of the word)
+ * and gets the Hindi matching fold.
  */
 export function foldWord(s: string): string {
-  return s
+  const folded = s
     .normalize('NFD')
-    .replace(/\p{M}+/gu, '')
+    // Devanagari vowel signs and virama are part of the word, not accents: keep them (task 0262).
+    .replace(/\p{M}/gu, (m) => (isDevanagariChar(m) ? m : ''))
     .toLowerCase()
     .replace(/ς/g, 'σ')
     .replace(APOSTROPHES, '');
+  // Hindi: also ZWJ/ZWNJ, nukta and chandrabindu (a no-op for every other script).
+  return hasDevanagari(folded) ? foldDevanagari(folded) : folded;
 }
 
 /** Fold a lemma or transliteration query: foldWord plus dropping Strong's-style `' - { }` marks. */

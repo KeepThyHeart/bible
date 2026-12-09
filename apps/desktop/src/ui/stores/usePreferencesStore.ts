@@ -61,7 +61,7 @@ export interface FontFamilyOption {
  * another machine survives. The pickers filter with `useOfferedFonts`.
  */
 export const AVAILABLE_FONT_FAMILIES: FontFamilyOption[] = [
-  { id: 'system', label: 'System Default', labelKey: 'preferencesDialog.fontSystemDefault', stack: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' },
+  { id: 'system', label: 'System Default', labelKey: 'preferencesDialog.fontSystemDefault', stack: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "KTH Devanagari Sans", sans-serif' },
   ...FONT_CATALOG.map((f): FontFamilyOption => ({ id: f.id, label: f.label, stack: f.stack, kind: f.kind, family: f.family, origin: f.origin })),
 ];
 

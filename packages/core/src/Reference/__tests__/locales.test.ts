@@ -15,8 +15,8 @@ const data = new Map<string, ReferenceLocaleData>();
 for (const f of files) data.set(f, JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as ReferenceLocaleData);
 
 describe('locale files', () => {
-  it('finds the eight shipped locales', () => {
-    expect(files).toEqual(['ar.json', 'en.json', 'es.json', 'fa.json', 'he.json', 'pt-BR.json', 'ru.json', 'zh-Hans.json']);
+  it('finds the nine shipped locales', () => {
+    expect(files).toEqual(['ar.json', 'en.json', 'es.json', 'fa.json', 'he.json', 'hi.json', 'pt-BR.json', 'ru.json', 'zh-Hans.json']);
   });
 
   for (const f of files) {

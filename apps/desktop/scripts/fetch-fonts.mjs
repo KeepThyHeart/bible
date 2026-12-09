@@ -67,6 +67,14 @@ const MAX_REDIRECTS = 5;
 
 // Google Fonts (OFL). Latin serifs get latin + latin-ext; Noto Serif also serves
 // as the Greek fallback (.greek-text), so it additionally gets greek + greek-ext.
+// Devanagari (Hindi, task 0262): Noto Serif/Sans Devanagari, served under our own family names (`alias`) and
+// restricted to the Devanagari block, so they are only ever used for Devanagari text. FONT_CATALOG stacks and
+// the System Default stack list the aliases before the generic family.
+const DEVANAGARI_FAMILIES = [
+  { name: 'Noto Serif Devanagari', alias: 'KTH Devanagari Serif', slug: 'noto-serif-devanagari', spec: 'Noto+Serif+Devanagari:wght@400;700', subsets: ['devanagari'] },
+  { name: 'Noto Sans Devanagari',  alias: 'KTH Devanagari Sans',  slug: 'noto-sans-devanagari',  spec: 'Noto+Sans+Devanagari:wght@400;700',  subsets: ['devanagari'] },
+];
+
 const GOOGLE_FAMILIES = [
   { name: 'Noto Serif',        slug: 'noto-serif',        spec: 'Noto+Serif:ital,wght@0,400;0,700;1,400',        subsets: ['latin', 'latin-ext', 'greek', 'greek-ext'] },
   { name: 'Merriweather',      slug: 'merriweather',      spec: 'Merriweather:ital,wght@0,400;0,700;1,400',       subsets: ['latin', 'latin-ext'] },
@@ -135,10 +143,10 @@ async function download(url) {
   throw new Error(`${url}: ${lastError.message}`);
 }
 
-async function fetchGoogleFonts() {
+async function fetchGoogleFonts(families = [...GOOGLE_FAMILIES, ...DEVANAGARI_FAMILIES]) {
   let css = '';
   let total = 0;
-  for (const fam of GOOGLE_FAMILIES) {
+  for (const fam of families) {
     const url = `https://fonts.googleapis.com/css2?family=${fam.spec}&display=swap`;
     const text = (await download(url)).toString('utf8');
     const blocks = text.split(/(?=\/\*\s*[a-z0-9-]+\s*\*\/)/i);
@@ -152,7 +160,9 @@ async function fetchGoogleFonts() {
       const weight = (block.match(/font-weight:\s*(\d+)/) || [, '400'])[1];
       const fname = `${fam.slug}-${sm[1]}-${weight}-${style}.woff2`;
       fs.writeFileSync(path.join(FONTS_DIR, fname), await download(um[1]));
-      css += block.replace(um[1], `./fonts/${fname}`).trim() + '\n\n';
+      let out = block.replace(um[1], `./fonts/${fname}`).trim();
+      if (fam.alias) out = out.replace(/font-family:\s*'[^']*'/, `font-family: '${fam.alias}'`);
+      css += out + '\n\n';
       famCount++; total++;
     }
     if (famCount === 0) throw new Error(`no woff2 files found in the Google Fonts CSS for ${fam.name}`);
@@ -197,6 +207,7 @@ function writeLicenses(includeEzra) {
       `| Merriweather | Google Fonts | OFL 1.1 |\n` +
       `| Crimson Text | Google Fonts | OFL 1.1 |\n` +
       `| Libre Baskerville | Google Fonts | OFL 1.1 |\n` +
+      `| Noto Serif Devanagari, Noto Sans Devanagari | Google Fonts | OFL 1.1 |\n` +
       (includeEzra ? `| Ezra SIL (ezra-sil-regular.woff) | SIL International (software.sil.org/ezra) | OFL 1.1 |\n` : '') +
       `\nNote: \`SBL Greek\` is intentionally NOT bundled - it is not OFL-licensed. Greek text\n` +
       `falls back to Noto Serif (which includes the greek + greek-ext subsets here).\n`
@@ -205,6 +216,17 @@ function writeLicenses(includeEzra) {
 
 function googleFontsPresent() {
   return fs.existsSync(FONTS_CSS) && fs.existsSync(FONTS_DIR) && fs.readdirSync(FONTS_DIR).some((f) => f.endsWith('.woff2'));
+}
+
+function fontsCssHasDevanagari() {
+  return fs.existsSync(FONTS_CSS) && fs.readFileSync(FONTS_CSS, 'utf8').includes("font-family: 'KTH Devanagari Serif'");
+}
+
+/** Fonts from an older run lack the Devanagari faces: fetch only those and append their @font-face rules. */
+async function completeDevanagari() {
+  const dev = await fetchGoogleFonts(DEVANAGARI_FAMILIES);
+  fs.appendFileSync(FONTS_CSS, '\n' + dev.css);
+  console.log(`Added Devanagari fonts to ${path.relative(process.cwd(), FONTS_CSS)}`);
 }
 
 function fontsCssHasEzra() {
@@ -261,6 +283,7 @@ async function main() {
   // The fonts are gitignored and fetched on demand by the desktop package's
   // prebuild/predev hooks, so the common case must be a fast no-op.
   if (!process.argv.includes('--force') && googleFontsPresent()) {
+    if (!fontsCssHasDevanagari()) await completeDevanagari();
     if (fs.existsSync(EZRA_FILE) && fontsCssHasEzra()) {
       console.log('Fonts already present - skipping fetch (use --force to refresh).');
       return;

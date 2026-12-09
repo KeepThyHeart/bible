@@ -20,13 +20,15 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import { loadReferenceLocales } from '@bible/core';
 import userEvent from '@testing-library/user-event';
 
 import CrossReferenceDisplay, { ReferenceRun, type ModuleCrossReferences } from './CrossReferenceDisplay';
 import { enT } from '../../testing/enCatalog';
 
+const ui = vi.hoisted(() => ({ locale: 'en' }));
 vi.mock('../../contexts/useI18n', () => ({
-  useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => enT(key, params), locale: 'en', i18n: {} }),
+  useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => enT(key, params), locale: ui.locale, i18n: {} }),
 }));
 
 // The real tooltip fetches verse text over IPC and portals itself; only its
@@ -231,5 +233,53 @@ describe('ReferenceRun', () => {
   it('still renders nothing at all for an empty run', () => {
     const { container } = render(<ReferenceRun verseIds={[]} maxRefs={null} />);
     expect(container.firstChild).toBeNull();
+  });
+});
+
+
+describe('TSK in a non-English UI (references only)', () => {
+  const TWO_GROUPS: ModuleCrossReferences = {
+    abbreviation: 'TSKxref',
+    moduleName: 'Treasury of Scripture Knowledge',
+    groups: [
+      { groupId: 1, phrase: 'Yea.', verseIds: [45005008, 45008032] },
+      { groupId: 2, phrase: 'mighty.', verseIds: [45008032, 62004009] },
+    ],
+  };
+
+  it('shows the English keywords in the English UI', () => {
+    ui.locale = 'en';
+    render(<CrossReferenceDisplay moduleRefs={[TWO_GROUPS]} />);
+    expect(screen.getAllByTestId('cross-reference-phrase').map((e) => e.textContent)).toEqual(['Yea.', 'mighty.']);
+  });
+
+  it('in a Hindi UI drops the keywords, merges the groups, keeps every reference clickable and uses Hindi book names', async () => {
+    await loadReferenceLocales(['hi']);
+    ui.locale = 'hi';
+    try {
+      const onNavigate = vi.fn();
+      render(<CrossReferenceDisplay moduleRefs={[TWO_GROUPS]} onNavigateToVerse={onNavigate} />);
+      const row = screen.getByTestId('cross-reference-row-TSKxref');
+      expect(screen.queryAllByTestId('cross-reference-phrase')).toHaveLength(0);
+      expect(row.textContent).not.toMatch(/Yea|mighty/);
+      expect(row.textContent).not.toMatch(/Rom|John/);
+      expect(row.textContent).toMatch(/[\u0900-\u097F]/); // Devanagari book names
+      const buttons = within(row).getAllByRole('button');
+      expect(buttons).toHaveLength(3); // 45005008, 45008032 (once), 62004009
+      buttons[0].click();
+      expect(onNavigate).toHaveBeenCalledWith(45005008, undefined);
+    } finally {
+      ui.locale = 'en';
+    }
+  });
+
+  it('a module that declares its own non-English language keeps its phrases', () => {
+    ui.locale = 'hi';
+    try {
+      render(<CrossReferenceDisplay moduleRefs={[{ ...TWO_GROUPS, language: 'hi' }]} />);
+      expect(screen.getAllByTestId('cross-reference-phrase')).toHaveLength(2);
+    } finally {
+      ui.locale = 'en';
+    }
   });
 });

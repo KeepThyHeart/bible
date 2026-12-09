@@ -5,7 +5,7 @@
  * data. These cases are taken from `xref_tsk.db` itself.
  */
 import { describe, it, expect } from 'vitest';
-import { splitTskPhrase, tskPhraseAside, tskPhraseKeyword } from './tskPhrase';
+import { isTskModule, mergeGroupVerseIds, splitTskPhrase, tskPhraseAside, tskPhraseKeyword, tskReferencesOnly } from './tskPhrase';
 
 describe('splitTskPhrase', () => {
   it('leaves a bare keyword alone', () => {
@@ -58,5 +58,26 @@ describe('display helpers', () => {
     expect(tskPhraseAside('thou mayest freely eat.  Heb. eating thou shalt eat.')).toBe(
       'Heb. eating thou shalt eat'
     );
+  });
+});
+
+describe('references-only TSK (task 0262)', () => {
+  it('applies to a non-English UI over an English (or unlabelled) module only', () => {
+    expect(tskReferencesOnly('en')).toBe(false);
+    expect(tskReferencesOnly('en-US')).toBe(false);
+    expect(tskReferencesOnly('hi')).toBe(true);
+    expect(tskReferencesOnly('hi', 'en')).toBe(true);
+    expect(tskReferencesOnly('hi', 'hi')).toBe(false);
+    expect(tskReferencesOnly('ru', null)).toBe(true);
+    expect(tskReferencesOnly('xx-pseudo')).toBe(false);
+  });
+  it('recognises TSK module names', () => {
+    expect(isTskModule('TSKxref')).toBe(true);
+    expect(isTskModule('commentary_tsk')).toBe(true);
+    expect(isTskModule('MHC')).toBe(false);
+    expect(isTskModule(undefined)).toBe(false);
+  });
+  it('merges group targets in order without repeats', () => {
+    expect(mergeGroupVerseIds([{ verseIds: [3, 1] }, { verseIds: [1, 2] }])).toEqual([3, 1, 2]);
   });
 });

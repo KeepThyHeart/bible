@@ -34,3 +34,12 @@ export {
   type ReferenceListOptions,
   type ReferenceListResult,
 } from './list';
+export {
+  parseTskReferenceList,
+  tskAnchorValues,
+  tskBookNumber,
+  tskEntryReferenceVerseIds,
+  tskReferenceVerseIds,
+  type TskContext,
+  type TskReference,
+} from './tsk';

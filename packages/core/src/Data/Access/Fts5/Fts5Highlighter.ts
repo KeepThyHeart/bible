@@ -76,11 +76,13 @@
 import { ISql } from '../../Core/ISql';
 import { Match } from '../../../types/search';
 import { IHighlighter } from '../IHighlighter';
+import { foldDevanagariWithMap } from '../../../Text/devanagari';
 import { KeywordQuery } from '../KeywordTypes';
 import { compileKeywordQuery } from './Fts5QueryCompiler';
 import { SIDECAR_TOKENIZER } from './sidecarSchema';
 import {
   CJK_SEPARATOR_INVISIBLE,
+  isHindiLanguage,
   prepareIndexText,
   stripInvisibleSeparators,
   tokenizerForLanguage,
@@ -163,7 +165,10 @@ export class Fts5Highlighter implements IHighlighter {
     try {
       // CJK characters are separated with an invisible character that is
       // stripped from the result again, so offsets stay in the caller's text.
-      const prepared = prepareIndexText(text, this.language, CJK_SEPARATOR_INVISIBLE);
+      // Hindi folding deletes characters (ZWJ/ZWNJ, nukta), so its match offsets are
+      // mapped back through `hindiMap` instead of being reused as they are.
+      const hindiMap = isHindiLanguage(this.language) ? foldDevanagariWithMap(text) : undefined;
+      const prepared = hindiMap ? hindiMap.text : prepareIndexText(text, this.language, CJK_SEPARATOR_INVISIBLE);
       this.sql.execute('INSERT INTO temp.hl(rowid, text) VALUES (?, ?)', [HL_ROWID, prepared]);
 
       const row = this.sql.queryOne<{ highlighted: string | null }>(
@@ -178,6 +183,17 @@ export class Fts5Highlighter implements IHighlighter {
       }
       // The scratch text was folded (ё -> е), which keeps its length: put the
       // markers back onto the unfolded text by offset so the output is the caller's own.
+      if (hindiMap) {
+        let outHi = '';
+        let at = 0;
+        for (const m of parseMarkedText(row.highlighted)) {
+          const start = hindiMap.origin[m.startPos];
+          const end = hindiMap.origin[m.endPos];
+          outHi += text.slice(at, start) + open + text.slice(start, end) + close;
+          at = end;
+        }
+        return outHi + text.slice(at);
+      }
       const original = prepareIndexText(text, this.language, CJK_SEPARATOR_INVISIBLE, false);
       let out = '';
       let pos = 0;

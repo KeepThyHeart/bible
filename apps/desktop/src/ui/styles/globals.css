@@ -83,6 +83,22 @@
   :root[dir='rtl'] body {
     font-family: var(--ui-font-family), var(--kth-font-script);
   }
+
+  /* Devanagari (Hindi, task 0262): vowel signs sit above and below the line, so Hindi text needs
+     more leading than Latin to avoid clipping them. A floor only: a larger user setting wins.
+     The Bible text and Study text follow their own settings; the rest follows the UI setting. */
+  :lang(hi) {
+    line-height: max(var(--ui-line-height, 1.5), 1.7);
+  }
+  .bible-text:lang(hi) {
+    line-height: max(var(--bible-line-height, 1.5), 1.7);
+  }
+  /* Conjuncts and half forms must not be split or kerned apart, nor letter-spaced. */
+  :lang(hi) {
+    font-kerning: normal;
+    letter-spacing: 0;
+    text-rendering: optimizeLegibility;
+  }
 }
 
 /* Bible text styling */

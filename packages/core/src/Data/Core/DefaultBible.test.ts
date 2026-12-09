@@ -8,6 +8,8 @@ describe('contentLanguageForUi', () => {
     ['pt-BR', 'pt'],
     ['pt', 'pt'],
     ['ru', 'ru'],
+    ['hi', 'hi'],
+    ['hi-IN', 'hi'],
     ['zh-Hans', 'zh-Hans'],
     ['zh-CN', 'zh-Hans'],
     ['zh', 'zh-Hans'],
@@ -15,7 +17,7 @@ describe('contentLanguageForUi', () => {
     expect(contentLanguageForUi(ui)).toBe(expected);
   });
 
-  it.each(['en', 'en-US', 'hi', 'ar', 'he-IL', 'zh-Hant', 'zh-TW', '', undefined, null])('%s has no language default', (ui) => {
+  it.each(['en', 'en-US', 'ar', 'he-IL', 'zh-Hant', 'zh-TW', '', undefined, null])('%s has no language default', (ui) => {
     expect(contentLanguageForUi(ui as string | undefined)).toBeUndefined();
   });
 });
