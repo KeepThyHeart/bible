@@ -12,6 +12,7 @@ import { openModuleManager } from '../utils/openModuleManager';
 import { ReaderToolbarItems } from '../modules/host/slots';
 import { usePaneNumbering } from './bible/usePaneNumbering';
 import { paneChapterLabel } from '../utils/paneNumbering';
+import { displayBookName, useBookNamesVersion } from '../utils/bookDisplayName';
 
 /** One shared empty list, so the history selector returns a stable value for a panel without one. */
 const NO_HISTORY: never[] = [];
@@ -34,6 +35,7 @@ const BibleToolbar: React.FC = () => {
   const { t } = useI18n();
   const ctx = useBiblePaneContext();
   const numbering = usePaneNumbering();
+  useBookNamesVersion(); // book names follow the UI language and its data
 
   const {
     panelId,
@@ -176,7 +178,7 @@ const BibleToolbar: React.FC = () => {
                           isCurrent ? 'bg-accent' : 'bg-transparent'
                         }`} />
                         <span className={isCurrent ? 'font-medium' : ''}>
-                          {entry.bookName} {entry.chapter}:{entry.verseId % 1000}
+                          {displayBookName(entry.bookNumber, entry.bookName)} {entry.chapter}:{entry.verseId % 1000}
                         </span>
                       </button>
                     );

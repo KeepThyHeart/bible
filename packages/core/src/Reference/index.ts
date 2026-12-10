@@ -25,6 +25,7 @@ export {
 export { normalizeString as normalizeReferenceText } from './normalize';
 export { toDigits } from './format';
 export { OSIS_IDS, osisId } from './canon';
+export { localizedBookName, relocalizeReferenceBook } from './bookLabel';
 export { compileLocale, mergeLocaleData, ROOT_FORMAT, ROOT_SYNTAX, type CompiledLocale } from './compile';
 export { validateReferenceLocale, type LocaleValidationReport } from './validate';
 export {

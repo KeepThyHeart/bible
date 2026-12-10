@@ -39,6 +39,7 @@ import { useBackupStore } from './stores/useBackupStore';
 import { getIssueReportUrl, getProductName } from './config/appConfig';
 import { useI18n } from './contexts/useI18n';
 import { runStartupUpdateCheck } from './services/startupUpdateCheck';
+import { useDevanagariFontHint } from './hooks/useDevanagariFontHint';
 import { useUpdatesStore } from './stores/useUpdatesStore';
 import { ShellOverlays } from './modules/host/slots';
 import './styles/highlights.css';
@@ -188,6 +189,7 @@ function App() {
   const { t: translate } = useI18n();
   const tRef = useRef(translate); // latest translator for one-shot startup callbacks
   tRef.current = translate;
+  useDevanagariFontHint();
   const [showPreferences, setShowPreferences] = useState(false);
   const [preferencesInitialSection, setPreferencesInitialSection] = useState<string>('general');
   const [preferencesFontPane, setPreferencesFontPane] = useState<PaneType | undefined>(undefined);

@@ -2130,6 +2130,7 @@
   "extensionPanelHost.loading": "טוען…",
   "footnoteDisplay.footnotes": "הערות שוליים",
   "toastContainer.dismiss": "התעלם",
+  "devanagariFont.missingHint": "No Devanagari font was found on this computer, so Hindi text may show as empty boxes. Install one (on Debian or Ubuntu: sudo apt install fonts-noto-core; on Windows and macOS, Hindi fonts are built in) and restart the app.",
   "panelContentRenderer.malformedExtensionPanelContentType": "סוג תוכן פגום של חלונית תוסף: {v1}",
   "panelContentRenderer.panelUnavailable": "חלונית זו אינה זמינה",
   "panelContentRenderer.unknownPanelType": "סוג חלונית לא מוכר: {v1}",

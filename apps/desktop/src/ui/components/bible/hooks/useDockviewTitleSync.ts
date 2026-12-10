@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { DisplayVersification } from '@bible/core';
+import { useBookNamesVersion } from '../../../utils/bookDisplayName';
 import { useLayoutStore } from '../../../stores/useLayoutStore';
 import { paneChapterLabel } from '../../../utils/paneNumbering';
 
@@ -24,6 +25,9 @@ export function useDockviewTitleSync(args: {
 }) {
   const { dockviewPanelApi, panelId, hasPassage, abbreviation, currentBook, currentBookName, currentChapter, numbering = 'kjv' } = args;
 
+  // Book names follow the UI language, so the tab is rebuilt when the language or its data changes.
+  const namesVersion = useBookNamesVersion();
+
   // A module may override the title (task 0222: the plan reading tab, "{reading} · plan"); it wins while set and the passage title returns when cleared.
   const titleOverride = useLayoutStore((s) => s.titleOverrides.get(panelId));
 
@@ -35,7 +39,7 @@ export function useDockviewTitleSync(args: {
     }
     if (!hasPassage || !currentBookName || !currentChapter) return;
     dockviewPanelApi.setTitle(paneChapterLabel(currentBookName, currentBook, currentChapter, numbering));
-  }, [dockviewPanelApi, hasPassage, currentBook, currentBookName, currentChapter, numbering, titleOverride]);
+  }, [dockviewPanelApi, hasPassage, currentBook, currentBookName, currentChapter, numbering, titleOverride, namesVersion]);
 
   useEffect(() => {
     if (!dockviewPanelApi || !abbreviation) return;

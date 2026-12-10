@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QuizPanel } from '@bible/ui';
 import type { QuizLabels } from '@bible/ui';
-import { QuizEngine, ReadingPlans, formatVerseIdRange, getBookName } from '@bible/core/browser';
+import { QuizEngine, ReadingPlans, formatVerseIdRange } from '@bible/core/browser';
 import type { QuizCatalog, QuizRequest, QuizScope, QuizSessionSummary } from '@bible/core/browser';
 import { useI18n } from '../../contexts/useI18n';
 import { useBibleStore, DEFAULT_PANEL_ID } from '../../stores/useBibleStore';
@@ -12,7 +12,7 @@ import { openModuleManager } from '../../utils/openModuleManager';
 import { bibleAPI } from '../../services/electronAPI';
 import { IpcQuizSource, IpcQuizProgressStore } from './quizAPI';
 import { getReadingPlanService } from '../reading-plans/readingPlansAPI';
-import { loadBookNamesCache, getBookNameFromCache } from '../../utils/verseReference';
+import { loadBookNamesCache, getDisplayBookName } from '../../utils/verseReference';
 
 type PrimaryPanel = { currentBook: number; currentChapter: number };
 type PanelsState = { panels: Map<string, PrimaryPanel> };
@@ -151,8 +151,7 @@ const QuizPane: React.FC = () => {
   }, []);
 
   const bookName = useCallback((bookNumber: number): string => {
-    const cached = getBookNameFromCache(bookNumber);
-    return cached && cached !== 'Unknown' ? cached : getBookName(bookNumber);
+    return getDisplayBookName(bookNumber);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookNamesReady]);
 

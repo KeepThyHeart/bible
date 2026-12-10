@@ -4,7 +4,7 @@
  * weekday names and date formatting. Everything comes from the `readingPlans.*` catalog keys.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getBookName, ReadingPlans } from '@bible/core/browser';
+import { ReadingPlans } from '@bible/core/browser';
 import type {
   ReadingPlanDayGridLabels, ReadingPlanLibraryLabels, ReadingPlanMonthCalendarLabels, ReadingPlanTodayCardLabels,
   ReadingPlanWeekStripLabels,
@@ -12,7 +12,7 @@ import type {
 import { rpTextWith } from '../rpText';
 import { useI18n } from '../../../contexts/useI18n';
 import { bibleAPI } from '../../../services/electronAPI';
-import { loadBookNamesCache, getBookNameFromCache } from '../../../utils/verseReference';
+import { loadBookNamesCache, getDisplayBookName } from '../../../utils/verseReference';
 
 /** Track ids the catalog translates (`readingPlans.track.<id>`); others keep the plan's own name. */
 const TRANSLATED_TRACKS = new Set(['family1', 'family2', 'secret1', 'secret2', 'ot', 'nt', 'psalms', 'proverbs']);
@@ -68,8 +68,7 @@ export function useReadingPlanLabels(): ReadingPlanLabelSet {
   }, []);
 
   const bookName = useCallback((book: number): string => {
-    const cached = getBookNameFromCache(book);
-    return cached && cached !== 'Unknown' ? cached : getBookName(book);
+    return getDisplayBookName(book);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookNamesReady]);
 

@@ -6,14 +6,13 @@ import { crossReferenceModuleLabel } from '../../utils/moduleNaming';
 import VersePreviewTooltip from '../VersePreviewTooltip';
 import { Bdi } from '@bible/ui';
 import { contentDirAttrs } from '../../utils/contentDirection';
-import { formatVerseIdRange, getBookName } from '@bible/core/browser';
-import { getBookNameFromCache } from '../../utils/verseReference';
+import { formatVerseIdRange } from '@bible/core/browser';
+import { getDisplayBookName } from '../../utils/verseReference';
 
 /** "Romans 8:32" for a button whose visible text is the collapsed "8:32". */
 function fullReferenceName(verseId: number, endVerseId?: number): string {
   const name = (bookNumber: number): string => {
-    const cached = getBookNameFromCache(bookNumber);
-    return cached && cached !== 'Unknown' ? cached : getBookName(bookNumber);
+    return getDisplayBookName(bookNumber);
   };
   return formatVerseIdRange(verseId, endVerseId, name);
 }

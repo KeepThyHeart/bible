@@ -10,6 +10,7 @@
  */
 import { VerseIdHelper, displayRangesForIds, type DisplayVersification, type ReferenceRange } from '@bible/core';
 import { getReferenceNumbering } from '../services/referenceNumbering';
+import { displayBookName, displayReferenceBook } from './bookDisplayName';
 
 export interface LabelOptions {
   /** Joins the two ends of a multi-chapter range; KJV history differs per caller. */
@@ -49,6 +50,7 @@ export function labelForKjvIds(
 ): string {
   const start = VerseIdHelper.parse(startId);
   const end = endId ? VerseIdHelper.parse(endId) : null;
+  bookName = displayBookName(start.bookNumber, bookName);
   if (v !== 'synodal' || (end && end.bookNumber !== start.bookNumber)) {
     if (!end || endId === startId) return `${bookName} ${start.chapter}:${start.verse}`;
     if (end.bookNumber === start.bookNumber && end.chapter === start.chapter) return `${bookName} ${start.chapter}:${start.verse}-${end.verse}`;
@@ -95,7 +97,9 @@ export function relabelKjvReference(
   endId: number | undefined | null,
   v: DisplayVersification = getReferenceNumbering(),
 ): string {
-  if (v !== 'synodal' || !startId) return reference;
+  if (!startId) return reference;
+  const startBook = VerseIdHelper.parse(startId).bookNumber;
+  if (v !== 'synodal') return displayReferenceBook(reference, startBook);
   const m = /^(.*?)\s+\d+(?::|\s|$)/.exec(reference);
   if (!m || !m[1]) return reference;
   return labelForKjvIds(startId, endId ?? undefined, m[1], v);

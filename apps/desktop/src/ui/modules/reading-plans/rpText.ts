@@ -2,10 +2,10 @@
  * Small text helpers for the reading-plan code that has no component to call `useI18n` from (badge, commands):
  * catalog lookup with the English written beside the call, and a plain "Genesis 4-6" for a reading.
  */
-import { getBookName, ReadingPlans } from '@bible/core/browser';
+import { ReadingPlans } from '@bible/core/browser';
 import { i18nService } from '../../services/I18nService';
 import { bibleAPI } from '../../services/electronAPI';
-import { getBookNameFromCache, loadBookNamesCache } from '../../utils/verseReference';
+import { getDisplayBookName, loadBookNamesCache } from '../../utils/verseReference';
 
 type T = (key: string, params?: Record<string, unknown>) => string;
 
@@ -28,7 +28,6 @@ export async function ensureBookNames(): Promise<void> {
 /** "Genesis 4-6" in the active language (English names until the cache has loaded). */
 export function formatReadingText(reading: ReadingPlans.Reading): string {
   return ReadingPlans.formatReading(reading, (book) => {
-    const cached = getBookNameFromCache(book);
-    return cached && cached !== 'Unknown' ? cached : getBookName(book);
+    return getDisplayBookName(book);
   });
 }

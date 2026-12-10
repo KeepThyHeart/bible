@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { displayBookName } from '../utils/bookDisplayName';
 import { useReferenceNumbering } from '../services/referenceNumbering';
 import { paneChapterLabel } from '../utils/paneNumbering';
 import { i18nService } from '../services/I18nService';
@@ -73,7 +74,7 @@ export interface InitializePanePayload {
 export function detachedPaneTitle(payload: InitializePanePayload): string | undefined {
   if (payload.title) return payload.title;
   const st = (payload.state && typeof payload.state === 'object' ? payload.state : {}) as Record<string, any>;
-  const passage = st.currentBookName && st.currentChapter ? `${st.currentBookName} ${st.currentChapter}` : undefined;
+  const passage = st.currentBookName && st.currentChapter ? `${displayBookName(Number(st.currentBook), String(st.currentBookName))} ${st.currentChapter}` : undefined;
   // A notes window is named for its note (the file's basename), an extension window for the title the
   // panel contributed; neither has a pane-name key to fall back on, so both used to stay "Detached Pane".
   const notePath = typeof st.initialCurrentNotePath === 'string' ? st.initialCurrentNotePath : '';

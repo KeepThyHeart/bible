@@ -2130,6 +2130,7 @@
   "extensionPanelHost.loading": "Cargando…",
   "footnoteDisplay.footnotes": "Notas al pie",
   "toastContainer.dismiss": "Descartar",
+  "devanagariFont.missingHint": "No Devanagari font was found on this computer, so Hindi text may show as empty boxes. Install one (on Debian or Ubuntu: sudo apt install fonts-noto-core; on Windows and macOS, Hindi fonts are built in) and restart the app.",
   "panelContentRenderer.malformedExtensionPanelContentType": "Tipo de contenido del panel de extensión no válido: {v1}",
   "panelContentRenderer.panelUnavailable": "Este panel no está disponible",
   "panelContentRenderer.unknownPanelType": "Tipo de panel desconocido: {v1}",

@@ -96,7 +96,8 @@ vi.mock('../services/ipcResult', () => ({
   unwrap: vi.fn().mockImplementation((val: any) => val),
 }));
 
-vi.mock('../utils/verseReference', () => ({
+vi.mock('../utils/verseReference', async () => ({
+  getDisplayBookName: (await import('@bible/core')).getBookName,
   loadBookNamesCache: vi.fn(),
   formatVerseReference: (id: number) => `Verse ${id}`,
   formatVerseRange: (start: number, end: number) => `${start}-${end}`,

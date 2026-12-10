@@ -27,6 +27,7 @@ import {
 import type { Localizer } from '@bible/core';
 import type { VerseLabelMode } from '../stores/usePreferencesStore';
 import { shortBookName } from './verseLabel';
+import { displayBookName } from './bookDisplayName';
 
 /** "22" for KJV Ps 23 in a Synodal pane, "114-115" for KJV Ps 116, the chapter itself otherwise. */
 export function paneChapterHeading(book: number, kjvChapter: number, v: DisplayVersification): string {
@@ -35,7 +36,7 @@ export function paneChapterHeading(book: number, kjvChapter: number, v: DisplayV
 
 /** "Psalms 22": the pane's passage label (tab title, header, toolbar button, announcements). */
 export function paneChapterLabel(bookName: string, book: number, kjvChapter: number, v: DisplayVersification): string {
-  return `${bookName} ${paneChapterHeading(book, kjvChapter, v)}`;
+  return `${displayBookName(book, bookName)} ${paneChapterHeading(book, kjvChapter, v)}`;
 }
 
 /** The chapter the pane's heading shows (the first display chapter of a KJV chapter). */

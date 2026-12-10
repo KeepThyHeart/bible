@@ -2134,6 +2134,7 @@
   "extensionPanelHost.loading": "در حال بارگیری…",
   "footnoteDisplay.footnotes": "پاورقی‌ها",
   "toastContainer.dismiss": "نادیده گرفتن",
+  "devanagariFont.missingHint": "No Devanagari font was found on this computer, so Hindi text may show as empty boxes. Install one (on Debian or Ubuntu: sudo apt install fonts-noto-core; on Windows and macOS, Hindi fonts are built in) and restart the app.",
   "panelContentRenderer.malformedExtensionPanelContentType": "نوع محتوای پنل افزونه نادرست است: {v1}",
   "panelContentRenderer.panelUnavailable": "این پنل در دسترس نیست",
   "panelContentRenderer.unknownPanelType": "نوع پنل ناشناخته: {v1}",
