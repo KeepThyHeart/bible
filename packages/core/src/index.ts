@@ -120,6 +120,9 @@ export * from './Services/CopyService';
 // entry point a browser bundle should use.
 export * from './Services/PassageFormat';
 
+// Paragraph breaks with a version-independent fallback (shared WEB-derived set).
+export * from './Services/Paragraphs';
+
 // Search Pipeline (configurable semantic search)
 export * from './Services/Search';
 
