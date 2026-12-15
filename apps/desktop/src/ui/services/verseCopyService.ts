@@ -7,7 +7,7 @@
 // Re-export format system types and functions
 export * from './copyFormats';
 
-import { stripBidiControls } from '@bible/core/browser';
+import { applyParagraphSource, stripBidiControls } from '@bible/core/browser';
 import {
   BibleVerse as FormatBibleVerse,
   VerseContext as FormatVerseContext,
@@ -209,7 +209,12 @@ export function formatVersesWithFormat(
   options: FormatOptions
 ): string {
   const format = getFormatById(formatId) || getDefaultFormat();
-  return format.format(verses, context, options, loadCopyFormatSettings());
+  // Paragraph breaks as on screen: the translation's own, with the shared set
+  // filling gaps. Only the verses being copied are seen, so a chapter counts as
+  // unmarked when the translation marks nothing after verse 1 within the copied
+  // range.
+  const withParagraphs = Array.isArray(verses) ? applyParagraphSource(verses) : applyParagraphSource([verses])[0];
+  return format.format(withParagraphs, context, options, loadCopyFormatSettings());
 }
 
 /**

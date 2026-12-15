@@ -55,7 +55,8 @@ const stepButtonClass =
  *     same, with the list that setting stores (font ids vs face names).
  *   - Red letters is the Bible pane setting from Preferences > Fonts.
  *   - Text width (for the display mode on screen; Parallel has none) and verse
- *     labels are Preferences > Typography > Reading layout.
+ *     labels are Preferences > Typography > Reading layout. Reading mode's own options are not here: they have their own
+ *     strip above the text in that mode (`ReadingControls`), as Study mode's do.
  *   - Scrollbar size is Preferences > General (it applies app-wide; it is here
  *     because the Bible pane's scrollbar is the one most often reached for).
  *

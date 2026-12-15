@@ -21,7 +21,13 @@ import {
 } from '../../stores/usePreferencesStore';
 import { FontOptions } from './FontOptions';
 import type { PickableFont } from '../../hooks/useOfferedFonts';
-import type { ColumnWidth, TypographyPrefs, VerseLabelMode } from '../../stores/usePreferencesStore';
+import type {
+  ColumnWidth,
+  ReadingLayout,
+  ReadingParagraphStyle,
+  TypographyPrefs,
+  VerseLabelMode,
+} from '../../stores/usePreferencesStore';
 import { PaneType, useTextSettingsStore } from '../../stores/useTextSettingsStore';
 import { PANE_NAME_KEYS } from '../../utils/paneNames';
 
@@ -95,6 +101,29 @@ export const TextWidthOptions: React.FC = () => {
       <option value="medium">{t('preferencesDialog.textWidthMedium')}</option>
       <option value="wide">{t('preferencesDialog.textWidthWide')}</option>
       <option value="full">{t('preferencesDialog.textWidthFull')}</option>
+    </>
+  );
+};
+
+
+/** Reading mode layouts (Preferences > Typography > Reading layout). */
+export const ReadingLayoutOptions: React.FC = () => {
+  const { t } = useI18n();
+  return (
+    <>
+      <option value="prose">{t('preferencesDialog.readingLayoutProse')}</option>
+      <option value="verses">{t('preferencesDialog.readingLayoutVerses')}</option>
+    </>
+  );
+};
+
+/** Reading mode paragraph separation (Preferences > Typography > Reading layout). */
+export const ReadingParagraphStyleOptions: React.FC = () => {
+  const { t } = useI18n();
+  return (
+    <>
+      <option value="space">{t('preferencesDialog.readingParagraphStyleSpace')}</option>
+      <option value="indent">{t('preferencesDialog.readingParagraphStyleIndent')}</option>
     </>
   );
 };
@@ -354,6 +383,100 @@ export const TypographySection: React.FC = () => {
             <option value="bookChapterVerse">{t('preferencesDialog.verseLabelsBookChapterVerse')}</option>
           </select>
         </div>
+
+        {/* preferencesDialog.readingLayoutLabel */}
+        <div>
+          <label
+            htmlFor="typography-reading-layout"
+            className="block text-sm font-medium mb-1"
+            style={{ color: 'var(--theme-text-primary)' }}
+          >
+            {t('preferencesDialog.readingLayoutLabel')}
+          </label>
+          <p
+            id="typography-reading-layout-description"
+            className="text-xs mb-2"
+            style={{ color: 'var(--theme-text-secondary)' }}
+          >
+            {t('preferencesDialog.readingLayoutDescription')}
+          </p>
+          <select
+            id="typography-reading-layout"
+            aria-describedby="typography-reading-layout-description"
+            value={typography.readingLayout}
+            onChange={(e) => setTypography({ readingLayout: e.target.value as ReadingLayout })}
+            className="w-full px-3 py-2 rounded text-sm focus:outline-none"
+            style={{
+              backgroundColor: 'var(--theme-input-bg)',
+              border: '1px solid var(--theme-input-border)',
+              color: 'var(--theme-input-text)'
+            }}
+          >
+            <ReadingLayoutOptions />
+          </select>
+        </div>
+
+        {/* preferencesDialog.readingParagraphStyleLabel */}
+        <div>
+          <label
+            htmlFor="typography-reading-paragraph-style"
+            className="block text-sm font-medium mb-1"
+            style={{ color: 'var(--theme-text-primary)' }}
+          >
+            {t('preferencesDialog.readingParagraphStyleLabel')}
+          </label>
+          <p
+            id="typography-reading-paragraph-style-description"
+            className="text-xs mb-2"
+            style={{ color: 'var(--theme-text-secondary)' }}
+          >
+            {t('preferencesDialog.readingParagraphStyleDescription')}
+          </p>
+          <select
+            id="typography-reading-paragraph-style"
+            aria-describedby="typography-reading-paragraph-style-description"
+            value={typography.readingParagraphStyle}
+            onChange={(e) => setTypography({ readingParagraphStyle: e.target.value as ReadingParagraphStyle })}
+            className="w-full px-3 py-2 rounded text-sm focus:outline-none"
+            style={{
+              backgroundColor: 'var(--theme-input-bg)',
+              border: '1px solid var(--theme-input-border)',
+              color: 'var(--theme-input-text)'
+            }}
+          >
+            <ReadingParagraphStyleOptions />
+          </select>
+        </div>
+
+        {/* Reading mode verse numbers */}
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={typography.readingVerseNumbers}
+            onChange={(e) => setTypography({ readingVerseNumbers: e.target.checked })}
+            className="w-4 h-4 rounded"
+            style={{ accentColor: 'var(--theme-accent-primary)' }}
+            data-testid="typography-reading-verse-numbers"
+          />
+          <span className="text-sm" style={{ color: 'var(--theme-text-primary)' }}>
+            {t('preferencesDialog.readingVerseNumbersLabel')}
+          </span>
+        </label>
+
+        {/* Reading mode hides the study pane */}
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={typography.readingHidesStudyPane}
+            onChange={(e) => setTypography({ readingHidesStudyPane: e.target.checked })}
+            className="w-4 h-4 rounded"
+            style={{ accentColor: 'var(--theme-accent-primary)' }}
+            data-testid="typography-reading-hides-study-pane"
+          />
+          <span className="text-sm" style={{ color: 'var(--theme-text-primary)' }}>
+            {t('readingControls.hideStudyPane')}
+          </span>
+        </label>
       </section>
 
       {/* --- Text Size --- */}

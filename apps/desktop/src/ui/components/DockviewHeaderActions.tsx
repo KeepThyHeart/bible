@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { IDockviewHeaderActionsProps } from 'dockview-react';
-import { isLeftRightTwoPaneLayout, useLayoutStore } from '../stores/useLayoutStore';
+import { leftRightTwoPaneGroupIds, useLayoutStore } from '../stores/useLayoutStore';
 import { scrollStart } from '@bible/core/browser';
 import { useDirection } from '@bible/ui';
 import { useI18n } from '../contexts/useI18n';
@@ -96,7 +96,9 @@ const DockviewHeaderActions: React.FC<IDockviewHeaderActionsProps> = ({ containe
   /** Host inside the scrollable tab list that the "+" button renders into. */
   const [addPortalContainer, setAddPortalContainer] = useState<HTMLElement | null>(null);
   const [groupCount, setGroupCount] = useState(0);
-  const [isLeftRightSplit, setIsLeftRightSplit] = useState(false);
+  // The study (trailing) side of a plain left/right split, or null in any other
+  // arrangement: the only group that offers the collapse chevron.
+  const [studySideGroupId, setStudySideGroupId] = useState<string | null>(null);
 
   // How many groups the workbench has, kept live. dockview does not re-render
   // this component when a group is added or removed elsewhere, so the collapse
@@ -110,15 +112,15 @@ const DockviewHeaderActions: React.FC<IDockviewHeaderActionsProps> = ({ containe
       // `toJSON()` walks the whole layout, so only ask when the answer could
       // possibly be yes. This runs on every layout change, resizes included.
       if (groups !== 2 || typeof containerApi.toJSON !== 'function') {
-        setIsLeftRightSplit(false);
+        setStudySideGroupId(null);
         return;
       }
       try {
-        setIsLeftRightSplit(isLeftRightTwoPaneLayout(containerApi.toJSON().grid));
+        setStudySideGroupId(leftRightTwoPaneGroupIds(containerApi.toJSON().grid)?.[1] ?? null);
       } catch {
         // A layout mid-mutation can fail to serialize; treat that as "not the
         // simple two-pane case" rather than showing a control that may be wrong.
-        setIsLeftRightSplit(false);
+        setStudySideGroupId(null);
       }
     };
     update();
@@ -353,10 +355,13 @@ const DockviewHeaderActions: React.FC<IDockviewHeaderActionsProps> = ({ containe
   // mirrors, where the chevron belongs to the right panel of a two-panel
   // layout.
   //
+  // And only on the trailing (study) side: the Bible pane itself is never
+  // hidden this way - a chevron on it hid the text being read.
+  //
   // Still also hidden when this group is the last visible one: `collapseGroup`
   // would refuse anyway (see `canCollapseGroup`), and an inert button is worse
   // than no button.
-  const showCollapseButton = !isCollapsed && isLeftRightSplit && groupCount - collapsedGroups.length > 1;
+  const showCollapseButton = !isCollapsed && studySideGroupId === group.id && groupCount - collapsedGroups.length > 1;
 
   const addTabButton = (
     <button

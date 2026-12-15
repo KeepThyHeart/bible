@@ -140,6 +140,14 @@ export const COLUMN_WIDTH_CAPS: Record<ColumnWidth, readonly [string, string]> =
   full: ['none', 'none'],
 };
 
+/** Reading mode's layout: flowing book-like paragraphs, or one verse per line within paragraphs. */
+export type ReadingLayout = 'prose' | 'verses';
+const READING_LAYOUTS: readonly ReadingLayout[] = ['prose', 'verses'];
+
+/** How Reading mode sets paragraphs apart: a blank line (the default) or an indented first line, as in print. */
+export type ReadingParagraphStyle = 'indent' | 'space';
+const READING_PARAGRAPH_STYLES: readonly ReadingParagraphStyle[] = ['indent', 'space'];
+
 export interface TypographyPrefs {
   /** Cap on the text column width in Standard view. Default `medium`. */
   standardWidth: ColumnWidth;
@@ -149,6 +157,17 @@ export interface TypographyPrefs {
   studyWidth: ColumnWidth;
   /** Verse labels in the Bible pane (standard, study and parallel views). Default `number`. */
   verseLabelMode: VerseLabelMode;
+  /** Reading mode: flowing paragraphs or one verse per line. Default `prose`. */
+  readingLayout: ReadingLayout;
+  /** Reading mode: small raised verse numbers in the text. Default off. */
+  readingVerseNumbers: boolean;
+  /** Reading mode: separate paragraphs with a blank line or indent them. Default `space` (blank line). */
+  readingParagraphStyle: ReadingParagraphStyle;
+  /**
+   * Switching a Bible pane to Reading mode hides the study side of a plain
+   * left/right layout (and leaving Reading mode brings it back). Default on.
+   */
+  readingHidesStudyPane: boolean;
   bibleFontSize: number;   // 12-48px, default 20
   studyFontSize: number;   // 12-36px, default 16
   uiFontSize: number;      // 10-24px, default 13
@@ -165,6 +184,10 @@ export const DEFAULT_TYPOGRAPHY: TypographyPrefs = {
   readingWidth: 'medium',
   studyWidth: 'medium',
   verseLabelMode: 'number',
+  readingLayout: 'prose',
+  readingVerseNumbers: false,
+  readingParagraphStyle: 'space',
+  readingHidesStudyPane: true,
   bibleFontSize: 20,
   studyFontSize: 16,
   uiFontSize: 13,
@@ -495,6 +518,12 @@ function sanitizeTypography(saved: Partial<TypographyPrefs> | undefined): Typogr
     readingWidth: width(s.readingWidth, DEFAULT_TYPOGRAPHY.readingWidth),
     studyWidth: width(s.studyWidth, legacyAll ?? DEFAULT_TYPOGRAPHY.studyWidth),
     verseLabelMode: VERSE_LABEL_MODES.includes(s.verseLabelMode as VerseLabelMode) ? (s.verseLabelMode as VerseLabelMode) : DEFAULT_TYPOGRAPHY.verseLabelMode,
+    readingLayout: READING_LAYOUTS.includes(s.readingLayout as ReadingLayout) ? (s.readingLayout as ReadingLayout) : DEFAULT_TYPOGRAPHY.readingLayout,
+    readingVerseNumbers: typeof s.readingVerseNumbers === 'boolean' ? s.readingVerseNumbers : DEFAULT_TYPOGRAPHY.readingVerseNumbers,
+    readingParagraphStyle: READING_PARAGRAPH_STYLES.includes(s.readingParagraphStyle as ReadingParagraphStyle)
+      ? (s.readingParagraphStyle as ReadingParagraphStyle)
+      : DEFAULT_TYPOGRAPHY.readingParagraphStyle,
+    readingHidesStudyPane: typeof s.readingHidesStudyPane === 'boolean' ? s.readingHidesStudyPane : DEFAULT_TYPOGRAPHY.readingHidesStudyPane,
     bibleFontSize: isFiniteInRange(s.bibleFontSize, 12, 48) ? s.bibleFontSize : DEFAULT_TYPOGRAPHY.bibleFontSize,
     studyFontSize: isFiniteInRange(s.studyFontSize, 12, 36) ? s.studyFontSize : DEFAULT_TYPOGRAPHY.studyFontSize,
     uiFontSize: isFiniteInRange(s.uiFontSize, 10, 24) ? s.uiFontSize : DEFAULT_TYPOGRAPHY.uiFontSize,

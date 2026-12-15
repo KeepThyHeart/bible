@@ -20,6 +20,7 @@ import { render, screen, act, fireEvent } from '@testing-library/react';
 import BibleVerseList from './BibleVerseList';
 import { BiblePaneProvider, BiblePaneContextValue } from './BiblePaneContext';
 import { useSessionStore } from '../stores/useSessionStore';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
 
 vi.mock('../contexts/useI18n', () => ({
   useI18n: () => ({ t: (key: string) => key, locale: 'en', i18n: {} }),
@@ -337,6 +338,99 @@ describe('BibleVerseList', () => {
       span.click();
 
       expect(handleVerseClick).toHaveBeenCalledWith(19003001, false);
+    });
+  });
+
+  // ---------------------------------------------------------------------
+  // Reading mode options (Typography > Reading layout) and paragraph breaks.
+  // Proverbs 22:15-18 in the KJV carries no paragraph markers; the shared
+  // set starts a paragraph at verse 17.
+  // ---------------------------------------------------------------------
+  describe('Reading mode options and paragraph breaks', () => {
+    const prov22 = [15, 16, 17, 18].map((v) => makeVerse({
+      verse_id: 20022000 + v,
+      book_number: 20,
+      chapter: 22,
+      verse: v,
+      text: `Proverb ${v}.`,
+      text_html: `Proverb ${v}.`,
+      is_paragraph_start: false,
+    }));
+    const reading = () => renderWithContext({ displayMode: 'reading', currentVerses: prov22, currentBook: 20, currentChapter: 22 });
+    const paragraphOf = (verse: number) => screen.getByTestId(`verse-${verse}`).closest('p');
+
+    beforeEach(() => usePreferencesStore.getState().resetTypography());
+
+    it('by default fills an unmarked chapter from the shared paragraph set', () => {
+      reading();
+      expect(paragraphOf(15)).toBe(paragraphOf(16));
+      expect(paragraphOf(17)).not.toBe(paragraphOf(16));
+      expect(paragraphOf(17)).toBe(paragraphOf(18));
+    });
+
+    it('shows no verse numbers by default, and small raised ones when turned on', () => {
+      const { unmount } = reading();
+      expect(document.querySelector('[data-reading-verse-number]')).toBeNull();
+      unmount();
+      usePreferencesStore.getState().setTypography({ readingVerseNumbers: true });
+      reading();
+      const number = screen.getByTestId('verse-17').querySelector('[data-reading-verse-number]');
+      expect(number?.textContent).toBe('17');
+      expect(number).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('one verse per line: the layout class and no indent or justification', () => {
+      usePreferencesStore.getState().setTypography({ readingLayout: 'verses' });
+      reading();
+      const container = document.querySelector('.reading-mode') as HTMLElement;
+      expect(container).toHaveClass('reading-layout-verses');
+      expect(container.style.textAlign).toBe('start');
+      expect((paragraphOf(17) as HTMLElement).style.textIndent).toBe('0');
+    });
+
+    it('separates paragraphs with a blank line by default, or indents them', () => {
+      const { unmount } = reading();
+      let para = paragraphOf(17) as HTMLElement;
+      expect(para.style.textIndent).toBe('0');
+      expect(para.style.marginBlockEnd).toBe('1lh');
+      unmount();
+      usePreferencesStore.getState().setTypography({ readingParagraphStyle: 'indent' });
+      reading();
+      para = paragraphOf(17) as HTMLElement;
+      // Only the indent: no gap between paragraphs.
+      expect(para.style.textIndent).toBe('1.5em');
+      expect(para.style.marginBlockEnd).toBe('0');
+      expect(para).not.toHaveClass('mb-md');
+      // The chapter's first paragraph is indented too.
+      expect((paragraphOf(15) as HTMLElement).style.textIndent).toBe('1.5em');
+    });
+
+    it('indent style in one verse per line indents the paragraph\'s first verse row', () => {
+      usePreferencesStore.getState().setTypography({ readingLayout: 'verses', readingParagraphStyle: 'indent' });
+      reading();
+      expect((paragraphOf(17) as HTMLElement).style.textIndent).toBe('0');
+      expect(screen.getByTestId('verse-17').style.textIndent).toBe('1.5em');
+      expect(screen.getByTestId('verse-18').style.textIndent).toBe('');
+      expect(screen.getByTestId('verse-15').style.textIndent).toBe('1.5em');
+    });
+
+    it('sets no line height of its own, so the Line height setting applies', () => {
+      reading();
+      expect((document.querySelector('.reading-mode') as HTMLElement).style.lineHeight).toBe('');
+    });
+
+    it('shows the Reading controls strip in Reading mode only', () => {
+      const { unmount } = reading();
+      expect(screen.getByTestId('reading-controls')).toBeInTheDocument();
+      unmount();
+      renderWithContext({ displayMode: 'standard', currentVerses: prov22, currentBook: 20, currentChapter: 22 });
+      expect(screen.queryByTestId('reading-controls')).toBeNull();
+    });
+
+    it('Standard mode spaces the shared paragraph start too', () => {
+      renderWithContext({ displayMode: 'standard', currentVerses: prov22, currentBook: 20, currentChapter: 22 });
+      expect(screen.getByTestId('verse-17')).toHaveClass('mt-10');
+      expect(screen.getByTestId('verse-16')).not.toHaveClass('mt-10');
     });
   });
 

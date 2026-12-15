@@ -26,6 +26,7 @@ import { VerseGutter, useHasEnabledDecoratorLayers } from '../../extensions/Vers
 import { useVerseHoverTrigger } from '../../extensions/useVerseHoverTrigger';
 import { useVerseDecorationStore } from '../../extensions/verseDecorationStore';
 import { resolveVerseDecorations, resolveThemeColor } from '@bible/core/browser';
+import { useParagraphStarts } from '../../hooks/useParagraphStarts';
 
 interface BibleVerse {
   verse_id: number;
@@ -124,6 +125,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
 }) => {
   const { localizer } = useI18n();
   const verseLabelMode = usePreferencesStore(st => st.typography.verseLabelMode);
+  const paragraphStarts = useParagraphStarts(verses);
   const { getStudyOptions, setStudyOptions, openTabs, activeTabIndex, interlinearByModule, studyOptionsByTab, navigateToVerse } = useBiblePanel(panelId);
   // Read through the panel's options map (a subscribed value) rather than only
   // calling getStudyOptions, so a toolbar toggle re-renders this view instead of
@@ -403,7 +405,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
               && verse.verse_id !== selectedVerseId
               && verse.verse_id >= previewVerseId
               && verse.verse_id <= (previewVerseEndId ?? previewVerseId);
-            const isParagraphStart = verse.is_paragraph_start && verses.indexOf(verse) > 0;
+            const isParagraphStart = paragraphStarts.has(verse.verse_id) && verses.indexOf(verse) > 0;
             // verse.verse === 0: a chapter preface/superscription stored as a literal
             // verse 0 (legacy v1-style data) - no verse-number affordance.
             const isPreface = isPrefaceVerse(verse);

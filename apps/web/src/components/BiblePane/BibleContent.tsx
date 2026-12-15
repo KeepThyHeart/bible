@@ -18,7 +18,7 @@ import { isSingleChapterBook, formatPassageRef, localizedBookAliases } from '../
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { parseReference } from '../../utils/referenceParse';
 import { sanitizeHtml } from '../../utils/sanitize';
-import { directionForLanguage, stripBidiControls } from '@bible/core/browser';
+import { applyParagraphSource, directionForLanguage, stripBidiControls } from '@bible/core/browser';
 import type { InterlinearWordData, StrongsEntryData } from '../../types';
 import type { VotdData, IInterlinearDataProvider } from '../../providers/interfaces';
 
@@ -142,6 +142,11 @@ export function BibleContent({
   // Whether this chapter carries any publisher footnotes at all. Modules that
   // ship none leave the Notes toggle with nothing to reveal.
   const hasNotes = tab?.verses.some(v => v.footnotes && v.footnotes.length > 0) ?? false;
+  // Paragraph starts with the shared, version-independent set filling the
+  // chapters a translation leaves unmarked (the KJV after Acts 20, the ASV
+  // everywhere). The desktop app makes this a setting; the web app uses the
+  // default.
+  const paragraphedVerses = useMemo(() => applyParagraphSource(tab?.verses ?? []), [tab?.verses]);
   // Per-verse marks from active feature modules (the Presenter's send rail and
   // highlighted words). Empty, and free, while no module decorates.
   const decorators = useSlot(verseDecorators);
@@ -389,7 +394,7 @@ export function BibleContent({
                 <i class="fa-solid fa-circle-info" /> {t('bibleContent.interlinearUnavailable')}
               </div>
             )}
-            {tab.verses.map(verse => (
+            {paragraphedVerses.map(verse => (
               <VerseRenderer
                 key={verse.verse_id}
                 verse={verse}
