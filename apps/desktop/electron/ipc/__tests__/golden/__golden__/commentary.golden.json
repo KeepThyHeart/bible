@@ -1,0 +1,330 @@
+{
+ "commentary:batchRestoreSession > browse mode skips entries": {
+  "ok": true,
+  "value": {
+   "availableCommentaries": [
+    {
+     "abbreviation": "MHC",
+     "database_path": "modules/commentary_mhc.db",
+     "language_code": "en",
+     "module_id": 3,
+     "name": "Matthew Henry Concise",
+     "version": "1.0"
+    },
+    {
+     "abbreviation": "GONE",
+     "database_path": "modules/gone_missing.db",
+     "fileMissing": true,
+     "language_code": "en",
+     "module_id": 4,
+     "name": "Missing Commentary",
+     "version": "1.0"
+    }
+   ],
+   "entriesByTab": {},
+   "summariesByTab": {}
+  }
+ },
+ "commentary:batchRestoreSession > entries for the open tab": {
+  "ok": true,
+  "value": {
+   "availableCommentaries": [
+    {
+     "abbreviation": "MHC",
+     "database_path": "modules/commentary_mhc.db",
+     "language_code": "en",
+     "module_id": 3,
+     "name": "Matthew Henry Concise",
+     "version": "1.0"
+    },
+    {
+     "abbreviation": "GONE",
+     "database_path": "modules/gone_missing.db",
+     "fileMissing": true,
+     "language_code": "en",
+     "module_id": 4,
+     "name": "Missing Commentary",
+     "version": "1.0"
+    }
+   ],
+   "entriesByTab": {
+    "MHC": [
+     {
+      "content": "<p>For God so loved the world: the gospel in a verse.</p>",
+      "entry_id": 3,
+      "entry_level": "verse",
+      "verse_id_end": 43003016,
+      "verse_id_start": 43003016,
+      "word_count": 11
+     },
+     {
+      "content": "<p>Love, faith and life, a passage overview.</p>",
+      "entry_id": 4,
+      "entry_level": "passage",
+      "verse_id_end": 43003018,
+      "verse_id_start": 43003016,
+      "word_count": 8
+     }
+    ]
+   },
+   "summariesByTab": {}
+  }
+ },
+ "commentary:batchRestoreSession > invalid verse id": {
+  "error": {
+   "code": "internal",
+   "message": "Invalid verse ID: -1"
+  },
+  "ok": false
+ },
+ "commentary:getAllEntrySummaries > installed": {
+  "ok": true,
+  "value": [
+   {
+    "entry_level": "passage",
+    "verse_id_end": 1001002,
+    "verse_id_start": 1001001,
+    "word_count": 11
+   },
+   {
+    "entry_level": "passage",
+    "verse_id_end": 43003015,
+    "verse_id_start": 43003014,
+    "word_count": 5
+   },
+   {
+    "entry_level": "verse",
+    "verse_id_end": 43003016,
+    "verse_id_start": 43003016,
+    "word_count": 11
+   },
+   {
+    "entry_level": "passage",
+    "verse_id_end": 43003018,
+    "verse_id_start": 43003016,
+    "word_count": 8
+   },
+   {
+    "entry_level": "verse",
+    "verse_id_end": 43003020,
+    "verse_id_start": 43003020,
+    "word_count": 3
+   }
+  ]
+ },
+ "commentary:getAllEntrySummaries > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Commentary not found: NOPE"
+  },
+  "ok": false
+ },
+ "commentary:getAvailableCommentaries": {
+  "ok": true,
+  "value": [
+   {
+    "abbreviation": "MHC",
+    "database_path": "modules/commentary_mhc.db",
+    "language_code": "en",
+    "module_id": 3,
+    "name": "Matthew Henry Concise",
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "GONE",
+    "database_path": "modules/gone_missing.db",
+    "fileMissing": true,
+    "language_code": "en",
+    "module_id": 4,
+    "name": "Missing Commentary",
+    "version": "1.0"
+   }
+  ]
+ },
+ "commentary:getCommentaryInfo > file missing": {
+  "error": {
+   "code": "module_missing",
+   "message": "Module file missing: GONE (<ROOT>/data/modules/gone_missing.db)"
+  },
+  "ok": false
+ },
+ "commentary:getCommentaryInfo > installed": {
+  "ok": true,
+  "value": {
+   "abbreviation": "MHC",
+   "attribution": null,
+   "author": "Test Author",
+   "copyright": "Public domain",
+   "description": "Matthew Henry Concise fixture",
+   "full_name": "Matthew Henry Concise",
+   "language_code": "en",
+   "license_spdx": "CC0-1.0",
+   "license_url": "https://example.org/license",
+   "publisher": "__undefined__",
+   "source_url": "https://example.org/src",
+   "version": "1.0",
+   "year_published": 1900
+  }
+ },
+ "commentary:getCommentaryInfo > invalid": {
+  "error": {
+   "code": "invalid_input",
+   "message": "“” is not a valid module name."
+  },
+  "ok": false
+ },
+ "commentary:getCommentaryInfo > unknown": {
+  "error": {
+   "code": "not_found",
+   "message": "Commentary not found: NOPE"
+  },
+  "ok": false
+ },
+ "commentary:getEntriesForVerse (first call in the file)": {
+  "ok": true,
+  "value": [
+   {
+    "content": "<p>For God so loved the world: the gospel in a verse.</p>",
+    "entry_id": 3,
+    "entry_level": "verse",
+    "verse_id_end": 43003016,
+    "verse_id_start": 43003016,
+    "word_count": 11
+   },
+   {
+    "content": "<p>Love, faith and life, a passage overview.</p>",
+    "entry_id": 4,
+    "entry_level": "passage",
+    "verse_id_end": 43003018,
+    "verse_id_start": 43003016,
+    "word_count": 8
+   }
+  ]
+ },
+ "commentary:getEntriesForVerse > inside a range entry": {
+  "ok": true,
+  "value": [
+   {
+    "content": "<p>The brazen serpent lifted up.</p>",
+    "entry_id": 2,
+    "entry_level": "passage",
+    "verse_id_end": 43003015,
+    "verse_id_start": 43003014,
+    "word_count": 5
+   }
+  ]
+ },
+ "commentary:getEntriesForVerse > no entries": {
+  "ok": true,
+  "value": []
+ },
+ "commentary:getEntriesForVerse > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Commentary not found: NOPE"
+  },
+  "ok": false
+ },
+ "commentary:getEntriesForVerse > verse and covering section": {
+  "ok": true,
+  "value": [
+   {
+    "content": "<p>For God so loved the world: the gospel in a verse.</p>",
+    "entry_id": 3,
+    "entry_level": "verse",
+    "verse_id_end": 43003016,
+    "verse_id_start": 43003016,
+    "word_count": 11
+   },
+   {
+    "content": "<p>Love, faith and life, a passage overview.</p>",
+    "entry_id": 4,
+    "entry_level": "passage",
+    "verse_id_end": 43003018,
+    "verse_id_start": 43003016,
+    "word_count": 8
+   }
+  ]
+ },
+ "commentary:getNextVerseWithContent > next": {
+  "ok": true,
+  "value": 43003020
+ },
+ "commentary:getNextVerseWithContent > none after": {
+  "ok": true,
+  "value": null
+ },
+ "commentary:getNextVerseWithContent > unknown module": {
+  "ok": true,
+  "value": null
+ },
+ "commentary:getPreviousVerseWithContent > none before": {
+  "ok": true,
+  "value": null
+ },
+ "commentary:getPreviousVerseWithContent > previous": {
+  "ok": true,
+  "value": 43003016
+ },
+ "commentary:getPreviousVerseWithContent > unknown module": {
+  "ok": true,
+  "value": null
+ },
+ "commentary:hasContentForVerse > no": {
+  "ok": true,
+  "value": false
+ },
+ "commentary:hasContentForVerse > unknown module": {
+  "ok": true,
+  "value": false
+ },
+ "commentary:hasContentForVerse > yes": {
+  "ok": true,
+  "value": true
+ },
+ "commentary:search > hit": {
+  "ok": true,
+  "value": [
+   {
+    "entryId": 3,
+    "entryLevel": "verse",
+    "module": "MHC",
+    "moduleName": "Matthew Henry Concise",
+    "reference": "John 3:16",
+    "snippet": "For God so <strong><u>loved</u></strong> the world: the gospel in a verse.",
+    "text": "<p>For God so loved the world: the gospel in a verse.</p>",
+    "type": "commentary",
+    "verseIdEnd": 43003016,
+    "verseIdStart": 43003016
+   }
+  ]
+ },
+ "commentary:search > limit": {
+  "ok": true,
+  "value": [
+   {
+    "entryId": 1,
+    "entryLevel": "passage",
+    "module": "MHC",
+    "moduleName": "Matthew Henry Concise",
+    "reference": "Genesis 1:1-2",
+    "snippet": "In the beginning <strong><u>God</u></strong> created the heaven and the earth.",
+    "text": "<p>In the beginning God created the heaven and the earth.</p>",
+    "type": "commentary",
+    "verseIdEnd": 1001002,
+    "verseIdStart": 1001001
+   }
+  ]
+ },
+ "commentary:search > no hit": {
+  "ok": true,
+  "value": []
+ },
+ "commentary:search > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Commentary not found: NOPE"
+  },
+  "ok": false
+ }
+}

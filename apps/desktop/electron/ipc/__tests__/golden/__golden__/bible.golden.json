@@ -1,0 +1,1065 @@
+{
+ "bible:getAllBooks": {
+  "ok": true,
+  "value": [
+   {
+    "book_abbreviation": "Gen",
+    "book_name": "Genesis",
+    "book_number": 1,
+    "chapter_count": 50,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Exod",
+    "book_name": "Exodus",
+    "book_number": 2,
+    "chapter_count": 40,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Lev",
+    "book_name": "Leviticus",
+    "book_number": 3,
+    "chapter_count": 27,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Num",
+    "book_name": "Numbers",
+    "book_number": 4,
+    "chapter_count": 36,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Deut",
+    "book_name": "Deuteronomy",
+    "book_number": 5,
+    "chapter_count": 34,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Josh",
+    "book_name": "Joshua",
+    "book_number": 6,
+    "chapter_count": 24,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Judg",
+    "book_name": "Judges",
+    "book_number": 7,
+    "chapter_count": 21,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Ruth",
+    "book_name": "Ruth",
+    "book_number": 8,
+    "chapter_count": 4,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "1Sam",
+    "book_name": "1 Samuel",
+    "book_number": 9,
+    "chapter_count": 31,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "2Sam",
+    "book_name": "2 Samuel",
+    "book_number": 10,
+    "chapter_count": 24,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "1Kgs",
+    "book_name": "1 Kings",
+    "book_number": 11,
+    "chapter_count": 22,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "2Kgs",
+    "book_name": "2 Kings",
+    "book_number": 12,
+    "chapter_count": 25,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "1Chr",
+    "book_name": "1 Chronicles",
+    "book_number": 13,
+    "chapter_count": 29,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "2Chr",
+    "book_name": "2 Chronicles",
+    "book_number": 14,
+    "chapter_count": 36,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Ezra",
+    "book_name": "Ezra",
+    "book_number": 15,
+    "chapter_count": 10,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Neh",
+    "book_name": "Nehemiah",
+    "book_number": 16,
+    "chapter_count": 13,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Esth",
+    "book_name": "Esther",
+    "book_number": 17,
+    "chapter_count": 10,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Job",
+    "book_name": "Job",
+    "book_number": 18,
+    "chapter_count": 42,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Ps",
+    "book_name": "Psalms",
+    "book_number": 19,
+    "chapter_count": 150,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Prov",
+    "book_name": "Proverbs",
+    "book_number": 20,
+    "chapter_count": 31,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Eccl",
+    "book_name": "Ecclesiastes",
+    "book_number": 21,
+    "chapter_count": 12,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Song",
+    "book_name": "Song of Solomon",
+    "book_number": 22,
+    "chapter_count": 8,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Isa",
+    "book_name": "Isaiah",
+    "book_number": 23,
+    "chapter_count": 66,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Jer",
+    "book_name": "Jeremiah",
+    "book_number": 24,
+    "chapter_count": 52,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Lam",
+    "book_name": "Lamentations",
+    "book_number": 25,
+    "chapter_count": 5,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Ezek",
+    "book_name": "Ezekiel",
+    "book_number": 26,
+    "chapter_count": 48,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Dan",
+    "book_name": "Daniel",
+    "book_number": 27,
+    "chapter_count": 12,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Hos",
+    "book_name": "Hosea",
+    "book_number": 28,
+    "chapter_count": 14,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Joel",
+    "book_name": "Joel",
+    "book_number": 29,
+    "chapter_count": 3,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Amos",
+    "book_name": "Amos",
+    "book_number": 30,
+    "chapter_count": 9,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Obad",
+    "book_name": "Obadiah",
+    "book_number": 31,
+    "chapter_count": 1,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Jonah",
+    "book_name": "Jonah",
+    "book_number": 32,
+    "chapter_count": 4,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Mic",
+    "book_name": "Micah",
+    "book_number": 33,
+    "chapter_count": 7,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Nah",
+    "book_name": "Nahum",
+    "book_number": 34,
+    "chapter_count": 3,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Hab",
+    "book_name": "Habakkuk",
+    "book_number": 35,
+    "chapter_count": 3,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Zeph",
+    "book_name": "Zephaniah",
+    "book_number": 36,
+    "chapter_count": 3,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Hag",
+    "book_name": "Haggai",
+    "book_number": 37,
+    "chapter_count": 2,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Zech",
+    "book_name": "Zechariah",
+    "book_number": 38,
+    "chapter_count": 14,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Mal",
+    "book_name": "Malachi",
+    "book_number": 39,
+    "chapter_count": 4,
+    "testament": "OT"
+   },
+   {
+    "book_abbreviation": "Matt",
+    "book_name": "Matthew",
+    "book_number": 40,
+    "chapter_count": 28,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Mark",
+    "book_name": "Mark",
+    "book_number": 41,
+    "chapter_count": 16,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Luke",
+    "book_name": "Luke",
+    "book_number": 42,
+    "chapter_count": 24,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "John",
+    "book_name": "John",
+    "book_number": 43,
+    "chapter_count": 21,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Acts",
+    "book_name": "Acts",
+    "book_number": 44,
+    "chapter_count": 28,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Rom",
+    "book_name": "Romans",
+    "book_number": 45,
+    "chapter_count": 16,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "1Cor",
+    "book_name": "1 Corinthians",
+    "book_number": 46,
+    "chapter_count": 16,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "2Cor",
+    "book_name": "2 Corinthians",
+    "book_number": 47,
+    "chapter_count": 13,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Gal",
+    "book_name": "Galatians",
+    "book_number": 48,
+    "chapter_count": 6,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Eph",
+    "book_name": "Ephesians",
+    "book_number": 49,
+    "chapter_count": 6,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Phil",
+    "book_name": "Philippians",
+    "book_number": 50,
+    "chapter_count": 4,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Col",
+    "book_name": "Colossians",
+    "book_number": 51,
+    "chapter_count": 4,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "1Thess",
+    "book_name": "1 Thessalonians",
+    "book_number": 52,
+    "chapter_count": 5,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "2Thess",
+    "book_name": "2 Thessalonians",
+    "book_number": 53,
+    "chapter_count": 3,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "1Tim",
+    "book_name": "1 Timothy",
+    "book_number": 54,
+    "chapter_count": 6,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "2Tim",
+    "book_name": "2 Timothy",
+    "book_number": 55,
+    "chapter_count": 4,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Titus",
+    "book_name": "Titus",
+    "book_number": 56,
+    "chapter_count": 3,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Phlm",
+    "book_name": "Philemon",
+    "book_number": 57,
+    "chapter_count": 1,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Heb",
+    "book_name": "Hebrews",
+    "book_number": 58,
+    "chapter_count": 13,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Jas",
+    "book_name": "James",
+    "book_number": 59,
+    "chapter_count": 5,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "1Pet",
+    "book_name": "1 Peter",
+    "book_number": 60,
+    "chapter_count": 5,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "2Pet",
+    "book_name": "2 Peter",
+    "book_number": 61,
+    "chapter_count": 3,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "1John",
+    "book_name": "1 John",
+    "book_number": 62,
+    "chapter_count": 5,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "2John",
+    "book_name": "2 John",
+    "book_number": 63,
+    "chapter_count": 1,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "3John",
+    "book_name": "3 John",
+    "book_number": 64,
+    "chapter_count": 1,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Jude",
+    "book_name": "Jude",
+    "book_number": 65,
+    "chapter_count": 1,
+    "testament": "NT"
+   },
+   {
+    "book_abbreviation": "Rev",
+    "book_name": "Revelation",
+    "book_number": 66,
+    "chapter_count": 22,
+    "testament": "NT"
+   }
+  ]
+ },
+ "bible:getAvailableBibles": {
+  "ok": true,
+  "value": [
+   {
+    "abbreviation": "ASV",
+    "database_path": "modules/bible_asv.db",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 2,
+    "name": "American Standard Version",
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "KJV",
+    "database_path": "modules/bible_kjv.db",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 1,
+    "name": "King James Version",
+    "version": "1.0"
+   }
+  ]
+ },
+ "bible:getBookName > invalid": {
+  "error": {
+   "code": "internal",
+   "message": "Invalid book number: 0"
+  },
+  "ok": false
+ },
+ "bible:getBookName > john": {
+  "ok": true,
+  "value": "John"
+ },
+ "bible:getChapter > asv, no interlinear": {
+  "ok": true,
+  "value": {
+   "hasInterlinearData": false,
+   "verses": [
+    {
+     "book_number": 43,
+     "chapter": 3,
+     "formatting": "__undefined__",
+     "is_paragraph_start": false,
+     "metadata": "__undefined__",
+     "text": "For God so loved the world, that he gave his only begotten Son.",
+     "text_html": "For God so loved the world, that he gave his only begotten Son.",
+     "verse": 16,
+     "verse_id": 43003016,
+     "words_of_christ": false
+    }
+   ]
+  }
+ },
+ "bible:getChapter > genesis 1 (interlinear data present)": {
+  "ok": true,
+  "value": {
+   "hasInterlinearData": true,
+   "verses": [
+    {
+     "book_number": 1,
+     "chapter": 1,
+     "formatting": {
+      "paragraphStart": true,
+      "sectionHeading": "The Creation"
+     },
+     "is_paragraph_start": true,
+     "metadata": "__undefined__",
+     "text": "In the beginning God created the heaven and the earth.",
+     "text_html": "In the beginning God created the heaven and the earth.",
+     "verse": 1,
+     "verse_id": 1001001,
+     "words_of_christ": false
+    },
+    {
+     "book_number": 1,
+     "chapter": 1,
+     "formatting": "__undefined__",
+     "is_paragraph_start": false,
+     "metadata": "__undefined__",
+     "text": "And the earth was without form, and void; and darkness was upon the face of the deep.",
+     "text_html": "And the earth was without form, and void; and darkness was upon the face of the deep.",
+     "verse": 2,
+     "verse_id": 1001002,
+     "words_of_christ": false
+    },
+    {
+     "book_number": 1,
+     "chapter": 1,
+     "formatting": "__undefined__",
+     "is_paragraph_start": false,
+     "metadata": {
+      "note": "fixture"
+     },
+     "text": "And God said, Let there be light: and there was light.",
+     "text_html": "And God said, Let there be light: and there was light.",
+     "verse": 3,
+     "verse_id": 1001003,
+     "words_of_christ": false
+    }
+   ]
+  }
+ },
+ "bible:getChapter > invalid chapter": {
+  "error": {
+   "code": "internal",
+   "message": "Invalid chapter number: 0"
+  },
+  "ok": false
+ },
+ "bible:getChapter > missing module": {
+  "error": {
+   "code": "not_found",
+   "message": "Bible not found: NOPE"
+  },
+  "ok": false
+ },
+ "bible:getInitialData > default pick": {
+  "ok": true,
+  "value": {
+   "availableBibles": [
+    {
+     "abbreviation": "ASV",
+     "database_path": "modules/bible_asv.db",
+     "language_code": "en",
+     "module_id": 2,
+     "name": "American Standard Version",
+     "version": "1.0"
+    },
+    {
+     "abbreviation": "KJV",
+     "database_path": "modules/bible_kjv.db",
+     "language_code": "en",
+     "module_id": 1,
+     "name": "King James Version",
+     "version": "1.0"
+    }
+   ],
+   "bookName": "Genesis",
+   "bookNumber": 1,
+   "chapter": 1,
+   "defaultBible": {
+    "abbreviation": "KJV",
+    "database_path": "modules/bible_kjv.db",
+    "language_code": "en",
+    "module_id": 1,
+    "name": "King James Version",
+    "version": "1.0"
+   },
+   "defaultVerses": [
+    {
+     "book_number": 1,
+     "chapter": 1,
+     "formatting": {
+      "paragraphStart": true,
+      "sectionHeading": "The Creation"
+     },
+     "is_paragraph_start": true,
+     "metadata": "__undefined__",
+     "text": "In the beginning God created the heaven and the earth.",
+     "text_html": "In the beginning God created the heaven and the earth.",
+     "verse": 1,
+     "verse_id": 1001001,
+     "words_of_christ": false
+    },
+    {
+     "book_number": 1,
+     "chapter": 1,
+     "formatting": "__undefined__",
+     "is_paragraph_start": false,
+     "metadata": "__undefined__",
+     "text": "And the earth was without form, and void; and darkness was upon the face of the deep.",
+     "text_html": "And the earth was without form, and void; and darkness was upon the face of the deep.",
+     "verse": 2,
+     "verse_id": 1001002,
+     "words_of_christ": false
+    },
+    {
+     "book_number": 1,
+     "chapter": 1,
+     "formatting": "__undefined__",
+     "is_paragraph_start": false,
+     "metadata": {
+      "note": "fixture"
+     },
+     "text": "And God said, Let there be light: and there was light.",
+     "text_html": "And God said, Let there be light: and there was light.",
+     "verse": 3,
+     "verse_id": 1001003,
+     "words_of_christ": false
+    }
+   ],
+   "hasInterlinearData": true
+  }
+ },
+ "bible:getInitialData > requested": {
+  "ok": true,
+  "value": {
+   "availableBibles": [
+    {
+     "abbreviation": "ASV",
+     "database_path": "modules/bible_asv.db",
+     "language_code": "en",
+     "module_id": 2,
+     "name": "American Standard Version",
+     "version": "1.0"
+    },
+    {
+     "abbreviation": "KJV",
+     "database_path": "modules/bible_kjv.db",
+     "language_code": "en",
+     "module_id": 1,
+     "name": "King James Version",
+     "version": "1.0"
+    }
+   ],
+   "bookName": "John",
+   "bookNumber": 43,
+   "chapter": 3,
+   "defaultBible": {
+    "abbreviation": "KJV",
+    "database_path": "modules/bible_kjv.db",
+    "language_code": "en",
+    "module_id": 1,
+    "name": "King James Version",
+    "version": "1.0"
+   },
+   "defaultVerses": [
+    {
+     "book_number": 43,
+     "chapter": 3,
+     "formatting": {
+      "paragraphStart": true
+     },
+     "is_paragraph_start": true,
+     "metadata": "__undefined__",
+     "text": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+     "text_html": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+     "verse": 16,
+     "verse_id": 43003016,
+     "words_of_christ": false
+    },
+    {
+     "book_number": 43,
+     "chapter": 3,
+     "formatting": "__undefined__",
+     "is_paragraph_start": false,
+     "metadata": "__undefined__",
+     "text": "For God sent not his Son into the world to condemn the world; but that the world through him might be saved.",
+     "text_html": "For God sent not his Son into the world to condemn the world; but that the world through him might be saved.",
+     "verse": 17,
+     "verse_id": 43003017,
+     "words_of_christ": false
+    },
+    {
+     "book_number": 43,
+     "chapter": 3,
+     "formatting": "__undefined__",
+     "is_paragraph_start": false,
+     "metadata": "__undefined__",
+     "text": "He that believeth on him is not condemned: but he that believeth not is condemned already.",
+     "text_html": "He that believeth on him is not condemned: but he that believeth not is condemned already.",
+     "verse": 18,
+     "verse_id": 43003018,
+     "words_of_christ": false
+    }
+   ],
+   "hasInterlinearData": true
+  }
+ },
+ "bible:getInitialData > requested missing falls back": {
+  "ok": true,
+  "value": {
+   "availableBibles": [
+    {
+     "abbreviation": "ASV",
+     "database_path": "modules/bible_asv.db",
+     "language_code": "en",
+     "module_id": 2,
+     "name": "American Standard Version",
+     "version": "1.0"
+    },
+    {
+     "abbreviation": "KJV",
+     "database_path": "modules/bible_kjv.db",
+     "language_code": "en",
+     "module_id": 1,
+     "name": "King James Version",
+     "version": "1.0"
+    }
+   ],
+   "bookName": "John",
+   "bookNumber": 43,
+   "chapter": 3,
+   "defaultBible": {
+    "abbreviation": "KJV",
+    "database_path": "modules/bible_kjv.db",
+    "language_code": "en",
+    "module_id": 1,
+    "name": "King James Version",
+    "version": "1.0"
+   },
+   "defaultVerses": [
+    {
+     "book_number": 43,
+     "chapter": 3,
+     "formatting": {
+      "paragraphStart": true
+     },
+     "is_paragraph_start": true,
+     "metadata": "__undefined__",
+     "text": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+     "text_html": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+     "verse": 16,
+     "verse_id": 43003016,
+     "words_of_christ": false
+    },
+    {
+     "book_number": 43,
+     "chapter": 3,
+     "formatting": "__undefined__",
+     "is_paragraph_start": false,
+     "metadata": "__undefined__",
+     "text": "For God sent not his Son into the world to condemn the world; but that the world through him might be saved.",
+     "text_html": "For God sent not his Son into the world to condemn the world; but that the world through him might be saved.",
+     "verse": 17,
+     "verse_id": 43003017,
+     "words_of_christ": false
+    },
+    {
+     "book_number": 43,
+     "chapter": 3,
+     "formatting": "__undefined__",
+     "is_paragraph_start": false,
+     "metadata": "__undefined__",
+     "text": "He that believeth on him is not condemned: but he that believeth not is condemned already.",
+     "text_html": "He that believeth on him is not condemned: but he that believeth not is condemned already.",
+     "verse": 18,
+     "verse_id": 43003018,
+     "words_of_christ": false
+    }
+   ],
+   "hasInterlinearData": true
+  }
+ },
+ "bible:getInterlinearWords > missing module": {
+  "ok": true,
+  "value": []
+ },
+ "bible:getInterlinearWords > verse with words": {
+  "ok": true,
+  "value": [
+   {
+    "gloss": "so",
+    "lemma": "οὕτως",
+    "morphology": "ADV",
+    "originalWord": "Οὕτως",
+    "strongsNumber": "G3779",
+    "transliteration": "Houtōs",
+    "wordPositionEnd": 0,
+    "wordPositionStart": 0
+   },
+   {
+    "gloss": "loved",
+    "lemma": "ἀγαπάω",
+    "morphology": "V-AAI-3S",
+    "originalWord": "ἠγάπησεν",
+    "strongsNumber": "G25",
+    "transliteration": "ēgapēsen",
+    "wordPositionEnd": 1,
+    "wordPositionStart": 1
+   },
+   {
+    "gloss": "the",
+    "lemma": "ὁ",
+    "morphology": "T-NSM",
+    "originalWord": "ὁ",
+    "strongsNumber": "G3588",
+    "transliteration": "ho",
+    "wordPositionEnd": 2,
+    "wordPositionStart": 2
+   }
+  ]
+ },
+ "bible:getInterlinearWords > verse without words": {
+  "ok": true,
+  "value": []
+ },
+ "bible:getInterlinearWordsForChapter > chapter": {
+  "ok": true,
+  "value": {
+   "43003016": [
+    {
+     "gloss": "so",
+     "lemma": "οὕτως",
+     "morphology": "ADV",
+     "originalWord": "Οὕτως",
+     "strongsNumber": "G3779",
+     "transliteration": "Houtōs",
+     "wordPositionEnd": 0,
+     "wordPositionStart": 0
+    },
+    {
+     "gloss": "loved",
+     "lemma": "ἀγαπάω",
+     "morphology": "V-AAI-3S",
+     "originalWord": "ἠγάπησεν",
+     "strongsNumber": "G25",
+     "transliteration": "ēgapēsen",
+     "wordPositionEnd": 1,
+     "wordPositionStart": 1
+    },
+    {
+     "gloss": "the",
+     "lemma": "ὁ",
+     "morphology": "T-NSM",
+     "originalWord": "ὁ",
+     "strongsNumber": "G3588",
+     "transliteration": "ho",
+     "wordPositionEnd": 2,
+     "wordPositionStart": 2
+    }
+   ],
+   "43003017": [
+    {
+     "gloss": "sent",
+     "lemma": "ἀποστέλλω",
+     "morphology": "V-AAI-3S",
+     "originalWord": "ἀπέστειλεν",
+     "strongsNumber": "G649",
+     "transliteration": "apesteilen",
+     "wordPositionEnd": 0,
+     "wordPositionStart": 0
+    }
+   ]
+  }
+ },
+ "bible:getInterlinearWordsForChapter > missing module": {
+  "ok": true,
+  "value": {}
+ },
+ "bible:getVerse > invalid verse id": {
+  "error": {
+   "code": "internal",
+   "message": "Invalid verse ID: x"
+  },
+  "ok": false
+ },
+ "bible:getVerse > missing module": {
+  "error": {
+   "code": "not_found",
+   "message": "Bible not found: NOPE"
+  },
+  "ok": false
+ },
+ "bible:getVerse > missing verse": {
+  "ok": true,
+  "value": null
+ },
+ "bible:getVerse > with metadata": {
+  "ok": true,
+  "value": {
+   "book_number": 1,
+   "chapter": 1,
+   "formatting": "__undefined__",
+   "is_paragraph_start": false,
+   "metadata": {
+    "note": "fixture"
+   },
+   "text": "And God said, Let there be light: and there was light.",
+   "text_html": "And God said, Let there be light: and there was light.",
+   "verse": 3,
+   "verse_id": 1001003,
+   "words_of_christ": false
+  }
+ },
+ "bible:getVerse > with paragraph start": {
+  "ok": true,
+  "value": {
+   "book_number": 43,
+   "chapter": 3,
+   "formatting": {
+    "paragraphStart": true
+   },
+   "is_paragraph_start": true,
+   "metadata": "__undefined__",
+   "text": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+   "text_html": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+   "verse": 16,
+   "verse_id": 43003016,
+   "words_of_christ": false
+  }
+ },
+ "bible:getVerseTexts > missing module": {
+  "ok": true,
+  "value": {}
+ },
+ "bible:getVerseTexts > some missing": {
+  "ok": true,
+  "value": {
+   "1001001": "In the beginning God created the heaven and the earth.",
+   "43003016": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life."
+  }
+ },
+ "bible:getVerses > missing module": {
+  "error": {
+   "code": "not_found",
+   "message": "Bible not found: NOPE"
+  },
+  "ok": false
+ },
+ "bible:getVerses > range": {
+  "ok": true,
+  "value": [
+   {
+    "book_number": 43,
+    "chapter": 3,
+    "formatting": {
+     "paragraphStart": true
+    },
+    "is_paragraph_start": true,
+    "metadata": "__undefined__",
+    "text": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+    "text_html": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+    "verse": 16,
+    "verse_id": 43003016,
+    "words_of_christ": false
+   },
+   {
+    "book_number": 43,
+    "chapter": 3,
+    "formatting": "__undefined__",
+    "is_paragraph_start": false,
+    "metadata": "__undefined__",
+    "text": "For God sent not his Son into the world to condemn the world; but that the world through him might be saved.",
+    "text_html": "For God sent not his Son into the world to condemn the world; but that the world through him might be saved.",
+    "verse": 17,
+    "verse_id": 43003017,
+    "words_of_christ": false
+   },
+   {
+    "book_number": 43,
+    "chapter": 3,
+    "formatting": "__undefined__",
+    "is_paragraph_start": false,
+    "metadata": "__undefined__",
+    "text": "He that believeth on him is not condemned: but he that believeth not is condemned already.",
+    "text_html": "He that believeth on him is not condemned: but he that believeth not is condemned already.",
+    "verse": 18,
+    "verse_id": 43003018,
+    "words_of_christ": false
+   }
+  ]
+ },
+ "bible:hasInterlinearData > asv": {
+  "ok": true,
+  "value": false
+ },
+ "bible:hasInterlinearData > kjv": {
+  "ok": true,
+  "value": true
+ },
+ "bible:hasInterlinearData > missing module": {
+  "ok": true,
+  "value": false
+ },
+ "bible:search > hit": {
+  "ok": true,
+  "value": [
+   {
+    "book_number": 43,
+    "chapter": 3,
+    "formatting": {
+     "paragraphStart": true
+    },
+    "is_paragraph_start": true,
+    "metadata": "__undefined__",
+    "text": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+    "text_html": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+    "verse": 16,
+    "verse_id": 43003016,
+    "words_of_christ": false
+   }
+  ]
+ },
+ "bible:search > missing module": {
+  "error": {
+   "code": "not_found",
+   "message": "Bible not found: NOPE"
+  },
+  "ok": false
+ },
+ "bible:search > no hit": {
+  "ok": true,
+  "value": []
+ }
+}
