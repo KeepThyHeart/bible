@@ -8,7 +8,7 @@
 
 import type { AssetManifest, IAssetManager } from '@bible/core/browser';
 import type { LoadProgress } from '@bible/core/speech';
-import { createSpeechService, whisperManifests } from '@bible/speech';
+import { createSpeechService, whisperManifests, type NativeTtsPlugin } from '@bible/speech';
 import type { IModelFileSource, SpeechService } from '@bible/speech';
 import { getReadyAssetManager, registerCatalogSource } from '../assets/webAssets';
 
@@ -62,6 +62,13 @@ export interface WebSpeechOptions {
   ortBase?: string;
 }
 
+/** The Android app's native TextToSpeech plugin (Web Speech has no voices in Android WebView); undefined elsewhere. */
+async function phoneNativeTts(): Promise<NativeTtsPlugin | undefined> {
+  if (import.meta.env.MODE !== 'android') return undefined;
+  const c = (globalThis as unknown as { Capacitor?: { isNativePlatform?: () => boolean; registerPlugin?: <T>(n: string) => T } }).Capacitor;
+  return c?.isNativePlatform?.() && c.registerPlugin ? c.registerPlugin<NativeTtsPlugin>('TextToSpeech') : undefined;
+}
+
 /** The speech service for the web app. Registers the model manifests in the asset catalog. */
 export async function createWebSpeech(o: WebSpeechOptions = {}): Promise<SpeechService> {
   const modelBase = o.modelBase ?? brandedModelBase();
@@ -72,5 +79,6 @@ export async function createWebSpeech(o: WebSpeechOptions = {}): Promise<SpeechS
     files: webModelFiles(manager, manifests),
     ortBase: o.ortBase ?? webOrtBase(),
     modelBase: modelBase || undefined,
+    nativeTts: await phoneNativeTts(),
   });
 }

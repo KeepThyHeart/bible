@@ -10,6 +10,7 @@ import { handleBackup } from './backupExport';
 import { createUserDbHandler } from './handler';
 import { importKthUserData } from './importKthUserData';
 import { openUserDb } from './openUserDb';
+import { openNativeUserDb } from './openNativeUserDb';
 import type { UserDbEvent, UserDbRequestMessage, UserDbResponse } from './protocol';
 import { createSyncHost } from './sync/syncHost';
 import { wipeBrowserStores } from './wipeStores';
@@ -20,7 +21,8 @@ const backups = createAutoBackupStore();
 const sync = createSyncHost({ backups, fetch: scope.fetch.bind(scope), indexedDB: scope.indexedDB, origin: scope.location.origin });
 
 const handler = createUserDbHandler({
-  open: openUserDb,
+  // Phone build (Vite mode `android`): the durable copy is the native SQLCipher database. Dead code elsewhere.
+  open: import.meta.env.MODE === 'android' ? ({ hostCall }) => openNativeUserDb(hostCall) : () => openUserDb(),
   emit: (event: UserDbEvent) => scope.postMessage(event),
   extensions: { backup: handleBackup, sync: (req, ctx) => sync.handle(req, ctx), import: importKthUserData },
   onLocalWrite: (tables) => sync.notifyLocalChange(tables),

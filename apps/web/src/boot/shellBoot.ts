@@ -83,7 +83,8 @@ export async function bootShell(): Promise<ShellContext | null> {
   }
 
   // Publish it before anything reads it. See utils/clientConfig.ts.
-  setClientConfig(cfg);
+  // The Android app has no server to ask: it ships its own answer (phone/phoneConfig.ts).
+  setClientConfig(import.meta.env.MODE === 'android' ? (await import('../phone/phoneConfig')).phoneClientConfig(cfg) : cfg);
 
   if (cfg) {
     if (typeof cfg.staleDays === 'number') serverStaleDays = cfg.staleDays;

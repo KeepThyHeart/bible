@@ -9,6 +9,7 @@
  */
 import { UserDbError } from './errors';
 import type { HostApiName } from './protocol';
+import { getNativeUserDbHost, isNativeUserDbAvailable } from './nativeHost';
 import { UserDbClient, type HostApiImpl } from './UserDbClient';
 
 export type { UserDbClient };
@@ -50,6 +51,9 @@ export function getUserDbClient(): Promise<UserDbClient> {
 async function start(): Promise<UserDbClient> {
   if (!testOptions.create && !isUserDbSupported()) {
     throw new UserDbError({ name: 'UserDbError', message: 'The local user database is not supported in this browser', code: 'unsupported' });
+  }
+  if (import.meta.env.MODE === 'android' && isNativeUserDbAvailable() && !hostApis.has('native.userdb')) {
+    hostApis.set('native.userdb', getNativeUserDbHost() as unknown as HostApi);
   }
   const client = testOptions.create ? testOptions.create() : new UserDbClient({ hostApis: lookupHostApi });
   let timer: ReturnType<typeof setTimeout> | undefined;

@@ -1,0 +1,28 @@
+{
+  "name": "@bible/android",
+  "version": "1.0.0-beta.2",
+  "description": "Android app: the web (Preact) client in a Capacitor shell, with a native user-data database",
+  "license": "GPL-3.0-or-later",
+  "author": "Peter Rankin <psrankin@outlook.com>",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "sync": "pnpm run build:web && cap sync android",
+    "build:debug": "pnpm run sync && node scripts/gradle.mjs assembleStoreDebug",
+    "build:neutral": "pnpm run sync && node scripts/gradle.mjs assembleNeutralDebug",
+    "build:release": "pnpm run sync && node scripts/gradle.mjs assembleStoreRelease",
+    "test:native": "node scripts/gradle.mjs testStoreDebugUnitTest",
+    "check:manifest": "node scripts/check-manifests.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "~8.7.1",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "~8.7.1",
+    "@capacitor/share": "^8.0.3",
+    "@capacitor-community/text-to-speech": "^8.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "~8.7.1"
+  }
+}
