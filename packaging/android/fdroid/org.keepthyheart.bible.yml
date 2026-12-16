@@ -1,0 +1,40 @@
+# fdroiddata recipe for org.keepthyheart.bible (draft, not yet run through fdroidserver).
+# Copy to metadata/org.keepthyheart.bible.yml in a fork of gitlab.com/fdroid/fdroiddata.
+# Everything marked TODO(human) needs a decision or value from the maintainer.
+Categories:
+  - Reading
+License: GPL-3.0-or-later
+AuthorName: Keep Thy Heart
+SourceCode: https://github.com/KeepThyHeart/bible
+IssueTracker: https://github.com/KeepThyHeart/bible/issues
+Changelog: https://github.com/KeepThyHeart/bible/releases
+AutoName: Keep Thy Heart Bible
+
+RepoType: git
+Repo: https://github.com/KeepThyHeart/bible.git
+
+Builds:
+  - versionName: 1.0.0-beta.2
+    versionCode: 1000002
+    commit: TODO(human): tag or commit for 1.0.0-beta.2
+    subdir: apps/android/android/app
+    gradle:
+      - store
+    # Node 22 and pnpm for the web build; the Debian base image has no recent enough Node.
+    sudo:
+      - apt-get update
+      - apt-get install -y nodejs npm
+      - npm install -g corepack
+      - corepack enable
+    prebuild: pnpm install --frozen-lockfile && pnpm --filter @bible/android run sync
+    # The prebuilt wasm (sqlite3.wasm, ONNX Runtime, hash-wasm) comes from npm, not source (see F19 in the round 3 design).
+    # Those blobs are reproducible from the lockfile; add scanignore/scandelete only if the scanner asks for them.
+    scanignore: []
+    scandelete: []
+
+AllowedAPKSigningKeys: TODO(human): SHA-256 of the developer signing certificate (from the keystore outside the repo)
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: TODO(human): regex for version tags, e.g. v(\d+\.\d+\.\d+.*)
+CurrentVersion: 1.0.0-beta.2
+CurrentVersionCode: 1000002

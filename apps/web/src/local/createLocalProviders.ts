@@ -8,6 +8,9 @@ import {
   type Providers,
   type Services,
 } from '@bible/core/browser';
+import { LocalSearchProvider, OfflineSearchError } from './LocalSearchProvider';
+
+export { OfflineSearchError };
 
 type Call = (svc: string, op: string, args: unknown[]) => Promise<unknown>;
 
@@ -22,17 +25,8 @@ export interface LocalProviders extends Providers.IDataProviders {
 }
 
 export interface LocalProvidersOptions {
-  /** Online search (the server provider when `VITE_SERVER_URL` is set). Default: every search rejects as offline. */
+  /** Online search for meaning queries (the server provider when `VITE_SERVER_URL` is set). Keyword and Strong's search always run on the device; without this, meaning search rejects as offline. */
   search?: Providers.ISearchProvider;
-}
-
-/** What the UI already shows for "needs the network": a plain Error with this message. */
-export class OfflineSearchError extends Error {
-  readonly code = 'SEARCH_OFFLINE';
-  constructor() {
-    super('Search is available when online.');
-    this.name = 'OfflineSearchError';
-  }
 }
 
 export function offlineSearchProvider(): Providers.ISearchProvider {
@@ -88,7 +82,7 @@ export function createLocalProviders(call: Call, options: LocalProvidersOptions 
       getChapterOverview: (b, c) => commentary.getChapterOverview(b, c),
       getVerseEntries: (m, id) => commentary.getVerseEntries(m, id),
     },
-    search: options.search ?? offlineSearchProvider(),
+    search: new LocalSearchProvider(call, options.search),
     interlinear: r('interlinear'),
     modules: {
       getAvailableModules: (type) => modules.listModules(type as Parameters<Services['modules']['listModules']>[0]) as Promise<Providers.ModuleInfo[]>,

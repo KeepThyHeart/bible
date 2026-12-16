@@ -1070,5 +1070,18 @@
     "note": "Add or edit note",
     "bookmark": "Bookmark",
     "memorize": "Memorize"
+  },
+  "phoneImport": {
+    "button": "Import a module file",
+    "importing": "Importing {{name}}...",
+    "packVerified": "Installed {{name}} (verified): {{modules}}.",
+    "packInstalled": "Installed {{name}} (not verified): {{modules}}.",
+    "moduleImported": "Imported {{abbr}} ({{mb}} MB, not verified). It is ready to use.",
+    "declined": "Installation cancelled.",
+    "failed": "Import failed: {{message}}",
+    "unverifiedTitle": "Pack not verified",
+    "unverifiedHint": "Install it only if you trust where it came from.",
+    "installAnyway": "Install anyway",
+    "cancel": "Cancel"
   }
 }

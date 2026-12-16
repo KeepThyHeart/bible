@@ -1,5 +1,5 @@
 import { describe, it, expect, expectTypeOf, vi } from 'vitest';
-import { dispatch, remote, unwrap, type RpcRequest } from '../rpc';
+import { dispatch, dispatchAsync, remote, unwrap, type RpcRequest } from '../rpc';
 import { ServiceError, fail } from '../ServiceError';
 import type { Remote, SyncOf } from '../types';
 
@@ -134,5 +134,67 @@ describe('types', () => {
     }
     expectTypeOf<Remote<Impl>>().toMatchTypeOf<P>();
     expectTypeOf<SyncOf<P>['get']>().toEqualTypeOf<(id: number) => { n: number }>();
+  });
+});
+
+describe('dispatchAsync', () => {
+  // Awaits async operations, so a worker can reply after the value settles.
+  class Later {
+    async add(a: number, b: number): Promise<number> {
+      await Promise.resolve();
+      return a + b;
+    }
+    async bad(): Promise<never> {
+      throw new ServiceError('module_not_found', 'gone');
+    }
+    async boom(): Promise<never> {
+      throw new TypeError('kaput');
+    }
+    thenable(): PromiseLike<number> {
+      return { then: (ok: (v: number) => void) => ok(42) } as PromiseLike<number>;
+    }
+    sync(): number {
+      return 3;
+    }
+  }
+  const asyncServices = { later: new Later() };
+  const areq = (svc: string, op: string, args: unknown[] = []): RpcRequest => ({ id: 9, svc, op, args });
+
+  it('resolves an async result before replying', async () => {
+    await expect(dispatchAsync(asyncServices, areq('later', 'add', [2, 5]))).resolves.toEqual({
+      id: 9,
+      ok: true,
+      value: 7,
+    });
+  });
+  it('awaits a thenable and passes sync values through', async () => {
+    await expect(dispatchAsync(asyncServices, areq('later', 'thenable'))).resolves.toEqual({ id: 9, ok: true, value: 42 });
+    await expect(dispatchAsync(asyncServices, areq('later', 'sync'))).resolves.toEqual({ id: 9, ok: true, value: 3 });
+  });
+  it('maps a rejected ServiceError to its code', async () => {
+    await expect(dispatchAsync(asyncServices, areq('later', 'bad'))).resolves.toEqual({
+      id: 9,
+      ok: false,
+      error: { code: 'module_not_found', message: 'gone' },
+    });
+  });
+  it('maps other rejections to internal', async () => {
+    await expect(dispatchAsync(asyncServices, areq('later', 'boom'))).resolves.toEqual({
+      id: 9,
+      ok: false,
+      error: { code: 'internal', message: 'kaput' },
+    });
+  });
+  it('rejects unknown and unsafe targets without throwing', async () => {
+    for (const r of [
+      areq('later', 'nope'),
+      areq('later', 'constructor'),
+      areq('nope', 'add'),
+      areq('later', '_x'),
+    ]) {
+      const res = await dispatchAsync(asyncServices, r);
+      expect(res.ok).toBe(false);
+    }
+    await expect(dispatchAsync(asyncServices, null as unknown as RpcRequest)).resolves.toMatchObject({ ok: false });
   });
 });

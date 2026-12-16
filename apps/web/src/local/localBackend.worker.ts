@@ -47,11 +47,21 @@ import {
   configureDefaultCodecRegistry,
   createBrowserCodecRegistry,
   createServices,
-  dispatch,
+  dispatchAsync,
+  SearchApiService,
   type Services,
   type Sync,
 } from '@bible/core/browser';
 import { createWasmSql } from '../userdb/createWasmSql';
+import { SidecarFts5Provider } from '../../../../packages/core/src/Data/Access/Fts5/SidecarFts5Provider';
+import { configureModuleKeywordIndex } from '../../../../packages/core/src/Data/Access/Fts5/ModuleKeywordIndex';
+import { BibleSearchService } from '../../../../packages/core/src/Services/BibleSearchService';
+import { WordFamilyService } from '../../../../packages/core/src/Services/WordFamilyService';
+import type { IBibleRepository } from '../../../../packages/core/src/Data/Repositories/IBibleRepository';
+import type { IDictionaryRepository } from '../../../../packages/core/src/Data/Repositories/IDictionaryRepository';
+import type { SearchHost } from '../../../../packages/core/src/Services/Api/search/SearchApiService';
+import { KWI_DIR, PoolIndexFs } from './search/poolIndexFs';
+import { createPoolSidecarOpener, type Sqlite3Like } from './search/poolSidecarOpener';
 import { QUOTA_TAG, UNSUPPORTED_TAG, isQuotaError } from './errors';
 import { LocalModuleSource } from './localModuleSource';
 import { LocalRegistry, type LocalModuleInfo } from './localRegistry';
@@ -392,7 +402,15 @@ export interface LocalBackendDeps {
   now?: () => number;
   /** An import with no chunk for this long gives up the import lock (default 2 min). */
   importIdleMs?: number;
+  /** The sqlite-wasm namespace. Without it keyword search is unsupported (`local.searchIndexStatus` says so). */
+  sqlite3?: Sqlite3Like;
+  /** Build the preferred Bible's keyword index in the background after start and after each install (default false). */
+  autoIndex?: boolean;
+  /** Result caps (default 5000 each, as on the web). */
+  searchLimits?: { maxKeyword: number; maxStrongs: number };
 }
+
+export type SearchIndexState = 'ready' | 'building' | 'unbuilt' | 'failed' | 'unsupported';
 
 export interface LocalBackend {
   handle(req: RpcRequest): Promise<RpcResponse>;
@@ -403,6 +421,8 @@ export interface LocalBackend {
   migration: MigrationReport;
   /** Resolves when the background migration has finished (never rejects). */
   migrationDone: Promise<MigrationReport>;
+  /** Resolves when no keyword-index build is queued or running. */
+  indexesIdle(): Promise<void>;
 }
 
 export const IMPORT_IDLE_MS = 2 * 60 * 1000;
@@ -436,6 +456,298 @@ function settleInterruptedSwaps(pool: ModulePool, registry: LocalRegistry, codec
   }
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// On-device keyword and Strong's search (task 0279 round 3, P6.1)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Wait this long after start / an install before building the preferred Bible's index in the background. */
+const IDLE_INDEX_DELAY_MS = 1500;
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+interface PhoneSearchParts {
+  pool: ModulePool;
+  registry: LocalRegistry;
+  source: LocalModuleSource;
+  codecs: ICodecRegistry;
+  deps: LocalBackendDeps;
+}
+
+export interface PhoneSearch {
+  api: SearchApiService;
+  status(abbr: string): Promise<SearchIndexState>;
+  ensure(abbr: string): Promise<void>;
+  /** Wait until nothing holds a pin on `file` (an index build, a search), at most `maxMs`. */
+  quiesce(file: string, maxMs?: number): Promise<void>;
+  afterRescan(): void;
+  afterInstall(): void;
+  idle(): Promise<void>;
+}
+
+/**
+ * The phone's search: core's `SearchApiService` over the module pool, plus the keyword indexes it needs.
+ *
+ * - Indexes are `.kwi` files in the same pool (`/kwi/<uuid>.<sha12>.kwi`), built on the device, Bibles only, one build
+ *   at a time. A build and a search each PIN the Bible files they use (`ModulePool.pin`) so a request interleaved at an
+ *   `await` can neither evict the connection nor remove the module underneath them.
+ * - `keywordSearch` on a Bible whose index is missing builds it first.
+ */
+export function createPhoneSearch({ pool, registry, source, deps }: PhoneSearchParts): PhoneSearch {
+  const sqlite3 = deps.sqlite3;
+  // The real sahpool `importDb(name, Uint8Array)` is synchronous and returns the byte count (it only returns a promise
+  // for a chunk callback), while `PoolIndexFs.rename` chains `.then` on it: present it as the promise-returning
+  // shape the fake pool has. A synchronous throw (no free slot) becomes a rejection, which `rename` records.
+  const indexPool: SahPoolLike = {
+    OpfsSAHPoolDb: deps.pool.OpfsSAHPoolDb,
+    getFileNames: () => deps.pool.getFileNames(),
+    unlink: (n) => deps.pool.unlink(n),
+    reserveMinimumCapacity: (n) => deps.pool.reserveMinimumCapacity(n),
+    exportFile: deps.pool.exportFile ? (n) => deps.pool.exportFile!(n) : undefined,
+    importDb: async (n, d) => deps.pool.importDb(n, d),
+  };
+  const kwiFs = new PoolIndexFs(indexPool);
+  const sidecar = sqlite3
+    ? new SidecarFts5Provider({ indexDir: KWI_DIR, fs: kwiFs, openDatabase: createPoolSidecarOpener(indexPool, sqlite3, kwiFs) })
+    : null;
+  configureModuleKeywordIndex(sidecar);
+
+  /** Logical Bible file -> its queued or running build. */
+  const building = new Map<string, Promise<void>>();
+  let chain: Promise<unknown> = Promise.resolve();
+  let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const bibleFile = (abbr: string): string | null => registry.fileFor('bible', abbr);
+  const bibleAbbrs = (): string[] => source.list('bible').map((m) => m.abbreviation || m.getAbbreviation()).filter((a): a is string => !!a);
+  const targetOf = (file: string) => pool.repo(file, 'bible').getIndexSource().target;
+
+  async function status(abbr: string): Promise<SearchIndexState> {
+    const file = bibleFile(abbr);
+    if (!file) throw new ServiceError('module_not_found', `Not an installed Bible: ${abbr}`);
+    return stateOfFile(file);
+  }
+
+  async function stateOfFile(file: string): Promise<SearchIndexState> {
+    if (!sidecar) return 'unsupported';
+    if (building.has(file)) return 'building';
+    const release = pool.pin(file);
+    try {
+      const st = await sidecar.status(targetOf(file));
+      switch (st.state) {
+        case 'ready': return 'ready';
+        case 'failed': return 'failed';
+        case 'unavailable': return 'unsupported';
+        default: return 'unbuilt';
+      }
+    } catch {
+      return 'unsupported';
+    } finally {
+      release();
+    }
+  }
+
+  async function buildNow(file: string): Promise<void> {
+    if (!sidecar) throw new ServiceError('unavailable', 'Search is not available on this device');
+    const release = pool.pin(file);
+    try {
+      const src = pool.repo(file, 'bible').getIndexSource();
+      const st = await sidecar.status(src.target);
+      if (st.state === 'ready') return;
+      if (st.state === 'unavailable') throw new ServiceError('unavailable', 'This Bible cannot be indexed for search');
+      // Room for the index file (journals and a re-import also need slots).
+      await pool.reserve(pool.files().length + 1);
+      await sidecar.build(src);
+      await kwiFs.settled();
+      if (!kwiFs.inPool(sidecar.kwiPathFor(src.target))) {
+        const why = kwiFs.lastImportError instanceof Error ? kwiFs.lastImportError.message : String(kwiFs.lastImportError ?? 'unknown');
+        throw new Error(`the index could not be stored: ${why}`);
+      }
+    } catch (e) {
+      if (e instanceof ServiceError) throw e;
+      const message = e instanceof Error ? e.message : String(e);
+      if (isQuotaError(e)) throw new ServiceError('unavailable', `${QUOTA_TAG}Storage is full: there is not enough room to build the search index.`);
+      throw new ServiceError('unavailable', `The search index could not be built: ${message}`);
+    } finally {
+      release();
+    }
+  }
+
+  function ensureFile(file: string): Promise<void> {
+    const queued = building.get(file);
+    if (queued) return queued;
+    const p = chain.then(() => buildNow(file));
+    chain = p.catch(() => undefined);
+    const tracked = p.finally(() => {
+      if (building.get(file) === tracked) building.delete(file);
+    });
+    building.set(file, tracked);
+    return tracked;
+  }
+
+  async function ensure(abbr: string): Promise<void> {
+    const file = bibleFile(abbr);
+    if (!file) throw new ServiceError('module_not_found', `Not an installed Bible: ${abbr}`);
+    await ensureFile(file);
+  }
+
+  async function quiesce(file: string, maxMs = 60_000): Promise<void> {
+    const queued = building.get(file);
+    if (queued) await queued.catch(() => undefined);
+    const until = Date.now() + maxMs;
+    while (pool.isPinned(file) && Date.now() < until) await sleep(25);
+  }
+
+  /** The preferred Bible: KJV when installed, else the first one. */
+  const preferredFile = (): string | null => {
+    const abbrs = bibleAbbrs();
+    const abbr = abbrs.find((a) => a.toLowerCase() === 'kjv') ?? abbrs[0];
+    return abbr ? bibleFile(abbr) : null;
+  };
+
+  function afterInstall(): void {
+    if (!sidecar || !deps.autoIndex) return;
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      idleTimer = null;
+      const file = preferredFile();
+      if (!file) return;
+      void stateOfFile(file).then((st) => (st === 'unbuilt' ? ensureFile(file) : undefined)).catch(() => undefined);
+    }, IDLE_INDEX_DELAY_MS);
+  }
+
+  /** Drop the indexes of removed modules and superseded revisions (never while a build runs). */
+  function afterRescan(): void {
+    if (!sidecar || building.size > 0) return;
+    try {
+      const keep = bibleAbbrs().flatMap((a) => {
+        const file = bibleFile(a);
+        return file ? [targetOf(file)] : [];
+      });
+      void sidecar.pruneExcept(keep).catch(() => undefined);
+    } catch {
+      /* an unreadable module must not make every index look orphaned */
+    }
+  }
+
+  // --- the search host: repositories are fetched fresh on every call, so a pool eviction between calls is harmless ---
+
+  let familyCache: { key: unknown[]; service: WordFamilyService } | null = null;
+  const dictRepo = (name: string): IDictionaryRepository | null => {
+    try {
+      return source.dictionary(name);
+    } catch {
+      return null;
+    }
+  };
+  const canonical = (abbr: string): string => bibleAbbrs().find((a) => a.toLowerCase() === abbr.toLowerCase()) ?? abbr;
+
+  /**
+   * The pool opens every module read-only AND with `PRAGMA query_only = ON`. The search highlighter keeps a scratch
+   * `temp` FTS5 table on the Bible's connection, which `query_only` forbids (SQLITE_READONLY); the file itself stays
+   * protected by the read-only open flag, so the pragma is switched off on the Bibles a search uses.
+   */
+  const relaxed = new WeakSet<object>();
+  const searchableBible = (abbr: string): IBibleRepository | null => {
+    const file = bibleFile(abbr);
+    if (!file) return null;
+    const sql = pool.sql(file);
+    if (!relaxed.has(sql)) {
+      relaxed.add(sql);
+      try {
+        sql.execute('PRAGMA query_only = OFF');
+      } catch {
+        /* the highlighter then reports its own error */
+      }
+    }
+    return source.repo('bible', abbr);
+  };
+
+  const host: SearchHost = {
+    searchService(modules) {
+      const bibles = new Map<string, IBibleRepository>();
+      for (const name of modules ?? bibleAbbrs()) {
+        const abbr = canonical(name);
+        const repo = searchableBible(abbr);
+        if (repo) bibles.set(abbr, repo);
+      }
+      return new BibleSearchService(bibles, source.books());
+    },
+    wordFamily() {
+      const greek = dictRepo('strongsgreek');
+      const hebrew = dictRepo('strongshebrew');
+      if (!greek && !hebrew) return null;
+      if (familyCache && familyCache.key[0] === greek && familyCache.key[1] === hebrew) return familyCache.service;
+      const service = new WordFamilyService(greek, hebrew);
+      familyCache = { key: [greek, hebrew], service };
+      return service;
+    },
+    countingBible() {
+      const abbrs = bibleAbbrs();
+      const tagged = (a: string): boolean => {
+        try {
+          return !!source.repo('bible', a)?.hasInterlinearData();
+        } catch {
+          return false;
+        }
+      };
+      const kjv = abbrs.find((a) => a.toLowerCase() === 'kjv');
+      if (kjv && tagged(kjv)) return kjv;
+      return abbrs.find(tagged) ?? null;
+    },
+    bibleRepo: (abbr) => searchableBible(canonical(abbr)),
+  };
+
+  const pinAll = (files: Array<string | null>): (() => void) => {
+    const releases = files.filter((f): f is string => !!f).map((f) => pool.pin(f));
+    return () => releases.forEach((r) => r());
+  };
+
+  /** The core search API with the phone's pinning and on-demand index builds around each call. */
+  class PhoneSearchApi extends SearchApiService {
+    override async keywordSearch(q: string, modules: string[], o?: Parameters<SearchApiService['keywordSearch']>[2]) {
+      const names = modules.length > 0 ? modules : bibleAbbrs();
+      const files = [...new Set(names.map((n) => bibleFile(canonical(n))).filter((f): f is string => !!f))];
+      const release = pinAll(files);
+      try {
+        // Parsing happens first inside the base class; an index is only worth building for a query that will run.
+        const rejected = this.rejectedReason(q);
+        if (rejected) return super.keywordSearch(q, modules, o);
+        for (const f of files) await ensureFile(f);
+        return await super.keywordSearch(q, modules, o);
+      } finally {
+        release();
+      }
+    }
+
+    override async strongsSearch(number: string, o?: Parameters<SearchApiService['strongsSearch']>[1]) {
+      const names = o?.modules && o.modules.length > 0 ? o.modules : bibleAbbrs();
+      const dictFiles = ['strongsgreek', 'strongshebrew'].map((n) => registry.fileForName('dictionary', n) ?? registry.fileForName('lexicon', n));
+      const release = pinAll([...names.map((n) => bibleFile(canonical(n))), ...dictFiles]);
+      try {
+        return await super.strongsSearch(number, o);
+      } finally {
+        release();
+      }
+    }
+  }
+
+  const api = new PhoneSearchApi(host, deps.searchLimits ?? { maxKeyword: 5000, maxStrongs: 5000 });
+
+  return {
+    api,
+    status,
+    ensure,
+    quiesce,
+    afterRescan,
+    afterInstall,
+    idle: async () => {
+      for (;;) {
+        const pending = [...building.values()];
+        if (pending.length === 0) return;
+        await Promise.allSettled(pending);
+      }
+    },
+  };
+}
+
 export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBackend> {
   const codecs = deps.codecs ?? createBrowserCodecRegistry();
   configureDefaultCodecRegistry(codecs);
@@ -461,6 +773,7 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
   registry.rebuild(pool, codecs);
 
   const source = new LocalModuleSource(registry, pool);
+  const search = createPhoneSearch({ pool, registry, source, codecs, deps });
   const services = createServices(
     {
       modules: source,
@@ -468,7 +781,7 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
       site: undefined,
       votd: VerseOfTheDayService.fromDefault(),
     },
-    { wordStudy: { checkModule: false }, quiz: { maxQuestions: Infinity, emptyOk: true } },
+    { wordStudy: { checkModule: false }, quiz: { maxQuestions: Infinity, emptyOk: true }, search: search.api },
   );
 
   let session: ImportSession | null = null;
@@ -480,7 +793,9 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
   const rescan = (): LocalModuleInfo[] => {
     services.timeline.reset?.();
     services.xrefGraph.reset?.();
-    return registry.rebuild(pool, codecs);
+    const infos = registry.rebuild(pool, codecs);
+    search.afterRescan();
+    return infos;
   };
 
   const dropSession = (s: ImportSession, id?: number): void => {
@@ -576,6 +891,8 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
         if (info.state === 'unsupported') throw new ServiceError('invalid_input', `${UNSUPPORTED_TAG}${info.reason ?? 'This module is not supported on this device yet.'}`);
         throw new ServiceError('invalid_input', conflict ?? info.reason ?? 'This is not a Bible module');
       }
+      // An index build or a search may still be reading the old copy: let it finish before the swap closes it.
+      await search.quiesce(s.file);
       pool.settle(s.file, s.target);
       const after = rescan().find((i) => i.file === s.file);
       if (!after || after.state !== 'ok') {
@@ -583,6 +900,7 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
         rescan();
         throw new ServiceError('invalid_input', after?.reason ?? 'This is not a Bible module');
       }
+      search.afterInstall();
       return after;
     },
     importAbort: (handle) => {
@@ -604,6 +922,13 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
       return pool.readPages(f, Number(index));
     },
     readEnd: () => ({ released: true }),
+    /** 'ready' | 'building' | 'unbuilt' | 'failed' | 'unsupported' for an installed Bible. */
+    searchIndexStatus: (abbr) => search.status(String(abbr)),
+    /** Build (when needed) the keyword index of an installed Bible and wait for it. */
+    ensureSearchIndex: async (abbr) => {
+      await search.ensure(String(abbr));
+      return { state: await search.status(String(abbr)) };
+    },
   };
 
   async function handle(req: RpcRequest): Promise<RpcResponse> {
@@ -621,7 +946,7 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
       }
     }
     pool.beginOp();
-    return dispatch(services, req);
+    return dispatchAsync(services, req);
   }
 
   // Round-1 files move into the pool in the background: the backend already answers for everything in the pool.
@@ -646,7 +971,10 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
     }
   })();
 
-  return { handle, services, registry, pool, migration, migrationDone };
+  void migrationDone.then(() => search.afterRescan());
+  search.afterInstall();
+
+  return { handle, services, registry, pool, migration, migrationDone, indexesIdle: () => search.idle() };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -681,6 +1009,8 @@ async function realDeps(): Promise<LocalBackendDeps> {
   return {
     pool,
     createMainSql: () => createWasmSql(new sqlite3.oo1.DB(':memory:'), ':memory:') as ISql,
+    sqlite3: sqlite3 as unknown as Sqlite3Like,
+    autoIndex: true,
   };
 }
 

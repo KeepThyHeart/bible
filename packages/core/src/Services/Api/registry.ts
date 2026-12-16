@@ -13,6 +13,8 @@ import { WordStudyFacade, type WordStudyFacadeOptions } from './wordstudy/WordSt
 import { QuizContentService, type QuizContentOptions } from './quiz/QuizContentService';
 import { TimelineService } from './timeline/TimelineService';
 import { XrefGraphFacade } from './xrefgraph/XrefGraphFacade';
+import { SearchApiService } from './search/SearchApiService';
+import { ServiceError } from './ServiceError';
 import type { IQuizRepository } from '../../Data/Repositories/IQuizRepository';
 
 /** Every core service group, as one object (the phone worker dispatches on its keys). */
@@ -31,12 +33,15 @@ export interface Services {
   quiz: QuizContentService;
   timeline: TimelineService;
   xrefGraph: XrefGraphFacade;
+  /** Keyword and Strong's search; only hosts that pass `extras.search` have it (the phone worker). */
+  search: SearchApiService;
 }
 
 /** Host-specific construction options for the services whose behaviour differs per host. */
 export interface ServiceExtras {
   wordStudy?: WordStudyFacadeOptions;
   quiz?: QuizContentOptions;
+  search?: SearchApiService;
 }
 
 /**
@@ -73,5 +78,11 @@ export function createServices(ctx: ServiceContext, extras: ServiceExtras = {}):
     },
     get timeline() { return lazy('timeline', () => new TimelineService(ctx)); },
     get xrefGraph() { return lazy('xrefGraph', () => new XrefGraphFacade(ctx)); },
+    get search() {
+      return lazy('search', () => {
+        if (!extras.search) throw new ServiceError('unavailable', 'Search not available');
+        return extras.search;
+      });
+    },
   };
 }

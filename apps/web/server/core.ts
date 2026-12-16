@@ -144,6 +144,7 @@ import type {
   TagGraphService as TagGraphServiceType,
   StudyOverviewService as StudyOverviewServiceType,
   ModuleListService as ModuleListServiceType,
+  SearchApiService as SearchApiServiceType,
   WordStudyFacade as WordStudyFacadeType,
   QuizContentService as QuizContentServiceType,
   TimelineService as TimelineServiceType,
@@ -186,6 +187,8 @@ export const StudyOverviewService: typeof StudyOverviewServiceType = core.StudyO
 export type StudyOverviewService = StudyOverviewServiceType;
 export const ModuleListService: typeof ModuleListServiceType = core.ModuleListService;
 export type ModuleListService = ModuleListServiceType;
+export const SearchApiService: typeof SearchApiServiceType = core.SearchApiService;
+export type SearchApiService = SearchApiServiceType;
 export const WordStudyFacade: typeof WordStudyFacadeType = core.WordStudyFacade;
 export type WordStudyFacade = WordStudyFacadeType;
 export const QuizContentService: typeof QuizContentServiceType = core.QuizContentService;

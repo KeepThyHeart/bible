@@ -514,6 +514,9 @@ importers:
       '@huggingface/transformers':
         specifier: ^3.8.1
         version: 3.8.1(@types/node@22.20.1)
+      '@noble/ed25519':
+        specifier: ^3.3.0
+        version: 3.3.0
       '@sqlite.org/sqlite-wasm':
         specifier: 3.53.4-build2
         version: 3.53.4-build2

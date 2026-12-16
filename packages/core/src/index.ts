@@ -281,3 +281,5 @@ export * from './Services/Api/quiz';
 export * from './Services/Api/timeline/TimelineService';
 export * from './Services/Api/xrefgraph/XrefGraphFacade';
 export * from './Services/Api/registry';
+// Keyword and Strong's search shaping shared by the web route and the phone worker (task 0279 round 3, S2)
+export * from './Services/Api/search/SearchApiService';

@@ -78,6 +78,7 @@ import { IIndexFileSystem, IndexFileStat } from './IIndexFileSystem';
 import { nodeIndexFs } from './nodeIndexFs';
 
 import { ISql } from '../../Core/ISql';
+import { yieldToHost } from '../../Core/yieldToHost';
 import { PassageRange } from '../../../Api/ApiTypes';
 import { VerseId } from '../../Core/Types';
 import { KeywordCapability, KeywordFeatures } from '../Capabilities';
@@ -676,7 +677,7 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
           flush();
           // Let the host serve other work (IPC, UI) between batches instead of
           // holding the event loop for the whole build of a large module.
-          await new Promise<void>((resolve) => setImmediate(resolve));
+          await yieldToHost();
         }
       }
       flush();

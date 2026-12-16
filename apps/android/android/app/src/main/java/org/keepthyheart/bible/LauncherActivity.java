@@ -33,7 +33,8 @@ public class LauncherActivity extends Activity {
       i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
       if (getIntent() != null) {
         i.setAction(getIntent().getAction());
-        i.setData(getIntent().getData());
+        i.setDataAndType(getIntent().getData(), getIntent().getType());
+        if (getIntent().getExtras() != null) i.putExtras(getIntent().getExtras());
       }
       startActivity(i);
       finish();

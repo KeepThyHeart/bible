@@ -1,0 +1,4 @@
+1.0.0-beta.2 (version code 1000002), first Android build.
+- Android app: the web reader in a native shell, with an encrypted on-device database for notes, highlights and plans.
+- Opens with a check of the installed Android System WebView.
+- Beta: expect rough edges; report problems on the issue tracker.

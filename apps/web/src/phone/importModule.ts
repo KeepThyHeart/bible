@@ -80,10 +80,25 @@ async function importViaWorkerNow(call: LocalCall, url: string, abbr: string, de
     cancel() { return reader.cancel(); },
   });
   const plain: ReadableStream<Uint8Array> = gz ? raw.pipeThrough(new DecompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>) : raw;
-
-  const file = `${abbr}.db`;
   const length = Number(res.headers?.get?.('content-length'));
-  const { handle } = (await call('local', 'importBegin', !gz && length > 0 ? [file, length] : [file]).catch((e) => { throw mapWorkerError(e); })) as { handle: number };
+  return importPlainStreamViaWorker(call, plain, abbr, !gz && length > 0 ? length : 0, deps);
+}
+
+/**
+ * Shared by the file importer and the `.biblepack` importer: stream an already-unpacked module (SQLite bytes) through
+ * the worker's import calls and register it. Caller holds `withImportLock`. `beforeEnd` runs after the last chunk is
+ * sent and before the module is committed: throw there to abort (nothing is installed).
+ */
+export async function importPlainStreamViaWorker(
+  call: LocalCall,
+  plain: ReadableStream<Uint8Array>,
+  abbr: string,
+  sizeHint: number,
+  deps: Pick<ImportDeps, 'adopt'>,
+  beforeEnd?: () => void | Promise<void>,
+): Promise<ImportResult> {
+  const file = `${abbr}.db`;
+  const { handle } = (await call('local', 'importBegin', sizeHint > 0 ? [file, sizeHint] : [file]).catch((e) => { throw mapWorkerError(e); })) as { handle: number };
   let bytes = 0;
   let info: PoolModuleInfo;
   try {
@@ -103,6 +118,7 @@ async function importViaWorkerNow(call: LocalCall, url: string, abbr: string, de
       }
     }
     if (!checked) throw new ImportError('not_sqlite', 'the file is empty');
+    await beforeEnd?.();
     info = (await call('local', 'importEnd', [handle])) as PoolModuleInfo;
   } catch (e) {
     await call('local', 'importAbort', [handle]).catch(() => undefined);

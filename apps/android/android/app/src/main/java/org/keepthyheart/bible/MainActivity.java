@@ -1,5 +1,6 @@
 package org.keepthyheart.bible;
 
+import android.content.Intent;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 import org.keepthyheart.bible.gate.GateWebViewClient;
@@ -15,7 +16,17 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(SecretsPlugin.class);
     registerPlugin(NetGatePlugin.class);
     registerPlugin(FilesPlugin.class);
+    registerPlugin(TtsFilePlugin.class);
+    registerPlugin(IntentInPlugin.class);
+    registerPlugin(WidgetPlugin.class);
     super.onCreate(savedInstanceState);
     getBridge().setWebViewClient(new GateWebViewClient(getBridge(), GATE));
+  }
+
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    setIntent(intent);
+    IntentInPlugin.onIntent(intent);
   }
 }

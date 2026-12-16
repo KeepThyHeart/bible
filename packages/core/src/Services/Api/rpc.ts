@@ -26,27 +26,46 @@ function errorBody(e: unknown): RpcErrorBody {
 export function dispatch<S extends object>(services: S, req: RpcRequest): RpcResponse {
   const id = req?.id;
   try {
-    const { svc, op } = req;
-    const args = Array.isArray(req.args) ? req.args : [];
-    if (typeof svc !== 'string' || !Object.prototype.hasOwnProperty.call(services, svc)) {
-      return { id, ok: false, error: { code: 'internal', message: `Unknown service: ${String(svc)}` } };
-    }
-    const target = (services as AnyServices)[svc] as Record<string, unknown> | null | undefined;
-    const callable =
-      typeof op === 'string' &&
-      target != null &&
-      !OBJECT_PROTO_KEYS.has(op) &&
-      !op.startsWith('_') &&
-      op in target &&
-      typeof target[op] === 'function';
-    if (!callable) {
-      return { id, ok: false, error: { code: 'internal', message: `Unknown operation: ${String(svc)}.${String(op)}` } };
-    }
-    const value = (target[op] as (...a: unknown[]) => unknown).apply(target, args);
+    return { id, ok: true, value: invoke(services, req) };
+  } catch (e) {
+    return { id, ok: false, error: errorBody(e) };
+  }
+}
+
+/**
+ * Like `dispatch`, but awaits the operation's result (a Promise, or any thenable) before replying,
+ * so async services can be called across the worker boundary. A rejected promise comes back as an
+ * `ok: false` response, the same as a thrown error. Never throws.
+ */
+export async function dispatchAsync<S extends object>(services: S, req: RpcRequest): Promise<RpcResponse> {
+  const id = req?.id;
+  try {
+    const value = await invoke(services, req);
     return { id, ok: true, value };
   } catch (e) {
     return { id, ok: false, error: errorBody(e) };
   }
+}
+
+/** Validate the request and call the operation. Throws for unknown or unsafe targets. */
+function invoke<S extends object>(services: S, req: RpcRequest): unknown {
+  const { svc, op } = req;
+  const args = Array.isArray(req.args) ? req.args : [];
+  if (typeof svc !== 'string' || !Object.prototype.hasOwnProperty.call(services, svc)) {
+    throw new Error(`Unknown service: ${String(svc)}`);
+  }
+  const target = (services as AnyServices)[svc] as Record<string, unknown> | null | undefined;
+  const callable =
+    typeof op === 'string' &&
+    target != null &&
+    !OBJECT_PROTO_KEYS.has(op) &&
+    !op.startsWith('_') &&
+    op in target &&
+    typeof target[op] === 'function';
+  if (!callable) {
+    throw new Error(`Unknown operation: ${String(svc)}.${String(op)}`);
+  }
+  return (target[op] as (...a: unknown[]) => unknown).apply(target, args);
 }
 
 /** Turn a response back into a value, or throw (ServiceError for known codes, Error for internal). */

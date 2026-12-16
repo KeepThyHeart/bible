@@ -457,3 +457,8 @@ export * from './Data/Access/Codec/FflateDeflateCodec';
 export * from './Data/Access/Codec/FzstdCodec';
 export { getSchemaSql, getSchemaNames } from './Data/Schema/getSchemaSql';
 export { getMigrations } from './Data/Migration/getMigrations';
+
+// Signed portable packs (task 0279 round 3, K1)
+export * from './Data/Packs';
+// Keyword and Strong's search shaping shared by the web route and the phone worker (task 0279 round 3, S2)
+export * from './Services/Api/search/SearchApiService';

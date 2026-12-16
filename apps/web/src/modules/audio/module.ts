@@ -32,6 +32,7 @@ import { audioStore } from './audioStore';
 import { getAudioConfig } from './lib/config';
 import { initAudio } from './lib/initAudio';
 import { loadPiperManifests } from '@bible/audio';
+import { isPhoneBuild } from '../../phone';
 import { playingVerseDecorator, watchFollow } from './verseDecorator';
 import { watchVerseClicks } from './verseClicks';
 import { AudioDownloadsDialog } from './components/AudioDownloadsDialog';
@@ -93,7 +94,8 @@ export async function activate(ctx: FeatureModuleContext): Promise<void> {
     { dispose: watchFollow(() => verseDecorators.invalidate()) },
     { dispose: watchVerseClicks() },
   );
-  if (piper) {
+  // The phone speaks with the device's own voices: no Piper downloads.
+  if (piper && !isPhoneBuild()) {
     subscriptions.push(registerCatalogSource((getText, signal) => loadPiperManifests(piper, getText, signal)));
   }
   // Last, so everything above is in place when the store announces it is enabled.

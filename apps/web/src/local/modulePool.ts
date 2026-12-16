@@ -7,6 +7,7 @@
  * never during one: a service may hold several repositories while it answers (quiz, xref graph, "all commentaries"),
  * and closing one under it would break the call.
  */
+import { ServiceError } from '@bible/core/browser';
 import { createWasmSql } from '../userdb/createWasmSql';
 import {
   BibleRepository,
@@ -63,6 +64,8 @@ const SIDE_SUFFIX = '.next.db';
 
 /** The logical name of a module file in the pool: `Name.db`, no path parts, not a side copy. */
 export function isPoolFileName(name: string): boolean {
+  // Keyword-index files live under `/kwi/` in the same pool; they are never modules.
+  if (/^\/*kwi\//.test(name)) return false;
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.db$/.test(name) && !name.includes('..') && !name.endsWith(SIDE_SUFFIX);
 }
 
@@ -76,6 +79,8 @@ export const READ_CHUNK_BYTES = 1024 * 1024;
 
 export class ModulePool {
   private open = new Map<string, OpenEntry>();
+  /** Refcounts of pinned logical files: never evicted by `beginOp`, never removed. */
+  private pins = new Map<string, number>();
   private tick = 0;
   private readonly maxOpen: number;
   private readonly createSql: (db: unknown, path: string) => ISql;
@@ -116,9 +121,32 @@ export class ModulePool {
     return names.has(side) ? side : null;
   }
 
-  /** Make room for `fileCount` module files (call before an import). */
+  /** Make room for `fileCount` module files (call before an import). Keyword-index files in the pool count too. */
   async reserve(fileCount: number): Promise<void> {
-    await this.pool.reserveMinimumCapacity(fileCount + POOL_HEADROOM);
+    let kwi = 0;
+    for (const n of this.names()) if (/^kwi\/.+\.kwi$/.test(n)) kwi++;
+    await this.pool.reserveMinimumCapacity(fileCount + kwi + POOL_HEADROOM);
+  }
+
+  /**
+   * Pin a module file (logical or side name) while an async operation (search, index build) uses it. A pinned file's
+   * connection is never evicted by `beginOp`, and `remove` refuses it. Returns the release function (idempotent).
+   */
+  pin(file: string): () => void {
+    const key = logicalOf(file);
+    this.pins.set(key, (this.pins.get(key) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const n = (this.pins.get(key) ?? 1) - 1;
+      if (n <= 0) this.pins.delete(key);
+      else this.pins.set(key, n);
+    };
+  }
+
+  isPinned(file: string): boolean {
+    return this.pins.has(logicalOf(file));
   }
 
   /** Start of a service call: trim the LRU back to `maxOpen`. Never evicts during a call. */
@@ -127,6 +155,7 @@ export class ModulePool {
       let oldest: string | undefined;
       let oldestTick = Infinity;
       for (const [file, e] of this.open) {
+        if (this.isPinned(file)) continue;
         if (e.touched < oldestTick) {
           oldestTick = e.touched;
           oldest = file;
@@ -183,6 +212,7 @@ export class ModulePool {
 
   /** Delete a module (both of its physical names) from the pool. */
   remove(file: string): boolean {
+    if (this.isPinned(file)) throw new ServiceError('unavailable', `Module file is in use: ${file}`);
     this.evict(file);
     let removed = false;
     for (const name of isSideName(file) ? [file] : [file, sideNameOf(file)]) {

@@ -12,6 +12,7 @@
     "build:debug": "pnpm run sync && node scripts/gradle.mjs assembleStoreDebug",
     "build:neutral": "pnpm run sync && node scripts/gradle.mjs assembleNeutralDebug",
     "build:release": "pnpm run sync && node scripts/gradle.mjs assembleStoreRelease",
+    "build:bundle": "pnpm run sync && node scripts/gradle.mjs bundleStoreRelease",
     "test:native": "node scripts/gradle.mjs testStoreDebugUnitTest",
     "check:manifest": "node scripts/check-manifests.mjs"
   },

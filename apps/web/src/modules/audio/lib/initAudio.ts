@@ -6,7 +6,8 @@
  * store to be tested.
  */
 
-import type { AudioSiteConfig } from '@bible/core/browser';
+import type { AudioSiteConfig, TtsEngineFactory } from '@bible/core/browser';
+import { isPhoneBuild } from '../../../phone';
 import type { IBibleDataProvider } from '../../../providers/interfaces';
 import { bibleStore } from '../../../stores/bibleStore';
 import { moduleStore } from '../../../stores/moduleStore';
@@ -17,6 +18,24 @@ import { createAssetCache, createAudioSystem, createKeybindingRegistry, createPi
 import { setAudioDownloadsHandle } from './downloads';
 import { FetchTransport } from '../../../assets/FetchTransport';
 import { getReadyAssetManager } from '../../../assets/webAssets';
+
+/**
+ * The phone's native engine, as a factory whose code loads on first use (dynamic import: the phone-only chunk, so the
+ * website and desktop bundles never contain the native engine).
+ */
+function lazyNativeFactory(): TtsEngineFactory {
+  return {
+    id: 'native',
+    label: 'Device voice',
+    capabilities: { rate: { min: 0.5, max: 2, step: 0.1 }, nativeRate: true, languages: [], backends: [], approxRuntimeBytes: 0 },
+    async load(config) {
+      const { createPhoneNativeFactory } = await import('../../../phone/nativeTtsFile');
+      const real = createPhoneNativeFactory();
+      if (!real) throw new Error('device text-to-speech is not available');
+      return real.load(config);
+    },
+  };
+}
 
 /** Build the audio system and hand it to `audioStore`. Returns the undo: shortcuts off, store disposed. */
 export function initAudio(config: AudioSiteConfig, bible: IBibleDataProvider): () => void {
@@ -30,11 +49,13 @@ export function initAudio(config: AudioSiteConfig, bible: IBibleDataProvider): (
     caches: { downloads },
     // Piper's runtime and voices go through the shared web asset manager into the Cache API,
     // where the worker reads them by URL.
-    engineFactories: [createPiperFactory({
-      assets: getReadyAssetManager,
-      fetchText: (url, signal) => new FetchTransport().getText(url, signal),
-      storage: 'cache',
-    })],
+    engineFactories: isPhoneBuild()
+      ? [lazyNativeFactory()]
+      : [createPiperFactory({
+        assets: getReadyAssetManager,
+        fetchText: (url, signal) => new FetchTransport().getText(url, signal),
+        storage: 'cache',
+      })],
     getChapter: async (moduleAbbr, book, chapter) => (await bible.getChapter(moduleAbbr, book, chapter)).verses,
     loadedVerses: ref => {
       // The chapter on screen is already in memory; reading it again would fetch it twice.

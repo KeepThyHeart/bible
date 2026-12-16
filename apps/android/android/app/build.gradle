@@ -1,5 +1,20 @@
 apply plugin: 'com.android.application'
 
+// Version comes from apps/android/package.json (the single source of truth).
+// versionCode = major*1000000 + minor*10000 + patch*100 + build, where build is n for a "-beta.n" pre-release and 99 for a release.
+def pkgVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version as String
+def pkgMatch = pkgVersion =~ /^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/
+if (!pkgMatch.matches()) {
+    throw new GradleException("apps/android/package.json version '${pkgVersion}' must be X.Y.Z or X.Y.Z-beta.N")
+}
+def pkgParts = pkgMatch[0]
+def pkgBeta = pkgParts[4]
+def pkgBuild = pkgBeta == null ? 99 : Integer.parseInt(pkgBeta)
+if (pkgBeta != null && (pkgBuild < 1 || pkgBuild > 98)) {
+    throw new GradleException("beta number in '${pkgVersion}' must be 1..98 (99 is reserved for releases)")
+}
+def appVersionCode = Integer.parseInt(pkgParts[1]) * 1000000 + Integer.parseInt(pkgParts[2]) * 10000 + Integer.parseInt(pkgParts[3]) * 100 + pkgBuild
+
 android {
     namespace = "org.keepthyheart.bible"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +22,8 @@ android {
         applicationId "org.keepthyheart.bible"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName pkgVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

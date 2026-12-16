@@ -19,6 +19,7 @@ import { VerseId, VerseIdHelper } from '../Data/Core/Types';
 import { markedRangesOfVerse, markUp, type TextRange } from './SearchMarkup';
 import { StrongsNumberHelper } from '../Data/Core/StrongsNumberHelper';
 import { isReadOnlyDatabaseError } from '../Data/Core/Errors';
+import { yieldToHost } from '../Data/Core/yieldToHost';
 import { BibleVerse } from '../Data/Models/Bible/BibleVerse';
 import { WordFamilyService, WordFamilyMember } from './WordFamilyService';
 import { ENGLISH_STOP_WORDS } from './Search/StopWords';
@@ -428,7 +429,7 @@ export class BibleSearchService implements ISearchService {
     let handled = 0;
     for (const hit of response.hits) {
       // One thread serves every visitor: hand it back between batches.
-      if (++handled % 100 === 0) await new Promise<void>(resolve => setImmediate(resolve));
+      if (++handled % 100 === 0) await yieldToHost();
       const abbr = this.abbrForTarget(hit.target);
       if (!abbr) continue; // defensive: every hit's target came from `targets` above
       const repo = modules.get(abbr);
@@ -811,7 +812,7 @@ export class BibleSearchService implements ISearchService {
         verseDistance
       );
       // One thread serves every visitor: hand it back between modules.
-      await new Promise<void>(resolve => setImmediate(resolve));
+      await yieldToHost();
 
       // 4. Group consecutive verses and format results
       if (matchingVerses.size > 0) {
@@ -1232,7 +1233,7 @@ export class BibleSearchService implements ISearchService {
         let built = 0;
         for (const verseId of idsToProcess) {
           // The server is one thread: let other requests run between batches.
-          if (++built % STRONGS_YIELD_EVERY === 0) await new Promise<void>(resolve => setImmediate(resolve));
+          if (++built % STRONGS_YIELD_EVERY === 0) await yieldToHost();
           const verse = repo.getVerse(verseId);
           if (!verse) continue;
 
