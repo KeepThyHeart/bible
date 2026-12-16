@@ -52,7 +52,7 @@ export const BUILTIN_MODULES: readonly WebFeatureModule[] = [
 
 /** Let modules take handoff secrets out of the URL before anything else runs (see `WebFeatureModule.takeUrl`). */
 export function takeModuleUrlHandoffs(): void {
-  for (const entry of BUILTIN_MODULES) {
+  for (const entry of activeBuiltinModules()) {
     try {
       entry.takeUrl?.();
     } catch (err) {
@@ -61,12 +61,24 @@ export function takeModuleUrlHandoffs(): void {
   }
 }
 
+/**
+ * Modules left out of the Android build (task 0279): Present (with hymns) and games need the server, and the phone
+ * app sends no usage statistics.
+ */
+const PHONE_HIDDEN = new Set(['present', 'games', usageStatsModule.manifest.id]);
+
+/** The built-in modules this build offers. */
+export function activeBuiltinModules(): readonly WebFeatureModule[] {
+  if (import.meta.env.MODE !== 'android') return BUILTIN_MODULES;
+  return BUILTIN_MODULES.filter((entry) => !PHONE_HIDDEN.has(entry.manifest.id));
+}
+
 let registered = false;
 
 /** Add every built-in module and register the enabled ones' contributions. Loads no module code. */
 export function registerBuiltinModules(): void {
   if (registered) return;
   registered = true;
-  for (const entry of BUILTIN_MODULES) addWebModule(entry);
+  for (const entry of activeBuiltinModules()) addWebModule(entry);
   reconcileModules();
 }

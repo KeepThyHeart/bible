@@ -1,4 +1,5 @@
 import { createServerProviders } from '../providers/ServerDataProvider';
+import { setAppProviders } from '../providers/appProviders';
 import { moduleStore } from '../stores/moduleStore';
 import { settingsStore } from '../stores/settingsStore';
 import { API_BASE } from '../utils/apiUrl';
@@ -9,6 +10,7 @@ import { pwaFlag, pwaUpdateMode, setClientConfig, type RemoteSearchConfig } from
 import { applyUpdateIfStale, registerServiceWorker, unregisterServiceWorkers } from '../utils/appUpdate';
 import i18n, { ensureLocaleLoaded } from '../i18n';
 import { installBidiCopy } from '../utils/bidiCopy';
+import type { IDataProviders } from '../providers/interfaces';
 import type { ShellContext } from './shellContext';
 
 /**
@@ -124,7 +126,8 @@ export async function bootShell(): Promise<ShellContext | null> {
   // may 404 after a deploy. Skipped when offline -- nothing to compare against.
   if (serverOnline && await applyUpdateIfStale(versionInfo?.buildId)) return null;
 
-  const providers = createServerProviders(baseUrl);
+  const providers = import.meta.env.MODE === 'android' ? await createPhoneProviders(baseUrl) : createServerProviders(baseUrl);
+  setAppProviders(providers);
   moduleStore.init(providers.modules);
 
   const ctx: ShellContext = {
@@ -150,4 +153,31 @@ export async function bootShell(): Promise<ShellContext | null> {
   }
 
   return ctx;
+}
+
+/**
+ * The Android app answers from its on-device backend (a worker running the core services over the
+ * installed modules) and installs the same-shaped providers for the feature modules and the dictionary.
+ * Online search goes to the configured server when the build has one, else it rejects as offline.
+ */
+async function createPhoneProviders(baseUrl: string): Promise<IDataProviders> {
+  const [{ createWorkerClient }, { createLocalProviders }, { setDictionaryProvider }, ws, tl, qz, xg] = await Promise.all([
+    import('../local/LocalBackendClient'),
+    import('../local/createLocalProviders'),
+    import('../providers/dictionarySeam'),
+    import('../modules/word-study/WordStudyProvider'),
+    import('../modules/timeline/TimelineDataProvider'),
+    import('../modules/quiz/QuizDataProvider'),
+    import('../modules/xref-graph/XrefGraphProvider'),
+  ]);
+  const hasServer = Boolean(import.meta.env.VITE_SERVER_URL);
+  const local = createLocalProviders(createWorkerClient().call, {
+    search: hasServer ? createServerProviders(baseUrl).search : undefined,
+  });
+  setDictionaryProvider(local.dictionary);
+  ws.setWordStudyProvider(local.wordStudy);
+  tl.setTimelineProvider(local.timeline);
+  qz.setQuizProvider(local.quiz);
+  xg.setXrefGraphProvider(local.xrefGraph);
+  return local;
 }
