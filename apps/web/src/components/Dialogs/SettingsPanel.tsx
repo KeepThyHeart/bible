@@ -18,6 +18,7 @@ import { useModalFocus } from '../../hooks/useModalFocus';
 import { AppsSettingsTab } from './AppsSettingsTab';
 import { useLocalizer } from '../../hooks/useLocalizer';
 import { offlineStorageManager } from '../../offline/sharedInstances';
+import { ModuleConfirmRequiredError } from '../../offline/moduleAssets';
 import { API_BASE } from '../../utils/apiUrl';
 import { getAppProviders } from '../../providers/appProviders';
 import { resetAppCache } from '../../utils/appUpdate';
@@ -183,6 +184,11 @@ export function SettingsPanel({ isOpen, onClose, scrollToSection }: SettingsPane
         const mod = availableModules.find(m => m.abbreviation === abbr);
         if (mod) {
           storageManager.downloadModule(abbr, mod.name).catch(err => {
+            // Phone: a module above the auto-install limit needs an explicit confirmation; skip it here.
+            if (err instanceof ModuleConfirmRequiredError) {
+              console.info(`Auto-download skipped for ${abbr}: needs confirmation`);
+              return;
+            }
             console.error(`Auto-download failed for ${abbr}:`, err);
           });
         }
