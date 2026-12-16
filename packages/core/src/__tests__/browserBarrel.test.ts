@@ -140,7 +140,10 @@ describe('@bible/core/browser barrel', { timeout: 60_000 }, () => {
     // Raised by 10: language wave 1 (Synodal display numbering, UI-language default Bible,
     // English-only Ideas heuristic; task 0244).
     // Raised by 5: shared paragraph breaks (`Services/Paragraphs`, 3 files).
-    expect(files.size).toBeLessThan(390);
+    // Raised by 50: the shared service API files (`Services/Api`, 4 files) and the type-only edges
+    // they take into the repository, factory and VerseOfTheDay modules, plus the generated SQL
+    // modules and the pure-JS codec files (task 0279). The graph reached 429 files then.
+    expect(files.size).toBeLessThan(440);
   });
 
   it('exports the highlight palette helpers the shared UI needs', async () => {

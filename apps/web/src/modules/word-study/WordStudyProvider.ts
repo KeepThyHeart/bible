@@ -79,9 +79,14 @@ export class WordStudyProvider implements IWordStudyProvider {
   }
 }
 
-let instance: WordStudyProvider | null = null;
+let instance: IWordStudyProvider | null = null;
 
-/** Shared provider for the app's own server. */
-export function getWordStudyProvider(): WordStudyProvider {
+/** Shared provider: the app's own server unless a host (the phone build) swapped it with {@link setWordStudyProvider}. */
+export function getWordStudyProvider(): IWordStudyProvider {
   return (instance ??= new WordStudyProvider());
+}
+
+/** Replace the shared provider (pass null to go back to the server-backed default). */
+export function setWordStudyProvider(provider: IWordStudyProvider | null): void {
+  instance = provider;
 }

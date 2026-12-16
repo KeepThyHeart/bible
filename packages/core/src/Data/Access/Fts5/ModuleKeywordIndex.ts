@@ -18,9 +18,23 @@
  */
 
 import { ISql } from '../../Core/ISql';
-import type { SidecarFts5Provider } from './SidecarFts5Provider';
+import type { IKeywordIndexProvider } from '../IKeywordIndexProvider';
+import type { IndexTarget } from '../KeywordTypes';
 
-let configuredProvider: SidecarFts5Provider | null = null;
+/**
+ * What the repositories need from the configured sidecar: an
+ * `IKeywordIndexProvider` plus where its ready index file is. Declared here,
+ * structurally, so this file never imports the Node-backed `SidecarFts5Provider`
+ * class (which `SidecarFts5Provider` satisfies).
+ */
+export interface ModuleKeywordIndexProvider extends IKeywordIndexProvider {
+  /** Path of the target's ready index, or `null` when there is none. */
+  readyIndexPath(target: IndexTarget): string | null;
+  /** The configured index directory. */
+  readonly indexDirectory: string;
+}
+
+let configuredProvider: ModuleKeywordIndexProvider | null = null;
 
 /**
  * Make `provider` the sidecar every content repository and
@@ -30,12 +44,12 @@ let configuredProvider: SidecarFts5Provider | null = null;
  * Takes effect for searches made after the call, including on repositories
  * that already exist: a repository asks on every search, not at construction.
  */
-export function configureModuleKeywordIndex(provider: SidecarFts5Provider | null): void {
+export function configureModuleKeywordIndex(provider: ModuleKeywordIndexProvider | null): void {
   configuredProvider = provider;
 }
 
 /** The provider configured by {@link configureModuleKeywordIndex}, or `null`. */
-export function moduleKeywordIndex(): SidecarFts5Provider | null {
+export function moduleKeywordIndex(): ModuleKeywordIndexProvider | null {
   return configuredProvider;
 }
 

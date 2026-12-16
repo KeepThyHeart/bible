@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
 import { dictionaryStore } from '../../stores/dictionaryStore';
+import { getDictionaryProvider } from '../../providers/dictionarySeam';
 import { offlineStore } from '../../stores/offlineStore';
 import { useStore } from '../../hooks/useStore';
 import { useVersePopup } from '../../hooks/useVersePopup';
@@ -76,11 +77,7 @@ export function MobileDictionary({ bibleProvider }: MobileDictionaryProps) {
     dictionaryStore.setHomeSearchQuery('');
 
     try {
-      const baseUrl = (dictionaryStore as any).baseUrl || '';
-      const res = await fetch(`${baseUrl}/api/dictionary/${moduleAbbr}/entry/${encodeURIComponent(entryKey)}`);
-      if (res.ok) {
-        setCurrentEntry(await res.json());
-      }
+      setCurrentEntry(await getDictionaryProvider().getEntry(moduleAbbr, entryKey));
     } catch { /* ignore */ }
     setEntryLoading(false);
   };

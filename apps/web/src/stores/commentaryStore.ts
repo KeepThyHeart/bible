@@ -465,9 +465,8 @@ class CommentaryStore extends Store {
    */
   async fetchEntriesForVerse(moduleAbbr: string, verseId: number, options: { cache?: boolean } = {}): Promise<CommentaryEntryData[]> {
     try {
-      const res = await fetch(`/api/commentary/${moduleAbbr}/verse/${verseId}`);
-      if (!res.ok) return [];
-      const data = await res.json();
+      if (!this.provider?.getVerseEntries) return [];
+      const data = await this.provider.getVerseEntries(moduleAbbr, verseId);
       const entries: CommentaryEntryData[] = data.entries ?? [];
       // Only seed cache if a fuller chapter-level fetch hasn't already populated
       // it for this chapter. A value left over from another chapter does not

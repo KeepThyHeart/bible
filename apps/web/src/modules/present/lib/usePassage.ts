@@ -12,6 +12,7 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { API_BASE } from '../../../utils/apiUrl';
+import { getAppProviders } from '../../../providers/appProviders';
 import type { PresentItem } from './protocol';
 
 export interface ChapterVerse {
@@ -43,9 +44,8 @@ function useBookNames(): Map<number, string> {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${API_BASE}/api/books`)
-      .then(res => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
-      .then((books: Array<{ book_number: number; book_name: string }>) => {
+    getAppProviders().modules.getBooks()
+      .then(books => {
         if (cancelled) return;
         setNames(new Map(books.map(b => [b.book_number, b.book_name])));
       })

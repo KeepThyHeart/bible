@@ -64,6 +64,8 @@ describe('commentaryStore Overview accordion cache', () => {
     setProvider({
       getCommentary: getCommentary as unknown as ICommentaryDataProvider['getCommentary'],
       getAllCommentary: vi.fn(async () => ({ modules: {} })) as never,
+      // The per-verse fast path goes through the provider; these tests stub the wire.
+      getVerseEntries: (async (m: string, id: number) => (await fetch(`/api/commentary/${m}/verse/${id}`)).json()) as unknown as ICommentaryDataProvider['getVerseEntries'],
     });
 
     // Combined Summary is deliberately NOT a tab, like a fresh Overview.

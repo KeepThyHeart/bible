@@ -418,3 +418,9 @@ export { createUserSchema, migrateUserSchema, USER_SCHEMA_DDL, MEMORY_DDL, MEMOR
 export type { MemoryTable } from './Data/UserSchema';
 // Browser-safe user repositories (notes, highlights, collections, ...), for the web user-DB worker.
 export * as UserRepositories from './Data/Repositories/userRepositories';
+
+// Shared API services (task 0279)
+export * from './Services/Api/ServiceError';
+export * from './Services/Api/ServiceContext';
+export * from './Services/Api/types';
+export * from './Services/Api/rpc';

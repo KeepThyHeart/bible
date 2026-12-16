@@ -88,7 +88,10 @@ describe('commentaryStore per-tab loading', () => {
       pending.set(moduleAbbr, d);
       return d.promise;
     });
-    setProvider({ getCommentary: getCommentary as unknown as ICommentaryDataProvider['getCommentary'] });
+    setProvider({
+      getCommentary: getCommentary as unknown as ICommentaryDataProvider['getCommentary'],
+      getVerseEntries: (async (m: string, id: number) => (await fetch(`/api/commentary/${m}/verse/${id}`)).json()) as unknown as ICommentaryDataProvider['getVerseEntries'],
+    });
 
     commentaryStore.tabs = [
       { id: HOME_TAB_ID, moduleAbbr: '__home__', moduleName: 'Overview' },

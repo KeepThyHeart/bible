@@ -1,6 +1,6 @@
 import type { IModuleMetadataRepository } from '../Data/Repositories/IModuleMetadataRepository';
 import type { IModuleConnection, IModuleStore } from '../Data/Access/ModuleStore';
-import type { ICodecRegistry } from '../Data/Access/Codec';
+import type { ICodecRegistry } from '../Data/Access/Codec/IContentCodec';
 import type { IModuleRepositoryFactory, ModuleRepositoryByType } from '../Data/Access/ModuleRepositoryFactory';
 
 /**

@@ -41,6 +41,32 @@ import { IpcKnownError } from './result';
 import { NetworkBlockedError } from '../services/NetworkGateway';
 
 /**
+ * Core services throw `ServiceError` (`@bible/core` `Services/Api/ServiceError`).
+ * Recognised by shape rather than `instanceof` so a second copy of the class
+ * (bundled vs. aliased source) cannot slip past as "internal".
+ */
+const SERVICE_ERROR_CODES = ['invalid_input', 'not_found', 'module_not_found', 'unavailable'] as const;
+type ServiceErrorCodeName = (typeof SERVICE_ERROR_CODES)[number];
+
+function isServiceError(err: unknown): err is Error & { code: ServiceErrorCodeName } {
+  return (
+    err instanceof Error &&
+    err.name === 'ServiceError' &&
+    (SERVICE_ERROR_CODES as readonly string[]).includes((err as { code?: string }).code ?? '')
+  );
+}
+
+/**
+ * Map a `ServiceError` to the `IpcKnownError` desktop already speaks.
+ * `module_not_found` is reported as `not_found`. Returns null for anything else.
+ */
+export function serviceErrorToIpc(err: unknown): IpcKnownError | null {
+  if (!isServiceError(err)) return null;
+  const code = err.code === 'module_not_found' ? 'not_found' : err.code;
+  return new IpcKnownError(code, err.message);
+}
+
+/**
  * Register an IPC handler whose response is wrapped in a `Result<T>` envelope.
  *
  * @param channel - IPC channel name (e.g. 'highlights:get-by-id')
@@ -137,6 +163,8 @@ function logKnownError(channel: string, err: IpcKnownError): void {
  * at `error` with stack trace.
  */
 function classifyError(channel: string, err: unknown): IpcError {
+  const mapped = serviceErrorToIpc(err);
+  if (mapped) err = mapped;
   if (err instanceof IpcKnownError) {
     logKnownError(channel, err);
     return { code: err.code, message: err.message };

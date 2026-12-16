@@ -35,3 +35,5 @@ export { loadMigrationsFromDirectory } from './loadMigrations';
 
 export type { UserSchemaRepairReport } from './repairUserSchema';
 export { repairUserSchema, repairUserTextMarkup } from './repairUserSchema';
+
+export { getMigrations } from './getMigrations';

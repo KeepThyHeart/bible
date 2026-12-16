@@ -74,3 +74,41 @@ export function getNativeUserDbHost() {
   if (!c?.registerPlugin) throw new Error('Capacitor is not available');
   return createNativeUserDbHost(c.registerPlugin<UserDbPlugin>('UserDb'));
 }
+
+/** The `Secrets` plugin (Android Keystore sealed values). Values cross the bridge as base64. */
+export interface SecretsPlugin {
+  get(args: { name: string }): Promise<{ value: string | null }>;
+  set(args: { name: string; value: string }): Promise<void>;
+  delete(args: { name: string }): Promise<void>;
+  deleteAll(): Promise<void>;
+}
+
+/**
+ * Host API `native.secrets`, as the user-DB worker calls it through `hostCall`: `get(name)` returns base64 or null,
+ * `set(name, b64)`, `delete(name)`, `deleteAll()`. Methods that return nothing answer `null`.
+ */
+export function createNativeSecretsHost(plugin: SecretsPlugin) {
+  return {
+    async get(name: string): Promise<string | null> {
+      return (await plugin.get({ name })).value ?? null;
+    },
+    async set(name: string, b64: string) {
+      await plugin.set({ name, value: b64 });
+      return null;
+    },
+    async delete(name: string) {
+      await plugin.delete({ name });
+      return null;
+    },
+    async deleteAll() {
+      await plugin.deleteAll();
+      return null;
+    },
+  };
+}
+
+export function getNativeSecretsHost() {
+  const c = capacitor();
+  if (!c?.registerPlugin) throw new Error('Capacitor is not available');
+  return createNativeSecretsHost(c.registerPlugin<SecretsPlugin>('Secrets'));
+}

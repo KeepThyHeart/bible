@@ -233,8 +233,7 @@ describe('MobileDictionary', () => {
     await act(async () => {
       fireEvent.click(suggestionBtn);
       // allow the fetch + json promises to resolve
-      await Promise.resolve();
-      await Promise.resolve();
+      await new Promise(r => setTimeout(r, 0)); // the provider adds a few promise hops
     });
     expect(container.querySelector('.mobile-dictionary__entry')).toBeTruthy();
     expect(container.querySelector('.dictionary-pane__entry-word')).toBeTruthy();
@@ -250,8 +249,7 @@ describe('MobileDictionary', () => {
     suggestionBtn.focus();
     await act(async () => {
       fireEvent.click(suggestionBtn);
-      await Promise.resolve();
-      await Promise.resolve();
+      await new Promise(r => setTimeout(r, 0)); // the provider adds a few promise hops
     });
     await waitFor(() => expect(document.activeElement).toBe(container.querySelector('.dictionary-pane__entry-word')));
   });
@@ -265,8 +263,7 @@ describe('MobileDictionary', () => {
     fireEvent.input(input, { target: { value: 'ag' } });
     await act(async () => {
       fireEvent.click(container.querySelector('.mobile-dictionary__suggestion')!);
-      await Promise.resolve();
-      await Promise.resolve();
+      await new Promise(r => setTimeout(r, 0)); // the provider adds a few promise hops
     });
     // Action button shows the xmark icon (close), not the "cancel" text
     const action = container.querySelector('.mobile-dictionary__search-action');
@@ -295,8 +292,7 @@ describe('MobileDictionary', () => {
     fireEvent.input(container.querySelector<HTMLInputElement>('.mobile-dictionary__search-input')!, { target: { value: 'G26' } });
     await act(async () => {
       fireEvent.click(container.querySelector<HTMLButtonElement>('.mobile-dictionary__suggestion')!);
-      await Promise.resolve();
-      await Promise.resolve();
+      await new Promise(r => setTimeout(r, 0)); // the provider adds a few promise hops
     });
     expect(container.querySelector('.dictionary-pane__entry-word')?.textContent).toBe('G26 ἀγάπη');
   });

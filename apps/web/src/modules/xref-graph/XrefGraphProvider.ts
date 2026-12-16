@@ -58,4 +58,23 @@ export class XrefGraphProvider implements IXrefGraphProvider {
   }
 }
 
-export const xrefGraphProvider = new XrefGraphProvider();
+const defaultProvider = new XrefGraphProvider();
+let current: IXrefGraphProvider = defaultProvider;
+
+/** The app-wide provider; read it at call time so a swap by {@link setXrefGraphProvider} is seen. */
+export function getXrefGraphProvider(): IXrefGraphProvider {
+  return current;
+}
+
+/** Replace the app-wide provider (pass null to go back to the server-backed default). */
+export function setXrefGraphProvider(provider: IXrefGraphProvider | null): void {
+  current = provider ?? defaultProvider;
+}
+
+/** Back-compat constant: forwards to whatever provider is current. */
+export const xrefGraphProvider: IXrefGraphProvider = {
+  getEgoGraph: (a, o) => current.getEgoGraph(a, o),
+  getNeighbours: (v, l) => current.getNeighbours(v, l),
+  getBookMatrix: () => current.getBookMatrix(),
+  getChapterArcs: (w) => current.getChapterArcs(w),
+};

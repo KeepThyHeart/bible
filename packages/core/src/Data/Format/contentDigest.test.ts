@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { ModuleType } from '../Core/Types';
 import { loadSchemaSql } from '../Schema';
 import { TestSqliteProvider } from '../../__tests__/helpers/TestSqliteProvider';
-import { computeContentSha256 } from './contentDigest';
+import { computeContentSha256, configureSha256Factory } from './contentDigest';
 import {
   createNodeCodecRegistry,
   DeflateCodec,
@@ -144,6 +144,27 @@ function u64le(value: number): Buffer {
 }
 
 describe('computeContentSha256', () => {
+  it('uses an injected Sha256Factory, with the same digest as the Node default', () => {
+    const rows: CommentaryRow[] = [{ entryId: 1, content: CODEC_CORPUS.utf8, wordCount: 3 }];
+    const db = makeCommentaryModule('none', rows);
+    const expected = digestOf(db, 'commentary');
+    let created = 0;
+    const factory = {
+      create() {
+        created++;
+        const h = createHash('sha256');
+        return { update: (b: Uint8Array) => void h.update(b), digest: () => new Uint8Array(h.digest()) };
+      },
+    };
+    configureSha256Factory(factory);
+    try {
+      expect(digestOf(db, 'commentary')).toBe(expected);
+    } finally {
+      configureSha256Factory(null);
+    }
+    expect(created).toBe(1);
+  });
+
   describe('codec invariance - the headline property', () => {
     it('gives the identical digest for none, deflate and zstd modules holding the same decoded content', () => {
       const rows: CommentaryRow[] = [

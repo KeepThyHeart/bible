@@ -17,6 +17,7 @@ import { getLocalizedBookName } from '../../utils/bookNames';
 import { isSingleChapterBook } from '../../constants';
 import { contentSwipeStep } from '../../utils/contentDirection';
 import type { IInterlinearDataProvider, IStrongsProvider } from '../../providers/interfaces';
+import { getAppProviders } from '../../providers/appProviders';
 import type { InterlinearWordData, StrongsEntryData } from '../../types';
 
 interface BiblePaneProps {
@@ -354,11 +355,9 @@ export function BiblePane({
     const prefetch = (ch: number) => {
       if (ch < 1) return;
       if (maxChapter != null && ch > maxChapter) return;
-      const url = `/api/bible/${moduleAbbr}/${book}/${ch}`;
-      // `priority` is a Chromium-only RequestInit hint; cast to keep TS quiet.
-      fetch(url, { priority: 'low' } as RequestInit & { priority: string }).catch(() => {
-        // Silently ignore prefetch failures (out of range, offline, etc.)
-      });
+      // Fire-and-forget; the provider ignores failures (out of range, offline, etc.).
+      // A provider without `prefetchChapter` (already local) has nothing to warm.
+      getAppProviders().bible.prefetchChapter?.(moduleAbbr, book, ch);
     };
 
     // Defer slightly so the current chapter render isn't blocked by the prefetch kickoff.

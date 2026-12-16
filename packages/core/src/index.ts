@@ -251,3 +251,9 @@ export * as Sync from './Sync';
 // Core user schema (one DDL for desktop and web) and the Memory tables it owns.
 export { createUserSchema, migrateUserSchema, USER_SCHEMA_DDL, MEMORY_DDL, MEMORY_TABLES, MEMORY_IMPORT_TABLE, installMemorySchema, ensureMemoryPassagePosition } from './Data/UserSchema';
 export type { MemoryTable } from './Data/UserSchema';
+
+// Shared API services (task 0279)
+export * from './Services/Api/ServiceError';
+export * from './Services/Api/ServiceContext';
+export * from './Services/Api/types';
+export * from './Services/Api/rpc';

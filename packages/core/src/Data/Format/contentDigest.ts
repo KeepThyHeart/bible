@@ -12,19 +12,65 @@
  * the same content.
  */
 
-// Namespace import, not `{ createHash }`: this module is re-exported by the Node
-// barrel (`@bible/core`), which the Electron renderer bundle also pulls in. Vite
-// stubs `node:crypto` there, and a NAMED import from the stub fails the build
-// ("createHash is not exported by __vite-browser-external"); a namespace import
-// resolves and is only touched when a digest is actually computed (Node only).
-// The marker constants below are `Uint8Array`, not `Buffer`, for the same reason:
-// they run at module load, and the renderer has no `Buffer` global.
-import * as nodeCrypto from 'node:crypto';
-import type { Hash } from 'node:crypto';
+// No `node:crypto` import: SHA-256 comes from an injected {@link Sha256Factory}
+// (default: Node's crypto, resolved lazily through `process.getBuiltinModule`;
+// the browser/phone build injects hash-wasm via {@link configureSha256Factory}).
+// The marker constants below are `Uint8Array`, not `Buffer`: they run at module
+// load, and the renderer/browser has no `Buffer` global.
 import { ISql, SqlParameter, SqlRow } from '../Core/ISql';
 import { ModuleType } from '../Core/Types';
 import { CONTENT_MAP, ContentShape } from './ModuleFormat';
 import { ContentCodecUnavailableError, ResolvedModuleCodec } from '../Access/Codec';
+
+/** An incremental SHA-256 hasher. */
+export interface Sha256Hasher {
+  update(bytes: Uint8Array): void;
+  /** Finish and return the 32 raw digest bytes. */
+  digest(): Uint8Array;
+}
+
+/** Creates a fresh {@link Sha256Hasher}. Synchronous: async init (hash-wasm) happens before the factory is built. */
+export interface Sha256Factory {
+  create(): Sha256Hasher;
+}
+
+/** Node's `crypto`-backed factory. Resolves the module lazily, so importing this file touches no Node builtin. */
+export function nodeSha256Factory(): Sha256Factory {
+  return {
+    create(): Sha256Hasher {
+      const proc = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process;
+      const crypto = proc?.getBuiltinModule?.('node:crypto') as typeof import('node:crypto') | undefined;
+      if (!crypto) {
+        throw new Error('No SHA-256 implementation available: call configureSha256Factory() first.');
+      }
+      const hash = crypto.createHash('sha256');
+      return {
+        update: bytes => {
+          hash.update(bytes);
+        },
+        digest: () => new Uint8Array(hash.digest())
+      };
+    }
+  };
+}
+
+let configuredFactory: Sha256Factory | null = null;
+
+/**
+ * Set the process-wide default SHA-256 factory (the browser build passes a
+ * hash-wasm one after `await createSHA256()`). `null` restores the Node default.
+ */
+export function configureSha256Factory(factory: Sha256Factory | null): void {
+  configuredFactory = factory;
+}
+
+function toHex(bytes: Uint8Array): string {
+  let out = '';
+  for (const b of bytes) out += b.toString(16).padStart(2, '0');
+  return out;
+}
+
+const utf8 = new TextEncoder();
 
 /** Same paging size `BaseModuleRepository`'s `streamContentDocuments` uses. */
 const BATCH_SIZE = 500;
@@ -49,9 +95,9 @@ const PRESENT_MARKER = new Uint8Array([0x01]);
  * 32 bits, and the algorithm is specified as u64 - implemented as such even
  * though no real row in this app's data comes remotely close.
  */
-function u64le(value: number): Buffer {
-  const buf = Buffer.alloc(8);
-  buf.writeBigUInt64LE(BigInt(value));
+function u64le(value: number): Uint8Array {
+  const buf = new Uint8Array(8);
+  new DataView(buf.buffer).setBigUint64(0, BigInt(value), true);
   return buf;
 }
 
@@ -120,7 +166,7 @@ function u64le(value: number): Buffer {
  * ## `byteLength`
  *
  * The UTF-8 byte length of the DECODED string (`Buffer.byteLength`/
- * `Buffer.from(value, 'utf8').length`), not its JS `.length` (UTF-16 code
+ * `utf8.encode(value).length`), not its JS `.length` (UTF-16 code
  * unit / character count) - these differ for any non-ASCII content, and real
  * shipped content (interlinear, lexicons) includes Greek, Hebrew and accented
  * Latin where the difference matters.
@@ -210,14 +256,17 @@ function u64le(value: number): Buffer {
  *        registry (the CLI script in `scripts/module-digest.js`, or any other
  *        first-time caller) does exactly what `moduleCodec()` does: call
  *        `resolveModuleCodec(sql, registry)` once and pass the result in.
+ * @param sha256 SHA-256 implementation; defaults to the one set with
+ *        {@link configureSha256Factory}, else Node's crypto.
  * @returns 64 lowercase hex characters.
  */
 export function computeContentSha256(
   sql: ISql,
   moduleType: ModuleType,
-  resolvedCodec: ResolvedModuleCodec
+  resolvedCodec: ResolvedModuleCodec,
+  sha256: Sha256Factory = configuredFactory ?? nodeSha256Factory()
 ): string {
-  const hash = nodeCrypto.createHash('sha256');
+  const hash = sha256.create();
   const shapes = CONTENT_MAP[moduleType];
 
   for (const shape of shapes) {
@@ -225,7 +274,7 @@ export function computeContentSha256(
     hash.update(TABLE_SEPARATOR);
   }
 
-  return hash.digest('hex');
+  return toHex(hash.digest());
 }
 
 /** Columns actually present in `table` - see the "schema-drift defence" note above. */
@@ -264,7 +313,7 @@ function hashShape(
   sql: ISql,
   shape: ContentShape,
   resolvedCodec: ResolvedModuleCodec,
-  hash: Hash
+  hash: Sha256Hasher
 ): void {
   const tableColumns = columnsOf(sql, shape.table);
   const proseColumns = new Set(shape.prose);
@@ -296,7 +345,7 @@ function hashRow(
   columns: readonly string[],
   proseColumns: ReadonlySet<string>,
   resolvedCodec: ResolvedModuleCodec,
-  hash: Hash
+  hash: Sha256Hasher
 ): void {
   hash.update(u64le(Number(row[rowidColumn])));
 
@@ -311,7 +360,7 @@ function hashRow(
       ? decodeProseCell(raw, resolvedCodec)
       : rawTextCell(raw);
 
-    const bytes = Buffer.from(value, 'utf8');
+    const bytes = utf8.encode(value);
     hash.update(PRESENT_MARKER);
     hash.update(u64le(bytes.length));
     hash.update(bytes);

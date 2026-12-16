@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import * as path from 'path';
-import { existsSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { VerseIdHelper, VerseOfTheDayService, formatVerseText, EnrichmentRepository, BibleViewService } from '../core.js';
 import type { DatabaseManager } from '../DatabaseManager.js';
 import { validateBookNumber, validateChapter, validateVerseId, validateModuleName } from '../utils/validation.js';
@@ -30,7 +30,7 @@ function loadVotdService(): InstanceType<typeof VerseOfTheDayService> {
   const dataDir = process.env.BIBLE_DATA_DIR;
   if (dataDir) {
     const userPath = path.join(dataDir, 'verse-of-the-day.json');
-    if (existsSync(userPath)) return VerseOfTheDayService.fromFile(userPath);
+    if (existsSync(userPath)) return VerseOfTheDayService.fromJson(readFileSync(userPath, "utf8"));
   }
   return VerseOfTheDayService.fromDefault();
 }

@@ -3,10 +3,11 @@
  * Repos are built lazily, each on first use (a getter on the bag), so a repo that fails to construct only fails the
  * calls made to it; a failed construction is retried on the next access.
  */
-import { MEMORY_TABLES, UserRepositories, type Sync } from '@bible/core/browser';
+import { MEMORY_TABLES, ReadingPlans, UserRepositories, type Sync } from '@bible/core/browser';
 import { createAnnotationsRepo } from './annotationsRepo';
 import type { RepoCtx } from './handler';
 import { createMemoryRepo } from './memoryRepo';
+import { createPrayerJournalRepo } from './prayerJournalRepo';
 import type { UserRepoName } from './protocol';
 import { createUserDataMirrorRepo } from './userDataMirrorRepo';
 
@@ -30,11 +31,14 @@ export const REPO_TABLES: Partial<Record<UserRepoName, string[]>> = {
   userDataMirror: ['user_data_item', 'verse_link'],
   annotations: ['user_text_markup', 'user_note', 'note_verse_link', 'collection', 'pinned_item'],
   memory: [...MEMORY_TABLES],
+  readingPlans: ['user_data_item', 'verse_link'],
+  prayer: ['user_note', 'note_verse_link', 'verse_link'],
+  journal: ['user_note', 'note_verse_link', 'verse_link'],
 };
 
 type RepoFactories = Partial<Record<UserRepoName, () => object>>;
 
-/** Repos not yet available (readingPlans, prayer, journal) are absent; the handler reports `unknown_repo`. */
+/** A name with no factory is absent; the handler reports `unknown_repo`. */
 export function createRepos(sql: Sync.ISql, ctx: RepoCtx): RepoBag {
   const factories: RepoFactories = {
     notes: () => new UserRepositories.UserNoteRepository(sql),
@@ -47,6 +51,10 @@ export function createRepos(sql: Sync.ISql, ctx: RepoCtx): RepoBag {
     userDataMirror: () => createUserDataMirrorRepo(sql),
     annotations: () => createAnnotationsRepo(sql),
     memory: () => createMemoryRepo(sql, ctx),
+    // Desktop parity: plans live in user_data_item; prayers and journals are user_note rows (note_type prayer/journal).
+    readingPlans: () => new ReadingPlans.UserDataReadingPlanStore(new UserRepositories.UserDataRepository(sql)),
+    prayer: () => createPrayerJournalRepo(sql, 'prayer'),
+    journal: () => createPrayerJournalRepo(sql, 'journal'),
   };
   const built = new Map<UserRepoName, object>();
   const bag: RepoBag = {};

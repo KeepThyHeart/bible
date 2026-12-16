@@ -1,5 +1,3 @@
-import * as fs from 'fs';
-
 // Imported, not read from disk. `resolveJsonModule` makes tsc treat this as a
 // program input and emit it to `dist/Data/`, so there is no asset-copy step -
 // and unlike a `__dirname`-relative read it still resolves when a consumer
@@ -92,12 +90,6 @@ export class VerseOfTheDayService {
    */
   static fromDefault(): VerseOfTheDayService {
     return new VerseOfTheDayService(defaultVotdData as VerseOfTheDayData);
-  }
-
-  /** Create from a JSON file path. */
-  static fromFile(filePath: string): VerseOfTheDayService {
-    const json = fs.readFileSync(filePath, 'utf8');
-    return VerseOfTheDayService.fromJson(json);
   }
 
   /** Create from a JSON string. */

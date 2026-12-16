@@ -80,12 +80,18 @@ export class QuizDataProvider implements IQuizCatalogSource {
   }
 }
 
-let shared: QuizDataProvider | null = null;
+let shared: IQuizCatalogSource | null = null;
 
 /** The app-wide provider. */
 export function getQuizProvider(): IQuizCatalogSource {
   if (!shared) shared = new QuizDataProvider(API_BASE);
   return shared;
+}
+
+/** Replace the app-wide catalog source (pass null to go back to the server-backed default). Resets the shared engine. */
+export function setQuizProvider(provider: IQuizCatalogSource | null): void {
+  shared = provider;
+  engine = null;
 }
 
 // Web policy: no quiz progress is saved in the browser until web accounts exist.

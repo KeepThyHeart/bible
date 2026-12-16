@@ -65,6 +65,7 @@
     "@zxcvbn-ts/core": "^3.0.4",
     "@zxcvbn-ts/language-common": "^3.0.4",
     "fflate": "^0.8.3",
+    "fzstd": "^0.1.1",
     "hash-wasm": "^4.12.0"
   }
 }

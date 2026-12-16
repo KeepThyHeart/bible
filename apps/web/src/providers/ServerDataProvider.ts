@@ -14,7 +14,7 @@ import type {
   ITagGraphDataProvider,
   IDataProviders,
 } from './interfaces';
-import type { IGenealogyDataProvider, GenealogyDatasetDto } from '@bible/core/browser';
+import type { IGenealogyDataProvider, GenealogyDatasetDto, Providers } from '@bible/core/browser';
 import { StudyOverviewProvider } from './StudyOverviewProvider';
 import { bootFetch } from '../utils/bootPrefetch';
 import { settingsStore } from '../stores/settingsStore';
@@ -82,6 +82,15 @@ function handleAuthFailure(): Promise<never> {
   return new Promise<never>(() => {});
 }
 
+/**
+ * The error every provider throws for a non-2xx answer: `API error <status>: <body>`,
+ * with `status` attached and a 400's user-facing message exposed (see `withValidationMessage`).
+ * The phone's local provider throws the same shape so stores behave as they do on web.
+ */
+export function apiError(status: number, body: string): Error {
+  return Object.assign(withValidationMessage(new Error(`API error ${status}: ${body}`), status, body), { status });
+}
+
 async function fetchJson<T>(url: string): Promise<T> {
   try {
     // Every GET in this file routes through the boot prefetch. Only the few
@@ -94,7 +103,7 @@ async function fetchJson<T>(url: string): Promise<T> {
       if (res.status === 401 || res.status === 403 || (res.status === 200 && body.includes('<form') && body.includes('login'))) {
         return handleAuthFailure();
       }
-      throw withValidationMessage(new Error(`API error ${res.status}: ${body}`), res.status, body);
+      throw apiError(res.status, body);
     }
     connectionStore.clearNetworkError();
     return res.json();
@@ -139,6 +148,12 @@ class BibleDataProvider implements IBibleDataProvider {
     return fetchJson(`${this.baseUrl}/api/bible/${module}/${book}/${chapter}`);
   }
 
+  prefetchChapter(module: string, book: number, chapter: number): void {
+    // `priority` is a Chromium-only RequestInit hint; cast to keep TS quiet. Failures (out of
+    // range, offline) are ignored: a speculative request must not raise the connection banner.
+    fetch(`${this.baseUrl}/api/bible/${module}/${book}/${chapter}`, { priority: 'low' } as RequestInit & { priority: string }).catch(() => {});
+  }
+
   getVerse(module: string, verseId: number): Promise<VerseData> {
     return fetchJson(`${this.baseUrl}/api/bible/${module}/verse/${verseId}`);
   }
@@ -174,6 +189,10 @@ class CommentaryDataProvider implements ICommentaryDataProvider {
 
   getCommentary(module: string, book: number, chapter: number): Promise<CommentaryData> {
     return fetchJson(`${this.baseUrl}/api/commentary/${module}/${book}/${chapter}`);
+  }
+
+  getVerseEntries(module: string, verseId: number): Promise<CommentaryData> {
+    return fetchJson(`${this.baseUrl}/api/commentary/${module}/verse/${verseId}`);
   }
 
   getAllCommentary(book: number, chapter: number, modules?: string[]): Promise<CommentaryAllModulesData> {
@@ -341,6 +360,45 @@ class TopicalDataProvider implements ITopicalDataProvider {
   }
 }
 
+/**
+ * `/api/dictionary/*`. Plain `fetch`, no boot prefetch and no connection banner: the
+ * dictionary store has always handled its own failures quietly.
+ */
+export class DictionaryDataProvider implements Providers.IDictionaryDataProvider {
+  constructor(private baseUrl: string) {}
+
+  private async get<T>(path: string): Promise<T> {
+    const res = await fetch(`${this.baseUrl}/api/dictionary${path}`);
+    if (!res.ok) throw apiError(res.status, typeof res.text === 'function' ? await res.text() : '');
+    return res.json() as Promise<T>;
+  }
+
+  getAvailable() { return this.get<Providers.DictionaryModuleData[]>('/available'); }
+
+  searchAll(query: string) {
+    return this.get<Providers.DictionaryHomeSuggestionData[]>(`/search?q=${encodeURIComponent(query)}`);
+  }
+
+  search(module: string, query: string) {
+    return this.get<Providers.DictionaryTabSuggestionData[]>(`/${module}/search?q=${encodeURIComponent(query)}`);
+  }
+
+  getEntry(module: string, entryKey: string) {
+    return this.get<Providers.DictionaryEntryData>(`/${module}/entry/${encodeURIComponent(entryKey)}`);
+  }
+
+  getLetters(module: string) { return this.get<Providers.DictionaryLetterData[]>(`/${module}/letters`); }
+
+  browse(module: string, letter: string, limit: number, offset?: number) {
+    const off = offset === undefined ? '' : `&offset=${offset}`;
+    return this.get<Providers.DictionaryBrowseData>(`/${module}/browse?letter=${encodeURIComponent(letter)}&limit=${limit}${off}`);
+  }
+
+  getAdjacent(module: string, entryKey: string) {
+    return this.get<Providers.DictionaryAdjacentData>(`/${module}/adjacent/${encodeURIComponent(entryKey)}`);
+  }
+}
+
 class TagGraphDataProvider implements ITagGraphDataProvider {
   constructor(private baseUrl: string) {}
 
@@ -406,5 +464,6 @@ export function createServerProviders(baseUrl: string): IDataProviders {
     tagGraph: new TagGraphDataProvider(baseUrl),
     studyOverview: new StudyOverviewProvider(baseUrl),
     genealogy: new GenealogyDataProvider(baseUrl),
+    dictionary: new DictionaryDataProvider(baseUrl),
   };
 }

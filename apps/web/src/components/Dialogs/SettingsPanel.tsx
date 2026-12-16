@@ -19,6 +19,7 @@ import { AppsSettingsTab } from './AppsSettingsTab';
 import { useLocalizer } from '../../hooks/useLocalizer';
 import { offlineStorageManager } from '../../offline/sharedInstances';
 import { API_BASE } from '../../utils/apiUrl';
+import { getAppProviders } from '../../providers/appProviders';
 import { resetAppCache } from '../../utils/appUpdate';
 import { pwaFlag } from '../../utils/clientConfig';
 import { remoteConsentStore } from '../../search/remote/consentStore';
@@ -158,8 +159,7 @@ export function SettingsPanel({ isOpen, onClose, scrollToSection }: SettingsPane
   // Fetch topical modules when modules tab is shown
   useEffect(() => {
     if (!isOpen || activeTab !== 'modules') return;
-    fetch(`${API_BASE}/api/topical/modules`)
-      .then(r => r.json())
+    getAppProviders().topical.getModules?.()
       .then(data => setTopicalModules(data))
       .catch(() => {});
   }, [isOpen, activeTab]);
