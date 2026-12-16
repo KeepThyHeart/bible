@@ -23,7 +23,7 @@ export function PhoneImportButton() {
       picked = await files.pick();
       setStatus(`Importing ${picked.name}...`);
       const r = await importModuleFromUrl(picked.url, picked.name);
-      setStatus(`Imported ${r.abbr} (${Math.round(r.bytes / 1024 / 1024)} MB). Restart the app to use it.`);
+      setStatus(`Imported ${r.abbr} (${Math.round(r.bytes / 1024 / 1024)} MB). It is ready to use.`);
     } catch (e) {
       const cancelled = (e as { code?: string }).code === 'cancelled' || (e as Error).message === 'cancelled';
       setStatus(cancelled ? '' : e instanceof ImportError ? e.message : `Import failed: ${(e as Error).message}`);

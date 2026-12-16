@@ -22,6 +22,8 @@
 import { Sync } from '@bible/core/browser';
 import type { ExtCtx } from '../handler';
 import { IndexedDbSecretStore } from '../IndexedDbSecretStore';
+import { createHostFetch } from '../../phone/nativeHttp';
+import { KeystoreSecretStore } from '../../phone/keystoreSecretStore';
 import { createAutoBackupStore, parseBackupName, type AutoBackupStore } from '../autoBackups';
 import { exportBackup } from '../backupExport';
 import type {
@@ -67,6 +69,12 @@ export interface SyncHostOptions {
   engine?: { debounceMs?: number; pageSize?: number };
   /** Automatic backups (OPFS `kth-backups/`). Tests pass one over a fake directory. */
   backups?: AutoBackupStore;
+  /**
+   * Phone build (A2, design P3.4): bearer auth over native HTTP (`hostCall('native.http')`), secrets in the Android
+   * Keystore (`native.secrets`), any https server URL (the app origin is not the server), and no timer-driven sync:
+   * the engine runs on local writes and on the foreground `syncNow` only. Default: the Vite mode is `android`.
+   */
+  phone?: boolean;
 }
 
 /** How often a signed-in worker checks whether a daily backup is due (it writes one only when the newest is over 24 h old). */
@@ -313,6 +321,31 @@ class WebSecretStore implements Sync.ISecretStore {
   }
 }
 
+/** The secret store surface the host uses (web: `WebSecretStore`; phone: `PhoneSecretStore`). */
+interface HostSecretStore extends Sync.ISecretStore {
+  deleteAll(): Promise<void>;
+  setRemember(on: boolean): Promise<void>;
+  close(): void;
+}
+
+/** Phone: always the Keystore (persistent); "remember" has no meaning because nothing is kept in memory only. */
+class PhoneSecretStore implements HostSecretStore {
+  readonly persistence = 'persistent' as const;
+  constructor(private readonly inner: KeystoreSecretStore) {}
+  get(name: Sync.SecretName) { return this.inner.get(name); }
+  set(name: Sync.SecretName, value: Uint8Array) { return this.inner.set(name, value); }
+  delete(name: Sync.SecretName) { return this.inner.delete(name); }
+  deleteAll() { return this.inner.deleteAll(); }
+  setRemember(): Promise<void> { return Promise.resolve(); }
+  close(): void { /* nothing held open */ }
+}
+
+/** Phone server URLs: https, or plain http only for a local development server. */
+function phoneUrlAllowed(url: URL): boolean {
+  if (url.protocol === 'https:') return true;
+  return url.protocol === 'http:' && ['localhost', '127.0.0.1', '10.0.2.2'].includes(url.hostname);
+}
+
 // --- per-database state ----------------------------------------------------------------------------------------
 
 interface Bundle { baseUrl: string; api: Sync.SyncApiClient; account: Sync.AccountClient }
@@ -321,7 +354,7 @@ interface DbState {
   sql: Sync.ISql;
   ctx: ExtCtx;
   status: Sync.SyncStatusStore;
-  secrets: WebSecretStore;
+  secrets: HostSecretStore;
   resolver: WebModuleResolver;
   deviceId: string;
   config: SyncConfig | null;
@@ -349,10 +382,13 @@ const SIGNED_OUT: Partial<Sync.SyncStatus> = {
 };
 
 export function createSyncHost(o: SyncHostOptions): SyncHost {
+  const phone = o.phone ?? import.meta.env.MODE === 'android';
   let state: DbState | null = null;
   /** The last configuration, kept across a wipe so the fresh database gets it back. */
   let lastConfig: SyncConfig | null = null;
-  const scheduler = createWorkerScheduler({ timers: o.timers, online: o.online });
+  const workerScheduler = createWorkerScheduler({ timers: o.timers, online: o.online });
+  // Phone: no interval and no `online` trigger (nothing runs while the app is in the background); foreground syncNow only.
+  const scheduler: Sync.SyncScheduler = phone ? { every: () => () => undefined, onOnline: () => () => undefined } : workerScheduler;
   const backups = o.backups ?? createAutoBackupStore();
   const defaultTimers: Sync.SyncTimers = {
     setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
@@ -433,7 +469,9 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
     const s: DbState = {
       sql, ctx,
       status: Sync.createSyncStatusStore(signedIn ? { state: 'locked', accountEmail: email } : { state: 'signed-out' }),
-      secrets: new WebSecretStore(o.indexedDB, config?.remember ?? false),
+      secrets: phone
+        ? new PhoneSecretStore(new KeystoreSecretStore((api, m, a) => s.ctx.hostCall(api, m, a)))
+        : new WebSecretStore(o.indexedDB, config?.remember ?? false),
       resolver: createModuleResolver(config?.modules ?? []),
       deviceId: deviceIdFor(sql),
       config, bundle: null, tracker: null, engine: null, history: null, deviceNames: new Map(),
@@ -464,8 +502,8 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
     const ref: { current: Bundle | null } = { current: null };
     const api = new Sync.SyncApiClient({
       baseUrl,
-      auth: { kind: 'cookie' },
-      fetch: o.fetch,
+      auth: phone ? { kind: 'bearer', token: () => Sync.loadSyncToken(s.secrets) } : { kind: 'cookie' },
+      fetch: phone ? createHostFetch((api, m, a) => s.ctx.hostCall(api, m, a)) : o.fetch,
       // A 401 on an authenticated call means the server dropped the session; a failed sign-in is not a lock.
       onUnauthorized: () => {
         if (ref.current?.account.unlocked && !s.disposed) s.status.set({ state: 'locked' });
@@ -474,6 +512,7 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
     const account = new Sync.AccountClient({
       api, secrets: s.secrets, status: s.status, deviceId: s.deviceId, deviceName,
       kdf: o.account?.kdf, kdfCost: o.account?.kdfCost, minStrength: o.account?.minStrength, random: o.account?.random,
+      wantToken: phone,
       onUnlocked: (u) => onUnlocked(s, u, ref.current),
       onSignedOut: () => onSignedOut(s),
       onWipe: () => onWipe(s),
@@ -600,7 +639,7 @@ export function createSyncHost(o: SyncHostOptions): SyncHost {
   async function configureNow(s: DbState, req: Extract<UserDbRequest, { action: 'configure' }>): Promise<Sync.SyncStatus> {
     let url: URL;
     try { url = new URL(str(req.baseUrl, 'baseUrl')); } catch { return bad('baseUrl'); }
-    if (url.origin !== o.origin || (url.protocol !== 'https:' && url.protocol !== 'http:')) bad('baseUrl');
+    if (phone ? !phoneUrlAllowed(url) : url.origin !== o.origin || (url.protocol !== 'https:' && url.protocol !== 'http:')) bad('baseUrl');
     const baseUrl = url.origin + url.pathname.replace(/\/+$/, '');
     const incoming = cleanModuleRefs(req.modules);
     await s.ready;

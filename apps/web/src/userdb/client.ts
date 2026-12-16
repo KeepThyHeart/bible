@@ -9,7 +9,8 @@
  */
 import { UserDbError } from './errors';
 import type { HostApiName } from './protocol';
-import { getNativeUserDbHost, isNativeUserDbAvailable } from './nativeHost';
+import { getNativeSecretsHost, getNativeUserDbHost, isNativeUserDbAvailable } from './nativeHost';
+import { getNativeHttpHost } from '../phone/nativeHttp';
 import { UserDbClient, type HostApiImpl } from './UserDbClient';
 
 export type { UserDbClient };
@@ -54,6 +55,10 @@ async function start(): Promise<UserDbClient> {
   }
   if (import.meta.env.MODE === 'android' && isNativeUserDbAvailable() && !hostApis.has('native.userdb')) {
     hostApis.set('native.userdb', getNativeUserDbHost() as unknown as HostApi);
+    if (!hostApis.has('native.secrets')) hostApis.set('native.secrets', getNativeSecretsHost() as unknown as HostApi);
+    if (!hostApis.has('native.http')) {
+      try { hostApis.set('native.http', getNativeHttpHost() as unknown as HostApi); } catch { /* no CapacitorHttp: sync is unavailable */ }
+    }
   }
   const client = testOptions.create ? testOptions.create() : new UserDbClient({ hostApis: lookupHostApi });
   let timer: ReturnType<typeof setTimeout> | undefined;

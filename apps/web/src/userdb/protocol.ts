@@ -29,7 +29,7 @@ export type HistoryMethod = 'deleted' | 'versions' | 'activity' | 'restore' | 'r
 export type EngineMethod = 'setSyncWriting' | 'getSyncWriting' | 'confirmDeletes' | 'keepMine' | 'keepDeleted';
 
 /** Main-thread APIs the worker may call back into (`hostCall`); the leader tab registers them (`client.ts`). */
-export type HostApiName = 'memory.bible' | 'native.userdb';
+export type HostApiName = 'memory.bible' | 'native.userdb' | 'native.http' | 'native.secrets';
 
 export type UserDbRequest =
   | { op: 'open' }                                          // create/upgrade schema (core createUserSchema)

@@ -49,6 +49,12 @@ export function activate(ctx: FeatureModuleContext): void {
     if (document.visibilityState === 'visible') accountStore.onVisible();
   };
   document.addEventListener('visibilitychange', onVisible);
+  if (import.meta.env.MODE === 'android') {
+    // The phone also syncs when Capacitor reports the app back in the foreground (task 0279).
+    void import('../../phone/foregroundSync').then(({ installForegroundSync }) => {
+      ctx.subscriptions.push({ dispose: installForegroundSync({ syncNow: () => accountStore.onVisible() }) });
+    });
+  }
   ctx.subscriptions.push({
     dispose() {
       noteHistory.set(null);

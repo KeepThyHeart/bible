@@ -171,7 +171,12 @@ async function createPhoneProviders(baseUrl: string): Promise<IDataProviders> {
     import('../modules/xref-graph/XrefGraphProvider'),
   ]);
   const hasServer = Boolean(import.meta.env.VITE_SERVER_URL);
-  const local = createLocalProviders(createWorkerClient().call, {
+  const client = createWorkerClient();
+  // Module installs and file imports go into the worker's module pool (task 0279 round 2).
+  const assets = await import('../offline/moduleAssets');
+  assets.setPhoneModuleBackend(client.call);
+  void assets.reconcilePoolModules();
+  const local = createLocalProviders(client.call, {
     search: hasServer ? createServerProviders(baseUrl).search : undefined,
   });
   setDictionaryProvider(local.dictionary);
