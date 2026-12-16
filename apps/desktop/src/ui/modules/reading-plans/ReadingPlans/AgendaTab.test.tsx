@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getBookName, ReadingPlans } from '@bible/core/browser';
 import { enT, enLocalizer } from '../../../testing/enCatalog';
 import { installTestService, uninstallTestService } from './testSupport';
-import AgendaTab from './AgendaTab';
+import AgendaTab, { KEEP_FINISHED_MS } from './AgendaTab';
 import type { AgendaTabProps } from './AgendaTab';
 import { useReadingPlanLabels } from './useReadingPlanLabels';
 import { useReadingPlanData } from './readingPlanData';
@@ -22,6 +22,9 @@ const GOSPELS = 'The Gospels in 30 days';
 const onOpenReading = vi.fn();
 const onViewPlan = vi.fn();
 const onReschedule = vi.fn();
+const onAdd = vi.fn();
+const onOpenSettings = vi.fn();
+const onRemove = vi.fn();
 
 /** The Agenda tab over the real service: data from `useReadingPlanData`, ticks written through the service. */
 function Harness(props: { weekStart?: 0 | 1 }) {
@@ -47,6 +50,9 @@ function Harness(props: { weekStart?: 0 | 1 }) {
       onOpenReading={onOpenReading}
       onViewPlan={onViewPlan}
       onReschedule={onReschedule}
+      onAdd={onAdd}
+      onOpenSettings={onOpenSettings}
+      onRemove={onRemove}
     />
   );
 }
@@ -66,12 +72,25 @@ async function threeReadingPlan(service: ReadingPlans.ReadingPlanService, name =
 }
 
 const text = (r: ReadingPlans.Reading) => ReadingPlans.formatReading(r, getBookName);
-const tiles = () => screen.queryAllByTestId('agenda-plan-tile');
-const tile = (name: string) => {
-  const t = tiles().find((x) => within(x).queryByRole('button', { name }));
-  if (!t) throw new Error(`no tile for ${name}`);
+const panels = () => screen.queryAllByTestId('agenda-plan-panel');
+const panel = (name: string) => {
+  const t = panels().find((x) => within(x).queryByRole('heading', { name }));
+  if (!t) throw new Error(`no panel for ${name}`);
   return t;
 };
+/** Pick an item of a plan's "⋯" menu. */
+function fromMenu(plan: string, item: string) {
+  fireEvent.click(screen.getByRole('button', { name: `Options: ${plan}` }));
+  fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: item }));
+}
+/** Open the calendar: of all plans when there are several, else (from its menu) of the one plan. */
+async function openCalendar() {
+  await screen.findByTestId('agenda-plans');
+  const all = screen.queryByRole('button', { name: 'Calendar: All plans' });
+  if (all) fireEvent.click(all);
+  else fromMenu(within(panels()[0]).getByRole('heading').textContent ?? '', 'Calendar');
+  await screen.findByTestId('agenda-calendar');
+}
 const listDates = () => Array.from(screen.getByTestId('agenda-list').querySelectorAll(':scope > li')).map((li) => li.getAttribute('data-date'));
 const listDate = (date: string) => screen.getByTestId('agenda-list').querySelector(`:scope > li[data-date="${date}"]`) as HTMLElement;
 /** The seven date blocks of the Week view (the shared calendar's cell buttons). */
@@ -87,29 +106,88 @@ describe('AgendaTab', () => {
   beforeEach(() => {
     usePreferencesStore.setState({ readingPlanAgendaView: 'list' });
     onOpenReading.mockClear(); onViewPlan.mockClear(); onReschedule.mockClear();
+    onAdd.mockClear(); onOpenSettings.mockClear(); onRemove.mockClear();
   });
   afterEach(() => { uninstallTestService(); window.localStorage.clear(); });
 
-  describe('progress tiles', () => {
-    it('one tile per active plan: a progress ring, the plan name (opens it) and how it stands', async () => {
+  describe('plan panels', () => {
+    it('one panel per plan: a progress ring, the plan name (opens it) and how it stands', async () => {
       const { service } = installTestService();
-      const a = await service.startPlan('stock:gospels-30');
+      const a = await service.startPlan('stock:gospels-30', { pacing: 'fixed' });
       const mine = await threeReadingPlan(service);
-      await service.startPlan(mine.key, { pacing: 'fixed', startDate: '2026-09-28' });
+      const b = await service.startPlan(mine.key, { pacing: 'fixed', startDate: '2026-09-28' });
       const user = userEvent.setup();
       render(<Harness />);
-      const progress = await screen.findByTestId('agenda-progress');
-      expect(within(progress).getAllByTestId('agenda-plan-tile')).toHaveLength(2);
-      expect(within(tile(GOSPELS)).getByRole('progressbar', { name: `${GOSPELS}: Plan progress` })).toBeInTheDocument();
-      expect(tile(GOSPELS)).toHaveTextContent('On track');
-      expect(tile('Three')).toHaveTextContent('3 days behind');
-      expect(tile('Three')).toHaveTextContent('⚠');
-      expect(tile(GOSPELS)).not.toHaveTextContent('⚠');
-      await user.click(within(tile(GOSPELS)).getByRole('button', { name: GOSPELS }));
+      await screen.findByTestId('agenda-plans');
+      expect(panels()).toHaveLength(2);
+      expect(within(panel(GOSPELS)).getByRole('progressbar', { name: `${GOSPELS}: Plan progress` })).toBeInTheDocument();
+      expect(panel(GOSPELS)).toHaveTextContent('On track');
+      expect(within(panel(GOSPELS)).queryByTestId('behind-line')).not.toBeInTheDocument();
+      expect(within(panel('Three')).getByTestId('behind-line')).toHaveTextContent('You are 3 days behind schedule');
+      await user.click(within(panel('Three')).getByRole('button', { name: 'Reschedule' }));
+      expect(onReschedule).toHaveBeenCalledWith(b.id);
+      // The name is plain text: the full plan opens from the link below the days (or the Options menu).
+      expect(within(panel(GOSPELS)).queryByRole('button', { name: GOSPELS })).not.toBeInTheDocument();
+      await user.click(within(panel(GOSPELS)).getByRole('button', { name: `Show full plan… ${GOSPELS}` }));
       expect(onViewPlan).toHaveBeenCalledWith(a.id);
     });
 
-    it('a plan that has not started says when it starts; one read ahead says how far', async () => {
+    it('always shows the first unread day, however far behind, and the next days to read ahead', async () => {
+      const { service } = installTestService();
+      const mine = await threeReadingPlan(service);
+      const e = await service.startPlan(mine.key, { pacing: 'fixed', startDate: '2026-09-28' });
+      await service.setDayDone(e.id, 2, true);
+      const user = userEvent.setup();
+      render(<Harness />);
+      await screen.findByTestId('agenda-plans');
+      const next = within(panel('Three')).getByTestId('agenda-next');
+      expect(next).toHaveTextContent('Day 1');
+      expect(next).toHaveTextContent('Monday, Sep 28');
+      expect(within(next).getAllByTestId('agenda-reading')).toHaveLength(3);
+      // Day 2 is read already: read-ahead skips it.
+      const ahead = within(panel('Three')).getByTestId('agenda-ahead');
+      expect(ahead).toHaveTextContent('Day 3');
+      expect(ahead).toHaveTextContent('Day 4');
+      expect(ahead).not.toHaveTextContent('Day 2');
+      await user.click(within(ahead).getByRole('checkbox', { name: `Mark ${text(mine.days[3].readings[0])} as read` }));
+      await waitFor(async () => expect(await service.dayProgress(e.id, 4)).toEqual([0]));
+      // Day 3 is yesterday and Day 4 today: they lead with that.
+      expect(ahead).toHaveTextContent('Yesterday · Day 3 · Wednesday, Sep 30');
+      expect(ahead).toHaveTextContent('Today · Day 4 · Thursday, Oct 1');
+      await user.click(within(ahead).getByRole('button', { name: `Open ${text(mine.days[2].readings[0])}` }));
+      expect(onOpenReading).toHaveBeenCalledWith(e.id, { day: 3, index: 0, reading: mine.days[2].readings[0] });
+    });
+
+    it('a day ticked off stays on the panel for a few minutes, so it can be unticked', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const { service } = installTestService();
+        const mine = await threeReadingPlan(service);
+        const e = await service.startPlan(mine.key);
+        render(<Harness />);
+        await screen.findByTestId('agenda-plans');
+        const next = () => within(panel('Three')).getByTestId('agenda-next');
+        // How to tick is said in the card, above its first day.
+        expect(within(next()).getByTestId('agenda-check-hint')).toHaveTextContent('To mark a passage as read, click its checkbox.');
+        for (let i = 0; i < 3; i++) {
+          fireEvent.click(within(next()).getAllByRole('checkbox')[i]);
+          await waitFor(async () => expect(await service.dayProgress(e.id, 1)).toHaveLength(i + 1));
+        }
+        // Still there, ticked, so a tick can be taken back.
+        await waitFor(() => expect(within(next()).getAllByRole('checkbox').every((c) => (c as HTMLInputElement).checked)).toBe(true));
+        expect(next()).toHaveTextContent('Day 1');
+        expect(within(next()).getAllByRole('checkbox').every((c) => (c as HTMLInputElement).checked)).toBe(true);
+        expect(within(panel('Three')).getByTestId('agenda-ahead')).toHaveTextContent('Day 2');
+        // After a while it goes, and Day 2 leads.
+        act(() => { vi.advanceTimersByTime(KEEP_FINISHED_MS + 1000); });
+        await waitFor(() => expect(next()).toHaveTextContent('Day 2'));
+        expect(next()).not.toHaveTextContent('Day 1');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a plan that has not started says when it starts and can still be read; one read ahead says how far', async () => {
       const { service } = installTestService();
       await service.startPlan('stock:gospels-30', { pacing: 'fixed', startDate: '2026-10-05' });
       const mine = await threeReadingPlan(service, 'Ahead');
@@ -117,59 +195,74 @@ describe('AgendaTab', () => {
       await service.setDayDone(b.id, 1, true);
       await service.setDayDone(b.id, 2, true);
       render(<Harness />);
-      await screen.findByTestId('agenda-progress');
-      expect(tile(GOSPELS)).toHaveTextContent('This plan starts on Oct 5, 2026.');
-      await waitFor(() => expect(tile('Ahead')).toHaveTextContent('1 day ahead'));
+      await screen.findByTestId('agenda-plans');
+      expect(panel(GOSPELS)).toHaveTextContent('This plan starts on Oct 5, 2026.');
+      expect(within(panel(GOSPELS)).getByTestId('agenda-next')).toHaveTextContent('Day 1');
+      await waitFor(() => expect(panel('Ahead')).toHaveTextContent('1 day ahead'));
     });
 
-    it('a paused plan has no tile', async () => {
-      const { service } = installTestService();
-      await service.startPlan('stock:gospels-30');
-      const b = await service.startPlan('stock:nt-90');
-      await service.pause(b.id);
-      render(<Harness />);
-      await screen.findByTestId('agenda-progress');
-      expect(tiles()).toHaveLength(1);
-      expect(tile(GOSPELS)).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'New Testament in 90 days' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Resume' })).not.toBeInTheDocument();
-    });
-
-    it('with only paused plans there are no tiles at all', async () => {
-      const { service } = installTestService();
-      const a = await service.startPlan('stock:gospels-30');
-      await service.pause(a.id);
-      render(<Harness />);
-      await screen.findByTestId('agenda-tab');
-      expect(screen.queryByTestId('agenda-progress')).not.toBeInTheDocument();
-    });
-  });
-
-  describe('behind notice', () => {
-    it('a fixed plan that is behind has a warning line whose Reschedule hands over the plan', async () => {
-      const { service } = installTestService();
-      await service.startPlan('stock:gospels-30');
-      const b = await service.startPlan('stock:gospels-30', { pacing: 'fixed', startDate: '2026-09-29' });
-      const user = userEvent.setup();
-      render(<Harness />);
-      const lines = await screen.findAllByTestId('behind-line');
-      expect(lines).toHaveLength(1);
-      expect(lines[0]).toHaveTextContent(`${GOSPELS} is 2 days behind schedule.`);
-      await user.click(screen.getByRole('button', { name: 'Reschedule' }));
-      expect(onReschedule).toHaveBeenCalledWith(b.id);
-    });
-
-    it('no warning for a paused plan, a flexible plan or one that is level', async () => {
+    it('no warning for a paused plan or a flexible plan; a paused plan still has its panel', async () => {
       const { service } = installTestService();
       const a = await service.startPlan('stock:gospels-30', { pacing: 'fixed', startDate: '2026-09-25' });
       await service.pause(a.id);
-      await service.startPlan('stock:gospels-30', { startDate: '2026-09-25' });
-      const c = await service.startPlan('stock:gospels-30', { pacing: 'fixed', startDate: '2026-09-30' });
-      await service.setDayDone(c.id, 1, true);
+      await service.startPlan('stock:nt-90', { startDate: '2026-09-25' });
       render(<Harness />);
-      await screen.findByTestId('agenda-tab');
+      await screen.findByTestId('agenda-plans');
+      expect(panels()).toHaveLength(2);
+      expect(panel(GOSPELS)).toHaveTextContent('Paused');
       expect(screen.queryByTestId('behind-line')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Reschedule' })).not.toBeInTheDocument();
+    });
+
+    it('Add (below the plans) and the plan menu\'s Plan settings and Remove hand over to the pane', async () => {
+      const { service } = installTestService();
+      const a = await service.startPlan('stock:gospels-30');
+      const user = userEvent.setup();
+      render(<Harness />);
+      await screen.findByTestId('agenda-plans');
+      await user.click(screen.getByRole('button', { name: '+ Add another plan' }));
+      expect(onAdd).toHaveBeenCalled();
+      // Below the last plan.
+      expect(screen.getByTestId('agenda-plans').compareDocumentPosition(screen.getByRole('button', { name: '+ Add another plan' })))
+        .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      // The rest is in the plan's menu.
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: `Options: ${GOSPELS}` }));
+      expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((m) => m.textContent))
+        .toEqual(['Calendar', 'View full plan', 'Plan settings', 'Remove plan…']);
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      // The button toggles it.
+      await user.click(screen.getByRole('button', { name: `Options: ${GOSPELS}` }));
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: `Options: ${GOSPELS}` }));
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      fromMenu(GOSPELS, 'Plan settings');
+      expect(onOpenSettings).toHaveBeenCalledWith(a.id);
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      fromMenu(GOSPELS, 'Remove plan…');
+      expect(onRemove).toHaveBeenCalledWith(a.id);
+    });
+
+    it('a plan\'s Calendar shows only that plan; Back returns to the panels; All plans shows only with several', async () => {
+      const { service } = installTestService();
+      await service.startPlan('stock:gospels-30');
+      const user = userEvent.setup();
+      const first = render(<Harness />);
+      await screen.findByTestId('agenda-plans');
+      expect(screen.queryByRole('button', { name: 'Calendar: All plans' })).not.toBeInTheDocument();
+      first.unmount();
+      const mine = await threeReadingPlan(service);
+      await service.startPlan(mine.key);
+      render(<Harness />);
+      await screen.findByTestId('agenda-plans');
+      expect(screen.getByRole('button', { name: 'Calendar: All plans' })).toBeInTheDocument();
+      fromMenu('Three', 'Calendar');
+      const today = listDate('2026-10-01');
+      expect(within(today).getAllByTestId('agenda-reading')).toHaveLength(3);
+      expect(today).not.toHaveTextContent(`${GOSPELS} ·`);
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      expect(await screen.findByTestId('agenda-plans')).toBeInTheDocument();
     });
   });
 
@@ -180,6 +273,7 @@ describe('AgendaTab', () => {
       const plan = (await service.detail(e.id)).plan;
       const user = userEvent.setup();
       render(<Harness />);
+      await openCalendar();
       await screen.findByTestId('agenda-list');
       expect(screen.getByRole('radio', { name: 'List' })).toHaveAttribute('aria-checked', 'true');
       expect(listDates()).toEqual(['2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04', '2026-10-05', '2026-10-06', '2026-10-07']);
@@ -196,6 +290,7 @@ describe('AgendaTab', () => {
       const { service } = installTestService();
       await service.startPlan('stock:gospels-30', { pacing: 'fixed', startDate: '2026-09-28' });
       render(<Harness />);
+      await openCalendar();
       await screen.findByTestId('agenda-list');
       expect(listDates()[0]).toBe('2026-09-28');
       expect(listDates().at(-1)).toBe('2026-10-07');
@@ -207,6 +302,7 @@ describe('AgendaTab', () => {
       const { service } = installTestService();
       await service.startPlan('stock:gospels-30', { pacing: 'fixed', startDate: '2026-09-10' });
       render(<Harness />);
+      await openCalendar();
       await screen.findByTestId('agenda-list');
       expect(listDates()[0]).toBe('2026-09-24');
     });
@@ -217,6 +313,7 @@ describe('AgendaTab', () => {
       await service.setDayDone(e.id, 1, true);
       await service.setDayDone(e.id, 2, true);
       render(<Harness />);
+      await openCalendar();
       await screen.findByTestId('agenda-list');
       expect(listDates()[0]).toBe('2026-09-30');
     });
@@ -227,6 +324,7 @@ describe('AgendaTab', () => {
       const e = await service.startPlan(mine.key);
       const user = userEvent.setup();
       render(<Harness />);
+      await openCalendar();
       await screen.findByTestId('agenda-list');
       const name = `Mark ${text(mine.days[0].readings[1])} as read`;
       await user.click(within(listDate('2026-10-01')).getByRole('checkbox', { name }));
@@ -242,6 +340,7 @@ describe('AgendaTab', () => {
       const mine = await threeReadingPlan(service);
       await service.startPlan(mine.key);
       render(<Harness />);
+      await openCalendar();
       await screen.findByTestId('agenda-list');
       const today = listDate('2026-10-01');
       expect(within(today).getAllByTestId('agenda-reading')).toHaveLength(4);
@@ -256,6 +355,7 @@ describe('AgendaTab', () => {
       await service.startPlan('stock:gospels-30', { pacing: 'fixed' });
       const user = userEvent.setup();
       render(<Harness />);
+      await openCalendar();
       await chooseView(user, 'Week');
       const week = await screen.findByTestId('agenda-week');
       // 2026-10-01 is a Thursday; weeks start on Monday.
@@ -283,6 +383,7 @@ describe('AgendaTab', () => {
       await service.startPlan('stock:gospels-30', { pacing: 'fixed' });
       const user = userEvent.setup();
       render(<Harness weekStart={0} />);
+      await openCalendar();
       await chooseView(user, 'Week');
       await screen.findByTestId('agenda-week');
       expect(weekDays()[0]).toHaveAttribute('data-date', '2026-09-27');
@@ -295,6 +396,7 @@ describe('AgendaTab', () => {
       const plan = (await service.detail(e.id)).plan;
       const user = userEvent.setup();
       render(<Harness />);
+      await openCalendar();
       await chooseView(user, 'Week');
       await screen.findByTestId('agenda-week');
       // The selected block starts on today's (first unread) date, with its readings below.
@@ -315,6 +417,7 @@ describe('AgendaTab', () => {
       const plan = (await service.detail(e.id)).plan;
       const user = userEvent.setup();
       render(<Harness />);
+      await openCalendar();
       await chooseView(user, 'Month');
       const cal = await screen.findByTestId('month-calendar');
       expect(cal).toHaveAttribute('data-size', 'compact');
@@ -340,6 +443,7 @@ describe('AgendaTab', () => {
       const e = await service.startPlan(mine.key, { pacing: 'fixed' });
       const user = userEvent.setup();
       render(<Harness />);
+      await openCalendar();
       await chooseView(user, 'Month');
       await screen.findByTestId('month-calendar');
       await user.click(monthCell('2026-10-02'));
@@ -355,6 +459,7 @@ describe('AgendaTab', () => {
       await service.startPlan('stock:gospels-30', { pacing: 'fixed' });
       const user = userEvent.setup();
       render(<Harness />);
+      await openCalendar();
       await chooseView(user, 'Month');
       await screen.findByTestId('month-calendar');
       await user.click(screen.getByRole('button', { name: 'Next month' }));
@@ -375,6 +480,7 @@ describe('AgendaTab', () => {
         await service.setReadingDone(e.id, 5, 0, true);
         const user = userEvent.setup();
         render(<Harness />);
+        await openCalendar();
         await chooseView(user, 'Month');
         await screen.findByTestId('month-calendar');
         expect(monthCell('2026-10-05')).toHaveAttribute('data-state', 'done');
@@ -414,6 +520,7 @@ describe('AgendaTab', () => {
       await service.setReadingDone(b.id, 1, 0, true);
       const user = userEvent.setup();
       render(<Harness />);
+      await openCalendar();
       await chooseView(user, 'Week');
       await screen.findByTestId('agenda-week');
       const weekStates = new Map(weekDays().map((d) => [d.getAttribute('data-date')!, d.getAttribute('data-state')]));
@@ -440,12 +547,14 @@ describe('AgendaTab', () => {
       await service.startPlan('stock:gospels-30');
       const user = userEvent.setup();
       const first = render(<Harness />);
+      await openCalendar();
       await chooseView(user, 'Week');
       expect(usePreferencesStore.getState().readingPlanAgendaView).toBe('week');
       expect(usePreferencesStore.getState().getSessionData().readingPlanAgendaView).toBe('week');
       await chooseView(user, 'Month');
       first.unmount();
       render(<Harness />);
+      await openCalendar();
       expect(await screen.findByTestId('agenda-month')).toBeInTheDocument();
       expect(screen.getByRole('radio', { name: 'Month' })).toHaveAttribute('aria-checked', 'true');
     });
@@ -455,10 +564,12 @@ describe('AgendaTab', () => {
       await service.startPlan('stock:gospels-30');
       usePreferencesStore.getState().loadFromSession({ readingPlanAgendaView: 'week' } as never);
       const first = render(<Harness />);
+      await openCalendar();
       expect(await screen.findByTestId('agenda-week')).toBeInTheDocument();
       first.unmount();
       usePreferencesStore.getState().loadFromSession({ readingPlanAgendaView: 'bogus' } as never);
       render(<Harness />);
+      await openCalendar();
       expect(await screen.findByTestId('agenda-list')).toBeInTheDocument();
     });
   });

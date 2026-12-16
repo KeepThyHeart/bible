@@ -329,5 +329,14 @@
   "readingPlans.plans.col.actions": "Acciones",
   "readingPlans.calendar.entries": "{n, plural, one {# lectura} other {# lecturas}}",
   "readingPlans.agenda.rest": "Día de descanso",
-  "readingPlans.calendar.weekGrid": "Semana de lectura"
+  "readingPlans.calendar.weekGrid": "Semana de lectura",
+  "readingPlans.agenda.calendar": "Calendario",
+  "readingPlans.agenda.allPlans": "Todos los planes",
+  "readingPlans.agenda.tomorrow": "Mañana",
+  "readingPlans.agenda.yesterday": "Ayer",
+  "readingPlans.agenda.checkHint": "Para marcar un pasaje como leído, haga clic en su casilla.",
+  "readingPlans.agenda.options": "Opciones",
+  "readingPlans.agenda.showFullPlan": "Ver el plan completo…",
+  "readingPlans.settingsDialog.title": "Ajustes de los planes de lectura",
+  "readingPlans.agenda.addAnother": "Añadir otro plan"
 }

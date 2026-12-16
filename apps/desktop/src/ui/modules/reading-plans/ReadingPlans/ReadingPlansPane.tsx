@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReadingPlans } from '@bible/core/browser';
-import { AppPage, Notice } from '@bible/ui';
+import { AppPage, Dialog, MessageBox, Notice } from '@bible/ui';
 import { useI18n } from '../../../contexts/useI18n';
 import { getReadingPlanService } from '../readingPlansAPI';
 import { openPlanReading } from '../useActiveReadingStore';
@@ -14,7 +14,6 @@ import { useReadingPlanData } from './readingPlanData';
 import ReadingPlanDetail from './ReadingPlanDetail';
 import PlanEditorView from './PlanEditorView';
 import AgendaTab from './AgendaTab';
-import PlansTab from './PlansTab';
 import RescheduleDialog from './RescheduleDialog';
 import type { ReschedulePreview } from './RescheduleDialog';
 import { SettingsGroupSection } from '../../../components/PreferencesDialog/SettingsGroupSection';
@@ -26,9 +25,7 @@ import type { PlanSettingsMode } from './PlanSettingsDialog';
 /** `APP_WILL_HIDE_EVENT` of `apps/DesktopAppStage` (not imported: the stage imports the app views). */
 const APP_WILL_HIDE_EVENT = 'app:will-hide';
 
-type AppTab = 'agenda' | 'plans' | 'settings';
-
-/** Inside the Plans tab: the list, or one of the views it opens. */
+/** The plan cards, or one of the views they open (each with Back to the cards). */
 type View =
   | { kind: 'home' }
   | { kind: 'add' }
@@ -40,13 +37,12 @@ type SettingsTarget = { kind: 'start'; planKey: string } | { kind: 'edit'; id: s
 const EMPTY_PROGRESS: ReadingPlans.ProgressIndex = new Map();
 const EMPTY_COMPLETIONS: ReadingPlans.Completion[] = [];
 const STATUS_ORDER: Record<ReadingPlans.Enrollment['status'], number> = { active: 0, paused: 1, completed: 2 };
-const TAB_PREFIX = 'rp-app';
 
 /**
- * Reading plans app (tasks 0073, 0222): three tabs on the shared `AppPage`. Agenda: how each plan stands and what to
- * read (list, week or month). Plans: the plans followed, adding one (library, editor) and a plan's full view.
- * Settings: the reading-plan settings. One settings dialog serves starting and editing a plan; one Reschedule
- * dialog serves a plan that has fallen behind.
+ * Reading plans app (tasks 0073, 0222) on the shared `AppPage`, without tabs: one card per plan (how it stands, what
+ * to read next, its calendar), and in place of the cards the views they open: adding a plan (library, editor) and a
+ * plan's full view. The reading-plan settings open in a dialog from the title row. One settings dialog serves
+ * starting and editing a plan; one Reschedule dialog serves a plan that has fallen behind.
  */
 const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
   const { t, locale } = useI18n();
@@ -65,12 +61,13 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
   useEffect(() => { void refreshStore(); }, [refreshStore]);
   const { data, loaded, error: dataError } = useReadingPlanData();
 
-  const [appTab, setAppTab] = useState<AppTab>('agenda');
+  const [showSettings, setShowSettings] = useState(false);
   const [view, setView] = useState<View>({ kind: 'home' });
   const [rescheduleId, setRescheduleId] = useState<string | null>(null);
   const weekStart: 0 | 1 = usePreferencesStore((st) => st.readingPlanWeekStart) === 'sunday' ? 0 : 1;
   const [settings, setSettings] = useState<SettingsTarget>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [removeId, setRemoveId] = useState<string | null>(null);
   const focusHeading = useRef(false);
 
   const ordered = useMemo(
@@ -82,10 +79,7 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
   const error = actionError ?? dataError ?? storeError;
 
   const go = (next: View) => { setActionError(null); setView(next); };
-  const showPlan = (id: string, highlight: { day: number; index: number } | null = null) => {
-    setAppTab('plans');
-    go({ kind: 'plan', id, highlight });
-  };
+  const showPlan = (id: string, highlight: { day: number; index: number } | null = null) => go({ kind: 'plan', id, highlight });
   const run = useCallback(async (fn: () => Promise<unknown>) => {
     try {
       setActionError(null);
@@ -100,7 +94,7 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const [epoch, setEpoch] = useState(0);
   useEffect(() => {
-    const onHide = () => { setSettings(null); setRescheduleId(null); setView({ kind: 'home' }); setAppTab('agenda'); setEpoch((n) => n + 1); };
+    const onHide = () => { setSettings(null); setRescheduleId(null); setRemoveId(null); setShowSettings(false); setView({ kind: 'home' }); setEpoch((n) => n + 1); };
     window.addEventListener(APP_WILL_HIDE_EVENT, onHide);
     return () => window.removeEventListener(APP_WILL_HIDE_EVENT, onHide);
   }, []);
@@ -121,7 +115,7 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
     if (view.kind !== 'home' || !focusHeading.current) return;
     focusHeading.current = false;
     rootRef.current?.querySelector<HTMLHeadingElement>('h1')?.focus({ preventScroll: true });
-  }, [view, appTab]);
+  }, [view]);
 
   const settingsMode: PlanSettingsMode | null = (() => {
     if (!settings) return null;
@@ -146,6 +140,7 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
       progress: data.progress.get(e.id) ?? EMPTY_PROGRESS,
       displayName: displayName(e.planKey, e.planName),
     }));
+  const removing = removeId ? data.enrollments.find((e) => e.id === removeId) : undefined;
   const rescheduling = rescheduleId ? data.details.get(rescheduleId) : undefined;
   const undoTarget = scheduleUndo ? data.enrollments.find((e) => e.id === scheduleUndo.enrollmentId) : undefined;
   const undo = undoTarget ? validScheduleUndo(scheduleUndo, undoTarget, todayDate) : null;
@@ -169,15 +164,19 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
     </Notice>
   ) : null;
 
-  const agendaTab = () => {
+  const agenda = () => {
     if (!storeLoaded || !loaded) return <div aria-busy="true" />;
     if (ordered.length === 0) {
       return (
-        <div className="flex flex-col items-start gap-sm" data-testid="reading-plans-empty">
-          <h2 className="m-0 text-lg font-medium">{t('readingPlans.empty.title')}</h2>
-          <p className="m-0 text-sm kth-text-muted">{t('readingPlans.empty.body')}</p>
-          <button type="button" className="kth-btn kth-btn--primary" onClick={() => { setAppTab('plans'); go({ kind: 'add' }); }}>
-            {t('readingPlans.nav.add')}
+        // No plan yet: one centred call to action (the page's only one), with what a plan gives.
+        <div className="flex flex-col items-center text-center gap-md" data-testid="reading-plans-empty"
+          style={{ paddingBlock: 'var(--kth-space-8, 2rem)', maxInlineSize: '28rem', marginInline: 'auto' }}>
+          <h2 className="m-0 text-xl font-semibold">{t('readingPlans.empty.title')}</h2>
+          <p className="m-0 kth-text-muted">{t('readingPlans.empty.body')}</p>
+          <button type="button" className="kth-btn kth-btn--primary"
+            style={{ fontSize: '1.1em', paddingBlock: 'var(--kth-space-3)', paddingInline: 'var(--kth-space-6, 1.5rem)' }}
+            onClick={() => go({ kind: 'add' })}>
+            + {t('readingPlans.nav.add')}
           </button>
         </div>
       );
@@ -194,11 +193,14 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
         onOpenReading={(id, r) => openPlanReading({ enrollmentId: id, ...r })}
         onViewPlan={(id) => showPlan(id)}
         onReschedule={setRescheduleId}
+        onAdd={() => go({ kind: 'add' })}
+        onOpenSettings={openSettings}
+        onRemove={setRemoveId}
       />
     );
   };
 
-  const plansTab = () => {
+  const content = () => {
     if (view.kind === 'add') {
       return (
         <AddPlanView
@@ -238,23 +240,7 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
         />
       );
     }
-    if (!storeLoaded || !loaded) return <div aria-busy="true" />;
-    return (
-      <PlansTab
-        rows={ordered.map((e) => ({ enrollment: e, detail: data.details.get(e.id), displayName: displayName(e.planKey, e.planName) }))}
-        labels={labels}
-        onAdd={() => go({ kind: 'add' })}
-        onViewPlan={(id) => go({ kind: 'plan', id, highlight: null })}
-        onOpenSettings={openSettings}
-      />
-    );
-  };
-
-  const changeTab = (id: string) => {
-    setActionError(null);
-    setAppTab(id as AppTab);
-    // Coming back to Plans starts from its list.
-    if (id === 'plans') setView({ kind: 'home' });
+    return agenda();
   };
 
   return (
@@ -263,27 +249,31 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
       <AppPage
         key={epoch}
         title={t('readingPlans.title')}
-        actions={asApp ? (
-          <button type="button" className="kth-btn" onClick={() => { void openReadingPlansBeside().catch((err: unknown) => setActionError(err instanceof Error ? err.message : String(err))); }}>
-            {rpTextWith(t, 'readingPlans.home.openBeside', 'Open beside the Bible')}
-          </button>
-        ) : undefined}
-        idPrefix={TAB_PREFIX}
-        tabsLabel={t('readingPlans.title')}
-        tab={appTab}
-        onTabChange={changeTab}
-        tabs={[
-          { id: 'agenda', label: rpTextWith(t, 'readingPlans.tab.agenda', 'Agenda') },
-          { id: 'plans', label: rpTextWith(t, 'readingPlans.tab.plans', 'Plans') },
-          { id: 'settings', label: rpTextWith(t, 'readingPlans.tab.settings', 'Settings') },
-        ]}
+        actions={(
+          <>
+            {asApp ? (
+              <button type="button" className="kth-btn" onClick={() => { void openReadingPlansBeside().catch((err: unknown) => setActionError(err instanceof Error ? err.message : String(err))); }}>
+                {rpTextWith(t, 'readingPlans.home.openBeside', 'Open beside the Bible')}
+              </button>
+            ) : null}
+            <button type="button" className="kth-btn" aria-haspopup="dialog" onClick={() => setShowSettings(true)}>
+              {rpTextWith(t, 'readingPlans.tab.settings', 'Settings')}
+            </button>
+          </>
+        )}
       >
         {error ? <Notice tone="error">{t('readingPlans.error', { message: error })}</Notice> : null}
         {undoNotice}
-        {appTab === 'agenda' ? agendaTab() : null}
-        {appTab === 'plans' ? plansTab() : null}
-        {appTab === 'settings' ? <SettingsGroupSection group="readingPlans" /> : null}
+        {content()}
       </AppPage>
+      <Dialog
+        open={showSettings}
+        onClose={() => setShowSettings(false)}
+        title={rpTextWith(t, 'readingPlans.settingsDialog.title', 'Reading plan settings')}
+        size="md"
+      >
+        <SettingsGroupSection group="readingPlans" />
+      </Dialog>
       {rescheduling ? (
         <RescheduleDialog
           open={rescheduleId !== null}
@@ -313,6 +303,20 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
           onSwitchToFlexible={() => { void run(() => service.switchToFlexible(rescheduling.enrollment.id)); }}
         />
       ) : null}
+      <MessageBox
+        open={removing !== undefined}
+        tone="danger"
+        title={t('readingPlans.settings.removeTitle')}
+        message={removing ? t('readingPlans.action.removeConfirm', { name: displayName(removing.planKey, removing.planName) }) : ''}
+        confirmLabel={t('readingPlans.action.confirmRemove')}
+        cancelLabel={labels.todayCard.cancel}
+        onConfirm={() => {
+          const id = removeId;
+          setRemoveId(null);
+          if (id) void run(() => service.removeEnrollment(id));
+        }}
+        onCancel={() => setRemoveId(null)}
+      />
       <PlanSettingsDialog
         mode={settingsMode}
         open={settingsMode !== null}
@@ -323,7 +327,6 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
         onStarted={(enrollment) => {
           focusHeading.current = true;
           setSettings(null);
-          setAppTab('agenda');
           go({ kind: 'home' });
           void enrollment;
         }}

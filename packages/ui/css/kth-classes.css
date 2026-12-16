@@ -650,7 +650,9 @@
   block-size: 100%;
   min-block-size: 0;
   overflow: auto;
-  padding: var(--kth-space-4);
+  /* The inline padding grows with the room the page has (a % of its container's width), so a wide window sets the
+     content off from the app rail; a narrow pane keeps the plain 16px. */
+  padding: var(--kth-space-4) clamp(var(--kth-space-4), 4%, 3rem);
   color: var(--kth-text);
   /* An app page is read, not dense chrome: a step above the UI size (13px -> 15px at the defaults), still following
      the reader's UI size and scale. */
@@ -1726,6 +1728,10 @@
 .kth-link:where(:hover) { color: var(--kth-accent-hover); text-decoration: underline; }
 .kth-link:where(:focus-visible) { outline: 2px solid var(--kth-focus); outline-offset: 2px; border-radius: 2px; }
 .kth-link:where(:disabled) { opacity: 0.5; cursor: not-allowed; text-decoration: none; }
+/* --muted: a quiet secondary action (light grey until hovered or focused): the muted text colour taken a step
+   towards the background, so it is fainter in light and dark themes alike. */
+.kth-link--muted { color: color-mix(in srgb, var(--kth-text-muted) 75%, var(--kth-bg)); }
+.kth-link--muted:where(:hover, :focus-visible) { color: var(--kth-accent-hover); }
 
 /* --- Muted text helper ---------------------------------------------------------------------------------- */
 .kth-text-muted { color: var(--kth-text-muted); }

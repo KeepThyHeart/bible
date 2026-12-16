@@ -329,5 +329,14 @@
   "readingPlans.plans.col.actions": "کارها",
   "readingPlans.calendar.entries": "{n, plural, one {# خواندن} other {# خواندن}}",
   "readingPlans.agenda.rest": "روز استراحت",
-  "readingPlans.calendar.weekGrid": "هفتهٔ مطالعه"
+  "readingPlans.calendar.weekGrid": "هفتهٔ مطالعه",
+  "readingPlans.agenda.calendar": "تقویم",
+  "readingPlans.agenda.allPlans": "همهٔ برنامه‌ها",
+  "readingPlans.agenda.tomorrow": "فردا",
+  "readingPlans.agenda.yesterday": "دیروز",
+  "readingPlans.agenda.checkHint": "برای علامت‌گذاری یک بخش به‌عنوان خوانده‌شده، روی کادر آن کلیک کنید.",
+  "readingPlans.agenda.options": "گزینه‌ها",
+  "readingPlans.agenda.showFullPlan": "نمایش کل برنامه…",
+  "readingPlans.settingsDialog.title": "تنظیمات برنامه‌های مطالعه",
+  "readingPlans.agenda.addAnother": "افزودن برنامهٔ دیگر"
 }

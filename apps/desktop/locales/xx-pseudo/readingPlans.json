@@ -329,5 +329,14 @@
   "readingPlans.plans.col.actions": "⟦Åçţîøñš ··⟧",
   "readingPlans.calendar.entries": "⟦{n, plural, one {# reading} other {# readings}} ··⟧",
   "readingPlans.agenda.rest": "⟦Ŕéšţ ðåý ··⟧",
-  "readingPlans.calendar.weekGrid": "⟦Ŕéåðîñĝ ŵééķ ···⟧"
+  "readingPlans.calendar.weekGrid": "⟦Ŕéåðîñĝ ŵééķ ···⟧",
+  "readingPlans.agenda.calendar": "⟦Çåļéñðåŕ ··⟧",
+  "readingPlans.agenda.allPlans": "⟦Åļļ þļåñš ··⟧",
+  "readingPlans.agenda.tomorrow": "⟦Ţøɱøŕŕøŵ ··⟧",
+  "readingPlans.agenda.yesterday": "⟦Ýéšţéŕðåý ··⟧",
+  "readingPlans.agenda.checkHint": "⟦Ţø ɱåŕķ å þåššåĝé åš ŕéåð, çļîçķ îţš çĥéçķƀøẋ. ·············⟧",
+  "readingPlans.agenda.options": "⟦Øþţîøñš ··⟧",
+  "readingPlans.agenda.showFullPlan": "⟦Šĥøŵ ƒüļļ þļåñ… ····⟧",
+  "readingPlans.settingsDialog.title": "⟦Ŕéåðîñĝ þļåñ šéţţîñĝš ······⟧",
+  "readingPlans.agenda.addAnother": "⟦Åðð åñøţĥéŕ þļåñ ····⟧"
 }

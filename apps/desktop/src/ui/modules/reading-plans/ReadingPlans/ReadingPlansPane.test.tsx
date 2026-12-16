@@ -34,18 +34,14 @@ const GOSPELS = 'The Gospels in 30 days';
 const NT = 'New Testament in 90 days';
 
 const agendaTab = async () => screen.findByTestId('agenda-tab');
-const tiles = () => screen.queryAllByTestId('agenda-plan-tile');
-const tile = (name: string) => {
-  const t = tiles().find((r) => within(r).queryByRole('button', { name }));
-  if (!t) throw new Error(`no agenda tile for ${name}`);
+const panels = () => screen.queryAllByTestId('agenda-plan-panel');
+const panel = (name: string) => {
+  const t = panels().find((r) => within(r).queryByRole('heading', { name }));
+  if (!t) throw new Error(`no agenda panel for ${name}`);
   return t;
 };
-/** The readings of one date in the Agenda list. */
-const listDate = (date: string) => {
-  const el = screen.getByTestId('agenda-list').querySelector(`[data-date="${date}"]`);
-  if (!el) throw new Error(`no list date ${date}`);
-  return el as HTMLElement;
-};
+/** The "Up next" readings of a plan's Agenda panel. */
+const upNext = (name: string) => within(panel(name)).getByTestId('agenda-next');
 
 /** Open the Reschedule dialog from the behind line in Agenda. */
 async function openReschedule(user: ReturnType<typeof userEvent.setup>) {
@@ -58,25 +54,28 @@ describe('ReadingPlansPane', () => {
   beforeEach(() => { navigate.mockClear(); openBeside.mockClear(); window.localStorage.clear(); });
   afterEach(() => { uninstallTestService(); resetActiveReadingForTests(); resetReadingPlanNavForTests(); window.localStorage.clear(); });
 
-  it('has an h1 heading that can take focus, and the Agenda / Plans / Settings tabs', async () => {
+  it('has an h1 heading that can take focus, no tabs, and a Settings button', async () => {
     installTestService();
     render(<ReadingPlansPane />);
     const h1 = await screen.findByRole('heading', { level: 1 });
     expect(h1).toHaveAttribute('tabindex', '-1');
     expect(h1).toHaveTextContent('Reading plans');
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Agenda', 'Plans', 'Settings']);
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    // No tabs: the plans are the page.
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
   });
 
-  it('the Settings tab shows the reading-plan settings', async () => {
+  it('Settings opens the reading-plan settings in a dialog', async () => {
     installTestService();
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
     await screen.findByTestId('reading-plans-empty');
-    await user.click(screen.getByRole('tab', { name: 'Settings' }));
-    expect(await screen.findByTestId('settings-group-readingPlans')).toBeInTheDocument();
-    expect(screen.queryByTestId('agenda-tab')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reading plan settings' });
+    expect(within(dialog).getByTestId('settings-group-readingPlans')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByTestId('reading-plans-empty')).toBeInTheDocument();
   });
 
   it('goes from the empty state to Add, starts a plan in the dialog and lands on Agenda with the plan in the table', async () => {
@@ -84,8 +83,7 @@ describe('ReadingPlansPane', () => {
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
     expect(await screen.findByTestId('reading-plans-empty')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Add reading plan' }));
-    expect(screen.getByRole('tab', { name: 'Plans' })).toHaveAttribute('aria-selected', 'true');
+    await user.click(screen.getByRole('button', { name: '+ Add reading plan' }));
     await user.click(await screen.findByRole('button', { name: `Start Reading Plan: ${GOSPELS}` }));
 
     const dialog = await screen.findByRole('dialog');
@@ -93,12 +91,11 @@ describe('ReadingPlansPane', () => {
     expect(within(dialog).getAllByRole('checkbox')).toHaveLength(7);
     await user.click(within(dialog).getByRole('button', { name: `Start Reading Plan: ${GOSPELS}` }));
 
-    const progress = await screen.findByTestId('agenda-progress');
-    expect(screen.getByRole('tab', { name: 'Agenda' })).toHaveAttribute('aria-selected', 'true');
-    expect(within(progress).getAllByTestId('agenda-plan-tile')).toHaveLength(1);
-    expect(within(progress).getByRole('button', { name: GOSPELS })).toBeInTheDocument();
-    expect(within(progress).getByRole('progressbar', { name: `${GOSPELS}: Plan progress` })).toBeInTheDocument();
-    expect(within(listDate('2026-10-01')).getByRole('checkbox', { name: 'Mark Matthew 1-5 as read' })).not.toBeChecked();
+    await screen.findByTestId('agenda-plans');
+    expect(panels()).toHaveLength(1);
+    expect(within(panel(GOSPELS)).getByRole('heading', { name: GOSPELS })).toBeInTheDocument();
+    expect(within(panel(GOSPELS)).getByRole('progressbar', { name: `${GOSPELS}: Plan progress` })).toBeInTheDocument();
+    expect(within(upNext(GOSPELS)).getByRole('checkbox', { name: 'Mark Matthew 1-5 as read' })).not.toBeChecked();
   });
 
   // Product bug: `headingRef` (ReadingPlansPane.tsx) is no longer attached to anything since the pane moved to
@@ -108,64 +105,68 @@ describe('ReadingPlansPane', () => {
     installTestService();
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
-    await user.click(await screen.findByRole('button', { name: 'Add reading plan' }));
+    await user.click(await screen.findByRole('button', { name: '+ Add reading plan' }));
     await user.click(await screen.findByRole('button', { name: `Start Reading Plan: ${GOSPELS}` }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: `Start Reading Plan: ${GOSPELS}` }));
-    await screen.findByTestId('agenda-progress');
+    await screen.findByTestId('agenda-plans');
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
   });
 
-  it('ticking a reading in the Agenda list ticks it; unticking works', async () => {
+  it('ticking a reading in an Agenda panel ticks it; unticking works', async () => {
     const { service } = installTestService();
     const e = await service.startPlan('stock:gospels-30');
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
-    const list = await screen.findByTestId('agenda-list');
-    await user.click(within(list).getByRole('checkbox', { name: 'Mark Matthew 1-5 as read' }));
+    await screen.findByTestId('agenda-plans');
+    // Day 2 is read ahead: ticked, it stays on the panel, checked.
+    const ahead = () => within(panel(GOSPELS)).getByTestId('agenda-ahead');
+    const name = within(ahead()).getAllByRole('checkbox')[0].getAttribute('aria-label')!;
+    await user.click(within(ahead()).getByRole('checkbox', { name }));
+    await waitFor(async () => expect(await service.dayProgress(e.id, 2)).toEqual([0]));
+    await waitFor(() => expect(within(panel(GOSPELS)).getByRole('checkbox', { name })).toBeChecked());
+    await user.click(within(panel(GOSPELS)).getByRole('checkbox', { name }));
+    await waitFor(async () => expect(await service.dayProgress(e.id, 2)).toEqual([]));
+    // Ticking Day 1's only reading finishes the day; it stays on the panel, ticked, and can be unticked.
+    await user.click(within(upNext(GOSPELS)).getByRole('checkbox', { name: 'Mark Matthew 1-5 as read' }));
     await waitFor(async () => expect(await service.dayProgress(e.id, 1)).toEqual([0]));
-    await waitFor(() => expect(within(screen.getByTestId('agenda-list')).getByRole('checkbox', { name: 'Mark Matthew 1-5 as read' })).toBeChecked());
-    await user.click(within(screen.getByTestId('agenda-list')).getByRole('checkbox', { name: 'Mark Matthew 1-5 as read' }));
+    await waitFor(() => expect(within(upNext(GOSPELS)).getByRole('checkbox', { name: 'Mark Matthew 1-5 as read' })).toBeChecked());
+    await user.click(within(upNext(GOSPELS)).getByRole('checkbox', { name: 'Mark Matthew 1-5 as read' }));
     await waitFor(async () => expect(await service.dayProgress(e.id, 1)).toEqual([]));
   });
 
-  it('opening a reading in the Agenda list opens it without ticking it', async () => {
+  it('opening a reading in an Agenda panel opens it without ticking it, also one ahead', async () => {
     const { service } = installTestService();
     const e = await service.startPlan('stock:gospels-30');
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
-    await screen.findByTestId('agenda-list');
-    await user.click(within(listDate('2026-10-01')).getByRole('button', { name: 'Open Matthew 1-5' }));
+    await screen.findByTestId('agenda-plans');
+    await user.click(within(upNext(GOSPELS)).getByRole('button', { name: 'Open Matthew 1-5' }));
     expect(navigate).toHaveBeenCalledWith(expect.any(Number));
     expect(await service.dayProgress(e.id, 1)).toEqual([]);
     await waitFor(() => expect(useActiveReadingStore.getState().ref).toMatchObject({ enrollmentId: e.id, day: 1, index: 0 }));
 
     navigate.mockClear();
-    await user.click(within(listDate('2026-10-02')).getByRole('button', { name: /^Open / }));
+    await user.click(within(panel(GOSPELS)).getAllByRole('button', { name: /^Open / })[1]);
     expect(navigate).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(useActiveReadingStore.getState().ref).toMatchObject({ enrollmentId: e.id, day: 2, index: 0 }));
   });
 
-  it('several plans all appear in the Agenda tiles and list', async () => {
+  it('several plans each have an Agenda panel; Show full plan opens one', async () => {
     const { service } = installTestService();
     const a = await service.startPlan('stock:gospels-30');
     await service.startPlan('stock:nt-90');
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
     await agendaTab();
-    await waitFor(() => expect(tiles()).toHaveLength(2));
-    expect(tile(GOSPELS)).toBeInTheDocument();
-    expect(tile(NT)).toBeInTheDocument();
-    const today = listDate('2026-10-01');
-    expect(today).toHaveTextContent(`${GOSPELS} ·`);
-    expect(today).toHaveTextContent(`${NT} ·`);
-    expect(within(today).getAllByTestId('agenda-reading').length).toBeGreaterThanOrEqual(2);
-    // A plan name on its tile opens that plan in the Plans tab.
-    await user.click(within(tile(GOSPELS)).getByRole('button', { name: GOSPELS }));
+    await waitFor(() => expect(panels()).toHaveLength(2));
+    expect(upNext(GOSPELS)).toHaveTextContent('Matthew 1-5');
+    expect(upNext(NT)).toHaveTextContent('Day 1');
+    // "Show full plan…" on its card opens that plan.
+    await user.click(within(panel(GOSPELS)).getByRole('button', { name: `Show full plan… ${GOSPELS}` }));
     expect(await screen.findByTestId('detail-stub')).toHaveAttribute('data-id', a.id);
-    expect(screen.getByRole('tab', { name: 'Plans' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('a paused plan has no Agenda tile; Resume plan in its Plan settings brings it back', async () => {
+  it('a paused plan says so on its Agenda panel; Resume plan in its Plan settings resumes it', async () => {
     const { service } = installTestService();
     await service.startPlan('stock:gospels-30');
     const b = await service.startPlan('stock:nt-90');
@@ -173,22 +174,41 @@ describe('ReadingPlansPane', () => {
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
     await agendaTab();
-    await waitFor(() => expect(tiles()).toHaveLength(1));
-    expect(tile(GOSPELS)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: NT })).not.toBeInTheDocument();
-    // Paused, it lays nothing ahead: today's list is only the other plan's.
-    expect(listDate('2026-10-01')).not.toHaveTextContent(NT);
+    await waitFor(() => expect(panels()).toHaveLength(2));
+    expect(panel(NT)).toHaveTextContent('Paused');
+    expect(panel(GOSPELS)).not.toHaveTextContent('Paused');
 
-    await user.click(screen.getByRole('tab', { name: 'Plans' }));
-    expect((await screen.findAllByTestId('plans-row')).find((r) => within(r).queryByRole('button', { name: NT }))).toHaveTextContent('Paused');
-    await user.click(screen.getByRole('button', { name: `Plan settings: ${NT}` }));
+    await user.click(within(panel(NT)).getByRole('button', { name: `Options: ${NT}` }));
+    await user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Plan settings' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Resume plan' }));
     await waitFor(async () => expect((await service.enrollments()).find((e) => e.id === b.id)?.status).toBe('active'));
-    await user.click(screen.getByRole('tab', { name: 'Agenda' }));
-    await waitFor(() => expect(tiles()).toHaveLength(2));
+    await waitFor(() => expect(panel(NT)).not.toHaveTextContent('Paused'));
   });
 
-  it('the reader\'s deep link opens the plan in the Plans tab; Back returns to the Plans list', async () => {
+  it('Add reading plan and Remove (asked first) work from the Agenda', async () => {
+    const { service } = installTestService();
+    await service.startPlan('stock:gospels-30');
+    await service.startPlan('stock:nt-90');
+    const user = userEvent.setup();
+    render(<ReadingPlansPane />);
+    await waitFor(() => expect(panels()).toHaveLength(2));
+    await user.click(within(panel(NT)).getByRole('button', { name: `Options: ${NT}` }));
+    await user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Remove plan…' }));
+    const box = await screen.findByRole('alertdialog');
+    expect(box).toHaveTextContent(`Remove ${NT}? Your progress in this plan will be deleted.`);
+    await user.click(within(box).getByRole('button', { name: 'Cancel' }));
+    expect(await service.enrollments()).toHaveLength(2);
+    await user.click(within(panel(NT)).getByRole('button', { name: `Options: ${NT}` }));
+    await user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Remove plan…' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove plan' }));
+    await waitFor(async () => expect(await service.enrollments()).toHaveLength(1));
+    await waitFor(() => expect(panels()).toHaveLength(1));
+
+    await user.click(screen.getByRole('button', { name: '+ Add another plan' }));
+    expect(await screen.findByRole('heading', { name: 'Add a reading plan' })).toBeInTheDocument();
+  });
+
+  it('the reader\'s deep link opens the full plan; Back returns to the plan cards', async () => {
     const { service } = installTestService();
     await service.startPlan('stock:gospels-30');
     const b = await service.startPlan('stock:nt-90');
@@ -199,11 +219,10 @@ describe('ReadingPlansPane', () => {
     const stub = await screen.findByTestId('detail-stub');
     expect(stub).toHaveAttribute('data-id', b.id);
     expect(stub).toHaveAttribute('data-highlight', '2:0');
-    expect(screen.getByRole('tab', { name: 'Plans' })).toHaveAttribute('aria-selected', 'true');
     expect(useReadingPlanNavStore.getState().request).toBeNull();
     await user.click(within(stub).getByRole('button', { name: 'Back' }));
-    expect(await screen.findByTestId('plans-tab')).toBeInTheDocument();
-    expect(screen.getAllByTestId('plans-row')).toHaveLength(2);
+    await screen.findByTestId('agenda-plans');
+    expect(panels()).toHaveLength(2);
     expect(screen.queryByTestId('detail-stub')).not.toBeInTheDocument();
   });
 
@@ -220,8 +239,8 @@ describe('ReadingPlansPane', () => {
     await service.startPlan('stock:gospels-30', { startDate: '2026-09-25', pacing: 'fixed' });
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
-    expect(await screen.findByTestId('behind-line')).toHaveTextContent(`${GOSPELS} is 6 days behind schedule.`);
-    expect(tile(GOSPELS)).toHaveTextContent('6 days behind');
+    expect(await screen.findByTestId('behind-line')).toHaveTextContent('You are 6 days behind schedule');
+    expect(upNext(GOSPELS)).toHaveTextContent('Day 1');
     const dialog = await openReschedule(user);
     expect(dialog).toHaveTextContent(`Reschedule ${GOSPELS}`);
     expect(dialog).toHaveTextContent('You are 6 days behind schedule');
@@ -317,15 +336,17 @@ describe('ReadingPlansPane', () => {
     expect(openBeside).toHaveBeenCalledTimes(1);
   });
 
-  it('Plan settings (from the Plans tab) edits the plan on Save, and Remove asks in a message box', async () => {
+  it('Plan settings (from the card\'s menu) edits the plan on Save, and Remove asks in a message box', async () => {
     const { service } = installTestService();
     await service.startPlan('stock:gospels-30');
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
     await agendaTab();
-    await user.click(screen.getByRole('tab', { name: 'Plans' }));
-    const settingsButton = `Plan settings: ${GOSPELS}`;
-    await user.click(await screen.findByRole('button', { name: settingsButton }));
+    const openSettings = async () => {
+      await user.click(screen.getByRole('button', { name: `Options: ${GOSPELS}` }));
+      await user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Plan settings' }));
+    };
+    await openSettings();
     const dialog = await screen.findByRole('dialog');
     const sun = within(dialog).getByRole('checkbox', { name: 'Sun' });
     expect(sun).toBeChecked();
@@ -336,7 +357,7 @@ describe('ReadingPlansPane', () => {
     await waitFor(async () => expect((await service.enrollments())[0].readingDays).toEqual([1, 2, 3, 4, 5, 6]));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: settingsButton }));
+    await openSettings();
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove plan…' }));
     const box = await screen.findByRole('alertdialog');
     await user.click(within(box).getByRole('button', { name: 'Cancel' }));
@@ -347,14 +368,14 @@ describe('ReadingPlansPane', () => {
     expect(await screen.findByTestId('reading-plans-empty')).toBeInTheDocument();
   });
 
-  it('the full plan view opens from the Plans tab and its settings button opens Plan settings', async () => {
+  it('the full plan view opens from the card\'s menu and its settings button opens Plan settings', async () => {
     const { service } = installTestService();
     const e = await service.startPlan('stock:gospels-30');
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
     await agendaTab();
-    await user.click(screen.getByRole('tab', { name: 'Plans' }));
-    await user.click(await screen.findByRole('button', { name: `View full plan: ${GOSPELS}` }));
+    await user.click(screen.getByRole('button', { name: `Options: ${GOSPELS}` }));
+    await user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'View full plan' }));
     const stub = await screen.findByTestId('detail-stub');
     expect(stub).toHaveAttribute('data-id', e.id);
     expect(stub).toHaveAttribute('data-highlight', '');
@@ -362,26 +383,24 @@ describe('ReadingPlansPane', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
-  it('leaving the Plans tab and coming back starts from its list', async () => {
+  it('Add opens in place of the cards, and Back returns to them', async () => {
     const { service } = installTestService();
     await service.startPlan('stock:gospels-30');
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
     await agendaTab();
-    await user.click(within(tile(GOSPELS)).getByRole('button', { name: GOSPELS }));
-    await screen.findByTestId('detail-stub');
-    await user.click(screen.getByRole('tab', { name: 'Agenda' }));
-    await screen.findByTestId('agenda-tab');
-    await user.click(screen.getByRole('tab', { name: 'Plans' }));
-    expect(await screen.findByTestId('plans-tab')).toBeInTheDocument();
-    expect(screen.queryByTestId('detail-stub')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '+ Add another plan' }));
+    expect(await screen.findByRole('heading', { name: 'Add a reading plan' })).toBeInTheDocument();
+    expect(screen.queryByTestId('agenda-tab')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByTestId('agenda-plans')).toBeInTheDocument();
   });
 
   it('opens the editor from Add and returns to Add with Back', async () => {
     installTestService();
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
-    await user.click(await screen.findByRole('button', { name: 'Add reading plan' }));
+    await user.click(await screen.findByRole('button', { name: '+ Add reading plan' }));
     await user.click(await screen.findByRole('button', { name: 'Create custom plan' }));
     expect(await screen.findByTestId('editor-stub')).toHaveTextContent('null');
     await user.click(screen.getByRole('button', { name: 'Back' }));
@@ -393,7 +412,7 @@ describe('ReadingPlansPane', () => {
     const plan = await service.savePlan({ name: 'Mine', days: [{ readings: [{ start: 1001001, end: 1001031 }] }] } as never);
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
-    await user.click(await screen.findByRole('button', { name: 'Add reading plan' }));
+    await user.click(await screen.findByRole('button', { name: '+ Add reading plan' }));
     await user.click(await screen.findByRole('button', { name: 'Delete Mine' }));
     const box = await screen.findByRole('alertdialog');
     expect(within(box).getByText(/Delete the plan Mine\?/)).toBeInTheDocument();
@@ -402,7 +421,7 @@ describe('ReadingPlansPane', () => {
     expect(screen.getByRole('heading', { name: 'Add a reading plan' })).toBeInTheDocument();
   });
 
-  it('docked in Study it leaves the reader\'s request to the app, and resets to Agenda when its app is hidden', async () => {
+  it('docked in Study it leaves the reader\'s request to the app, and closes its dialogs when its app is hidden', async () => {
     const { service } = installTestService();
     const e = await service.startPlan('stock:gospels-30');
     const user = userEvent.setup();
@@ -412,15 +431,13 @@ describe('ReadingPlansPane', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(useReadingPlanNavStore.getState().request).not.toBeNull();
     expect(screen.queryByTestId('detail-stub')).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Agenda' })).toHaveAttribute('aria-selected', 'true');
     useReadingPlanNavStore.getState().consume();
 
-    await user.click(screen.getByRole('tab', { name: 'Plans' }));
-    await user.click(await screen.findByRole('button', { name: `Plan settings: ${GOSPELS}` }));
+    await user.click(screen.getByRole('button', { name: `Options: ${GOSPELS}` }));
+    await user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Plan settings' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     act(() => { window.dispatchEvent(new Event('app:will-hide')); });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByRole('tab', { name: 'Agenda' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByTestId('agenda-tab')).toBeInTheDocument();
   });
 

@@ -329,5 +329,14 @@
   "readingPlans.plans.col.actions": "Actions",
   "readingPlans.calendar.entries": "{n, plural, one {# reading} other {# readings}}",
   "readingPlans.agenda.rest": "Rest day",
-  "readingPlans.calendar.weekGrid": "Reading week"
+  "readingPlans.calendar.weekGrid": "Reading week",
+  "readingPlans.agenda.calendar": "Calendar",
+  "readingPlans.agenda.allPlans": "All plans",
+  "readingPlans.agenda.tomorrow": "Tomorrow",
+  "readingPlans.agenda.yesterday": "Yesterday",
+  "readingPlans.agenda.checkHint": "To mark a passage as read, click its checkbox.",
+  "readingPlans.agenda.options": "Options",
+  "readingPlans.agenda.showFullPlan": "Show full plan…",
+  "readingPlans.settingsDialog.title": "Reading plan settings",
+  "readingPlans.agenda.addAnother": "Add another plan"
 }

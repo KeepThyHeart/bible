@@ -329,5 +329,14 @@
   "readingPlans.plans.col.actions": "Ações",
   "readingPlans.calendar.entries": "{n, plural, one {# leitura} other {# leituras}}",
   "readingPlans.agenda.rest": "Dia de descanso",
-  "readingPlans.calendar.weekGrid": "Semana de leitura"
+  "readingPlans.calendar.weekGrid": "Semana de leitura",
+  "readingPlans.agenda.calendar": "Calendário",
+  "readingPlans.agenda.allPlans": "Todos os planos",
+  "readingPlans.agenda.tomorrow": "Amanhã",
+  "readingPlans.agenda.yesterday": "Ontem",
+  "readingPlans.agenda.checkHint": "Para marcar uma passagem como lida, clique na caixa de seleção dela.",
+  "readingPlans.agenda.options": "Opções",
+  "readingPlans.agenda.showFullPlan": "Mostrar o plano completo…",
+  "readingPlans.settingsDialog.title": "Configurações dos planos de leitura",
+  "readingPlans.agenda.addAnother": "Adicionar outro plano"
 }

@@ -329,5 +329,14 @@
   "readingPlans.plans.col.actions": "الإجراءات",
   "readingPlans.calendar.entries": "{n, plural, one {قراءة واحدة} two {قراءتان} few {# قراءات} many {# قراءة} other {# قراءة}}",
   "readingPlans.agenda.rest": "يوم راحة",
-  "readingPlans.calendar.weekGrid": "أسبوع القراءة"
+  "readingPlans.calendar.weekGrid": "أسبوع القراءة",
+  "readingPlans.agenda.calendar": "التقويم",
+  "readingPlans.agenda.allPlans": "كل الخطط",
+  "readingPlans.agenda.tomorrow": "غدًا",
+  "readingPlans.agenda.yesterday": "أمس",
+  "readingPlans.agenda.checkHint": "لتعليم مقطع كمقروء، انقر مربع الاختيار بجانبه.",
+  "readingPlans.agenda.options": "خيارات",
+  "readingPlans.agenda.showFullPlan": "عرض الخطة كاملة…",
+  "readingPlans.settingsDialog.title": "إعدادات خطط القراءة",
+  "readingPlans.agenda.addAnother": "إضافة خطة أخرى"
 }

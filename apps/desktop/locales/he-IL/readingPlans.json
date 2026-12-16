@@ -329,5 +329,14 @@
   "readingPlans.plans.col.actions": "פעולות",
   "readingPlans.calendar.entries": "{n, plural, one {קריאה אחת} other {# קריאות}}",
   "readingPlans.agenda.rest": "יום מנוחה",
-  "readingPlans.calendar.weekGrid": "שבוע קריאה"
+  "readingPlans.calendar.weekGrid": "שבוע קריאה",
+  "readingPlans.agenda.calendar": "לוח שנה",
+  "readingPlans.agenda.allPlans": "כל התוכניות",
+  "readingPlans.agenda.tomorrow": "מחר",
+  "readingPlans.agenda.yesterday": "אתמול",
+  "readingPlans.agenda.checkHint": "כדי לסמן קטע כנקרא, לחצו על תיבת הסימון שלו.",
+  "readingPlans.agenda.options": "אפשרויות",
+  "readingPlans.agenda.showFullPlan": "הצגת התוכנית המלאה…",
+  "readingPlans.settingsDialog.title": "הגדרות תוכניות קריאה",
+  "readingPlans.agenda.addAnother": "הוספת תוכנית נוספת"
 }

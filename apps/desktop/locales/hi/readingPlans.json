@@ -329,5 +329,14 @@
   "readingPlans.plans.col.actions": "कार्रवाइयाँ",
   "readingPlans.calendar.entries": "{n, plural, one {# पाठ} other {# पाठ}}",
   "readingPlans.agenda.rest": "विश्राम दिवस",
-  "readingPlans.calendar.weekGrid": "पठन सप्ताह"
+  "readingPlans.calendar.weekGrid": "पठन सप्ताह",
+  "readingPlans.agenda.calendar": "कैलेंडर",
+  "readingPlans.agenda.allPlans": "सभी योजनाएँ",
+  "readingPlans.agenda.tomorrow": "कल",
+  "readingPlans.agenda.yesterday": "बीता कल",
+  "readingPlans.agenda.checkHint": "किसी अंश को पढ़ा हुआ चिह्नित करने के लिए उसके चेकबॉक्स पर क्लिक करें।",
+  "readingPlans.agenda.options": "विकल्प",
+  "readingPlans.agenda.showFullPlan": "पूरी योजना दिखाएँ…",
+  "readingPlans.settingsDialog.title": "पठन योजना सेटिंग्स",
+  "readingPlans.agenda.addAnother": "एक और योजना जोड़ें"
 }

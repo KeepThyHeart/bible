@@ -329,5 +329,14 @@
   "readingPlans.plans.col.actions": "Действия",
   "readingPlans.calendar.entries": "{n, plural, one {# чтение} few {# чтения} many {# чтений} other {# чтения}}",
   "readingPlans.agenda.rest": "День отдыха",
-  "readingPlans.calendar.weekGrid": "Неделя чтения"
+  "readingPlans.calendar.weekGrid": "Неделя чтения",
+  "readingPlans.agenda.calendar": "Календарь",
+  "readingPlans.agenda.allPlans": "Все планы",
+  "readingPlans.agenda.tomorrow": "Завтра",
+  "readingPlans.agenda.yesterday": "Вчера",
+  "readingPlans.agenda.checkHint": "Чтобы отметить отрывок как прочитанный, нажмите на его флажок.",
+  "readingPlans.agenda.options": "Параметры",
+  "readingPlans.agenda.showFullPlan": "Показать весь план…",
+  "readingPlans.settingsDialog.title": "Настройки планов чтения",
+  "readingPlans.agenda.addAnother": "Добавить ещё план"
 }

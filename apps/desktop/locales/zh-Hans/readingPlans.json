@@ -329,5 +329,14 @@
   "readingPlans.plans.col.actions": "操作",
   "readingPlans.calendar.entries": "{n} 段读经",
   "readingPlans.agenda.rest": "休息日",
-  "readingPlans.calendar.weekGrid": "读经周"
+  "readingPlans.calendar.weekGrid": "读经周",
+  "readingPlans.agenda.calendar": "日历",
+  "readingPlans.agenda.allPlans": "全部计划",
+  "readingPlans.agenda.tomorrow": "明天",
+  "readingPlans.agenda.yesterday": "昨天",
+  "readingPlans.agenda.checkHint": "要将某段经文标为已读，请点击它的复选框。",
+  "readingPlans.agenda.options": "选项",
+  "readingPlans.agenda.showFullPlan": "显示完整计划…",
+  "readingPlans.settingsDialog.title": "读经计划设置",
+  "readingPlans.agenda.addAnother": "再添加一个计划"
 }
