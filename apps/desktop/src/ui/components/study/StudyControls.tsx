@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../contexts/useI18n';
 import { StudyModeOptions } from '../../stores/useBibleStore';
+import { useStudyControlsStore } from '../../stores/useStudyControlsStore';
 
 interface StudyControlsProps {
   options: StudyModeOptions;
@@ -12,6 +13,11 @@ interface StudyControlsProps {
 /**
  * Control panel for Study Mode features
  * Allows toggling footnotes, cross-references, interlinear, etc.
+ *
+ * Collapsed to a single disclosure button until the reader opens it (the
+ * state is shared by every Study pane and remembered - see
+ * `useStudyControlsStore`), so the options are one click away but not in the
+ * way of the text.
  */
 const StudyControls: React.FC<StudyControlsProps> = ({
   options,
@@ -20,17 +26,40 @@ const StudyControls: React.FC<StudyControlsProps> = ({
   onOptionsChange
 }) => {
   const { t } = useI18n();
+  const open = useStudyControlsStore((state) => state.open);
+  const toggle = useStudyControlsStore((state) => state.toggle);
   return (
     <section
-      className="bg-surface-secondary border border-border-secondary rounded-lg p-4 mb-4"
+      className={`bg-surface-secondary border border-border-secondary rounded-lg ${open ? 'p-4' : 'px-3 py-1.5'} mb-2`}
       data-testid="study-controls"
       aria-labelledby="study-controls-heading"
     >
-      <h3 id="study-controls-heading" className="text-sm font-semibold text-text-primary uppercase tracking-wide mb-3">
-        {t('studyControls.heading')}
+      <h3 id="study-controls-heading" className="m-0">
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          aria-controls="study-controls-body"
+          data-testid="study-controls-toggle"
+          className="flex w-full items-center gap-2 text-start text-sm font-semibold text-text-primary uppercase tracking-wide cursor-pointer"
+        >
+          <svg
+            className={`w-3 h-3 flex-shrink-0 transition-transform ${open ? 'rotate-90' : 'rtl-mirror'}`}
+            aria-hidden="true"
+            focusable="false"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M9 5l7 7-7 7" />
+          </svg>
+          {t('studyControls.heading')}
+        </button>
       </h3>
 
-      <div className="space-y-2">
+      <div id="study-controls-body" hidden={!open}>
+      {open && (<>
+      <div className="space-y-2 mt-3">
         {/* Footnotes toggle */}
         <label className="flex items-center gap-2 cursor-pointer">
           <input
@@ -131,6 +160,21 @@ const StudyControls: React.FC<StudyControlsProps> = ({
                 </label>
               </fieldset>
             )}
+
+            {/* The Strong's-number row. Off by default: the original-language
+                word is itself the Strong's link. */}
+            {options.showInterlinear && (
+              <label className="flex items-center gap-2 cursor-pointer ms-6" data-testid="strongs-numbers-toggle">
+                <input
+                  type="checkbox"
+                  checked={options.showStrongsNumbers}
+                  onChange={(e) => onOptionsChange({ showStrongsNumbers: e.target.checked })}
+                  className="w-4 h-4 text-accent-strong border-border-secondary rounded focus:ring-accent"
+                  data-testid="strongs-numbers-checkbox"
+                />
+                <span className="text-sm text-text-secondary">{t('studyControls.showStrongsNumbers')}</span>
+              </label>
+            )}
           </>
         )}
       </div>
@@ -146,6 +190,8 @@ const StudyControls: React.FC<StudyControlsProps> = ({
           {t('studyControls.interlinearUnavailable')}
         </p>
       )}
+      </>)}
+      </div>
     </section>
   );
 };

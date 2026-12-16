@@ -61,7 +61,11 @@ const section = (order: number, id: string, titleKey: string, fallback: string):
 // Builds whose release profile drops extensions omit the Extensions section (the host never starts).
 export const HOST_PREFERENCES_SECTIONS: readonly PreferencesSectionContribution[] = ([
   section(5, 'general', 'preferencesDialog.sectionGeneral', 'General'),
-  section(10, 'typography', 'preferencesDialog.sectionTypography', 'Typography'),
+  // Updates (task 0234): manual check, channel, and the opt-in startup check. Near the top,
+  // where people look for it.
+  section(7, 'updates', 'preferencesDialog.sectionUpdates', 'Updates'),
+  // One tab for everything about text size and typefaces: Text scale / UI size, the global
+  // typography settings and the per-pane fonts. `typography` is an alias for it (PreferencesDialog).
   section(15, 'fonts', 'preferencesDialog.sectionFonts', 'Fonts'),
   section(20, 'themes', 'preferencesDialog.sectionThemes', 'Themes'),
   section(25, 'privacy', 'preferencesDialog.sectionPrivacy', 'Privacy'),
@@ -94,10 +98,10 @@ export const hostUiBinding: FeatureModuleBinding = {
   id: 'host-ui',
   views: {
     'preferences:general': prefsView(() => import('../../components/PreferencesDialog/GeneralSection').then((m) => ({ default: m.GeneralSection }))),
-    'preferences:typography': prefsView(() => import('../../components/PreferencesDialog/TypographySection').then((m) => ({ default: m.TypographySection }))),
     'preferences:fonts': prefsView(() => import('../../components/PreferencesDialog/FontsSection').then((m) => ({ default: m.FontsSection }))),
     'preferences:themes': prefsView(() => import('../../components/PreferencesDialog/ThemesSection').then((m) => ({ default: m.ThemesSection }))),
     'preferences:privacy': prefsView(() => import('../../components/PreferencesDialog/PrivacySection').then((m) => ({ default: m.PrivacySection }))),
+    'preferences:updates': prefsView(() => import('../../components/PreferencesDialog/UpdatesSection').then((m) => ({ default: m.UpdatesSection }))),
     'preferences:search': prefsView(() => import('../../components/PreferencesDialog/SearchSection').then((m) => ({ default: m.SearchSection }))),
     'preferences:extensions': prefsView(() => import('../../components/ExtensionsSection').then((m) => ({ default: m.ExtensionsSection }))),
     'preferences:apps': prefsView(() => import('../../components/PreferencesDialog/AppsSection').then((m) => ({ default: m.AppsSection }))),

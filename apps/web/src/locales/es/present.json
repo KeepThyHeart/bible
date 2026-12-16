@@ -104,7 +104,8 @@
       "notLive": "Sin emitir",
       "resetLayout": "Restablecer el diseño",
       "resizeColumns": "Cambiar el tamaño de las columnas Notas y Control",
-      "resizeRows": "Cambiar el tamaño de Control y Vista previa"
+      "resizeRows": "Cambiar el tamaño de Control y Vista previa",
+      "rightTabs": "Paneles del presentador"
     },
     "control": {
       "addToNotes": "Añadir a las notas",
@@ -129,7 +130,10 @@
       "chipReveal": "Mostrar este resaltado en la pantalla (o pulse H para el siguiente)",
       "chipPending": "El texto del versículo aún se está cargando",
       "chipsClear": "Borrar",
-      "chipsClearTip": "Quitar todos los resaltados de la pantalla (X)"
+      "chipsClearTip": "Quitar todos los resaltados de la pantalla (X)",
+      "nothing": "nada todavía",
+      "screenHidden": "Pantalla oculta",
+      "showing": "Mostrando: {label}"
     },
     "command": {
       "label": "Comando",
@@ -220,7 +224,7 @@
         "hymnLibraryUnavailable": "La biblioteca de himnos aún no se ha cargado"
       },
       "view": {
-        "notes": "Notas",
+        "notes": "Notas sin formato",
         "plan": "Plan"
       },
       "chooser": {
@@ -251,7 +255,13 @@
         "removed": "Se quitó {label}",
         "undo": "Deshacer",
         "moreFor": "Más acciones para {label}",
-        "reorderFor": "Arrastra para reordenar {label}"
+        "reorderFor": "Arrastra para reordenar {label}",
+        "edit": "Editar",
+        "editHint": "Editar este elemento",
+        "emptyHint": "Todavía no hay nada planeado. Pulse «+ Añadir» arriba para añadir un pasaje bíblico, un himno o una cita.",
+        "show": "Mostrar en pantalla",
+        "showFor": "Mostrar {label}",
+        "verses": "Estrofas {order}"
       },
       "viewsLabel": "Vistas de notas",
       "show": {
@@ -304,7 +314,8 @@
       "empty": "Su plan está vacío. Añada arriba un versículo, un himno o una cita.",
       "planLabel": "Plan",
       "removed": "Se quitó {label}",
-      "undo": "Deshacer"
+      "undo": "Deshacer",
+      "editItem": "Editar"
     },
     "hymnAddToNotesFor": "Añadir {title} a las notas",
     "viewersLabel": "Pantallas",
@@ -332,6 +343,96 @@
       "addAria": "Añadir {label} a las notas",
       "more": "{count} más",
       "fewer": "Mostrar menos"
+    },
+    "displays": {
+      "copyFollow": "Copiar enlace para seguir",
+      "end": "Terminar la presentación",
+      "ended": "La presentación ha terminado en todas las pantallas.",
+      "failedHint": "Puede seguir preparando; la vista previa funciona sin conexión.",
+      "followHint": "Un enlace para quienes siguen desde su propio teléfono.",
+      "followTitle": "Seguir la presentación",
+      "howto1": "Abre una pantalla: una ventana en este ordenador, escanea el código en otro dispositivo o escribe el código que muestra una pantalla en espera.",
+      "howto2": "Elige qué mostrar: escribe en el cuadro o pulsa ▶ en una tarjeta de tu plan.",
+      "howto3": "Avance con Siguiente y Atrás, o con las teclas de su control remoto.",
+      "howtoGotIt": "Entendido",
+      "howtoTitle": "Cómo presentar",
+      "joinHint": "En otro dispositivo, escanee este código o abra la dirección y escriba el código.",
+      "linkBad": "Ese código no funcionó",
+      "linkButton": "Vincular",
+      "linkError": "No se pudo conectar con el servidor",
+      "linkHint": "Una pantalla en espera muestra un código de 6 caracteres. Escríbalo aquí.",
+      "linkLabel": "Código de la pantalla",
+      "linkTitle": "Vincular una pantalla",
+      "linked": "Pantalla vinculada",
+      "noSession": "No hay pantallas conectadas.",
+      "openWindow": "Abrir una ventana de pantalla",
+      "openWindowHint": "Para un segundo monitor o proyector de este equipo.",
+      "sameBrowserLinked": "Se vinculó una pantalla de este navegador",
+      "screens": "Pantallas conectadas: {count}",
+      "startNew": "Iniciar una nueva presentación",
+      "starting": "Iniciando la presentación…",
+      "tab": "Pantallas",
+      "tryAgain": "Reintentar",
+      "linkUnknown": "Ese código no existe o ha caducado",
+      "linkEnded": "Esta presentación ha terminado. Empieza una nueva presentación y vuelve a intentarlo",
+      "linkStartFailed": "No se pudo iniciar una presentación a la que vincular la pantalla",
+      "linkThrottled": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
+    },
+    "helpButton": "Ayuda",
+    "history": {
+      "clear": "Borrar",
+      "clearAria": "Borrar el historial",
+      "heading": "Historial",
+      "showAria": "Mostrar {label} de nuevo"
+    },
+    "item": {
+      "addButton": "Añadir",
+      "addToPlan": "Añadir al plan",
+      "cancel": "Cancelar",
+      "chapterFailed": "No se pudo cargar este capítulo.",
+      "chapterVerses": "Versículos",
+      "chooseKind": "Elija qué añadir",
+      "displayButton": "Mostrar",
+      "displayNow": "Mostrar ahora",
+      "hymnResults": "Himnos",
+      "kindHymn": "Himno",
+      "kindLabel": "Tipo de elemento",
+      "kindPassage": "Pasaje bíblico",
+      "kindQuote": "Cita",
+      "order": "Orden:",
+      "pickHymn": "Elija un himno para escoger sus estrofas.",
+      "quoteAttribution": "Atribución",
+      "quoteText": "Cita",
+      "rangeHint": "Pulse un versículo para empezar; Mayús+clic para terminar el rango.",
+      "reference": "Referencia",
+      "referencePlaceholder": "Juan 3:16-18",
+      "referenceUnknown": "Todavía no es una referencia bíblica. Pruebe «Juan 3:16-18».",
+      "save": "Guardar",
+      "titleAdd": "Añadir un elemento",
+      "titleDisplay": "Mostrar un elemento",
+      "titleEdit": "Editar elemento",
+      "verse": "Versículo {n}",
+      "view": "Ver",
+      "viewWholeChapter": "Ver el capítulo completo",
+      "saveAndDisplay": "Guardar y mostrar"
+    },
+    "role": {
+      "controller": "Controlador",
+      "controllerText": "Quiero usar este dispositivo para controlar la presentación (por ejemplo, mi portátil).",
+      "openScreen": "Abrir la pantalla",
+      "title": "¿Para qué sirve este dispositivo?",
+      "useController": "Usar como controlador",
+      "viewer": "Visor",
+      "viewerNotice": "Este dispositivo está configurado como pantalla.",
+      "viewerText": "Esta es la pantalla para ver el contenido, como un proyector o un monitor."
+    },
+    "settings": {
+      "changeRole": "Cambiar",
+      "device": "Este dispositivo:",
+      "tab": "Ajustes",
+      "changeRoleConfirm": "Al cambiar el rol, este dispositivo deja de controlar la presentación.",
+      "changeRoleYes": "Cambiar rol",
+      "changeRoleTitle": "Cambiar rol"
     }
   }
 }

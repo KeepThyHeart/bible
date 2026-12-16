@@ -60,6 +60,15 @@ describe('parseStrongsDefinition', () => {
     expect(p.lexiconRenderings).toEqual(['(be-)love(-ed)']);
     expect(p.compareRefs).toEqual([5368]);
   });
+  it('parses the rebuilt layout (no betacode token, line break after the word)', () => {
+    const p = parseStrongsDefinition("25 ἀγαπάω\nagapao {ag-ap-ah'-o} perhaps from agan (much); to love:--(be-)love(-ed). Compare 5368.", 'Greek');
+    expect(p).toMatchObject({ number: 25, originalWord: 'ἀγαπάω', transliteration: 'agapao', pronunciation: "ag-ap-ah'-o" });
+    expect(p.sense).toBe('perhaps from agan (much); to love');
+  });
+  it('tolerates stray CJK fragments in the rebuilt layout', () => {
+    const p = parseStrongsDefinition("1537 ἐκ\nek {ek} 或 母音前用 ex {ex} or ex; a primitive preposition:--of.", 'Greek');
+    expect(p).toMatchObject({ number: 1537, originalWord: 'ἐκ', transliteration: 'ek', pronunciation: 'ek' });
+  });
   it('finds derivation', () => {
     const p = parseStrongsDefinition("26 ἀγάπη ajgavph agape {ag-ah'-pay} \n from 25; love:--(feast of) charity(-ably), dear, love.  see GREEK for 25 \n ", 'Greek');
     expect(p.derivedFrom).toBe(25);

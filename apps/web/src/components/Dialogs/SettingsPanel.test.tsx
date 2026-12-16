@@ -6,6 +6,7 @@
  * useStore is mocked to call the selector immediately (no subscription).
  * fetch is stubbed to avoid real network calls.
  */
+import { featureFlags } from '../../utils/featureFlags';
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/preact';
 import { webSettings } from '../../stores/settingsRegistry';
@@ -262,6 +263,22 @@ describe('SettingsPanel', () => {
     expect(container.querySelector('[data-section="about"]')).toBeTruthy();
   });
 
+  it('credits DB-IP in About only when usageStats is on', () => {
+    const spy = vi.spyOn(featureFlags, 'isEnabled').mockImplementation((n: string) => n === 'usageStats');
+    const { container, unmount } = render(<SettingsPanel isOpen={true} onClose={onClose} />);
+    fireEvent.click(container.querySelector<HTMLElement>('[data-tab="about"]')!);
+    const a = container.querySelector<HTMLAnchorElement>('[data-testid="about-geoip-credit"] a')!;
+    expect(a.href).toContain('https://db-ip.com');
+    expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(a.target).toBe('_blank');
+    unmount();
+    spy.mockImplementation(() => false);
+    const r2 = render(<SettingsPanel isOpen={true} onClose={onClose} />);
+    fireEvent.click(r2.container.querySelector<HTMLElement>('[data-tab="about"]')!);
+    expect(r2.container.querySelector('[data-testid="about-geoip-credit"]')).toBeNull();
+    spy.mockRestore();
+  });
+
   it('renders the language picker from selectableLocaleInfos(), not a hard-coded option', () => {
     const { container } = render(<SettingsPanel isOpen={true} onClose={onClose} />);
     fireEvent.click(container.querySelector<HTMLElement>('[data-tab="language"]')!);
@@ -513,5 +530,24 @@ describe('SettingsPanel sections with a parent tab (module fields inside Theme)'
   it('a deep link to the section opens the Theme tab', () => {
     const { container } = render(<SettingsPanel isOpen={true} onClose={onClose} scrollToSection="fixture-child" />);
     expect(container.querySelector('[data-section="theme"]')).toBeTruthy();
+  });
+});
+
+describe('SettingsPanel reference numbering control', () => {
+  it('is hidden in English and shown in Russian', async () => {
+    const i18nMod = (await import('../../i18n')).default as { language: string };
+    const { SettingsPanel } = await import('./SettingsPanel');
+    const open = () => {
+      const r = render(<SettingsPanel isOpen={true} onClose={() => {}} />);
+      fireEvent.click(r.container.querySelector<HTMLElement>('[data-tab="language"]')!);
+      return r.container;
+    };
+    expect(open().querySelector('#settings-reference-numbering')).toBeNull();
+    i18nMod.language = 'ru';
+    try {
+      expect(open().querySelector('#settings-reference-numbering')).toBeTruthy();
+    } finally {
+      i18nMod.language = 'en';
+    }
   });
 });

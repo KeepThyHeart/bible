@@ -1,24 +1,33 @@
 # Presenter
 
-**Last verified:** 5507718 (2026-11-10)
+**Last verified:** feature/presenter (2026-11-28)
 
 Drives a projected screen (or several) from the browser. The **Presenter** is a full page at `#/@present`, opened from the app switcher (rail on wide screens, the apps sheet or home-screen apps row on phones; a live dot shows while a session runs); the screen itself is the **viewer** at `/present/v/<code>`. A stripped-down **simple viewer** lives at `/present/solo`.
 
+## First run: what is this device?
+
+Opening the Presenter the first time asks what the device is (`app/setup/RoleChooser.tsx`, remembered in `present-device-role`; change it under **Settings**):
+
+- **Controller**: "I want to use this device to control the presentation (e.g., my laptop)." The controller always has a session (`app/session/ensureSession.ts`): there is no Go live step, and whatever is shown goes to the screens at once. Without a connection the preview keeps working on a local session; **Displays** offers Try again.
+- **Viewer**: "This is the screen for viewing the content, like a projector or display screen." Opens `/present/screen`.
+
 ## Layout
 
-Desktop: three panes with draggable splitters (sizes persist in `layoutPrefs.ts`).
+Desktop: notes on the left, the session on the right, with draggable splitters (sizes persist in `layoutPrefs.ts`). The right column is tabs over the Preview, split 50/50 by default; widening it never changes the split, only dragging the row splitter does.
 
 | Pane | What it does |
 |---|---|
-| **Notes** (left) | Rich-text sermon notes with a Notes / Plan toggle. Each recognised item has a solid ▶ **Show** button before its text (Ctrl/Cmd+click on the linked text also shows it; a plain click edits); a green Play marker in the left gutter follows the last item shown. An empty document shows a placeholder hint. Notes menu (save / open) in the app bar. |
-| **Control** (top right) | Status row (Live state, joined-screen count, Go live / End, **Open screen** while live, "..." menu), labelled transport buttons (Back, Hide screen / Show screen, Next), the command box, search results, a **Shown, not in notes** list, Verse / Hymn / Quote pickers. |
-| **Preview** (bottom right) | The real viewer in an iframe. Interactive and presenter-only: double-click a word to highlight it. Before Go live it runs on an offline local session. |
+| **Plan / Raw notes** (left) | A switch between **Plan** (the default: the items as cards; drag to reorder, click a card to edit it, ▶ to show it) and **Raw notes** (the rich-text editor; recognised items get a ▶ **Show** button, a click on a link opens its item dialog). **+ Add** opens the item dialog to add to the plan. |
+| **Control** tab | The command box, "Showing: ..." with a Screen hidden badge, transport (Back, Hide screen / Show screen, Next), **+ Display** (the same item dialog, showing at once), highlight chips, and **History** (everything shown, newest first; click to show again). |
+| **Displays** tab | Screens connected, a short how-to, **Open a screen window** (this computer), the join QR / code / typed address for other devices, **Link a screen** (type a waiting screen's 6-character code), follow-along link, hand-off link, Leave, End presentation. |
+| **Settings** tab | Screen text size, theme and clicker keys, Open simple viewer, Reset layout, this device's role. |
+| **Preview** (bottom right) | The real viewer in an iframe. Interactive and presenter-only: double-click a word to highlight it. |
 
-The Control "..." menu holds screen settings (text size, theme, clicker keys), join code / QR / link, handoff link, "Open simple viewer" and Reset layout. Help is only the app bar's "?" button.
+The header has a screens chip (opens Displays) and a **Help** button (task-oriented help: Get started, Prepare, Present, Screens).
 
-Going live starts with the screen hidden (hint: "The screen is hidden. Press Show screen when ready."). Anything shown from the command box or a picker that is not already in the notes goes to the **Shown, not in notes** list, each entry with Show and Add to notes. Every picker and search-result row has **Show** and **Add to notes** buttons; clicking a hymn row does not show it.
+**Item dialog** (`app/items/`): one dialog for adding to the plan (**+ Add**), showing now (**+ Display**), editing a plan card or a notes link, and making a selection an item. Tabs Bible passage | Hymn | Quote. Hymn: search by title, first line or number; each verse has a checkbox, its first line and a View toggle for the full text; Refrain after each verse; the resulting order is previewed. Passage: a reference box ("John 3:16-18"), translation, and the chapter's verses (click = start, Shift+click = end). The primary button follows the destination (Add to plan / Display now / Save); the other action is the secondary button.
 
-**Phone (<760px)** is a different layout, not the three panes: a frozen top (an **On screen** card, status, transport, Verse / Hymn / Quote buttons), a drag-reorderable **Plan** list (live item green, per-row menu, highlight chips), and the command bar pinned at the bottom. Anything shown (picker, search result, command bar) is added to the plan automatically; the picker buttons read "Add to list". There is no rich-text editor on phones.
+**Phone (<760px)** is a different layout: a frozen top (an **On screen** card, a compact row with the screens count and Displays / Settings sheets, transport, Verse / Hymn / Quote buttons), a drag-reorderable **Plan** list, and the command bar pinned at the bottom. There is no rich-text editor on phones.
 
 ## Notes smart parsing
 
@@ -71,11 +80,18 @@ Long-press next/previous on a passage steps by section (`usePresenterShortcuts`)
 
 ## Simple viewer (`/present/solo`)
 
-A single-device viewer with no session: the screen plus a subtle translucent command prompt. `/` (or the small always-visible `/` box at the bottom) opens it; it hides itself after a moment. Passage, hymn, verse, blank and clear commands work; search does not. Offered from the Presenter's Control "..." menu.
+A single-device viewer with no session: the screen plus a subtle translucent command prompt. `/` (or the small always-visible `/` box at the bottom) opens it; it hides itself after a moment. Passage, hymn, verse, blank and clear commands work; search does not. Offered from the Presenter's Settings tab.
 
-## Joining and handoff
+## Linking screens
 
-Go live creates a session with an 8-character join code (the Control "..." menu shows code, QR and link; **Open screen** in the status row opens the viewer). Screens open `/present/v/<code>`; phones can follow along at `/present/f/<code>`. The plan and notes are stored on the session, so a reload or another device resumes them. The **handoff** link gives another device control of the same session (it is a secret: copy with care); **Leave** drops this device without ending the session, **End** closes it for everyone.
+- **Controller first, another device**: the Displays tab shows a QR, the 8-character join code and a typed address; the screen opens `/present/v/<code>`. Phones can follow along at `/present/f/<code>`.
+- **Controller first, same computer**: **Open a screen window** opens `/present/screen?join=<code>` (drag it to the projector and press F for fullscreen).
+- **Screen first, controller on a phone**: `/present/screen` with nothing linked shows "Connect a controller" with a one-time 6-character code and a QR of `/present/p/<code>`. Scanning it opens the Presenter as a controller, which links the screen; or type the code under Displays > **Link a screen**. Server: `POST /api/present/screens` (a code, 30 min), `GET /api/present/screens/:code` (the screen polls it), `POST /api/present/s/:sessionId/screens` (the controller links it, control token required). The screen never holds a control token. Anyone who can see a waiting screen's code could link it, as with any QR on a projector; the screen shows a linked notice and can be unlinked.
+- **Same browser**: a waiting screen and a controller in the same browser find each other over a `BroadcastChannel` lobby (`lib/transport/lobbyChannel.ts`) and link automatically, with a notice on both ("Linked to the presenter in this browser", Unlink).
+- **Remembered**: a screen remembers what it follows (`present-screen-link`) and goes back to setup when that session ends; **Unlink this screen** is in its menu. The controller keeps its session (`present-controller-session`).
+- **Screen menu**: moving the mouse shows the screen's own options (style, size, margin, fullscreen). **Hide settings** keeps it hidden on that device (`present-viewer-menu-hidden`); mouse movement then shows only a small Settings button, and `S` toggles it.
+
+The plan and notes are stored on the session, so a reload or another device resumes them. The **handoff** link gives another device control of the same session (it is a secret: copy with care); **Leave** drops this device without ending the session, **End presentation** closes it for everyone.
 
 ## Files
 
@@ -86,13 +102,16 @@ The Presenter is a feature module (task 0123): turning it off (`localStorage['kt
 |---|---|
 | `src/modules/present/app/PresenterApp.tsx` | The page: app bar, three-pane grid, splitters |
 | `src/modules/present/app/PhoneLayout.tsx` | Phone layout; rows in `src/modules/present/app/phone/` |
-| `src/modules/present/app/control/` | Control pane: status row, transport, add row, menu; `ShownList.tsx` (the Shown, not in notes list) |
+| `src/modules/present/app/control/` | Control tab: transport, `HistoryList.tsx`, highlight chips, `sections.tsx` (join, hand-off, screen settings) |
+| `src/modules/present/app/setup/`, `src/modules/present/app/session/` | Device role and role chooser; session start (`ensureSession.ts`), same-browser lobby (`sameBrowser.ts`), Displays and Settings tabs |
+| `src/modules/present/app/items/` | The item dialog (hymn, passage, quote panels), `AddSplitButton`, `itemDialogStore` |
+| `src/modules/present/lib/ScreenApp.tsx`, `lib/screenLink.ts` | `/present/screen`: pairing, same-browser link, remembered link; the pairing API client |
 | `src/modules/present/app/notes/` | Notes pane, editor (`editor/`), detection (`detect.ts`, `hymnMatch.ts`), `notesStore.ts`, services (`services/`); `SuggestionBar.tsx` (paste review), `SelectionPopup.tsx` (selection popup) |
 | `src/modules/present/lib/command/` | Command grammar, `CommandBox`, search results, hotkey |
 | `src/modules/present/lib/solo/` | Simple viewer entry (`SoloApp.tsx`, `localSession.ts`) |
 | `src/modules/present/lib/ViewerApp.tsx` | The projection viewer |
 | `src/modules/present/lib/protocol.ts`, `src/modules/present/lib/reducer.ts` | Session state, intents (including highlight intents) |
-| `src/modules/present/stores/shownStore.ts` | Items shown but not in the notes |
+| `src/modules/present/stores/shownStore.ts` | History: everything shown, newest first |
 | `src/modules/present/lib/notesApi.ts` | Notes sync with the session |
 | `src/modules/present/study/` | Shared pieces: preview, hymn/quote pickers, help, Study companion strip (`PresentBar`, `PresentHighlightBar`) |
 | `src/modules/present/present.scss` | Strip, panel and picker styles (loaded with the module code) |

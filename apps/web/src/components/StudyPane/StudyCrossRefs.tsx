@@ -218,7 +218,14 @@ export function StudyCrossRefs({ bibleProvider }: StudyCrossRefsProps) {
       }
     }
     const verseIds = entries.map(e => e.target_verse_id);
-    const segments = collapseReferencesStructured(verseIds, { format: 'short' });
+    // The module's own order, not canon order: TSK lists the references
+    // nearest the verse first (its chapter, then its book).
+    // The verse's own chapter and book print relative to it ("19", "1:18-23"), as TSK does.
+    const segments = collapseReferencesStructured(verseIds, {
+      format: 'short',
+      preserveOrder: true,
+      contextVerseId: verseId ?? undefined,
+    });
     return segments.map((seg, i) => {
       if (seg.type === 'sep') {
         return <span key={`sep-${i}`} class="study-crossrefs__sep">{seg.text}</span>;

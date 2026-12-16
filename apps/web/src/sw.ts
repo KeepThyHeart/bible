@@ -22,7 +22,7 @@ import { clientsClaim, cacheNames } from 'workbox-core';
 import type { WorkboxPlugin } from 'workbox-core';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { ExpirationPlugin } from 'workbox-expiration';
-import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from 'workbox-precaching';
+import { addRoute, cleanupOutdatedCaches, matchPrecache, precache } from 'workbox-precaching';
 import { RangeRequestsPlugin } from 'workbox-range-requests';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
@@ -71,7 +71,7 @@ const PRECACHE_MANIFEST = self.__WB_MANIFEST;
 // failure handling are unchanged; if the HTTP cache is unavailable this costs
 // one duplicate download per file and nothing breaks.
 //
-// Registered before precacheAndRoute so its fetches start first. Kept to a few
+// Registered before precache() so its fetches start first. Kept to a few
 // at a time: over HTTP/1.1 the browser allows six connections per host, and the
 // page loading at the same moment needs some of them.
 const WARM_CONCURRENCY = 4;
@@ -112,7 +112,15 @@ async function warmHttpCache(urls: string[], concurrency: number): Promise<void>
   await Promise.all(Array.from({ length: Math.min(concurrency, urls.length) }, worker));
 }
 
-precacheAndRoute(PRECACHE_MANIFEST);
+// Precache now; the route that serves it is added further down, AFTER the
+// navigation route. Workbox's router takes the first route that matches, and the
+// precache route matches navigations too: it maps `/` to the precached
+// `index.html` (directoryIndex) and `/present/solo` to `present/solo.html`
+// (cleanURLs). Registered first (as `precacheAndRoute` did), it answered every
+// visit to `/` from the cache without asking the network, so a returning visitor
+// booted the previous build after each deploy, found it stale and waited on the
+// update before showing anything.
+precache(PRECACHE_MANIFEST);
 cleanupOutdatedCaches();
 
 // ── Navigation: network-first, cached shell only on network failure ──────────
@@ -140,6 +148,8 @@ const GAMES_PLAY_URL = new URL('games/play.html', self.location.href).href;
 /** The precache key of the page a navigation to `pathname` should get offline, else the app shell. */
 export function offlinePageFor(pathname: string): string {
   if (/(^|\/)present\/v\/[^/]+\/?$/.test(pathname)) return VIEWER_URL;
+  // The pairing screen is the viewer's page too (`ScreenApp` picks itself from the path).
+  if (/(^|\/)present\/screen\/?$/.test(pathname)) return VIEWER_URL;
   if (/(^|\/)present\/solo\/?$/.test(pathname)) return SOLO_URL;
   if (/(^|\/)watch\/?$/.test(pathname)) return WATCH_URL;
   if (/(^|\/)games\/(play|screen|solo)(\/.*)?$/.test(pathname)) return GAMES_PLAY_URL;
@@ -188,6 +198,10 @@ registerRoute(new NavigationRoute(handleNavigation, {
   // so over-matching here is the safe direction.
   denylist: [/(^|\/)api\//, /(^|\/)data\//],
 }));
+
+// Precached files (hashed chunks, fonts, the wasm engine) are served from the
+// cache. Only now, after the navigation route: see the note at precache() above.
+addRoute();
 
 // ── Runtime caching: driven entirely by the rule registry ───────────────────
 //

@@ -4,7 +4,8 @@
  *
  * Only the controls the selected format actually uses are rendered - heading
  * level means nothing to an inline quotation - which is what
- * `PassageMarkupFormatMeta.controls` is for. The two *universal* options
+ * `PassageMarkupFormatMeta.controls` is for. Parentheses and bold are further
+ * hidden while the other choices leave them nothing to apply to. The two *universal* options
  * ("Display translation", "Words of Christ in red") are not here: they are
  * `FormatOptionsPanel`, shared verbatim with the copy dialog, and rendered
  * alongside this.
@@ -68,6 +69,17 @@ const PassageMarkupOptionsPanel: React.FC<PassageMarkupOptionsPanelProps> = ({
 
   const uses = (control: keyof PassageMarkupShapeOptions): boolean => meta.controls.includes(control);
 
+  // An inline quote has no first-verse label: its reference sits beside the quotation, so "on first
+  // verse" is not offered there and reads as "before".
+  const offersFirstVerse = formatId !== 'inline-quote';
+  const referencePosition =
+    !offersFirstVerse && resolved.referencePosition === 'first-verse' ? 'before' : resolved.referencePosition;
+  const referenceOnFirstVerse = offersFirstVerse && referencePosition === 'first-verse';
+  // Each control shows only when it can change the output: parentheses go around a plain number or a
+  // first-verse reference (never a superscript), and bold needs a reference or a number to bold.
+  const showParentheses = uses('parentheses') && (resolved.verseNumbers === 'number' || referenceOnFirstVerse);
+  const showBold = uses('boldReferences') && (referencePosition !== 'none' || resolved.verseNumbers !== 'none');
+
   return (
     <div className="flex flex-wrap gap-3">
       {uses('referencePosition') && (
@@ -78,11 +90,14 @@ const PassageMarkupOptionsPanel: React.FC<PassageMarkupOptionsPanelProps> = ({
           <select
             aria-labelledby={`${baseId}-ref`}
             className={SELECT_CLASS}
-            value={resolved.referencePosition}
+            value={referencePosition}
             onChange={e => update('referencePosition', e.target.value as PassageReferencePosition)}
           >
             <option value="before">{t('ui.passageInsert.referenceBefore')}</option>
             <option value="after">{t('ui.passageInsert.referenceAfter')}</option>
+            {offersFirstVerse && (
+              <option value="first-verse">{t('ui.passageInsert.referenceFirstVerse')}</option>
+            )}
             <option value="none">{t('ui.passageInsert.referenceNone')}</option>
           </select>
         </label>
@@ -99,17 +114,36 @@ const PassageMarkupOptionsPanel: React.FC<PassageMarkupOptionsPanelProps> = ({
             value={resolved.verseNumbers}
             onChange={e => update('verseNumbers', e.target.value as VerseNumberStyle)}
           >
-            <option value="parenthetical">
-              {t('ui.passageInsert.verseNumbersParenthetical')}
-            </option>
+            <option value="number">{t('ui.passageInsert.verseNumbersNumber')}</option>
             <option value="superscript">
               {t('ui.passageInsert.verseNumbersSuperscript')}
             </option>
-            <option value="first-full">
-              {t('ui.passageInsert.verseNumbersFirstFull')}
-            </option>
             <option value="none">{t('ui.passageInsert.verseNumbersNone')}</option>
           </select>
+        </label>
+      )}
+
+      {showParentheses && (
+        <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
+          <input
+            type="checkbox"
+            className="w-3.5 h-3.5"
+            checked={resolved.parentheses}
+            onChange={e => update('parentheses', e.target.checked)}
+          />
+          {t('ui.passageInsert.parenthesesLabel')}
+        </label>
+      )}
+
+      {showBold && (
+        <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
+          <input
+            type="checkbox"
+            className="w-3.5 h-3.5"
+            checked={resolved.boldReferences}
+            onChange={e => update('boldReferences', e.target.checked)}
+          />
+          {t('ui.passageInsert.boldReferencesLabel')}
         </label>
       )}
 

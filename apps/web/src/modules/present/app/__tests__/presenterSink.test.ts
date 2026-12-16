@@ -75,16 +75,16 @@ describe('going live', () => {
     presenterShow(john, 4);
     presenterSend({ type: 'addHighlight', highlight: { verseIdStart: 43003004, textStart: 1, textEnd: 2 } });
     expect(await goLive()).toBe(true);
-    expect(started.calls.map((c: any) => c.type)).toEqual(['setTheme', 'show', 'addHighlight', 'blank']);
+    expect(started.calls.map((c: any) => c.type)).toEqual(['setTheme', 'show', 'addHighlight']);
     expect(started.calls[1]).toEqual({ type: 'show', item: john, index: 4 });
   });
 
-  it('blanks even when the local session is untouched', async () => {
+  it('does not blank the screen when the local session is untouched', async () => {
     await goLive();
-    expect(started.calls).toEqual([{ type: 'blank' }]);
+    expect(started.calls).toEqual([]);
   });
 
-  it('does not blank twice when the seed already ends blank', async () => {
+  it('keeps a blank the presenter chose, but adds none', async () => {
     presenterShow(john, 4);
     presenterSend({ type: 'blank' });
     await goLive();
@@ -97,13 +97,13 @@ describe('going live', () => {
 });
 
 describe('shown recording', () => {
-  it('records ad hoc shows but not shows from the notes', () => {
+  it('records every show as history, including shows from the notes', () => {
     presenterShow(john, 1);
     presenterSend({ type: 'show', item: john });
     expect(shownStore.items).toHaveLength(1);
     shownStore.clear();
     presenterShowFromNotes(john, 1);
-    expect(shownStore.items).toEqual([]);
+    expect(shownStore.items).toHaveLength(1);
     expect(presenterState()?.live).toEqual(john);
   });
 });

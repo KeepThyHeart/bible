@@ -13,6 +13,7 @@ import {
 } from './crossStoreBridge';
 import { whenContextService } from '../services/WhenContextService';
 import { useToastStore } from './useToastStore';
+import { useNetworkStore } from './useNetworkStore';
 import { moduleAPI } from './module/moduleAPI';
 
 // ============================================================================
@@ -154,6 +155,14 @@ export interface PerformSearchOptions {
   semantic?: boolean;
 }
 
+/**
+ * What the Ideas results area can be told. Beyond the service's own notices,
+ * `webBlocked` is raised in the renderer: Ideas search needs the online
+ * service (no local pack) and the master "Allow web requests" switch is off,
+ * so no search was sent.
+ */
+export type SemanticNoticeState = NonNullable<SemanticSearchExReply['notice']> | { kind: 'webBlocked' };
+
 interface SearchState {
   // Search query and results
   query: string;
@@ -227,7 +236,7 @@ interface SearchState {
   consentDialogOpen: boolean;
   /** Where the last semantic rows came from, and the note about it. */
   semanticSource: SemanticSearchExReply['source'] | null;
-  semanticNotice: SemanticSearchExReply['notice'] | null;
+  semanticNotice: SemanticNoticeState | null;
   semanticRateLimit: SemanticSearchExReply['rateLimit'] | null;
 
   // Strong's word family state (populated when a Strong's-number query is searched)
@@ -333,6 +342,13 @@ interface SearchState {
   // Actions - Semantic Search
   toggleSemanticMode: () => void;
   setSemanticMode: (mode: boolean) => void;
+  /**
+   * Switch to Ideas search the way the user's choice should: when it can only
+   * run online and web requests are off, ask to turn them on first (native
+   * confirmation, worded for Ideas). Resolves true when Ideas is now selected;
+   * false (and stays in keyword mode) when they decline.
+   */
+  requestIdeasMode: () => Promise<boolean>;
   performSemanticSearch: (query?: string, opts?: { sessionId?: string; reveal?: boolean }) => Promise<void>;
   checkSemanticAvailability: () => Promise<void>;
   /** Read (and cache) the remote option's status. Never throws; failure means "not configured". */
@@ -457,6 +473,30 @@ export function isIdeasSelectable(s: Pick<SearchState, 'semanticAvailable' | 're
 }
 
 /**
+ * True when Ideas search can only be answered by the online service (no local
+ * pack) and the master "Allow web requests" switch is known to be off. Callers
+ * pass the network store's values (`loaded` guards the fail-closed default).
+ */
+export function ideasNeedsWebRequests(
+  s: Pick<SearchState, 'semanticAvailable' | 'remoteSemanticStatus'>,
+  net: { allowWebRequests: boolean; loaded: boolean },
+): boolean {
+  if (s.semanticAvailable) return false;
+  const st = s.remoteSemanticStatus;
+  if (!st?.configured || (st.source ?? 'online') !== 'online') return false;
+  return net.loaded && !net.allowWebRequests;
+}
+
+/** Hook form of `ideasNeedsWebRequests` for components. */
+export function useIdeasNeedsWebRequests(): boolean {
+  const semanticAvailable = useSearchStore((s) => s.semanticAvailable);
+  const remoteSemanticStatus = useSearchStore((s) => s.remoteSemanticStatus);
+  const allowWebRequests = useNetworkStore((s) => s.allowWebRequests);
+  const loaded = useNetworkStore((s) => s.loaded);
+  return ideasNeedsWebRequests({ semanticAvailable, remoteSemanticStatus }, { allowWebRequests, loaded });
+}
+
+/**
  * Does this semantic search have to ask first? First use of the online
  * service (consent unset, source online), or the user explicitly picking
  * Ideas again after "Don't use the online service" when nothing local can
@@ -504,7 +544,7 @@ const DEFAULT_SEARCH_OPTIONS: SearchOptions = {
  * re-fetch cannot silently drift from the original query's scope, module list
  * or Strong's word-family setting.
  */
-function buildKeywordRequestOptions(
+export function buildKeywordRequestOptions(
   state: { searchOptions: SearchOptions; includeRelatedWords: boolean; symbolOperators?: boolean },
   query: string,
   maxResults: number,
@@ -513,6 +553,12 @@ function buildKeywordRequestOptions(
   if (state.symbolOperators) options = { ...options, symbolOperators: true };
   if (state.searchOptions.scope === 'allOpenModules') {
     options = { ...options, modules: resolveOpenModuleAbbreviations() };
+  }
+  if ((state.searchOptions.scope ?? 'currentModule') === 'currentModule' && !(options.modules && options.modules.length > 0)) {
+    // "Current module" is the Bible of the active tab; without this the service searched whatever
+    // Bibles it happened to have registered (the default one), so a zh/ru/es tab found nothing.
+    const active = resolveActiveBibleModule();
+    if (active) options = { ...options, modules: [active] };
   }
   if (StrongsNumberHelper.isStrongsNumber(query.trim())) {
     options = { ...options, includeRelatedWords: state.includeRelatedWords };
@@ -1373,7 +1419,7 @@ export const useSearchStore = create<SearchState>((set, get) => {
     const { isSemanticMode, resultsForQuery } = get();
     if (isSemanticMode) {
       // Switching back to keyword mode
-      set({ isSemanticMode: false });
+      set({ isSemanticMode: false, ...(get().semanticNotice?.kind === 'webBlocked' ? { semanticNotice: null } : {}) });
       persistSemanticMode(false);
     } else {
       // Switching to semantic mode - trigger semantic search
@@ -1385,9 +1431,26 @@ export const useSearchStore = create<SearchState>((set, get) => {
     }
   },
 
+  requestIdeasMode: async () => {
+    const net = useNetworkStore.getState();
+    if (!net.loaded) await net.load();
+    if (ideasNeedsWebRequests(get(), useNetworkStore.getState())) {
+      const allowed = await useNetworkStore.getState().requestAllow(true, 'ideas');
+      if (!allowed) return false;
+    }
+    if (get().isSemanticMode) {
+      // Already in Ideas mode (blocked state): just re-run the query.
+      const q = get().resultsForQuery;
+      if (q) void get().performSemanticSearch(q);
+    } else {
+      get().setSemanticMode(true);
+    }
+    return true;
+  },
+
   setSemanticMode: (mode: boolean) => {
     if (get().isSemanticMode === mode) return;
-    set({ isSemanticMode: mode });
+    set({ isSemanticMode: mode, ...(!mode && get().semanticNotice?.kind === 'webBlocked' ? { semanticNotice: null } : {}) });
     persistSemanticMode(mode);
     const { resultsForQuery } = get();
     if (mode && resultsForQuery && isIdeasSelectable(get())) {
@@ -1483,6 +1546,28 @@ export const useSearchStore = create<SearchState>((set, get) => {
     }
 
     const ticket = beginRequest(sessionId, 'semantic');
+
+    // Web requests off with nothing local to answer: send nothing, show the
+    // blocked state (the session stays in Ideas mode; never a silent keyword
+    // fallback under an Ideas label).
+    {
+      const net = useNetworkStore.getState();
+      if (!net.loaded) await net.load();
+      if (ideasNeedsWebRequests(get(), useNetworkStore.getState())) {
+        if (!isLatestRequest(sessionId, 'semantic', ticket)) return;
+        patchSession(sessionId, {
+          semanticResults: [],
+          semanticSource: null,
+          semanticNotice: { kind: 'webBlocked' },
+          semanticRateLimit: null,
+          semanticVisibleCount: SEMANTIC_INITIAL_VISIBLE,
+          isSemanticSearching: false,
+        });
+        revealSession(sessionId, opts.reveal);
+        return;
+      }
+    }
+
     patchSession(sessionId, { isSemanticSearching: true });
 
     try {
@@ -1511,9 +1596,13 @@ export const useSearchStore = create<SearchState>((set, get) => {
         }
       }
 
+      // The hits are shown in the Bible this tab searches (so a Spanish, Portuguese or Russian
+      // Bible gets its own text); the service only knows verse ids.
+      const textModule = get().searchOptions.modules?.[0] ?? resolveActiveBibleModule() ?? undefined;
       const reply = await searchAPI.semanticSearchEx(queryToSearch, {
         maxResults: SEMANTIC_FETCH_LIMIT,
         levels: ['verse', 'paragraph'],
+        ...(textModule ? { module: textModule } : {}),
       });
 
       if (!isLatestRequest(sessionId, 'semantic', ticket)) return;
@@ -1535,6 +1624,18 @@ export const useSearchStore = create<SearchState>((set, get) => {
       if (!isLatestRequest(sessionId, 'semantic', ticket)) return;
       // With the online service configured, "nothing answered" means the user is
       // on keyword search: leave semantic mode (not persisted) and say why.
+      // A blocked network is not "unavailable": stay in Ideas mode with the blocked state.
+      if (/network_blocked|Web requests are switched off/i.test(String((error as { message?: string; code?: string })?.message ?? '') + String((error as { code?: string })?.code ?? ''))) {
+        patchSession(sessionId, {
+          semanticResults: [],
+          semanticSource: null,
+          semanticNotice: { kind: 'webBlocked' },
+          semanticRateLimit: null,
+          semanticVisibleCount: SEMANTIC_INITIAL_VISIBLE,
+          isSemanticSearching: false,
+        });
+        return;
+      }
       const st = get().remoteSemanticStatus;
       const fallbackNotice: RemoteSemantic.SemanticNotice | null = st?.configured && st.source !== 'off'
         ? (st.consent === 'declined' ? { kind: 'declined' } : { kind: 'unavailable' })

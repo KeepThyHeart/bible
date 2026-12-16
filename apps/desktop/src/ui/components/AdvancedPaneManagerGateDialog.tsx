@@ -75,6 +75,13 @@ const AdvancedPaneManagerGateDialog: React.FC<AdvancedPaneManagerGateDialogProps
           >
             {t('advancedPaneManagerGate.body')}
           </p>
+          <p
+            className="text-sm mb-4"
+            style={{ color: 'var(--theme-text-secondary)' }}
+            data-testid="advanced-pane-manager-gate-tabs-note"
+          >
+            {t('advancedPaneManagerGate.tabsAlwaysOk')}
+          </p>
 
           <label className="flex items-start gap-2 cursor-pointer mb-2">
             <input

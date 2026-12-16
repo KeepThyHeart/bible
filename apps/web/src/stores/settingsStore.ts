@@ -4,6 +4,8 @@ import { moduleStore } from './moduleStore';
 import { isValidTheme, getThemeById } from '../themes/themeRegistry';
 import type { ModuleInfo } from '../types';
 import { watchSettingsStore } from '../modules/host/readerHooks';
+import { pickBibleForUiLanguage } from '@bible/core/browser';
+import i18n from '../i18n';
 
 
 /** How many recently chosen Bible versions are remembered. */
@@ -512,7 +514,7 @@ export class SettingsStore extends Store {
    * first tab, a new tab with no tab open, a restored tab whose translation is
    * no longer installed.
    *
-   * The server's configured default (`ui.defaultModule`) when it is installed,
+   * A Bible in the UI language when one is installed, else the server's configured default (`ui.defaultModule`) when it is installed,
    * otherwise KJV when installed, then the first installed Bible, so an install without the configured
    * translation still opens on text rather than "Failed to load chapter".
    *
@@ -526,9 +528,23 @@ export class SettingsStore extends Store {
     const configured = this.serverDefaultModule;
     if (!moduleStore.loaded) return configured ?? LAST_RESORT_BIBLE;
     const installed = moduleStore.getBibleModules();
+    // A Bible in the UI language (es, pt-BR, ru, zh-Hans) comes first when one is
+    // installed: this is only the fallback for "nothing more specific", so a Bible
+    // the reader chose (a restored tab, the one on screen) never reaches here.
+    const inUiLanguage = this.getUiLanguageBible();
+    if (inUiLanguage) return inUiLanguage;
     const match = configured ? findBible(installed, configured) : undefined;
     // Configured, else KJV (the built-in preference), else whatever is installed first.
     return match?.abbreviation ?? findBible(installed, 'KJV')?.abbreviation ?? installed[0]?.abbreviation ?? configured ?? LAST_RESORT_BIBLE;
+  }
+
+  /**
+   * The installed Bible in the UI language (es, pt-BR, ru, zh-Hans), if any.
+   * Unknown (`undefined`) until the module list has loaded.
+   */
+  getUiLanguageBible(): string | undefined {
+    if (!moduleStore.loaded) return undefined;
+    return pickBibleForUiLanguage(moduleStore.getBibleModules(), i18n.language);
   }
 
   /**

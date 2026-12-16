@@ -265,6 +265,9 @@ export function stripOsisTags(text: string): string {
   return text.replace(OSIS_TAG_PATTERN, '');
 }
 
+/** Han, kana, hangul: scripts written without spaces between words. */
+const CJK_CHAR = /[\u2E80-\u9FFF\uF900-\uFAFF\uAC00-\uD7AF\u{20000}-\u{2FFFF}]/u;
+
 /**
  * Apply search term highlighting to HTML text.
  * Wraps matched terms in <strong><u> tags, using word boundaries
@@ -278,7 +281,12 @@ export function highlightSearchTerms(html: string, terms: string[]): string {
 
   for (const term of unique) {
     const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`\\b(${escaped})\\b`, 'gi');
+    // Unicode-aware boundaries: JS `\\b` only knows ASCII word characters, so it never matched
+    // Cyrillic, accented Latin (amó) or CJK. Chinese/Japanese/Korean words have no spaces to
+    // bound them, so a CJK term is matched wherever it occurs.
+    const regex = CJK_CHAR.test(term)
+      ? new RegExp(`(${escaped})`, 'giu')
+      : new RegExp(`(?<![\\p{L}\\p{N}_])(${escaped})(?![\\p{L}\\p{N}_])`, 'giu');
     result = result.replace(regex, '<strong><u>$1</u></strong>');
   }
 

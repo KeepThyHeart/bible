@@ -24,6 +24,8 @@ export {
   isSingleChapterBook,
 } from './Data/Core/BookNames';
 export { VERSE_COUNTS, verseCount } from './Data/Core/VerseCounts';
+export * from './Data/Versification/SynodalKjv';
+export * from './Data/Versification/DisplayNumbering';
 export {
   createLookUpRegistry, lookUpAll, isLookUpCandidate, normalizeLookUpText, orderLookUpGroups, strongsEntryKey,
 } from './Services/LookUp';
@@ -119,6 +121,9 @@ export * from './Services/CopyService';
 // "+ Bible Passage" in every app. Also exported from `./browser`, which is the
 // entry point a browser bundle should use.
 export * from './Services/PassageFormat';
+
+// Paragraph breaks with a version-independent fallback (shared WEB-derived set).
+export * from './Services/Paragraphs';
 
 // Search Pipeline (configurable semantic search)
 export * from './Services/Search';

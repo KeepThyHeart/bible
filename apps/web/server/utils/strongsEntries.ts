@@ -53,8 +53,15 @@ export function parseStrongsHead(definition: string, language: 'G' | 'H', entryW
     const m = /^\s*\d+\s+([^{}]+?)\s*\{([^}]*)\}\s*/.exec(def);
     if (!m) return null;
     const tokens = m[1].split(/\s+/);
-    if (tokens.length < 3 || tokens.length % 2 === 0) return null;
-    const k = (tokens.length - 1) / 2;
+    // Rebuilt module: "word(s) translit" (every leading token has Greek script, no encoded copy).
+    // Old module: "word(s) encoded(s) translit" (k Greek words, k ASCII-ised copies, then the readable form).
+    const isGreek = (t: string) => /[\u0370-\u03FF\u1F00-\u1FFF]/.test(t);
+    const greekRun = tokens.findIndex((t, i) => i > 0 && !isGreek(t));
+    const nWords = greekRun < 0 ? tokens.length : greekRun;
+    let k: number;
+    if (tokens.length >= 2 && tokens.length === nWords + 1) k = nWords; // new layout
+    else if (tokens.length >= 3 && tokens.length % 2 === 1) k = (tokens.length - 1) / 2; // old layout
+    else return null;
     return {
       word: tokens.slice(0, k).join(' '),
       transliteration: tokens[tokens.length - 1],

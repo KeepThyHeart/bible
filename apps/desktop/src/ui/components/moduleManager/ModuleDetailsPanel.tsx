@@ -28,6 +28,8 @@ import { moduleAPI } from '../../stores/module/moduleAPI';
 import { isRecommendedModule, type ModuleRow } from '../../stores/module/moduleRows';
 import type { DownloadProgress as ActiveDownload } from '../../stores/module/types';
 import { useTd } from './moduleManagerI18n';
+import { useI18n } from '../../contexts/useI18n';
+import { languageDisplayName } from './languageNames';
 import { ProgressRing } from '../shared/ProgressRing';
 import { KeywordIndexStatus } from './KeywordIndexStatus';
 
@@ -106,6 +108,7 @@ export const ModuleDetailsPanel: React.FC<ModuleDetailsPanelProps> = ({
   onUninstall,
 }) => {
   const tr = useTd();
+  const { locale } = useI18n();
 
   const headingId = useId();
   const selectedModuleDetails = useModuleStore((s) => s.selectedModuleDetails);
@@ -126,8 +129,9 @@ export const ModuleDetailsPanel: React.FC<ModuleDetailsPanelProps> = ({
     return () => clearDetails();
   }, [installedModuleId, loadModuleDetails, clearDetails]);
 
-  // Attribution + source live in the installed module's own module_info (the
-  // catalog JSON has neither), so they load per installed row.
+  // Attribution + source live in the installed module's own module_info, so they
+  // load per installed row. Before install, the catalog entry's `attribution`
+  // (copied from that same module_info when the catalog is built) stands in.
   const [provenance, setProvenance] = useState<{ moduleId: number; attribution: string | null; sourceUrl: string | null } | null>(null);
   useEffect(() => {
     setProvenance(null);
@@ -200,7 +204,7 @@ export const ModuleDetailsPanel: React.FC<ModuleDetailsPanelProps> = ({
   const licenseUrl = isHttpUrl(catalog?.license_url) ? catalog?.license_url : undefined;
   const features = catalog?.features?.filter(Boolean) ?? [];
   const tags = catalog?.tags?.filter(Boolean) ?? [];
-  const language = row.language_code ? row.language_code.toUpperCase() : undefined;
+  const language = row.language_code ? languageDisplayName(row.language_code, locale) : undefined;
   const reindexBusy = reindex.phase === 'busy';
 
   const statusLabel = (status: ActiveDownload['status']): string => {
@@ -261,7 +265,7 @@ export const ModuleDetailsPanel: React.FC<ModuleDetailsPanelProps> = ({
   addField(
     'attribution',
     tr('moduleDetails.attributionLabel', 'Attribution'),
-    shownProvenance?.attribution ? shownProvenance.attribution : undefined
+    shownProvenance?.attribution || catalog?.attribution?.trim() || undefined
   );
   addField(
     'sourceLink',

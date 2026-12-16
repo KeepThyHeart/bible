@@ -34,13 +34,13 @@ import VersePreviewTooltip from '../../VersePreviewTooltip';
 import NoteEditorVerseMenu from './NoteEditorVerseMenu';
 import VerseExpandPopover from './VerseExpandPopover';
 import { getVerseReferenceRanges } from './VerseReferencePlugin';
-import { findRangeContainingPos, findRangeAtCaret, type VerseRefRange } from './verseReferenceRanges';
+import { findRangeContainingPos, findRangeAtCaret, kjvParsedRefs, refsOf, type VerseRefRange } from './verseReferenceRanges';
 import { findExpansionRange, type ExpansionRange } from './verseExpansionRanges';
 import VerseExpansionMark, { newExpansionId } from './VerseExpansionMark';
 import VerseExpandTabExtension, { type VerseExpandRequest } from './VerseExpandTabExtension';
 import {
   getActiveTranslation,
-  fetchVersesForReference,
+  fetchVersesForRefs,
   replaceRangeWithHtml,
   insertBlockAfter,
   type ExpandFailureReason,
@@ -275,7 +275,7 @@ const NoteEditor: React.FC<NoteEditorProps> = ({
 
     let verses: CachedVerse[] | null;
     try {
-      verses = await fetchVersesForReference(request.range.ref, translation);
+      verses = await fetchVersesForRefs(refsOf(request.range), translation);
     } catch {
       setExpandNotice({ reason: 'fetch-failed', referenceText: request.range.text });
       return;
@@ -778,7 +778,7 @@ const NoteEditor: React.FC<NoteEditorProps> = ({
     const translation = getActiveTranslation();
     if (!translation) return;
 
-    const verses = await fetchVersesForReference(range.ref, translation);
+    const verses = await fetchVersesForRefs(refsOf(range), translation);
     if (!verses || verses.length === 0) return;
 
     setExpandState({ range, verses, translation });
@@ -826,13 +826,18 @@ const NoteEditor: React.FC<NoteEditorProps> = ({
     const parsed = getLocalizedReferenceParser().parse(existing.reference);
     if (!parsed.isValid) return;
 
-    const verses = await fetchVersesForReference(parsed, translation);
+    // Read the stored reference in the numbering it was written in (stamped on
+    // the mark; absent = KJV), never the current one: switching the UI language
+    // must not change which verses this fetches.
+    const kjvRefs = kjvParsedRefs(parsed, existing.numbering);
+    if (kjvRefs.length === 0) return;
+    const verses = await fetchVersesForRefs(kjvRefs, translation);
     if (!verses || verses.length === 0) return;
 
     setExpandState({
       // `range` is unused on the re-format path (the extent comes from
       // `existing`), but the popover's shape wants a reference to label with.
-      range: { from: existing.from, to: existing.to, text: existing.reference, ref: parsed },
+      range: { from: existing.from, to: existing.to, text: existing.reference, ref: kjvRefs[0], refs: kjvRefs },
       verses,
       translation,
       existing,
@@ -1005,6 +1010,7 @@ const NoteEditor: React.FC<NoteEditorProps> = ({
           initialOptions={expandState.initialOptions}
           isReformat={Boolean(expandState.existing)}
           asBlock={expandState.placement === 'after-block'}
+          referenceNumbering={expandState.existing?.numbering}
         />
       )}
 

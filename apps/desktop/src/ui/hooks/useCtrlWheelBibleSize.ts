@@ -15,7 +15,7 @@ const STEP_INTERVAL_MS = 60;
  * non-passive because React's synthetic wheel handlers are passive: without `preventDefault()` Chromium
  * would zoom the whole page as well.
  *
- * Which setting changes: Preferences > Typography's Bible size, so every non-customized pane follows. If the
+ * Which setting changes: Preferences > Fonts' typography Bible size, so every non-customized pane follows. If the
  * Bible pane has already been customized in Preferences > Fonts, that override wins on screen, so the
  * override is changed instead (it is already detached, so nothing new is detached).
  */
@@ -28,7 +28,7 @@ export function stepBibleFontSize(direction: 1 | -1): void {
 
 /**
  * Change the Bible pane's text size or line height wherever it is actually set: the Bible pane's own
- * override when Preferences > Fonts has customized it, otherwise Preferences > Typography's Bible values.
+ * override when Preferences > Fonts has customized it, otherwise Preferences > Fonts' typography Bible values.
  * Shared by Ctrl + wheel and the Bible toolbar's settings panel, so neither detaches the pane from
  * Typography as a side effect.
  */

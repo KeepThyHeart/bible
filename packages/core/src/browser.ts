@@ -56,6 +56,9 @@ export {
 } from './Data/Core/BookNames';
 export type { BookNameFormat } from './Data/Core/BookNames';
 export { VERSE_COUNTS, verseCount } from './Data/Core/VerseCounts';
+export * from './Data/Versification/SynodalKjv';
+export * from './Data/Versification/DisplayNumbering';
+export * from './Data/Core/DefaultBible';
 export {
   createLookUpRegistry, lookUpAll, isLookUpCandidate, normalizeLookUpText, orderLookUpGroups, strongsEntryKey,
 } from './Services/LookUp';
@@ -112,6 +115,10 @@ export type { SavedTemplate } from './Services/CopyService';
 // clipboard formats and the DOM-free verse-text extraction underneath them.
 // See `Services/PassageFormat/index.ts` for which export answers which need.
 export * from './Services/PassageFormat';
+
+// --- Paragraph breaks ------------------------------------------------------
+// Translation paragraph markers with a shared, version-independent fallback.
+export * from './Services/Paragraphs';
 
 // --- Dictionary definition rendering ----------------------------------------
 export {

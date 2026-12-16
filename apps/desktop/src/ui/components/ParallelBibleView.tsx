@@ -4,9 +4,11 @@ import { contentDirAttrs } from '../utils/contentDirection';
 import React, { useContext, useRef, useEffect, useState } from 'react';
 import { useI18n } from '../contexts/useI18n';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
-import { verseLabelText, verseGutterClass } from '../utils/verseLabel';
+import { verseGutterClass } from '../utils/verseLabel';
 import BiblePaneContext from './BiblePaneContext';
 import { ReaderChapterEnd } from '../modules/host/slots';
+import { useReferenceNumbering } from '../services/referenceNumbering';
+import { paneVerseLabel, paneVerseNumbers } from '../utils/paneNumbering';
 import { useVerseLabelWidth } from '../hooks/useVerseLabelWidth';
 import { useBiblePanel } from '../stores/hooks/useBiblePanel';
 import { useCommentaryStore } from '../stores/useCommentaryStore';
@@ -17,6 +19,7 @@ import { isTextSelectionActive } from '../utils/selectionUtils';
 import { getBookName } from '../utils/verseFormatting';
 import { isPrefaceVerse, getSectionHeading, SectionHeadingBlock, PREFACE_TEXT_CLASSNAME } from './bible/SectionHeading';
 import { isInSelectedRange } from '../stores/bible/internals/verseRange';
+import { resolveParagraphStarts } from '@bible/core/browser';
 
 interface BibleVerse {
   verse_id: number;
@@ -37,6 +40,7 @@ interface ParallelBibleViewProps {
 
 const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId }) => {
   const { t, localizer } = useI18n();
+  const numbering = useReferenceNumbering();
   const verseLabelMode = usePreferencesStore(st => st.typography.verseLabelMode);
   const {
     parallelVersions,
@@ -237,6 +241,11 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId }) => {
   // One content direction per column: each translation follows its own language.
   const langFor = (abbr: string) => availableBibles.find(b => b.abbreviation === abbr)?.language_code;
 
+  // Paragraph starts per version: each translation's own markers, with the
+  // shared set filling chapters it leaves unmarked.
+  const paragraphStartsByVersion = parallelVersions.map(abbr =>
+    resolveParagraphStarts(versesByVersion.get(abbr) || []));
+
   // Create verse maps for each version
   const verseMaps = parallelVersions.map(abbr => {
     const verses = versesByVersion.get(abbr) || [];
@@ -373,7 +382,7 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId }) => {
                     );
                   }
 
-                  const isParagraphStart = verse.is_paragraph_start;
+                  const isParagraphStart = paragraphStartsByVersion[colIndex].has(verse.verse_id);
                   // verse.verse === 0: a chapter preface/superscription stored as a
                   // literal verse 0 (legacy v1-style data) - no verse-number
                   // affordance, styled as secondary/italic like a heading rather
@@ -424,14 +433,14 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId }) => {
                             className={`flex-shrink-0 self-start ${verseGutterClass(verseLabelMode, 'parallel')} rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
                             aria-label={t(
                               'biblePane.selectVerse',
-                              { book: getBookName(verse.book_number), chapter: verse.chapter, verse: verse.verse, },
+                              { book: getBookName(verse.book_number), ...paneVerseNumbers(verse, numbering), },
                             )}
                           >
                             {/* <bdi> rather than a bare <span>: a bare numeral is
                                 weak-directional and would otherwise be reordered
                                 out of its column in RTL scripture. */}
                             <bdi aria-hidden="true" data-verse-label="" className="font-bold text-accent">
-                              {verseLabelText(verseLabelMode, { book: verse.book_number, chapter: verse.chapter, verse: verse.verse }, localizer)}
+                              {paneVerseLabel(verseLabelMode, verse, numbering, localizer)}
                             </bdi>
                           </button>
                         )}

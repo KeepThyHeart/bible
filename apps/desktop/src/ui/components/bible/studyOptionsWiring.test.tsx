@@ -125,9 +125,9 @@ describe('Study mode reads the toggles written for its own panel', () => {
     seedPanel();
   });
 
-  it('shows footnotes by default', () => {
+  it('hides footnotes by default (a fresh Study pane shows only the interlinear)', () => {
     renderStudyView();
-    expect(screen.getByTestId('footnotes')).toBeInTheDocument();
+    expect(screen.queryByTestId('footnotes')).not.toBeInTheDocument();
   });
 
   it('hides footnotes once the Footnotes checkbox is switched off for this panel', () => {
@@ -156,9 +156,9 @@ describe('Study mode reads the toggles written for its own panel', () => {
     expect(useBibleStore.getState().getStudyOptions('_default', TAB).showInterlinear).toBe(false);
   });
 
-  it('shows the commentary-links row by default', () => {
+  it('hides the commentary-links row by default', () => {
     renderStudyView();
-    expect(screen.getByTestId('verse-links')).toHaveAttribute('data-commentary-links', 'true');
+    expect(screen.getByTestId('verse-links')).toHaveAttribute('data-commentary-links', 'false');
   });
 
   it('hides the commentary-links row once the checkbox is switched off', () => {

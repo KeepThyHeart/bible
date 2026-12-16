@@ -34,7 +34,6 @@
   font: inherit; font-size: 14px;
   cursor: pointer;
 }
-.pzp-add--on { border-color: var(--accent-color); background: var(--bg-tertiary); }
 
 .pzp-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 10px; }
 .pzp-empty { padding: 16px 4px; text-align: center; }

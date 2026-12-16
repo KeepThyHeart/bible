@@ -10,6 +10,8 @@ import { SlotOutlet, readerToolbarItems } from '../../host/slots';
 import { Bdi } from '@bible/ui';
 import { PropsSlotOutlet, readerToolbarActions } from '../../host/slots';
 import { useIsMobile } from '../../host/useIsMobile';
+import { paneChapterLabel, paneRef } from '../../utils/paneNumbering';
+import { useReferenceNumbering } from '../../utils/referenceNumbering';
 
 /** Phone layout held upright: the toolbar's "More" menu takes display mode and module items. */
 function usePhonePortrait(): boolean {
@@ -54,6 +56,7 @@ export function BibleToolbar({ onOpenSettings }: BibleToolbarProps) {
   const moreOpenRef = useRef(false);
   moreOpenRef.current = showMore;
 
+  const numbering = useReferenceNumbering();
   if (!tab) return null;
 
   const handleTranslationSelect = (abbr: string) => {
@@ -146,9 +149,8 @@ export function BibleToolbar({ onOpenSettings }: BibleToolbarProps) {
     <div class="bible-toolbar">
       <div class="bible-toolbar__left">
         {/* History navigation - far left.
-            The back arrow is `reply` — a curved, directional glyph. The
-            circular `rotate-left` it replaced is the universal "reload" mark,
-            which is not what the button does. */}
+            The back arrow is a plain left arrow: the curved `reply` glyph read
+            as "undo", and the circular `rotate-left` before it as "reload". */}
         <div class="bible-toolbar__nav" title={t('bibleToolbar.history')} ref={historyRef}>
           <button
             class="bible-toolbar__nav-btn"
@@ -157,7 +159,7 @@ export function BibleToolbar({ onOpenSettings }: BibleToolbarProps) {
             title={t('bibleToolbar.goBack')}
             aria-label={t('bibleToolbar.goBack')}
           >
-            <i class="fa-solid fa-reply kth-rtl-mirror" />
+            <i class="fa-solid fa-arrow-left kth-rtl-mirror" />
           </button>
           {/* No forward button: Back plus the Recent Passages menu covers it,
               and the menu says where it is going by name. */}
@@ -206,7 +208,7 @@ export function BibleToolbar({ onOpenSettings }: BibleToolbarProps) {
                       >
                         <span class="bible-toolbar__history-dot" aria-hidden="true" />
                         <span class="bible-toolbar__history-label">
-                          <Bdi>{bookName} {entry.chapter}{entry.verse ? `:${entry.verse}` : ''}</Bdi>
+                          <Bdi>{paneRef(entry.book, entry.chapter, entry.verse, numbering, bookName)}</Bdi>
                         </span>
                         <span class="bible-toolbar__history-module"><Bdi>{entry.moduleAbbr}</Bdi></span>
                       </button>
@@ -236,11 +238,11 @@ export function BibleToolbar({ onOpenSettings }: BibleToolbarProps) {
             class="bible-toolbar__btn bible-toolbar__reference-btn"
             onClick={() => bibleStore.openBookPicker()}
             title={t('bibleContent.goToBookChapter')}
-            aria-label={t('bibleToolbar.currentReference', { reference: `${moduleStore.getBookName(tab.book)} ${tab.chapter}` })}
+            aria-label={t('bibleToolbar.currentReference', { reference: paneChapterLabel(tab.book, tab.chapter, numbering, moduleStore.getBookName(tab.book)) })}
             aria-haspopup="dialog"
             data-testid="toolbar-reference"
           >
-            <Bdi>{moduleStore.getBookName(tab.book)} {tab.chapter}</Bdi> <i class="fa-solid fa-caret-down" style={{ fontSize: '10px', opacity: 0.6 }} />
+            <Bdi>{paneChapterLabel(tab.book, tab.chapter, numbering, moduleStore.getBookName(tab.book))}</Bdi> <i class="fa-solid fa-caret-down" style={{ fontSize: '10px', opacity: 0.6 }} />
           </button>
         )}
 

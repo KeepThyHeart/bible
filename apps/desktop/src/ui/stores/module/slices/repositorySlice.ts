@@ -55,6 +55,8 @@ export const createRepositorySlice: StateCreator<ModuleState, [], [], Repository
         get().loadRepositories(),
         get().loadAvailableModules()
       ]);
+      // The main process marks update_available on installed modules after a refresh.
+      await get().loadInstalledModules();
     } catch (error) {
       console.error('[ModuleStore] Error refreshing catalog:', error);
       set({
@@ -77,6 +79,8 @@ export const createRepositorySlice: StateCreator<ModuleState, [], [], Repository
         get().loadRepositories(),
         get().loadAvailableModules()
       ]);
+      // The main process marks update_available on installed modules after a refresh.
+      await get().loadInstalledModules();
     } catch (error) {
       console.error('[ModuleStore] Error refreshing catalogs:', error);
       set({

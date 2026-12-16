@@ -91,3 +91,29 @@ describe('notesStore.undoRemove', { timeout: 30000 }, () => {
     expect(labels()).toEqual(['John 1:16', 'John 2:16', 'John 3:16']);
   });
 });
+
+describe('notesStore item edits without an editor (Plan view)', { timeout: 30000 }, () => {
+  const hymn = (verseOrder?: string[]) => ({ kind: 'hymn', hymnId: 'amazing-grace', ...(verseOrder ? { verseOrder } : {}) }) as const;
+
+  it('pinItem re-pins a hymn item with new verses', async () => {
+    notes.addItem(hymn(['1', '2']), 'Amazing Grace');
+    await flush();
+    notes.runDetection();
+    expect(notes.planItems).toHaveLength(1);
+    const id = notes.planItems[0].id;
+    notes.pinItem(id, hymn(['1', '3']));
+    notes.runDetection();
+    expect(notes.planItems).toHaveLength(1);
+    expect(notes.planItems[0].item).toEqual(hymn(['1', '3']));
+  });
+
+  it('unlinkItem stops the text being an item', async () => {
+    notes.addItem(passage(1), 'John 1:16');
+    await flush();
+    notes.runDetection();
+    notes.unlinkItem(notes.planItems[0].id);
+    notes.runDetection();
+    expect(notes.planItems).toHaveLength(0);
+  });
+});
+

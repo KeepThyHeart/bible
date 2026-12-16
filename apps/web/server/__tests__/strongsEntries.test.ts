@@ -19,6 +19,8 @@ describe('Strong\'s dictionary keys (B-165)', () => {
     expect(strongsLanguageOf('Easton')).toBeNull();
   });
   it('parses the Greek head, including the multi-form article', () => {
+    expect(parseStrongsHead("25 ἀγαπάω\nagapao {ag-ap-ah'-o} perhaps from agan", 'G')).toMatchObject({ word: 'ἀγαπάω', transliteration: 'agapao', pronunciation: "ag-ap-ah'-o" });
+    expect(parseStrongsHead("1537 ἐκ\nek {ek} 或 母音前用 ex {ex} or ex", 'G')).toMatchObject({ word: 'ἐκ', transliteration: 'ek' });
     const g = parseStrongsHead("26 ἀγάπη ajgavph agape {ag-ah'-pay} from 25; love", 'G');
     expect(g).toMatchObject({ word: 'ἀγάπη', transliteration: 'agape', pronunciation: "ag-ah'-pay", body: 'from 25; love' });
     const art = parseStrongsHead('3588 ὁ ἡ τό oJ hJ tov ho {ho} 包括 he {hay}, the article', 'G');

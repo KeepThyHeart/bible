@@ -35,6 +35,8 @@ export interface CatalogModule {
   year_published?: number;
   license: string;
   license_url?: string;
+  /** Source credit, e.g. "Converted from the SWORD module ... CrossWire Bible Society". */
+  attribution?: string;
   download_url: string;
   download_size_bytes: number;
   installed_size_bytes: number;

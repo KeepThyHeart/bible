@@ -5,7 +5,8 @@
  * names in the module's own language. Prefer it over the English tables in
  * `@bible/core` for anything the user reads.
  */
-import { VerseIdHelper, getBookName } from '@bible/core';
+import { VerseIdHelper, getBookName, type DisplayVersification } from '@bible/core';
+import { labelForKjvIds } from './referenceLabels';
 
 // Cache for book names to avoid repeated API calls
 let bookNamesCache: Map<number, string> | null = null;
@@ -60,14 +61,14 @@ export function getBookNameFromCache(bookNumber: number): string {
  * @param bookName Optional book name (if already available)
  * @returns Formatted reference like "Genesis 1:1"
  */
-export function formatVerseReference(verseId: number, bookName?: string): string {
-  const { bookNumber, chapter, verse } = parseVerseId(verseId);
+export function formatVerseReference(verseId: number, bookName?: string, numbering?: DisplayVersification): string {
+  const { bookNumber } = parseVerseId(verseId);
 
   if (!bookName) {
     bookName = getBookNameFromCache(bookNumber);
   }
 
-  return `${bookName} ${chapter}:${verse}`;
+  return labelForKjvIds(verseId, undefined, bookName, numbering);
 }
 
 /**
@@ -77,25 +78,18 @@ export function formatVerseReference(verseId: number, bookName?: string): string
  * @param bookName Optional book name (if already available)
  * @returns Formatted reference like "Genesis 1:1-5" or "Genesis 1:1 - 2:3"
  */
-export function formatVerseRange(startVerseId: number, endVerseId?: number, bookName?: string): string {
+export function formatVerseRange(startVerseId: number, endVerseId?: number, bookName?: string, numbering?: DisplayVersification): string {
   if (!endVerseId || startVerseId === endVerseId) {
-    return formatVerseReference(startVerseId, bookName);
+    return formatVerseReference(startVerseId, bookName, numbering);
   }
 
   const start = parseVerseId(startVerseId);
-  const end = parseVerseId(endVerseId);
 
   if (!bookName) {
     bookName = getBookNameFromCache(start.bookNumber);
   }
 
-  // Same chapter
-  if (start.bookNumber === end.bookNumber && start.chapter === end.chapter) {
-    return `${bookName} ${start.chapter}:${start.verse}-${end.verse}`;
-  }
-
-  // Different chapters
-  return `${bookName} ${start.chapter}:${start.verse} - ${end.chapter}:${end.verse}`;
+  return labelForKjvIds(startVerseId, endVerseId, bookName, numbering);
 }
 
 /**

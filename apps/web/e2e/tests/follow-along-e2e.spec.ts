@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures';
+import { test, expect, tolerateSlowPreloadWarning } from '../fixtures';
 import type { APIRequestContext, Page } from '../fixtures';
 
 /**
@@ -48,6 +48,11 @@ async function joinFollowing(page: Page, session: Session): Promise<void> {
 }
 
 test.describe('Follow-along mode', () => {
+  // Every test here enters the lazy /present/f route cold: see tolerateSlowPreloadWarning.
+  test.beforeEach(() => {
+    tolerateSlowPreloadWarning('WebKit reports lazy present chunks as unused when the machine is slow; the page itself works');
+  });
+
   test('lands on the presenter\'s passage and shows the following banner', async ({ page, request }) => {
     const session = await createSession(request);
     await send(request, session, { type: 'show', item: JOHN_3, index: 16 });

@@ -176,6 +176,48 @@ describe('ModuleCatalogService starter packs and same-catalog resolution', () =>
       });
     });
 
+    describe('several official catalogs (one per language)', () => {
+      const catalogFor = (lang: string, packLanguages: string[], moduleId: string) => JSON.stringify({
+        repository: { name: `Official ${lang}`, url: `${OFFICIAL_CATALOG_URL_PREFIXES[0]}${lang}/catalog.json`, version: '1.0' },
+        modules: [
+          { module_id: moduleId, module_type: 'bible', name: `Bible ${lang}`, language_code: lang, download_url: `${moduleId}.db.gz`, download_size_bytes: 1, checksum: 'sha256:a' },
+        ],
+        starter_packs: [
+          { pack_id: `starter-${lang.toLowerCase()}`, languages: packLanguages, name: `Starter ${lang}`, description: 'x', version: '1.0.0', module_ids: [moduleId] },
+        ],
+      });
+      const enCatalog = () => JSON.stringify({
+        repository: { name: 'Official en', url: OFFICIAL_URL, version: '1.0' },
+        modules: [{ module_id: 'bible_kjv', module_type: 'bible', name: 'KJV', language_code: 'en', download_url: 'bible_kjv.db.gz', download_size_bytes: 1, checksum: 'sha256:a' }],
+      });
+
+      beforeEach(() => {
+        addCatalog({ url: OFFICIAL_URL, catalogJson: enCatalog() });
+        addCatalog({ url: `${OFFICIAL_CATALOG_URL_PREFIXES[0]}ru/catalog.json`, catalogJson: catalogFor('ru', ['ru'], 'bible_synodal') });
+        addCatalog({ url: `${OFFICIAL_CATALOG_URL_PREFIXES[0]}pt/catalog.json`, catalogJson: catalogFor('pt', ['pt', 'pt-BR', 'pt-PT'], 'bible_almeida') });
+        addCatalog({ url: `${OFFICIAL_CATALOG_URL_PREFIXES[0]}zh-Hans/catalog.json`, catalogJson: catalogFor('zh-Hans', ['zh-Hans', 'zh-CN', 'zh-SG'], 'bible_cuv') });
+      });
+
+      it('offers the Russian pack for a ru UI, from the ru catalog', () => {
+        const ids = service.getStarterPacksForLanguage('ru').map(p => p.pack_id);
+        expect(ids).toEqual(['starter-ru']);
+        const ru = service.getStarterPacksForLanguage('ru')[0];
+        expect(service.getStarterPackModules(ru.pack_id, ru.source.catalogId).modules.map(m => m.module_id)).toEqual(['bible_synodal']);
+      });
+
+      it('matches pt-BR and zh-CN system locales to the pt and zh-Hans packs', () => {
+        expect(service.getStarterPacksForLanguage('pt-BR').map(p => p.pack_id)).toEqual(['starter-pt']);
+        expect(service.getStarterPacksForLanguage('zh-CN').map(p => p.pack_id)).toEqual(['starter-zh-hans']);
+        expect(service.getStarterPacksForLanguage('zh-Hans').map(p => p.pack_id)).toEqual(['starter-zh-hans']);
+      });
+
+      it('keeps English reachable: the bundled essentials pack comes only from the catalog that offers its modules', () => {
+        const english = service.getStarterPacksForLanguage('en');
+        expect(english.map(p => p.pack_id)).toEqual(['essentials']);
+        expect(english[0].source.catalogId).toBe(repo.sources[0].catalogId);
+      });
+    });
+
     it('excludes a pack from a third-party catalog', () => {
       addCatalog({
         url: 'https://third-party.example/catalog.json',

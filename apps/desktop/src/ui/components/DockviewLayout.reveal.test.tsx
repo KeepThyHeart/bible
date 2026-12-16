@@ -33,6 +33,7 @@ const mockApi = {
   onWillDragPanel: vi.fn().mockReturnValue({ dispose: vi.fn() }),
   onWillDragGroup: vi.fn().mockReturnValue({ dispose: vi.fn() }),
   onWillDrop: vi.fn().mockReturnValue({ dispose: vi.fn() }),
+  onWillShowOverlay: vi.fn().mockReturnValue({ dispose: vi.fn() }),
   getGroup: vi.fn().mockReturnValue(undefined),
 };
 let onReady: ((e: unknown) => void) | null = null;

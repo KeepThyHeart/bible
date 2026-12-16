@@ -21,7 +21,7 @@
  * element's attributes, so the red-letter span and the verse number in front
  * of it both vanish. Browsers have a real DOM and are unaffected.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/preact';
 
 // ---- i18n ----------------------------------------------------------------
@@ -130,13 +130,14 @@ vi.mock('../../stores/bibleStore', () => ({
 
 vi.mock('../../stores/moduleStore', () => ({
   moduleStore: {
-    getBookName: () => 'John',
+    getBookName: (b?: number) => ({ 19: 'Psalms', 45: 'Romans' } as Record<number, string>)[b ?? 43] ?? 'John',
+    getBibleModules: () => [],
     getBookByNumber: () => ({ book_number: 43, book_name: 'John', chapter_count: 21 }),
   },
 }));
 
 vi.mock('../../utils/bookNames', () => ({
-  getAllBookNames: () => ({ '43': 'John' }),
+  getAllBookNames: () => ({ '19': 'Psalms', '43': 'John', '45': 'Romans' }),
 }));
 
 vi.mock('../../constants', () => ({
@@ -190,6 +191,7 @@ async function writtenFlavours(): Promise<Record<string, string>> {
 import { enString } from '../../testing/enCatalog';
 import { CopyDialog } from './CopyDialog';
 import { COPY_PREFERENCE_KEYS } from './copyPreferences';
+import { setReferenceNumberingForTests } from '../../utils/referenceNumbering';
 
 // ---- Helpers -------------------------------------------------------------
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -230,9 +232,13 @@ const toggleMarkdown = (c: Element) => fireEvent.click(optionCheckbox(c, 'Markdo
 describe('CopyDialog', () => {
   const onClose = vi.fn();
 
+  afterEach(() => setReferenceNumberingForTests(null));
+
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    // Most tests were written against the block quote; a stored choice keeps that, as it does for real users.
+    localStorage.setItem(COPY_PREFERENCE_KEYS.format, 'blockquote');
     mockActiveTab = makeTab();
     mockWriteText.mockResolvedValue(undefined);
     mockClipboardWrite.mockResolvedValue(undefined);
@@ -385,18 +391,95 @@ describe('CopyDialog', () => {
   // Names, order and numbers come from core's catalog, which both apps read —
   // so "3 is inline quote" means the same thing here as in the desktop app.
   // ------------------------------------------------------------------
+  describe('global reference numbering', () => {
+    const verseOf = (book: number, chapter: number, verse: number, text: string) => ({
+      verse_id: book * 1000000 + chapter * 1000 + verse, book_number: book, chapter, verse, text,
+      text_html: `<span>${text}</span>`, is_paragraph_start: false, words_of_christ: false,
+    });
+    const openOn = (book: number, chapter: number, verse: number) => {
+      mockActiveTab = makeTab({
+        book, chapter, studyVerse: book * 1000000 + chapter * 1000 + verse,
+        verses: [verseOf(book, chapter, verse, `TEXT-${book}-${chapter}-${verse}`), verseOf(book, chapter, verse === 1 ? 2 : 1, 'OTHER')],
+      });
+      return render(<CopyDialog isOpen={true} onClose={onClose} />);
+    };
+    const refField = (c: Element) => c.querySelector<HTMLInputElement>('.copy-dialog__ref-field input')!;
+
+    it('synodal: the opening reference is in display numbers and round-trips (Ps 116:10, Rom 16:25)', async () => {
+      setReferenceNumberingForTests('synodal');
+      for (const [book, ch, v, label] of [[19, 116, 10, 'Psalms 115:1'], [45, 16, 25, 'Romans 14:24']] as const) {
+        const { container, unmount } = openOn(book, ch, v);
+        await tick();
+        expect(refField(container).value).toBe(label);
+        setRange(container, 'John 3:1');
+        setRange(container, label);
+        await tick();
+        expect(previewText(container)).toContain(`TEXT-${book}-${ch}-${v}`);
+        expect(previewText(container)).not.toContain('OTHER');
+        unmount();
+        cleanup();
+      }
+    });
+
+    it('synodal: a prefill spanning two display runs shows both, joined with "; "', async () => {
+      setReferenceNumberingForTests('synodal');
+      const id = (v: number) => 45 * 1000000 + 16 * 1000 + v;
+      mockActiveTab = makeTab({
+        book: 45, chapter: 16, studyVerse: id(24), selectionEndVerse: id(27),
+        verses: [24, 25, 26, 27].map((v) => verseOf(45, 16, v, `T${v}`)),
+      });
+      const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
+      await tick();
+      expect(refField(container).value).toMatch(/^Romans 16:24; Romans 14:24-26$/);
+    });
+
+    it('synodal: a typed reference naming two KJV runs selects the first and says so', async () => {
+      setReferenceNumberingForTests('synodal');
+      const { container } = openOn(45, 14, 1);
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeNull();
+      setRange(container, 'Romans 14');
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeTruthy();
+      setRange(container, 'Romans 13');
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeNull();
+    });
+
+    it('synodal: the multi-run note clears when the typed reference stops parsing', async () => {
+      setReferenceNumberingForTests('synodal');
+      const { container } = openOn(45, 14, 1);
+      await tick();
+      setRange(container, 'Romans 14');
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeTruthy();
+      setRange(container, 'zzzz qqqq');
+      await tick();
+      expect(container.querySelector('.copy-dialog__ref-note')).toBeNull();
+    });
+
+    it('kjv: the opening reference is unchanged', async () => {
+      setReferenceNumberingForTests('kjv');
+      const { container } = openOn(19, 116, 10);
+      await tick();
+      expect(refField(container).value).toBe('Psalms 3:10');
+    });
+  });
+
   describe('format list', () => {
-    it('offers the four markup shapes, in catalog order under their catalog numbers', () => {
+    it('offers the five markup shapes, in catalog order under their catalog numbers', () => {
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
       const rows = formatRows(container);
       expect(rows.map(r => r.dataset.formatId)).toEqual([
-        'blockquote',
+        'reference-first',
         'blockquote-numbered',
+        'blockquote',
         'inline-quote',
         'heading-per-verse',
       ]);
+      // The template (9) is hidden on the web; the rest keep their catalog numbers.
       expect(rows.map(r => r.querySelector<HTMLElement>('.copy-dialog__format-number')!.textContent))
-        .toEqual(['1', '2', '3', '4']);
+        .toEqual(['1', '2', '3', '4', '5']);
     });
 
     it('does not offer the custom template, which stays hidden on the web', () => {
@@ -411,9 +494,9 @@ describe('CopyDialog', () => {
       // is about the name and description being wired through and rendered, and
       // an exact-prose assertion breaks every time the wording is edited.
       expect(first.querySelector('.copy-dialog__format-name')!.textContent)
-        .toBe(enString('ui.passageInsert.format.blockquote.name'));
+        .toBe(enString('ui.passageInsert.format.reference-first.name'));
       expect(first.querySelector('.copy-dialog__format-desc')!.textContent)
-        .toBe(enString('ui.passageInsert.format.blockquote.description'));
+        .toBe(enString('ui.passageInsert.format.reference-first.description'));
     });
 
     it('is a radio group, with the number kept out of the accessible name', () => {
@@ -424,8 +507,9 @@ describe('CopyDialog', () => {
     });
 
     it('starts on the catalog default', () => {
+      localStorage.clear();
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
-      expect(selectedFormatId(container)).toBe('blockquote');
+      expect(selectedFormatId(container)).toBe('reference-first');
     });
 
     it('selects the clicked format', () => {
@@ -437,7 +521,7 @@ describe('CopyDialog', () => {
     it('says the numbers are keys', () => {
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
       expect(container.querySelector('.copy-dialog__format-hint')!.textContent)
-        .toBe('Press 1–4 to pick a format');
+        .toBe('Press 1–5 to pick a format');
     });
   });
 
@@ -447,14 +531,14 @@ describe('CopyDialog', () => {
   describe('digit shortcuts', () => {
     it('selects the format wearing that number', () => {
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
-      fireEvent.keyDown(document, { key: '3' });
+      fireEvent.keyDown(document, { key: '4' });
       expect(selectedFormatId(container)).toBe('inline-quote');
     });
 
     it('keeps working while the format list itself has focus', () => {
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
       formatRadio(container, 'blockquote').focus();
-      fireEvent.keyDown(document, { key: '4' });
+      fireEvent.keyDown(document, { key: '5' });
       expect(selectedFormatId(container)).toBe('heading-per-verse');
     });
 
@@ -474,10 +558,10 @@ describe('CopyDialog', () => {
     });
 
     it('ignores a number past the end of the list', () => {
-      // 5 is the hidden Custom Template. It must not be reachable by a key the
+      // 9 is the hidden Custom Template. It must not be reachable by a key the
       // list does not show.
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
-      fireEvent.keyDown(document, { key: '5' });
+      fireEvent.keyDown(document, { key: '9' });
       expect(selectedFormatId(container)).toBe('blockquote');
     });
   });
@@ -864,13 +948,13 @@ describe('CopyDialog', () => {
       // preview is worse than landing somewhere sensible.
       localStorage.setItem(COPY_PREFERENCE_KEYS.format, 'advanced');
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
-      expect(selectedFormatId(container)).toBe('blockquote');
+      expect(selectedFormatId(container)).toBe('reference-first');
     });
 
     it('falls back to the default for a format that exists but is not offered', () => {
       localStorage.setItem(COPY_PREFERENCE_KEYS.format, 'template');
       const { container } = render(<CopyDialog isOpen={true} onClose={onClose} />);
-      expect(selectedFormatId(container)).toBe('blockquote');
+      expect(selectedFormatId(container)).toBe('reference-first');
     });
 
     it('survives a corrupt options blob, one field at a time', () => {

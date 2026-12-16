@@ -8,6 +8,7 @@ export function primaryLanguage(tag: string | undefined): string {
 const ISO_639_2_TO_1: Record<string, string> = {
   eng: 'en', spa: 'es', por: 'pt', fra: 'fr', fre: 'fr', ita: 'it',
   deu: 'de', ger: 'de', nld: 'nl', dut: 'nl', grc: 'el', ell: 'el', gre: 'el', heb: 'he',
+  rus: 'ru', zho: 'zh', chi: 'zh', jpn: 'ja', cmn: 'zh',
 };
 
 /** Primary subtag with three-letter ISO 639-2 codes mapped to their two-letter form ("spa" -> "es"). */

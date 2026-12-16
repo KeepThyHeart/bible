@@ -114,6 +114,7 @@ export interface RemoteAuth {
 export interface RemoteSearchOptions {
   k?: number;
   translation?: string;
+  /** Ignored: never sent (the service only has `en` indexed). */
   lang?: string;
   book?: string;
   testament?: 'OT' | 'NT';
@@ -183,7 +184,10 @@ export class RemoteSemanticClient {
     const rawK = typeof opts.k === 'number' && Number.isFinite(opts.k) ? opts.k : 10;
     const k = Math.min(100, Math.max(1, Math.floor(rawK)));
     const filters: Record<string, string> = {};
-    for (const key of ['translation', 'lang', 'book', 'testament'] as const) {
+    // `lang` is deliberately never sent: the service indexes `en` only (ids are KJV-based), so a
+    // `lang=ru` filter would return nothing. Other-language Bibles are shown by hydrating the hits
+    // by verse id in the caller's own translation. The option stays in the type for compatibility.
+    for (const key of ['translation', 'book', 'testament'] as const) {
       const v = opts[key];
       if (v) filters[key] = v;
     }

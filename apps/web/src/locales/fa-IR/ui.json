@@ -225,7 +225,8 @@
       "offline": "آفلاین",
       "about": "درباره",
       "notifications": "اعلان‌ها",
-      "account": "حساب"
+      "account": "حساب",
+      "privacy": "حریم خصوصی"
     },
     "textSize": {
       "decreaseAll": "کاهش مقیاس متن (کتاب مقدس، مطالعه و رابط)",
@@ -384,6 +385,7 @@
       "desktopOnly": "یادداشت‌ها، هایلایت‌ها، نشانک‌ها، حفظ کلام، برنامه‌های مطالعه و فهرست‌های دعا در برنامهٔ رایانه‌ای موجودند.",
       "license": "تحت مجوز <strong>GNU General Public License v3.0</strong> (GPL-3.0) منتشر شده است.",
       "licenseDetails": "این نرم‌افزار طبق شرایط GPL v3 برای استفاده، تغییر و توزیع آزاد است. کد منبع و مشارکت‌ها پذیرفته می‌شود.",
+      "geoipCredit": "موقعیت‌یابی جغرافیایی IP از DB-IP",
       "viewOnGithub": "مشاهده در GitHub",
       "credits": "بیشتر کتاب‌های مقدس، تفسیرها و فرهنگ‌های لغت از ماژول‌های The SWORD Project تبدیل شده‌اند که توسط CrossWire Bible Society (crosswire.org) توزیع می‌شوند. حق نشر و مجوز هر ماژول به‌طور جداگانه اعمال می‌شود."
     },
@@ -393,7 +395,11 @@
       "auto": "تشخیص خودکار",
       "localePreviewBadge": "پیش‌نمایش",
       "localePreviewTooltip": "ترجمهٔ ماشینی که هنوز توسط یک گویشور بومی بازبینی نشده است. زبان انگلیسی کاملاً پشتیبانی می‌شود.",
-      "moreComingNote": "زبان‌های بیشتری در راه است. در اینجا فقط ترجمه‌هایی که توسط یک گویشور بومی بازبینی شده‌اند بدون نشان ارائه می‌شوند."
+      "moreComingNote": "زبان‌های بیشتری در راه است. در اینجا فقط ترجمه‌هایی که توسط یک گویشور بومی بازبینی شده‌اند بدون نشان ارائه می‌شوند.",
+      "referenceNumbering": "شماره‌گذاری آیات",
+      "referenceNumberingDescription": "کتاب‌مقدس‌های روسی به‌طور سنتی مزامیر و چند بخش دیگر را به شکل دیگری شماره‌گذاری می‌کنند (شماره‌گذاری سینودال). انتخاب کنید ارجاع‌ها چگونه خوانده و نمایش داده شوند.",
+      "referenceNumberingSynodal": "سینودال (سنت روسی)",
+      "referenceNumberingKjv": "KJV"
     },
     "keywords": {
       "colorSafe": "علامت‌های کلیدواژه سازگار با کوررنگی (زیرخط و نشانه‌های نمادین اضافی)",
@@ -500,7 +506,8 @@
     "printThisFormat": "چاپ با این قالب…",
     "printSavePdf": "ذخیره به‌عنوان PDF…",
     "printTitle": "چاپ بخش",
-    "printPdfHint": "برای ذخیره PDF، در پنجره چاپ «ذخیره به‌عنوان PDF» را به‌عنوان چاپگر انتخاب کنید."
+    "printPdfHint": "برای ذخیره PDF، در پنجره چاپ «ذخیره به‌عنوان PDF» را به‌عنوان چاپگر انتخاب کنید.",
+    "multiRunNote": "این ارجاع به بیش از یک بخش اشاره دارد؛ فقط اولی انتخاب شده است."
   },
   "ui": {
     "passageInsert": {
@@ -520,6 +527,10 @@
         "heading-per-verse": {
           "name": "عنوان برای هر آیه",
           "description": "یک عنوان برای هر آیه و متن آیه در زیر آن"
+        },
+        "reference-first": {
+          "name": "Reference first",
+          "description": "Bold reference on the first verse, then verse numbers, one verse per line"
         }
       },
       "formatShortcutHint": "برای انتخاب قالب {first}–{last} را فشار دهید",
@@ -531,13 +542,17 @@
       "verseNumbersParenthetical": "در پرانتز (16)",
       "verseNumbersSuperscript": "بالانویس ¹⁶",
       "verseNumbersNone": "هیچ",
+      "verseNumbersNumber": "اعداد",
+      "referenceFirstVerse": "روی آیه اول",
+      "parenthesesLabel": "پرانتز",
       "headingLevelLabel": "سطح عنوان",
       "quoteMarksLabel": "نشانه‌های نقل‌قول",
       "quoteMarksNone": "هیچ",
       "commentPlaceholdersLabel": "جا برای نظر در زیر هر آیه",
       "verseHeading": "آیهٔ {verse}",
       "commentPlaceholderText": "[نظرات دربارهٔ {reference}]",
-      "verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها"
+      "verseNumbersFirstFull": "ارجاع کامل در آیه اول (یو 3:16)، سپس شماره‌ها",
+      "boldReferencesLabel": "Bold references and verse numbers"
     }
   },
   "feedbackDialog": {
@@ -899,7 +914,7 @@
     "book": "کتاب {number}"
   },
   "bookChapterPicker": {
-    "typeAReferenceOrSearch": "یک ارجاع تایپ کنید یا جستجو کنید... (مثلاً یوحنا 3:16، نجات)",
+    "typeABookOrReference": "نام کتاب یا یک ارجاع را تایپ کنید... (مثلاً یوحنا 3:16)",
     "oldTestament": "عهد عتیق",
     "newTestament": "عهد جدید",
     "noMatchingBooks": "کتاب مطابقی یافت نشد",
@@ -1023,7 +1038,8 @@
       "quotaNoTime": "به سقف روزانهٔ جستجوی معنایی رسیدید. نتایج کلیدواژه‌ای نمایش داده می‌شود.",
       "paused": "جستجوی معنایی برای مدتی متوقف شده است. نتایج کلیدواژه‌ای نمایش داده می‌شود.",
       "unavailable": "جستجوی معنایی اکنون در دسترس نیست. نتایج کلیدواژه‌ای نمایش داده می‌شود.",
-      "rephrase": "برای جستجوی معنایی عبارتی طولانی‌تر یا متفاوت امتحان کنید. نتایج کلیدواژه‌ای نمایش داده می‌شود."
+      "rephrase": "برای جستجوی معنایی عبارتی طولانی‌تر یا متفاوت امتحان کنید. نتایج کلیدواژه‌ای نمایش داده می‌شود.",
+      "englishOnly": "جستجوی معنایی در این سایت فقط انگلیسی را می‌فهمد. به انگلیسی جستجو کنید."
     },
     "settings": {
       "title": "جستجو",

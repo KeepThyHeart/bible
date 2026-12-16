@@ -25,7 +25,7 @@
 
 import { renderTemplate } from '../CopyService';
 import type { CopyFormat, PassageVerse, VerseContext, FormatOptions } from './types';
-import { getVerseTextForFormat, buildReference, truncateForPreview } from './formatHelpers';
+import { getVerseTextForFormat, buildPassageReference, truncateForPreview } from './formatHelpers';
 import { resolveCopyFormatSettings, type CopyFormatSettings } from './settings';
 
 interface TemplateVerseItem {
@@ -78,7 +78,7 @@ export function buildTemplateContext(
   context: VerseContext,
   options: FormatOptions
 ): TemplateContext {
-  const reference = buildReference(verses, context, false);
+  const reference = buildPassageReference(verses, context, false);
   const moduleAbbr = context.translation || '';
 
   const items: TemplateVerseItem[] = verses.map(v => ({

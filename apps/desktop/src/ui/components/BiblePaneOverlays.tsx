@@ -20,6 +20,8 @@ import { HighlightColor, MarkupType, UnderlineStyle } from '@bible/core';
 import { StudyPaneTab } from '../stores/useDictionaryStore';
 import type { WordSelection } from './BiblePaneContext';
 import { useI18n } from '../contexts/useI18n';
+import { useReferenceNumbering } from '../services/referenceNumbering';
+import { paneHeadingChapter, paneVerses } from '../utils/paneNumbering';
 import { useEscapeKey } from '../hooks/useOverlayDismissal';
 import { useBookmarkStore } from '../stores/useBookmarkStore';
 import { wordMenuItems, useSlot } from '../modules/host/slots';
@@ -28,6 +30,7 @@ import { openLookUp } from './bible/openLookUp';
 import { useWordStrongs } from './bible/hooks/useWordStrongs';
 import { syncPanesWithVerse } from '../stores/syncPanesWithVerse';
 import { ConfirmDialog } from './shared/ConfirmDialog';
+import { PaneOverlay } from './shared/PaneOverlay';
 
 interface BibleTabInfo {
   tabId: string;
@@ -243,6 +246,11 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
   handleNoteTooltipEnter,
 }) => {
   const { t } = useI18n();
+  // App-wide display numbering (Synodal chapter/verse numbers in the menu, copy and print;
+  // ids stay KJV). One seam: utils/paneNumbering.
+  const numbering = useReferenceNumbering();
+  const contextMenuVerses = React.useMemo(() => (contextMenu ? paneVerses(contextMenu.verses, numbering) : []), [contextMenu, numbering]);
+  const copyDialogVerses = React.useMemo(() => (copyOptionsDialog ? paneVerses(copyOptionsDialog.verses, numbering) : []), [copyOptionsDialog, numbering]);
 
   const bookmarks = useBookmarkStore(s => s.bookmarks);
   const bookmarkedVerses = useBookmarkStore(s => s.bookmarkedVerses);
@@ -348,10 +356,8 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
 
       {/* Parallel Version Picker Dialog */}
       {showParallelPicker && (
-        <div
-          className="fixed inset-0 bg-background-overlay z-50 flex items-center justify-center"
-          onClick={() => setShowParallelPicker(false)}
-        >
+        // Portalled out of the dockview pane so the splitter cannot paint over it - see PaneOverlay.
+        <PaneOverlay onDismiss={() => setShowParallelPicker(false)} testId="parallel-version-picker-overlay">
           {/* `overflow-hidden` + a viewport-relative cap are the container half
               of the fix below: the popup can never be wider than the window,
               and nothing inside it can paint past its rounded edge. */}
@@ -418,16 +424,16 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </PaneOverlay>
       )}
 
       {/* Context Menu */}
       {contextMenu && (
         <VerseContextMenu
-          verses={contextMenu.verses}
+          verses={contextMenuVerses}
           context={{
             bookName: currentBookName,
-            chapter: currentChapter,
+            chapter: paneHeadingChapter(currentBook, currentChapter, numbering),
             translation: activeTab?.abbreviation || ''
           }}
           position={contextMenu.position}
@@ -559,11 +565,11 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
       {/* Copy Options Dialog */}
       {copyOptionsDialog && (
         <CopyOptionsDialog
-          verses={copyOptionsDialog.verses}
+          verses={copyDialogVerses}
           context={{
             bookName: currentBookName,
             bookAbbreviation: currentBookName.substring(0, 3), // Use first 3 chars as fallback
-            chapter: currentChapter,
+            chapter: paneHeadingChapter(currentBook, currentChapter, numbering),
             translation: activeTab?.abbreviation || ''
           }}
           bibleAbbreviation={activeTab?.abbreviation}

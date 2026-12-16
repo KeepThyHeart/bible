@@ -43,9 +43,11 @@ function typedInvoke<T = any>(channel: IpcChannel, ...args: unknown[]): Promise<
 }
 import type { Result } from './ipc/result';
 import type { InstallJob } from './services/ModuleInstallManager';
+import type { ModuleUpdateCandidate } from '@bible/core';
 
 import type { BackupSummary, BackupInspection, BackupApplyResult } from './ipc/backupTypes';
 import type { UpdateCheckInfo, UpdateCheckOutcome } from './services/UpdateCheckService';
+import type { UpdateChannel } from './services/UpdateChannelConfig';
 import type {
   UnsupportedReason,
   UpdateDownloadOutcome,
@@ -245,7 +247,7 @@ export interface ElectronAPI {
     semanticAvailable: () => Promise<Result<boolean>>;
     semanticSearch: (query: string, options?: { maxResults?: number; levels?: string[] }) => Promise<Result<any[]>>;
     /** Online service first (with consent), then the installed pack; see `ipc/semanticSearchEx.ts`. */
-    semanticSearchEx: (query: string, options?: { maxResults?: number; levels?: string[] }) => Promise<Result<SemanticSearchExResult>>;
+    semanticSearchEx: (query: string, options?: { maxResults?: number; levels?: string[]; module?: string }) => Promise<Result<SemanticSearchExResult>>;
   };
 
   /** Online meaning search: build-time availability and the first-use consent record (task 0190). */
@@ -355,6 +357,8 @@ export interface ElectronAPI {
     readUserCatalog: (locale: string, namespace: string) => Promise<Record<string, string>>;
     /** Tell main which locale to build menus, dialogs and window titles in. */
     setLocale: (locale: string) => Promise<void>;
+    /** Tell main the verse numbering preference ('auto' | 'kjv'). */
+    setReferenceNumbering: (pref: 'auto' | 'kjv') => Promise<void>;
   };
 
   // Window management methods
@@ -507,6 +511,10 @@ export interface ElectronAPI {
     updateModule: (moduleId: number) => Promise<Result<{ moduleId?: number; moduleName?: string }>>;
     // Check for updates
     checkForUpdates: (moduleId: number) => Promise<Result<{ hasUpdate: boolean; currentVersion?: string; availableVersion?: string }>>;
+    /** Installed modules with a newer version in the cached catalogs (no network). Also refreshes `update_available`. */
+    getUpdates: () => Promise<Result<ModuleUpdateCandidate[]>>;
+    /** Queue a background update of an installed module; poll `getInstallJobs` for progress. */
+    startUpdate: (installedModuleId: number) => Promise<Result<InstallJob>>;
     // Get module details
     getModuleDetails: (moduleId: number) => Promise<Result<any>>;
     // Attribution/source of an installed module, from its own module_info
@@ -618,7 +626,7 @@ export interface ElectronAPI {
   // requested one took effect.
   network: {
     getAllowWebRequests: () => Promise<Result<boolean>>;
-    setAllowWebRequests: (allow: boolean) => Promise<Result<boolean>>;
+    setAllowWebRequests: (allow: boolean, reason?: string) => Promise<Result<boolean>>;
     /** @deprecated Inverse of the above; kept for existing callers. */
     getOfflineMode: () => Promise<Result<boolean>>;
     /** @deprecated Inverse of the above; kept for existing callers. */
@@ -638,7 +646,9 @@ export interface ElectronAPI {
   // via the NetworkGateway. Replies use the `Result<T>` envelope.
   updates: {
     getInfo: () => Promise<Result<UpdateCheckInfo>>;
-    check: () => Promise<Result<UpdateCheckOutcome>>;
+    /** Saves the release channel (no network request); replies with the fresh pre-flight info. */
+    setChannel: (channel: UpdateChannel) => Promise<Result<UpdateCheckInfo>>;
+    check: (opts?: { skipBlocklist?: boolean }) => Promise<Result<UpdateCheckOutcome>>;
     /** Makes no network request - reports whether this install can self-update. */
     canInstall: () => Promise<Result<{ supported: boolean; reason?: UnsupportedReason }>>;
     download: () => Promise<Result<UpdateDownloadOutcome>>;
@@ -955,7 +965,7 @@ const electronAPI: ElectronAPI = {
       ipcRenderer.invoke('search:semanticAvailable'),
     semanticSearch: (query: string, options?: { maxResults?: number; levels?: string[] }) =>
       ipcRenderer.invoke('search:semanticSearch', query, options),
-    semanticSearchEx: (query: string, options?: { maxResults?: number; levels?: string[] }) =>
+    semanticSearchEx: (query: string, options?: { maxResults?: number; levels?: string[]; module?: string }) =>
       ipcRenderer.invoke('search:semanticSearchEx', query, options),
   },
 
@@ -1108,6 +1118,7 @@ const electronAPI: ElectronAPI = {
     readUserCatalog: (locale: string, namespace: string) =>
       ipcRenderer.invoke('i18n:readUserCatalog', locale, namespace),
     setLocale: (locale: string) => ipcRenderer.invoke('i18n:setLocale', locale),
+    setReferenceNumbering: (pref: 'auto' | 'kjv') => ipcRenderer.invoke('i18n:setReferenceNumbering', pref),
   },
 
   window: {
@@ -1228,6 +1239,8 @@ const electronAPI: ElectronAPI = {
     updateModule: (moduleId: number) => typedInvoke('module:update', moduleId),
     // Check for updates
     checkForUpdates: (moduleId: number) => typedInvoke('module:check-for-updates', moduleId),
+    getUpdates: () => typedInvoke('module:get-updates'),
+    startUpdate: (installedModuleId: number) => typedInvoke('module:update-start', installedModuleId),
     // Get module details
     getModuleDetails: (moduleId: number) => typedInvoke('module:get-details', moduleId),
     getModuleProvenance: (moduleId: number) => typedInvoke('module:get-provenance', moduleId),
@@ -1349,8 +1362,8 @@ const electronAPI: ElectronAPI = {
 
   network: {
     getAllowWebRequests: () => typedInvoke('network:get-allow-web-requests'),
-    setAllowWebRequests: (allow: boolean) =>
-      typedInvoke('network:set-allow-web-requests', allow),
+    setAllowWebRequests: (allow: boolean, reason?: string) =>
+      typedInvoke('network:set-allow-web-requests', allow, reason),
     getOfflineMode: () => typedInvoke('network:get-offline-mode'),
     setOfflineMode: (offline: boolean) =>
       typedInvoke('network:set-offline-mode', offline),
@@ -1365,7 +1378,8 @@ const electronAPI: ElectronAPI = {
 
   updates: {
     getInfo: () => typedInvoke('update:get-info'),
-    check: () => typedInvoke('update:check'),
+    setChannel: (channel: UpdateChannel) => typedInvoke('update:set-channel', channel),
+    check: (opts?: { skipBlocklist?: boolean }) => typedInvoke('update:check', opts),
     canInstall: () => typedInvoke('update:can-install'),
     download: () => typedInvoke('update:download'),
     install: () => typedInvoke('update:install'),

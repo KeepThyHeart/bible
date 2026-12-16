@@ -778,6 +778,8 @@ export interface SessionView {
   /** Running tally, shown in the session header. */
   correctFirst: number;
   stepsTaken: number;
+  /** True when the user has never seen this verse in full (the UI shows it whole before the activity). */
+  firstLook?: boolean;
 }
 
 export interface SessionSummary {

@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, fireEvent as rtlFireEvent, act } from '@testing-library/preact';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { render, act } from '@testing-library/preact';
 
-const fireEvent = rtlFireEvent as unknown as { keyDown(el: Element, init?: Record<string, unknown>): void };
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, o?: { defaultValue?: string }) => (o && typeof o === 'object' && o.defaultValue) || key }),
@@ -13,40 +12,45 @@ vi.mock('./SuggestionBar', () => ({ SuggestionBar: () => <div data-testid="sugge
 vi.mock('./SelectionPopup', () => ({ SelectionPopup: () => <div data-testid="selpop" /> }));
 vi.mock('./ItemChooser', () => ({ ItemChooser: () => null }));
 vi.mock('./PlanOutline', () => ({ PlanOutline: () => <div data-testid="plan" /> }));
+// The real control is covered in packages/ui; the barrel pulls in all of core, so keep this test light.
+vi.mock('@bible/ui', () => ({
+  SegmentedControl: (p: { options: Array<{ id: string; label: string }>; value: string; onChange(id: string): void; label: string }) => (
+    <div role="radiogroup" aria-label={p.label}>
+      {p.options.map((o) => <button key={o.id} type="button" role="radio" aria-checked={p.value === o.id} onClick={() => p.onChange(o.id)}>{o.label}</button>)}
+    </div>
+  ),
+}));
+vi.mock('../items/AddSplitButton', () => ({ AddSplitButton: () => <div data-testid="add" /> }));
+vi.mock('../items/itemDialogStore', () => ({ itemDialogStore: { open: vi.fn() } }));
 vi.mock('./notesStore', () => ({
-  notesStore: { doc: null, chooser: null, setTranslate: () => {}, init: async () => {}, plugins: [], onDocChange: () => {}, attachView: () => {}, showAtCaret: () => {} },
+  notesStore: { doc: null, initialized: true, chooser: null, setTranslate: () => {}, init: async () => {}, plugins: [], onDocChange: () => {}, attachView: () => {}, showAtCaret: () => {} },
 }));
 
 import { NotesPane } from './NotesPane';
 
-describe('NotesPane tablist', () => {
-  it('is named, uses roving tabindex and arrow/Home/End keys', async () => {
+describe('NotesPane view switch', () => {
+  beforeEach(() => { localStorage.clear(); });
+  const radios = (c: Element) => Array.from(c.querySelectorAll<HTMLElement>('[role="radio"]'));
+
+  it('is a named radio group, Plan by default, and remembers the choice', async () => {
     const { container } = render(<NotesPane />);
-    const list = container.querySelector('[role="tablist"]')!;
-    expect(list.getAttribute('aria-label')).toBeTruthy();
-    const tabs = () => Array.from(container.querySelectorAll<HTMLElement>('[role="tab"]'));
-    expect(tabs().map((x) => x.tabIndex)).toEqual([0, -1]);
-    tabs()[0].focus();
-    await act(async () => { fireEvent.keyDown(tabs()[0], { key: 'ArrowRight' }); });
-    expect(tabs()[1].getAttribute('aria-selected')).toBe('true');
-    expect(document.activeElement).toBe(tabs()[1]);
-    expect(tabs().map((x) => x.tabIndex)).toEqual([-1, 0]);
-    await act(async () => { fireEvent.keyDown(tabs()[1], { key: 'Home' }); });
-    expect(document.activeElement).toBe(tabs()[0]);
-    await act(async () => { fireEvent.keyDown(tabs()[0], { key: 'End' }); });
-    expect(document.activeElement).toBe(tabs()[1]);
-    await act(async () => { fireEvent.keyDown(tabs()[1], { key: 'ArrowLeft' }); });
-    expect(document.activeElement).toBe(tabs()[0]);
+    expect(container.querySelector('[role="radiogroup"]')!.getAttribute('aria-label')).toBeTruthy();
+    expect(radios(container).map((x) => x.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    expect(container.querySelector('[data-testid="plan"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="add"]')).not.toBeNull();
+    await act(async () => { radios(container)[1].click(); });
+    expect(radios(container)[1].getAttribute('aria-checked')).toBe('true');
+    expect(localStorage.getItem('present-notes-view')).toBe('notes');
   });
 
-  it('mounts the suggestion bar and selection popup with the editor only, and passes the placeholder', async () => {
+  it('mounts the editor, suggestion bar and selection popup in Raw notes only, and passes the placeholder', async () => {
+    localStorage.setItem('present-notes-view', 'notes');
     const { container } = render(<NotesPane />);
     const editor = container.querySelector('[data-testid="editor"]')!;
     expect(editor.getAttribute('data-placeholder')).toMatch(/^Type or paste notes here\./);
     expect(container.querySelector('[data-testid="suggest"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="selpop"]')).not.toBeNull();
-    const plan = container.querySelectorAll<HTMLElement>('[role="tab"]')[1];
-    await act(async () => { plan.click(); });
+    await act(async () => { radios(container)[0].click(); });
     expect(container.querySelector('[data-testid="suggest"]')).toBeNull();
     expect(container.querySelector('[data-testid="selpop"]')).toBeNull();
   });

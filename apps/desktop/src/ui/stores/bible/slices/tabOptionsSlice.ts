@@ -45,7 +45,7 @@ export const createTabOptionsSlice: StateCreator<BibleState, [], [], TabOptionsS
 
     const newTabs = ps.openTabs.map(t =>
       t.tabId === tabId
-        ? { ...t, displayMode: mode, ...(seedStudyDefaults ? { showInterlinear: true } : {}) }
+        ? { ...t, displayMode: mode, ...(seedStudyDefaults ? { showInterlinear: true, showNotes: false, showCommentaryLinks: false, showStrongsNumbers: false } : {}) }
         : t
     );
 
@@ -94,6 +94,7 @@ export const createTabOptionsSlice: StateCreator<BibleState, [], [], TabOptionsS
             showInterlinear: newOptions.showInterlinear,
             showNotes: newOptions.showFootnotes,
             showCommentaryLinks: newOptions.showCommentaryLinks,
+            showStrongsNumbers: newOptions.showStrongsNumbers,
           }
         : tab
     );

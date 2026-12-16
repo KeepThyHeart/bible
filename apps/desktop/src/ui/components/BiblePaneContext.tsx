@@ -24,6 +24,7 @@ export interface AvailableBible {
   name: string;
   language_code?: string;
   version?: string;
+  display_versification?: 'kjv' | 'synodal';
 }
 
 export interface WordSelection {
@@ -125,6 +126,7 @@ export interface BiblePaneContextValue {
   setSelectedVerse: (verseId: number) => void;
   canGoBack: () => boolean;
   goBack: () => void;
+  canGoForward: () => boolean;
   getHistory: () => any[];
   navigateToHistoryEntry: (index: number) => void;
   saveScrollPosition: (scrollTop: number) => void;
@@ -177,6 +179,7 @@ export interface BiblePaneContextValue {
   handlePreviousChapter: () => void;
   handleNextChapter: () => void;
   goBackWithScroll: () => void;
+  goForwardWithScroll: () => void;
   navigateToHistoryEntryWithScroll: (index: number) => void;
 
   // Verse interaction

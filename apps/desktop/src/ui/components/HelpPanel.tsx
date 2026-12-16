@@ -110,7 +110,7 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ onClose }) => {
   const docsUrl = getDocsUrl();
   const issueUrl = getIssueReportUrl();
   const aboutText = getAboutText();
-  const { appVersion } = getAppConfig();
+  const { appVersion, buildId } = getAppConfig();
 
   const items: HelpItem[] = [
     {
@@ -212,10 +212,29 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ onClose }) => {
       ))}
 
       <div className="border-t border-border my-1" />
-      <div className="px-4 py-1.5 text-[0.6875rem] text-text-muted">
-        {appVersion
-          ? t('helpPanel.versionLine', { product: getProductName(), version: appVersion, })
-          : getProductName()}
+      {/* Version, with a small "Check for updates" on the line below it (beside it, a long
+          product name and version cut the link off): the version is where people look
+          when they wonder whether they are up to date. It opens the same dialog as
+          Help > Check for Updates, which asks before contacting anything. */}
+      <div className="px-4 py-1.5 flex flex-col items-start gap-0.5 text-[0.6875rem] text-text-muted">
+        <span className="max-w-full break-words">
+          {/* The build id (short git commit) pins the exact source a binary came from; a version
+              string alone is shared by every build of that version. Omitted when unknown. */}
+          {appVersion
+            ? buildId
+              ? t('helpPanel.versionLineWithBuild', { product: getProductName(), version: appVersion, buildId })
+              : t('helpPanel.versionLine', { product: getProductName(), version: appVersion, })
+            : getProductName()}
+        </span>
+        <button
+          type="button"
+          role="menuitem"
+          data-testid="help-panel-check-updates"
+          onClick={() => dispatch('command:app:checkForUpdates')}
+          className="underline hover:text-text-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded-sm"
+        >
+          {t('helpPanel.checkForUpdates')}
+        </button>
       </div>
     </div>
   );

@@ -221,33 +221,15 @@ Covered by `SearchDistributionChart.test.tsx`, `SearchResultItem.test.tsx`,
 `SearchResultsPanel.test.tsx`, `searchStore.truncation.test.ts` and
 `server/__tests__/searchRoutes.test.ts`.
 
-### What qualifies as an approximate match (`fuzzyGate: 'coverage'`)
+### What qualifies as an approximate match
 
-When a keyword query has fewer than 10 exact matches, `BibleSearchService`
-supplements it with approximate rows. The historical rule (`'any-term'`, still
-the core default because the desktop app shares the service) searched each term
-alone and kept anything any of them found, so "God so loved the world" listed
-every verse containing "God", the first 20 in Bible order (Genesis 1:1 first).
-It also never truly matched word *forms*: `escapeFts5Term` quotes any term
-containing `*`, turning the intended prefix into a plain word match.
-
-`GET /api/search/keyword` opts in to `fuzzyGate: 'coverage'`:
-
-- Stop words (`ENGLISH_STOP_WORDS` plus thou/thee/thy/thine/ye/unto/hath/doth/
-  shalt/wilt/art/o) do not count and are not required.
-- With N significant terms a verse must match at least `max(2, ceil(0.6 N))` of
-  them (2 of 2, 2 of 3, 3 of 4, 3 of 5, 4 of 6). A term matches any word that
-  starts with its stem (`loved` -> `lov*`: love, loveth, loving).
-- With fewer than two significant terms left ("God so"), every term must match.
-- Candidates come from ANDing term combinations, largest first (each query is
-  selective, unlike a lone "God"); rows are ranked by coverage, then by the
-  width of the smallest word window holding the matches, then Bible order.
-  At most 30 approximate rows are added.
-- Exact results, phrase searches and single-word queries are unchanged.
-
-Covered by `packages/core/src/Services/BibleSearchService.fuzzyGate.test.ts`
-(in-memory FTS stand-in, needs no module data) and
-`server/__tests__/searchRoutes.fuzzyGate.test.ts`.
+Decided in core, identically for the web and desktop apps (task 0248 removed the
+web-only `fuzzyGate: 'coverage'` option; the route passes no fuzzy settings). See
+`packages/core/docs/features/search.md`, "Approximate (fuzzy) matches": with 1-9
+exact hits a multi-word query adds verses covering most of its meaningful words
+as word forms; with zero hits misspelled words are corrected to the nearest word
+in the Bible's vocabulary and the search runs again; everything added is
+`type: 'fuzzy'` and is left out of `bookCounts`.
 
 ## Ideas mode does not search when selected
 
@@ -284,6 +266,11 @@ The browser calls bibsearch directly (`RemoteSemanticClient` with `credentials: 
 - The site's exact origin (`https://bible.example.org`, no trailing slash) must be in bibsearch's `cors.allowed_origins`, and bibsearch reloaded. A request with `X-API-Key` triggers a preflight, which bibsearch answers. An unlisted origin fails as a generic network error and the app falls back to keyword search.
 - The CSP `connect-src` gains exactly the bibsearch origin (and nothing else, and only in this mode).
 - bibsearch sees each user's IP. The consent notice says so.
+
+### Other languages (task 0244)
+
+- The service has only `en` indexed (KJV-based verse ids), so no `lang` filter is ever sent (`RemoteSemanticClient` drops it). A Spanish, Portuguese or Russian query goes as typed; hits are hydrated by verse id from the reader's translation (`modules` on `/api/search/semantic`, or `getVerseTexts` for `via: "browser"`). The `via: "server"` provider re-labels each hit's reference with the UI language's book names (`formatVerseRange`) because the server's labels are English.
+- The site's own Ideas engines (`search.mode` `server` and `browser`) understand English only. For a query that is not English (`RemoteSemantic.isLikelyNonEnglishQuery`, in core) `SearchResultsPanel` shows `EnglishOnlyNote` (`remoteSemantic.note.englishOnly`) under the other semantic note. It never blocks the search and is not shown in remote mode, whose hosted service handles other languages.
 
 ### Privacy and consent
 

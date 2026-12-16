@@ -60,7 +60,13 @@ export async function compileRequestForFolder(
   const parts = segments(path);
   const folderName = parts[1];
   const label = await bookLabel(folderName);
-  if (parts.length === 3) return { reference: `${label} ${parts[2]}` };
+  const book = getBookNumberFromName(folderName);
+  // Loaded on demand with the parser it builds on.
+  const { chapterCompileReference } = await import('../chapter/chapterTitle');
+  // The prefill is re-parsed by the compile dialog, so it is built from exact
+  // display ranges (KJV numbering: "<Book> <ch>"); the chapter in the path is KJV.
+  const refFor = (chapter: number): string => (book ? chapterCompileReference(book, chapter, undefined, label) : `${label} ${chapter}`);
+  if (parts.length === 3) return { reference: refFor(Number(parts[2])) };
   const folders = await fileNotesAPI.listVerseNoteChapters(folderName);
   const candidates = folders
     .filter(f => f.isDirectory && /^\d+$/.test(f.name))
@@ -71,5 +77,5 @@ export async function compileRequestForFolder(
     : await fileNotesAPI.readVerseNotes(candidates.map(chapter => ({ bookName: folderName, chapter })));
   const withNotes = new Set(records.map(r => r.chapter));
   const list = candidates.filter(c => withNotes.has(c));
-  return { reference: list.map(c => `${label} ${c}`).join('; '), initialOptions: { versesWithoutNotes: 'skip' } };
+  return { reference: list.map(refFor).join('; '), initialOptions: { versesWithoutNotes: 'skip' } };
 }

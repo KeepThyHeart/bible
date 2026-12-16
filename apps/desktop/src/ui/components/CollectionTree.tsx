@@ -9,6 +9,8 @@ import PointerMenu from './shared/PointerMenu';
 import { Bdi } from '@bible/ui';
 import { PinIcon } from './shared/icons/PinIcon';
 import { useI18n } from '../contexts/useI18n';
+import { bookmarkLabel } from '../utils/referenceLabels';
+import { useReferenceNumbering } from '../services/referenceNumbering';
 
 // Collection item structure (matching what we get from the store)
 interface CollectionItem {
@@ -26,6 +28,7 @@ interface PinnedItem {
   collectionId?: number;
   itemType: string;
   verseIdStart?: number;
+  verseIdEnd?: number;
   referenceText?: string;
   notes?: string;
 }
@@ -146,6 +149,7 @@ const PinnedItemNode: React.FC<PinnedItemNodeProps> = ({
   depth
 }) => {
   const { t } = useI18n();
+  const numbering = useReferenceNumbering();
   const { removeItem } = useBookmarkStore();
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
@@ -191,7 +195,7 @@ const PinnedItemNode: React.FC<PinnedItemNodeProps> = ({
             : 'hover:bg-background-hover'
         }`}
         style={{ paddingInlineStart: `${depth * 12 + 8}px` }}
-        title={item.notes ? `Notes: ${item.notes.substring(0, 100)}...` : item.referenceText}
+        title={item.notes ? `Notes: ${item.notes.substring(0, 100)}...` : bookmarkLabel(item, numbering)}
       >
         {/*
           Every row here is a pinned (bookmarked) item by definition, so the
@@ -215,7 +219,7 @@ const PinnedItemNode: React.FC<PinnedItemNodeProps> = ({
             isActive ? 'font-medium text-accent-strong' : 'text-text-primary'
           }`}
         >
-          <Bdi>{item.referenceText}</Bdi>
+          <Bdi>{bookmarkLabel(item, numbering)}</Bdi>
         </span>
       </button>
 

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../contexts/useI18n';
-import { useSearchStore, isIdeasSelectable } from '../stores/useSearchStore';
+import { useSearchStore, isIdeasSelectable, useIdeasNeedsWebRequests } from '../stores/useSearchStore';
 
 /** Magnifier: the next search is a keyword search. */
 export const MagnifierIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
@@ -68,6 +68,8 @@ const SearchTypeSelector: React.FC<{ onChosen?: () => void; onOpenChange?: (open
   const selectable = useSearchStore(isIdeasSelectable);
   const isSemanticMode = useSearchStore((s) => s.isSemanticMode);
   const setSemanticMode = useSearchStore((s) => s.setSemanticMode);
+  const requestIdeasMode = useSearchStore((s) => s.requestIdeasMode);
+  const needsWeb = useIdeasNeedsWebRequests();
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<MenuPosition | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -130,17 +132,23 @@ const SearchTypeSelector: React.FC<{ onChosen?: () => void; onOpenChange?: (open
   const choose = useCallback(
     (semantic: boolean) => {
       setOpenState(false);
-      setSemanticMode(semantic);
+      if (semantic) {
+        // Ideas that can only run online asks to turn web requests on first;
+        // declining leaves keyword mode selected.
+        void requestIdeasMode().then((ok) => { if (ok) onChosen?.(); });
+        return;
+      }
+      setSemanticMode(false);
       onChosen?.();
     },
-    [setSemanticMode, onChosen, setOpenState],
+    [setSemanticMode, requestIdeasMode, onChosen, setOpenState],
   );
 
   if (!selectable) return <MagnifierIcon />;
 
   const options: Array<{ semantic: boolean; label: string; hint: string; testId: string; icon: React.ReactNode }> = [
     { semantic: false, label: t('searchBar.type.keyword'), hint: t('searchBar.type.keywordHint'), testId: 'search-type-keyword', icon: <MagnifierIcon className="w-4 h-4" /> },
-    { semantic: true, label: t('searchBar.type.ideas'), hint: t('searchBar.type.ideasHint'), testId: 'search-type-ideas', icon: <LightbulbIcon className="w-4 h-4" /> },
+    { semantic: true, label: t('searchBar.type.ideas'), hint: needsWeb ? `${t('searchBar.type.ideasHint')} ${t('searchBar.type.ideasNeedsWeb')}` : t('searchBar.type.ideasHint'), testId: 'search-type-ideas', icon: <LightbulbIcon className="w-4 h-4" /> },
   ];
 
   const onButtonKeyDown = (e: React.KeyboardEvent): void => {

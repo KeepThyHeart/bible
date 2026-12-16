@@ -1,5 +1,5 @@
 {
-  "downloads.description": "الأصوات وغيرها من التنزيلات الاختيارية. يُتحقق من كل تنزيل قبل استخدامه. تتطلب التنزيلات السماح بطلبات الويب في الخصوصية.",
+  "downloads.description": "التنزيلات المحفوظة على هذا الجهاز، مثل أصوات القراءة بصوت عالٍ. تنزّل كل ميزة ما تحتاج إليه عند استخدامها أول مرة. حذف أحدها يوفّر مساحة، ويُنزَّل مجددًا عند الحاجة.",
   "downloads.download": "تنزيل",
   "downloads.update": "تحديث",
   "downloads.retry": "إعادة المحاولة",
@@ -9,7 +9,7 @@
   "downloads.downloading": "{percent}%",
   "downloads.installed": "مثبَّت",
   "downloads.total": "على هذا الجهاز: {size}",
-  "downloads.empty": "لا شيء للتنزيل.",
+  "downloads.empty": "لم يُنزَّل شيء بعد.",
   "downloads.unverified": "غير موثَّق",
   "downloads.managedInModuleManager": "تُدار في مدير الوحدات"
 }

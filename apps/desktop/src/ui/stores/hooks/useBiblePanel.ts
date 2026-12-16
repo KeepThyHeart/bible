@@ -43,6 +43,7 @@ export function useBiblePanel(panelId: string = DEFAULT_PANEL_ID) {
     historyIndex: -1,
     maxHistorySize: 10,
     visitStack: [],
+    forwardStack: [],
     versesByTab: new Map(),
     loadingByTab: new Map(),
     errorByTab: new Map(),
@@ -115,6 +116,10 @@ export function useBiblePanel(panelId: string = DEFAULT_PANEL_ID) {
         s().canGoBackVisit(panelId),
       goBackVisit: () =>
         s().goBackVisit(panelId),
+      canGoForwardVisit: () =>
+        s().canGoForwardVisit(panelId),
+      goForwardVisit: () =>
+        s().goForwardVisit(panelId),
       getHistory: () =>
         s().getHistory(panelId),
       navigateToHistoryEntry: (index: number) =>
@@ -159,6 +164,7 @@ export function useBiblePanel(panelId: string = DEFAULT_PANEL_ID) {
     navigationHistory: ps.navigationHistory,
     historyIndex: ps.historyIndex,
     visitStack: ps.visitStack,
+    forwardStack: ps.forwardStack,
     versesByTab: ps.versesByTab,
     loadingByTab: ps.loadingByTab,
     errorByTab: ps.errorByTab,

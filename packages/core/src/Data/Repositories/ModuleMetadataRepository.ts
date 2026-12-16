@@ -203,6 +203,24 @@ export class ModuleMetadataRepository implements IModuleMetadataRepository {
   }
 
   /**
+   * Set `update_available` to 1 for exactly these modules and 0 for every
+   * other one (task 0250). One statement, so the marks never disagree with
+   * the detection that produced them.
+   */
+  setUpdateAvailable(moduleIdsWithUpdate: readonly number[]): void {
+    const ids = moduleIdsWithUpdate.filter((id) => Number.isInteger(id));
+    if (ids.length === 0) {
+      this.sql.execute('UPDATE module_metadata SET update_available = 0 WHERE update_available <> 0');
+      return;
+    }
+    const placeholders = ids.map(() => '?').join(', ');
+    this.sql.execute(
+      `UPDATE module_metadata SET update_available = CASE WHEN module_id IN (${placeholders}) THEN 1 ELSE 0 END`,
+      ids
+    );
+  }
+
+  /**
    * Search modules by name
    */
   search(query: string): ModuleMetadata[] {
@@ -249,7 +267,8 @@ export class ModuleMetadataRepository implements IModuleMetadataRepository {
       lastIndexedDate: row.last_indexed_date,
       features: parseJsonField<ModuleFeature[]>(row.features) ?? [],
       swordMetadata: parseJsonField(row.sword_metadata),
-      metadata: parseJsonField(row.metadata)
+      metadata: parseJsonField(row.metadata),
+      updateAvailable: parseBoolField(row.update_available)
     });
   }
 }

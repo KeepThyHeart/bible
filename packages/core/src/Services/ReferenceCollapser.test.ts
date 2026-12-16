@@ -1,4 +1,4 @@
-import { collapseReferences, getBookName } from './ReferenceCollapser';
+import { collapseReferences, collapseReferencesStructured, getBookName } from './ReferenceCollapser';
 import { VerseIdHelper } from '../Data/Core/Types';
 
 // Helper to build verse IDs concisely
@@ -141,5 +141,81 @@ describe('ReferenceCollapser', () => {
     it('returns fallback for invalid book number', () => {
       expect(getBookName(99)).toBe('Book 99');
     });
+  });
+});
+
+describe('preserveOrder (TSK order)', () => {
+  // TSK on Eph 3:18 "able": its own chapter first, then its own book, then canon order.
+  const EPH_3_18_ABLE = [
+    vid(49, 3, 19),
+    ...[18, 19, 20, 21, 22, 23].map(v => vid(49, 1, v)),
+    vid(18, 11, 7), vid(18, 11, 8), vid(18, 11, 9),
+    vid(19, 103, 11), vid(19, 103, 12), vid(19, 103, 17),
+  ];
+
+  it('sorts into canon order by default', () => {
+    expect(collapseReferences(EPH_3_18_ABLE, { format: 'medium' }))
+      .toBe('Job 11:7-9; Ps 103:11-12, 17; Eph 1:18-23, 3:19');
+  });
+
+  it('keeps the source order, merging only neighbours', () => {
+    expect(collapseReferences(EPH_3_18_ABLE, { format: 'medium', preserveOrder: true }))
+      .toBe('Eph 3:19, 1:18-23; Job 11:7-9; Ps 103:11-12, 17');
+  });
+
+  it('gives the structured form the same order, every reference a link', () => {
+    const refs = collapseReferencesStructured(EPH_3_18_ABLE, { format: 'medium', preserveOrder: true })
+      .filter(s => s.type === 'ref');
+    expect(refs.map(s => s.type === 'ref' && s.label)).toEqual(['Eph 3:19', '1:18-23', 'Job 11:7-9', 'Ps 103:11-12', '17']);
+    expect(refs[0]).toMatchObject({ verseId: vid(49, 3, 19), endVerseId: undefined });
+  });
+
+  it('does not form a range from descending or non-adjacent verses', () => {
+    expect(collapseReferences([vid(45, 8, 29), vid(45, 8, 28), vid(45, 8, 30)], { preserveOrder: true }))
+      .toBe('Romans 8:29, 28, 30');
+  });
+
+  it('names a book again when it comes back after another book', () => {
+    expect(collapseReferences([vid(45, 8, 28), vid(1, 1, 1), vid(45, 5, 8)], { format: 'short', preserveOrder: true }))
+      .toBe('Ro 8:28; Ge 1:1; Ro 5:8');
+  });
+
+  it('drops a later duplicate of an earlier reference', () => {
+    expect(collapseReferences([vid(43, 3, 16), vid(1, 1, 1), vid(43, 3, 16)], { format: 'short', preserveOrder: true }))
+      .toBe('Jn 3:16; Ge 1:1');
+  });
+});
+
+describe('contextVerseId (relative labels for the verse\'s own book)', () => {
+  const EPH_3_18 = vid(49, 3, 18);
+  const labels = (ids: number[], contextVerseId?: number) =>
+    collapseReferencesStructured(ids, { format: 'medium', preserveOrder: true, contextVerseId })
+      .filter(s => s.type === 'ref')
+      .map(s => (s.type === 'ref' ? s.label : ''));
+
+  it('prints its own chapter as bare verses and its own book without the name', () => {
+    expect(labels([vid(49, 3, 19), vid(49, 2, 8), vid(49, 2, 9), vid(18, 11, 7)], EPH_3_18))
+      .toEqual(['19', '2:8-9', 'Job 11:7']);
+  });
+
+  it('keeps the verse ids absolute, so every label still links to the right verse', () => {
+    const [first] = collapseReferencesStructured([vid(49, 3, 19)], { preserveOrder: true, contextVerseId: EPH_3_18 });
+    expect(first).toMatchObject({ type: 'ref', label: '19', verseId: vid(49, 3, 19) });
+  });
+
+  it('names the book in full when the list does not open with it', () => {
+    expect(labels([vid(18, 11, 7), vid(49, 3, 19)], EPH_3_18)).toEqual(['Job 11:7', 'Eph 3:19']);
+  });
+
+  it('names the book in full when the list comes back to it later', () => {
+    expect(labels([vid(49, 3, 19), vid(18, 11, 7), vid(49, 1, 18)], EPH_3_18)).toEqual(['19', 'Job 11:7', 'Eph 1:18']);
+  });
+
+  it('labels a single-chapter book by verse alone', () => {
+    expect(labels([vid(65, 1, 3), vid(65, 1, 20)], vid(65, 1, 1))).toEqual(['3', '20']);
+  });
+
+  it('changes nothing without a context verse', () => {
+    expect(labels([vid(49, 3, 19)])).toEqual(['Eph 3:19']);
   });
 });

@@ -1,14 +1,16 @@
 import { IpcMain } from 'electron';
 import { missingModuleError } from './moduleErrors';
 import log from 'electron-log/main';
-import { VerseIdHelper, formatVerseText } from '@bible/core';
+import { VerseIdHelper, formatVerseText, displayVersificationOf } from '@bible/core';
 import type { BibleRepository } from '@bible/core';
 import { getSharedModuleMetadataRepo, getSharedBookRepo } from '../services/sharedMainDb';
 import { ModuleLoader } from '../services/ModuleLoader';
 import { ipcHandler } from './handler-helper';
 import { validateAbbreviation, validateBookNumber, validateChapter, validateVerseId, validateString } from '../utils/validation';
 import { pickDefaultBible } from './defaultBible';
+import { getMainLocale } from '../services/MainI18n';
 import { whenModuleScanSettled } from '../services/moduleScan';
+import { setExtraReferenceLocales } from '../services/localizedReferenceParser';
 
 // readonly: false - book-level proximity search (BibleSearchService's `~Nw`
 // word-distance queries) still lazily writes its index into the module's own
@@ -74,6 +76,10 @@ export function registerBibleHandlers(_ipcMain: IpcMain): void {
     await whenModuleScanSettled();
     const moduleMetadataRepo = getSharedModuleMetadataRepo();
     const bibles = moduleMetadataRepo.getByType('bible');
+    // Reference parsing in the main process also accepts the installed
+    // Bibles' languages (pt, ru, zh-Hans...); their data loads on demand.
+    // This handler runs at startup and after every install or removal.
+    setExtraReferenceLocales(bibles.map((b) => b.languageCode ?? ''));
 
     return bibles.map(module => ({
       module_id: module.moduleId,
@@ -81,7 +87,9 @@ export function registerBibleHandlers(_ipcMain: IpcMain): void {
       name: module.moduleName,
       language_code: module.languageCode,
       version: module.version,
-      database_path: module.databasePath
+      database_path: module.databasePath,
+      // Numbering the Bible is displayed in ("synodal"); storage is always KJV ids.
+      display_versification: displayVersificationOf(module.metadata),
     }));
   });
 
@@ -255,7 +263,7 @@ export function registerBibleHandlers(_ipcMain: IpcMain): void {
       // The requested Bible if installed, else the app's default rule. Chosen
       // from the metadata list, so a Bible that is not installed is never
       // opened just to find out it is missing.
-      const targetAbbr = pickDefaultBible(availableBibles, requestedAbbreviation);
+      const targetAbbr = pickDefaultBible(availableBibles, requestedAbbreviation, getMainLocale());
 
       let defaultVerses: any[] = [];
       let bookName = 'John';

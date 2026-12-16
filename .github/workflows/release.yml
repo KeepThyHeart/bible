@@ -14,8 +14,17 @@
 # the main.db reference template, and no content modules. A first run starts
 # empty; the user picks a language and installs modules from the UI.
 #
-# Signing is optional and driven by secrets on the `release` environment. With
-# none set, every platform builds unsigned. See the build job's `env`.
+# Store packages (MSIX for the Microsoft Store, .snap for the Snap Store) are
+# built too, but never attached to the release: they are kept as workflow
+# artifacts (store-appx, store-snap) for uploading to the stores by hand. See
+# packaging/README.md.
+#
+# After the builds, the `checksums` job writes SHA256SUMS for every installer
+# and attaches it to the release (or to a dry run as an artifact).
+#
+# Signing is optional and driven by secrets/variables on the `release`
+# environment. With none set, every platform builds unsigned. See the build
+# job's `env` and packaging/README.md ("Windows signing", "macOS").
 name: Release
 
 on:
@@ -106,8 +115,28 @@ jobs:
             artifacts: |
               apps/desktop/dist/*.AppImage
               apps/desktop/dist/*.deb
+          # Store packages: built with --publish never and kept as workflow
+          # artifacts only (`store: true`).
+          - target: appx
+            os: windows-latest
+            store: true
+            artifacts: |
+              apps/desktop/dist/*.appx
+          - target: snap
+            # core24 snaps are built in an LXD container (see "Set up
+            # snapcraft"); the host only needs snapd, so the newest LTS image.
+            os: ubuntu-24.04
+            store: true
+            artifacts: |
+              apps/desktop/dist/*.snap
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # 'base' ships only the core reader: the optional feature modules and the
+      # extension host are removed at build time. The list lives in
+      # apps/desktop/release-profiles.json; delete an id there to turn that
+      # feature back on in the next release.
+      BIBLE_RELEASE_PROFILE: base
 
       # --- macOS: Developer ID signing + notarization --------------------------
       # Every value is scoped to the mac job. electron-builder.branding.cjs turns
@@ -116,7 +145,7 @@ jobs:
       # An empty string reads as unset there (envStr), but NOT in
       # electron-builder: it takes an empty CSC_LINK as a certificate path,
       # resolves it to the project directory and fails with "... not a file".
-      # The "Build installers" step unsets the empty ones before it runs.
+      # The build steps unset the empty ones before they run.
       CSC_LINK: ${{ matrix.target == 'mac' && secrets.MAC_CSC_LINK || '' }}
       CSC_KEY_PASSWORD: ${{ matrix.target == 'mac' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
       APPLE_ID: ${{ matrix.target == 'mac' && secrets.APPLE_ID || '' }}
@@ -126,11 +155,39 @@ jobs:
       # for an identity to sign with.
       CSC_IDENTITY_AUTO_DISCOVERY: ${{ (matrix.target == 'mac' && secrets.MAC_CSC_LINK != '') && 'true' || 'false' }}
 
-      # --- Windows ------------------------------------------------------------
-      # Unsigned until a signing service is chosen (Azure Trusted Signing or
-      # SignPath; see the OPTIONAL CODE SIGNING notes in
-      # electron-builder.branding.cjs). Scope its secrets to the win job the same
-      # way as the mac ones above.
+      # --- Windows (NSIS installer) ---------------------------------------------
+      # Two optional signing services, scoped to the win job like the mac values
+      # above. SignPath Foundation is preferred when both are configured; see
+      # the "Choose Windows signing" step.
+      #
+      # SignPath: secret SIGNPATH_API_TOKEN; variables SIGNPATH_ORGANIZATION_ID,
+      # SIGNPATH_PROJECT_SLUG, SIGNPATH_SIGNING_POLICY_SLUG, and optionally
+      # SIGNPATH_APP_CONFIG_SLUG / SIGNPATH_INSTALLER_CONFIG_SLUG (default
+      # `app-files` / `installer`; packaging/signpath/ holds both configs).
+      SIGNPATH_API_TOKEN: ${{ matrix.target == 'win' && secrets.SIGNPATH_API_TOKEN || '' }}
+      SIGNPATH_ORGANIZATION_ID: ${{ matrix.target == 'win' && vars.SIGNPATH_ORGANIZATION_ID || '' }}
+      #
+      # Azure Artifact Signing: secrets AZURE_TENANT_ID, AZURE_CLIENT_ID,
+      # AZURE_CLIENT_SECRET (a service principal with the signer role);
+      # variables AZURE_SIGNING_ENDPOINT, AZURE_SIGNING_ACCOUNT,
+      # AZURE_SIGNING_PROFILE, AZURE_SIGNING_PUBLISHER. electron-builder signs
+      # during the build when all four variables are set
+      # (electron-builder.branding.cjs).
+      AZURE_TENANT_ID: ${{ matrix.target == 'win' && secrets.AZURE_TENANT_ID || '' }}
+      AZURE_CLIENT_ID: ${{ matrix.target == 'win' && secrets.AZURE_CLIENT_ID || '' }}
+      AZURE_CLIENT_SECRET: ${{ matrix.target == 'win' && secrets.AZURE_CLIENT_SECRET || '' }}
+      AZURE_SIGNING_ENDPOINT: ${{ matrix.target == 'win' && vars.AZURE_SIGNING_ENDPOINT || '' }}
+      AZURE_SIGNING_ACCOUNT: ${{ matrix.target == 'win' && vars.AZURE_SIGNING_ACCOUNT || '' }}
+      AZURE_SIGNING_PROFILE: ${{ matrix.target == 'win' && vars.AZURE_SIGNING_PROFILE || '' }}
+      AZURE_SIGNING_PUBLISHER: ${{ matrix.target == 'win' && vars.AZURE_SIGNING_PUBLISHER || '' }}
+
+      # --- Microsoft Store (appx) identity --------------------------------------
+      # Not secrets: copied from Partner Center (Product identity) into
+      # repository variables. Unset, the package builds with PLACEHOLDER values
+      # that the Store rejects (fine for a test build).
+      MSSTORE_IDENTITY_NAME: ${{ matrix.target == 'appx' && vars.MSSTORE_IDENTITY_NAME || '' }}
+      MSSTORE_PUBLISHER: ${{ matrix.target == 'appx' && vars.MSSTORE_PUBLISHER || '' }}
+      MSSTORE_PUBLISHER_DISPLAY_NAME: ${{ matrix.target == 'appx' && vars.MSSTORE_PUBLISHER_DISPLAY_NAME || '' }}
 
     steps:
       - uses: actions/checkout@v7
@@ -150,13 +207,29 @@ jobs:
       # Clang accepts it. The image ships several clang versions; take the
       # newest.
       - name: Use clang for native modules
-        if: matrix.target == 'linux'
+        if: runner.os == 'Linux'
         run: |
           cxx=$(ls /usr/bin/clang++-[0-9]* | sort -V | tail -n1)
           cc=${cxx/clang++/clang}
           "$cxx" --version
           echo "CC=$cc" >> "$GITHUB_ENV"
           echo "CXX=$cxx" >> "$GITHUB_ENV"
+
+      # electron-builder's core24 snap target runs `snapcraft pack`, which
+      # builds inside an LXD container (the gnome extension cannot build on the
+      # host).
+      - name: Set up snapcraft and LXD
+        if: matrix.target == 'snap'
+        run: |
+          sudo snap install snapcraft --classic
+          sudo snap install lxd || sudo snap refresh lxd
+          sudo lxd init --auto
+          # Let the runner user drive LXD without a re-login for the lxd group.
+          sudo chmod a+rw /var/snap/lxd/common/lxd/unix.socket
+          # Docker on the runner sets the FORWARD policy to DROP, which cuts the
+          # build container off the network.
+          sudo iptables -P FORWARD ACCEPT
+          snapcraft --version
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -167,32 +240,174 @@ jobs:
       - name: Generate main.db template
         run: node scripts/init/index.js --target=desktop --no-modules
 
-      # 'base' ships only the core reader: the optional feature modules and the
-      # extension host are removed at build time. The list lives in
-      # apps/desktop/release-profiles.json; delete an id there to turn that
-      # feature back on in the next release.
+      # signpath | azure | none. Secrets cannot appear in `if:`, so this reads
+      # them from the job env and exposes only the choice.
+      - name: Choose Windows signing
+        id: signing
+        if: matrix.target == 'win'
+        shell: bash
+        run: |
+          if [ -n "$SIGNPATH_API_TOKEN" ] && [ -n "$SIGNPATH_ORGANIZATION_ID" ]; then
+            method=signpath
+          elif [ -n "$AZURE_SIGNING_ENDPOINT" ] && [ -n "$AZURE_SIGNING_ACCOUNT" ] && [ -n "$AZURE_SIGNING_PROFILE" ] && [ -n "$AZURE_SIGNING_PUBLISHER" ]; then
+            method=azure
+          else
+            method=none
+          fi
+          echo "Windows signing: $method"
+          echo "method=$method" >> "$GITHUB_OUTPUT"
+
+      # Every target except the SignPath-signed Windows build, which has its own
+      # steps below. Store packages are never published by electron-builder:
+      # for a snap, --publish would try the Snap Store.
       - name: Build installers
+        if: matrix.target != 'win' || steps.signing.outputs.method != 'signpath'
         shell: bash
         env:
-          BIBLE_RELEASE_PROFILE: base
           # Feedback / issue reports. The URL defaults to the official
           # https://bible.keepthyheart.com/api/desktop-report (constants.ts);
           # set the DIAGNOSTICS_URL variable to override it, or to `none` to
           # build without one. The token must match `desktopReports.token` in
           # the server's site-config.json: without it the server answers 404 and
           # reports stay queued on the user's machine. Dry runs (the `dry-run`
-          # environment) have no secret, so they build without a token.
+          # environment) have no secret, so they build without a token. Scoped
+          # to the steps that build the app.
           BIBLE_DIAGNOSTICS_URL: ${{ vars.DIAGNOSTICS_URL }}
           BIBLE_DIAGNOSTICS_TOKEN: ${{ secrets.DIAGNOSTICS_TOKEN }}
         run: |
-          # Unset signing values that are empty (no secret, or not the mac job)
-          # so electron-builder sees them as absent. See the job's `env`.
-          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+          # Unset signing values that are empty (no secret, or not this job) so
+          # electron-builder sees them as absent. See the job's `env`.
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID \
+                      AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_CLIENT_SECRET \
+                      MSSTORE_IDENTITY_NAME MSSTORE_PUBLISHER MSSTORE_PUBLISHER_DISPLAY_NAME; do
             [ -n "${!name}" ] || unset "$name"
           done
           # Release builds never bake feature flags in (VITE_KTH_FLAGS is for demo and test builds).
           if [ -n "${VITE_KTH_FLAGS:-}" ]; then echo "VITE_KTH_FLAGS must be empty for a release build" >&2; exit 1; fi
-          pnpm --filter @bible/desktop run package:code-only:${{ matrix.target }} --publish ${{ github.event_name == 'push' && 'always' || 'never' }}
+          pnpm --filter @bible/desktop run package:code-only:${{ matrix.target }} --publish ${{ (github.event_name == 'push' && !matrix.store) && 'always' || 'never' }}
+
+      # --- SignPath (Windows) -------------------------------------------------
+      # SignPath signs files that a GitHub artifact of this run holds, so the
+      # build goes in two rounds: the app's own executables first, then the
+      # installer built around them. Building the installer from the signed tree
+      # (--prepackaged) is what keeps the signed exes intact: electron-builder
+      # does not repack or re-edit a prepackaged app.
+      #
+      # Round 1 builds the real nsis target, not just `--dir`: electron-builder
+      # writes resources/app-update.yml (the updater's feed) into win-unpacked
+      # only for an nsis build, and a prepackaged build never adds it. Its
+      # unsigned installer and update metadata are then discarded.
+      # AZURE_SIGNING_ENDPOINT is blanked so that, with both services set up,
+      # electron-builder does not Azure-sign what SignPath signs.
+      - name: "SignPath: build the app"
+        if: steps.signing.outputs.method == 'signpath'
+        shell: bash
+        working-directory: apps/desktop
+        env:
+          AZURE_SIGNING_ENDPOINT: ''
+          BIBLE_DIAGNOSTICS_URL: ${{ vars.DIAGNOSTICS_URL }}
+          BIBLE_DIAGNOSTICS_TOKEN: ${{ secrets.DIAGNOSTICS_TOKEN }}
+        run: |
+          pnpm run build
+          pnpm exec electron-builder --win nsis --config electron-builder.code-only.yml --publish never
+          test -f dist/win-unpacked/resources/app-update.yml
+          rm -f dist/*.exe dist/*.blockmap dist/latest.yml
+
+      - name: "SignPath: upload the unpacked app"
+        id: unsigned-app
+        if: steps.signing.outputs.method == 'signpath'
+        uses: actions/upload-artifact@v7
+        with:
+          name: signpath-unsigned-app
+          path: apps/desktop/dist/win-unpacked/
+          if-no-files-found: error
+
+      - name: "SignPath: sign the app's executables"
+        if: steps.signing.outputs.method == 'signpath'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_APP_CONFIG_SLUG || 'app-files' }}
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          # Release policies may wait for a manual approval in SignPath.
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: apps/desktop/dist/win-signed
+
+      - name: "SignPath: build the installer from the signed app"
+        if: steps.signing.outputs.method == 'signpath'
+        shell: bash
+        working-directory: apps/desktop
+        env:
+          AZURE_SIGNING_ENDPOINT: ''
+        run: |
+          pnpm exec electron-builder --win nsis --prepackaged dist/win-signed --config electron-builder.code-only.yml --publish never
+          shopt -s nullglob
+          exes=(dist/*.exe)
+          if [ "${#exes[@]}" -ne 1 ]; then
+            echo "::error::Expected one installer in dist/, found ${#exes[@]}."
+            exit 1
+          fi
+          mkdir -p dist/installer-unsigned
+          mv "${exes[0]}" dist/installer-unsigned/
+
+      - name: "SignPath: upload the installer"
+        id: unsigned-installer
+        if: steps.signing.outputs.method == 'signpath'
+        uses: actions/upload-artifact@v7
+        with:
+          name: signpath-unsigned-installer
+          path: apps/desktop/dist/installer-unsigned/
+          if-no-files-found: error
+
+      - name: "SignPath: sign the installer"
+        if: steps.signing.outputs.method == 'signpath'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_INSTALLER_CONFIG_SLUG || 'installer' }}
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          # Release policies may wait for a manual approval in SignPath.
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: apps/desktop/dist/installer-signed
+
+      # Signing changed the installer's bytes, so latest.yml (sha512, size) and
+      # the .blockmap that electron-updater reads are recomputed. The installer
+      # takes the dashed name latest.yml lists (the name electron-builder itself
+      # would have uploaded it under), then the three files go to the draft.
+      - name: "SignPath: refresh update metadata and upload"
+        if: steps.signing.outputs.method == 'signpath'
+        shell: bash
+        working-directory: apps/desktop
+        run: |
+          url=$(sed -nE "s/^path: *'?([^']*)'?$/\1/p" dist/latest.yml)
+          [ -n "$url" ] || { echo "::error::No path in dist/latest.yml"; exit 1; }
+          rm -f dist/*.exe.blockmap
+          mv dist/installer-signed/*.exe "dist/$url"
+          node scripts/refresh-update-metadata.mjs --dir dist
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            gh release upload "$GITHUB_REF_NAME" "dist/$url" "dist/$url.blockmap" dist/latest.yml --clobber
+          fi
+
+      # Fails the job if a configured signing service left an exe unsigned.
+      - name: Check Windows signatures
+        if: matrix.target == 'win' && steps.signing.outputs.method != 'none'
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem apps/desktop/dist/*.exe) {
+            $s = Get-AuthenticodeSignature $f.FullName
+            "$($f.Name): $($s.Status) $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { $bad++ }
+          }
+          if ($bad) { exit 1 }
 
       # Verifiable with: gh attestation verify <file> -R <owner>/<repo>
       - name: Attest build provenance
@@ -202,9 +417,63 @@ jobs:
           subject-path: ${{ matrix.artifacts }}
 
       - name: Keep dry-run installers
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' && !matrix.store
         uses: actions/upload-artifact@v7
         with:
           name: installers-${{ matrix.target }}
           path: ${{ matrix.artifacts }}
           if-no-files-found: error
+
+      # Store packages, from every run: uploaded to the stores by hand.
+      - name: Keep store package
+        if: matrix.store
+        uses: actions/upload-artifact@v7
+        with:
+          name: store-${{ matrix.target }}
+          path: ${{ matrix.artifacts }}
+          if-no-files-found: error
+
+  checksums:
+    # After every build job, including when one failed, so the installers that
+    # did build still get sums. Re-run this job after re-running a build.
+    needs: [draft, build]
+    # On a tag push, only when the draft exists (a tag/version mismatch fails
+    # `draft` and there is nothing to sum).
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.draft.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Fetch the release's installers
+        if: github.event_name == 'push'
+        run: |
+          gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --dir installers \
+            --pattern '*.exe' --pattern '*.dmg' --pattern '*.zip' --pattern '*.AppImage' --pattern '*.deb'
+
+      - name: Fetch the dry run's installers
+        if: github.event_name != 'push'
+        uses: actions/download-artifact@v7
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: installers
+
+      # Verify a download with: sha256sum -c SHA256SUMS --ignore-missing
+      - name: Write SHA256SUMS
+        run: |
+          cd installers
+          ls -la
+          sha256sum -- * | tee ../SHA256SUMS
+
+      - name: Attach SHA256SUMS to the release
+        if: github.event_name == 'push'
+        run: gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" SHA256SUMS --clobber
+
+      - name: Keep dry-run SHA256SUMS
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: SHA256SUMS
+          path: SHA256SUMS

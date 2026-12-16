@@ -788,7 +788,14 @@ export class ModuleCatalogService implements IModuleCatalogService {
       );
     }
     const publishedIds = new Set(published.map(pack => pack.pack_id));
-    return [...published, ...BUNDLED_STARTER_PACKS.filter(pack => !publishedIds.has(pack.pack_id))];
+    // With several official catalogs (one per language) the bundled packs would
+    // otherwise be offered once per catalog, most of them empty: keep a bundled
+    // pack only for a catalog that actually offers at least one of its modules.
+    const offeredModuleIds = new Set((catalog.modules ?? []).map((m: CatalogModule) => m.module_id));
+    const bundled = BUNDLED_STARTER_PACKS.filter(
+      pack => !publishedIds.has(pack.pack_id) && pack.module_ids.some(id => offeredModuleIds.has(id))
+    );
+    return [...published, ...bundled];
   }
 
   /**

@@ -129,7 +129,23 @@ export class ModuleLoader<K extends keyof ModuleRepositoryByType> {
   /** Every loader created in this process, so an uninstall can drop a module from all of them. */
   private static readonly instances = new Set<{ evict(abbreviation: string): void }>();
 
-  /** Evict `abbreviation` from every loader (closes connections). Used when a module is uninstalled. */
+  /**
+   * Be told whenever {@link evictEverywhere} runs: an install, an in-place
+   * update or an uninstall of `abbreviation`. For code that holds a module's
+   * repository outside a loader (the search service keeps its Bible and the
+   * Strong's dictionaries for the life of the process), so it can drop the
+   * handle the registry is about to close and reopen the module on next use.
+   * Returns a function that removes the listener.
+   */
+  static onEvict(listener: (abbreviation: string) => void): () => void {
+    const entry = { evict: listener };
+    ModuleLoader.instances.add(entry);
+    return () => {
+      ModuleLoader.instances.delete(entry);
+    };
+  }
+
+  /** Evict `abbreviation` from every loader (closes connections). Used when a module is installed, updated or uninstalled. */
   static evictEverywhere(abbreviation: string): void {
     for (const l of ModuleLoader.instances) {
       try {

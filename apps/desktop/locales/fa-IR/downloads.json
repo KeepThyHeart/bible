@@ -1,5 +1,5 @@
 {
-  "downloads.description": "صداها و دیگر دانلودهای اختیاری. هر یک پیش از استفاده بررسی می‌شود. دانلودها به مجاز بودن درخواست‌های وب در بخش حریم خصوصی نیاز دارند.",
+  "downloads.description": "دانلودهای ذخیره‌شده در این دستگاه، مانند صداهای بلندخوانی. هر قابلیت آنچه را لازم دارد در نخستین استفاده دانلود می‌کند. حذف هر مورد فضا آزاد می‌کند و هنگام نیاز دوباره دانلود می‌شود.",
   "downloads.download": "دانلود",
   "downloads.update": "به‌روزرسانی",
   "downloads.retry": "تلاش دوباره",
@@ -9,7 +9,7 @@
   "downloads.downloading": "{percent}%",
   "downloads.installed": "نصب‌شده",
   "downloads.total": "روی این دستگاه: {size}",
-  "downloads.empty": "چیزی برای دانلود نیست.",
+  "downloads.empty": "هنوز چیزی دانلود نشده است.",
   "downloads.unverified": "تأییدنشده",
   "downloads.managedInModuleManager": "در مدیریت ماژول‌ها مدیریت می‌شود"
 }

@@ -73,6 +73,19 @@ export function primeVerseCache(
   cache.set(verseCacheKey(version, startId, endId), verses);
 }
 
+/**
+ * Drop every cached range of the given translations. A module updated in place
+ * keeps its abbreviation, so its cached text would otherwise outlive the update
+ * (the "immutable" assumption above holds only for a given installed version).
+ */
+export function clearVerseFetchCacheFor(abbreviations: string[]): void {
+  const prefixes = abbreviations.map((a) => `${a.toLowerCase()}:`);
+  for (const key of [...cache.keys()]) {
+    const lower = key.toLowerCase();
+    if (prefixes.some((p) => lower.startsWith(p))) cache.delete(key);
+  }
+}
+
 /** Test-only. */
 export function __clearVerseFetchCache(): void {
   cache.clear();

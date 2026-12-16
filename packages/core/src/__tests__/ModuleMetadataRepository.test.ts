@@ -459,4 +459,42 @@ describe('ModuleMetadataRepository', () => {
       expect(fetched!.isIndexed).toBe(false);
     });
   });
+
+  describe('setUpdateAvailable', () => {
+    const make = (abbr: string) => repo.create(createTestModule({ abbreviation: abbr }));
+
+    it('defaults to no update available', () => {
+      const m = make('A');
+      expect(repo.getById(m.moduleId!)!.updateAvailable).toBe(false);
+    });
+
+    it('sets 1 for the listed ids and 0 for the others', () => {
+      const a = make('A');
+      const b = make('B');
+      const c = make('C');
+      repo.setUpdateAvailable([a.moduleId!, c.moduleId!]);
+      expect(repo.getById(a.moduleId!)!.updateAvailable).toBe(true);
+      expect(repo.getById(b.moduleId!)!.updateAvailable).toBe(false);
+      expect(repo.getById(c.moduleId!)!.updateAvailable).toBe(true);
+
+      // A second run replaces the marks rather than adding to them.
+      repo.setUpdateAvailable([b.moduleId!]);
+      expect(repo.getById(a.moduleId!)!.updateAvailable).toBe(false);
+      expect(repo.getById(b.moduleId!)!.updateAvailable).toBe(true);
+      expect(repo.getById(c.moduleId!)!.updateAvailable).toBe(false);
+    });
+
+    it('an empty list clears every mark', () => {
+      const a = make('A');
+      repo.setUpdateAvailable([a.moduleId!]);
+      repo.setUpdateAvailable([]);
+      expect(repo.getById(a.moduleId!)!.updateAvailable).toBe(false);
+    });
+
+    it('exposes the mark through toJSON().update_available', () => {
+      const a = make('A');
+      repo.setUpdateAvailable([a.moduleId!]);
+      expect(repo.getById(a.moduleId!)!.toJSON().update_available).toBe(true);
+    });
+  });
 });

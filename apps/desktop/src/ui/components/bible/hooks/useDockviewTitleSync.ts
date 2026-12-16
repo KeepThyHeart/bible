@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
+import type { DisplayVersification } from '@bible/core';
 import { useLayoutStore } from '../../../stores/useLayoutStore';
+import { paneChapterLabel } from '../../../utils/paneNumbering';
 
 /**
  * Keeps the dockview tab in sync with the passage the panel is showing.
@@ -14,10 +16,13 @@ export function useDockviewTitleSync(args: {
   panelId: string;
   hasPassage: boolean;
   abbreviation: string | undefined;
+  currentBook: number;
   currentBookName: string;
   currentChapter: number;
+  /** The Bible's display numbering (Synodal chapter in the tab title); KJV when omitted. */
+  numbering?: DisplayVersification;
 }) {
-  const { dockviewPanelApi, panelId, hasPassage, abbreviation, currentBookName, currentChapter } = args;
+  const { dockviewPanelApi, panelId, hasPassage, abbreviation, currentBook, currentBookName, currentChapter, numbering = 'kjv' } = args;
 
   // A module may override the title (task 0222: the plan reading tab, "{reading} · plan"); it wins while set and the passage title returns when cleared.
   const titleOverride = useLayoutStore((s) => s.titleOverrides.get(panelId));
@@ -29,8 +34,8 @@ export function useDockviewTitleSync(args: {
       return;
     }
     if (!hasPassage || !currentBookName || !currentChapter) return;
-    dockviewPanelApi.setTitle(`${currentBookName} ${currentChapter}`);
-  }, [dockviewPanelApi, hasPassage, currentBookName, currentChapter, titleOverride]);
+    dockviewPanelApi.setTitle(paneChapterLabel(currentBookName, currentBook, currentChapter, numbering));
+  }, [dockviewPanelApi, hasPassage, currentBook, currentBookName, currentChapter, numbering, titleOverride]);
 
   useEffect(() => {
     if (!dockviewPanelApi || !abbreviation) return;

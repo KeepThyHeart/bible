@@ -227,6 +227,35 @@ It installs or unpacks the file into a scratch directory (`.exe`: the NSIS insta
 
 It uses Playwright from the checkout it runs in, so run `pnpm install` there first. On Windows the installer really installs for the current user (and replaces an existing install of the same app) until the uninstall step removes it, so it asks first; `--yes` skips the question, and a test VM is the best place to run it. `--keep` keeps the installed copy; `--help` lists every option.
 
+Privacy
+-------
+This section describes the **desktop app**, as read from its source. It says what the app sends, not that nothing else could ever be observed on your network (your operating system, for example, makes its own connections).
+
+**Off by default.** A fresh install makes no web requests. One master switch, **Allow web requests** (Preferences > Privacy, also in the Privacy menu), is off until you turn it on and confirm. While it is off the app refuses every outbound request before a socket is opened, and refuses to open web links in your browser (`mailto:` links still work). There is no analytics or telemetry library in the desktop app's dependencies, and the app does not report usage.
+
+**What can be sent once you turn the switch on**
+
+| What | When | Sent to | What is sent |
+|---|---|---|---|
+| Module catalog (a signed list of modules, with signature checks) | When you open the Module Manager, refresh catalogs, or choose online during first-run setup | `modules.bible.keepthyheart.com`, or a repository you add yourself | A plain request for the catalog files; no account, no identifiers beyond what any web request reveals (your IP address) |
+| Module, feature-pack, and audio/speech-model downloads | Only when you choose to install or download something | The host named in the signed catalog | A plain download request |
+| Check for updates | Only when you ask (Help menu or Preferences > Updates), or once per launch if you tick "Check for updates at startup" (off by default); it only checks and never downloads by itself | `api.github.com` (GitHub Releases) | A request for the latest release, with a User-Agent of `App/<version> (<platform> <arch>)` |
+| Download and install an update | Only when you click to download it | GitHub Releases, through electron-updater | A download request; nothing installs without a further confirmation |
+| Ideas search (search by meaning) | Only after you agree in a first-use dialog, and only if "online" is chosen in Preferences > Search | `search.bible.keepthyheart.com` | The text of your query, plus the app name and version in the User-Agent. Not your notes, history, or an account. Choose "offline" or "off" and nothing is sent |
+| Feedback and issue reports | Only when you write one and press Send. Crash reports are sent only if you also turned on "Send diagnostic reports when errors occur" (off by default) and click Send Report on that crash | `bible.keepthyheart.com/api/desktop-report` | What you typed, the app version, and a random report id. Crash reports and reports where you tick "Include diagnostic information" also carry the OS name and release, the CPU architecture, and error details; you can preview it first |
+| Extensions | Only if you install an extension, and only to hosts that extension's manifest lists | Those hosts | Whatever that extension sends; read an extension's permissions before installing it |
+
+Opening a link (for example from Help) hands it to your browser, which contacts that site as any link would; this too is blocked while the switch is off. The semantic-search model is never fetched from the internet: it comes with the optional Semantic Search pack, and the app is set not to fetch models remotely. Notes, bookmarks, highlights, and reading history stay on your computer.
+
+If a build sets a different catalog, report, search, or update address, requests go there instead; the app shows the host before it contacts it for updates.
+
+**How to verify**
+
+- The source is public. Every outbound request in the desktop app goes through one file, [`apps/desktop/electron/services/NetworkGateway.ts`](apps/desktop/electron/services/NetworkGateway.ts), which checks the switch first (stored by [`NetworkConfig.ts`](apps/desktop/electron/services/NetworkConfig.ts)). A lint rule forbids network calls anywhere else in `apps/desktop/electron`. The update installer (electron-updater) brings its own HTTP stack, but checks the same switch before it starts.
+- To go offline, leave **Allow web requests** off.
+- Release builds carry Sigstore build provenance. Check a download with `gh attestation verify <file> -R KeepThyHeart/bible`.
+- Releases include a `SHA256SUMS` file. Check with `sha256sum -c SHA256SUMS --ignore-missing`.
+
 Troubleshooting
 ---------------
 **The desktop app fails with `NODE_MODULE_VERSION` ... was compiled against a different Node.js version.** A native module is built for system Node rather than Electron, typically after `pnpm install` or after `pnpm rebuild better-sqlite3-multiple-ciphers` (which the Node-run desktop unit tests need). `pnpm run rebuild-sqlite` notices this and rebuilds (it loads the driver in Electron to check, rather than trusting electron-rebuild's marker file, which survives a `pnpm install`); to rebuild regardless, force it. The same fix applies on a Mac when the driver fails to load with `incompatible architecture (have 'arm64', need 'x86_64')` or the reverse, or is missing altogether: packaging for mac rebuilds it in place for each arch it builds, and puts the host's build back afterwards, but a packaging run that fails or is interrupted part-way leaves the other arch (or nothing) behind.

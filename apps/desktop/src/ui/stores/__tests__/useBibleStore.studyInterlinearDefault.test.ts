@@ -153,6 +153,75 @@ describe('Study mode interlinear default', () => {
     expect(useBibleStore.getState().getStudyOptions(PANEL, 'kjv-undecided').showInterlinear).toBe(true);
   });
 
+  it('opens a brand-new Study pane with only interlinear on and the layout stacked', () => {
+    useBibleStore.getState().openBible(PANEL, 'KJV', 'King James Version', 'study');
+    const tab = useBibleStore.getState().getPanelState(PANEL).openTabs[0];
+
+    expect(useBibleStore.getState().getStudyOptions(PANEL, tab.tabId)).toEqual({
+      showFootnotes: false,
+      showCrossReferences: false,
+      showInterlinear: true,
+      interlinearLayout: 'stacked',
+      showUserCrossRefs: false,
+      showCommentaryLinks: false,
+      showStrongsNumbers: false,
+    });
+  });
+
+  it('records the new defaults on the passage, so a restart does not read them as "never set" (which restores as on)', () => {
+    useBibleStore.getState().openBible(PANEL, 'KJV', 'King James Version', 'study');
+    const tab = useBibleStore.getState().getPanelState(PANEL).openTabs[0];
+    expect(tab.showCommentaryLinks).toBe(false);
+    expect(tab.showNotes).toBe(false);
+    expect(tab.showStrongsNumbers).toBe(false);
+
+    // Switching a Standard tab into Study seeds the same.
+    useBibleStore.getState().openBible(PANEL, 'KJV', 'King James Version', 'standard');
+    const second = useBibleStore.getState().getPanelState(PANEL).openTabs.at(-1)!;
+    useBibleStore.getState().setDisplayMode(PANEL, second.tabId, 'study');
+    const seeded = useBibleStore.getState().getPanelState(PANEL).openTabs.at(-1)!;
+    expect(seeded.showCommentaryLinks).toBe(false);
+    expect(seeded.showNotes).toBe(false);
+  });
+
+  it('keeps the choices a restored session saved, whatever the new defaults are', async () => {
+    const restoredTab: BibleTab = {
+      tabId: 'kjv-saved-choices',
+      abbreviation: 'KJV',
+      name: 'King James Version',
+      displayMode: 'study',
+      moduleId: 1,
+      book: 43,
+      chapter: 3,
+      bookName: 'John',
+      selectedVerseId: 43003016,
+      history: [],
+      historyIndex: 0,
+      showInterlinear: false,
+      showNotes: true,
+      showCommentaryLinks: true,
+      showStrongsNumbers: true,
+    };
+
+    useBibleStore.setState({ sessionPanelStates: new Map([[PANEL, { tab: restoredTab }]]) });
+    await useBibleStore.getState().restorePanelFromSession(PANEL);
+
+    const options = useBibleStore.getState().getStudyOptions(PANEL, 'kjv-saved-choices');
+    expect(options.showInterlinear).toBe(false);
+    expect(options.showFootnotes).toBe(true);
+    expect(options.showCommentaryLinks).toBe(true);
+    expect(options.showStrongsNumbers).toBe(true);
+  });
+
+  it('writes the Strong\'s-number choice through to the passage record the session saves', () => {
+    useBibleStore.getState().openBible(PANEL, 'KJV', 'King James Version', 'study');
+    const tabId = useBibleStore.getState().getPanelState(PANEL).openTabs[0].tabId;
+
+    useBibleStore.getState().setStudyOptions(PANEL, tabId, { showStrongsNumbers: true });
+
+    expect(useBibleStore.getState().getPanelState(PANEL).openTabs[0].showStrongsNumbers).toBe(true);
+  });
+
   it('does not override a restored session where the user had interlinear off', async () => {
     const restoredTab: BibleTab = {
       tabId: 'kjv-restored',

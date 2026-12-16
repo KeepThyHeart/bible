@@ -9,7 +9,7 @@ import { docToBlocks } from '../editor/docToBlocks';
 import { withBlockIds } from '../editor/blockIds';
 import { docFromJSON, notesSchema as s, type ProseMirrorJSON } from '../editor/schema';
 import { createNotesDetector } from '../detect';
-import { addBoldLine, appendTextParagraph, derivePlanItems, deriveServerPlan, moveSection, planSegments, removeHighlightInDoc, samePlan, unlinkItemInDoc } from '../planOps';
+import { addBoldLine, appendTextParagraph, derivePlanItems, deriveServerPlan, moveSection, planSegments, removeHighlightInDoc, pinItemInDoc, samePlan, unlinkItemInDoc } from '../planOps';
 
 const p = (text: string) => s.node('paragraph', { blockId: null }, text ? s.text(text) : undefined);
 
@@ -53,6 +53,14 @@ describe('sections', () => {
 });
 
 describe('remove / undo', () => {
+  it('pinItemInDoc pins an item to a chosen item without an editor', () => {
+    const json = DOC();
+    const { items } = detect(json);
+    const after = pinItemInDoc(json, items[0], { item: { kind: 'quote', text: 'X' } });
+    expect(texts(after)).toEqual(texts(json));
+    expect(detect(after).items[0].item).toEqual({ kind: 'quote', text: 'X' });
+  });
+
   it('unlinking keeps the text but the item stops being detected; the snapshot restores it', () => {
     const json = DOC();
     const { items } = detect(json);

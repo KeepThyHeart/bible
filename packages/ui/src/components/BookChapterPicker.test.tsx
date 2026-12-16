@@ -16,7 +16,7 @@ function setup(props: Partial<BookChapterPickerProps> = {}) {
   return { onPick, onClose, ...utils };
 }
 
-const input = () => screen.getByPlaceholderText(/Type a reference/);
+const input = () => screen.getByPlaceholderText(/Type a book or reference/);
 
 describe('BookChapterPicker: book list', () => {
   it('shows the heading, both testaments and one cell per book', () => {
@@ -160,6 +160,18 @@ describe('BookChapterPicker: chapter grid', () => {
     await user.click(screen.getByRole('button', { name: 'John' }));
     await user.click(screen.getByRole('button', { name: 'John chapter 3' }));
     expect(onPick).toHaveBeenCalledWith(43, 3);
+  });
+
+  it('lists the chapters the app names and sends a grid pick to onPickChapter, not onPick', async () => {
+    const user = userEvent.setup();
+    const onPickChapter = vi.fn();
+    const { onPick } = setup({ chapters: () => [1, 2, 22], onPickChapter, current: { book: 19, chapter: 22 } });
+    await user.click(screen.getByRole('button', { name: 'Psalms' }));
+    expect(screen.getAllByRole('button', { name: /^Psalms chapter \d+$/ })).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Psalms chapter 22' })).toHaveAttribute('aria-current', 'true');
+    await user.click(screen.getByRole('button', { name: 'Psalms chapter 22' }));
+    expect(onPickChapter).toHaveBeenCalledWith(19, 22);
+    expect(onPick).not.toHaveBeenCalled();
   });
 
   it('goes back to the book list with the Back button', async () => {

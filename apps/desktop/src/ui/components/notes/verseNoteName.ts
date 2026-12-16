@@ -1,4 +1,6 @@
-import { ENGLISH_BOOK_NAMES, getBookName } from '@bible/core';
+import { ENGLISH_BOOK_NAMES, getBookName, remapVersesForDisplay } from '@bible/core';
+import { getReferenceNumbering } from '../../services/referenceNumbering';
+import { VerseIdHelper } from '@bible/core';
 import type { FileEntry } from '../../services/fileNotesAPI';
 import type { useI18n } from '../../contexts/useI18n';
 
@@ -30,5 +32,14 @@ export function entryDisplayName(
   const bookName = bookNumber !== undefined
     ? (localizer.referenceParserConfig?.displayNames?.[bookNumber - 1] ?? getBookName(bookNumber))
     : bookFolder;
-  return `${bookName} ${chapter}:${verse}`;
+  // The path is KJV; show the reader's numbering (Synodal verse numbers in a Russian UI).
+  let shownChapter = chapter;
+  let shownVerse = verse;
+  if (bookNumber !== undefined) {
+    const kjv = { verse_id: VerseIdHelper.calculate(bookNumber, Number(chapter), Number(verse)), book_number: bookNumber, chapter: Number(chapter), verse: Number(verse) };
+    const [shown] = remapVersesForDisplay([kjv], getReferenceNumbering());
+    shownChapter = String(shown.chapter);
+    shownVerse = String(shown.verse);
+  }
+  return `${bookName} ${shownChapter}:${shownVerse}`;
 }

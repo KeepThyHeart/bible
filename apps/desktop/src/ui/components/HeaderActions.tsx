@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useI18n } from '../contexts/useI18n';
+import { useUpdatesStore, selectPendingCount } from '../stores/useUpdatesStore';
 import { openModuleManager } from '../utils/openModuleManager';
 import HelpPanel from './HelpPanel';
 
 /**
- * In-canvas header affordances for Preferences, the Module Manager, and Help.
+ * In-canvas header affordances for Updates (only while something is pending),
+ * Preferences, the Module Manager, and Help.
  *
  * These commands already exist in the native menu bar (`buildMenuSpec.ts`), but
  * a novice who never opens the menu bar had no way to reach them. Each button
@@ -15,6 +17,7 @@ import HelpPanel from './HelpPanel';
 const HeaderActions: React.FC = () => {
   const { t } = useI18n();
   const [showHelp, setShowHelp] = useState(false);
+  const pendingUpdates = useUpdatesStore(selectPendingCount);
 
   const dispatch = (name: string) => window.dispatchEvent(new CustomEvent(name));
 
@@ -23,6 +26,28 @@ const HeaderActions: React.FC = () => {
 
   return (
     <div className="flex items-center gap-1 ms-auto flex-shrink-0" role="group" aria-label={t('header.actionsLabel')}>
+      {/* Updates: the app and module updates together; absent when nothing is pending. */}
+      {pendingUpdates > 0 && (
+        <button
+          type="button"
+          className={`${iconButton} relative`}
+          onClick={() => dispatch('command:app:checkForUpdates')}
+          title={t('updates.badgeLabel', { count: pendingUpdates })}
+          aria-label={t('updates.badgeLabel', { count: pendingUpdates })}
+          data-testid="header-updates"
+        >
+          <svg className="w-5 h-5" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v10m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+          </svg>
+          <span
+            className="absolute -top-0.5 -end-0.5 min-w-4 h-4 px-1 flex items-center justify-center rounded-full bg-accent text-text-on-accent text-[10px] leading-none"
+            data-testid="header-updates-count"
+          >
+            {pendingUpdates}
+          </span>
+        </button>
+      )}
+
       {/* Module Manager */}
       <button
         type="button"

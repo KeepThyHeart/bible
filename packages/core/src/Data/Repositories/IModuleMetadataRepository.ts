@@ -26,6 +26,11 @@ export interface IModuleMetadataRepository {
   delete(id: number): boolean;
 
   markAsIndexed(moduleId: number): void;
+  /**
+   * Mark exactly these modules as having a catalog update (and clear the mark
+   * on every other one). Optional: only the desktop registry has the column.
+   */
+  setUpdateAvailable?(moduleIdsWithUpdate: readonly number[]): void;
   search(query: string): ModuleMetadata[];
   getByFeature(feature: ModuleFeature): ModuleMetadata[];
 }

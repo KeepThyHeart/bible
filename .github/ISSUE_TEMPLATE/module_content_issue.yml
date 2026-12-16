@@ -1,0 +1,41 @@
+name: Module content issue
+description: A typo or error in a Bible text, commentary, lexicon, or other module
+labels: ["module-content"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For problems in the content itself, not the app. Please check the printed or original source if you can.
+  - type: input
+    id: module
+    attributes:
+      label: Module name
+      description: As shown in the Module Manager (for example, the translation or commentary name and its version).
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: Reference
+      description: Verse, chapter, entry, or article (for example, John 3:16 or a Strong's number).
+    validations:
+      required: true
+  - type: textarea
+    id: says
+    attributes:
+      label: What it says now
+    validations:
+      required: true
+  - type: textarea
+    id: should
+    attributes:
+      label: What it should say
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source or edition
+      description: The edition, printing, or website that shows the correct text.
+    validations:
+      required: true

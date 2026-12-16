@@ -17,6 +17,7 @@ vi.mock('../contexts/useI18n', () => ({
 let config = {
   productName: 'Keep Thy Heart Bible Reader',
   appVersion: '1.2.3',
+  buildId: '',
   copyrightYear: '2026',
   issueReportTarget: '',
   moduleCatalogUrl: '',
@@ -56,7 +57,7 @@ describe('HelpPanel', () => {
     const w = window as unknown as { electron?: unknown };
     originalElectron = w.electron;
     w.electron = { ipcRenderer: { invoke } };
-    setConfig({ issueReportTarget: '', docsUrl: '', aboutText: '', appVersion: '1.2.3' });
+    setConfig({ issueReportTarget: '', docsUrl: '', aboutText: '', appVersion: '1.2.3', buildId: '' });
   });
 
   afterEach(() => {
@@ -146,5 +147,25 @@ describe('HelpPanel', () => {
     fireEvent.keyDown(first, { key: 'Tab' });
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('opener')).toHaveFocus();
+  });
+
+  it('shows the build id (short commit) after the version when the build has one', () => {
+    setConfig({ buildId: '9b7e7df2' });
+    render(<HelpPanel onClose={() => {}} />);
+    expect(screen.getByText('Keep Thy Heart Bible Reader 1.2.3 (9b7e7df2)')).toBeInTheDocument();
+  });
+
+  it('shows the plain version when the build id is unknown', () => {
+    render(<HelpPanel onClose={() => {}} />);
+    expect(screen.getByText('Keep Thy Heart Bible Reader 1.2.3')).toBeInTheDocument();
+  });
+
+  it('"Check for updates" sits under the version and opens the update check', () => {
+    const seen = vi.fn();
+    window.addEventListener('command:app:checkForUpdates', seen);
+    render(<HelpPanel onClose={() => {}} />);
+    fireEvent.click(screen.getByTestId('help-panel-check-updates'));
+    expect(seen).toHaveBeenCalledTimes(1);
+    window.removeEventListener('command:app:checkForUpdates', seen);
   });
 });

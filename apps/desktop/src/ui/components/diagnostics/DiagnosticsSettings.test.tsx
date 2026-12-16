@@ -7,7 +7,7 @@ import { render, screen } from '@testing-library/react';
 import DiagnosticsSettings, { parsePrivacyBlurb } from './DiagnosticsSettings';
 import { ContextProvider, type AppServices } from '../../contexts/ContextProvider';
 
-const BLURB = 'What we send:\n  - A\n  - B\n\nWhat we never send:\n  - C\n\nClosing note.';
+const BLURB = 'What is sent:\n  - A\n  - B\n\nWhat is never sent:\n  - C\n\nClosing note.';
 
 function services(t: (k: string) => string): AppServices {
   return {
@@ -28,9 +28,9 @@ function services(t: (k: string) => string): AppServices {
 describe('parsePrivacyBlurb', () => {
   it('turns dash lines into list items and the rest into paragraphs', () => {
     expect(parsePrivacyBlurb(BLURB)).toEqual([
-      { kind: 'p', text: 'What we send:' },
+      { kind: 'p', text: 'What is sent:' },
       { kind: 'ul', items: ['A', 'B'] },
-      { kind: 'p', text: 'What we never send:' },
+      { kind: 'p', text: 'What is never sent:' },
       { kind: 'ul', items: ['C'] },
       { kind: 'p', text: 'Closing note.' },
     ]);

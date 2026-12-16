@@ -69,7 +69,11 @@ export function isNetworkAllowed(): boolean {
  * otherwise silent, because that has not been audited end to end and a
  * confident claim is worse than no claim for a user whose safety depends on it.
  */
-async function confirmEnable(): Promise<boolean> {
+async function confirmEnable(reason?: string): Promise<boolean> {
+  const why =
+    reason === 'ideas'
+      ? 'Ideas search finds passages by meaning using an online service, and web requests are currently off.\n\n'
+      : '';
   const { response } = await showParentedMessageBox({
     type: 'warning',
     buttons: ['Cancel', 'Allow web requests'],
@@ -78,6 +82,7 @@ async function confirmEnable(): Promise<boolean> {
     title: 'Allow this program to go online?',
     message: 'Are you sure you would like to allow this program to go online?',
     detail:
+      why +
       'While this is on, the app can contact the internet to check for updates, ' +
       'browse and download modules, and open links in your browser. Those servers ' +
       'will see your IP address.\n\n' +
@@ -108,9 +113,9 @@ export function registerNetworkHandlers(_ipcMain: IpcMain): void {
     return cfg.get().allowNetwork;
   });
 
-  ipcHandler<[boolean], boolean>(
+  ipcHandler<[boolean, string?], boolean>(
     'network:set-allow-web-requests',
-    async (allow) => {
+    async (allow, reason) => {
       if (!allow) {
         const wasAllowed = cfg.get().allowNetwork;
         const next = cfg.set({ allowNetwork: false });
@@ -121,7 +126,7 @@ export function registerNetworkHandlers(_ipcMain: IpcMain): void {
 
       if (cfg.get().allowNetwork) return true;
 
-      const confirmed = await confirmEnable();
+      const confirmed = await confirmEnable(typeof reason === 'string' ? reason : undefined);
       if (!confirmed) {
         log.info('[network] enable declined at the confirmation dialog');
         return false;

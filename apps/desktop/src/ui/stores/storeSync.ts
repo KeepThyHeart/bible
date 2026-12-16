@@ -15,6 +15,7 @@
 // current call site is `App.tsx`.
 
 import { isEnabled } from '../settings/featureFlags';
+import { clearVerseFetchCacheFor } from '../services/verseFetchCache';
 import { useBibleStore } from './useBibleStore';
 import { useCommentaryStore } from './useCommentaryStore';
 import { useDictionaryStore } from './useDictionaryStore';
@@ -161,6 +162,44 @@ export function wireStoreSync(): void {
     }
     // allSettled: one store failing to refresh must not leave the rest stale.
     await Promise.allSettled(refreshes);
+
+    // Modules updated in place keep their abbreviation, so open panes would
+    // keep showing the content they loaded from the old version. Reload them
+    // once the lists are fresh. User data (highlights, notes) is not touched.
+    const updated = change.updatedAbbreviations ?? [];
+    if (updated.length === 0) return;
+    // Cached verse text (hover previews, note expansions) is per abbreviation, so drop the old version's.
+    clearVerseFetchCacheFor(updated);
+    const reloads: Promise<unknown>[] = [];
+    if (changed.has('bible')) {
+      const updatedSet = new Set(updated);
+      // An update keeps the module's numeric id (the row is updated in place);
+      // this only re-reads it, so a tab never holds a stale one.
+      const fresh = new Map(useBibleStore.getState().availableBibles.map(b => [b.abbreviation, b.module_id]));
+      const panels = new Map(useBibleStore.getState().panels);
+      for (const [panelId, ps] of panels) {
+        if (!ps.openTabs.some(t => updatedSet.has(t.abbreviation) && fresh.get(t.abbreviation) !== undefined)) continue;
+        panels.set(panelId, {
+          ...ps,
+          openTabs: ps.openTabs.map(t =>
+            updatedSet.has(t.abbreviation) && fresh.get(t.abbreviation) !== undefined
+              ? { ...t, moduleId: fresh.get(t.abbreviation) }
+              : t),
+        });
+      }
+      useBibleStore.setState({ panels });
+      const bibleState = useBibleStore.getState();
+      for (const [panelId, ps] of bibleState.panels) {
+        for (const tab of ps.openTabs) {
+          if (!updatedSet.has(tab.abbreviation)) continue;
+          reloads.push(bibleState.loadChapterForTab(panelId, tab.tabId, tab.abbreviation, tab.book, tab.chapter));
+        }
+      }
+    }
+    if (changed.has('commentary')) reloads.push(useCommentaryStore.getState().reloadModules(updated));
+    if (changed.has('dictionary') || changed.has('lexicon')) reloads.push(useDictionaryStore.getState().reloadModules(updated));
+    if (changed.has('book') || changed.has('devotional')) reloads.push(useBookStore.getState().reloadModules(updated));
+    await Promise.allSettled(reloads);
   });
 
   // Commentary slices call this when the user clicks a verse in the

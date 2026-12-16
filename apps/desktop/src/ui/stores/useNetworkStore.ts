@@ -37,12 +37,12 @@ export interface NetworkState {
    * raises the native confirmation dialog and this resolves to whatever the
    * user decided - `false` on cancel, never assume the request took effect.
    */
-  requestAllow(allow: boolean): Promise<boolean>;
+  requestAllow(allow: boolean, reason?: 'ideas'): Promise<boolean>;
 }
 
 interface NetworkBridge {
   getAllowWebRequests: () => Promise<{ ok: boolean; value?: boolean }>;
-  setAllowWebRequests: (allow: boolean) => Promise<{ ok: boolean; value?: boolean }>;
+  setAllowWebRequests: (allow: boolean, reason?: string) => Promise<{ ok: boolean; value?: boolean }>;
   onChanged?: (cb: (allow: boolean) => void) => () => void;
 }
 
@@ -88,11 +88,11 @@ export const useNetworkStore = create<NetworkState>((set) => ({
     }
   },
 
-  requestAllow: async (allow) => {
+  requestAllow: async (allow, reason) => {
     const bridge = getBridge();
     if (!bridge) return false;
     try {
-      const res = await bridge.setAllowWebRequests(allow);
+      const res = await (reason ? bridge.setAllowWebRequests(allow, reason) : bridge.setAllowWebRequests(allow));
       const next = res.ok && typeof res.value === 'boolean' ? res.value : false;
       set({ allowWebRequests: next, loaded: true });
       return next;

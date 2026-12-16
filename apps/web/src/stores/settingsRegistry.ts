@@ -88,6 +88,24 @@ const WEB_OWN_SETTINGS = defineSettings([
     label: 'Also choose a verse',
     description: 'After a chapter, the Go to Passage picker offers its verses as well.',
   },
+  {
+    // Set from the Language tab (shown only when the UI is Russian); 'auto' = Synodal for a Russian UI, else KJV.
+    key: 'referenceNumbering',
+    type: 'enum',
+    values: ['auto', 'kjv'],
+    default: 'auto',
+    scope: 'device',
+    group: 'language',
+    order: 1,
+    labelKey: 'settings.language.referenceNumbering',
+    label: 'Verse numbering',
+    descriptionKey: 'settings.language.referenceNumberingDescription',
+    description: 'How references are read and shown: Synodal numbering for a Russian UI (auto), or always KJV.',
+    valueLabelKeys: {
+      auto: 'settings.language.referenceNumberingSynodal',
+      kjv: 'settings.language.referenceNumberingKjv',
+    },
+  },
 ]);
 
 /** The web's own settings plus Preferences > Apps (task 0080) core declares. Module settings come from `contributedSettings`. */

@@ -8,6 +8,8 @@
  * `origin` is skipped anyway). Conflicts pause autosave until settled.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { remapVersesForDisplay } from '@bible/core';
+import { getReferenceNumbering } from '../../../services/referenceNumbering';
 import * as fileNotesAPI from '../../../services/fileNotesAPI';
 import type { BnFile, VerseNoteRecord } from '../../../services/fileNotesAPI';
 import { onLocalNoteSaved } from '../../../services/noteSavedLocal';
@@ -78,6 +80,15 @@ interface Cur {
   loading: boolean;
   conflict: null | 'conflict';
   autoFocus: boolean;
+}
+
+/** "<Book> ch:v" in the app's numbering, for user-facing messages (the target itself stays KJV). */
+function targetLabel(t: ActiveVerseTarget): string {
+  const [n] = remapVersesForDisplay(
+    [{ verse_id: t.verseId, book_number: Math.floor(t.verseId / 1_000_000), chapter: t.chapter, verse: t.verse }],
+    getReferenceNumbering(),
+  );
+  return `${t.folderName} ${n.chapter}:${n.verse}`;
 }
 
 /** The note a conflict copy is saved as: the loaded note, or a fresh verse note when the row was a draft. */
@@ -180,7 +191,7 @@ export function useChapterActiveEditor({ origin, deps, onSaved }: UseChapterActi
           if (staleSaveKind(err2) === 'conflict') c.conflict = 'conflict';
           else {
             console.error('Chapter note re-save failed:', err2);
-            d().notifyLeaveFailure('missing', c.note?.title ?? `${c.target.folderName} ${c.target.chapter}:${c.target.verse}`);
+            d().notifyLeaveFailure('missing', c.note?.title ?? targetLabel(c.target));
           }
         }
       }
@@ -208,7 +219,7 @@ export function useChapterActiveEditor({ origin, deps, onSaved }: UseChapterActi
     if (!c) return;
     await flush();
     if (c.html === c.baseline) return;
-    const title = c.note?.title ?? `${c.target.folderName} ${c.target.chapter}:${c.target.verse}`;
+    const title = c.note?.title ?? targetLabel(c.target);
     if (c.conflict) {
       try {
         await d().saveConflictCopy(pathOf(c), conflictCopyNote(c));

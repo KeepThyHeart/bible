@@ -44,7 +44,12 @@ import {
   getActiveTranslation,
   expandReference,
   MAX_EXPAND_VERSES,
+  formatExpansion,
+  buildInsertHtml,
 } from './verseExpansionService';
+import { setReferenceNumberingForTests } from './referenceNumbering';
+import { parsePassageList } from './compile/parsePassageList';
+import type { CachedVerse } from './verseFetchCache';
 import { setMainActiveTranslation } from '../utils/mainActiveTranslation';
 import { __clearVerseFetchCache } from './verseFetchCache';
 
@@ -312,5 +317,47 @@ describe('expandReference', () => {
     expect(html).toContain('For God so loved the world');
     expect(html).toContain('For God sent not his Son');
     expect((html.match(/<p>/g) ?? []).length).toBeGreaterThan(1);
+  });
+});
+
+describe('expansion text in Synodal numbering', () => {
+  afterEach(() => setReferenceNumberingForTests(null));
+
+  const kjvVerses = (book: number, chapter: number, from: number, to: number): CachedVerse[] =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({
+      verse_id: book * 1_000_000 + chapter * 1000 + from + i,
+      book_number: book,
+      chapter,
+      verse: from + i,
+      text: `text ${from + i}`,
+    }));
+
+  /** The KJV ids the reference text inside a formatted passage names when read in `numbering`. */
+  const idsNamedBy = (text: string, numbering: 'kjv' | 'synodal'): number[] => {
+    const specs = parsePassageList(text.split('\n')[0].replace(/\s*\(.*\)\s*$/, ''), { numbering, canonical: true }).passages;
+    const out: number[] = [];
+    for (const s of specs) for (let id = s.startId; id <= Math.min(s.endId, s.startId + 400); id++) out.push(id);
+    return out;
+  };
+
+  it.each([
+    ['KJV Ps 116:10-12', 19, 116, 10, 12],
+    ['KJV Rom 16:25-27', 45, 16, 25, 27],
+  ])('%s: the reference printed in Synodal re-parses (as Synodal) to the same verses', (_n, book, chapter, from, to) => {
+    setReferenceNumberingForTests('synodal');
+    const verses = kjvVerses(book, chapter, from, to);
+    const text = formatExpansion(verses, 'KJV', 'plain', { displayVersionNumber: false, wordsOfChristInRed: false });
+    const named = idsNamedBy(text, 'synodal');
+    const want = verses.map(v => v.verse_id);
+    expect(want.every(id => named.includes(id))).toBe(true);
+  });
+
+  it('stamps the numbering on the mark only when Synodal', () => {
+    const verses = kjvVerses(45, 16, 25, 27);
+    const meta = { expansionId: 'e1', reference: 'Рим 14:24-26' };
+    setReferenceNumberingForTests('synodal');
+    expect(buildInsertHtml(verses, 'KJV', 'plain', { displayVersionNumber: false, wordsOfChristInRed: false }, { meta })).toContain('data-expansion-numbering="synodal"');
+    setReferenceNumberingForTests('kjv');
+    expect(buildInsertHtml(verses, 'KJV', 'plain', { displayVersionNumber: false, wordsOfChristInRed: false }, { meta })).not.toContain('data-expansion-numbering');
   });
 });

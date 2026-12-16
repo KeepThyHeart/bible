@@ -4,7 +4,9 @@ import { StudyModeOptions } from '../../stores/useBibleStore';
 import { useBiblePanel } from '../../stores/hooks/useBiblePanel';
 import { useI18n } from '../../contexts/useI18n';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
-import { verseLabelText, verseGutterClass } from '../../utils/verseLabel';
+import { verseGutterClass } from '../../utils/verseLabel';
+import { useReferenceNumbering } from '../../services/referenceNumbering';
+import { paneVerseLabel } from '../../utils/paneNumbering';
 import { useVerseLabelWidth } from '../../hooks/useVerseLabelWidth';
 import BibleHeader from '../BibleHeader';
 import StudyControls from './StudyControls';
@@ -13,6 +15,7 @@ import CrossReferenceDisplay from './CrossReferenceDisplay';
 import InterlinearDisplay, { InterlinearWord } from './InterlinearDisplay';
 import VerseLinksDisplay from './VerseLinksDisplay';
 import { useChapterStudyData } from './useChapterStudyData';
+import { numbersNeedingLemma, resolveLemmas } from '../../services/interlinearLemma';
 import { FormattingData } from '@bible/core';
 import { HighlightedVerse } from '../highlights/HighlightRenderer';
 import { isPrefaceVerse, getSectionHeading, SectionHeadingBlock, PREFACE_TEXT_CLASSNAME } from '../bible/SectionHeading';
@@ -25,6 +28,7 @@ import { VerseGutter, useHasEnabledDecoratorLayers } from '../../extensions/Vers
 import { useVerseHoverTrigger } from '../../extensions/useVerseHoverTrigger';
 import { useVerseDecorationStore } from '../../extensions/verseDecorationStore';
 import { resolveVerseDecorations, resolveThemeColor } from '@bible/core/browser';
+import { useParagraphStarts } from '../../hooks/useParagraphStarts';
 
 interface BibleVerse {
   verse_id: number;
@@ -123,6 +127,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
 }) => {
   const { localizer } = useI18n();
   const verseLabelMode = usePreferencesStore(st => st.typography.verseLabelMode);
+  const paragraphStarts = useParagraphStarts(verses);
   const { getStudyOptions, setStudyOptions, openTabs, activeTabIndex, interlinearByModule, studyOptionsByTab, navigateToVerse } = useBiblePanel(panelId);
   // Read through the panel's options map (a subscribed value) rather than only
   // calling getStudyOptions, so a toolbar toggle re-renders this view instead of
@@ -131,6 +136,13 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
 
   // State for interlinear and cross-reference data
   const [interlinearDataByVerse, setInterlinearDataByVerse] = useState<Map<number, InterlinearWord[]>>(new Map());
+  /**
+   * Lexical forms for the chapter's rows that have no original word of their
+   * own (every Old Testament row of the KJV module). Resolved together with the
+   * interlinear fetch, before the verses paint, so the Hebrew line is never
+   * added to a verse that is already on screen.
+   */
+  const [lemmaByStrongs, setLemmaByStrongs] = useState<ReadonlyMap<string, string>>(new Map());
   /**
    * A fetch for the current chapter is in flight. Kept separate from
    * `interlinearResolved` because "nothing loaded yet" and "loaded, and this
@@ -164,6 +176,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
   // none, where naming a Bible here only guessed at one.
   const activeTab = openTabs[activeTabIndex];
   const currentAbbreviation = activeTab?.abbreviation ?? '';
+  const numbering = useReferenceNumbering();
 
   // Interlinear availability is populated by useBibleStore when chapters load -
   // no separate IPC call needed (avoids multi-second IPC queue delay)
@@ -197,6 +210,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
   useEffect(() => {
     if (!studyOptions.showInterlinear || !hasInterlinearData) {
       setInterlinearDataByVerse(new Map());
+      setLemmaByStrongs(new Map());
       setInterlinearLoading(false);
       setInterlinearResolved(false);
       return;
@@ -204,6 +218,8 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
 
     setInterlinearLoading(true);
     setInterlinearResolved(false);
+    // A slower earlier chapter must not overwrite a later one's data.
+    let cancelled = false;
 
     const fetchInterlinearData = async () => {
       try {
@@ -214,6 +230,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
           currentChapter
         );
 
+        if (cancelled) return;
         // Convert plain object back to Map
         const dataMap = new Map<number, InterlinearWord[]>();
         for (const [verseIdStr, words] of Object.entries(result)) {
@@ -223,19 +240,37 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
           }
         }
 
+        // Lexical forms for rows with no surface word. Never fatal: without
+        // them those words simply show no original-language line.
+        let lemmas: ReadonlyMap<string, string> = new Map();
+        try {
+          lemmas = await resolveLemmas(numbersNeedingLemma([...dataMap.values()].flat()));
+        } catch (lemmaError) {
+          console.warn('[StudyModeView] Could not look up lexical forms:', lemmaError);
+        }
+
+        if (cancelled) return;
+        setLemmaByStrongs(lemmas);
         setInterlinearDataByVerse(dataMap);
       } catch (error) {
+        if (cancelled) return;
         console.error('[StudyModeView] Error fetching interlinear data for chapter:', error);
         setInterlinearDataByVerse(new Map());
+        setLemmaByStrongs(new Map());
       } finally {
+        if (!cancelled) {
         // Resolved either way: a failed fetch must still let the verses paint
         // (as plain text) rather than leaving the chapter blank forever.
         setInterlinearLoading(false);
         setInterlinearResolved(true);
+        }
       }
     };
 
     fetchInterlinearData();
+    return () => {
+      cancelled = true;
+    };
   }, [currentBookNumber, currentChapter, studyOptions.showInterlinear, hasInterlinearData, currentAbbreviation]);
 
   // Scroll the selected verse into view once the verses first paint.
@@ -272,7 +307,6 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
     // runs" problem the interlinear path had.
     if (studyDataPending) return;
     if (reflowedScrollTriggerRef.current === scrollTrigger) return;
-    reflowedScrollTriggerRef.current = scrollTrigger;
 
     // A previewed verse wins: following a link deliberately leaves the
     // selection where it was, so centring the selection would scroll to the
@@ -281,11 +315,14 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
     const target = previewVerseId
       ? findVerseElement(rootRef.current, previewVerseId)
       : selectedVerseRef.current;
+    // Not there yet (the previous chapter is still on screen): keep the
+    // trigger for the render that brings the verse in.
     if (!target) return;
+    reflowedScrollTriggerRef.current = scrollTrigger;
 
     target.scrollIntoView({ behavior: 'auto', block: 'center' });
     if (previewVerseId) restartArrivalFlash(target);
-  }, [studyDataPending, scrollTrigger, scrollMode, selectedVerseRef, previewVerseId]);
+  }, [studyDataPending, scrollTrigger, scrollMode, selectedVerseRef, previewVerseId, verses]);
 
   const handleOptionsChange = (newOptions: Partial<StudyModeOptions>) => {
     setStudyOptions(tabId, newOptions);
@@ -371,7 +408,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
               && verse.verse_id !== selectedVerseId
               && verse.verse_id >= previewVerseId
               && verse.verse_id <= (previewVerseEndId ?? previewVerseId);
-            const isParagraphStart = verse.is_paragraph_start && verses.indexOf(verse) > 0;
+            const isParagraphStart = paragraphStarts.has(verse.verse_id) && verses.indexOf(verse) > 0;
             // verse.verse === 0: a chapter preface/superscription stored as a literal
             // verse 0 (legacy v1-style data) - no verse-number affordance.
             const isPreface = isPrefaceVerse(verse);
@@ -423,12 +460,12 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
                       onClick={(e) => onVerseClick(verse.verse_id, e.shiftKey)}
                     >
                       <span data-verse-label="">
-                        {verseLabelText(verseLabelMode, { book: verse.book_number, chapter: verse.chapter, verse: verse.verse }, localizer)}
+                        {paneVerseLabel(verseLabelMode, verse, numbering, localizer)}
                       </span>
                     </span>
                   )}
 
-                  <div className={`flex-1 space-y-4 ${isPreface ? PREFACE_TEXT_CLASSNAME : ''}`}>
+                  <div className={`flex-1 space-y-2 ${isPreface ? PREFACE_TEXT_CLASSNAME : ''}`}>
                     {/* Verse text (with or without interlinear).
                         The click target is this wrapper, NOT the whole verse
                         block: footnotes, cross-reference links and verse links
@@ -458,6 +495,8 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
                         englishText={verse.text_html || verse.text}
                         layout={studyOptions.interlinearLayout}
                         onStrongsClick={onStrongsClick}
+                        showStrongsNumbers={studyOptions.showStrongsNumbers === true}
+                        lemmaByStrongs={lemmaByStrongs}
                         verseId={verse.verse_id}
                         moduleId={moduleId}
                         layerTabId={tabId}
@@ -497,6 +536,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
                     {studyOptions.showCrossReferences && (
                       <CrossReferenceDisplay
                         moduleRefs={crossRefs}
+                        verseId={verse.verse_id}
                         // Navigates THIS panel to the referenced verse (which
                         // may be in another book), rather than merely selecting
                         // a verse in the chapter already on screen.

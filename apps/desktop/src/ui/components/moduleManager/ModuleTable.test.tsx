@@ -8,14 +8,14 @@ import { enT } from '../../testing/enCatalog';
 import { mergeAndSortModules } from '../../stores/module/moduleRows';
 import type { CatalogModule, ModuleMetadata } from '../../stores/module/types';
 
-function createMockServices(): AppServices {
+function createMockServices(locale = 'en'): AppServices {
   return {
     registry: {} as AppServices['registry'],
     whenContext: {} as AppServices['whenContext'],
     keybindings: {} as AppServices['keybindings'],
     i18n: {
       t: (key: string, params?: Record<string, unknown>) => enT(key, params),
-      currentLocale: 'en' as const,
+      currentLocale: locale,
       onDidChangeLocale: () => ({ dispose: vi.fn() }),
       resolve: (v: unknown) => String(v),
       loadCatalog: vi.fn(),
@@ -73,11 +73,11 @@ const INSTALLED: ModuleMetadata[] = [
   installed({ abbreviation: 'AAA', name: 'Alpha Bible', module_id: 2 }),
 ];
 
-function renderTable(props: Partial<React.ComponentProps<typeof ModuleTable>> = {}) {
+function renderTable(props: Partial<React.ComponentProps<typeof ModuleTable>> = {}, locale = 'en') {
   const handlers = { onSelect: vi.fn(), onInstall: vi.fn(), onUpdate: vi.fn() };
   const rows = mergeAndSortModules(CATALOG, INSTALLED);
   const utils = render(
-    <ContextProvider services={createMockServices()}>
+    <ContextProvider services={createMockServices(locale)}>
       <ModuleTable
         type="bible"
         rows={rows}
@@ -106,10 +106,34 @@ describe('ModuleTable', () => {
     const row = screen.getByTestId('module-row-AAA');
     expect(within(row).getByText('Alpha Bible')).toBeInTheDocument();
     expect(within(row).getByText('AAA')).toBeInTheDocument();
-    expect(within(row).getByText('EN')).toBeInTheDocument();
+    expect(within(row).getByText('English')).toBeInTheDocument();
     expect(within(row).getByText('1.0')).toBeInTheDocument();
     expect(within(row).getByText('2 MB')).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader')).toHaveLength(5);
+  });
+
+  it('names languages in the UI language, falling back to the code', () => {
+    renderTable({}, 'ru');
+    expect(within(screen.getByTestId('module-row-AAA')).getByText(/англий/i)).toBeInTheDocument();
+    expect(within(screen.getByTestId('module-row-BBB')).getByText(/испан/i)).toBeInTheDocument();
+  });
+
+  it('filters rows to one language', () => {
+    renderTable({ languageFilter: 'es' });
+    expect(rowOrder()).toEqual(['BBB']);
+    renderTable({ languageFilter: '' });
+  });
+
+  it('sorts by language name from the column header, then reverses, then resets', async () => {
+    renderTable();
+    const sort = screen.getByTestId('module-table-sort-language-bible');
+    await userEvent.click(sort);
+    // English < Spanish; ties keep the recommended-first order.
+    expect(rowOrder()).toEqual(['MMM', 'ZZZ', 'AAA', 'BBB']);
+    await userEvent.click(sort);
+    expect(rowOrder()[0]).toBe('BBB');
+    await userEvent.click(sort);
+    expect(rowOrder()).toEqual(['MMM', 'ZZZ', 'AAA', 'BBB']);
   });
 
   it('keeps recommended modules first, then the rest alphabetically', () => {

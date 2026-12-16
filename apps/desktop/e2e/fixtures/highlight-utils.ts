@@ -42,6 +42,24 @@ export async function setDisplayMode(window: Page, mode: 'standard' | 'reading' 
     .toBeAttached({ timeout: MODE_SWITCH_TIMEOUT });
 }
 
+/** Expand Study mode's controls panel (closed by default); a no-op when already open. */
+export async function openStudyControls(window: Page): Promise<void> {
+  const toggle = window.locator('[data-testid="study-controls-toggle"]');
+  await expect(toggle).toBeAttached({ timeout: MODE_SWITCH_TIMEOUT });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click({ force: true });
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** Tick "Show Strong's numbers" (off by default). Needs the controls open and interlinear on. */
+export async function showStrongsNumbers(window: Page): Promise<void> {
+  const box = window.locator('[data-testid="strongs-numbers-checkbox"]');
+  await expect(box).toBeAttached({ timeout: MODE_SWITCH_TIMEOUT });
+  if (!(await box.isChecked())) await box.check({ force: true });
+  await expect(box).toBeChecked();
+}
+
 /**
  * Turn the interlinear view on and prove it actually rendered.
  *
@@ -54,6 +72,7 @@ export async function setDisplayMode(window: Page, mode: 'standard' | 'reading' 
  */
 export async function enableInterlinear(window: Page): Promise<boolean> {
   await window.waitForSelector('[data-testid="study-controls"]', { timeout: MODE_SWITCH_TIMEOUT });
+  await openStudyControls(window);
 
   const toggle = window.locator('[data-testid="interlinear-checkbox"]');
   if ((await toggle.count()) === 0) return false;
@@ -62,6 +81,10 @@ export async function enableInterlinear(window: Page): Promise<boolean> {
     await toggle.check({ force: true });
   }
   await expect(toggle).toBeChecked();
+
+  // The Strong's-number row is off by default (the original word is the link);
+  // tests that address the numbers switch it on.
+  await showStrongsNumbers(window);
 
   // Assert the view really switched. Without this the test degrades to the
   // plain path - exactly the vacuity trap this spec exists to avoid.

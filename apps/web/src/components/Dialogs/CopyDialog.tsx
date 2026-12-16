@@ -35,6 +35,10 @@ import {
   printLayoutFormatId,
   printWantsRedLetters,
   buildPassageReference,
+  displayChaptersFor,
+  displayRangesForIds,
+  type DisplayVersification,
+  type ReferenceRange,
   type PrintPreferences,
 } from '@bible/core/browser';
 import { bibleStore } from '../../stores/bibleStore';
@@ -42,8 +46,10 @@ import { moduleStore } from '../../stores/moduleStore';
 import { useStore } from '../../hooks/useStore';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useModalFocus } from '../../hooks/useModalFocus';
-import { useLocalizer } from '../../hooks/useLocalizer';
+import { useLocalizer, useReferenceDataVersion } from '../../hooks/useLocalizer';
 import { formatPassageRef, localizedBookAliases } from '../../constants';
+import { paneHeadingChapter, paneVerses } from '../../utils/paneNumbering';
+import { getReferenceNumbering, kjvRanges, useReferenceNumbering } from '../../utils/referenceNumbering';
 import { getAllBookNames } from '../../utils/bookNames';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { sanitizeHtml } from '../../utils/sanitize';
@@ -105,13 +111,13 @@ function offeredFormatIds(): PassageMarkupFormatId[] {
 const REFERENCE_POSITION_LABELS: Record<PassageReferencePosition, string> = {
   before: 'ui.passageInsert.referenceBefore',
   after: 'ui.passageInsert.referenceAfter',
+  'first-verse': 'ui.passageInsert.referenceFirstVerse',
   none: 'ui.passageInsert.referenceNone',
 };
 
 const VERSE_NUMBER_LABELS: Record<VerseNumberStyle, string> = {
-  parenthetical: 'ui.passageInsert.verseNumbersParenthetical',
+  number: 'ui.passageInsert.verseNumbersNumber',
   superscript: 'ui.passageInsert.verseNumbersSuperscript',
-  'first-full': 'ui.passageInsert.verseNumbersFirstFull',
   none: 'ui.passageInsert.verseNumbersNone',
 };
 
@@ -272,6 +278,55 @@ function parseReferenceRange(input: string, bookAliases: Record<string, number>)
   return null;
 }
 
+/** A typed selection in KJV numbers (what the dialog's state holds). */
+interface KjvSelection {
+  chapter: number;
+  startVerse: number;
+  endVerse: number;
+  endChapter?: number;
+  /** How many further KJV runs the typed reference also names (e.g. Synodal Rom 14 = Rom 14 + 16:25-27). Not selected. */
+  extraRuns?: number;
+}
+
+/**
+ * Converts a parsed reference, typed in the app's display numbering, to KJV state. Bookless input
+ * names the chapter the pane heading shows. The selection model is one span, so only the first converted run is selected (extraRuns counts the rest, for a visible note); null when the reference
+ * has no KJV counterpart (Ps 151). KJV numbering passes through untouched.
+ */
+function toKjvSelection(p: ParsedReference, numbering: DisplayVersification, tabBook: number, tabChapter: number): KjvSelection | null {
+  const passthrough: KjvSelection = { chapter: p.chapter, startVerse: p.startVerse, endVerse: p.endVerse, endChapter: p.endChapter };
+  if (numbering === 'kjv' || p.wholeBook) return passthrough;
+  const book = p.bookNumber || tabBook;
+  const chapter = p.chapter || displayChaptersFor(book, tabChapter, numbering)[0] || tabChapter;
+  const whole = p.endVerse === Infinity;
+  const range: ReferenceRange = { book, chapter };
+  if (p.endChapter) range.endChapter = p.endChapter;
+  if (!(whole && p.startVerse === 1)) {
+    range.verse = p.startVerse;
+    if (!whole) range.endVerse = p.endVerse;
+  }
+  const [first, ...more] = kjvRanges([range], numbering);
+  if (!first) return null;
+  const sv = first.verse ?? 1;
+  const multi = first.endChapter !== undefined && first.endChapter > first.chapter;
+  const ev = first.verse === undefined || (multi && first.endVerse === undefined)
+    ? Infinity
+    : first.endVerse ?? first.verse;
+  return { chapter: first.chapter, startVerse: sv, endVerse: ev, endChapter: multi ? first.endChapter : undefined, extraRuns: more.length };
+}
+
+/** "Book Ch:V[-V]" built from EXACT display ranges so re-parsing it selects the same KJV verses. */
+function displayRefText(bookName: string, book: number, startId: number, endId: number | undefined, numbering: DisplayVersification): string {
+  const runs = displayRangesForIds(startId, endId, numbering);
+  if (runs.length === 0) return bookName;
+  // A KJV span can be several display runs (Rom 16:24-27); show them all, joined with "; ".
+  return runs.map((r) => {
+    const base = `${bookName} ${r.chapter}:${r.verse ?? 1}`;
+    if (r.endChapter && r.endChapter !== r.chapter) return `${base}-${r.endChapter}:${r.endVerse ?? 1}`;
+    return r.endVerse && r.endVerse !== r.verse ? `${base}-${r.endVerse}` : base;
+  }).join('; ');
+}
+
 /**
  * The preview, rendered from the block tree the formatter produced.
  *
@@ -345,7 +400,8 @@ function MarkupPreview({
 export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
   const { t } = useTranslation();
   const localizer = useLocalizer();
-  const bookAliases = useMemo(() => localizedBookAliases(localizer), [localizer]);
+  const refDataVersion = useReferenceDataVersion();
+  const bookAliases = useMemo(() => localizedBookAliases(localizer), [localizer, refDataVersion]);
   const formats = offeredFormats();
 
   const [formatId, setFormatId] = useState<PassageMarkupFormatId>(() =>
@@ -374,8 +430,10 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
   const [fetchingVerses, setFetchingVerses] = useState(false);
   const [isWholeBook, setIsWholeBook] = useState(false);
   const [parsedEndChapter, setParsedEndChapter] = useState(0);
+  const [extraRuns, setExtraRuns] = useState(0);
 
   const tab = useStore(bibleStore, () => bibleStore.getActiveTab());
+  const numbering = useReferenceNumbering();
   const formatGroupName = useId();
 
   useEscapeKey(isOpen, onClose);
@@ -450,6 +508,7 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
       setFetchedVerses(null);
       setIsWholeBook(false);
       setParsedEndChapter(0);
+      setExtraRuns(0);
       if (highlighted) {
         // A shift-click selection opens the dialog on the whole passage. The
         // anchor may sit at either end of it, so order the pair rather than
@@ -457,12 +516,21 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
         const other = tab.selectionEndVerse ?? highlighted;
         const verse = Math.min(highlighted, other) % 1000;
         const endV = Math.max(highlighted, other) % 1000;
-        const base = formatPassageRef(tab.book, tab.chapter, verse, bookName);
-        setRefInput(endV > verse ? `${base}-${endV}` : base);
+        const numbering = getReferenceNumbering();
+        if (numbering === 'kjv') {
+          const base = formatPassageRef(tab.book, tab.chapter, verse, bookName);
+          setRefInput(endV > verse ? `${base}-${endV}` : base);
+        } else {
+          const id = tab.book * 1_000_000 + tab.chapter * 1000;
+          setRefInput(displayRefText(bookName, tab.book, id + verse, endV > verse ? id + endV : undefined, numbering));
+        }
         setStartVerse(verse);
         setEndVerse(endV);
       } else {
-        setRefInput(formatPassageRef(tab.book, tab.chapter, 1, bookName));
+        const numbering = getReferenceNumbering();
+        setRefInput(numbering === 'kjv'
+          ? formatPassageRef(tab.book, tab.chapter, 1, bookName)
+          : displayRefText(bookName, tab.book, tab.book * 1_000_000 + tab.chapter * 1000 + 1, undefined, numbering));
         setStartVerse(1);
         setEndVerse(1);
       }
@@ -564,8 +632,11 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
 
   const handleRefChange = (value: string) => {
     setRefInput(value);
-    const parsed = parseReferenceRange(stripBidiControls(value), bookAliases);
-    if (parsed) {
+    const typed = parseReferenceRange(stripBidiControls(value), bookAliases);
+    const kjv = typed ? toKjvSelection(typed, numbering, tab.book ?? 0, tab.chapter ?? 0) : null;
+    if (typed && kjv) {
+      setExtraRuns(kjv.extraRuns ?? 0);
+      const parsed = { ...typed, ...kjv };
       setStartVerse(parsed.startVerse);
       setEndVerse(parsed.endVerse);
       setIsWholeBook(!!parsed.wholeBook);
@@ -584,6 +655,8 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
         setParsedBookName(tabBookName);
         setParsedChapter(tab.chapter ?? 0);
       }
+    } else {
+      setExtraRuns(0);
     }
   };
 
@@ -605,13 +678,17 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
         })()
       : sourceVerses.filter(v => v.verse >= startVerse && v.verse <= endVerse);
 
+  // The pane's numbering (Synodal Bible: Synodal chapter and verse numbers in the output). Selection above
+  // stays on stored KJV numbers - typed references are KJV - and only the copied text and reference change.
+  const shownVerses = paneVerses(selectedVerses, numbering);
+
   // What the formatter needs to know about the passage. The reference itself is
   // core's to build (`buildPassageReference`), which reads the chapters off the
   // verses — so a cross-chapter range renders "John 16:1-17:5" rather than
   // splicing this chapter onto that verse.
   const context: VerseContext = {
     bookName: parsedBookName || tabBookName,
-    chapter: parsedChapter || tab.chapter,
+    chapter: paneHeadingChapter(parsedBookNumber || tab.book, parsedChapter || tab.chapter, numbering),
     translation: tab.moduleAbbr,
   };
 
@@ -623,7 +700,7 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
     commentPlaceholder: t('ui.passageInsert.commentPlaceholderText'),
   };
 
-  const markup = renderPassageMarkup(selectedVerses, context, formatId, options, labels);
+  const markup = renderPassageMarkup(shownVerses, context, formatId, options, labels);
 
   const wantsBlockQuote = advanced.textFormat === 'blockquote';
 
@@ -637,7 +714,8 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
    * condition is what tells the renderer to keep the red-letter spans in the
    * lines it writes out.
    */
-  const useRichCopy = options.wordsOfChristInRed && !advanced.markdown;
+  // The web dialog only offers markup formats, so the bold flag always applies.
+  const useRichCopy = (options.wordsOfChristInRed || !!options.boldReferences) && !advanced.markdown;
 
   /**
    * The block tree written out as source text — what a consumer with no
@@ -710,7 +788,7 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
         wordsOfChristInRed: printWantsRedLetters(prefs),
       };
       return sanitizeHtml(stripBidiControls(passageMarkupToHtml(
-        renderPassageMarkup(selectedVerses, context, printFormatId, printOptions, labels),
+        renderPassageMarkup(shownVerses, context, printFormatId, printOptions, labels),
       )));
     }
     return `<p>${plainText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').split(/\n{2,}/).map(p => p.replace(/\n/g, '<br>')).join('</p><p>')}</p>`;
@@ -757,6 +835,17 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
   const uses = (control: keyof PassageMarkupShapeOptions): boolean =>
     meta?.controls.includes(control) ?? false;
 
+  // An inline quote has no first-verse label: its reference sits beside the quotation, so "on first
+  // verse" is not offered there and reads as "before".
+  const offersFirstVerse = formatId !== 'inline-quote';
+  const referencePosition =
+    !offersFirstVerse && options.referencePosition === 'first-verse' ? 'before' : options.referencePosition;
+  const referenceOnFirstVerse = offersFirstVerse && referencePosition === 'first-verse';
+  // Parentheses go around a plain number or a first-verse reference (never a superscript); bold needs a
+  // reference or a number to bold.
+  const showParentheses = uses('parentheses') && (options.verseNumbers === 'number' || referenceOnFirstVerse);
+  const showBold = uses('boldReferences') && (referencePosition !== 'none' || options.verseNumbers !== 'none');
+
   const shortcutLast = Math.min(
     formats.length > 0 ? formats[formats.length - 1].number : 0,
     MAX_FORMAT_SHORTCUT,
@@ -779,7 +868,7 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
   if (printOpen) {
     return (
       <PrintDialog
-        title={buildPassageReference(selectedVerses, context, true)}
+        title={buildPassageReference(shownVerses, context, true)}
         buildBody={buildPrintBody}
         onClose={() => setPrintOpen(false)}
         onMoreOptions={() => { setChoosingPrintFormat(true); setPrintOpen(false); }}
@@ -806,6 +895,11 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
               onInput={(e) => handleRefChange((e.target as HTMLInputElement).value)}
             />
           </label>
+          {extraRuns > 0 && (
+            <div class="copy-dialog__ref-note" role="note">
+              {t('copyDialog.multiRunNote', { defaultValue: 'This reference names more than one passage; only the first is selected.' })}
+            </div>
+          )}
         </div>
 
         {/* Formats and their options on the left, live preview on the right —
@@ -868,10 +962,10 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
                   <select
                     // Distinct from the "Reference" text box above, which would otherwise share its name.
                     aria-label={t('copyDialog.referencePosition', { defaultValue: 'Reference position' })}
-                    value={options.referencePosition}
+                    value={referencePosition}
                     onChange={(e) => changeOptions({ referencePosition: (e.target as HTMLSelectElement).value as PassageReferencePosition })}
                   >
-                    {PASSAGE_REFERENCE_POSITIONS.map(pos => (
+                    {PASSAGE_REFERENCE_POSITIONS.filter(pos => offersFirstVerse || pos !== 'first-verse').map(pos => (
                       <option key={pos} value={pos}>{t(REFERENCE_POSITION_LABELS[pos])}</option>
                     ))}
                   </select>
@@ -919,6 +1013,28 @@ export function CopyDialog({ isOpen, onClose }: CopyDialogProps) {
                       </option>
                     ))}
                   </select>
+                </label>
+              )}
+
+              {showParentheses && (
+                <label class="copy-dialog__option">
+                  <input
+                    type="checkbox"
+                    checked={options.parentheses}
+                    onChange={(e) => changeOptions({ parentheses: (e.target as HTMLInputElement).checked })}
+                  />
+                  <span>{t('ui.passageInsert.parenthesesLabel')}</span>
+                </label>
+              )}
+
+              {showBold && (
+                <label class="copy-dialog__option">
+                  <input
+                    type="checkbox"
+                    checked={options.boldReferences}
+                    onChange={(e) => changeOptions({ boldReferences: (e.target as HTMLInputElement).checked })}
+                  />
+                  <span>{t('ui.passageInsert.boldReferencesLabel')}</span>
                 </label>
               )}
 

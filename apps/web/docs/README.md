@@ -37,6 +37,7 @@ This folder contains feature-oriented documentation for the `@bible/web` package
 | [Notifications](features/notifications.md) | Reminders while a tab is open (Notifications API) on the shared core engine: host, verse-of-the-day source, settings tab, storage |
 | [Audio Bible](features/audio.md) | Listening to a chapter: recorded chapters and on-device speech (Piper) behind one player; off by default (`features.audio`) |
 | [PWA & Offline](features/pwa-offline.md) | Service worker (**off by default**, switched by `features.pwa` on the server), cache-rule registry, Reset app cache, installability, HTTP cache headers, offline module storage via OPFS |
+| [Usage Stats](features/usage-stats.md) | Privacy-first anonymous web usage statistics (**off by default**, `features.usageStats`): collection, k-folding, GeoIP, restricted countries, operator dashboard at `/stats`, privacy-page text |
 | [Service-worker cache rules](features/service-worker-cache-rules.md) | How a feature adds (or forbids) a cached route: the rule registry, strategies, safety rules, versions |
 
 ## Testing

@@ -7,6 +7,7 @@ import LayoutDropdown from './components/LayoutDropdown';
 import ExtensionUiHost from './components/extensions/ExtensionUiHost';
 import CompilePassageNotesHost from './components/notes/compile/CompilePassageNotesHost';
 import ToastContainer from './components/ToastContainer';
+import UpdateBanner from './components/UpdateBanner';
 import LiveAnnouncer from './components/LiveAnnouncer';
 import DesktopAppStage from './apps/DesktopAppStage';
 import CompanionSlot from './apps/CompanionSlot';
@@ -38,6 +39,8 @@ import {
 import { useBackupStore } from './stores/useBackupStore';
 import { getIssueReportUrl, getProductName } from './config/appConfig';
 import { useI18n } from './contexts/useI18n';
+import { runStartupUpdateCheck } from './services/startupUpdateCheck';
+import { useUpdatesStore } from './stores/useUpdatesStore';
 import { ShellOverlays } from './modules/host/slots';
 import './styles/highlights.css';
 import './styles/extensionDecorations.css';
@@ -58,7 +61,7 @@ const LazyDialogs = {
   CrashReportDialog: React.lazy(() => import('./components/diagnostics/CrashReportDialog')),
   ReportIssueDialog: React.lazy(() => import('./components/diagnostics/ReportIssueDialog')),
   ExtensionConsentDialog: React.lazy(() => import('./components/extensions/ExtensionConsentDialog')),
-  UpdateCheckDialog: React.lazy(() => import('./components/UpdateCheckDialog')),
+  UpdatesDialog: React.lazy(() => import('./components/updates/UpdatesDialog')),
   GuidedTour: React.lazy(() => import('./components/onboarding/GuidedTour')),
   LanguageFirstRun: React.lazy(() => import('./components/onboarding/LanguageFirstRun')),
   RemoteConsentDialog: React.lazy(() => import('./components/RemoteConsentDialog')),
@@ -75,7 +78,7 @@ const ManageBookmarksDialog = LazyDialogs.ManageBookmarksDialog;
 const CrashReportDialog = LazyDialogs.CrashReportDialog;
 const ReportIssueDialog = LazyDialogs.ReportIssueDialog;
 const ExtensionConsentDialog = LazyDialogs.ExtensionConsentDialog;
-const UpdateCheckDialog = LazyDialogs.UpdateCheckDialog;
+const UpdatesDialog = LazyDialogs.UpdatesDialog;
 const GuidedTour = LazyDialogs.GuidedTour;
 const LanguageFirstRun = LazyDialogs.LanguageFirstRun;
 const BackupRestoreDialog = LazyDialogs.BackupRestoreDialog;
@@ -226,6 +229,10 @@ function App() {
       }
       setLayoutDecided(true);
       void restoreActiveApp(persistedAppHost);
+      // Opt-in only (Settings > Updates, default off); preferences are loaded by now. Checks, never downloads.
+      // Local only (no network): puts module updates known from the last catalog refresh on the header badge.
+      void useUpdatesStore.getState().refreshModuleUpdates(); // allow-getstate: one-shot startup call
+      void runStartupUpdateCheck();
     });
 
     registerSaveBeforeCloseHandler();
@@ -378,6 +385,8 @@ function App() {
       setShowModuleManager(true);
     };
     const checkForUpdates = () => {
+      // Preferences (Updates section) draws above this dialog; close it first, as the module manager does.
+      setShowPreferences(false);
       setShowUpdateCheck(true);
     };
     const exportNotes = () => {
@@ -487,6 +496,8 @@ function App() {
           one-frame gap while its chunk loads is invisible. */}
       <React.Suspense fallback={null}>
       <div className="flex flex-col h-screen bg-background overflow-hidden" data-testid="app-loaded">
+        {/* Update notice (opt-in startup check); renders nothing otherwise */}
+        <UpdateBanner />
         {/* Top bar */}
         <header data-kth-region="header" className="relative z-30 border-b border-border px-lg py-sm flex-shrink-0" style={{ backgroundColor: 'var(--theme-pane-header-bg)' }}>
           <div className="flex flex-wrap items-center gap-x-lg gap-y-sm min-w-0">
@@ -539,7 +550,7 @@ function App() {
         {/* Manual "Check for Updates". User-initiated only - the
             dialog shows the host before contacting it and is blocked offline. */}
         {showUpdateCheck && (
-          <UpdateCheckDialog onClose={() => setShowUpdateCheck(false)} />
+          <UpdatesDialog onClose={() => setShowUpdateCheck(false)} />
         )}
 
         {/* Online meaning-search first-use consent (renders nothing unless asked) */}

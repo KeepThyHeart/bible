@@ -403,36 +403,47 @@ class CommentaryStore extends Store {
     // left over from another chapter — or another verse's seed — must not be
     // served: see `entriesScope`.
     const cached = this._cachedEntriesFor(moduleAbbr, book, chapter, verseId);
-    if (cached) return cached;
+    if (cached && (cached.length > 0 || this._hasFullChapterCache(moduleAbbr, book, chapter))) return cached;
+    // An empty one-verse seed: this verse is already known to have nothing.
+    const verseKnownEmpty = cached !== undefined;
 
     // Anywhere but the synced chapter (or a pinned tab's own) the answer is
     // returned without touching the shared cache.
     const cacheable = this._mayCache(moduleAbbr, book, chapter);
     const generation = this._loadGeneration;
 
-    // If we have a verse, use per-verse endpoint for immediate display
-    if (verseId) {
+    // If we have a verse, use per-verse endpoint for immediate display.
+    //
+    // A verse with nothing of its own (Matthew 5:1 in a commentary whose notes
+    // start at 5:3) falls through to the full chapter below. The accordion shows
+    // the chapter's notes when the verse has none, but it can only do that with
+    // the chapter in hand: answering with the empty verse said "No content for
+    // this verse" on the first expand and showed the notes on the next, once the
+    // background warm-up below had cached the chapter.
+    if (verseId && !verseKnownEmpty) {
       const verseEntries = await this.fetchEntriesForVerse(moduleAbbr, verseId, { cache: cacheable });
-      // Then warm the rest of the chapter in the background so stepping to the
-      // next verse is instant — but only when this module is small enough that
-      // the speculative half of the work is worth it. For a module like Matthew
-      // Henry this single line was pulling ~2 MB to save a request the reader
-      // may never make; there, per-verse fetches on navigation are the better
-      // trade. The reader still gets the verse they asked for either way.
-      if (cacheable && this.isCheapEnoughToWarm(moduleAbbr, book, chapter)) {
-        void this.provider.getCommentary(moduleAbbr, book, chapter).then(data => {
-          // The reader may have moved on while this was in flight; a response
-          // for the chapter they left must not be filed under the new one.
-          if (generation !== this._loadGeneration || !this._mayCache(moduleAbbr, book, chapter)) return;
-          this._cacheEntries(moduleAbbr, data.entries, book, chapter);
-          if (data.content_format) this.contentFormatByModule.set(moduleAbbr, data.content_format);
-          this.notify();
-        }).catch(() => {});
+      if (verseEntries.length > 0) {
+        // Then warm the rest of the chapter in the background so stepping to the
+        // next verse is instant — but only when this module is small enough that
+        // the speculative half of the work is worth it. For a module like Matthew
+        // Henry this single line was pulling ~2 MB to save a request the reader
+        // may never make; there, per-verse fetches on navigation are the better
+        // trade. The reader still gets the verse they asked for either way.
+        if (cacheable && this.isCheapEnoughToWarm(moduleAbbr, book, chapter)) {
+          void this.provider.getCommentary(moduleAbbr, book, chapter).then(data => {
+            // The reader may have moved on while this was in flight; a response
+            // for the chapter they left must not be filed under the new one.
+            if (generation !== this._loadGeneration || !this._mayCache(moduleAbbr, book, chapter)) return;
+            this._cacheEntries(moduleAbbr, data.entries, book, chapter);
+            if (data.content_format) this.contentFormatByModule.set(moduleAbbr, data.content_format);
+            this.notify();
+          }).catch(() => {});
+        }
+        return verseEntries;
       }
-      return verseEntries;
     }
 
-    // No active verse — load full chapter
+    // No active verse, or nothing on it — load full chapter
     try {
       const data = await this.provider.getCommentary(moduleAbbr, book, chapter);
       if (cacheable && generation === this._loadGeneration && this._mayCache(moduleAbbr, book, chapter)) {

@@ -124,6 +124,7 @@ export type {
   PassageMarkupLabels,
   PassageReferencePosition,
   VerseNumberStyle,
+  LegacyVerseNumberStyle,
   QuoteMarkStyle,
   HeadingLevel,
   PassageMarkupHtmlOptions,
@@ -141,6 +142,7 @@ export {
 // --- The one numbered list both dialogs read --------------------------------
 export {
   PASSAGE_FORMAT_ORDER,
+  PASSAGE_FORMAT_NUMBERS,
   DEFAULT_PASSAGE_FORMAT_ID,
   LEGACY_PASSAGE_FORMAT_IDS,
   MAX_FORMAT_SHORTCUT,

@@ -1,4 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { verseCount } from '@bible/core';
+import { setReferenceNumberingForTests } from '../../../services/referenceNumbering';
 
 const api = vi.hoisted(() => ({ listVerseNoteChapters: vi.fn(), readVerseNotes: vi.fn() }));
 vi.mock('../../../services/fileNotesAPI', () => api);
@@ -10,6 +12,7 @@ const dir = (name: string) => ({ name, path: `Verse Notes/Psalms/${name}`, isDir
 
 describe('chapterPaneHelpers', () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => setReferenceNumberingForTests(null));
 
   it('reads the chapter from verse-note and folder paths', () => {
     expect(chapterFromPath('Verse Notes/John/3/16.bn')).toEqual({ book: 43, chapter: 3, verse: 16 });
@@ -49,5 +52,25 @@ describe('chapterPaneHelpers', () => {
   it('refuses paths outside Verse Notes book/chapter folders', async () => {
     expect(await compileRequestForFolder('Verse Notes')).toBeNull();
     expect(await compileRequestForFolder('Documents/X')).toBeNull();
+  });
+
+  it('Synodal prefill re-parses to exactly the KJV chapter (Ps 9 and Rom 16 are not "heading" chapters)', async () => {
+    setReferenceNumberingForTests('synodal');
+    for (const [folder, chapter, book] of [['Psalms', 9, 19], ['Romans', 16, 45]] as const) {
+      const req = await compileRequestForFolder(`Verse Notes/${folder}/${chapter}`);
+      const { passages, unrecognized } = parsePassageList(req!.reference, { numbering: 'synodal' });
+      expect(unrecognized).toEqual([]);
+      const got = new Set<number>();
+      for (const p of passages) {
+        for (let c = Math.floor((p.startId % 1_000_000) / 1000); c <= Math.floor((p.endId % 1_000_000) / 1000); c++) {
+          for (let v = 1; v <= verseCount(book, c); v++) {
+            const id = book * 1_000_000 + c * 1000 + v;
+            if (id >= p.startId && id <= p.endId) got.add(id);
+          }
+        }
+      }
+      const want = new Set(Array.from({ length: verseCount(book, chapter) }, (_, i) => book * 1_000_000 + chapter * 1000 + i + 1));
+      expect([...got].sort()).toEqual([...want].sort());
+    }
   });
 });

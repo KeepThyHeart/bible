@@ -463,7 +463,11 @@ function passageBounds(
   ctx: IntentContext,
 ): { first: number; last: number } {
   if (item.kind !== 'passage') return { first: 0, last: 0 };
-  const first = item.verseStart ?? 1;
+  // Only an explicit range (verseStart..verseEnd) bounds the position. A single
+  // verse (`John 3:16` from the notes: verseStart, no verseEnd) is shown in its
+  // chapter's context, and Up must reach the verses above it just as Down
+  // reaches the ones below (task 0237, bug 2).
+  const first = item.verseEnd !== undefined ? item.verseStart ?? 1 : 1;
   const last = item.verseEnd
     ?? ctx.chapterLength(item.module, item.book, item.chapter)
     ?? MAX_VERSE_FALLBACK;

@@ -1,7 +1,7 @@
 /**
  * TypographySection.tsx
  *
- * "Typography" tab of the Preferences dialog. Provides fine-grained
+ * The global typography block of the Preferences dialog's Fonts tab. Provides fine-grained
  * sliders for Bible / Study / UI text sizes and line heights (task #7)
  * and a font-family selector applied to Bible + Study text (task #8).
  *
@@ -21,7 +21,66 @@ import {
 } from '../../stores/usePreferencesStore';
 import { FontOptions } from './FontOptions';
 import type { PickableFont } from '../../hooks/useOfferedFonts';
-import type { ColumnWidth, TypographyPrefs, VerseLabelMode } from '../../stores/usePreferencesStore';
+import type {
+  ColumnWidth,
+  ReadingLayout,
+  ReadingParagraphStyle,
+  TypographyPrefs,
+  VerseLabelMode,
+} from '../../stores/usePreferencesStore';
+import { PaneType, useTextSettingsStore } from '../../stores/useTextSettingsStore';
+import { PANE_NAME_KEYS } from '../../utils/paneNames';
+
+/** The panes each global font setting applies to (`typographySourceFor` in useTextSettingsStore). */
+const BIBLE_TIER_PANES: PaneType[] = ['bible'];
+const STUDY_TIER_PANES: PaneType[] = ['commentary', 'book', 'dictionary'];
+
+/**
+ * Under a global font setting: one line per pane that has its own font settings
+ * (Per-pane fonts, further down the Fonts tab), which this setting then does not
+ * reach. Without it, changing the global Bible font looked like it did nothing
+ * while the Bible pane's own menu - which edits the override - worked.
+ * "Follow these settings" drops the override; red letters is kept, as it is not
+ * a font setting.
+ */
+const PaneOverrideNotes: React.FC<{ panes: PaneType[] }> = ({ panes }) => {
+  const { t } = useI18n();
+  const customized = useTextSettingsStore((s) => s.customized);
+  const settings = useTextSettingsStore((s) => s.settings);
+  const resetSettings = useTextSettingsStore((s) => s.resetSettings);
+  const updateSettings = useTextSettingsStore((s) => s.updateSettings);
+  const overridden = panes.filter((p) => customized[p]);
+  if (overridden.length === 0) return null;
+  return (
+    <>
+      {overridden.map((pane) => {
+        const paneName = t('preferencesDialog.paneFontLabel', { paneName: { key: PANE_NAME_KEYS[pane] } });
+        return (
+          <div
+            key={pane}
+            data-testid={`typography-override-${pane}`}
+            className="mt-2 flex items-center justify-between gap-3 text-xs rounded px-3 py-2"
+            style={{ border: '1px solid var(--theme-border-primary)', color: 'var(--theme-text-secondary)' }}
+          >
+            <span>{t('preferencesDialog.paneOverrideNote', { paneName })}</span>
+            <button
+              type="button"
+              className="shrink-0 px-2 py-1 rounded font-medium"
+              style={{ border: '1px solid var(--theme-border-primary)', color: 'var(--theme-text-primary)' }}
+              onClick={() => {
+                const redLetter = settings[pane].showRedLetter;
+                resetSettings(pane);
+                if (pane === 'bible' && redLetter !== undefined) updateSettings(pane, { showRedLetter: redLetter });
+              }}
+            >
+              {t('preferencesDialog.paneOverrideFollow')}
+            </button>
+          </div>
+        );
+      })}
+    </>
+  );
+};
 
 /** The Typography list in the shape the shared font picker takes (id as the stored value). */
 const FONT_PICKER_ENTRIES: PickableFont[] = AVAILABLE_FONT_FAMILIES.map(f => ({ ...f, value: f.id }));
@@ -42,6 +101,29 @@ export const TextWidthOptions: React.FC = () => {
       <option value="medium">{t('preferencesDialog.textWidthMedium')}</option>
       <option value="wide">{t('preferencesDialog.textWidthWide')}</option>
       <option value="full">{t('preferencesDialog.textWidthFull')}</option>
+    </>
+  );
+};
+
+
+/** Reading mode layouts (Preferences > Typography > Reading layout). */
+export const ReadingLayoutOptions: React.FC = () => {
+  const { t } = useI18n();
+  return (
+    <>
+      <option value="prose">{t('preferencesDialog.readingLayoutProse')}</option>
+      <option value="verses">{t('preferencesDialog.readingLayoutVerses')}</option>
+    </>
+  );
+};
+
+/** Reading mode paragraph separation (Preferences > Typography > Reading layout). */
+export const ReadingParagraphStyleOptions: React.FC = () => {
+  const { t } = useI18n();
+  return (
+    <>
+      <option value="space">{t('preferencesDialog.readingParagraphStyleSpace')}</option>
+      <option value="indent">{t('preferencesDialog.readingParagraphStyleIndent')}</option>
     </>
   );
 };
@@ -161,6 +243,7 @@ export const TypographySection: React.FC = () => {
           >
             <FontOptions fonts={FONT_PICKER_ENTRIES} value={typography.bibleFontFamily} />
           </select>
+          <PaneOverrideNotes panes={BIBLE_TIER_PANES} />
           <div
             className="mt-2 rounded p-3"
             style={{
@@ -205,6 +288,7 @@ export const TypographySection: React.FC = () => {
           >
             <FontOptions fonts={FONT_PICKER_ENTRIES} value={typography.studyFontFamily} />
           </select>
+          <PaneOverrideNotes panes={STUDY_TIER_PANES} />
         </div>
 
         <p className="text-xs" style={{ color: 'var(--theme-text-muted)' }}>
@@ -299,6 +383,100 @@ export const TypographySection: React.FC = () => {
             <option value="bookChapterVerse">{t('preferencesDialog.verseLabelsBookChapterVerse')}</option>
           </select>
         </div>
+
+        {/* preferencesDialog.readingLayoutLabel */}
+        <div>
+          <label
+            htmlFor="typography-reading-layout"
+            className="block text-sm font-medium mb-1"
+            style={{ color: 'var(--theme-text-primary)' }}
+          >
+            {t('preferencesDialog.readingLayoutLabel')}
+          </label>
+          <p
+            id="typography-reading-layout-description"
+            className="text-xs mb-2"
+            style={{ color: 'var(--theme-text-secondary)' }}
+          >
+            {t('preferencesDialog.readingLayoutDescription')}
+          </p>
+          <select
+            id="typography-reading-layout"
+            aria-describedby="typography-reading-layout-description"
+            value={typography.readingLayout}
+            onChange={(e) => setTypography({ readingLayout: e.target.value as ReadingLayout })}
+            className="w-full px-3 py-2 rounded text-sm focus:outline-none"
+            style={{
+              backgroundColor: 'var(--theme-input-bg)',
+              border: '1px solid var(--theme-input-border)',
+              color: 'var(--theme-input-text)'
+            }}
+          >
+            <ReadingLayoutOptions />
+          </select>
+        </div>
+
+        {/* preferencesDialog.readingParagraphStyleLabel */}
+        <div>
+          <label
+            htmlFor="typography-reading-paragraph-style"
+            className="block text-sm font-medium mb-1"
+            style={{ color: 'var(--theme-text-primary)' }}
+          >
+            {t('preferencesDialog.readingParagraphStyleLabel')}
+          </label>
+          <p
+            id="typography-reading-paragraph-style-description"
+            className="text-xs mb-2"
+            style={{ color: 'var(--theme-text-secondary)' }}
+          >
+            {t('preferencesDialog.readingParagraphStyleDescription')}
+          </p>
+          <select
+            id="typography-reading-paragraph-style"
+            aria-describedby="typography-reading-paragraph-style-description"
+            value={typography.readingParagraphStyle}
+            onChange={(e) => setTypography({ readingParagraphStyle: e.target.value as ReadingParagraphStyle })}
+            className="w-full px-3 py-2 rounded text-sm focus:outline-none"
+            style={{
+              backgroundColor: 'var(--theme-input-bg)',
+              border: '1px solid var(--theme-input-border)',
+              color: 'var(--theme-input-text)'
+            }}
+          >
+            <ReadingParagraphStyleOptions />
+          </select>
+        </div>
+
+        {/* Reading mode verse numbers */}
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={typography.readingVerseNumbers}
+            onChange={(e) => setTypography({ readingVerseNumbers: e.target.checked })}
+            className="w-4 h-4 rounded"
+            style={{ accentColor: 'var(--theme-accent-primary)' }}
+            data-testid="typography-reading-verse-numbers"
+          />
+          <span className="text-sm" style={{ color: 'var(--theme-text-primary)' }}>
+            {t('preferencesDialog.readingVerseNumbersLabel')}
+          </span>
+        </label>
+
+        {/* Reading mode hides the study pane */}
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={typography.readingHidesStudyPane}
+            onChange={(e) => setTypography({ readingHidesStudyPane: e.target.checked })}
+            className="w-4 h-4 rounded"
+            style={{ accentColor: 'var(--theme-accent-primary)' }}
+            data-testid="typography-reading-hides-study-pane"
+          />
+          <span className="text-sm" style={{ color: 'var(--theme-text-primary)' }}>
+            {t('readingControls.hideStudyPane')}
+          </span>
+        </label>
       </section>
 
       {/* --- Text Size --- */}

@@ -331,6 +331,7 @@ export interface ModuleMetadataRow extends BaseRow {
   features?: string;         // JSON array
   sword_metadata?: string;   // JSON
   metadata?: string;         // JSON
+  update_available?: number; // 0 or 1 (desktop main.db)
 }
 
 /**

@@ -12,6 +12,56 @@ export interface CollapseOptions {
   bookSeparator?: string;
   /** Separator between references within the same book/chapter. Default: ', ' */
   verseSeparator?: string;
+  /**
+   * Keep the references in the order given instead of sorting them into canon
+   * order. Only neighbours are merged: a book name is shared by a run of
+   * references to the same book, and a range only forms from ascending,
+   * adjacent verses. A later duplicate of an earlier reference is dropped.
+   *
+   * For sources whose order is editorial - TSK lists the references nearest
+   * the verse first (its own chapter, then its own book), then the rest.
+   * Default: false.
+   */
+  preserveOrder?: boolean;
+  /**
+   * The verse these references are cross-references FROM. When the list opens
+   * with references to that verse's own book, that leading run is printed
+   * relative to it, the way TSK prints them: "19" for its own chapter,
+   * "1:18-23" for another chapter of its book. A later return to the book is
+   * named in full. Structured output only (`collapseReferencesStructured`).
+   */
+  contextVerseId?: VerseId;
+}
+
+/** Parse the valid ids into refs, sorted into canon order unless `preserveOrder`, without duplicates. */
+function orderedRefs(verseIds: VerseId[], preserveOrder: boolean): VerseRef[] {
+  const refs: VerseRef[] = verseIds
+    .filter(id => VerseIdHelper.isValid(id))
+    .map(id => VerseIdHelper.parse(id));
+
+  if (preserveOrder) {
+    const seen = new Set<string>();
+    return refs.filter(r => {
+      const key = `${r.bookNumber}:${r.chapter}:${r.verse}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  refs.sort((a, b) => {
+    if (a.bookNumber !== b.bookNumber) return a.bookNumber - b.bookNumber;
+    if (a.chapter !== b.chapter) return a.chapter - b.chapter;
+    return a.verse - b.verse;
+  });
+  const deduped: VerseRef[] = [];
+  for (const curr of refs) {
+    const prev = deduped[deduped.length - 1];
+    if (!prev || curr.bookNumber !== prev.bookNumber || curr.chapter !== prev.chapter || curr.verse !== prev.verse) {
+      deduped.push(curr);
+    }
+  }
+  return deduped;
 }
 
 // The name tables and `getBookName` live in Data/Core/BookNames.ts - the
@@ -57,27 +107,8 @@ export function collapseReferences(verseIds: VerseId[], options?: CollapseOption
   const bookSep = options?.bookSeparator ?? '; ';
   const verseSep = options?.verseSeparator ?? ', ';
 
-  // Parse and sort
-  const refs: VerseRef[] = verseIds
-    .filter(id => VerseIdHelper.isValid(id))
-    .map(id => VerseIdHelper.parse(id))
-    .sort((a, b) => {
-      if (a.bookNumber !== b.bookNumber) return a.bookNumber - b.bookNumber;
-      if (a.chapter !== b.chapter) return a.chapter - b.chapter;
-      return a.verse - b.verse;
-    });
-
-  if (refs.length === 0) return '';
-
-  // Remove exact duplicates
-  const deduped: VerseRef[] = [refs[0]];
-  for (let i = 1; i < refs.length; i++) {
-    const prev = deduped[deduped.length - 1];
-    const curr = refs[i];
-    if (curr.bookNumber !== prev.bookNumber || curr.chapter !== prev.chapter || curr.verse !== prev.verse) {
-      deduped.push(curr);
-    }
-  }
+  const deduped = orderedRefs(verseIds, options?.preserveOrder ?? false);
+  if (deduped.length === 0) return '';
 
   // Group by book, preserving order
   const bookGroups: { bookNumber: number; refs: VerseRef[] }[] = [];
@@ -174,26 +205,9 @@ export function collapseReferencesStructured(
   const bookSep = options?.bookSeparator ?? '; ';
   const verseSep = options?.verseSeparator ?? ', ';
 
-  // Parse, sort, deduplicate (same as collapseReferences)
-  const refs: VerseRef[] = verseIds
-    .filter(id => VerseIdHelper.isValid(id))
-    .map(id => VerseIdHelper.parse(id))
-    .sort((a, b) => {
-      if (a.bookNumber !== b.bookNumber) return a.bookNumber - b.bookNumber;
-      if (a.chapter !== b.chapter) return a.chapter - b.chapter;
-      return a.verse - b.verse;
-    });
-
-  if (refs.length === 0) return [];
-
-  const deduped: VerseRef[] = [refs[0]];
-  for (let i = 1; i < refs.length; i++) {
-    const prev = deduped[deduped.length - 1];
-    const curr = refs[i];
-    if (curr.bookNumber !== prev.bookNumber || curr.chapter !== prev.chapter || curr.verse !== prev.verse) {
-      deduped.push(curr);
-    }
-  }
+  // Parse, order, deduplicate (same as collapseReferences)
+  const deduped = orderedRefs(verseIds, options?.preserveOrder ?? false);
+  if (deduped.length === 0) return [];
 
   // Group by book
   const bookGroups: { bookNumber: number; refs: VerseRef[] }[] = [];
@@ -208,11 +222,17 @@ export function collapseReferencesStructured(
 
   const segments: CollapsedSegment[] = [];
 
+  const context = options?.contextVerseId !== undefined && VerseIdHelper.isValid(options.contextVerseId)
+    ? VerseIdHelper.parse(options.contextVerseId)
+    : null;
+
   for (let bi = 0; bi < bookGroups.length; bi++) {
     if (bi > 0) segments.push({ type: 'sep', text: bookSep });
 
     const group = bookGroups[bi];
     const bookName = getBookName(group.bookNumber, format);
+    // The opening run in the context verse's own book is labelled relative to it.
+    const relative = bi === 0 && context !== null && group.bookNumber === context.bookNumber;
 
     // Group by chapter within this book
     const chapterGroups: { chapter: number; refs: VerseRef[] }[] = [];
@@ -243,7 +263,15 @@ export function collapseReferencesStructured(
         // Build the label
         let label: string;
         const isSingleChapter = SINGLE_CHAPTER_BOOKS.has(group.bookNumber);
-        if (ci === 0 && ri === 0) {
+        if (relative && ci === 0 && ri === 0 && (isSingleChapter || cg.chapter === context!.chapter)) {
+          // Same chapter as the context verse - just verse(s)
+          label = startVerse === endVerse ? `${startVerse}` : `${startVerse}-${endVerse}`;
+        } else if (relative && ci === 0 && ri === 0) {
+          // Another chapter of the context verse's book - chapter, no book name
+          label = startVerse === endVerse
+            ? `${cg.chapter}:${startVerse}`
+            : `${cg.chapter}:${startVerse}-${endVerse}`;
+        } else if (ci === 0 && ri === 0) {
           // First range in the book - include book name (and chapter unless single-chapter)
           if (isSingleChapter) {
             label = startVerse === endVerse

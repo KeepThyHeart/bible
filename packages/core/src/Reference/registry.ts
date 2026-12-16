@@ -34,6 +34,8 @@ const BUILTIN: Record<string, Loader> = {
   es: () => import('./locales/es.json'),
   fa: () => import('./locales/fa.json'),
   he: () => import('./locales/he.json'),
+  'pt-BR': () => import('./locales/pt-BR.json'),
+  ru: () => import('./locales/ru.json'),
   'zh-Hans': () => import('./locales/zh-Hans.json'),
 };
 

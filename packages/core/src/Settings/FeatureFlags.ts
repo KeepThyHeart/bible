@@ -46,6 +46,7 @@ export const FEATURE_FLAGS = {
   accounts: { default: false, description: 'Accounts with end-to-end encrypted sync. Needs the web local user database.', requires: ['localUserDb'] },
   chapterNotes: { default: false, description: 'Chapter mode in the desktop notes pane (whole-chapter verse-note study). Off until reviewed.' },
   measureDrafts: { default: false, description: 'Show unreviewed (draft) weights-and-measures notes (review/dev only).' },
+  usageStats: { default: false, description: 'Web only: privacy-first usage stats (daily aggregates, operator dashboard at /stats). Never used by the desktop app.' },
 } as const satisfies Record<string, FeatureFlagDef>;
 
 export type FeatureFlagName = keyof typeof FEATURE_FLAGS;

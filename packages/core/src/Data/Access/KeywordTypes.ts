@@ -25,6 +25,12 @@ export interface IndexTarget {
   moduleType: ModuleType;
   /** Staleness key: an index is for exactly one revision. */
   contentSha256: string;
+  /**
+   * The module's `language_code`. Selects the tokenizer and query behaviour
+   * (task 0244). Not part of the index identity: omitted, the provider reads
+   * the language the index was built for from its own metadata.
+   */
+  languageCode?: string;
 }
 
 export interface KeywordSearchOptions {

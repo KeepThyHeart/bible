@@ -527,3 +527,40 @@ describe('GET /api/present/j/:joinCode/qr.svg', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('POST /api/present/s/:sessionId/rotate-code', () => {
+  it('issues a new code and rejects the old one at once', async () => {
+    const session = await newSession();
+    const res = await request(app)
+      .post(`/api/present/s/${session.sessionId}/rotate-code`)
+      .set('X-Present-Token', session.controlToken);
+    expect(res.status).toBe(200);
+    expect(res.body.joinCode).not.toBe(session.joinCode);
+    expect(res.body.state.session.joinCode).toBe(res.body.joinCode);
+
+    expect((await request(app).get(`/api/present/j/${session.joinCode}/state`)).status).toBe(404);
+    expect((await request(app).get(`/api/present/j/${session.joinCode}/qr.svg`)).status).toBe(404);
+    const fresh = await request(app).get(`/api/present/j/${res.body.joinCode}/state`);
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.state.session.id).toBe(session.sessionId);
+  });
+
+  it('keeps the controller token working and needs it', async () => {
+    const session = await newSession();
+    const denied = await request(app).post(`/api/present/s/${session.sessionId}/rotate-code`);
+    expect(denied.status).toBe(404);
+    const ok = await request(app).post(`/api/present/s/${session.sessionId}/rotate-code`)
+      .set('X-Present-Token', session.controlToken);
+    expect(ok.status).toBe(200);
+    expect((await control(session.sessionId, session.controlToken)({ type: 'blank' })).status).toBe(200);
+  });
+
+  it('answers 410 once the session has ended', async () => {
+    const session = await newSession();
+    await control(session.sessionId, session.controlToken)({ type: 'end' });
+    const res = await request(app)
+      .post(`/api/present/s/${session.sessionId}/rotate-code`)
+      .set('X-Present-Token', session.controlToken);
+    expect(res.status).toBe(410);
+  });
+});

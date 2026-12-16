@@ -51,4 +51,16 @@ describe('getLocalizedReferenceParser', () => {
     expect(parser.format(ref)).toBe('John 3:16');
     setExtraReferenceLocales([]);
   });
+
+  it('loads pt-BR, ru and zh-Hans data for installed Bibles\' language codes (pt resolves to pt-BR)', async () => {
+    setExtraReferenceLocales(['pt', 'ru', 'zh', '', 'pt']);
+    const loaded = await ensureReferenceLocales(['pt', 'ru', 'zh']);
+    expect(loaded).toEqual(expect.arrayContaining(['pt-BR', 'ru', 'zh-Hans']));
+    const parser = getLocalizedReferenceParser('en');
+    expect(parser.parse('João 3:16').book).toBe(43);
+    expect(parser.parse('Иоанна 3:16').book).toBe(43);
+    expect(parser.parse('约翰福音3:16').book).toBe(43);
+    expect(parser.parse('John 3:16').book).toBe(43);
+    setExtraReferenceLocales([]);
+  });
 });

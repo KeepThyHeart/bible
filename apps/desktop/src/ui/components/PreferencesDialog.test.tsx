@@ -12,7 +12,7 @@ beforeAll(() => {
   addDesktopModule(downloadsModule); // the Downloads section comes from its own module (task 0128)
   reconcileModules();
 });
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import PreferencesDialog from './PreferencesDialog';
@@ -58,9 +58,6 @@ vi.mock('./PreferencesDialog/useDialogShell', () => ({
 vi.mock('./PreferencesDialog/GeneralSection', () => ({
   GeneralSection: () => <div data-testid="general-section">General Content</div>,
 }));
-vi.mock('./PreferencesDialog/TypographySection', () => ({
-  TypographySection: () => <div data-testid="typography-section">Typography Content</div>,
-}));
 vi.mock('./PreferencesDialog/FontsSection', () => ({
   FontsSection: () => <div data-testid="fonts-section">Fonts Content</div>,
 }));
@@ -95,10 +92,10 @@ describe('PreferencesDialog', () => {
   it('renders all section tabs', () => {
     renderWithProviders(<PreferencesDialog onClose={onClose} />);
     const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(12); // includes Search; 'Weights and measures' comes from the measures module
-    // Each tab should have the section label
+    expect(tabs).toHaveLength(12); // includes Updates, Search; 'Weights and measures' comes from the measures module
+    // Each tab should have the section label (Typography is part of Fonts now)
     expect(tabs[0]).toHaveTextContent('General');
-    expect(tabs[1]).toHaveTextContent('Typography');
+    expect(tabs[1]).toHaveTextContent('Updates');
     expect(tabs[2]).toHaveTextContent('Fonts');
     expect(tabs[3]).toHaveTextContent('Themes');
     expect(tabs[4]).toHaveTextContent('Privacy');
@@ -197,7 +194,7 @@ describe('PreferencesDialog', () => {
     const tablist = screen.getByRole('tablist');
     expect(tablist).toBeInTheDocument();
     const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(12); // includes Search; 'Weights and measures' comes from the measures module
+    expect(tabs).toHaveLength(12); // includes Updates, Search; 'Weights and measures' comes from the measures module
   });
 
   it('gives the tablist an accessible name resolved from the catalog', () => {
@@ -209,13 +206,22 @@ describe('PreferencesDialog', () => {
     ).toBeInTheDocument();
   });
 
-  it('switches to Typography section when clicked', async () => {
-    const user = userEvent.setup();
+  it('switches tab on open-preferences-section while already open', async () => {
     renderWithProviders(<PreferencesDialog onClose={onClose} />);
-    const buttons = screen.getAllByText('Typography');
-    await user.click(buttons[0]);
-    expect(await screen.findByTestId('typography-section')).toBeInTheDocument();
-    expect(screen.queryByTestId('general-section')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('general-section')).toBeInTheDocument();
+    act(() => { window.dispatchEvent(new CustomEvent('open-preferences-section', { detail: 'privacy' })); });
+    expect(await screen.findByTestId('privacy-section')).toBeInTheDocument();
+  });
+
+  it('has no separate Typography tab', () => {
+    renderWithProviders(<PreferencesDialog onClose={onClose} />);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).not.toContain('Typography');
+  });
+
+  it('opens the old typography section id at the Fonts tab', async () => {
+    renderWithProviders(<PreferencesDialog onClose={onClose} initialSection="typography" />);
+    expect(await screen.findByTestId('fonts-section')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Fonts');
   });
 
   it('keeps a fixed dialog height when switching between short and tall sections', async () => {
@@ -231,10 +237,9 @@ describe('PreferencesDialog', () => {
     expect(await screen.findByTestId('general-section')).toBeInTheDocument();
     expect(dialog()).toHaveClass('h-[min(85vh,700px)]');
 
-    // Switch to Typography (tall section).
-    const typographyButtons = screen.getAllByText('Typography');
-    await user.click(typographyButtons[0]);
-    expect(await screen.findByTestId('typography-section')).toBeInTheDocument();
+    // Switch to Fonts (tall section).
+    await user.click(screen.getByRole('tab', { name: /Fonts/ }));
+    expect(await screen.findByTestId('fonts-section')).toBeInTheDocument();
     expect(dialog()).toHaveClass('h-[min(85vh,700px)]');
 
     // Switch back to General (short section) - height class must still be present.

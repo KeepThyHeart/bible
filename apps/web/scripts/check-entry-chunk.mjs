@@ -19,6 +19,8 @@ export const FORBIDDEN = [
   /^src\/modules\/word-study\/(?!(manifest|binding)\.ts$)/,
   /^src\/modules\/audio\/(?!(manifest|binding)\.ts$)/,
   /^src\/modules\/notifications\/(?!(manifest|binding)\.ts$)/,
+  // Usage stats (task 0236): only the manifest, the binding and the import-free signal sink.
+  /^src\/modules\/usage-stats\/(?!(manifest|binding|signal)\.ts$)/,
   // Games: only the manifest, the binding and the (import-free) runtime sink.
   /^src\/modules\/games\/(?!(manifest|binding|runtime)\.ts$)/,
   // The speech engine (task 0151): loaded on first use of recitation, never with the app shell.

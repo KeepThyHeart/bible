@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useBibleStore, DEFAULT_DISPLAY_MODE, DisplayMode } from '../stores/useBibleStore';
+import { useLayoutStore } from '../stores/useLayoutStore';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useBiblePanel } from '../stores/hooks/useBiblePanel';
 import { DEFAULT_PANEL_ID } from '../stores/helpers/panelStateHelpers';
 import BiblePaneOverlays from './BiblePaneOverlays';
@@ -35,6 +37,7 @@ import { useBibleNavigation } from './bible/hooks/useBibleNavigation';
 import { useBibleTabActions } from './bible/hooks/useBibleTabActions';
 import { useVerseInteractionHandlers } from './bible/hooks/useVerseInteractionHandlers';
 import { useBiblePaneContextValue } from './bible/hooks/useBiblePaneContextValue';
+import { useReferenceNumbering } from '../services/referenceNumbering';
 
 interface BiblePaneProps {
   panelId?: string;
@@ -106,6 +109,7 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
   const selectedVerseRef = useRef<HTMLDivElement>(null);
 
   // Derived state - one passage per panel, so the first tab is the passage.
+  const numbering = useReferenceNumbering();
   const activeTab = openTabs[0];
   const emptyVerses = React.useMemo(() => [], []);
   const currentVerses = activeTab ? versesByTab.get(activeTab.tabId) || emptyVerses : emptyVerses;
@@ -126,12 +130,13 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
   const highlights = useBibleHighlights(activeTab, currentBook, currentChapter, currentVerses, bibleTextRef);
 
   const {
-    goBackWithScroll, navigateToHistoryEntryWithScroll,
+    goBackWithScroll, goForwardWithScroll, navigateToHistoryEntryWithScroll,
   } = useBibleScrolling(
     panelId, bibleTextRef, selectedVerseRef, selectedVerseId,
     panel.previewVerseId,
     panel.scrollTrigger, panel.scrollMode, currentVerses, isLoading,
     panel.saveScrollPosition, panel.goBackVisit, panel.navigateToHistoryEntry,
+    panel.goForwardVisit,
   );
 
   const { handleMouseUpWithToolbar } = useBibleSelection(highlights.showFloatingToolbar);
@@ -173,6 +178,8 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
     selectionEndVerseId,
     activeTab, canGoBack: panel.canGoBackVisit,
     goBackWithScroll,
+    canGoForward: panel.canGoForwardVisit,
+    goForwardWithScroll,
     handlePreviousChapter, handleNextChapter,
     setCopyOptionsDialog: copyDialog.setCopyOptionsDialog,
     buildSelectionFromDOM: highlights.buildSelectionFromDOM,
@@ -202,7 +209,8 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
     dockviewPanelApi, panelId,
     hasPassage: !!activeTab,
     abbreviation: activeTab?.abbreviation,
-    currentBookName, currentChapter,
+    currentBook, currentBookName, currentChapter,
+    numbering,
   });
   const versesWithNotes = useVersesWithNotes(currentVerses, currentBook, currentChapter);
 
@@ -220,9 +228,23 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
   }, [panelId]);
 
   // Display mode helper depends on activeTab so it lives here
+  //
+  // Entering Reading mode also hides the study side of a plain left/right
+  // layout (Preferences > Typography > Reading layout can turn that off), the
+  // way the web app does; leaving it brings back what it hid.
   const handleSetDisplayMode = React.useCallback((mode: DisplayMode) => {
-    if (activeTab) setDisplayMode(activeTab.tabId, mode);
-  }, [activeTab, setDisplayMode]);
+    if (!activeTab) return;
+    const previous = activeTab.displayMode || DEFAULT_DISPLAY_MODE;
+    setDisplayMode(activeTab.tabId, mode);
+    if (mode === previous) return;
+    const layout = useLayoutStore.getState(); // allow-getstate: event handler - imperative layout change on a mode switch
+    if (mode === 'reading') {
+      const hideStudy = usePreferencesStore.getState().typography.readingHidesStudyPane; // allow-getstate: event handler - one read, no subscription needed
+      if (hideStudy) layout.collapseStudySideForReading(panelId);
+    } else if (previous === 'reading') {
+      layout.restoreStudySideAfterReading();
+    }
+  }, [activeTab, setDisplayMode, panelId]);
 
   // -- Build context value for sub-components -------------------------
   const contextValue = useBiblePaneContextValue({
@@ -239,7 +261,7 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
     setStudyPaneActiveTab: verseHandlers.setStudyPaneActiveTab,
     handleDetachPane,
     handlePreviousChapter, handleNextChapter,
-    goBackWithScroll, navigateToHistoryEntryWithScroll,
+    goBackWithScroll, goForwardWithScroll, navigateToHistoryEntryWithScroll,
     handleMouseUpWithToolbar, handleSetDisplayMode,
     versesWithNotes,
   });

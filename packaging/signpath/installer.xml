@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration "installer" (slug: installer, or set the
+  SIGNPATH_INSTALLER_CONFIG_SLUG variable). Paste it into the SignPath project.
+
+  Input: the GitHub artifact "signpath-unsigned-installer" from release.yml,
+  which holds just the NSIS setup exe built from the already-signed app.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="*.exe">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

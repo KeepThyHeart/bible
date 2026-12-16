@@ -74,7 +74,8 @@ export const createInstallJobsSlice: StateCreator<ModuleState, [], [], InstallJo
         const doneIds = new Set(done.map((j) => j.jobId));
         set({ installJobs: get().installJobs.filter((j) => !doneIds.has(j.jobId)) });
       }
-      for (const job of [...cancelled, ...done]) {
+      // Update jobs are read and dismissed by the updates store itself.
+      for (const job of [...cancelled, ...done.filter((j) => j.kind !== 'update')]) {
         void moduleAPI.dismissInstall(job.jobId).catch(() => undefined);
       }
       if (!get().installJobs.some(isActive)) get().stopInstallPolling();

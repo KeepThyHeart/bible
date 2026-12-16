@@ -1,6 +1,7 @@
 /* Command box and its search results. Colours come from the app's theme tokens. */
 
 .present-cmd {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 8px;

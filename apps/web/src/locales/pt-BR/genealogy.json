@@ -1,0 +1,27 @@
+{
+  "$schema": "../schemas/genealogy.schema.json",
+  "genealogyPane": {
+    "title": "Árvore genealógica",
+    "study": "Estudo",
+    "modes": "Modo do painel de estudo",
+    "loading": "Carregando a árvore genealógica...",
+    "empty": "Não há dados genealógicos disponíveis.",
+    "error": "Não foi possível carregar a árvore genealógica.",
+    "retry": "Tentar novamente",
+    "close": "Fechar a árvore genealógica",
+    "showFamilyTree": "Mostrar a árvore genealógica",
+    "tabs": "Visualizações da genealogia",
+    "line": "Linhagem até Cristo",
+    "family": "Família",
+    "tribes": "Tribos",
+    "highlight": "Esmaecer as pessoas que não estão na linhagem de Cristo",
+    "showDisputed": "Mostrar vínculos contestados",
+    "fullscreen": "Tela cheia",
+    "exitFullscreen": "Sair da tela cheia",
+    "key": "Legenda",
+    "showDisputedHint": "Desenha também os vínculos contestados por estudiosos da Bíblia (linhas pontilhadas)",
+    "hintLine": "Uma única linha de pais, de Adão a Jesus, conforme listada em Gênesis, Crônicas, Mateus e Lucas. Clique em um nome para ver os detalhes.",
+    "hintFamily": "Os pais, as esposas e os filhos de uma pessoa. Pesquise qualquer pessoa ou clique em um nome e escolha Mostrar a árvore genealógica.",
+    "hintTribes": "Os doze filhos de Jacó (Israel), agrupados por suas mães. Clique em um nome para ver os detalhes."
+  }
+}

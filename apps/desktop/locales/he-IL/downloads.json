@@ -1,5 +1,5 @@
 {
-  "downloads.description": "קולות והורדות אופציונליות אחרות. כל אחת נבדקת לפני השימוש בה. ההורדות דורשות שבקשות רשת יהיו מותרות בהגדרות הפרטיות.",
+  "downloads.description": "הורדות השמורות במכשיר זה, כמו קולות להקראה. כל תכונה מורידה את מה שהיא צריכה בפעם הראשונה שמשתמשים בה. הסרה מפנה מקום; הפריט יורד שוב כשיהיה צורך.",
   "downloads.download": "הורד",
   "downloads.update": "עדכן",
   "downloads.retry": "נסה שוב",
@@ -9,7 +9,7 @@
   "downloads.downloading": "{percent}%",
   "downloads.installed": "מותקן",
   "downloads.total": "במכשיר זה: {size}",
-  "downloads.empty": "אין מה להוריד.",
+  "downloads.empty": "עדיין לא הורד דבר.",
   "downloads.unverified": "לא מאומת",
   "downloads.managedInModuleManager": "מנוהל במנהל המודולים"
 }

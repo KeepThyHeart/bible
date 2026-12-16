@@ -2,7 +2,9 @@ import React from 'react';
 import { useI18n } from '../contexts/useI18n';
 import { useBiblePaneContext } from './BiblePaneContext';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
-import { verseLabelText, verseGutterClass } from '../utils/verseLabel';
+import { verseGutterClass } from '../utils/verseLabel';
+import { paneVerseLabel, paneVerseNumbers } from '../utils/paneNumbering';
+import { usePaneNumbering } from './bible/usePaneNumbering';
 import { useTextSettingsStore, getFontFamilyCSS } from '../stores/useTextSettingsStore';
 import { useSessionStore } from '../stores/useSessionStore';
 import { Panel, PanelGroup } from 'react-resizable-panels';
@@ -13,6 +15,7 @@ import { HighlightSelector } from './highlights/HighlightSelector';
 import { HighlightedVerse } from './highlights/HighlightRenderer';
 import BibleHeader from './BibleHeader';
 import ChapterEndLinks from './bible/ChapterEndLinks';
+import ReadingControls from './bible/ReadingControls';
 import { directionForLanguage, resolveVerseDecorations, resolveThemeColor } from '@bible/core/browser';
 import { isPrefaceVerse, getSectionHeading, SectionHeadingBlock, PREFACE_TEXT_CLASSNAME } from './bible/SectionHeading';
 import PaneLoadingSkeleton from './onboarding/PaneLoadingSkeleton';
@@ -20,6 +23,7 @@ import PaneEmptyState from './onboarding/PaneEmptyState';
 import { useCtrlWheelBibleSize } from '../hooks/useCtrlWheelBibleSize';
 import { useVerseLabelWidth } from '../hooks/useVerseLabelWidth';
 import { useDeferredLoading } from '../hooks/useDeferredLoading';
+import { useParagraphStarts } from '../hooks/useParagraphStarts';
 import { isInSelectedRange } from '../stores/bible/internals/verseRange';
 import { useBookmarkStore } from '../stores/useBookmarkStore';
 import { BookmarkIcon, BOOKMARK_COLOR } from './shared/icons/BookmarkIcon';
@@ -41,6 +45,9 @@ import { ReaderChapterEnd, ReaderPaintControllers, ReaderVerseBlocks } from '../
 const BibleVerseList: React.FC = () => {
   const { t, locale, localizer } = useI18n();
   const verseLabelMode = usePreferencesStore(st => st.typography.verseLabelMode);
+  const readingLayout = usePreferencesStore(st => st.typography.readingLayout);
+  const readingVerseNumbers = usePreferencesStore(st => st.typography.readingVerseNumbers);
+  const readingParagraphStyle = usePreferencesStore(st => st.typography.readingParagraphStyle);
   const ctx = useBiblePaneContext();
   // Marked in the text so a reader can see what they saved without opening
   // anything. A passage is marked at its opening verse - see `markedVerses`.
@@ -91,6 +98,10 @@ const BibleVerseList: React.FC = () => {
   // Brief chapter loads (cache hit, fast query) shouldn't flicker a loading
   // UI in at all - only fetches still running past 80ms show it.
   const isLoading = useDeferredLoading(rawIsLoading);
+
+  // Paragraph starts under the reader's Paragraph breaks setting (translation,
+  // shared set, or the translation with the shared set filling its gaps).
+  const paragraphStarts = useParagraphStarts(currentVerses);
 
   // Task 0036 (P0.1a): ask for this chapter's decorations as soon as we know
   // which chapter and module we're on. Verse text never waits on this - it
@@ -162,6 +173,7 @@ const BibleVerseList: React.FC = () => {
     ? availableBibles.find((b) => b.abbreviation === activeTab.abbreviation)
     : undefined;
   const contentLang = activeBible?.language_code;
+  const numbering = usePaneNumbering();
   const contentDir = directionForLanguage(contentLang);
 
   /**
@@ -398,6 +410,9 @@ const BibleVerseList: React.FC = () => {
                   {/* Chapter Heading */}
                   <BibleHeader />
 
+                  {/* Reading mode's options strip, like Study mode's controls. */}
+                  {displayMode === 'reading' && <ReadingControls panelId={panelId} />}
+
                   {/* Verses wrapped in HighlightSelector for drag-to-highlight */}
                   <HighlightSelector
                     moduleId={activeTab!.moduleId ?? 0}
@@ -405,20 +420,26 @@ const BibleVerseList: React.FC = () => {
                     onShowMenu={handleShowHighlightMenu}
                   >
                     {displayMode === 'reading' ? (
-                      // Reading mode: continuous, book-like prose. No verse numbers,
-                      // no per-verse borders/boxes. Paragraph breaks in the underlying
-                      // data (verse.is_paragraph_start) start a new indented paragraph.
+                      // Reading mode: book-like text with no per-verse borders/boxes.
+                      // By default continuous prose without verse numbers, paragraphs
+                      // indented; Typography > Reading layout (also in the toolbar gear)
+                      // can add small raised verse numbers, put each verse on its own
+                      // line, and separate paragraphs with a blank line instead.
+                      // Paragraph starts come from `paragraphStarts` (useParagraphStarts).
                       <div
-                        className="reading-mode"
-                        style={{ lineHeight: 1.8, textAlign: 'justify' }}
+                        className={`reading-mode reading-layout-${readingLayout}`}
+                        // No line-height of its own: it inherits the Bible pane's
+                        // (Typography / the toolbar gear's Line height). A fixed
+                        // 1.8 here used to override that setting in this mode.
+                        style={{ textAlign: readingLayout === 'prose' ? 'justify' : 'start' }}
                       >
                         {(() => {
                           // Group consecutive verses into paragraphs. The first verse of
                           // the chapter always starts a paragraph; subsequent verses do so
-                          // whenever is_paragraph_start is true.
+                          // whenever they are in `paragraphStarts`.
                           const paragraphs: (typeof currentVerses)[] = [];
                           currentVerses.forEach((verse, i) => {
-                            if (i === 0 || verse.is_paragraph_start) {
+                            if (i === 0 || paragraphStarts.has(verse.verse_id)) {
                               paragraphs.push([verse]);
                             } else {
                               paragraphs[paragraphs.length - 1].push(verse);
@@ -431,14 +452,23 @@ const BibleVerseList: React.FC = () => {
                             // sourced from Module Format v2's formatting.block.heading) rather than
                             // as a separate verse, so render it as a block above the paragraph.
                             const headingText = para[0] ? getSectionHeading(para[0]) : undefined;
+                            const indentParagraph = readingParagraphStyle === 'indent';
                             return (
                               <React.Fragment key={pi}>
                                 {headingText && (
                                   <SectionHeadingBlock text={headingText} className="mt-lg mb-xs first:mt-0" />
                                 )}
                                 <p
-                                  className="mb-md"
-                                  style={{ textIndent: pi === 0 ? 0 : '1.5em' }}
+                                  // 'space': a full blank line (1lh) between paragraphs, no indent;
+                                  // 'indent': only an indented first line, no gap. One verse per
+                                  // line indents the paragraph's first verse row instead (below),
+                                  // since each row is its own block.
+                                  className="reading-paragraph"
+                                  style={{
+                                    textIndent: indentParagraph && readingLayout === 'prose' ? '1.5em' : 0,
+                                    marginBlockStart: 0,
+                                    marginBlockEnd: readingParagraphStyle === 'space' ? '1lh' : 0,
+                                  }}
                                 >
                                   {para.map((verse, vi) => {
                                     const isSelected = verse.verse_id === selectedVerseId;
@@ -461,12 +491,25 @@ const BibleVerseList: React.FC = () => {
                                           className={`verse-row ${isSelected ? 'verse-selected' : ''} ${isInRange ? 'verse-in-range' : ''} ${isPreview ? 'verse-preview' : ''} ${isPreface ? PREFACE_TEXT_CLASSNAME : ''}`}
                                           data-verse-id={verse.verse_id}
                                           data-testid={`verse-${verse.verse}`}
+                                          style={indentParagraph && readingLayout === 'verses' && vi === 0 ? { textIndent: '1.5em' } : undefined}
                                           onMouseDown={handleVerseMouseDown}
                                           onClick={(e) => handleVerseBodyClick(verse.verse_id, e.shiftKey)}
                                           onContextMenu={(e) => handleVerseContextMenu(e, verse)}
                                           onMouseEnter={handleVerseRowMouseEnter(verse.verse_id)}
                                           onMouseLeave={hoverTrigger.onVerseMouseLeave}
                                         >
+                                          {readingVerseNumbers && !isPreface && (
+                                            // Outside HighlightedVerse, so highlight word
+                                            // indexes are unaffected. <bdi> keeps the numeral
+                                            // in place in right-to-left scripture.
+                                            <bdi
+                                              aria-hidden="true"
+                                              data-reading-verse-number=""
+                                              className="reading-verse-number"
+                                            >
+                                              {verse.verse}
+                                            </bdi>
+                                          )}
                                           <HighlightedVerse
                                             verseId={verse.verse_id}
                                             verseHTML={verse.text_html || verse.text}
@@ -479,7 +522,7 @@ const BibleVerseList: React.FC = () => {
                                           />
                                         </span>
                                         <ReaderVerseBlocks verseId={verse.verse_id} prevVerseId={prevId} nextVerseId={nextId} position="after" inParagraph />
-                                        {vi < para.length - 1 && ' '}
+                                        {readingLayout === 'prose' && vi < para.length - 1 && ' '}
                                       </React.Fragment>
                                     );
                                   })}
@@ -501,7 +544,7 @@ const BibleVerseList: React.FC = () => {
                           // Swept in by a shift-click, but not the anchor.
                           const isInRange = isInSelectedRange(verse.verse_id, selectedVerseId, selectionEndVerseId);
                           const isPreview = isPreviewed(verse.verse_id);
-                          const isParagraphStart = verse.is_paragraph_start && index > 0;
+                          const isParagraphStart = index > 0 && paragraphStarts.has(verse.verse_id);
                           // verse.verse === 0: a chapter preface/superscription stored as a
                           // literal verse 0 (legacy v1-style data) - no verse-number affordance,
                           // styled as secondary/italic like a heading rather than body text.
@@ -574,7 +617,7 @@ const BibleVerseList: React.FC = () => {
                                     className={`flex-shrink-0 ${verseGutterClass(verseLabelMode, 'standard')} rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
                                     aria-label={t(
                                       'biblePane.selectVerse',
-                                      { book: currentBookName, chapter: currentChapter, verse: verse.verse, },
+                                      { book: currentBookName, ...paneVerseNumbers(verse, numbering), },
                                     )}
                                   >
                                     {/* <bdi> rather than a bare <span>: a bare
@@ -587,7 +630,7 @@ const BibleVerseList: React.FC = () => {
                                       data-verse-label=""
                                       className="text-[0.9em] font-bold text-accent inline-block py-1"
                                     >
-                                      {verseLabelText(verseLabelMode, { book: verse.book_number, chapter: verse.chapter, verse: verse.verse }, localizer)}
+                                      {paneVerseLabel(verseLabelMode, verse, numbering, localizer)}
                                     </bdi>
                                   </button>
                                 )}

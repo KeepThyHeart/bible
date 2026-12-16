@@ -23,6 +23,9 @@ src/ui/styles/fonts.css
 resources/icon.svg
 resources/icon.png
 resources/icon.ico
+# Microsoft Store (appx) tiles, rendered from the same SVG by
+# scripts/generate-appx-assets.mjs, which package:code-only:appx runs first.
+resources/appx/
 
 # Per-extension SQLite directories left behind by the extension-host unit tests.
 # ExtensionDatabaseRegistry builds `<extensionsRoot>/<extensionId>/db`, and a

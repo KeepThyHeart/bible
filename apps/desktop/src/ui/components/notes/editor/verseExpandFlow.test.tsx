@@ -162,7 +162,7 @@ describe('notes editor verse expansion', () => {
     await waitFor(() => expect(document.activeElement?.closest('[data-format-id]')).toBeTruthy());
     const focused = document.activeElement as HTMLElement;
 
-    fireEvent.keyDown(focused, { key: '4' });
+    fireEvent.keyDown(focused, { key: '5' });
     expect((screen.getByRole('radio', { name: /Verse headings/ }) as HTMLInputElement).checked)
       .toBe(true);
 

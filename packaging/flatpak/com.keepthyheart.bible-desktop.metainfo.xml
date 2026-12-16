@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <!-- PLACEHOLDER app id: Peter must confirm it (see packaging/README.md, Flathub section). -->
+  <id>com.keepthyheart.bible-desktop</id>
+  <name>Keep Thy Heart Bible Reader</name>
+  <summary>Offline Bible study with commentaries, lexicons and notes</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="com.keepthyheart">
+    <name>Peter Rankin</name>
+  </developer>
+  <description>
+    <p>
+      Keep Thy Heart Bible Reader is an open-source Bible study application. Bible translations,
+      commentaries, dictionaries and other study material are stored as modules on your own computer,
+      so you can read and study without a network connection.
+    </p>
+    <p>Features include:</p>
+    <ul>
+      <li>A Bible reader, starting with the King James Version</li>
+      <li>Commentaries, dictionaries and Greek and Hebrew lexicons keyed to Strong's numbers</li>
+      <li>Search, including an optional online search by meaning that asks before it sends anything</li>
+      <li>Personal notes, bookmarks and highlights, kept on your computer</li>
+      <li>A presenter view for showing Scripture to a group</li>
+    </ul>
+    <p>
+      The app ships without any content. On first run it offers a starter set of modules, which it
+      downloads from the project's module catalog. It does not collect usage statistics.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.keepthyheart.bible-desktop.desktop</launchable>
+  <url type="homepage">https://docs.bible.keepthyheart.com</url>
+  <url type="bugtracker">https://github.com/KeepThyHeart/bible/issues</url>
+  <url type="vcs-browser">https://github.com/KeepThyHeart/bible</url>
+  <url type="help">https://docs.bible.keepthyheart.com/desktop/</url>
+  <categories>
+    <category>Education</category>
+    <category>Literature</category>
+  </categories>
+  <keywords>
+    <keyword>Bible</keyword>
+    <keyword>KJV</keyword>
+    <keyword>Scripture</keyword>
+    <keyword>Strong's</keyword>
+    <keyword>commentary</keyword>
+    <keyword>memorization</keyword>
+  </keywords>
+  <branding>
+    <color type="primary" scheme_preference="light">#2563eb</color>
+    <color type="primary" scheme_preference="dark">#2563eb</color>
+  </branding>
+  <screenshots>
+    <!-- PLACEHOLDER: Peter replaces these with real, stable 16:9 screenshot URLs and captions. -->
+    <screenshot type="default">
+      <image>https://docs.bible.keepthyheart.com/assets/images/intro-overview-edf60c30c8a953c7212696737dc4cf6a.png</image>
+      <caption>The reader with study panes</caption>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <releases>
+    <release version="1.0.0" date="2026-12-04">
+      <url type="details">https://github.com/KeepThyHeart/bible/releases/tag/v1.0.0</url>
+      <description>
+        <p>First stable release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

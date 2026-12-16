@@ -99,9 +99,10 @@ import {
   KWI_FORMAT,
   KWI_META_KEYS,
   SIDECAR_BUILDER_VERSION,
-  SIDECAR_SCHEMA_SQL,
-  SIDECAR_TOKENIZER,
+  sidecarSchemaSql,
+  tokenizerForLanguage,
 } from './sidecarSchema';
+import { prepareIndexText } from './Fts5Language';
 
 // ---------------------------------------------------------------------------
 // Configuration seam
@@ -280,6 +281,8 @@ export const SIDECAR_FTS5_FEATURES: KeywordFeatures = {
 interface OpenEntry {
   readonly target: IndexTarget;
   readonly sql: SidecarSql;
+  /** The language this index was built for; selects how a query is compiled against it. */
+  readonly language?: string;
 }
 
 export class SidecarFts5Provider implements IKeywordIndexProvider {
@@ -454,7 +457,7 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
     const builtFor = meta.get(KWI_META_KEYS.contentSha256) ?? '';
     const currentFor = {
       format: KWI_FORMAT,
-      tokenizer: SIDECAR_TOKENIZER,
+      tokenizer: tokenizerForLanguage(target.languageCode ?? meta.get(KWI_META_KEYS.language)),
       builder: SIDECAR_BUILDER_VERSION,
     };
 
@@ -517,7 +520,8 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
       }
       try {
         const sql = this.openDatabase(this.paths(target).finalPath, { readonly: true, create: false });
-        entries.push({ target, sql });
+        const language = target.languageCode ?? this.readKwiMeta(this.paths(target).finalPath)?.get(KWI_META_KEYS.language) ?? '';
+        entries.push({ target, sql, language: language === '' ? undefined : language });
       } catch {
         // Raced with a prune, or the file became unreadable between the
         // status check above and this open. One target degrades; the rest of
@@ -626,7 +630,7 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
     try {
       db.exec('PRAGMA journal_mode = OFF;');
       db.exec('PRAGMA synchronous = OFF;');
-      db.exec(SIDECAR_SCHEMA_SQL);
+      db.exec(sidecarSchemaSql(tokenizerForLanguage(target.languageCode)));
 
       const total = src.count();
       let done = 0;
@@ -643,7 +647,7 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
             // `kw_doc.doc_id` are the same number by construction, so the
             // join below can never drift, and for a per-module sidecar that
             // number is also the source row's own rowid.
-            db.execute('INSERT INTO kw(rowid, text) VALUES (?, ?)', [doc.rowId, doc.text]);
+            db.execute('INSERT INTO kw(rowid, text) VALUES (?, ?)', [doc.rowId, prepareIndexText(doc.text, target.languageCode)]);
             db.execute(
               'INSERT INTO kw_doc(doc_id, module_uuid, source_rowid, start_verse_id, end_verse_id) ' +
                 'VALUES (?, ?, ?, ?, ?)',
@@ -692,7 +696,8 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
     const rows: Array<[string, string]> = [
       [KWI_META_KEYS.format, KWI_FORMAT],
       [KWI_META_KEYS.providerId, this.id],
-      [KWI_META_KEYS.tokenizer, SIDECAR_TOKENIZER],
+      [KWI_META_KEYS.tokenizer, tokenizerForLanguage(target.languageCode)],
+      [KWI_META_KEYS.language, target.languageCode ?? ''],
       [KWI_META_KEYS.builder, SIDECAR_BUILDER_VERSION],
       [KWI_META_KEYS.moduleUuid, target.moduleUuid],
       [KWI_META_KEYS.contentSha256, target.contentSha256],
@@ -954,7 +959,19 @@ class SidecarFts5Index implements IKeywordIndex {
     const skipped: KeywordSearchResponse['skipped'] = [...this.skippedAtOpen];
     let truncated = false;
 
-    const compiled = compileKeywordQuery(query);
+    // Compiled once per distinct language among the opened indexes: a stemming
+    // or CJK query is spelled differently for each (task 0244).
+    const compiledByLanguage = new Map<string, string>();
+    const compileFor = (language: string | undefined): string => {
+      const key = language ?? '';
+      let c = compiledByLanguage.get(key);
+      if (c === undefined) {
+        c = compileKeywordQuery(query, language);
+        compiledByLanguage.set(key, c);
+      }
+      return c;
+    };
+    const compiled = compileFor(undefined);
     // Same convention as M3: a boolean expression with no FTS5 equivalent
     // compiles to '' and means "no results everywhere", not "every target
     // failed".
@@ -974,6 +991,8 @@ class SidecarFts5Index implements IKeywordIndex {
     for (const entry of this.entries) {
       if (requested !== null && !requested.has(indexTargetKey(entry.target))) continue;
 
+      const entryCompiled = compileFor(entry.language);
+      if (entryCompiled === '') continue;
       try {
         const rows = entry.sql.queryAll<KwHitRow>(
           `SELECT kw.rowid AS doc_id,
@@ -986,7 +1005,7 @@ class SidecarFts5Index implements IKeywordIndex {
               AND d.module_uuid = ?${scope.sql}
             ORDER BY kw.rowid
             LIMIT ?`,
-          [compiled, entry.target.moduleUuid, ...scope.params, limit]
+          [entryCompiled, entry.target.moduleUuid, ...scope.params, limit]
         );
 
         for (const row of rows) {

@@ -20,6 +20,7 @@
 import { test, expect } from '../fixtures/electron.fixture';
 import type { Page } from '@playwright/test';
 import { hasModule } from '../fixtures/dataDir';
+import { openStudyControls, showStrongsNumbers } from '../fixtures/highlight-utils';
 
 /** Set the interlinear layout via the radio in Study controls. */
 async function useLayout(window: Page, layout: 'inline' | 'stacked'): Promise<void> {
@@ -42,6 +43,11 @@ test.describe('Interlinear Display', () => {
       .selectOption('study', { force: true, timeout: 60000 });
     await window.waitForSelector('[data-testid="study-controls"]', { timeout: 15000 });
 
+    // The controls are closed by default (a single disclosure button) and the
+    // option checkboxes only exist once it is open.
+    await expect(window.locator('[data-testid="study-controls-toggle"]')).toHaveAttribute('aria-expanded', 'false');
+    await openStudyControls(window);
+
     // Unconditional: KJV - the module the fixture opens - ships interlinear
     // data, so a missing toggle is a failure. A `test.skip` on a zero count
     // would turn any regression that removes the toggle into a green run.
@@ -56,6 +62,13 @@ test.describe('Interlinear Display', () => {
     await expect(checkbox).toBeAttached({ timeout: 15000 });
     await expect(checkbox).toBeChecked({ timeout: 15000 });
 
+    // A fresh Study pane is stacked, with the Strong's row off: the Greek word
+    // is the link. Both are asserted before the tests below change them.
+    await expect(window.locator('input[name="interlinearLayout"][value="stacked"]')).toBeChecked();
+    await expect(window.locator('[data-testid="strongs-numbers-checkbox"]')).not.toBeChecked();
+    expect(await window.locator('[data-testid="strongs-number"]').count()).toBe(0);
+
+    await showStrongsNumbers(window);
     await window.waitForSelector('[data-testid="strongs-number"]', { timeout: 15000 });
   });
 

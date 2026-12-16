@@ -1,9 +1,10 @@
+import { registerReferenceNumberingSource } from '../services/referenceNumbering';
 import { create } from 'zustand';
 import { whenContextService } from '../services/WhenContextService';
 import { preferencesChanged } from '../modules/host/readerHooks';
 import { useTextSettingsStore } from './useTextSettingsStore';
 import type { SearchResultsPlacement } from './useLayoutStore';
-import type { AppSwitcherMode, FontKind, FontOrigin } from '@bible/core/browser';
+import type { AppSwitcherMode, FontKind, FontOrigin, ReferenceNumberingPref } from '@bible/core/browser';
 import { FONT_CATALOG } from '@bible/core/browser';
 import { THEME_TOKENS, isValidThemeId, type ThemeId } from '../styles/themeTokens';
 
@@ -140,6 +141,14 @@ export const COLUMN_WIDTH_CAPS: Record<ColumnWidth, readonly [string, string]> =
   full: ['none', 'none'],
 };
 
+/** Reading mode's layout: flowing book-like paragraphs, or one verse per line within paragraphs. */
+export type ReadingLayout = 'prose' | 'verses';
+const READING_LAYOUTS: readonly ReadingLayout[] = ['prose', 'verses'];
+
+/** How Reading mode sets paragraphs apart: a blank line (the default) or an indented first line, as in print. */
+export type ReadingParagraphStyle = 'indent' | 'space';
+const READING_PARAGRAPH_STYLES: readonly ReadingParagraphStyle[] = ['indent', 'space'];
+
 export interface TypographyPrefs {
   /** Cap on the text column width in Standard view. Default `medium`. */
   standardWidth: ColumnWidth;
@@ -149,6 +158,17 @@ export interface TypographyPrefs {
   studyWidth: ColumnWidth;
   /** Verse labels in the Bible pane (standard, study and parallel views). Default `number`. */
   verseLabelMode: VerseLabelMode;
+  /** Reading mode: flowing paragraphs or one verse per line. Default `prose`. */
+  readingLayout: ReadingLayout;
+  /** Reading mode: small raised verse numbers in the text. Default off. */
+  readingVerseNumbers: boolean;
+  /** Reading mode: separate paragraphs with a blank line or indent them. Default `space` (blank line). */
+  readingParagraphStyle: ReadingParagraphStyle;
+  /**
+   * Switching a Bible pane to Reading mode hides the study side of a plain
+   * left/right layout (and leaving Reading mode brings it back). Default on.
+   */
+  readingHidesStudyPane: boolean;
   bibleFontSize: number;   // 12-48px, default 20
   studyFontSize: number;   // 12-36px, default 16
   uiFontSize: number;      // 10-24px, default 13
@@ -165,6 +185,10 @@ export const DEFAULT_TYPOGRAPHY: TypographyPrefs = {
   readingWidth: 'medium',
   studyWidth: 'medium',
   verseLabelMode: 'number',
+  readingLayout: 'prose',
+  readingVerseNumbers: false,
+  readingParagraphStyle: 'space',
+  readingHidesStudyPane: true,
   bibleFontSize: 20,
   studyFontSize: 16,
   uiFontSize: 13,
@@ -212,6 +236,13 @@ interface PreferencesState {
   reopenSearchTabs: boolean;
   rememberReadingHistory: boolean;
 
+  /**
+   * Opt-in "Check for updates at startup" (task 0234). Off by default and only ever set by the user.
+   * When on, one launch runs the same manual check the Updates section runs - it never downloads or
+   * installs - and only when "Allow web requests" is on.
+   */
+  checkUpdatesAtStartup: boolean;
+
   /** Hour (0-12) at which a new reading-plan day begins (task 0073). */
   readingPlanRolloverHour: number;
   /** Show reading streaks in reading plans (task 0073). */
@@ -226,6 +257,8 @@ interface PreferencesState {
   appRailLabels: boolean;
   /** The Go to Passage picker goes on to a verse grid after the chapter ("Also choose a verse"). Default off. */
   pickerVerseStep: boolean;
+  /** Verse numbering for typed references and labels: `auto` = Synodal when the UI is Russian, `kjv` = always KJV (task 0244). */
+  referenceNumbering: ReferenceNumberingPref;
 
   /** App switcher rail: `auto` (only with more than one app), `rail` (always), `none` (task 0080). */
   appSwitcher: AppSwitcherMode;
@@ -247,6 +280,7 @@ interface PreferencesState {
   setSearchResultsPlacement: (placement: SearchResultsPlacement) => void;
   setReopenSearchTabs: (on: boolean) => void;
   setRememberReadingHistory: (on: boolean) => void;
+  setCheckUpdatesAtStartup: (on: boolean) => void;
   setReadingPlanRolloverHour: (hour: number) => void;
   setReadingPlanShowStreak: (show: boolean) => void;
   setReadingPlanOpenIn: (where: ReadingPlanOpenIn) => void;
@@ -254,6 +288,7 @@ interface PreferencesState {
   setReadingPlanAgendaView: (view: ReadingPlanAgendaView) => void;
   setAppRailLabels: (show: boolean) => void;
   setPickerVerseStep: (on: boolean) => void;
+  setReferenceNumbering: (pref: ReferenceNumberingPref) => void;
   setAppSwitcher: (mode: AppSwitcherMode) => void;
   setScrollbarSize: (size: ScrollbarSize) => void;
   setAppOrder: (ids: readonly string[]) => void;
@@ -278,6 +313,7 @@ interface PreferencesState {
     searchResultsPlacement?: unknown;
     reopenSearchTabs?: unknown;
     rememberReadingHistory?: unknown;
+    checkUpdatesAtStartup?: unknown;
     readingPlanRolloverHour?: number;
     readingPlanShowStreak?: boolean;
     readingPlanOpenIn?: unknown;
@@ -285,6 +321,7 @@ interface PreferencesState {
     readingPlanAgendaView?: unknown;
     appRailLabels?: unknown;
     pickerVerseStep?: unknown;
+    referenceNumbering?: unknown;
     appSwitcher?: unknown;
     scrollbarSize?: unknown;
     appOrder?: unknown;
@@ -300,6 +337,7 @@ interface PreferencesState {
     searchResultsPlacement: SearchResultsPlacement;
     reopenSearchTabs: boolean;
     rememberReadingHistory: boolean;
+    checkUpdatesAtStartup: boolean;
     readingPlanRolloverHour: number;
     readingPlanShowStreak: boolean;
     readingPlanOpenIn: ReadingPlanOpenIn;
@@ -307,6 +345,7 @@ interface PreferencesState {
     readingPlanAgendaView: ReadingPlanAgendaView;
     appRailLabels: boolean;
     pickerVerseStep: boolean;
+    referenceNumbering: ReferenceNumberingPref;
     appSwitcher: AppSwitcherMode;
     scrollbarSize: ScrollbarSize;
     appOrder: string[];
@@ -350,6 +389,10 @@ function applyScrollbarSizeToDOM(size: ScrollbarSize): void {
     if (size === 'large') document.documentElement.setAttribute('data-scrollbar-size', 'large');
     else document.documentElement.removeAttribute('data-scrollbar-size');
   }
+}
+
+function sanitizeReferenceNumbering(raw: unknown): ReferenceNumberingPref {
+  return raw === 'kjv' ? 'kjv' : 'auto';
 }
 
 function sanitizeAppSwitcher(raw: unknown): AppSwitcherMode {
@@ -520,6 +563,12 @@ function sanitizeTypography(saved: Partial<TypographyPrefs> | undefined): Typogr
     readingWidth: width(s.readingWidth, DEFAULT_TYPOGRAPHY.readingWidth),
     studyWidth: width(s.studyWidth, legacyAll ?? DEFAULT_TYPOGRAPHY.studyWidth),
     verseLabelMode: VERSE_LABEL_MODES.includes(s.verseLabelMode as VerseLabelMode) ? (s.verseLabelMode as VerseLabelMode) : DEFAULT_TYPOGRAPHY.verseLabelMode,
+    readingLayout: READING_LAYOUTS.includes(s.readingLayout as ReadingLayout) ? (s.readingLayout as ReadingLayout) : DEFAULT_TYPOGRAPHY.readingLayout,
+    readingVerseNumbers: typeof s.readingVerseNumbers === 'boolean' ? s.readingVerseNumbers : DEFAULT_TYPOGRAPHY.readingVerseNumbers,
+    readingParagraphStyle: READING_PARAGRAPH_STYLES.includes(s.readingParagraphStyle as ReadingParagraphStyle)
+      ? (s.readingParagraphStyle as ReadingParagraphStyle)
+      : DEFAULT_TYPOGRAPHY.readingParagraphStyle,
+    readingHidesStudyPane: typeof s.readingHidesStudyPane === 'boolean' ? s.readingHidesStudyPane : DEFAULT_TYPOGRAPHY.readingHidesStudyPane,
     bibleFontSize: isFiniteInRange(s.bibleFontSize, 12, 48) ? s.bibleFontSize : DEFAULT_TYPOGRAPHY.bibleFontSize,
     studyFontSize: isFiniteInRange(s.studyFontSize, 12, 36) ? s.studyFontSize : DEFAULT_TYPOGRAPHY.studyFontSize,
     uiFontSize: isFiniteInRange(s.uiFontSize, 10, 24) ? s.uiFontSize : DEFAULT_TYPOGRAPHY.uiFontSize,
@@ -541,6 +590,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   searchResultsPlacement: 'below',
   reopenSearchTabs: false,
   rememberReadingHistory: false,
+  checkUpdatesAtStartup: false,
   readingPlanRolloverHour: 3,
   readingPlanShowStreak: false,
   readingPlanOpenIn: 'tab',
@@ -548,6 +598,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   readingPlanAgendaView: 'list',
   appRailLabels: true,
   pickerVerseStep: false,
+  referenceNumbering: 'auto',
   appSwitcher: 'auto',
   scrollbarSize: 'standard',
   appOrder: [],
@@ -593,6 +644,11 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     markSessionDirty();
   },
 
+  setCheckUpdatesAtStartup: (on: boolean) => {
+    set({ checkUpdatesAtStartup: on === true });
+    markSessionDirty();
+  },
+
   setReadingPlanRolloverHour: (hour: number) => {
     const clamped = Math.min(12, Math.max(0, Math.round(hour)));
     set({ readingPlanRolloverHour: clamped });
@@ -626,6 +682,11 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setPickerVerseStep: (on: boolean) => {
     set({ pickerVerseStep: on });
+    markSessionDirty();
+  },
+
+  setReferenceNumbering: (pref: ReferenceNumberingPref) => {
+    set({ referenceNumbering: sanitizeReferenceNumbering(pref) });
     markSessionDirty();
   },
 
@@ -720,11 +781,14 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const readingPlanAgendaView = toAgendaView(data.readingPlanAgendaView);
     const appRailLabels = typeof data.appRailLabels === 'boolean' ? data.appRailLabels : true;
     const pickerVerseStep = data.pickerVerseStep === true;
+    const referenceNumbering = sanitizeReferenceNumbering(data.referenceNumbering);
 
     const searchResultsPlacement = sanitizeSearchResultsPlacement(data.searchResultsPlacement);
     // Absent (every session written before 0224) means the private default: off.
     const reopenSearchTabs = data.reopenSearchTabs === true;
     const rememberReadingHistory = data.rememberReadingHistory === true;
+    // Absent (every session before 0234) means off: nothing checks unless the user ticked it.
+    const checkUpdatesAtStartup = data.checkUpdatesAtStartup === true;
     const appSwitcher = sanitizeAppSwitcher(data.appSwitcher);
     const scrollbarSize = sanitizeScrollbarSize(data.scrollbarSize);
     const appOrder = sanitizeIdList(data.appOrder);
@@ -733,8 +797,8 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
     set({
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
-      searchResultsPlacement, reopenSearchTabs, rememberReadingHistory,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep,
+      searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     });
     applyThemeToDOM(theme);
@@ -748,14 +812,14 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   getSessionData: () => {
     const {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
-      searchResultsPlacement, reopenSearchTabs, rememberReadingHistory,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep,
+      searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     } = get();
     return {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
-      searchResultsPlacement, reopenSearchTabs, rememberReadingHistory,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep,
+      searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     };
   }
@@ -789,3 +853,7 @@ registerSessionSerializer('preferences', () => usePreferencesStore.getState().ge
 // instead of DEFAULT_TYPOGRAPHY. loadFromSession() (called once the real
 // session loads) re-syncs to the saved/actual typography afterward.
 applyTypographyToDOM(usePreferencesStore.getState().typography);
+
+// The numbering module reads the reference-numbering preference through this
+// registration instead of importing the store (see referenceNumbering.ts).
+registerReferenceNumberingSource(usePreferencesStore);

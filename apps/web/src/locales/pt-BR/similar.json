@@ -1,0 +1,32 @@
+{
+  "$schema": "../schemas/similar.schema.json",
+  "similar": {
+    "moreLikeThis": "Mais como este",
+    "crossRef": "Referência cruzada",
+    "otNtBadge": "AT ↔ NT",
+    "similarInMeaning": "Semelhante em significado",
+    "barLabel": "Semelhança {step} de {max}",
+    "menu": "Mais ações",
+    "empty": "Nenhuma passagem semelhante encontrada.",
+    "filters": "Filtros de passagens semelhantes",
+    "back": "Voltar",
+    "hideKnown": "Ocultar referências cruzadas conhecidas",
+    "testament": {
+      "label": "Testamento",
+      "any": "Todos",
+      "ot": "Antigo Testamento",
+      "nt": "Novo Testamento",
+      "other": "Testamento oposto"
+    },
+    "similarTo": "Semelhantes a {reference}",
+    "approximate": "Com base nos versículos individuais da sua seleção.",
+    "selectVerse": "Selecione um versículo para encontrar passagens semelhantes.",
+    "loading": "Carregando passagens semelhantes...",
+    "downloading": "Baixando os dados de passagens semelhantes...",
+    "unavailable": "Os dados de passagens semelhantes não estão disponíveis neste servidor.",
+    "error": "Não foi possível carregar as passagens semelhantes.",
+    "retry": "Tentar de novo",
+    "showMore": "Mostrar mais 10",
+    "rangeNeedsLive": "Esta passagem não tem correspondências pré-calculadas aqui; selecione um único versículo."
+  }
+}

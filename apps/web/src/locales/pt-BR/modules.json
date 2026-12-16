@@ -1,0 +1,268 @@
+{
+  "$schema": "../schemas/modules.schema.json",
+  "digest": {
+    "displayName": "Resumo combinado",
+    "subtitle": "Resumo combinado de notas gerado automaticamente",
+    "disclaimer": "Este é um resumo gerado automaticamente a partir de vários comentários de domínio público. Os computadores às vezes cometem erros ao resumir, e os comentários às vezes contêm falsas doutrinas."
+  },
+  "bibles": {
+    "KJV": {
+      "description": "1769. Equivalência formal. NT do Textus Receptus; AT do Texto Massorético. Inclui números Strong.",
+      "tagline": "1769 — equivalência formal, Textus Receptus, com números Strong"
+    },
+    "BSB": {
+      "description": "2020. Equivalência ótima. NT do texto crítico NA/UBS; AT do Texto Massorético.",
+      "tagline": "2020 — equivalência ótima, texto crítico NA/UBS"
+    },
+    "ASV": {
+      "description": "1901. Equivalência formal. NT do texto crítico de Westcott-Hort; AT do Texto Massorético.",
+      "tagline": "1901 — equivalência formal, texto crítico de Westcott-Hort"
+    },
+    "YLT": {
+      "description": "1898. Estritamente literal, preservando os tempos verbais originais. NT do Textus Receptus; AT do Texto Massorético.",
+      "tagline": "1898 — estritamente literal, Textus Receptus, preserva os tempos originais"
+    },
+    "AB": {
+      "description": "Da Septuaginta grega (LXX). AT e livros deuterocanônicos."
+    },
+    "ABP": {
+      "description": "Tradução em estilo interlinear da Septuaginta (LXX)."
+    },
+    "ACV": {
+      "description": "Equivalência formal. NT do Textus Receptus. Bíblia completa."
+    },
+    "AKJV": {
+      "description": "Texto da KJV (Textus Receptus) com ortografia americana modernizada. Bíblia completa."
+    },
+    "Anderson": {
+      "description": "1864. Do Textus Receptus. Somente NT."
+    },
+    "BBE": {
+      "description": "1949/1964. Vocabulário limitado de 850 palavras do Inglês Básico. Bíblia completa."
+    },
+    "BWE": {
+      "description": "1969. Inglês simplificado para leitores internacionais. Somente NT."
+    },
+    "CPDV": {
+      "description": "2009. Católica. Traduzida da Vulgata latina. Inclui os livros deuterocanônicos."
+    },
+    "Common": {
+      "description": "Inglês moderno. Do texto crítico. Somente NT."
+    },
+    "DRC": {
+      "description": "1749–1752 (revisão de Challoner). Da Vulgata latina. Católica. Bíblia completa com os deuterocanônicos."
+    },
+    "Darby": {
+      "description": "1890. Equivalência formal. NT do texto crítico; AT do Texto Massorético. Bíblia completa."
+    },
+    "EMTV": {
+      "description": "2012. Do Texto Bizantino/da Maioria. Somente NT."
+    },
+    "Etheridge": {
+      "description": "1849. Da Peshita siríaca. Somente NT."
+    },
+    "Geneva1599": {
+      "description": "1599. Equivalência formal. NT do Textus Receptus; AT do Texto Massorético. Bíblia completa."
+    },
+    "Godbey": {
+      "description": "1902. Do texto crítico de Westcott-Hort. Somente NT."
+    },
+    "GodsWord": {
+      "description": "1995. Equivalência dinâmica. Do texto crítico (NT) e do Texto Massorético (AT). Bíblia completa."
+    },
+    "Haweis": {
+      "description": "1795. Do Textus Receptus. Somente NT."
+    },
+    "ISV": {
+      "description": "2011. Equivalência equilibrada. Do texto crítico (NT) e do Texto Massorético (AT). Bíblia completa."
+    },
+    "JPS": {
+      "description": "1917. Jewish Publication Society. Do Texto Massorético. Somente AT."
+    },
+    "Jubilee2000": {
+      "description": "2000. Revisão na tradição da KJV. Do Textus Receptus (NT) e do Texto Massorético (AT). Bíblia completa."
+    },
+    "KJVA": {
+      "description": "1769. KJV (Textus Receptus) com números Strong, inclui os Apócrifos."
+    },
+    "KJVPCE": {
+      "description": "1900 (Pure Cambridge Edition). Texto da KJV cuidadosamente padronizado. Textus Receptus. Bíblia completa."
+    },
+    "LEB": {
+      "description": "2012. Equivalência formal. Do texto crítico (NT) e do Massorético/BHS (AT). Bíblia completa."
+    },
+    "LITV": {
+      "description": "1985. Estritamente literal. Do Textus Receptus (NT) e do Texto Massorético (AT). Bíblia completa."
+    },
+    "LO": {
+      "description": "1826. Tradução de Alexander Campbell a partir do texto crítico. Somente NT."
+    },
+    "MKJV": {
+      "description": "1962. KJV modernizada. Do Textus Receptus (NT) e do Texto Massorético (AT). Bíblia completa."
+    },
+    "Montgomery": {
+      "description": "1924. Equivalência dinâmica. Do texto crítico. Somente NT."
+    },
+    "Murdock": {
+      "description": "1852. Da Peshita siríaca. Somente NT."
+    },
+    "NETfree": {
+      "description": "2019. Equivalência equilibrada. Do texto crítico NA/UBS. Edição gratuita com notas limitadas. Bíblia completa."
+    },
+    "NETtext": {
+      "description": "2019. Texto da Bíblia NET a partir do texto crítico NA/UBS, com marcadores de notas de rodapé. Bíblia completa."
+    },
+    "NHEB": {
+      "description": "2020 (em andamento). Domínio público. Do texto crítico (NT) e do Texto Massorético (AT). Bíblia completa."
+    },
+    "NHEBJE": {
+      "description": "2020 (em andamento). Variante da NHEB que usa “Jehovah” para o nome divino. Bíblia completa."
+    },
+    "NHEBME": {
+      "description": "2020 (em andamento). Variante da NHEB com os nomes hebraicos restaurados. Bíblia completa."
+    },
+    "Noyes": {
+      "description": "1869. Tradução acadêmica do texto crítico (NT) e do Texto Massorético (AT). Bíblia completa."
+    },
+    "OEB": {
+      "description": "Em andamento. Inglês moderno, ortografia dos EUA. Do texto crítico. Parcialmente completa."
+    },
+    "OEBcth": {
+      "description": "Em andamento. Inglês moderno, ortografia da Commonwealth. Do texto crítico. Parcialmente completa."
+    },
+    "OrthJBC": {
+      "description": "Perspectiva judaica ortodoxa com muitos hebraísmos. Do Textus Receptus. Somente NT."
+    },
+    "RKJNT": {
+      "description": "NT da KJV revisado, com linguagem modernizada. Do Textus Receptus. Somente NT."
+    },
+    "RLT": {
+      "description": "2018. Revisão literal da KJV com números Strong. Do Textus Receptus. Bíblia completa."
+    },
+    "RNKJV": {
+      "description": "KJV (Textus Receptus) com o nome divino restaurado à forma hebraica. Bíblia completa."
+    },
+    "Rotherham": {
+      "description": "1902. Equivalência formal. Do texto crítico (NT) e do Texto Massorético (AT). Usa marcas tipográficas de ênfase. Bíblia completa."
+    },
+    "RWebster": {
+      "description": "1833. Revisão da KJV por Noah Webster. Do Textus Receptus. Bíblia completa."
+    },
+    "SPE": {
+      "description": "Do Pentateuco Samaritano. Somente o Pentateuco."
+    },
+    "Twenty": {
+      "description": "1904. Equivalência dinâmica. Do texto crítico de Westcott-Hort. Somente NT."
+    },
+    "Tyndale": {
+      "description": "1525/1530. Do texto grego de Erasmo e da Vulgata. NT + Pentateuco."
+    },
+    "UKJV": {
+      "description": "KJV (Textus Receptus) com inglês moderno atualizado. Bíblia completa."
+    },
+    "Webster": {
+      "description": "1833. Revisão da KJV por Noah Webster. Do Textus Receptus. Bíblia completa."
+    },
+    "Weymouth": {
+      "description": "1912. Equivalência dinâmica. Do texto crítico. Somente NT."
+    },
+    "Worsley": {
+      "description": "1770. Do Textus Receptus. Somente NT."
+    }
+  },
+  "commentaries": {
+    "SYNTHESIS": {
+      "description": "Resumo combinado de notas, gerado automaticamente a partir de vários comentários de domínio público."
+    },
+    "Barnes": {
+      "description": "As notas minuciosas e acessíveis de Albert Barnes — um dos comentários de estudo mais populares. Novo Testamento."
+    },
+    "gill": {
+      "description": "A exposição profunda e erudita de John Gill, com extensas referências. Bíblia completa."
+    },
+    "Clarke": {
+      "description": "O comentário de Adam Clarke com notas críticas — uma referência metodista clássica. Bíblia completa."
+    },
+    "pulpit": {
+      "description": "O Pulpit Commentary — obra monumental de vários autores, com homilética e exposição. Bíblia completa."
+    },
+    "kd": {
+      "description": "Keil & Delitzsch — o comentário acadêmico conservador de referência sobre o Antigo Testamento. Somente AT."
+    },
+    "CalvinCommentaries": {
+      "description": "Os comentários reunidos de João Calvino — exposição reformada fundamental. A maioria dos livros."
+    },
+    "poole": {
+      "description": "A Synopsis de Matthew Poole — anotações concisas e completas sobre toda a Bíblia. Bíblia completa."
+    },
+    "cambridge": {
+      "description": "The Cambridge Bible for Schools and Colleges — notas claras e acadêmicas para estudantes. Bíblia completa."
+    },
+    "lange": {
+      "description": "O Comentário de Lange — monumental comentário crítico e doutrinário teuto-americano. Bíblia completa."
+    },
+    "expositors": {
+      "description": "The Expositor's Bible — exposição literária e de fácil leitura, por estudiosos da era vitoriana. Bíblia completa."
+    },
+    "TSK": {
+      "description": "Treasury of Scripture Knowledge — referências cruzadas abrangentes para cada versículo. Bíblia completa."
+    },
+    "Wesley": {
+      "description": "As notas concisas e práticas de John Wesley sobre toda a Bíblia. Bíblia completa."
+    },
+    "Scofield": {
+      "description": "Scofield Reference Notes (1917) — influentes notas de estudo dispensacionalistas. Bíblia completa."
+    },
+    "Geneva": {
+      "description": "Notas de tradução da Bíblia de Genebra — anotações marginais da época da Reforma. Bíblia completa."
+    },
+    "RWP": {
+      "description": "Robertson's Word Pictures — estudos de palavras gregas do Novo Testamento. Somente NT."
+    },
+    "PNT": {
+      "description": "The People's New Testament — o comentário claro e prático de B. W. Johnson. Somente NT."
+    },
+    "Abbott": {
+      "description": "O Illustrated New Testament de Lyman Abbott — notas com contexto cultural. Somente NT."
+    },
+    "Burkitt": {
+      "description": "As Expository Notes de William Burkitt — comentário caloroso e devocional. Somente NT."
+    },
+    "Lightfoot": {
+      "description": "O Comentário de John Lightfoot — rico material de contexto hebraico e talmúdico."
+    },
+    "Luther": {
+      "description": "O comentário de Martinho Lutero sobre passagens selecionadas — percepções da Reforma."
+    },
+    "tod": {
+      "description": "O Treasury of David, de Spurgeon — o comentário devocional clássico sobre os Salmos. Somente Salmos."
+    },
+    "Catena": {
+      "description": "A Catena Aurea de Tomás de Aquino — uma “Corrente de Ouro” de citações dos primeiros Pais da Igreja sobre os Evangelhos. Somente Evangelhos."
+    },
+    "DTN": {
+      "description": "Darby Translation Notes — notas de tradução e de texto de J. N. Darby."
+    },
+    "Family": {
+      "description": "Family Bible Notes — notas curtas e acessíveis, adequadas para a leitura em família."
+    },
+    "NETnotesfree": {
+      "description": "Notas de rodapé dos tradutores da Bíblia NET (edição gratuita) — notas acadêmicas sobre as decisões de tradução."
+    },
+    "Personal": {
+      "description": "Comentário pessoal — breves notas e observações pessoais de estudo."
+    },
+    "TFG": {
+      "description": "The Fourfold Gospel — uma harmonia dos Evangelhos com comentário. Evangelhos + Atos."
+    },
+    "Kingcomments": {
+      "description": "O comentário de Ger de Koning sobre toda a Bíblia — prático e devocional. Bíblia completa."
+    },
+    "QuotingPassages": {
+      "description": "Ferramenta de referência cruzada que mostra onde uma passagem das Escrituras cita outras passagens."
+    },
+    "Spurious": {
+      "description": "Notas de Tischendorf sobre variantes textuais e passagens espúrias do NT grego. Somente NT."
+    }
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "$schema": "../schemas/audio.schema.json",
+  "audio": {
+    "listen": "Ouvir",
+    "play": "Reproduzir",
+    "pause": "Pausar",
+    "listenTooltip": "Ler este capítulo em voz alta",
+    "playingTab": "Reproduzindo áudio",
+    "action": {
+      "retry": "Tentar novamente",
+      "resume": "Continuar",
+      "useOnDevice": "Usar a fala do dispositivo",
+      "dismiss": "Dispensar",
+      "cancel": "Cancelar"
+    },
+    "transport": {
+      "label": "Player de áudio",
+      "controls": "Controles de reprodução",
+      "prevChapter": "Capítulo anterior",
+      "prevVerse": "Versículo anterior",
+      "nextVerse": "Próximo versículo",
+      "nextChapter": "Próximo capítulo",
+      "progress": "Posição no capítulo",
+      "verseOf": "versículo {verse} de {count}",
+      "speed": "Velocidade de reprodução",
+      "source": "Fonte de áudio, voz e velocidade",
+      "settings": "Configurações de áudio",
+      "close": "Parar e fechar o player",
+      "popOut": "Abrir o player em uma janela separada"
+    },
+    "player": {
+      "label": "Player de áudio",
+      "close": "Fechar o player (o áudio continua tocando)",
+      "open": "Abrir o player de áudio",
+      "narrator": "Narrador",
+      "stop": "Parar"
+    },
+    "status": {
+      "gettingReady": "Preparando…",
+      "loadingChapter": "Carregando {ref}…",
+      "loadingChapterOf": "Carregando {ref}… {loaded} de {total}",
+      "downloadingVoice": "Baixando a voz, apenas uma vez…",
+      "downloadingVoiceOf": "Baixando a voz, apenas uma vez · salva para a próxima vez · {loaded} de {total}",
+      "preparing": "Preparando {ref}…",
+      "buffering": "Carregando em buffer…"
+    },
+    "chip": {
+      "recorded": "Gravado · {module}",
+      "onDevice": "{engine} · neste dispositivo",
+      "onDeviceVoice": "{engine} · {voice} · neste dispositivo",
+      "generated": "Gerado",
+      "generatedVoice": "Gerado · {voice}"
+    },
+    "notice": {
+      "noAudio": "Ainda não há gravação nem voz de fala disponível para esta tradução.",
+      "preferredUnavailable": "Sua fonte de áudio preferida não está disponível para esta tradução, então outra fonte está sendo reproduzida.",
+      "voiceUnavailable": "A voz escolhida não está mais disponível, então outra voz está sendo usada."
+    },
+    "error": {
+      "network": "Não foi possível baixar {ref}. Verifique sua conexão e tente novamente.",
+      "not-found": "Não há gravação de {ref}.",
+      "decode": "Este navegador não conseguiu reproduzir o áudio de {ref}.",
+      "unsupported": "Este navegador não consegue reproduzir este áudio.",
+      "engine": "A fala no dispositivo parou de funcionar. Você pode tentar novamente.",
+      "autoplay": "Seu navegador bloqueou a reprodução. Pressione Retomar para iniciar.",
+      "unknown": "Não foi possível reproduzir o áudio."
+    },
+    "source": {
+      "auto": "Automático",
+      "recorded": "Gravado",
+      "useDefault": "Usar o padrão",
+      "for": "Fonte para {module}",
+      "noRecording": "Não há gravação de {module}.",
+      "browserUnsupported": "{engine} não pode ser executado neste navegador.",
+      "noVoice": "{engine} não tem voz para {language}.",
+      "generated": "Gerado",
+      "engine": "Mecanismo de fala",
+      "noGenerated": "Não há voz gerada para {language} neste dispositivo."
+    },
+    "voice": {
+      "label": "Voz"
+    },
+    "speed": {
+      "label": "Velocidade",
+      "slower": "Mais lento",
+      "faster": "Mais rápido",
+      "reset": "Redefinir a velocidade para 1×"
+    },
+    "gate": {
+      "batteryTitle": "Ler em voz alta neste celular?",
+      "batteryBody": "Ainda não há gravação de {module}, então seu celular transformará o texto em fala por conta própria. Isso usa mais bateria do que reproduzir uma gravação.",
+      "downloadTitle": "Baixar a voz?",
+      "voiceSize": "Voz {engine} “{voice}” · {size}, uma única vez",
+      "downloadHint": "Baixada agora e mantida para a próxima vez. Use Wi-Fi, se puder.",
+      "download": "Baixar e reproduzir",
+      "downloadAndPlay": "Baixar e reproduzir"
+    },
+    "announce": {
+      "playing": "Reproduzindo {ref}",
+      "resumed": "Retomado em {ref}",
+      "paused": "Em pausa",
+      "stopped": "Áudio parado",
+      "chapter": "{ref}"
+    },
+    "settings": {
+      "title": "Áudio",
+      "more": "Mais nas configurações de áudio",
+      "source": "Fonte de áudio",
+      "sourceHint": "O modo automático reproduz uma gravação quando existe uma; caso contrário, usa a fala do dispositivo.",
+      "thisTranslation": "Esta tradução ({module})",
+      "voices": "Vozes de fala ({language})",
+      "voicesHint": "As vozes vêm da configuração de áudio deste site. Uma voz é baixada uma vez e mantida neste dispositivo.",
+      "quality": {
+        "low": "baixa",
+        "medium": "média",
+        "high": "alta"
+      },
+      "downloaded": "baixada",
+      "download": "Baixar",
+      "downloadFailed": "O download não foi concluído. Verifique sua conexão e tente novamente.",
+      "useVoice": "Usar",
+      "remove": "Remover",
+      "clear": "Limpar",
+      "speedHint": "O intervalo depende da fonte: gravações e fala podem diferir.",
+      "whilePlaying": "Durante a reprodução",
+      "followAlong": "Destacar o versículo que está sendo lido",
+      "autoScroll": "Rolar até o versículo que está sendo lido",
+      "continue": "Continuar no próximo capítulo (para no fim do livro)",
+      "intro": "Anunciar “Livro, capítulo N” no início",
+      "storage": "Armazenamento",
+      "storageVoices": "Vozes de fala e mecanismo · {size}",
+      "storageChapters": "Capítulos reproduzidos recentemente · {size} · {count, plural, one {# capítulo} other {# capítulos}}"
+    },
+    "quick": {
+      "title": "Configurações de áudio",
+      "all": "Todas as configurações de áudio…"
+    },
+    "style": {
+      "label": "Player",
+      "bar": "Barra",
+      "popup": "Janela flutuante"
+    },
+    "popup": {
+      "label": "Player de áudio",
+      "dock": "Mostrar o player como barra"
+    },
+    "verses": {
+      "label": "Texto do capítulo. Escolha um versículo para ler a partir dele.",
+      "backTo": "Voltar ao versículo {verse}",
+      "readFrom": "Ler a partir de {ref}"
+    },
+    "shortcut": {
+      "focusPlayer": "Ir para o player de áudio"
+    }
+  }
+}

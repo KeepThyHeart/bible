@@ -222,7 +222,7 @@ CREATE TABLE module_metadata (
     repository_id INTEGER,                          -- -> module_repository.repository_id, where this
                                                     -- module came from. NULL for sideloaded or
                                                     -- bundled-with-the-app modules.
-    update_available INTEGER DEFAULT 0,             -- 1 when a matching module_update row exists.
+    update_available INTEGER DEFAULT 0,             -- 1 when an enabled catalog offers a newer version (set after each catalog refresh).
                                                     -- Denormalised so the library list does not join.
     last_used_date TEXT,                            -- ISO-8601 UTC, for recency sorting
     usage_count INTEGER DEFAULT 0,                  -- Times opened, for frequency sorting

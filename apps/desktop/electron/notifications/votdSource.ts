@@ -6,6 +6,8 @@
 import { VerseOfTheDayService } from '@bible/core';
 import {
   VerseIdHelper,
+  displayRangesForIds,
+  referenceEngineFor,
   getBookName,
   getLocalizer,
   truncateAtWordBoundary,
@@ -15,6 +17,7 @@ import {
   type RuleSource,
 } from '@bible/core/browser';
 import { getMainLocale, t } from '../services/MainI18n';
+import { getMainReferenceNumbering } from '../services/mainReferenceNumbering';
 
 export const VOTD_SOURCE_ID = 'app:verse-of-the-day';
 const MAX_TEXT_CHARS = 180;
@@ -48,6 +51,20 @@ export function localNoon(date: string): Date {
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
 }
 
+/**
+ * "Пс 22:1" for KJV Ps 23:1 when the app uses Synodal numbering (Russian UI);
+ * null for KJV numbering, so the caller keeps its plain "Book c:v" label.
+ */
+function synodalLabel(verseId: number): string | null {
+  if (getMainReferenceNumbering() !== 'synodal') return null;
+  try {
+    const ranges = displayRangesForIds(verseId, undefined, 'synodal');
+    return referenceEngineFor(getMainLocale()).format(ranges);
+  } catch {
+    return null;
+  }
+}
+
 export function createVotdSource(deps: VotdSourceDeps = {}): RuleSource {
   const service = VerseOfTheDayService.fromDefault();
   const bookName = deps.bookName ?? defaultBookName;
@@ -66,7 +83,7 @@ export function createVotdSource(deps: VotdSourceDeps = {}): RuleSource {
     async render(ctx: FireContext): Promise<NotificationContent | null> {
       const votd = service.getToday(localNoon(ctx.fire.date));
       const verseId = VerseIdHelper.calculate(votd.book, votd.chapter, votd.verse);
-      const reference = `${bookName(votd.book)} ${votd.chapter}:${votd.verse}`;
+      const reference = synodalLabel(verseId) ?? `${bookName(votd.book)} ${votd.chapter}:${votd.verse}`;
       let text: string | null = null;
       try {
         text = (await deps.getVerseText?.(verseId)) ?? null;

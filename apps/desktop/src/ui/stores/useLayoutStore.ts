@@ -241,6 +241,23 @@ interface LayoutState {
 
   /** Whether `collapseGroup` would currently succeed for this group. */
   canCollapseGroup: (groupId: string) => boolean;
+
+  /**
+   * The group Reading mode hid (see `collapseStudySideForReading`), while it is
+   * still hidden by that; `null` otherwise. Lets leaving Reading mode bring back
+   * only what entering it took away.
+   */
+  readingCollapsedGroupId: string | null;
+
+  /**
+   * Reading mode: hide the study side - the trailing group of a plain
+   * left/right two-pane split - when the given panel sits in the leading one.
+   * Does nothing in any other arrangement. Returns whether it collapsed.
+   */
+  collapseStudySideForReading: (panelId: string) => boolean;
+
+  /** Leaving Reading mode: bring back the group it hid, if that is still hidden. */
+  restoreStudySideAfterReading: () => void;
 }
 
 /**
@@ -346,6 +363,19 @@ export function isLeftRightTwoPaneLayout(grid: SerializedGridShape | undefined):
   if (!root || root.type !== 'branch' || !Array.isArray(root.data)) return false;
   const children = root.data as Array<{ type?: string } | undefined>;
   return children.length === 2 && children.every(child => child?.type === 'leaf');
+}
+
+/**
+ * The group ids of a left/right two-pane split, leading (the Bible side in
+ * every preset) first and trailing (the study side) second; `null` for any
+ * other arrangement. The trailing group is the only one the collapse control
+ * and Reading mode ever hide: hiding the Bible pane itself is not offered.
+ */
+export function leftRightTwoPaneGroupIds(grid: SerializedGridShape | undefined): [string, string] | null {
+  if (!isLeftRightTwoPaneLayout(grid)) return null;
+  const leaves = grid!.root!.data as Array<{ data?: { id?: unknown } }>;
+  const [leading, trailing] = leaves.map(leaf => leaf.data?.id);
+  return typeof leading === 'string' && typeof trailing === 'string' ? [leading, trailing] : null;
 }
 
 export const useLayoutStore = create<LayoutState>((set, get) => ({
@@ -709,6 +739,32 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
     collapseGroups(api, [group]);
     set(state => ({ collapsedGroups: [...state.collapsedGroups, group] }));
     return true;
+  },
+
+  readingCollapsedGroupId: null,
+
+  collapseStudySideForReading: (panelId: string) => {
+    const api = get().dockviewApi;
+    if (!api) return false;
+    let groups: [string, string] | null = null;
+    try {
+      groups = leftRightTwoPaneGroupIds(api.toJSON().grid);
+    } catch {
+      return false; // mid-mutation layouts can fail to serialize
+    }
+    const ownGroupId = api.getPanel(panelId)?.group?.id;
+    if (!groups || ownGroupId !== groups[0]) return false;
+    if (!get().collapseGroup(groups[1])) return false;
+    set({ readingCollapsedGroupId: groups[1] });
+    return true;
+  },
+
+  restoreStudySideAfterReading: () => {
+    const groupId = get().readingCollapsedGroupId;
+    set({ readingCollapsedGroupId: null });
+    // Already brought back by hand ("Show hidden panes") - nothing to do.
+    if (!groupId || !get().collapsedGroups.some(g => g.groupId === groupId)) return;
+    get().expandCollapsedGroups();
   },
 }));
 

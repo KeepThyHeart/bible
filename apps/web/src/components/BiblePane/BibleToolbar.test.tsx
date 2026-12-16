@@ -14,6 +14,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/preact';
 import type { BibleTab } from '../../stores/bibleStore';
 
 // ---- i18n ----------------------------------------------------------------
+vi.mock('../../utils/referenceNumbering', () => ({ getReferenceNumbering: () => 'kjv', useReferenceNumbering: () => 'kjv', onReferenceNumberingChange: () => () => {}, setReferenceNumberingForTests: () => {} }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,

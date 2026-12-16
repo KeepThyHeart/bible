@@ -74,6 +74,9 @@ function studyOptionsFor(tab: BibleTab): Map<string, typeof DEFAULT_STUDY_OPTION
     showCommentaryLinks: tab.showCommentaryLinks !== undefined
       ? !!tab.showCommentaryLinks
       : DEFAULT_STUDY_OPTIONS.showCommentaryLinks,
+    showStrongsNumbers: tab.showStrongsNumbers !== undefined
+      ? !!tab.showStrongsNumbers
+      : DEFAULT_STUDY_OPTIONS.showStrongsNumbers,
   });
   return map;
 }
@@ -300,6 +303,7 @@ export const createSessionSlice: StateCreator<BibleState, [], [], SessionSlice> 
           navigationHistory: history,
           historyIndex,
           visitStack,
+          forwardStack: [],
           ...(parallelChanged ? { parallelVersions } : {}),
         }, createDefaultPanelState)
       });

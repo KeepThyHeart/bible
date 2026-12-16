@@ -1,5 +1,7 @@
 import { ParsedQuery, BooleanExpression } from '../types/search';
 import { KeywordQuery } from '../Data/Access/KeywordTypes';
+import { canonicalLanguage } from '../Text/language';
+import { referenceEngineFor } from '../Reference/engine';
 
 /**
  * Search Query Parser
@@ -569,9 +571,32 @@ export class SearchQueryParser {
    * Check if query is a Bible reference (for navigation vs search detection)
    * Examples: "John 3:16", "Genesis 1", "Rom 8:28-30"
    *
-   * Returns true if it looks like a reference, false otherwise
+   * Returns true if it looks like a reference, false otherwise.
+   *
+   * The script-agnostic heuristic already accepts "Ин 3:16" and "约翰福音3:16".
+   * Pass the UI locale (and the installed Bibles' languages as `extraLocales`)
+   * to also accept anything the localized reference engine parses, once that
+   * locale's data has been loaded (`loadReferenceLocales`).
    */
-  isReference(query: string): boolean {
+  isReference(query: string, uiLocale?: string, extraLocales: readonly string[] = []): boolean {
+    if (this.looksLikeReference(query)) return true;
+    // With a locale: ask the localized reference engine, which also knows
+    // names a heuristic cannot ("Jn3:16", "ин3:16"). Exact names only, as
+    // `ReferenceParser.isReference` does, so "hope3" stays a search.
+    if (!uiLocale) return false;
+    try {
+      return referenceEngineFor(uiLocale, extraLocales).parse(query.trim(), {
+        allowWholeBook: false,
+        prefix: false,
+        lists: false,
+        validateNumbers: false,
+      }).ok;
+    } catch {
+      return false;
+    }
+  }
+
+  private looksLikeReference(query: string): boolean {
     // Simple heuristic: a word (any script) then a number. Scripts written
     // without spaces (CJK) may run the book straight into the number:
     // "约翰福音3:16".
@@ -621,10 +646,13 @@ export class SearchQueryParser {
 
   /**
    * Get suggested corrections for common misspellings
-   * Useful for KJV's different spellings (neighbour vs neighbor, etc.)
+   * Useful for KJV's different spellings (neighbour vs neighbor, etc.).
+   * English only: pass `language` (a module's `language_code`) and any
+   * non-English language gets none.
    */
-  getSuggestions(query: string): string[] {
+  getSuggestions(query: string, language?: string): string[] {
     const suggestions: string[] = [];
+    if (language && canonicalLanguage(language) !== 'en') return suggestions;
 
     // Common KJV spelling variants
     const variants: Record<string, string> = {

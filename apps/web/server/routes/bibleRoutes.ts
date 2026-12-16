@@ -82,7 +82,7 @@ export function createBibleRoutes(db: DatabaseManager, hooks?: ServerHookRegistr
       // Only an unnamed module falls back. A caller asking for a particular one
       // is told when it is missing, not quietly handed another translation.
       // W-005/W-006: `?module=` bypasses router.param, so validate it and apply
-      // the same visibility rule here. No client sends it today (ServerDataProvider).
+      // the same visibility rule here. ServerDataProvider sends it for a UI-language Bible (task 0244).
       const requested = typeof req.query.module === 'string' ? req.query.module : '';
       if (requested) {
         if (!validateModuleName(requested)) { sendError(res, 400, ErrorCodes.INVALID_PARAM, 'Invalid module name'); return; }

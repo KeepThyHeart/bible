@@ -626,4 +626,49 @@ describe('SiteConfig', () => {
       expect(new SiteConfig(tempDir).banners).toEqual([]);
     });
   });
+  // ── usageStats (task 0236) ──────────────────────────────────────
+
+  describe('usageStats', () => {
+    const write = (c: object) => writeFileSync(join(tempDir, 'site-config.json'), JSON.stringify(c));
+
+    it('is off by default with safe defaults and no dashboard access', () => {
+      write({});
+      const c = new SiteConfig(tempDir);
+      expect(c.isEnabled('usageStats')).toBe(false);
+      const { config, warnings } = c.usageStats;
+      expect(warnings).toEqual([]);
+      expect(config.operatorToken).toBe('');
+      expect(config.allowIps).toEqual([]);
+      expect(config.k).toBe(10);
+      expect(config.flushSeconds).toBe(60);
+      expect(config.dbFile).toBe(join(tempDir, 'usage-stats', 'stats.db'));
+    });
+
+    it('turns on with features.usageStats and keeps the db under the app state dir when given', () => {
+      write({ features: { usageStats: true }, usageStats: { k: 20 } });
+      const state = join(tempDir, 'state');
+      const c = new SiteConfig(tempDir, state);
+      expect(c.isEnabled('usageStats')).toBe(true);
+      expect(c.usageStats.config.k).toBe(20);
+      expect(c.usageStats.config.dbFile).toBe(join(state, 'usage-stats', 'stats.db'));
+      expect(c.usageStats.config.geoipFile).toBe(join(tempDir, 'geoip', 'dbip-city-lite.mmdb'));
+    });
+
+    it('never puts the token or allow-list in the client config', () => {
+      write({ features: { usageStats: true }, usageStats: { operatorToken: 'operator-token-0123456789abcdef', allowIps: ['203.0.113.5'] } });
+      const c = new SiteConfig(tempDir);
+      expect(c.usageStats.config.operatorToken).toBe('operator-token-0123456789abcdef');
+      const json = JSON.stringify(c.getClientConfig());
+      expect(json).not.toContain('operator-token-0123456789abcdef');
+      expect(json).not.toContain('203.0.113.5');
+      expect(json).not.toContain('operatorToken');
+      expect(json).not.toContain('allowIps');
+      expect((c.getClientConfig() as { features: Record<string, boolean> }).features.usageStats).toBe(true);
+    });
+
+    it('accepts usage-stats as a known module id', async () => {
+      const { KNOWN_FEATURE_MODULE_IDS } = await import('../SiteConfig');
+      expect(KNOWN_FEATURE_MODULE_IDS).toContain('usage-stats');
+    });
+  });
 });

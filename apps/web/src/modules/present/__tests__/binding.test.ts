@@ -123,6 +123,17 @@ describe('Presenter binding', { timeout: 30000 }, () => {
       expect(presentBoot.followCode).toBe('ABCD2345');
     });
 
+    it('a screen pairing link opens the Presenter and scrubs the URL', async () => {
+      const { runBootProbes, presentBoot } = await load();
+      window.history.replaceState(null, '', '/present/p/ABC123');
+      const intents = runBootProbes();
+      expect(intents.initialApp).toBe('present');
+      expect(intents.activate).toEqual(['present']);
+      expect(presentBoot.pairCode).toBe('ABC123');
+      expect(window.location.pathname).toBe('/');
+      expect(window.location.hash).toBe('#/@present');
+    });
+
     it('a saved session marks the Presenter busy so it can be restored', async () => {
       const { runBootProbes } = await load();
       localStorage.setItem(PRESENT_SESSION_KEY, JSON.stringify({

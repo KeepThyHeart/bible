@@ -2,11 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { bibleStore } from '../../stores/bibleStore';
 import { moduleStore } from '../../stores/moduleStore';
 import { useStore } from '../../hooks/useStore';
-import { isSingleChapterBook } from '../../constants';
+import { paneChapterLabel } from '../../utils/paneNumbering';
+import { useReferenceNumbering } from '../../utils/referenceNumbering';
 
 export function ChapterNav() {
   const { t } = useTranslation();
   const tab = useStore(bibleStore, () => bibleStore.getActiveTab());
+  const numbering = useReferenceNumbering();
 
   if (!tab?.book || !tab.chapter) return null;
 
@@ -50,7 +52,7 @@ export function ChapterNav() {
       <button class="chapter-nav__btn" disabled={!canGoPrev} onClick={goToPrev}>
         {t('chapterNav.prev')}
       </button>
-      <span class="chapter-nav__label">{isSingleChapterBook(tab.book) ? bookName : `${bookName} ${tab.chapter}`}</span>
+      <span class="chapter-nav__label">{paneChapterLabel(tab.book, tab.chapter, numbering, bookName)}</span>
       <button class="chapter-nav__btn" disabled={!canGoNext} onClick={goToNext}>
         {t('chapterNav.next')}
       </button>

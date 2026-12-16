@@ -228,13 +228,27 @@ describe('BibleToolbar — settings panel', () => {
     expect(screen.queryByTestId('bible-settings-width')).not.toBeInTheDocument();
   });
 
+  it('has no paragraph break setting (translation breaks, gaps filled, always)', () => {
+    render(<BibleToolbar />);
+    openPanel();
+    expect(screen.queryByTestId('bible-settings-paragraphs')).not.toBeInTheDocument();
+  });
+
+  it('leaves Reading mode options to the Reading controls strip above the text', () => {
+    h.ctx.value = makeCtx({ displayMode: 'reading' });
+    render(<BibleToolbar />);
+    openPanel();
+    expect(screen.queryByTestId('reading-controls')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('reading-verse-numbers')).not.toBeInTheDocument();
+  });
+
   it('links to the full Typography preferences and closes', () => {
     const section = vi.fn();
     window.addEventListener('open-preferences-section', section);
     render(<BibleToolbar />);
     openPanel();
     fireEvent.click(screen.getByTestId('bible-settings-all'));
-    expect((section.mock.calls[0]![0] as CustomEvent<string>).detail).toBe('typography');
+    expect((section.mock.calls[0]![0] as CustomEvent<string>).detail).toBe('fonts');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     window.removeEventListener('open-preferences-section', section);
   });
@@ -312,5 +326,38 @@ describe('BibleToolbar — current reference', () => {
     expect(btn).toHaveTextContent('John 3');
     fireEvent.click(btn);
     expect(setShowBookPicker).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('BibleToolbar — Back and Forward', () => {
+  function setStacks(visits: number, forward: number) {
+    const visit = { verseId: 43003016, bookNumber: 43, chapter: 3, bookName: 'John' };
+    h.state.panels = new Map([[PANEL, {
+      navigationHistory: HISTORY,
+      historyIndex: 1,
+      openTabs: [{ tabId: 'tab1' }],
+      visitStack: Array.from({ length: visits }, () => visit),
+      forwardStack: Array.from({ length: forward }, () => visit),
+    } as never]]);
+  }
+
+  it('disables both with nowhere to go, and enables Forward only after Back', () => {
+    setStacks(1, 0);
+    const { rerender } = render(<BibleToolbar />);
+    expect(screen.getByTestId('bible-nav-back')).toBeDisabled();
+    expect(screen.getByTestId('bible-nav-forward')).toBeDisabled();
+
+    setStacks(1, 1);
+    rerender(<BibleToolbar />);
+    expect(screen.getByTestId('bible-nav-forward')).toBeEnabled();
+  });
+
+  it('runs the scroll-saving Back and Forward actions', () => {
+    setStacks(2, 1);
+    render(<BibleToolbar />);
+    fireEvent.click(screen.getByTestId('bible-nav-back'));
+    fireEvent.click(screen.getByTestId('bible-nav-forward'));
+    expect(h.ctx.value.goBackWithScroll).toHaveBeenCalledTimes(1);
+    expect(h.ctx.value.goForwardWithScroll).toHaveBeenCalledTimes(1);
   });
 });

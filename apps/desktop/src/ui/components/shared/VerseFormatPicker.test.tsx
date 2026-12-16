@@ -32,7 +32,7 @@ function radio(name: string): HTMLInputElement {
 }
 
 describe('VerseFormatPicker', () => {
-  it('offers the five formats, in catalog order', () => {
+  it('offers the six formats, in catalog order', () => {
     const { container } = render(
       <VerseFormatPicker selectedFormatId="blockquote" onSelect={vi.fn()} />,
     );
@@ -42,8 +42,9 @@ describe('VerseFormatPicker', () => {
         el.getAttribute('data-format-id'),
       ),
     ).toEqual([
-      'blockquote',
+      'reference-first',
       'blockquote-numbered',
+      'blockquote',
       'inline-quote',
       'heading-per-verse',
       'template',
@@ -61,7 +62,7 @@ describe('VerseFormatPicker', () => {
     expect(badges.map(b => b.textContent)).toEqual(
       getPassageFormatCatalog().map(f => String(f.number)),
     );
-    expect(badges.map(b => b.textContent)).toEqual(['1', '2', '3', '4', '5']);
+    expect(badges.map(b => b.textContent)).toEqual(['1', '2', '3', '4', '5', '9']);
   });
 
   // A badge is a keyboard hint, not part of the format's name.
@@ -115,10 +116,10 @@ describe('VerseFormatPicker', () => {
       expect(entry?.hasAttribute('data-format-legacy')).toBe(true);
       expect(entry?.querySelector('[data-format-number]')).toBeNull();
       expect((entry?.querySelector('input') as HTMLInputElement).checked).toBe(true);
-      // The five offered formats keep their numbers regardless.
+      // The six offered formats keep their numbers regardless.
       expect(
         Array.from(container.querySelectorAll('[data-format-number]')).map(b => b.textContent),
-      ).toEqual(['1', '2', '3', '4', '5']);
+      ).toEqual(['1', '2', '3', '4', '5', '9']);
     });
   });
 });

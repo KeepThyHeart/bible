@@ -130,6 +130,8 @@ export function useBibleScrolling(
   /** The Back button: the visit-stack back (see stores/bible/internals/visitStack.ts). */
   goBack: () => void | Promise<void>,
   navigateToHistoryEntry: (index: number) => void | Promise<void>,
+  /** The Forward button: redoes a Back (see stores/bible/internals/visitStack.ts). */
+  goForward?: () => void | Promise<void>,
 ) {
   // Back and the history menu move the Bible pane to a verse the reader chose, so the study panes follow (B-061).
   const followPanes = useCallback(() => {
@@ -214,8 +216,14 @@ export function useBibleScrolling(
     void Promise.resolve(goBack()).then(followPanes);
   }, [goBack, followPanes, saveScrollPosition, bibleTextRef]);
 
-  // No goForwardWithScroll: the pane has a Back button and a history menu, and
-  // the menu can reach anything ahead of the cursor by name.
+  const goForwardWithScroll = useCallback(() => {
+    if (!goForward) return;
+    if (bibleTextRef.current) {
+      saveScrollPosition(bibleTextRef.current.scrollTop);
+    }
+    void Promise.resolve(goForward()).then(followPanes);
+  }, [goForward, followPanes, saveScrollPosition, bibleTextRef]);
+
   const navigateToHistoryEntryWithScroll = useCallback((index: number) => {
     if (bibleTextRef.current) {
       saveScrollPosition(bibleTextRef.current.scrollTop);
@@ -225,6 +233,7 @@ export function useBibleScrolling(
 
   return {
     goBackWithScroll,
+    goForwardWithScroll,
     navigateToHistoryEntryWithScroll,
   };
 }

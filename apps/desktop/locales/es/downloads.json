@@ -1,5 +1,5 @@
 {
-  "downloads.description": "Voces y otras descargas opcionales. Cada una se comprueba antes de usarse. Las descargas requieren permitir las solicitudes web en Privacidad.",
+  "downloads.description": "Descargas guardadas en este dispositivo, como las voces para la lectura en voz alta. Cada función descarga lo que necesita la primera vez que se usa. Quitar una libera espacio; se vuelve a descargar cuando haga falta.",
   "downloads.download": "Descargar",
   "downloads.update": "Actualizar",
   "downloads.retry": "Reintentar",
@@ -9,7 +9,7 @@
   "downloads.downloading": "{percent}%",
   "downloads.installed": "Instalado",
   "downloads.total": "En este dispositivo: {size}",
-  "downloads.empty": "No hay nada que descargar.",
+  "downloads.empty": "Todavía no se ha descargado nada.",
   "downloads.unverified": "sin verificar",
   "downloads.managedInModuleManager": "Se gestiona en el Administrador de módulos"
 }

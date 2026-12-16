@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect, useMemo, useCallback, useImperative
 import { stripBidiControls } from '@bible/core/browser';
 import { useI18n } from '../contexts/useI18n';
 import { describeReferenceProblem, checkChapterVerse, type ReferenceProblem } from '../services/referenceProblem';
+import { getReferenceNumbering, kjvSpanForNavigation } from '../services/referenceNumbering';
+import { displayVerseCount } from '@bible/core/browser';
 import { useSearchStore, normalizeSearchQuery, isIdeasSelectable } from '../stores/useSearchStore';
 import { useBibleStore } from '../stores/useBibleStore';
 import { syncPanesWithVerse } from '../stores/syncPanesWithVerse';
@@ -378,32 +380,52 @@ const TopSearchBar = forwardRef<TopSearchBarHandle>(function TopSearchBar(_props
       return;
     }
 
-    try {
-      let verse = target.verse ?? null;
+    // What was typed is in the display numbering (Synodal in a Russian UI);
+    // navigation takes KJV ids. This is the one conversion point.
+    const span = kjvSpanForNavigation({
+      book: target.book!,
+      bookName: target.bookName ?? '',
+      startChapter: target.chapter,
+      startVerse: target.verse,
+      endChapter: target.endChapter,
+      endVerse: target.endVerse,
+      isWholeBook: false,
+      isWholeChapter: target.verse === undefined,
+      originalText: target.originalText,
+    });
+    if (!span) {
+      // Names nothing navigable (a verse the numbering has no KJV home for).
+      const v = getReferenceNumbering();
+      reportReferenceProblem({
+        key: 'searchBar.reference.noVerse',
+        params: {
+          book: getLocalizedReferenceParser().getBookName(target.book!),
+          chapter: target.chapter!,
+          count: displayVerseCount(target.book!, target.chapter!, v),
+          verse: target.verse ?? 1,
+        },
+      });
+      return;
+    }
 
-      if (verse === null) {
+    try {
+      let verseId = span.startId;
+
+      // The legacy parser reads "John 3-5" as chapter 3 + endVerse 5 (verses 1-5).
+      const legacyVerseRange = target.verse === undefined && target.endVerse !== undefined && target.endChapter === undefined;
+      if (target.verse === undefined && (span.endId === undefined || legacyVerseRange) && span.startId % 1000 === 1) {
         const ps = useBibleStore.getState().getPanelState(DEFAULT_PANEL_ID); // allow-getstate: event handler - read latest state without re-subscribing
+        const kjvChapter = Math.floor(span.startId / 1000) % 1000;
         const historyMatch = ps.navigationHistory.find(
-          h => h.bookNumber === target.book && h.chapter === target.chapter,
+          h => h.bookNumber === target.book && h.chapter === kjvChapter,
         );
-        if (historyMatch) {
-          verse = historyMatch.verseId % 1000;
-        } else {
-          verse = 1;
-        }
+        if (historyMatch) verseId = Math.floor(span.startId / 1000) * 1000 + (historyMatch.verseId % 1000);
       }
 
-      const verseId = (target.book! * 1000000) + (target.chapter! * 1000) + verse;
-
       // A typed range selects the whole span, exactly as clicking the first
-      // verse and shift-clicking the last does. The parser has always returned
-      // the far end; nothing read it, so "John 3:16-17" landed on 16 alone.
-      // `endChapter` covers the cross-chapter form ("John 3:16-4:2"); a bare
-      // "-17" keeps the start chapter.
-      const endVerse = target.endVerse;
-      const endVerseId = endVerse === undefined
-        ? undefined
-        : (target.book! * 1000000) + ((target.endChapter ?? target.chapter!) * 1000) + endVerse;
+      // verse and shift-clicking the last does ("John 3:16-17", and the
+      // cross-chapter "John 3:16-4:2"). A typed whole chapter has no end.
+      const endVerseId = span.endId !== undefined && (target.verse !== undefined || legacyVerseRange) ? span.endId : undefined;
 
       navigatedVerseId = verseId;
       await navigateToVerse(verseId, endVerseId);

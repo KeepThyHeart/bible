@@ -117,6 +117,23 @@ describe('migrateBibleSession — v1 (sub-tabs) to v2 (panels)', () => {
     expect(tab.showCommentaryLinks).toBe(true);
   });
 
+  it('keeps saved Study choices and defaults the Strong\'s-number row to off', () => {
+    const raw = {
+      openTabs: [v1Tab({ showNotes: true, showCommentaryLinks: true, showStrongsNumbers: undefined })],
+      activeTabIndex: 0,
+    };
+    const { tab } = migrateBibleSession(raw, ['bible_default']).panels['bible_default'];
+    expect(tab.showNotes).toBe(true);
+    expect(tab.showCommentaryLinks).toBe(true);
+    expect(tab.showStrongsNumbers).toBe(false);
+
+    const saved = migrateBibleSession(
+      { openTabs: [v1Tab({ showStrongsNumbers: true })], activeTabIndex: 0 },
+      ['bible_default'],
+    ).panels['bible_default'].tab;
+    expect(saved.showStrongsNumbers).toBe(true);
+  });
+
   it('preserves an explicit "no commentary links"', () => {
     const raw = {
       openTabs: [v1Tab({ showCommentaryLinks: false })],

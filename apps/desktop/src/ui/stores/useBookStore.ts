@@ -153,6 +153,11 @@ interface BookState {
   loadChildSections: (panelId: string, abbreviation: string, sectionId: number) => Promise<void>;
 
   preloadBackgroundTabs: (panelId: string) => void;
+  /**
+   * Re-fetch the table of contents and the open section of every tab showing
+   * one of the given modules, after an in-place update.
+   */
+  reloadModules: (abbreviations: string[]) => Promise<void>;
 
   // Session management
   restoreFromSession: (panelId: string, sessionData: {
@@ -238,6 +243,20 @@ export const useBookStore = create<BookState>((set, get) => {
     },
 
     // === PER-PANEL ACTIONS ===
+
+    reloadModules: async (abbreviations: string[]) => {
+      const targets = new Set(abbreviations);
+      const loads: Promise<void>[] = [];
+      for (const [panelId, ps] of get().panels) {
+        for (const { abbreviation } of ps.openTabs) {
+          if (!targets.has(abbreviation)) continue;
+          loads.push(get().loadSectionSummaries(panelId, abbreviation));
+          const sectionId = ps.currentSectionByTab.get(abbreviation);
+          if (sectionId != null) loads.push(get().loadSection(panelId, abbreviation, sectionId));
+        }
+      }
+      await Promise.allSettled(loads);
+    },
 
     // Open a new book tab
     openBook: (panelId: string, abbreviation: string, name: string, initialSectionId?: number) => {

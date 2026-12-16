@@ -1,5 +1,7 @@
 import type { StateCreator } from 'zustand';
 import { VerseIdHelper } from '@bible/core';
+import { getReferenceNumbering } from '../../../services/referenceNumbering';
+import { paneChapterLabel } from '../../../utils/paneNumbering';
 import { bibleAPI } from '../../../services/electronAPI';
 import { useLayoutStore } from '../../useLayoutStore';
 import { encodeBibleContentKey } from '../contentKey';
@@ -62,7 +64,7 @@ export const createPassageSlice: StateCreator<BibleState, [], [], PassageSlice> 
     const contentKey = encodeBibleContentKey({
       abbreviation, book, chapter, selectedVerseId, displayMode,
     });
-    const title = bookName ? `${bookName} ${chapter}` : `${abbreviation} ${chapter}`;
+    const title = bookName ? paneChapterLabel(bookName, book, chapter, getReferenceNumbering()) : `${abbreviation} ${chapter}`;
 
     const layout = useLayoutStore.getState();
     const referencePanel = resolvedSourceId
