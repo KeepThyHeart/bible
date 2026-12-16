@@ -35,13 +35,16 @@ export async function bootShell(): Promise<ShellContext | null> {
   // Cache a lite copy of each translation the reader opens. The server can turn
   // this off for a deployment that would rather not push several MB per
   // translation to every visitor.
-  let offlineAutoDownload = true;
+  let offlineAutoDownload = import.meta.env.MODE !== 'android';
   // Where semantic search runs. Server advertises this via /api/config; default
   // to 'browser' so the app works even if the server declares nothing.
   let semanticMode: 'server' | 'browser' | 'off' | 'remote' = 'browser';
   let remoteSearch: RemoteSearchConfig | undefined;
 
-  const healthPromise = bootFetch(`${baseUrl}/api/health`)
+  // The phone has no server to ask: health, config and version are not fetched (its config is built in).
+  const phone = import.meta.env.MODE === 'android';
+
+  const healthPromise = phone ? Promise.resolve('offline' as const) : bootFetch(`${baseUrl}/api/health`)
     .then(async (res) => {
       const body = await res.text();
       if (res.status === 401 || res.status === 403 ||
@@ -59,16 +62,17 @@ export async function bootShell(): Promise<ShellContext | null> {
       return 'offline' as const;
     });
 
-  const configPromise = bootFetch(`${baseUrl}/api/config`)
+  const configPromise: Promise<any> = phone ? Promise.resolve(null) : bootFetch(`${baseUrl}/api/config`)
     .then(async (res) => (res.ok ? res.json() : null))
     .catch(() => null);
 
   // `no-store` so this one answer can never come from a cache -- it is the check
   // that decides whether everything else in this bundle is stale.
-  const versionPromise = bootFetch(`${baseUrl}/api/version`, { cache: 'no-store' })
+  const versionPromise: Promise<any> = phone ? Promise.resolve(null) : bootFetch(`${baseUrl}/api/version`, { cache: 'no-store' })
     .then(async (res) => (res.ok ? res.json() : null))
     .catch(() => null);
 
+  if (phone) serverOnline = false;
   const [healthResult, cfg, versionInfo] = await Promise.all([
     healthPromise,
     configPromise,

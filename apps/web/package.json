@@ -39,6 +39,7 @@
     "rebuild-sqlite": "pnpm rebuild better-sqlite3-web",
     "ensure-sqlite": "node -e \"try{new (require('better-sqlite3-web'))(':memory:').close()}catch{process.exit(1)}\" || pnpm rebuild better-sqlite3-web",
     "postinstall": "pnpm run ensure-sqlite",
+    "test:e2e:on-device": "playwright test --config=e2e/on-device/playwright.config.ts",
     "test:e2e:rtl-visual": "pnpm run build:client && RTL_VISUAL=1 playwright test --config=e2e/playwright.config.ts rtl-visual --project=desktop-chrome --project=mobile-chrome",
     "test:e2e:rtl-visual:update": "pnpm run build:client && RTL_VISUAL=1 playwright test --config=e2e/playwright.config.ts rtl-visual --project=desktop-chrome --project=mobile-chrome --update-snapshots"
   },

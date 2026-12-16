@@ -352,7 +352,15 @@
         },
         "remove": "Remove",
         "keepHint": "Selecting an item on this device keeps it here; it is never cleaned up automatically.",
-        "selectAllGroup": "Select all in {group}"
+        "selectAllGroup": "Select all in {group}",
+        "large": "Large download: asks first",
+        "confirm": {
+          "title": "Large downloads",
+          "intro": "These modules are large. Untick any you do not want to download now.",
+          "download": "Download ({size})",
+          "skip": "Continue without them",
+          "cancel": "Cancel"
+        }
       }
     },
     "downloads": {

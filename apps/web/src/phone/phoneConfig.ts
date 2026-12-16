@@ -7,14 +7,16 @@ import type { ClientConfig } from '../utils/clientConfig';
 export const PHONE_CLIENT_CONFIG: ClientConfig = {
   pwaEnabled: false,
   offlineDownloads: true,
-  offlineAutoDownload: true,
+  // The module pool is the store; nothing is copied from a server.
+  offlineAutoDownload: false,
   features: {
     // User data lives in the native database (see userdb/openNativeUserDb.ts).
     localUserDb: true,
     // The app shell is bundled in the APK; a service worker would only get in the way.
     pwa: false,
     offlineDownloads: true,
-    offlineAutoDownload: true,
+    // The module pool is the store; nothing is copied from a server.
+  offlineAutoDownload: false,
   },
 };
 

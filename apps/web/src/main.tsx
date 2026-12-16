@@ -21,7 +21,7 @@ import '@bible/ui/css/kth.css';
 // index.html's boot-loop detector has already stopped this page and shown the
 // recovery UI -- booting again would just feed the loop it caught.
 // Before boot, so the first API requests already report whether the server answers.
-installServerReachabilityMonitor();
+if (import.meta.env.MODE !== 'android') installServerReachabilityMonitor();
 if (import.meta.env.MODE === 'android') void import('./phone').then((m) => m.installPhone());
 
 if (isBootLoopTripped()) {

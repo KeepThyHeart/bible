@@ -5,7 +5,12 @@ import type { IPackInstaller, IPackSource, PackOffer } from '@bible/core/browser
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, o?: { defaultValue?: string }) => o?.defaultValue ?? key, i18n: { language: 'en' } }),
 }));
-vi.mock('../../offline/moduleAssets', () => ({ installModuleAsset: vi.fn(), pinModuleAsset: vi.fn() }));
+const { bigSet } = vi.hoisted(() => ({ bigSet: new Set<string>() }));
+vi.mock('../../offline/moduleAssets', () => ({
+  installModuleAsset: vi.fn(),
+  pinModuleAsset: vi.fn(),
+  moduleDownloadInfo: (abbr: string) => ({ abbreviation: abbr, name: abbr, sizeBytes: abbr === 'MHC' ? 80_000_000 : abbr === 'GILL' ? 120_000_000 : 2_000_000, storedBytes: 0, needsConfirmation: bigSet.has(abbr) }),
+}));
 vi.mock('../../assets/webAssets', () => ({ getAssetManager: vi.fn() }));
 
 import { OfflinePackSection } from './OfflinePackSection';
@@ -154,5 +159,71 @@ describe('OfflinePackSection', () => {
     fireEvent.click(screen.getByLabelText(/KJV/));
     expect(set).not.toHaveBeenCalled();
     set.mockRestore();
+  });
+
+  describe('phone: modules over 50 MB', () => {
+    const big = (abbr: string, bytes: number) => offer(abbr, 'commentary', true, { downloadBytes: bytes });
+    const setup = async (confirmedCalls: string[]) => {
+      bigSet.clear();
+      bigSet.add('MHC');
+      bigSet.add('GILL');
+      const installModule = vi.fn(async (abbr: string, opts: { confirmLarge?: boolean }) => { confirmedCalls.push(`${abbr}:${opts.confirmLarge ? 'big' : 'small'}`); });
+      render(<OfflinePackSection source={source([offer('KJV', 'bible', true), big('MHC', 80_000_000), big('GILL', 120_000_000)], 1_000_000_000)} installModule={installModule as never} />);
+      await screen.findByText('KJV');
+      return installModule;
+    };
+
+    it('a single big module asks "Download (N MB)" first and installs with confirmLarge', async () => {
+      const calls: string[] = [];
+      await setup(calls);
+      fireEvent.click(screen.getByLabelText(/MHC/));
+      fireEvent.click(screen.getByText('Download selected'));
+      const dlg = await screen.findByTestId('pack-confirm-large');
+      expect(dlg.textContent).toContain('MHC (76.3 MB)');
+      expect(calls).toEqual([]);
+      fireEvent.click(screen.getByText('Download (76.3 MB)'));
+      await waitFor(() => expect(screen.getByText('Done. Everything is on this device.')).toBeTruthy());
+      expect(calls).toEqual(['MHC:big']);
+      bigSet.clear();
+    });
+
+    it('a pack asks once, lists the big modules, and unticked ones are not installed', async () => {
+      const calls: string[] = [];
+      await setup(calls);
+      for (const n of [/KJV/, /MHC/, /GILL/]) fireEvent.click(screen.getByLabelText(n));
+      fireEvent.click(screen.getByText('Download selected'));
+      const dlg = await screen.findByTestId('pack-confirm-large');
+      expect(dlg.textContent).toContain('MHC (76.3 MB)');
+      expect(dlg.textContent).toContain('GILL (114.4 MB)');
+      expect(dlg.textContent).not.toContain('KJV');
+      fireEvent.click(screen.getByLabelText(/GILL \(/));
+      fireEvent.click(screen.getByText('Download (76.3 MB)'));
+      await waitFor(() => expect(screen.getByText('Done. Everything is on this device.')).toBeTruthy());
+      expect(calls.sort()).toEqual(['KJV:small', 'MHC:big']);
+      bigSet.clear();
+    });
+
+    it('cancelling the confirmation downloads nothing', async () => {
+      const calls: string[] = [];
+      const install = await setup(calls);
+      fireEvent.click(screen.getByLabelText(/MHC/));
+      fireEvent.click(screen.getByText('Download selected'));
+      await screen.findByTestId('pack-confirm-large');
+      fireEvent.click(screen.getByText('Cancel', { selector: '.offline-pack-confirm__cancel' }));
+      await waitFor(() => expect(screen.queryByTestId('pack-confirm-large')).toBeNull());
+      expect(install).not.toHaveBeenCalled();
+      bigSet.clear();
+    });
+
+    it('a pack without big modules (web) starts without asking', async () => {
+      bigSet.clear();
+      const install = vi.fn(async () => {});
+      render(<OfflinePackSection source={source([offer('KJV', 'bible', true)])} installModule={install as never} />);
+      await screen.findByText('KJV');
+      fireEvent.click(screen.getByLabelText(/KJV/));
+      fireEvent.click(screen.getByText('Download selected'));
+      await waitFor(() => expect(install).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId('pack-confirm-large')).toBeNull();
+    });
   });
 });

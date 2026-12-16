@@ -19,17 +19,10 @@ async function studyVerse(page: Page, index: number): Promise<void> {
   await expect(page.locator('.mobile-study-pane')).toBeVisible();
 }
 
-/**
- * Background chatter that is not any pane's: the PWA auto-download of modules and the reachability/update probe.
- * The "background" test below fails on them (they are a real defect on the phone); the pane tests leave them out so that a
- * pane failing here means that pane's own data call went to the server.
- */
-const BACKGROUND = /^GET \/api\/(offline\/manifest|modules\/[^/]+\/download-lite|version)$/;
-
 test.afterEach(async ({ device }, testInfo) => {
   // The boot and idle tests report their own /api requests (with the list); the pane tests fail here.
   if (/^(boot|background)/.test(testInfo.title)) return;
-  const own = device.guard.api.slice(device.guard.booted).filter((r) => !BACKGROUND.test(r.split('?')[0]));
+  const own = device.guard.api.slice(device.guard.booted);
   expect(own, 'requests to /api by this pane after boot').toEqual([]);
 });
 
@@ -154,6 +147,18 @@ test('notes: a verse note survives a reload', async ({ device: { page, guard } }
   await page.locator('.verse').nth(15).click({ button: 'right' });
   await page.locator('.verse-context-menu__item', { hasText: 'Add or edit note' }).click();
   await expect(page.locator('.kth-annot-dialog textarea')).toHaveValue('On-device note for John 3:16', { timeout: 15_000 });
+});
+
+test('xref graph: "Show connections" opens the graph on John 3:16 with its TSK links', async ({ device: { page, guard } }) => {
+  await openChapter(page, 'KJV/43/3', guard);
+  await page.locator('.verse').nth(15).click({ button: 'right' });
+  await page.locator('.verse-context-menu__item', { hasText: 'Show connections' }).click();
+  const dialog = page.locator('.xref-graph-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.xref-graph-dialog__anchor')).toContainText('3:16');
+  await expect(dialog.locator('.xref-graph-dialog__empty')).toHaveCount(0);
+  // The fixture links John 3:16 to Ge 3:15, Ro 5:8 and 1 Jn 4:9 (and John 3:17 to 1 Jn 4:14).
+  await expect(dialog.locator('.xref-graph-dialog__body')).toContainText(/Ro(m(ans)?)? 5:8|Rom 5:8|1 ?Jo?h?n 4:9|Ge(n(esis)?)? 3:15/, { timeout: 20_000 });
 });
 
 test('no other origin: nothing outside the app origin is requested while reading', async ({ device: { page, guard } }) => {
