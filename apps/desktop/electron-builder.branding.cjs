@@ -295,6 +295,10 @@ module.exports = {
   // desktop, desktop-legacy, gsettings, opengl, wayland and x11; listed here are
   // only the extra interfaces, and why. See packaging/README.md, "Snap".
   snapcraft: {
+    // As for the deb below: the default name comes from the npm name, which
+    // writes dist/@bible/desktop_<version>_amd64.snap, a subdirectory the
+    // release workflow's `dist/*.snap` never matches.
+    artifactName: `${linuxName()}_\${version}_\${arch}.\${ext}`,
     base: 'core24',
     core24: {
       confinement: 'strict',

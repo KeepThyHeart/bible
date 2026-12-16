@@ -486,6 +486,22 @@ describe('InterlinearDisplay', () => {
       });
     });
 
+    it('renders the tooltip in document.body, outside the pane', async () => {
+      // Its position is viewport-relative (`position: fixed`). Inside a Dockview
+      // pane (`contain: layout`) that resolves against the pane instead, which
+      // drew the tooltip offset down and to the right of the hovered word.
+      const { container } = renderInterlinear({
+        interlinearWords: [wordWithoutOriginal],
+        englishText: 'So',
+        layout: 'stacked',
+      });
+      fireEvent.mouseEnter(screen.getByTestId('interlinear-word'));
+
+      const message = await screen.findByText(/No Strong's entry found for G3779/);
+      expect(container.contains(message)).toBe(false);
+      expect(document.body.contains(message)).toBe(true);
+    });
+
     /**
      * Genesis 1:1's "created" is H01254 plus the accusative marker H0853, both
      * pinned to one cell. The hover handler on the cell can only ever name one

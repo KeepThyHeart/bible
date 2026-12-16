@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useBibleStore, DEFAULT_DISPLAY_MODE, DisplayMode } from '../stores/useBibleStore';
+import { useLayoutStore } from '../stores/useLayoutStore';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useBiblePanel } from '../stores/hooks/useBiblePanel';
 import { DEFAULT_PANEL_ID } from '../stores/helpers/panelStateHelpers';
 import BiblePaneOverlays from './BiblePaneOverlays';
@@ -226,9 +228,23 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
   }, [panelId]);
 
   // Display mode helper depends on activeTab so it lives here
+  //
+  // Entering Reading mode also hides the study side of a plain left/right
+  // layout (Preferences > Typography > Reading layout can turn that off), the
+  // way the web app does; leaving it brings back what it hid.
   const handleSetDisplayMode = React.useCallback((mode: DisplayMode) => {
-    if (activeTab) setDisplayMode(activeTab.tabId, mode);
-  }, [activeTab, setDisplayMode]);
+    if (!activeTab) return;
+    const previous = activeTab.displayMode || DEFAULT_DISPLAY_MODE;
+    setDisplayMode(activeTab.tabId, mode);
+    if (mode === previous) return;
+    const layout = useLayoutStore.getState(); // allow-getstate: event handler - imperative layout change on a mode switch
+    if (mode === 'reading') {
+      const hideStudy = usePreferencesStore.getState().typography.readingHidesStudyPane; // allow-getstate: event handler - one read, no subscription needed
+      if (hideStudy) layout.collapseStudySideForReading(panelId);
+    } else if (previous === 'reading') {
+      layout.restoreStudySideAfterReading();
+    }
+  }, [activeTab, setDisplayMode, panelId]);
 
   // -- Build context value for sub-components -------------------------
   const contextValue = useBiblePaneContextValue({

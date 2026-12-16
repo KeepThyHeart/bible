@@ -125,7 +125,11 @@ describe('Strong\'s Routes — lookup', () => {
     const res = await request(app).get('/api/strongs/H430');
 
     expect(res.status).toBe(200);
-    expect(res.body.word).toBe('elohiym');
+    // Older modules carry no Hebrew lemma (word = raw key), so the route falls back to the
+    // transliteration; rebuilt modules store the lemma in `word`, and the route returns it
+    // with the transliteration alongside. Either way the raw key must not leak.
+    expect(['elohiym', 'אֱלֹהִים']).toContain(res.body.word);
+    if (res.body.word !== 'elohiym') expect(res.body.transliteration).toBe('elohiym');
     expect(res.body.pronunciation).toBe("el-o-heem'");
   });
 });

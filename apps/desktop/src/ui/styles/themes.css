@@ -2394,21 +2394,22 @@
   --theme-verse-select-rgb: 250 204 21;
 }
 
-/* Original-language (Greek/Hebrew) words in Study mode's interlinear. A green
-   that stays apart from the blue Strong's links and the amber selection:
-   green-700 (5.0:1 on white) on light grounds, green-400 (9:1 on near-black)
-   on dark ones. */
+/* Original-language (Greek/Hebrew) words in Study mode's interlinear: a soft
+   steel blue, since each word is its Strong's link, but muted next to the
+   saturated link blue (#2563EB) and well away from the amber selection.
+   Light grounds: #2B6CB0, at least 4.6:1 on every light theme (parchment is
+   the lowest). Dark grounds: #8DBDEB, at least 7.8:1. */
 :root {
-  --theme-interlinear-original: #15803D;
-  --theme-interlinear-original-hover: #166534;
+  --theme-interlinear-original: #2B6CB0;
+  --theme-interlinear-original-hover: #1E4E8C;
 }
 [data-theme="dark"],
 [data-theme="midnight"],
 [data-theme="high-contrast"],
 [data-theme="slate"],
 [data-theme="sunset"] {
-  --theme-interlinear-original: #4ADE80;
-  --theme-interlinear-original-hover: #86EFAC;
+  --theme-interlinear-original: #8DBDEB;
+  --theme-interlinear-original-hover: #B9D7F4;
 }
 
 :root {
@@ -2637,6 +2638,47 @@
 .reading-mode .verse-in-range:not(.verse-selected),
 [dir="rtl"] .reading-mode .verse-in-range:not(.verse-selected) {
   box-shadow: none;
+}
+
+/*
+  Reading mode options (Typography > Reading layout).
+
+  Verse numbers: small and raised, like a printed Bible, so they mark the place
+  without breaking the line. They sit outside the verse's highlightable words.
+
+  One verse per line: each verse becomes a block inside its paragraph, so the
+  paragraph still groups the verses and its spacing still separates them. The
+  selection fill is then a plain block, so the accent bar (and the range bar)
+  comes back, as in Standard mode.
+*/
+.reading-verse-number {
+  font-size: 0.62em;
+  font-weight: 700;
+  vertical-align: super;
+  line-height: 0;
+  margin-inline-end: 0.2em;
+  color: var(--theme-accent-primary);
+  user-select: none;
+}
+
+.reading-layout-verses .verse-row {
+  display: block;
+}
+
+.reading-layout-verses .verse-selected {
+  box-shadow: inset 3px 0 0 0 var(--theme-verse-select-border);
+}
+
+[dir="rtl"] .reading-layout-verses .verse-selected {
+  box-shadow: inset -3px 0 0 0 var(--theme-verse-select-border);
+}
+
+.reading-layout-verses .verse-in-range:not(.verse-selected) {
+  box-shadow: inset 3px 0 0 0 var(--theme-verse-range-border);
+}
+
+[dir="rtl"] .reading-layout-verses .verse-in-range:not(.verse-selected) {
+  box-shadow: inset -3px 0 0 0 var(--theme-verse-range-border);
 }
 
 /* Parallel mode's verse row is a `<tr>`, and under `border-collapse: collapse`

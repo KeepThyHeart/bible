@@ -7,7 +7,7 @@
 // Re-export format system types and functions
 export * from './copyFormats';
 
-import { stripBidiControls, remapVersesForDisplay, type NumberedVerse } from '@bible/core/browser';
+import { applyParagraphSource, stripBidiControls, remapVersesForDisplay, type NumberedVerse } from '@bible/core/browser';
 import { getReferenceNumbering } from './referenceNumbering';
 import { labelForKjvIds } from '../utils/referenceLabels';
 import {
@@ -248,7 +248,12 @@ export function formatVersesWithFormat(
   options: FormatOptions
 ): string {
   const format = getFormatById(formatId) || getDefaultFormat();
-  verses = Array.isArray(verses) ? remapForCopy(verses) : remapForCopy([verses])[0];
+  // Paragraph breaks as on screen: the translation's own, with the shared set
+  // filling gaps. Only the verses being copied are seen, so a chapter counts as
+  // unmarked when the translation marks nothing after verse 1 within the copied
+  // range. Applied on KJV ids, before display renumbering.
+  const withParagraphs = Array.isArray(verses) ? applyParagraphSource(verses) : applyParagraphSource([verses])[0];
+  verses = Array.isArray(withParagraphs) ? remapForCopy(withParagraphs) : remapForCopy([withParagraphs])[0];
   return format.format(verses, context, options, loadCopyFormatSettings());
 }
 

@@ -116,6 +116,10 @@ export type { SavedTemplate } from './Services/CopyService';
 // See `Services/PassageFormat/index.ts` for which export answers which need.
 export * from './Services/PassageFormat';
 
+// --- Paragraph breaks ------------------------------------------------------
+// Translation paragraph markers with a shared, version-independent fallback.
+export * from './Services/Paragraphs';
+
 // --- Dictionary definition rendering ----------------------------------------
 export {
   dictionaryDefinitionToHtml,

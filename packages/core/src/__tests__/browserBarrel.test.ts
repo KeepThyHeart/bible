@@ -139,7 +139,8 @@ describe('@bible/core/browser barrel', { timeout: 60_000 }, () => {
     // met main's 1.0 additions (online meaning search 0190 and the rest; task 0206).
     // Raised by 10: language wave 1 (Synodal display numbering, UI-language default Bible,
     // English-only Ideas heuristic; task 0244).
-    expect(files.size).toBeLessThan(385);
+    // Raised by 5: shared paragraph breaks (`Services/Paragraphs`, 3 files).
+    expect(files.size).toBeLessThan(390);
   });
 
   it('exports the highlight palette helpers the shared UI needs', async () => {

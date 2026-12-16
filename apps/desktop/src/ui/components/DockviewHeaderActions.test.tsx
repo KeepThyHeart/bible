@@ -129,11 +129,16 @@ describe('DockviewHeaderActions collapse control', () => {
     vi.restoreAllMocks();
   });
 
-  it('offers a collapse control in the two-pane split, with no preset active', () => {
+  it('offers a collapse control on the study (trailing) side of the two-pane split, with no preset active', () => {
     // The whole point of this control: collapsing must not happen only as a side
     // effect of applying Reading Mode.
-    renderHeader('group-1', fakeContainerApi(['group-1', 'group-2']));
+    renderHeader('group-2', fakeContainerApi(['group-1', 'group-2']));
     expect(screen.getByTestId('collapse-pane')).toBeInTheDocument();
+  });
+
+  it('is not offered on the Bible (leading) side: the Bible pane cannot be hidden', () => {
+    renderHeader('group-1', fakeContainerApi(['group-1', 'group-2']));
+    expect(screen.queryByTestId('collapse-pane')).toBeNull();
   });
 
   it('is hidden when the workbench is not a plain left/right two-pane split', () => {
@@ -157,24 +162,24 @@ describe('DockviewHeaderActions collapse control', () => {
   });
 
   it('is hidden when collapsing would leave nothing visible', () => {
-    act(() => { useLayoutStore.setState({ collapsedGroups: [{ groupId: 'group-2', axis: 'width' }] }); });
-    renderHeader('group-1', fakeContainerApi(['group-1', 'group-2']));
+    act(() => { useLayoutStore.setState({ collapsedGroups: [{ groupId: 'group-1', axis: 'width' }] }); });
+    renderHeader('group-2', fakeContainerApi(['group-1', 'group-2']));
     expect(screen.queryByTestId('collapse-pane')).toBeNull();
   });
 
   it('is hidden inside a group that is already collapsed', () => {
-    act(() => { useLayoutStore.setState({ collapsedGroups: [{ groupId: 'group-1', axis: 'width' }] }); });
-    renderHeader('group-1', fakeContainerApi(['group-1', 'group-2']));
+    act(() => { useLayoutStore.setState({ collapsedGroups: [{ groupId: 'group-2', axis: 'width' }] }); });
+    renderHeader('group-2', fakeContainerApi(['group-1', 'group-2']));
     expect(screen.queryByTestId('collapse-pane')).toBeNull();
   });
 
   it('collapses its own group when clicked', async () => {
     const collapseGroup = vi.fn().mockReturnValue(true);
     act(() => { useLayoutStore.setState({ collapseGroup }); });
-    renderHeader('group-1', fakeContainerApi(['group-1', 'group-2']));
+    renderHeader('group-2', fakeContainerApi(['group-1', 'group-2']));
 
     await userEvent.click(screen.getByTestId('collapse-pane'));
-    expect(collapseGroup).toHaveBeenCalledWith('group-1');
+    expect(collapseGroup).toHaveBeenCalledWith('group-2');
   });
 });
 

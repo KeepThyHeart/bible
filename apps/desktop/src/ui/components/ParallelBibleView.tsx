@@ -19,6 +19,7 @@ import { isTextSelectionActive } from '../utils/selectionUtils';
 import { getBookName } from '../utils/verseFormatting';
 import { isPrefaceVerse, getSectionHeading, SectionHeadingBlock, PREFACE_TEXT_CLASSNAME } from './bible/SectionHeading';
 import { isInSelectedRange } from '../stores/bible/internals/verseRange';
+import { resolveParagraphStarts } from '@bible/core/browser';
 
 interface BibleVerse {
   verse_id: number;
@@ -240,6 +241,11 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId }) => {
   // One content direction per column: each translation follows its own language.
   const langFor = (abbr: string) => availableBibles.find(b => b.abbreviation === abbr)?.language_code;
 
+  // Paragraph starts per version: each translation's own markers, with the
+  // shared set filling chapters it leaves unmarked.
+  const paragraphStartsByVersion = parallelVersions.map(abbr =>
+    resolveParagraphStarts(versesByVersion.get(abbr) || []));
+
   // Create verse maps for each version
   const verseMaps = parallelVersions.map(abbr => {
     const verses = versesByVersion.get(abbr) || [];
@@ -376,7 +382,7 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId }) => {
                     );
                   }
 
-                  const isParagraphStart = verse.is_paragraph_start;
+                  const isParagraphStart = paragraphStartsByVersion[colIndex].has(verse.verse_id);
                   // verse.verse === 0: a chapter preface/superscription stored as a
                   // literal verse 0 (legacy v1-style data) - no verse-number
                   // affordance, styled as secondary/italic like a heading rather

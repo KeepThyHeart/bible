@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import BiblePane from './BiblePane';
+import { useLayoutStore } from '../stores/useLayoutStore';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
 
 // Mock all the hooks used by BiblePane
 const mockUseBiblePanel = vi.fn();
@@ -104,8 +106,14 @@ vi.mock('./BiblePaneOverlays', () => ({ default: () => <div data-testid="bible-o
 // and the back bar has its own tests. Renders only when there is a preview to
 // return from, so it stands in as `null` here.
 vi.mock('./bible/PreviewBackBar', () => ({ default: () => null }));
+// The provider keeps the last context value, so the handlers it carries can be
+// exercised without rendering the real toolbar.
+const lastContext: { value: any } = { value: null };
 vi.mock('./BiblePaneContext', () => ({
-  BiblePaneProvider: ({ children }: any) => <div>{children}</div>,
+  BiblePaneProvider: ({ children, value }: any) => {
+    lastContext.value = value;
+    return <div>{children}</div>;
+  },
 }));
 
 const defaultPanel = {
@@ -232,5 +240,52 @@ describe('BiblePane', () => {
     });
     render(<BiblePane />);
     expect(screen.getByTestId('bible-pane')).toBeInTheDocument();
+  });
+});
+
+describe('BiblePane display mode and the study pane', () => {
+  const collapse = vi.fn().mockReturnValue(true);
+  const restore = vi.fn();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    usePreferencesStore.getState().resetTypography();
+    useLayoutStore.setState({ collapseStudySideForReading: collapse, restoreStudySideAfterReading: restore });
+  });
+  const withMode = (displayMode: string) => mockUseBiblePanel.mockReturnValue({
+    ...defaultPanel,
+    openTabs: [{ tabId: 'tab1', abbreviation: 'KJV', displayMode }],
+  });
+
+  it('entering Reading mode hides the study side of the layout', () => {
+    withMode('standard');
+    render(<BiblePane panelId="bible_1" />);
+    lastContext.value.handleSetDisplayMode('reading');
+    expect(defaultPanel.setDisplayMode).toHaveBeenCalledWith('tab1', 'reading');
+    expect(collapse).toHaveBeenCalledWith('bible_1');
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it('does not hide it when the reader turned that off', () => {
+    usePreferencesStore.getState().setTypography({ readingHidesStudyPane: false });
+    withMode('standard');
+    render(<BiblePane panelId="bible_1" />);
+    lastContext.value.handleSetDisplayMode('reading');
+    expect(collapse).not.toHaveBeenCalled();
+  });
+
+  it('leaving Reading mode brings it back', () => {
+    withMode('reading');
+    render(<BiblePane panelId="bible_1" />);
+    lastContext.value.handleSetDisplayMode('study');
+    expect(restore).toHaveBeenCalledOnce();
+    expect(collapse).not.toHaveBeenCalled();
+  });
+
+  it('switching between the other modes touches neither', () => {
+    withMode('standard');
+    render(<BiblePane panelId="bible_1" />);
+    lastContext.value.handleSetDisplayMode('study');
+    expect(collapse).not.toHaveBeenCalled();
+    expect(restore).not.toHaveBeenCalled();
   });
 });

@@ -66,6 +66,7 @@ export function BarChart({ points, unit, showPrev, height = 180 }: {
             <div
               class="tip"
               role="tooltip"
+              // rtl-physical: tooltip anchored to a chart x-position (bar index); the bars run left-to-right in data order
               style={{ left: `${((hover + 0.5) / n) * 100}%`, bottom: `${Math.min(92, (Math.max(hp.value, withPrev ? hp.prev ?? 0 : 0) / top) * 100 + 4)}%` }}
             >
               <strong>{hp.title}</strong>

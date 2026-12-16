@@ -228,6 +228,20 @@ describe('BibleToolbar — settings panel', () => {
     expect(screen.queryByTestId('bible-settings-width')).not.toBeInTheDocument();
   });
 
+  it('has no paragraph break setting (translation breaks, gaps filled, always)', () => {
+    render(<BibleToolbar />);
+    openPanel();
+    expect(screen.queryByTestId('bible-settings-paragraphs')).not.toBeInTheDocument();
+  });
+
+  it('leaves Reading mode options to the Reading controls strip above the text', () => {
+    h.ctx.value = makeCtx({ displayMode: 'reading' });
+    render(<BibleToolbar />);
+    openPanel();
+    expect(screen.queryByTestId('reading-controls')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('reading-verse-numbers')).not.toBeInTheDocument();
+  });
+
   it('links to the full Typography preferences and closes', () => {
     const section = vi.fn();
     window.addEventListener('open-preferences-section', section);

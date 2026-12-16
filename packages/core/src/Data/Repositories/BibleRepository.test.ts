@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { BibleRepository } from './BibleRepository';
 import { KJVTestHelper } from '../../__tests__/helpers/KJVTestHelper';
+import { TestSqliteProvider } from '../../__tests__/helpers/TestSqliteProvider';
 import { Book, VerseIdHelper } from '../Core/Types';
 import { IndexDocument } from '../Access/KeywordTypes';
 
@@ -439,41 +440,57 @@ describe.skipIf(!KJV_AVAILABLE)('BibleRepository', () => {
       // handler) threw "Cannot read properties of null (reading 'replace')".
       // The handler's catch swallowed it and returned {}, silently dropping
       // interlinear data for every OT chapter.
-      it('maps a NULL original_word to undefined rather than null', () => {
-        const words = repository.getInterlinearWords(1001001); // Genesis 1:1
+      // The assertions run against a small in-memory table rather than the
+      // downloaded KJV module: whether that module leaves Hebrew surface forms
+      // NULL depends on the module build (CI's fresh download populates them),
+      // so asserting it against real data made these tests pass or fail with
+      // the data, not with the mapping they are about.
+      describe('NULL original_word mapping (in-memory fixture)', () => {
+        let mem: TestSqliteProvider;
+        let memRepo: BibleRepository;
 
-        expect(words.length).toBeGreaterThan(0);
+        beforeAll(() => {
+          mem = new TestSqliteProvider(':memory:');
+          mem.exec(`CREATE TABLE interlinear_word (
+            interlinear_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            verse_id INTEGER NOT NULL,
+            word_position_start INTEGER NOT NULL,
+            word_position_end INTEGER NOT NULL,
+            original_word TEXT, transliteration TEXT, strongs_number TEXT,
+            morphology TEXT, lemma TEXT, gloss TEXT,
+            extra_word_positions TEXT, metadata TEXT
+          )`);
+          // Genesis 1:1 (OT, no surface forms) and John 3:16 (NT, with one).
+          mem.execute(`INSERT INTO interlinear_word
+            (verse_id, word_position_start, word_position_end, original_word, strongs_number, lemma, gloss)
+            VALUES (1001001, 0, 0, NULL, 'H7225', 'reshith', 'beginning'),
+                   (1001001, 1, 1, NULL, 'H1254', 'bara', 'created'),
+                   (43003016, 0, 0, 'Οὕτως', 'G3779', 'οὕτω', 'thus')`);
+          memRepo = new BibleRepository(mem);
+        });
 
-        const provider = KJVTestHelper.getKJVProvider();
-        const nullCount = provider.queryOne<{ count: number }>(
-          'SELECT COUNT(*) as count FROM interlinear_word WHERE verse_id = 1001001 AND original_word IS NULL'
-        );
-        // Guard the guard: if a future module build populates Hebrew surface
-        // forms this assertion is what tells us the fixture changed shape.
-        expect(nullCount!.count).toBeGreaterThan(0);
+        afterAll(() => mem.close());
 
-        const fromNull = words.filter(w => w.originalWord === undefined);
-        expect(fromNull.length).toBe(nullCount!.count);
-        // Never null - consumers narrow on `undefined`, and `?? ''` / `|| ''`
-        // both work, but `word.originalWord.replace(...)` must not be reachable.
-        expect(words.every(w => w.originalWord !== null)).toBe(true);
+        it('maps a NULL original_word to undefined rather than null', () => {
+          const words = memRepo.getInterlinearWords(1001001);
 
-        // The row is still worth rendering: the payload lives in the other columns.
-        const [first] = fromNull;
-        expect(first!.strongsNumber).toMatch(/^H/);
-      });
+          expect(words.length).toBe(2);
+          // Never null - consumers narrow on `undefined`, and `?? ''` / `|| ''`
+          // both work, but `word.originalWord.replace(...)` must not be reachable.
+          expect(words.every(w => w.originalWord === undefined)).toBe(true);
+          expect(words.every(w => w.originalWord !== null)).toBe(true);
+          // The row is still worth rendering: the payload lives in the other columns.
+          expect(words[0]!.strongsNumber).toMatch(/^H/);
+        });
 
-      // The two shapes must agree; the chapter batch is the path that crashed.
-      it('maps NULL original_word consistently in the chapter batch', () => {
-        const wordsMap = repository.getInterlinearWordsForChapter(1, 1); // Genesis 1
+        it('maps NULL original_word consistently in the chapter batch', () => {
+          const ot = Array.from(memRepo.getInterlinearWordsForChapter(1, 1).values()).flat();
+          expect(ot.length).toBe(2);
+          expect(ot.every(w => w.originalWord === undefined)).toBe(true);
 
-        expect(wordsMap.size).toBeGreaterThan(0);
-
-        const all = Array.from(wordsMap.values()).flat();
-        expect(all.length).toBeGreaterThan(0);
-        expect(all.every(w => w.originalWord !== null)).toBe(true);
-        // The OT half of the fixture has no surface forms at all.
-        expect(all.some(w => w.originalWord === undefined)).toBe(true);
+          const nt = Array.from(memRepo.getInterlinearWordsForChapter(43, 3).values()).flat();
+          expect(nt.map(w => w.originalWord)).toEqual(['Οὕτως']);
+        });
       });
     });
   });

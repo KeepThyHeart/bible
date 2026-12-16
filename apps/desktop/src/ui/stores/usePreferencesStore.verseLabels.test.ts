@@ -57,3 +57,37 @@ describe('text width preference (one per display mode)', () => {
     expect([standardWidth, readingWidth, studyWidth]).toEqual(['wide', 'wide', 'wide']);
   });
 });
+
+describe('Reading mode preferences', () => {
+  beforeEach(() => usePreferencesStore.getState().resetTypography());
+
+  it('defaults: flowing text, no verse numbers, blank lines between paragraphs, study pane hidden', () => {
+    const { readingLayout, readingVerseNumbers, readingParagraphStyle, readingHidesStudyPane } = usePreferencesStore.getState().typography;
+    expect([readingLayout, readingVerseNumbers, readingParagraphStyle, readingHidesStudyPane])
+      .toEqual(['prose', false, 'space', true]);
+  });
+
+  it('round-trips through the session', () => {
+    usePreferencesStore.getState().setTypography({
+      readingLayout: 'verses', readingVerseNumbers: true, readingParagraphStyle: 'indent',
+    });
+    const data = usePreferencesStore.getState().getSessionData();
+    usePreferencesStore.getState().resetTypography();
+    usePreferencesStore.getState().loadFromSession(data);
+    const { readingLayout, readingVerseNumbers, readingParagraphStyle } = usePreferencesStore.getState().typography;
+    expect([readingLayout, readingVerseNumbers, readingParagraphStyle]).toEqual(['verses', true, 'indent']);
+  });
+
+  it('drops unknown or missing saved values (profiles saved before these settings existed)', () => {
+    const data = usePreferencesStore.getState().getSessionData();
+    usePreferencesStore.getState().loadFromSession({
+      ...data,
+      typography: {
+        ...data.typography, readingLayout: 'columns', readingVerseNumbers: 'yes', readingParagraphStyle: undefined, readingHidesStudyPane: 1,
+      } as never,
+    });
+    const { readingLayout, readingVerseNumbers, readingParagraphStyle, readingHidesStudyPane } = usePreferencesStore.getState().typography;
+    expect([readingLayout, readingVerseNumbers, readingParagraphStyle, readingHidesStudyPane])
+      .toEqual(['prose', false, 'space', true]);
+  });
+});
