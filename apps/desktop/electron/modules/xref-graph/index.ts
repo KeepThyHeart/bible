@@ -1,5 +1,7 @@
-import type { AggregationModule, ICrossReferenceRepository, XrefGraphIndex, EgoOptions, VerseId } from '@bible/core';
-import { XrefGraphIndexBuilder, XrefGraphService } from '@bible/core';
+import type { XrefGraphIndex, EgoOptions, VerseId } from '@bible/core';
+// TODO(coordinator): import from '@bible/core' once the Services/Api barrel line for xrefgraph lands.
+import { XrefGraphFacade } from '@bible/core/Services/Api/xrefgraph/XrefGraphFacade';
+import { desktopServiceContext } from '../../services/coreServices';
 import { getSharedModuleMetadataRepo } from '../../services/sharedMainDb';
 import { IpcKnownError } from '../../ipc/result';
 import { validateVerseId } from '../../utils/validation';
@@ -18,26 +20,22 @@ import type { FeatureMainModule } from '../FeatureMainModule';
  * fingerprint, so installing a module rebuilds it and nothing else does.
  */
 
-async function loadModules(): Promise<AggregationModule<ICrossReferenceRepository>[]> {
-  const out: AggregationModule<ICrossReferenceRepository>[] = [];
+/** Open every installed cross-reference module (async), so the sync facade finds them loaded. */
+async function ensureModules(): Promise<void> {
   for (const mod of getSharedModuleMetadataRepo().getByType('cross_reference')) {
-    const abbreviation = mod.abbreviation || mod.getAbbreviation();
-    const repository = await ensureXrefRepository(abbreviation);
-    if (repository) out.push({ abbreviation, moduleName: mod.moduleName, repository });
+    await ensureXrefRepository(mod.abbreviation || mod.getAbbreviation());
   }
-  return out;
 }
 
-let cachedIndex: { fingerprint: string; index: XrefGraphIndex } | null = null;
+// One facade for the main process: it caches the index by the installed modules' fingerprint.
+let facade: XrefGraphFacade | null = null;
+function getFacade(): XrefGraphFacade {
+  return (facade ??= new XrefGraphFacade(desktopServiceContext()));
+}
 
 async function getIndex(): Promise<XrefGraphIndex> {
-  const modules = await loadModules();
-  const builder = new XrefGraphIndexBuilder();
-  const fingerprint = builder.fingerprint(modules);
-  if (!cachedIndex || cachedIndex.fingerprint !== fingerprint) {
-    cachedIndex = { fingerprint, index: builder.build(modules) };
-  }
-  return cachedIndex.index;
+  await ensureModules();
+  return getFacade().index();
 }
 
 function checkOptions(opts: EgoOptions): EgoOptions {
@@ -59,14 +57,18 @@ const xrefGraphMainModule: FeatureMainModule = {
   registerIpc(ipc) {
     ipc.handle('getEgoGraph', async (anchor: VerseId, opts: EgoOptions) => {
       validateVerseId(anchor);
-      const service = new XrefGraphService(await loadModules(), getUserXrefRepoForLinks());
-      return service.getEgoGraph(anchor, checkOptions(opts));
+      await ensureModules();
+      return getFacade().egoGraphFor(anchor, checkOptions(opts), getUserXrefRepoForLinks());
     });
 
     ipc.handle('getNeighbours', async (verseId: VerseId, limit?: number) => {
       validateVerseId(verseId);
-      const service = new XrefGraphService(await loadModules(), getUserXrefRepoForLinks());
-      return service.getNeighbours(verseId, typeof limit === 'number' && limit > 0 ? Math.min(limit, 500) : undefined);
+      await ensureModules();
+      return getFacade().neighboursFor(
+        verseId,
+        typeof limit === 'number' && limit > 0 ? Math.min(limit, 500) : undefined,
+        getUserXrefRepoForLinks(),
+      );
     });
 
     ipc.handle('getBookMatrix', async () => (await getIndex()).books);
@@ -83,5 +85,5 @@ export default xrefGraphMainModule;
 
 /** Drop the cached index (tests, and after a module is installed or removed). */
 export function resetXrefGraphIndex(): void {
-  cachedIndex = null;
+  facade?.reset();
 }

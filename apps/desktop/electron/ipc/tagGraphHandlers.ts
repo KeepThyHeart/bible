@@ -23,6 +23,9 @@ import { join } from 'path';
 import { ipcHandler, IpcKnownError } from './handler-helper';
 import { validateString, validatePositiveInt } from '../utils/validation';
 import { getModuleDatabaseRegistry } from '../services/ModuleDatabaseRegistry';
+import { TagGraphService } from '@bible/core/Services/Api/taggraph/TagGraphService';
+import { parseEntityCategory } from '@bible/core/Services/Api/taggraph/categories';
+import { desktopServiceContext, registerDesktopSingle } from '../services/coreServices';
 
 /** Whole-dataset DTO (task 0067), derived from the repository so no extra export is needed. */
 type GenealogyDatasetDto = ReturnType<TagGraphRepository['getGenealogyDataset']>;
@@ -50,20 +53,25 @@ function getTagGraphRepository(): TagGraphRepository | null {
   return tagGraphRepo;
 }
 
+registerDesktopSingle('tagGraph', getTagGraphRepository);
+
+let service: TagGraphService | null = null;
+const tagGraph = (): TagGraphService => (service ??= new TagGraphService(desktopServiceContext()));
+
 /**
  * Narrow an arbitrary string to a valid `EntityCategory` or throw a classified
  * `invalid_input` error. Keeps the renderer-facing surface honest without
  * forcing every handler to repeat the check.
  */
 function toEntityCategory(value: string, fieldName: string): EntityCategory {
-  const allowed: EntityCategory[] = ['people', 'places', 'objects', 'themes'];
-  if (!allowed.includes(value as EntityCategory)) {
+  const cat = parseEntityCategory(value);
+  if (cat === null) {
     throw new IpcKnownError(
       'invalid_input',
-      `Invalid ${fieldName}: must be one of ${allowed.join(', ')}`
+      `Invalid ${fieldName}: must be one of people, places, objects, themes`
     );
   }
-  return value as EntityCategory;
+  return cat;
 }
 
 export function registerTagGraphHandlers(_ipcMain: IpcMain): void {
@@ -75,21 +83,13 @@ export function registerTagGraphHandlers(_ipcMain: IpcMain): void {
     validateString(entityId, 'entityId', 200);
     validateString(category, 'category', 50);
     const cat = toEntityCategory(category, 'category');
-    const repo = getTagGraphRepository();
-    if (!repo) return null;
-
-    switch (cat) {
-      case 'people':
-        return repo.getPerson(entityId) ?? null;
-      case 'places':
-        return repo.getPlace(entityId) ?? null;
-      case 'objects':
-        return repo.getObject(entityId) ?? null;
-      case 'themes':
-        return repo.getTheme(entityId) ?? null;
-      default:
-        return repo.getEntity(entityId, cat) ?? null;
-    }
+    return tagGraph().getEntity(cat, entityId) as
+      | TagGraphEntity
+      | PersonEntity
+      | PlaceEntity
+      | ObjectEntity
+      | ThemeEntity
+      | null;
   });
 
   // Get associations for an entity
@@ -99,9 +99,7 @@ export function registerTagGraphHandlers(_ipcMain: IpcMain): void {
       validateString(entityId, 'entityId', 200);
       validateString(category, 'category', 50);
       const cat = toEntityCategory(category, 'category');
-      const repo = getTagGraphRepository();
-      if (!repo) return [];
-      return repo.getAssociationsForEntity(entityId, cat);
+      return tagGraph().getAssociations(cat, entityId) as unknown as TagAssociation[];
     }
   );
 
@@ -110,9 +108,7 @@ export function registerTagGraphHandlers(_ipcMain: IpcMain): void {
     'tagGraph:getPeopleRelationships',
     (personId) => {
       validateString(personId, 'personId', 200);
-      const repo = getTagGraphRepository();
-      if (!repo) return [];
-      return repo.getPeopleRelationships(personId);
+      return tagGraph().peopleRelationships(personId);
     }
   );
 
@@ -122,9 +118,7 @@ export function registerTagGraphHandlers(_ipcMain: IpcMain): void {
     (query, categories) => {
       validateString(query, 'search query', 500);
       const cats = categories?.map((c) => toEntityCategory(c, 'category'));
-      const repo = getTagGraphRepository();
-      if (!repo) return [];
-      return repo.searchEntities(query, cats);
+      return tagGraph().rawSearch(query, cats);
     }
   );
 
@@ -135,9 +129,7 @@ export function registerTagGraphHandlers(_ipcMain: IpcMain): void {
       validateString(entityId, 'entityId', 200);
       validateString(category, 'category', 50);
       const cat = toEntityCategory(category, 'category');
-      const repo = getTagGraphRepository();
-      if (!repo) return [];
-      return repo.getEntityAliases(entityId, cat);
+      return tagGraph().entityAliases(entityId, cat);
     }
   );
 
@@ -151,9 +143,7 @@ export function registerTagGraphHandlers(_ipcMain: IpcMain): void {
         validateString(sourceModule, 'sourceModule', 200);
       }
       const cat = toEntityCategory(category, 'category');
-      const repo = getTagGraphRepository();
-      if (!repo) return [];
-      return repo.getTopicLinksForEntity(entityId, cat, sourceModule);
+      return tagGraph().rawTopicLinks(entityId, cat, sourceModule);
     }
   );
 
@@ -163,9 +153,7 @@ export function registerTagGraphHandlers(_ipcMain: IpcMain): void {
     (sourceModule, topicId) => {
       validateString(sourceModule, 'sourceModule', 200);
       validatePositiveInt(topicId, 'topicId');
-      const repo = getTagGraphRepository();
-      if (!repo) return null;
-      return repo.getEntityForTopic(sourceModule, topicId) ?? null;
+      return tagGraph().entityForTopic(sourceModule, topicId) ?? null;
     }
   );
 
@@ -174,9 +162,7 @@ export function registerTagGraphHandlers(_ipcMain: IpcMain): void {
     'tagGraph:getEntityByName',
     (name) => {
       validateString(name, 'name', 500);
-      const repo = getTagGraphRepository();
-      if (!repo) return null;
-      return repo.getEntityByName(name) ?? null;
+      return tagGraph().entityByName(name) ?? null;
     }
   );
 
@@ -187,9 +173,7 @@ export function registerTagGraphHandlers(_ipcMain: IpcMain): void {
       validateString(entityId, 'entityId', 200);
       validateString(category, 'category', 50);
       const cat = toEntityCategory(category, 'category');
-      const repo = getTagGraphRepository();
-      if (!repo) return [];
-      return repo.getVersesForEntity(entityId, cat);
+      return tagGraph().getVersesForEntity(cat, entityId) as unknown as EntityVerse[];
     }
   );
 
@@ -200,9 +184,7 @@ export function registerTagGraphHandlers(_ipcMain: IpcMain): void {
       validateString(entityId, 'entityId', 200);
       validateString(category, 'category', 50);
       const cat = toEntityCategory(category, 'category');
-      const repo = getTagGraphRepository();
-      if (!repo) return [];
-      return repo.getFacetsForEntity(entityId, cat);
+      return tagGraph().getFacets(cat, entityId) as unknown as EntityFacet[];
     }
   );
 
@@ -210,9 +192,7 @@ export function registerTagGraphHandlers(_ipcMain: IpcMain): void {
   ipcHandler<[], GenealogyDatasetDto | null>(
     'tagGraph:getGenealogyDataset',
     () => {
-      const repo = getTagGraphRepository();
-      if (!repo) return null;
-      return repo.getGenealogyDataset('genealogy');
+      return tagGraph().getDataset();
     }
   );
 }

@@ -29,6 +29,8 @@ import type {
   WordStudyOverview,
   WordStudySubject,
 } from '@bible/core';
+// TODO(coordinator): import from '@bible/core' once the Services/Api barrel lines for wordstudy/quiz land.
+import { WordStudyFacade } from '@bible/core/Services/Api/wordstudy/WordStudyFacade';
 import { IpcKnownError } from '../../ipc/result';
 import { ensureBibleRepository } from '../../ipc/bibleHandlers';
 import { ensureDictionaryRepository } from '../../ipc/dictionaryHandlers';
@@ -165,7 +167,7 @@ export function validateOccurrenceQuery(value: unknown): WordOccurrenceQuery {
 
 // ---- shared service ---------------------------------------------------------
 
-let service: WordStudyService | null = null;
+let service: WordStudyFacade | null = null;
 let serviceGreek: IDictionaryRepository | null = null;
 let serviceHebrew: IDictionaryRepository | null = null;
 let openBibles = new Map<string, IBibleRepository>();
@@ -193,7 +195,7 @@ async function findStrongsDictionary(kind: 'greek' | 'hebrew'): Promise<IDiction
  * read back from a snapshot; the Strong's dictionaries are re-checked each
  * call so a later install makes the service pick them up.
  */
-async function getService(): Promise<WordStudyService> {
+async function getService(): Promise<WordStudyFacade> {
   const bibles = new Map<string, IBibleRepository>();
   for (const m of listInstalledModules('bible')) {
     const abbr = m.abbreviation;
@@ -213,7 +215,12 @@ async function getService(): Promise<WordStudyService> {
     serviceGreek = greek;
     serviceHebrew = hebrew;
     const family = greek || hebrew ? new WordFamilyService(greek, hebrew) : null;
-    service = new WordStudyService({ bibles: () => openBibles, greek, hebrew, family });
+    // Desktop never gated occurrences on a served-module list: the service answers an empty page.
+    service = new WordStudyFacade(
+      new WordStudyService({ bibles: () => openBibles, greek, hebrew, family }),
+      () => openBibles,
+      { checkModule: false },
+    );
   }
   return service;
 }

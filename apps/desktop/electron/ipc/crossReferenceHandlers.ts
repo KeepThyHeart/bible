@@ -1,6 +1,10 @@
 import { IpcMain } from 'electron';
 import { missingModuleError } from './moduleErrors';
 import { CrossReferenceRepository } from '@bible/core';
+// TODO(coordinator): import from '@bible/core' once the Services/Api barrel line for xref lands.
+import { CrossRefService } from '@bible/core/Services/Api/xref/CrossRefService';
+import type { XrefGroupWithEntries } from '@bible/core/Services/Api/xref/types';
+import { desktopServiceContext, registerDesktopLoader } from '../services/coreServices';
 import { getSharedModuleMetadataRepo } from '../services/sharedMainDb';
 import { ModuleLoader } from '../services/ModuleLoader';
 import { ipcHandler } from './handler-helper';
@@ -8,6 +12,16 @@ import { validateAbbreviation, validateVerseId } from '../utils/validation';
 import type { ExtensionHost } from '../extensions/ExtensionHost';
 
 const loader = new ModuleLoader('cross_reference', 'crossRef');
+registerDesktopLoader('crossRef', loader);
+
+let service: CrossRefService | null = null;
+const xref = (): CrossRefService => (service ??= new CrossRefService(desktopServiceContext()));
+
+/** A reply from the service, or the classified "module missing" error desktop has always thrown. */
+function found<T>(value: T | null, abbreviation: string): T {
+  if (value === null) throw missingModuleError(loader, abbreviation, `Cross-reference module not found: ${abbreviation}`);
+  return value;
+}
 
 /**
  * Options for `registerCrossReferenceHandlers`. `getExtensionHost` is a
@@ -18,10 +32,6 @@ const loader = new ModuleLoader('cross_reference', 'crossRef');
  */
 export interface CrossReferenceHandlersOptions {
   getExtensionHost?: () => ExtensionHost | null | undefined;
-}
-
-function getXrefRepository(abbreviation: string): CrossReferenceRepository | null {
-  return loader.get(abbreviation);
 }
 
 /** Opens (once) and returns a cross-reference module's repository; shared with the graph handlers (task 0068). */
@@ -39,44 +49,23 @@ interface XrefModuleSummary {
   database_path: string;
 }
 
-interface XrefGroupDto {
-  group_id: number | undefined;
-  verse_id: number;
-  /** End of the group's source passage (inclusive); equals `verse_id` for a single verse. */
-  verse_id_end: number;
-  phrase: string | undefined;
-  sort_order: number | undefined;
-  metadata: unknown;
-}
-
-interface XrefEntryDto {
-  entry_id: number | undefined;
-  group_id: number | undefined;
-  target_verse_id: number;
-  target_verse_end_id: number | undefined;
-  note: string | undefined;
-  sort_order: number | undefined;
-  metadata: unknown;
-}
-
-interface XrefGroupWithEntries {
-  group: XrefGroupDto;
-  entries: XrefEntryDto[];
-}
-
-interface XrefReverseRefDto {
-  source_verse_id: number;
-  phrase: string | undefined;
-  note: string | undefined;
-}
-
 /**
- * A reverse reference plus the passage it cites, so one chapter-wide reply can
- * be split per verse in the renderer.
+ * An extension-contributed `CrossReferenceDto` as its own single-entry group (the flat DTO has no
+ * group/phrase concept of its own).
  */
-interface XrefRangeReverseRefDto extends XrefReverseRefDto {
-  target_verse_id_start: number;
-  target_verse_id_end: number;
+function extensionGroup(dto: {
+  fromVerseId: number; toVerseId: number; toEndVerseId?: number; note?: string; source?: string; metadata?: Record<string, unknown>;
+}): XrefGroupWithEntries {
+  return {
+    group: {
+      group_id: undefined, verse_id: dto.fromVerseId, verse_id_end: dto.fromVerseId,
+      phrase: undefined, sort_order: undefined, metadata: dto.metadata,
+    },
+    entries: [{
+      entry_id: undefined, group_id: undefined, target_verse_id: dto.toVerseId, target_verse_end_id: dto.toEndVerseId,
+      note: dto.note, sort_order: undefined, metadata: { source: dto.source, ...dto.metadata },
+    }],
+  };
 }
 
 export function registerCrossReferenceHandlers(
@@ -98,155 +87,51 @@ export function registerCrossReferenceHandlers(
     }));
   });
 
-  // Get phrase-grouped cross-references for a verse (with entries)
+  // Phrase-grouped cross-references for a verse (with entries), plus extension contributions.
   ipcHandler<[string, number], XrefGroupWithEntries[]>('xref:getGroupsForVerse', async (abbreviation, verseId) => {
     validateAbbreviation(abbreviation);
     validateVerseId(verseId);
-    // One `ensure()` per handler (task 0034, 0029 design doc §04 S3b) - every
-    // other `getXrefRepository` call in this file stays the plain
-    // synchronous `.get()` it always was.
+    // One `ensure()` per handler (task 0034): every other call in this file is the plain synchronous `.get()`.
     await loader.ensure(abbreviation);
-    const repo = getXrefRepository(abbreviation);
-    if (!repo) throw missingModuleError(loader, abbreviation, `Cross-reference module not found: ${abbreviation}`);
+    const builtIn = found(xref().groupsFull(abbreviation, verseId), abbreviation);
 
-    const groupsWithEntries = repo.getGroupsWithEntries(verseId);
-    const builtIn: XrefGroupWithEntries[] = groupsWithEntries.map(({ group, entries }) => ({
-      group: {
-        group_id: group.groupId,
-        verse_id: group.verseId,
-        verse_id_end: group.verseIdEnd,
-        phrase: group.phrase,
-        sort_order: group.sortOrder,
-        metadata: group.metadata
-      },
-      entries: entries.map(e => ({
-        entry_id: e.entryId,
-        group_id: e.groupId,
-        target_verse_id: e.targetVerseId,
-        target_verse_end_id: e.targetVerseEndId,
-        note: e.note,
-        sort_order: e.sortOrder,
-        metadata: e.metadata
-      }))
-    }));
-
-    // `crossReferences.requested` (task 0024 round 3, P0.3) lets an
-    // extension contribute its own cross references - a user's own set, or
-    // a module format the host does not read natively - merged in *after*
-    // the built-ins, per `design-p0.3-p2.14-event-system.md` §5.2. Each
-    // contributed `CrossReferenceDto` becomes its own single-entry group,
-    // since the flat DTO shape has no group/phrase concept of its own.
+    // `crossReferences.requested` (task 0024 round 3, P0.3): an extension can contribute its own
+    // cross references, merged in *after* the built-ins.
     const host = opts.getExtensionHost?.();
     if (!host) return builtIn;
     const contributed = await host.dispatchExtensionPoint('crossReferences.requested', { verseId });
-    if (contributed.length === 0) return builtIn;
-    const fromExtensions: XrefGroupWithEntries[] = contributed.map((dto) => ({
-      group: {
-        group_id: undefined,
-        verse_id: dto.fromVerseId,
-        verse_id_end: dto.fromVerseId,
-        phrase: undefined,
-        sort_order: undefined,
-        metadata: dto.metadata,
-      },
-      entries: [
-        {
-          entry_id: undefined,
-          group_id: undefined,
-          target_verse_id: dto.toVerseId,
-          target_verse_end_id: dto.toEndVerseId,
-          note: dto.note,
-          sort_order: undefined,
-          metadata: { source: dto.source, ...dto.metadata },
-        },
-      ],
-    }));
-    return [...builtIn, ...fromExtensions];
+    return contributed.length === 0 ? builtIn : [...builtIn, ...contributed.map(extensionGroup)];
   });
 
-  // Phrase-grouped cross-references for a whole verse RANGE (one chapter).
-  //
-  // Study mode asked `xref:getGroupsForVerse` once per verse per module - ~31
-  // round trips for a chapter - and each reply arrived at a different moment,
-  // so the pane visibly reflowed as they landed. This is the same data in one
-  // call, tagged with each group's own anchor range so the renderer can
-  // attribute a group to the verses it covers.
-  ipcHandler<[string, number, number], XrefGroupWithEntries[]>(
-    'xref:getGroupsForRange',
-    async (abbreviation, startVerseId, endVerseId) => {
-      validateAbbreviation(abbreviation);
-      validateVerseId(startVerseId);
-      validateVerseId(endVerseId);
-      const repo = getXrefRepository(abbreviation);
-      if (!repo) throw missingModuleError(loader, abbreviation, `Cross-reference module not found: ${abbreviation}`);
+  // Phrase-grouped cross-references for a whole verse RANGE (one chapter) in one call, so study
+  // mode does not make ~31 round trips and reflow as each reply lands.
+  ipcHandler<[string, number, number], XrefGroupWithEntries[]>('xref:getGroupsForRange', (abbreviation, startVerseId, endVerseId) => {
+    validateAbbreviation(abbreviation);
+    validateVerseId(startVerseId);
+    validateVerseId(endVerseId);
+    return found(xref().groupsForRange(abbreviation, startVerseId, endVerseId), abbreviation);
+  });
 
-      const groupsWithEntries = repo.getGroupsWithEntriesForRange(startVerseId, endVerseId);
-      return groupsWithEntries.map(({ group, entries }) => ({
-        group: {
-          group_id: group.groupId,
-          verse_id: group.verseId,
-          verse_id_end: group.verseIdEnd,
-          phrase: group.phrase,
-          sort_order: group.sortOrder,
-          metadata: group.metadata
-        },
-        entries: entries.map(e => ({
-          entry_id: e.entryId,
-          group_id: e.groupId,
-          target_verse_id: e.targetVerseId,
-          target_verse_end_id: e.targetVerseEndId,
-          note: e.note,
-          sort_order: e.sortOrder,
-          metadata: e.metadata
-        }))
-      }));
-    }
-  );
-
-  // Reverse lookup for a whole verse RANGE - the "Cited in" row's data for one
-  // chapter in a single call, instead of one call per verse per module.
-  ipcHandler<[string, number, number], XrefRangeReverseRefDto[]>(
-    'xref:getReverseReferencesForRange',
-    async (abbreviation, startVerseId, endVerseId) => {
-      validateAbbreviation(abbreviation);
-      validateVerseId(startVerseId);
-      validateVerseId(endVerseId);
-      const repo = getXrefRepository(abbreviation);
-      if (!repo) throw missingModuleError(loader, abbreviation, `Cross-reference module not found: ${abbreviation}`);
-
-      return repo.getReverseReferencesForRange(startVerseId, endVerseId).map(r => ({
-        source_verse_id: r.sourceVerseId,
-        phrase: r.phrase,
-        note: r.note,
-        target_verse_id_start: r.targetVerseIdStart,
-        target_verse_id_end: r.targetVerseIdEnd
-      }));
-    }
-  );
+  // Reverse lookup for a whole verse RANGE: the "Cited in" row's data for one chapter in one call.
+  ipcHandler('xref:getReverseReferencesForRange', (abbreviation: string, startVerseId: number, endVerseId: number) => {
+    validateAbbreviation(abbreviation);
+    validateVerseId(startVerseId);
+    validateVerseId(endVerseId);
+    return found(xref().reverseReferencesForRange(abbreviation, startVerseId, endVerseId), abbreviation);
+  });
 
   // Reverse lookup: where is this verse referenced?
-  ipcHandler<[string, number], XrefReverseRefDto[]>('xref:getReverseReferences', async (abbreviation, verseId) => {
+  ipcHandler('xref:getReverseReferences', (abbreviation: string, verseId: number) => {
     validateAbbreviation(abbreviation);
     validateVerseId(verseId);
-    const repo = getXrefRepository(abbreviation);
-    if (!repo) throw missingModuleError(loader, abbreviation, `Cross-reference module not found: ${abbreviation}`);
-
-    const refs = repo.getReverseReferences(verseId);
-    return refs.map(r => ({
-      source_verse_id: r.sourceVerseId,
-      phrase: r.phrase,
-      note: r.note
-    }));
+    return found(xref().reverseReferences(abbreviation, verseId), abbreviation);
   });
 
   // Entry count for a verse (for badge display)
-  ipcHandler<[string, number], number>('xref:getEntryCount', async (abbreviation, verseId) => {
+  ipcHandler<[string, number], number>('xref:getEntryCount', (abbreviation, verseId) => {
     validateAbbreviation(abbreviation);
     validateVerseId(verseId);
-    const repo = getXrefRepository(abbreviation);
-    if (!repo) throw missingModuleError(loader, abbreviation, `Cross-reference module not found: ${abbreviation}`);
-
-    return repo.getEntryCount(verseId);
+    return found(xref().entryCountOrNull(abbreviation, verseId), abbreviation);
   });
 }
 

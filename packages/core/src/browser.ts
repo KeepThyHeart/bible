@@ -424,3 +424,6 @@ export * from './Services/Api/ServiceError';
 export * from './Services/Api/ServiceContext';
 export * from './Services/Api/types';
 export * from './Services/Api/rpc';
+export * from './Services/Api/modules/siteSettingsModel';
+export * from './Services/Api/modules/types';
+export * from './Services/Api/modules/ModuleListService';

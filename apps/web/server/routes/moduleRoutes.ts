@@ -6,14 +6,15 @@ import { createRequire } from 'module';
 import type { Request } from 'express';
 import BetterSqlite3 from 'better-sqlite3-web';
 import type { DatabaseManager } from '../DatabaseManager.js';
-import type { ModuleType, ContentShape } from '@bible/core';
+import type { ModuleType, ContentShape, ServiceContext } from '@bible/core';
 import { validateModuleName } from '../utils/validation.js';
 import { sendError, ErrorCodes } from '../utils/errorResponse.js';
 import { sendExtraError, ExtraErrorCodes } from '../utils/apiErrors.js';
 import { createClientQuota } from '../utils/clientQuota.js';
 import type { SiteSettings } from '../siteSettings.js';
-import { getSettingsKey, isModuleActive, getModuleEntry, buildDescriptions, buildSortOrders } from '../siteSettings.js';
+import { getSettingsKey, isModuleActive } from '../siteSettings.js';
 import { registerRoute } from './routeRegistry.js';
+import { serve } from './serve.js';
 
 // `@bible/core` is CJS; Node ESM can't do named *value* imports from it (only
 // type imports, which are erased at compile time -- see `ModuleType` above).
@@ -39,7 +40,7 @@ const CONTENT_MAP: Record<ModuleType, readonly ContentShape[]> = require('@bible
  * import under Node, so this comes through `require` like CONTENT_MAP (a named
  * import crashed the server at startup).
  */
-const { displayVersificationOf } = require('@bible/core') as Pick<typeof import('@bible/core'), 'displayVersificationOf'>;
+const { ModuleListService } = require('@bible/core') as Pick<typeof import('@bible/core'), 'ModuleListService'>;
 
 /** Suffix of the pre-compressed sibling written beside a cached lite copy. */
 const GZ_SUFFIX = '.gz';
@@ -359,80 +360,33 @@ export function createModuleRoutes(db: DatabaseManager, siteSettings: SiteSettin
     mkdirSync(liteCacheDir, { recursive: true });
   }
 
-  router.get('/modules', (_req, res) => {
-    try {
-      // Fail-safe: no settings.json means no modules visible
-      if (!siteSettings) {
-        res.json([]);
-        return;
-      }
+  // Module lists, books and sections: core's ModuleListService builds them (web shapes).
+  const list = new ModuleListService(
+    {
+      modules: {
+        list: (t: ModuleType) => db.getModuleMetadataRepo().getByType(t),
+        listAll: () => db.getModuleMetadataRepo().getAll(),
+        books: () => db.getBookRepo(),
+      },
+      limits: {},
+    } as unknown as ServiceContext,
+    siteSettings, // null = no settings.json: fail-safe, nothing visible
+  );
 
-      const type = _req.query.type as ModuleType | undefined;
-      const repo = db.getModuleMetadataRepo();
-      const modules = type ? repo.getByType(type) : repo.getAll();
-
-      const filtered = modules.filter((m) => isModuleVisible(siteSettings, m));
-
-      res.json(filtered.map((m) => {
-        const abbr = m.abbreviation || m.getAbbreviation();
-        const settingsKey = getSettingsKey(m.moduleType);
-        const entry = settingsKey ? getModuleEntry(siteSettings[settingsKey], abbr || '') : undefined;
-        return {
-          module_id: m.moduleId,
-          abbreviation: entry?.shortName || abbr,
-          name: entry?.title || m.moduleName,
-          type: m.moduleType,
-          language_code: m.languageCode,
-          display_versification: displayVersificationOf(m.metadata),
-        };
-      }));
-    } catch (error) {
-      console.error('Error getting modules:', error);
-      sendError(res, 500, ErrorCodes.INTERNAL_ERROR, 'Failed to get modules');
-    }
+  router.get('/modules', (req, res) => {
+    void serve(res, () => list.listModules(req.query.type as ModuleType | undefined), {
+      log: 'Error getting modules:',
+      failMessage: 'Failed to get modules',
+    });
   });
 
   // Module sections and descriptions for client UI grouping
   router.get('/module-sections', (_req, res) => {
-    if (!siteSettings) {
-      res.json({ configured: false });
-      return;
-    }
-    res.json({
-      configured: true,
-      about: siteSettings.about || null,
-      bibles: {
-        sections: siteSettings.bibles?.sections || [],
-        descriptions: buildDescriptions(siteSettings.bibles),
-        sortOrders: buildSortOrders(siteSettings.bibles),
-      },
-      commentaries: {
-        sections: siteSettings.commentaries?.sections || [],
-        descriptions: buildDescriptions(siteSettings.commentaries),
-        sortOrders: buildSortOrders(siteSettings.commentaries),
-      },
-      dictionaries: {
-        sections: siteSettings.dictionaries?.sections || [],
-        descriptions: buildDescriptions(siteSettings.dictionaries),
-        sortOrders: buildSortOrders(siteSettings.dictionaries),
-      },
-    });
+    res.json(list.getModuleSections());
   });
 
   router.get('/books', (_req, res) => {
-    try {
-      const books = db.getBookRepo().getAll();
-      res.json(books.map((b) => ({
-        book_number: b.bookNumber,
-        book_name: b.bookName,
-        book_abbreviation: b.bookAbbreviation,
-        testament: b.testament,
-        chapter_count: b.chapterCount,
-      })));
-    } catch (error) {
-      console.error('Error getting books:', error);
-      sendError(res, 500, ErrorCodes.INTERNAL_ERROR, 'Failed to get books');
-    }
+    void serve(res, () => list.getBooks(), { log: 'Error getting books:', failMessage: 'Failed to get books' });
   });
 
   // Download a Bible module DB for offline use

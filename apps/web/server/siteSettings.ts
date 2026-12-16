@@ -1,33 +1,20 @@
 import { resolve } from 'path';
 import { existsSync, readFileSync } from 'fs';
+import { createRequire } from 'module';
+import type { SiteSettings } from '@bible/core';
 
-// ─── Types ───────────────────────────────────────────────────────────────
+// ─── Types and helpers (moved to @bible/core: Services/Api/modules/siteSettingsModel) ───
 
-export interface ModuleEntry {
-  active: boolean;
-  shortName?: string;
-  title?: string;
-  description?: string;
-  sortOrder?: number;
-}
+export type {
+  ModuleEntry,
+  ModuleSection,
+  ModuleTypeConfig,
+  SiteSettings,
+} from '@bible/core';
 
-export interface ModuleSection {
-  title: string;
-  helpText?: string;
-  modules: string[];
-}
-
-export interface ModuleTypeConfig {
-  modules: Record<string, ModuleEntry>;
-  sections: ModuleSection[];
-}
-
-export interface SiteSettings {
-  about?: string;
-  bibles?: ModuleTypeConfig;
-  commentaries?: ModuleTypeConfig;
-  dictionaries?: ModuleTypeConfig;
-}
+// `@bible/core` is CJS: values come through `require`, like server/core.ts does.
+const core = createRequire(import.meta.url)('@bible/core') as typeof import('@bible/core');
+export const { getSettingsKey, isModuleActive, getModuleEntry, buildSortOrders, buildDescriptions } = core;
 
 // ─── Loader ──────────────────────────────────────────────────────────────
 
@@ -52,58 +39,4 @@ export function loadSiteSettings(dataDir: string): SiteSettings | null {
     console.error(`[Server] Failed to load settings.json: ${err.message}`);
     return null;
   }
-}
-
-// ─── Helpers ─────────────────────────────────────────────────────────────
-
-/** Map module type strings to the settings key. Returns null for types not managed by settings. */
-export function getSettingsKey(moduleType: string): keyof Pick<SiteSettings, 'bibles' | 'commentaries' | 'dictionaries'> | null {
-  switch (moduleType) {
-    case 'bible': return 'bibles';
-    case 'commentary': return 'commentaries';
-    case 'dictionary': return 'dictionaries';
-    default: return null;
-  }
-}
-
-/** Check if a module is active in settings (case-insensitive abbreviation lookup). */
-export function isModuleActive(config: ModuleTypeConfig | undefined, abbreviation: string): boolean {
-  if (!config) return false;
-  // Case-insensitive lookup
-  const key = Object.keys(config.modules).find(k => k.toLowerCase() === abbreviation.toLowerCase());
-  if (!key) return false;
-  return config.modules[key].active;
-}
-
-/** Get module entry from config (case-insensitive). */
-export function getModuleEntry(config: ModuleTypeConfig | undefined, abbreviation: string): ModuleEntry | undefined {
-  if (!config) return undefined;
-  const key = Object.keys(config.modules).find(k => k.toLowerCase() === abbreviation.toLowerCase());
-  return key ? config.modules[key] : undefined;
-}
-
-/** Build sort order map from a module type config. Only includes modules with explicit sortOrder. */
-export function buildSortOrders(config: ModuleTypeConfig | undefined): Record<string, number> {
-  if (!config) return {};
-  const result: Record<string, number> = {};
-  for (const [abbr, entry] of Object.entries(config.modules)) {
-    if (typeof entry.sortOrder === 'number') {
-      result[abbr] = entry.sortOrder;
-    }
-  }
-  return result;
-}
-
-/** Build description overrides from a module type config. */
-export function buildDescriptions(config: ModuleTypeConfig | undefined): Record<string, { title?: string; description?: string }> {
-  if (!config) return {};
-  const result: Record<string, { title?: string; description?: string }> = {};
-  for (const [abbr, entry] of Object.entries(config.modules)) {
-    if (entry.title || entry.description) {
-      result[abbr] = {};
-      if (entry.title) result[abbr].title = entry.title;
-      if (entry.description) result[abbr].description = entry.description;
-    }
-  }
-  return result;
 }
