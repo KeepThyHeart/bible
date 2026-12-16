@@ -9,12 +9,13 @@
 
 import { getPhoneModuleCall } from './phoneBackend';
 import type { PoolModuleInfo } from '../offline/moduleAssets';
-import type { LocalCall } from '../local/PoolAssetStore';
+import { withImportLock, type LocalCall } from '../local/PoolAssetStore';
+import { QUOTA_TAG, UNSUPPORTED_TAG, hasTag, isQuotaError, stripTag } from '../local/errors';
 
 const SQLITE_MAGIC = 'SQLite format 3\u0000';
 
 export class ImportError extends Error {
-  constructor(readonly code: 'name' | 'not_sqlite' | 'unsupported' | 'read', message: string) {
+  constructor(readonly code: 'name' | 'not_sqlite' | 'unsupported' | 'read' | 'quota', message: string) {
     super(message);
     this.name = 'ImportError';
   }
@@ -47,7 +48,21 @@ const SLICE = 1024 * 1024;
  * Phone path: stream the picked file (unpacked when gzip) through the worker's import calls, one acknowledged 1 MiB
  * chunk at a time, then register the module as installed. The worker checks the SQLite header and the module identity.
  */
-async function importViaWorker(call: LocalCall, url: string, abbr: string, deps: ImportDeps): Promise<ImportResult> {
+function importViaWorker(call: LocalCall, url: string, abbr: string, deps: ImportDeps): Promise<ImportResult> {
+  // One import at a time on the worker: queue behind catalogue installs and other picks.
+  return withImportLock(() => importViaWorkerNow(call, url, abbr, deps));
+}
+
+/** The worker's refusal of a file, as the importer's own error. */
+function mapWorkerError(e: unknown): unknown {
+  if (e instanceof ImportError) return e;
+  const message = e instanceof Error ? e.message : String(e);
+  if (hasTag(e, UNSUPPORTED_TAG)) return new ImportError('unsupported', stripTag(message));
+  if (isQuotaError(e)) return new ImportError('quota', stripTag(message).replace(QUOTA_TAG, '') || 'Storage is full');
+  return e;
+}
+
+async function importViaWorkerNow(call: LocalCall, url: string, abbr: string, deps: ImportDeps): Promise<ImportResult> {
   const doFetch = deps.fetch ?? fetch;
   const res = await doFetch(url);
   if (!res.ok || !res.body) throw new ImportError('read', `cannot read the file (HTTP ${res.status})`);
@@ -67,7 +82,8 @@ async function importViaWorker(call: LocalCall, url: string, abbr: string, deps:
   const plain: ReadableStream<Uint8Array> = gz ? raw.pipeThrough(new DecompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>) : raw;
 
   const file = `${abbr}.db`;
-  const { handle } = (await call('local', 'importBegin', [file])) as { handle: number };
+  const length = Number(res.headers?.get?.('content-length'));
+  const { handle } = (await call('local', 'importBegin', !gz && length > 0 ? [file, length] : [file]).catch((e) => { throw mapWorkerError(e); })) as { handle: number };
   let bytes = 0;
   let info: PoolModuleInfo;
   try {
@@ -90,7 +106,7 @@ async function importViaWorker(call: LocalCall, url: string, abbr: string, deps:
     info = (await call('local', 'importEnd', [handle])) as PoolModuleInfo;
   } catch (e) {
     await call('local', 'importAbort', [handle]).catch(() => undefined);
-    throw e;
+    throw mapWorkerError(e);
   }
   // The pool holds the module now; this records it as installed (survives a reload) or says why it cannot be.
   const adopt = deps.adopt ?? (await import('../offline/moduleAssets')).adoptPoolModule;

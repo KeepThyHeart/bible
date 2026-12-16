@@ -7,15 +7,30 @@
  * a half file. A `.gz` partial is unpacked on the way (DecompressionStream), the SQLite header is checked by the
  * worker. The pool file is `<abbr>.db` (`ref.path` minus `.gz`).
  *
- * `read()` streams the committed file back out of the worker (`local.readChunk`), so `AssetManager.adopt` can hash it.
- * Hashes of gz downloads are verified on the partial before commit, so adopt is only meaningful for plain files.
+ * `read()` streams the committed file back out of the worker (`local.readChunk`, page by page, bounded memory), so
+ * `AssetManager.adopt` can hash it. The pool copy has its header rewritten (WAL flag off), so its hash differs from a
+ * published WAL-flagged module's: adoption uses `allowUnverified`, and catalogue hashes are checked on the partial.
+ *
+ * Commits are serialised (`withImportLock`, shared with the file importer) because the worker runs one import at a
+ * time and AssetManager runs two installs at once. `modules/.pool-versions.json` records which version each pool file
+ * holds, so `delete` of a stale ref (an update commits the new version under the same name first) keeps the new file.
  */
 import { AssetError, isAssetError } from '@bible/core/browser';
 import type { AssetFileRef, IAssetStore, IPartialFile } from '@bible/core/browser';
+import { UNSUPPORTED_TAG, hasTag, isQuotaError, stripTag } from './errors';
 
 export type LocalCall = (svc: string, op: string, args: unknown[]) => Promise<unknown>;
 
 const PARTIAL_DIR = 'modules/.partial';
+const VERSIONS_FILE = '.pool-versions.json';
+
+let importChain: Promise<unknown> = Promise.resolve();
+/** Run `fn` after every earlier import-lock holder finished (one import at a time on the worker). */
+export function withImportLock<T>(fn: () => Promise<T>): Promise<T> {
+  const next = importChain.then(fn, fn);
+  importChain = next.catch(() => undefined);
+  return next;
+}
 const SLICE = 1024 * 1024;
 
 type Dir = FileSystemDirectoryHandle;
@@ -31,7 +46,8 @@ const isNotFound = (e: unknown) => !!e && typeof e === 'object' && (e as { name?
 function wrap(e: unknown, what: string): AssetError {
   if (isAssetError(e)) return e;
   const msg = e instanceof Error ? e.message : String(e);
-  if (e && typeof e === 'object' && (e as { name?: unknown }).name === 'QuotaExceededError') return new AssetError('quota', `Storage is full (${what})`);
+  if (isQuotaError(e)) return new AssetError('quota', `Storage is full (${what})`);
+  if (hasTag(e, UNSUPPORTED_TAG)) return new AssetError('storage', stripTag(msg));
   return new AssetError('storage', `${what}: ${msg}`);
 }
 
@@ -51,6 +67,43 @@ export class PoolAssetStore implements IAssetStore {
       if (!create && isNotFound(e)) return null;
       throw wrap(e, 'open partial dir');
     }
+  }
+
+  private async modulesDir(create: boolean): Promise<Dir | null> {
+    try {
+      return await (await this.getRoot()).getDirectoryHandle('modules', { create });
+    } catch (e) {
+      if (!create && isNotFound(e)) return null;
+      throw wrap(e, 'open modules dir');
+    }
+  }
+
+  private async readVersions(): Promise<Record<string, string>> {
+    try {
+      const m = await this.modulesDir(false);
+      if (!m) return {};
+      const json = JSON.parse(await (await (await m.getFileHandle(VERSIONS_FILE)).getFile()).text()) as unknown;
+      return json && typeof json === 'object' ? (json as Record<string, string>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private versionsChain: Promise<unknown> = Promise.resolve();
+  /** Record (or, with null, forget) the version a pool file holds. Written whole, one write at a time. */
+  recordVersion(name: string, version: string | null): Promise<void> {
+    const run = async (): Promise<void> => {
+      const v = await this.readVersions();
+      if (version === null) delete v[name];
+      else v[name] = version;
+      const m = (await this.modulesDir(true))!;
+      const w = await (await m.getFileHandle(VERSIONS_FILE, { create: true })).createWritable();
+      await w.write(JSON.stringify(v));
+      await w.close();
+    };
+    const next = this.versionsChain.then(run, run);
+    this.versionsChain = next.catch(() => undefined);
+    return next;
   }
 
   async exists(ref: AssetFileRef): Promise<boolean> {
@@ -81,7 +134,7 @@ export class PoolAssetStore implements IAssetStore {
   async openPartial(ref: AssetFileRef): Promise<IPartialFile> {
     try {
       const dir = (await this.partials(true))!;
-      const p = new PoolPartial(this.call, dir, partialKey(ref), poolName(ref.path), this.now);
+      const p = new PoolPartial(this.call, dir, partialKey(ref), poolName(ref.path), this.now, (n) => this.recordVersion(n, ref.version));
       await p.load();
       return p;
     } catch (e) {
@@ -96,7 +149,13 @@ export class PoolAssetStore implements IAssetStore {
         if (dir) {
           for (const n of [partialKey(ref), `${partialKey(ref)}.meta.json`]) await dir.removeEntry(n).catch(() => undefined);
         }
-        await this.call('local', 'remove', [poolName(ref.path)]);
+        const name = poolName(ref.path);
+        const committed = (await this.readVersions())[name];
+        // A different version was committed since (an update lands under the same name before the old refs are
+        // deleted): this ref is stale and the file is the newer one.
+        if (committed !== undefined && committed !== ref.version) continue;
+        await this.call('local', 'remove', [name]);
+        if (committed !== undefined) await this.recordVersion(name, null);
       }
     } catch (e) {
       throw wrap(e, 'delete');
@@ -146,6 +205,7 @@ class PoolPartial implements IPartialFile {
     private readonly key: string,
     private readonly file: string,
     private readonly now: () => number,
+    private readonly recordVersion: (name: string) => Promise<void> = async () => undefined,
   ) {}
 
   get size(): number { return this.flushed + this.buffered; }
@@ -231,6 +291,11 @@ class PoolPartial implements IPartialFile {
   /** Stream the finished partial (gunzipped when it is gzip) into the worker's pool, paced by its acknowledgements. */
   async commit(): Promise<void> {
     await this.flush();
+    await withImportLock(() => this.commitNow());
+    await this.wipe();
+  }
+
+  private async commitNow(): Promise<void> {
     const src = await this.getFile(this.key);
     if (!src) throw new AssetError('storage', 'Partial download is missing');
     let handle: number | null = null;
@@ -238,7 +303,8 @@ class PoolPartial implements IPartialFile {
       const head = new Uint8Array(await src.slice(0, 2).arrayBuffer());
       const gz = head[0] === 0x1f && head[1] === 0x8b;
       if (gz && typeof DecompressionStream === 'undefined') throw new AssetError('storage', 'This device cannot unpack module downloads (no DecompressionStream)');
-      const begin = (await this.call('local', 'importBegin', [this.file])) as { handle: number };
+      // The unpacked size is only known for a plain file; it lets the worker choose between swap-in and unlink-first.
+      const begin = (await this.call('local', 'importBegin', gz ? [this.file] : [this.file, src.size])) as { handle: number };
       handle = begin.handle;
       const send = async (bytes: Uint8Array) => { for (let at = 0; at < bytes.length; at += SLICE) await this.call('local', 'importChunk', [handle, bytes.slice(at, at + SLICE)]); };
       if (gz) {
@@ -253,7 +319,7 @@ class PoolPartial implements IPartialFile {
       if (handle !== null) await this.call('local', 'importAbort', [handle]).catch(() => undefined);
       throw wrap(e, 'commit');
     }
-    await this.wipe();
+    await this.recordVersion(this.file);
   }
 
   async discard(): Promise<void> {

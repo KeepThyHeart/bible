@@ -55,7 +55,7 @@ const GROUPS: Array<[number, number, string]> = [
   [44, 44, 'History'],
   [45, 57, 'Pauline Epistles'],
   [58, 65, 'General Epistles'],
-  [66, 66, 'Prophecy'],
+  [66, 66, 'Apocalyptic'],
 ];
 
 function groupOf(book: number): string {
@@ -127,26 +127,40 @@ export class LocalRegistry {
     this.index = new Map();
     this.infos = [];
     for (const file of pool.files()) {
-      this.infos.push(this.scanOne(pool, codecs, file));
+      const { info, meta } = this.describe(pool, codecs, file);
+      this.infos.push(info.state === 'ok' && meta ? this.register(info, meta) : info);
       pool.evict(file);
     }
     return this.status();
   }
 
-  private scanOne(pool: ModulePool, codecs: ICodecRegistry, file: string): LocalModuleInfo {
+  /**
+   * Read a pool file's identity and say whether it is usable, WITHOUT registering it (an import validates its new copy
+   * with this before the old one is replaced). `file` may be a physical side name; the result carries `logical`.
+   */
+  probe(pool: ModulePool, codecs: ICodecRegistry, file: string, logical = file): LocalModuleInfo {
+    try {
+      const { info } = this.describe(pool, codecs, file);
+      return { ...info, file: logical };
+    } finally {
+      pool.evict(file);
+    }
+  }
+
+  private describe(pool: ModulePool, codecs: ICodecRegistry, file: string): { info: LocalModuleInfo; meta?: ModuleInfoRow } {
     const base: LocalModuleInfo = { file, state: 'invalid', sizeBytes: 0 };
     try {
       const sql = pool.sql(file);
       base.sizeBytes = pool.sizeOf(file);
       const row = sql.queryOne<ModuleInfoRow>('SELECT * FROM module_info WHERE info_id = 1');
       if (!row || !row.module_uuid || !row.module_type) {
-        return { ...base, reason: 'This file is not a Bible module (no module information).' };
+        return { info: { ...base, reason: 'This file is not a Bible module (no module information).' } };
       }
       const type = normalizeModuleType(String(row.module_type)) as ModuleType;
       if (!(MODULE_TYPES as readonly string[]).includes(type)) {
-        return { ...base, reason: `Unknown module type: ${String(row.module_type)}` };
+        return { info: { ...base, reason: `Unknown module type: ${String(row.module_type)}` } };
       }
-      const abbreviation = String(row.abbreviation || file.replace(/\.db$/, ''));
+      const abbreviation = String(row.abbreviation || file.replace(/(\.next)?\.db$/, ''));
       const name = String(row.full_name || abbreviation);
       const version = row.content_version ?? row.version ?? undefined;
       const described: LocalModuleInfo = {
@@ -158,34 +172,49 @@ export class LocalRegistry {
         language: row.language_code ?? undefined,
         version: version ?? undefined,
       };
-
       const codec = resolveModuleCodec(sql, codecs);
-      if (!codec.supported) return { ...described, state: 'unsupported', reason: UNSUPPORTED_ZSTD_DICTIONARY };
-
-      try {
-        this.metadata.create(
-          new ModuleMetadata({
-            moduleUuid: described.uuid!,
-            moduleType: type,
-            moduleName: name,
-            abbreviation,
-            version: version ?? undefined,
-            languageCode: described.language,
-            databasePath: file,
-            sizeBytes: base.sizeBytes,
-            metadata: parseMetadata(row.metadata) as never,
-          }),
-        );
-      } catch {
-        return { ...described, state: 'invalid', reason: `Another module already uses the identity of ${abbreviation}.` };
-      }
-      let byAbbr = this.index.get(type);
-      if (!byAbbr) this.index.set(type, (byAbbr = new Map()));
-      byAbbr.set(abbreviation.toLowerCase(), { file, abbreviation });
-      return { ...described, state: 'ok' };
+      if (!codec.supported) return { info: { ...described, state: 'unsupported', reason: UNSUPPORTED_ZSTD_DICTIONARY } };
+      return { info: { ...described, state: 'ok' }, meta: row };
     } catch (e) {
-      return { ...base, reason: `Cannot read this file: ${e instanceof Error ? e.message : String(e)}` };
+      return { info: { ...base, reason: `Cannot read this file: ${e instanceof Error ? e.message : String(e)}` } };
     }
+  }
+
+  private register(described: LocalModuleInfo, row: ModuleInfoRow): LocalModuleInfo {
+    const { file, abbreviation, name, type, version } = described;
+    let byAbbr = this.index.get(type!);
+    if (byAbbr?.has(abbreviation!.toLowerCase())) {
+      return { ...described, state: 'invalid', reason: `Another module already uses the abbreviation ${abbreviation}.` };
+    }
+    try {
+      this.metadata.create(
+        new ModuleMetadata({
+          moduleUuid: described.uuid!,
+          moduleType: type!,
+          moduleName: name!,
+          abbreviation: abbreviation!,
+          version: version ?? undefined,
+          languageCode: described.language,
+          databasePath: file,
+          sizeBytes: described.sizeBytes,
+          metadata: parseMetadata(row.metadata) as never,
+        }),
+      );
+    } catch {
+      return { ...described, state: 'invalid', reason: `Another module already uses the identity of ${abbreviation}.` };
+    }
+    if (!byAbbr) this.index.set(type!, (byAbbr = new Map()));
+    byAbbr.set(abbreviation!.toLowerCase(), { file, abbreviation: abbreviation! });
+    return described;
+  }
+
+  /** Why `info` (a probed new copy) cannot be installed next to the other modules, or undefined. */
+  conflictFor(info: LocalModuleInfo): string | undefined {
+    if (!info.type || !info.abbreviation) return undefined;
+    const other = this.index.get(info.type)?.get(info.abbreviation.toLowerCase());
+    if (other && other.file !== info.file) return `Another module already uses the abbreviation ${info.abbreviation}.`;
+    const dup = this.infos.find((i) => i.state === 'ok' && i.uuid === info.uuid && i.file !== info.file);
+    return dup ? `Another module already uses the identity of ${info.abbreviation}.` : undefined;
   }
 
   status(): LocalModuleInfo[] {

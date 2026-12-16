@@ -12,9 +12,11 @@
  * 1. Pool. ONE sqlite-wasm `opfs-sahpool` VFS named `kth-modules` holds every module file (`/KJV.db`, ...). It is a
  *    different pool directory from the user DB worker's `kth-userdb` pool, so the two workers never fight over OPFS
  *    access handles. sahpool is synchronous, which is what lets core's sync `ISql` repositories run unchanged. The
- *    pool cannot rename files and `exportFile` reads a whole file, so imports stream straight into the final name
- *    (`importDb` with a pull callback; a failed import leaves nothing behind) and reads of a committed file go
- *    through a one-file export cursor (`local.readChunk`).
+ *    pool cannot rename files, so a module lives under `KJV.db` or `KJV.next.db`: a replacement is imported under the
+ *    name the old copy does not use, validated, and only then is the old copy unlinked (a failed import costs nothing;
+ *    it falls back to unlink-first only when free space is below the file size). Reads of a committed file go through
+ *    SQLite's `sqlite_dbpage` on the read-only connection, one 1 MiB chunk at a time (`local.readChunk`), never a
+ *    whole-file export.
  *    Connections are opened read-only (`query_only`) and kept in an LRU of 6 (`cache_size` 2 MB each). The LRU is
  *    trimmed only at the start of a call, never during one, because a service may hold several repositories at once.
  *
@@ -28,10 +30,11 @@
  *    visible), and the desktop-style options (no module check for word study; the quiz is uncapped and an empty
  *    catalogue is not an error). `ModuleSource` is `LocalModuleSource`: sync lookups, no `ensure()`.
  *
- * 4. Migration. Round 1 wrote plain OPFS files `modules/<abbr>.db`. On every start, before the registry is built, each
- *    such file is streamed into the pool in 1 MiB slices and the original is deleted only after the pool copy is the
- *    same size. A file that is already in the pool at the same size is just deleted from the old place. A failed
- *    file stays where it was, and the next start retries it.
+ * 4. Migration. Round 1 wrote plain OPFS files `modules/<abbr>.db`. After the registry is built (so calls for modules
+ *    already in the pool are answered at once) each such file is streamed into the pool in 1 MiB slices in the
+ *    background, and the original is deleted only after the pool copy is the same size. The registry is rescanned
+ *    after every file. A file is skipped (reported by `local.migration`) when free space is short, and a file that
+ *    failed for another reason is not retried until it changes (marks in `modules/.migration.json`).
  *
  * 5. Control calls. Anything that is not a core service goes through the same envelope with `svc: 'local'`:
  *    `status`, `rescan`, `remove`, `has`, `importBegin/importChunk/importEnd/importAbort`, `readChunk/readEnd`.
@@ -49,9 +52,10 @@ import {
   type Sync,
 } from '@bible/core/browser';
 import { createWasmSql } from '../userdb/createWasmSql';
+import { QUOTA_TAG, UNSUPPORTED_TAG, isQuotaError } from './errors';
 import { LocalModuleSource } from './localModuleSource';
 import { LocalRegistry, type LocalModuleInfo } from './localRegistry';
-import { POOL_VFS_NAME, ModulePool, isPoolFileName, type SahPoolLike } from './modulePool';
+import { POOL_VFS_NAME, ModulePool, isPoolFileName, sideNameOf, type SahPoolLike } from './modulePool';
 import {
   VerseOfTheDayService,
   configureSha256Factory,
@@ -74,52 +78,121 @@ export interface LegacyModulesDir {
   /** Bytes [from, to) of the file. */
   read(name: string, from: number, to: number): Promise<Uint8Array>;
   remove(name: string): Promise<void>;
+  /** A value that changes when the file changes (size + modified time). */
+  signature?(name: string): Promise<string>;
+  /** Files that failed before, by name -> signature. */
+  loadMarks?(): Promise<Record<string, string>>;
+  saveMarks?(marks: Record<string, string>): Promise<void>;
 }
 
 export interface MigrationReport {
   moved: string[];
   alreadyThere: string[];
   failed: Array<{ file: string; error: string }>;
+  /** Left where they were: not enough space, or failed before and unchanged. */
+  skipped: Array<{ file: string; reason: string; neededBytes?: number; freeBytes?: number }>;
+  /** Files not handled yet. */
+  pending: string[];
+  running: boolean;
 }
 
-const MIGRATE_SLICE = 1024 * 1024;
+export const emptyMigrationReport = (): MigrationReport => ({ moved: [], alreadyThere: [], failed: [], skipped: [], pending: [], running: false });
 
-export async function migrateLegacyModules(dir: LegacyModulesDir, pool: ModulePool): Promise<MigrationReport> {
-  const report: MigrationReport = { moved: [], alreadyThere: [], failed: [] };
-  let names: string[];
+const MIGRATE_SLICE = 1024 * 1024;
+/** Free space kept beyond a file's size while copying. */
+const SPACE_MARGIN = 16 * 1024 * 1024;
+
+export interface MigrateOptions {
+  freeBytes?: () => Promise<number | null>;
+  /** Called after each file was moved (rescan the registry). */
+  afterFile?: (file: string) => void;
+  /** Resolves when no module import is running; `begin` marks the file as being copied. */
+  begin?: (file: string) => Promise<void>;
+  end?: (file: string) => void;
+  report?: MigrationReport;
+}
+
+export async function migrateLegacyModules(dir: LegacyModulesDir, pool: ModulePool, opts: MigrateOptions = {}): Promise<MigrationReport> {
+  const report = opts.report ?? emptyMigrationReport();
+  report.running = true;
   try {
-    names = (await dir.list()).filter((n) => isPoolFileName(n));
-  } catch {
-    return report;
-  }
-  for (const file of names) {
+    let names: string[];
     try {
-      const size = await dir.size(file);
-      if (pool.has(file) && pool.sizeOf(file) === size) {
-        pool.evict(file);
-        await dir.remove(file);
-        report.alreadyThere.push(file);
-        continue;
-      }
-      pool.evict(file);
-      let at = 0;
-      const written = await pool.importFile(file, async () => {
-        if (at >= size) return undefined;
-        const chunk = await dir.read(file, at, Math.min(size, at + MIGRATE_SLICE));
-        at += chunk.length;
-        return chunk.length ? chunk : undefined;
-      });
-      if (written !== size) {
-        pool.remove(file);
-        throw new Error(`copied ${written} of ${size} bytes`);
-      }
-      await dir.remove(file);
-      report.moved.push(file);
-    } catch (e) {
-      report.failed.push({ file, error: e instanceof Error ? e.message : String(e) });
+      names = (await dir.list()).filter((n) => isPoolFileName(n));
+    } catch {
+      return report;
     }
+    report.pending = [...names];
+    let marks: Record<string, string> = {};
+    try {
+      marks = (await dir.loadMarks?.()) ?? {};
+    } catch {
+      marks = {};
+    }
+    for (const file of names) {
+      try {
+        const size = await dir.size(file);
+        const sig = dir.signature ? await dir.signature(file) : String(size);
+        if (marks[file] !== undefined && marks[file] === sig) {
+          report.skipped.push({ file, reason: 'An earlier attempt to move this file failed; it will be tried again when the file changes.' });
+          continue;
+        }
+        if (pool.has(file) && pool.sizeOf(file) === size) {
+          pool.evict(file);
+          await dir.remove(file);
+          report.alreadyThere.push(file);
+          continue;
+        }
+        const free = await opts.freeBytes?.();
+        if (free !== null && free !== undefined && free < size + SPACE_MARGIN) {
+          report.skipped.push({ file, reason: 'Not enough free storage to move this module to the new library.', neededBytes: size + SPACE_MARGIN, freeBytes: free });
+          continue;
+        }
+        await opts.begin?.(file);
+        try {
+          const target = pool.importTarget(file);
+          let at = 0;
+          let written: number;
+          try {
+            written = await pool.importInto(target, async () => {
+              if (at >= size) return undefined;
+              const chunk = await dir.read(file, at, Math.min(size, at + MIGRATE_SLICE));
+              at += chunk.length;
+              return chunk.length ? chunk : undefined;
+            });
+            if (written !== size) throw new Error(`copied ${written} of ${size} bytes`);
+          } catch (e) {
+            pool.discard(target);
+            throw e;
+          }
+          pool.settle(file, target);
+          await dir.remove(file);
+          report.moved.push(file);
+          opts.afterFile?.(file);
+        } finally {
+          opts.end?.(file);
+        }
+      } catch (e) {
+        if (isQuotaError(e)) {
+          report.skipped.push({ file, reason: 'Storage is full: this module could not be moved to the new library.' });
+        } else {
+          report.failed.push({ file, error: e instanceof Error ? e.message : String(e) });
+          try {
+            marks[file] = dir.signature ? await dir.signature(file) : String(await dir.size(file));
+            await dir.saveMarks?.(marks);
+          } catch {
+            /* the mark is an optimisation */
+          }
+        }
+      } finally {
+        report.pending = report.pending.filter((n) => n !== file);
+      }
+    }
+    return report;
+  } finally {
+    report.running = false;
+    report.pending = [];
   }
-  return report;
 }
 
 /** The real directory: OPFS `modules/`, or null when round 1 never wrote one. */
@@ -144,6 +217,24 @@ async function openLegacyOpfsDir(): Promise<LegacyModulesDir | null> {
       },
       async remove(name) {
         await dir.removeEntry(name);
+      },
+      async signature(name) {
+        const f = await (await dir.getFileHandle(name)).getFile();
+        return `${f.size}:${f.lastModified}`;
+      },
+      async loadMarks() {
+        try {
+          const f = await (await dir.getFileHandle('.migration.json')).getFile();
+          const json = JSON.parse(await f.text()) as unknown;
+          return json && typeof json === 'object' ? (json as Record<string, string>) : {};
+        } catch {
+          return {};
+        }
+      },
+      async saveMarks(marks) {
+        const w = await (await dir.getFileHandle('.migration.json', { create: true })).createWritable();
+        await w.write(JSON.stringify(marks));
+        await w.close();
       },
     };
   } catch {
@@ -211,11 +302,20 @@ class ImportSession {
   private failure: unknown = null;
   readonly done: Promise<number>;
   bytes = 0;
+  /** Time of the last chunk (or the begin): a session idle for too long is stale and gives up its lock. */
+  lastActive: number;
 
   constructor(
+    /** The logical module file (`KJV.db`). */
     readonly file: string,
+    /** The physical pool name being written (`KJV.db` or `KJV.next.db`). */
+    readonly target: string,
+    /** True when the old copy was removed first (low space): a failure leaves no module. */
+    readonly inPlace: boolean,
+    now: number,
     start: (pull: () => Promise<Uint8Array | undefined>) => Promise<number>,
   ) {
+    this.lastActive = now;
     this.done = start(() => this.pull());
     this.done.catch((e) => this.abort(e));
   }
@@ -233,9 +333,10 @@ class ImportSession {
     });
   }
 
-  push(chunk: Uint8Array): Promise<void> {
+  push(chunk: Uint8Array, now: number): Promise<void> {
     if (this.failure) return Promise.reject(this.failure);
     if (this.ended) return Promise.reject(new Error('The import has ended'));
+    this.lastActive = now;
     this.bytes += chunk.length;
     if (this.waiter) {
       const w = this.waiter;
@@ -278,13 +379,19 @@ export interface LocalBackendDeps {
   createMainSql(): ISql;
   /** Default: the browser codec set. */
   codecs?: ICodecRegistry;
-  /** Default: hash-wasm. */
+  /** Default: hash-wasm, loaded in the background; a failure there is ignored (no service needs a digest today). */
   sha256?: () => Promise<Sha256Factory>;
   /** Default: OPFS `modules/`. `null` = nothing to migrate. */
   legacyDir?: () => Promise<LegacyModulesDir | null>;
   maxOpen?: number;
   /** Test hook for `createSql` (default: sqlite-wasm adapter). */
   createSql?: (db: unknown, path: string) => ISql;
+  /** Free storage in bytes, or null when unknown. Default: `navigator.storage.estimate()`. */
+  freeBytes?: () => Promise<number | null>;
+  /** Milliseconds clock (default `Date.now`). */
+  now?: () => number;
+  /** An import with no chunk for this long gives up the import lock (default 2 min). */
+  importIdleMs?: number;
 }
 
 export interface LocalBackend {
@@ -292,28 +399,65 @@ export interface LocalBackend {
   services: Services;
   registry: LocalRegistry;
   pool: ModulePool;
+  /** Live report of the background migration of round-1 files. */
   migration: MigrationReport;
+  /** Resolves when the background migration has finished (never rejects). */
+  migrationDone: Promise<MigrationReport>;
 }
 
-const READ_SLICE = 1024 * 1024;
+export const IMPORT_IDLE_MS = 2 * 60 * 1000;
 
 function requireFile(v: unknown): string {
   if (typeof v !== 'string' || !isPoolFileName(v)) throw new ServiceError('invalid_input', 'Not a usable module file name');
   return v;
 }
 
+async function defaultFreeBytes(): Promise<number | null> {
+  try {
+    const est = await navigator.storage?.estimate?.();
+    return est && typeof est.quota === 'number' && typeof est.usage === 'number' ? Math.max(0, est.quota - est.usage) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Both copies of a module exist (an import was interrupted between validating the new copy and removing the old): keep one. */
+function settleInterruptedSwaps(pool: ModulePool, registry: LocalRegistry, codecs: ICodecRegistry): void {
+  for (const file of pool.files()) {
+    const side = sideNameOf(file);
+    if (!pool.pool.getFileNames().some((n) => n.replace(/^\/+/, '') === side) || !pool.pool.getFileNames().some((n) => n.replace(/^\/+/, '') === file)) continue;
+    const plain = registry.probe(pool, codecs, file);
+    const next = registry.probe(pool, codecs, side, file);
+    let keep: string;
+    if (plain.state === 'ok' && next.state !== 'ok') keep = file;
+    else if (next.state === 'ok' && plain.state !== 'ok') keep = side;
+    else keep = (next.version ?? '').localeCompare(plain.version ?? '', undefined, { numeric: true }) >= 0 ? side : file;
+    pool.discard(keep === file ? side : file);
+  }
+}
+
 export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBackend> {
   const codecs = deps.codecs ?? createBrowserCodecRegistry();
   configureDefaultCodecRegistry(codecs);
-  configureSha256Factory(await (deps.sha256 ?? loadHashWasmFactory)());
+  // No service digests content today, so hash-wasm is loaded off the start path and a failure (a CSP without
+  // wasm-unsafe-eval, say) is not fatal.
+  void (async () => {
+    try {
+      configureSha256Factory(await (deps.sha256 ?? loadHashWasmFactory)());
+    } catch {
+      /* contentDigest stays unavailable */
+    }
+  })();
+
+  const now = deps.now ?? (() => Date.now());
+  const freeBytes = deps.freeBytes ?? defaultFreeBytes;
+  const idleMs = deps.importIdleMs ?? IMPORT_IDLE_MS;
 
   const pool = new ModulePool(deps.pool, codecs, { maxOpen: deps.maxOpen, createSql: deps.createSql });
   await pool.reserve(pool.files().length);
 
-  const legacy = await (deps.legacyDir ?? openLegacyOpfsDir)();
-  const migration = legacy ? await migrateLegacyModules(legacy, pool) : { moved: [], alreadyThere: [], failed: [] };
-
   const registry = new LocalRegistry(deps.createMainSql());
+  settleInterruptedSwaps(pool, registry, codecs);
   registry.rebuild(pool, codecs);
 
   const source = new LocalModuleSource(registry, pool);
@@ -330,18 +474,37 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
   let session: ImportSession | null = null;
   const sessions = new Map<number, ImportSession>();
   let nextSession = 1;
-  let cursor: { file: string; bytes: Uint8Array } | null = null;
+  /** The round-1 file being copied right now (imports wait for it to finish). */
+  let migrating: string | null = null;
 
   const rescan = (): LocalModuleInfo[] => {
-    cursor = null;
     services.timeline.reset?.();
     services.xrefGraph.reset?.();
     return registry.rebuild(pool, codecs);
   };
 
+  const dropSession = (s: ImportSession, id?: number): void => {
+    if (id !== undefined) sessions.delete(id);
+    else for (const [k, v] of sessions) if (v === s) sessions.delete(k);
+    if (session === s) session = null;
+  };
+
+  const importFailure = (e: unknown): ServiceError => {
+    const message = e instanceof Error ? e.message : String(e);
+    if (isQuotaError(e)) return new ServiceError('unavailable', `${QUOTA_TAG}Storage is full: there is not enough room on this device for the module.`);
+    return new ServiceError('invalid_input', message);
+  };
+
+  const migration = emptyMigrationReport();
+  const idleWaiters: Array<() => void> = [];
+  const wakeMigration = (): void => {
+    for (const w of idleWaiters.splice(0)) w();
+  };
+
   const control: Record<string, (...args: unknown[]) => unknown> = {
     status: () => registry.status(),
     rescan: () => rescan(),
+    migration: () => ({ ...migration, moved: [...migration.moved], skipped: [...migration.skipped], failed: [...migration.failed], pending: [...migration.pending] }),
     has: (file) => {
       const f = requireFile(file);
       return { exists: pool.has(f), sizeBytes: pool.has(f) ? pool.sizeOf(f) : 0 };
@@ -352,11 +515,28 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
       rescan();
       return { removed };
     },
-    importBegin: (file) => {
+    /** `sizeHint` (optional) is the unpacked size: with too little free space the old copy is removed first. */
+    importBegin: async (file, sizeHint) => {
       const f = requireFile(file);
-      if (session) throw new ServiceError('unavailable', 'Another module import is in progress');
-      cursor = null;
-      const s = new ImportSession(f, (pull) => pool.importFile(f, pull));
+      const hint = Number(sizeHint) > 0 ? Number(sizeHint) : 0;
+      const free = hint > 0 && pool.has(f) ? await freeBytes() : null;
+      if (migrating) throw new ServiceError('unavailable', 'The library is still being moved to its new storage; try again in a minute.');
+      if (session) {
+        if (now() - session.lastActive <= idleMs) throw new ServiceError('unavailable', 'Another module import is in progress');
+        // The previous import went quiet (its begin reply or the app was lost): free the lock.
+        const stale = session;
+        stale.abort(new Error('Import timed out'));
+        pool.discard(stale.target);
+        dropSession(stale);
+      }
+      // Unlink-first only when the new copy cannot fit next to the old one.
+      const inPlace = pool.has(f) && free !== null && free < hint + 16 * 1024 * 1024;
+      if (inPlace) {
+        pool.remove(f);
+        rescan();
+      }
+      const target = pool.importTarget(f, inPlace);
+      const s = new ImportSession(f, target, inPlace, now(), (pull) => pool.importInto(target, pull));
       session = s;
       const id = nextSession++;
       sessions.set(id, s);
@@ -366,67 +546,65 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
       const s = sessions.get(Number(handle));
       if (!s) throw new ServiceError('not_found', 'No such import');
       if (!(chunk instanceof Uint8Array)) throw new ServiceError('invalid_input', 'A chunk must be a Uint8Array');
-      await s.push(chunk);
+      try {
+        await s.push(chunk, now());
+      } catch (e) {
+        throw importFailure(e);
+      }
       return { bytes: s.bytes };
     },
     importEnd: async (handle) => {
-      const s = sessions.get(Number(handle));
+      const id = Number(handle);
+      const s = sessions.get(id);
       if (!s) throw new ServiceError('not_found', 'No such import');
       s.end();
       try {
         await s.done;
       } catch (e) {
-        throw new ServiceError('invalid_input', e instanceof Error ? e.message : String(e));
+        if (s.inPlace) rescan();
+        throw importFailure(e);
       } finally {
-        sessions.delete(Number(handle));
-        if (session === s) session = null;
+        dropSession(s, id);
+        wakeMigration();
       }
-      const info = rescan().find((i) => i.file === s.file);
-      if (!info || info.state === 'invalid') {
+      // Validate the new copy under its side name BEFORE the old one goes.
+      const info = registry.probe(pool, codecs, s.target, s.file);
+      const conflict = info.state === 'ok' ? registry.conflictFor(info) : undefined;
+      if (info.state !== 'ok' || conflict) {
+        pool.discard(s.target);
+        if (s.inPlace) rescan();
+        if (info.state === 'unsupported') throw new ServiceError('invalid_input', `${UNSUPPORTED_TAG}${info.reason ?? 'This module is not supported on this device yet.'}`);
+        throw new ServiceError('invalid_input', conflict ?? info.reason ?? 'This is not a Bible module');
+      }
+      pool.settle(s.file, s.target);
+      const after = rescan().find((i) => i.file === s.file);
+      if (!after || after.state !== 'ok') {
         pool.remove(s.file);
         rescan();
-        throw new ServiceError('invalid_input', info?.reason ?? 'This is not a Bible module');
+        throw new ServiceError('invalid_input', after?.reason ?? 'This is not a Bible module');
       }
-      return info;
+      return after;
     },
     importAbort: (handle) => {
-      const s = sessions.get(Number(handle));
+      const id = Number(handle);
+      const s = sessions.get(id);
       if (s) {
         s.abort(new Error('Import cancelled'));
-        sessions.delete(Number(handle));
-        if (session === s) session = null;
+        pool.discard(s.target);
+        dropSession(s, id);
+        if (s.inPlace) rescan();
+        wakeMigration();
       }
       return { aborted: !!s };
     },
-    /** Bytes [index * 1 MiB, ...) of a pool file, or null past the end. One whole-file export is cached. */
+    /** Bytes [index * 1 MiB, ...) of a pool file in whole pages (via `sqlite_dbpage`), or null past the end. Stateless. */
     readChunk: (file, index) => {
       const f = requireFile(file);
       if (!pool.has(f)) throw new ServiceError('not_found', `Module file not found: ${f}`);
-      if (!cursor || cursor.file !== f) {
-        if (!pool.pool.exportFile) throw new ServiceError('unavailable', 'This pool cannot export files');
-        pool.evict(f);
-        const exported = pool.pool.exportFile(`/${f}`);
-        if (exported instanceof Promise) {
-          return exported.then((bytes) => {
-            cursor = { file: f, bytes };
-            return sliceOf(cursor.bytes, Number(index));
-          });
-        }
-        cursor = { file: f, bytes: exported };
-      }
-      return sliceOf(cursor.bytes, Number(index));
+      return pool.readPages(f, Number(index));
     },
-    readEnd: () => {
-      cursor = null;
-      return { released: true };
-    },
+    readEnd: () => ({ released: true }),
   };
-
-  function sliceOf(bytes: Uint8Array, index: number): Uint8Array | null {
-    const from = index * READ_SLICE;
-    if (!Number.isInteger(index) || index < 0 || from >= bytes.length) return null;
-    return bytes.slice(from, Math.min(bytes.length, from + READ_SLICE));
-  }
 
   async function handle(req: RpcRequest): Promise<RpcResponse> {
     if (req && req.svc === 'local') {
@@ -434,6 +612,7 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
       try {
         const op = typeof req.op === 'string' && Object.prototype.hasOwnProperty.call(control, req.op) ? control[req.op] : undefined;
         if (!op) return { id, ok: false, error: { code: 'internal', message: `Unknown operation: local.${String(req.op)}` } };
+        pool.beginOp();
         const value = await op(...(Array.isArray(req.args) ? req.args : []));
         return { id, ok: true, value };
       } catch (e) {
@@ -445,12 +624,52 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
     return dispatch(services, req);
   }
 
-  return { handle, services, registry, pool, migration };
+  // Round-1 files move into the pool in the background: the backend already answers for everything in the pool.
+  const migrationDone: Promise<MigrationReport> = (async () => {
+    try {
+      const legacy = await (deps.legacyDir ?? openLegacyOpfsDir)();
+      if (!legacy) return migration;
+      return await migrateLegacyModules(legacy, pool, {
+        report: migration,
+        freeBytes,
+        afterFile: () => void rescan(),
+        begin: async (file) => {
+          while (session) await new Promise<void>((resolve) => idleWaiters.push(resolve));
+          migrating = file;
+        },
+        end: () => {
+          migrating = null;
+        },
+      });
+    } catch {
+      return migration;
+    }
+  })();
+
+  return { handle, services, registry, pool, migration, migrationDone };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Worker entry (runs only inside a dedicated worker)
 // ---------------------------------------------------------------------------------------------------------------------
+
+/** Run `fn`, retrying with backoff while it throws (the pool's access handles are held by a previous worker for a moment). */
+export async function retryWithBackoff<T>(
+  fn: () => Promise<T>,
+  delaysMs: number[] = [250, 500, 1000, 1500, 2000],
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i <= delaysMs.length; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      last = e;
+      if (i < delaysMs.length) await sleep(delaysMs[i]);
+    }
+  }
+  throw last;
+}
 
 async function realDeps(): Promise<LocalBackendDeps> {
   const { default: sqlite3InitModule } = await import('@sqlite.org/sqlite-wasm');
@@ -458,7 +677,7 @@ async function realDeps(): Promise<LocalBackendDeps> {
   const install = (sqlite3 as unknown as {
     installOpfsSAHPoolVfs(o: { name: string; initialCapacity?: number }): Promise<SahPoolLike>;
   }).installOpfsSAHPoolVfs;
-  const pool = await install.call(sqlite3, { name: POOL_VFS_NAME, initialCapacity: 12 });
+  const pool = await retryWithBackoff(() => install.call(sqlite3, { name: POOL_VFS_NAME, initialCapacity: 12 }));
   return {
     pool,
     createMainSql: () => createWasmSql(new sqlite3.oo1.DB(':memory:'), ':memory:') as ISql,
@@ -469,21 +688,38 @@ function transferList(res: RpcResponse): Transferable[] {
   return res.ok && res.value instanceof Uint8Array && res.value.buffer instanceof ArrayBuffer ? [res.value.buffer] : [];
 }
 
+/** Post a response; if it cannot be cloned (or posting throws) the caller still gets an error, not silence. */
+export function postResponse(post: (message: unknown, transfer?: Transferable[]) => void, res: RpcResponse): void {
+  try {
+    post(res, transferList(res));
+  } catch (e) {
+    const message = `The on-device backend could not send its answer: ${e instanceof Error ? e.message : String(e)}`;
+    try {
+      post({ id: res?.id, ok: false, error: { code: 'internal', message } } satisfies RpcResponse);
+    } catch {
+      /* nothing more can be done */
+    }
+  }
+}
+
 const isDedicatedWorker =
   typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && self instanceof WorkerGlobalScope;
 
 if (isDedicatedWorker) {
   const scope = self as unknown as DedicatedWorkerGlobalScope;
+  const post = (m: unknown, t?: Transferable[]) => scope.postMessage(m, t ?? []);
   const started: Promise<LocalBackend> = realDeps().then(startLocalBackend);
   started.catch(() => undefined);
   scope.onmessage = (e: MessageEvent<RpcRequest>) => {
     const req = e.data;
+    const fail = (message: string) => postResponse(post, { id: req?.id, ok: false, error: { code: 'internal', message } } satisfies RpcResponse);
     started.then(
-      (backend) => backend.handle(req).then((res) => scope.postMessage(res, transferList(res))),
-      (err: unknown) => {
-        const message = `The on-device library failed to start: ${err instanceof Error ? err.message : String(err)}`;
-        scope.postMessage({ id: req?.id, ok: false, error: { code: 'internal', message } } satisfies RpcResponse);
-      },
+      (backend) =>
+        backend.handle(req).then(
+          (res) => postResponse(post, res),
+          (err: unknown) => fail(err instanceof Error ? err.message : String(err)),
+        ),
+      (err: unknown) => fail(`The on-device library failed to start: ${err instanceof Error ? err.message : String(err)}`),
     );
   };
 }

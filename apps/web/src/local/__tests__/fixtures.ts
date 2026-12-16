@@ -84,12 +84,16 @@ export function buildFixtures(s: Sqlite3): Record<string, Uint8Array> {
 }
 
 /** In-memory stand-in for the sqlite-wasm SAH pool util: files are byte arrays, `OpfsSAHPoolDb` deserializes one. */
-export function createFakePool(s: Sqlite3, files: Record<string, Uint8Array> = {}): SahPoolLike & { files: Map<string, Uint8Array>; opened: string[] } {
+export function createFakePool(s: Sqlite3, files: Record<string, Uint8Array> = {}): SahPoolLike & { files: Map<string, Uint8Array>; opened: string[]; flagsSeen: string[]; exports: number } {
   const store = new Map<string, Uint8Array>(Object.entries(files).map(([k, b]) => [`/${k}`, b]));
   const opened: string[] = [];
+  const flagsSeen: string[] = [];
   class PoolDb {
-    constructor(name: string) {
+    constructor(arg: string | { filename: string; flags?: string }) {
+      const name = typeof arg === 'string' ? arg : arg.filename;
+      if (typeof arg !== 'string') flagsSeen.push(arg.flags ?? 'c');
       const bytes = store.get(name);
+      if (typeof arg !== 'string' && arg.flags === 'r' && !bytes) throw new Error(`no such file: ${name}`);
       const db = new s.oo1.DB(':memory:');
       if (bytes) {
         const p = s.wasm.allocFromTypedArray(bytes);
@@ -103,11 +107,14 @@ export function createFakePool(s: Sqlite3, files: Record<string, Uint8Array> = {
   return {
     files: store,
     opened,
+    flagsSeen,
+    exports: 0,
     OpfsSAHPoolDb: PoolDb as never,
     getFileNames: () => [...store.keys()],
     unlink: (n) => store.delete(n),
     reserveMinimumCapacity: async (n) => n,
-    exportFile: (n) => {
+    exportFile(n) {
+      (this as unknown as { exports: number }).exports++;
       const b = store.get(n);
       if (!b) throw new Error('no such file');
       return b.slice();

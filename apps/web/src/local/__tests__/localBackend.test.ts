@@ -170,6 +170,7 @@ describe('legacy migration', () => {
   it('moves round-1 files into the pool and deletes the originals', async () => {
     const dir = legacy({ 'KJV.db': fixtures['KJV.db'], 'KJV.db.import': new Uint8Array(3), 'notes.txt': new Uint8Array(1) });
     const { backend, pool, ok } = await start({}, { legacyDir: async () => dir });
+    await backend.migrationDone;
     expect(backend.migration.moved).toEqual(['KJV.db']);
     expect(pool.files.has('/KJV.db')).toBe(true);
     expect([...dir.files.keys()].sort()).toEqual(['KJV.db.import', 'notes.txt']);

@@ -25,7 +25,7 @@ import {
 
 /** The slice of the sqlite-wasm `SAHPoolUtil` this module uses (a fake implements it in tests). */
 export interface SahPoolLike {
-  OpfsSAHPoolDb: new (filename: string) => unknown;
+  OpfsSAHPoolDb: new (opts: string | { filename: string; flags?: string }) => unknown;
   getFileNames(): string[];
   importDb(name: string, data: Uint8Array | ArrayBuffer | (() => Promise<Uint8Array | ArrayBuffer | undefined>)): Promise<number>;
   unlink(name: string): boolean;
@@ -59,10 +59,20 @@ interface OpenEntry {
   touched: number;
 }
 
-/** A file name that can live in the pool: `Name.db`, no path parts. */
+const SIDE_SUFFIX = '.next.db';
+
+/** The logical name of a module file in the pool: `Name.db`, no path parts, not a side copy. */
 export function isPoolFileName(name: string): boolean {
-  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.db$/.test(name) && !name.includes('..');
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.db$/.test(name) && !name.includes('..') && !name.endsWith(SIDE_SUFFIX);
 }
+
+/** The side name a replacement is imported under (`KJV.db` -> `KJV.next.db`). */
+export const sideNameOf = (file: string): string => file.replace(/\.db$/, SIDE_SUFFIX);
+const isSideName = (name: string): boolean => /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.next\.db$/.test(name) && !name.includes('..');
+const logicalOf = (name: string): string => (isSideName(name) ? name.slice(0, -SIDE_SUFFIX.length) + '.db' : name);
+
+/** Bytes per `readPages` chunk (a whole number of pages). */
+export const READ_CHUNK_BYTES = 1024 * 1024;
 
 export class ModulePool {
   private open = new Map<string, OpenEntry>();
@@ -79,17 +89,31 @@ export class ModulePool {
     this.createSql = options.createSql ?? ((db, path) => createWasmSql(db, path) as ISql);
   }
 
-  /** Module files in the pool (`KJV.db`), sorted. Journals and non-`.db` entries are ignored. */
+  private names(): Set<string> {
+    return new Set(this.pool.getFileNames().map((n) => n.replace(/^\/+/, '')));
+  }
+
+  /**
+   * Module files in the pool by LOGICAL name (`KJV.db`), sorted. A module lives under `KJV.db` or, after an update,
+   * under `KJV.next.db` (the pool cannot rename; the two names alternate). Journals and other entries are ignored.
+   */
   files(): string[] {
-    return this.pool
-      .getFileNames()
-      .map((n) => n.replace(/^\/+/, ''))
-      .filter((n) => isPoolFileName(n))
-      .sort();
+    const out = new Set<string>();
+    for (const n of this.names()) if (isPoolFileName(n) || isSideName(n)) out.add(logicalOf(n));
+    return [...out].sort();
   }
 
   has(file: string): boolean {
-    return this.files().includes(file);
+    return this.resolve(file) !== null;
+  }
+
+  /** The physical pool name holding a module: the plain name when it exists, else its side copy; a side name is itself. */
+  resolve(file: string): string | null {
+    const names = this.names();
+    if (isSideName(file)) return names.has(file) ? file : null;
+    if (names.has(file)) return file;
+    const side = sideNameOf(file);
+    return names.has(side) ? side : null;
   }
 
   /** Make room for `fileCount` module files (call before an import). */
@@ -132,21 +156,20 @@ export class ModulePool {
   /** Size of a pool file in bytes, from the SQLite header counts. */
   sizeOf(file: string): number {
     const sql = this.entry(file).sql;
-    const first = (pragma: string): number => Number(Object.values(sql.queryOne<Record<string, number>>(`PRAGMA ${pragma}`) ?? {})[0] ?? 0);
-    const pages = first('page_count');
-    const size = first('page_size');
-    return pages * size;
+    return this.pragma(sql, 'page_count') * this.pragma(sql, 'page_size');
   }
 
   /** Close the connection (and forget its repositories). Repositories handed out earlier stop working. */
   evict(file: string): void {
-    const e = this.open.get(file);
-    if (!e) return;
-    this.open.delete(file);
-    try {
-      e.sql.close();
-    } catch {
-      /* closing a half-open handle must not fail the caller */
+    for (const name of isSideName(file) ? [file] : [file, sideNameOf(file)]) {
+      const e = this.open.get(name);
+      if (!e) continue;
+      this.open.delete(name);
+      try {
+        e.sql.close();
+      } catch {
+        /* closing a half-open handle must not fail the caller */
+      }
     }
   }
 
@@ -158,41 +181,98 @@ export class ModulePool {
     return this.open.size;
   }
 
-  /** Delete a module file from the pool. */
+  /** Delete a module (both of its physical names) from the pool. */
   remove(file: string): boolean {
     this.evict(file);
-    return this.pool.unlink(`/${file}`);
+    let removed = false;
+    for (const name of isSideName(file) ? [file] : [file, sideNameOf(file)]) {
+      if (this.names().has(name)) removed = this.pool.unlink(`/${name}`) || removed;
+    }
+    return removed;
   }
 
   /**
-   * Stream a module file into the pool. `pull` returns the next chunk, or undefined at the end. An existing file of
-   * the same name is replaced (it is closed and removed first: the pool cannot rename, so a failed re-import leaves
-   * no old copy; the caller restores it from the catalogue). `importDb` checks the SQLite header and rewrites it so
-   * WAL is off. On failure nothing is left behind.
+   * The physical name a new copy of `file` is imported under: the plain name when the module is not there yet or when
+   * `inPlace` (the old copy is removed first), else the name the old copy does not use. The old copy stays valid until
+   * `settle` removes it, so a failed import costs nothing.
    */
-  async importFile(file: string, pull: () => Promise<Uint8Array | undefined>, expectedFileCount?: number): Promise<number> {
+  importTarget(file: string, inPlace = false): string {
     if (!isPoolFileName(file)) throw new Error(`Not a usable module file name: ${file}`);
-    this.evict(file);
-    if (this.has(file)) this.pool.unlink(`/${file}`);
-    await this.reserve(Math.max(this.files().length + 1, expectedFileCount ?? 0));
+    if (inPlace) return file;
+    const current = this.resolve(file);
+    return current === file ? sideNameOf(file) : file;
+  }
+
+  /**
+   * Stream bytes into the pool under the physical name `target` (from `importTarget`). `pull` returns the next chunk,
+   * or undefined at the end. `importDb` checks the SQLite header and rewrites it (WAL off: header bytes 18-19 become
+   * 1,1, so the pool copy is not byte-identical to a WAL-flagged published module). On failure nothing is left behind
+   * under `target`; the module's other copy is never touched here.
+   */
+  async importInto(target: string, pull: () => Promise<Uint8Array | undefined>, expectedFileCount?: number): Promise<number> {
+    if (!isPoolFileName(logicalOf(target)) && !isSideName(target)) throw new Error(`Not a usable module file name: ${target}`);
+    this.evict(target);
+    if (this.names().has(target)) this.pool.unlink(`/${target}`);
+    await this.reserve(Math.max(this.pool.getFileNames().length + 1, expectedFileCount ?? 0));
     try {
-      return await this.pool.importDb(`/${file}`, pull);
+      return await this.pool.importDb(`/${target}`, pull);
     } catch (e) {
-      try {
-        if (this.has(file)) this.pool.unlink(`/${file}`);
-      } catch {
-        /* nothing more to clean */
-      }
+      this.discard(target);
       throw e;
     }
   }
 
+  /** The new copy under `target` is valid: remove the module's other copy. */
+  settle(file: string, target: string): void {
+    for (const name of [file, sideNameOf(file)]) {
+      if (name === target) continue;
+      this.evict(name);
+      if (this.names().has(name)) this.pool.unlink(`/${name}`);
+    }
+  }
+
+  /** Remove one physical file (a failed or rejected import). */
+  discard(target: string): void {
+    this.evict(target);
+    try {
+      if (this.names().has(target)) this.pool.unlink(`/${target}`);
+    } catch {
+      /* nothing more to clean */
+    }
+  }
+
+  /**
+   * Bytes of a pool file in whole pages, `READ_CHUNK_BYTES` at a time, read through SQLite's `sqlite_dbpage` on the
+   * read-only connection: no whole-file load, no cursor, any number of readers. Chunk `index` holds pages
+   * `index*n+1 .. (index+1)*n`; null past the last page. Concatenated, the chunks are exactly `sizeOf(file)` bytes.
+   */
+  readPages(file: string, index: number): Uint8Array | null {
+    const sql = this.sql(file);
+    const pageSize = this.pragma(sql, 'page_size');
+    const pageCount = this.pragma(sql, 'page_count');
+    if (!pageSize || !Number.isInteger(index) || index < 0) return null;
+    const perChunk = Math.max(1, Math.floor(READ_CHUNK_BYTES / pageSize));
+    const first = index * perChunk + 1;
+    if (first > pageCount) return null;
+    const last = Math.min(pageCount, first + perChunk - 1);
+    const rows = sql.queryAll<{ data: Uint8Array }>('SELECT data FROM sqlite_dbpage WHERE pgno BETWEEN ? AND ? ORDER BY pgno', [first, last]);
+    const out = new Uint8Array((last - first + 1) * pageSize);
+    rows.forEach((r, i) => out.set(r.data, i * pageSize));
+    return out;
+  }
+
+  private pragma(sql: ISql, name: string): number {
+    return Number(Object.values(sql.queryOne<Record<string, number>>(`PRAGMA ${name}`) ?? {})[0] ?? 0);
+  }
+
   private entry(file: string): OpenEntry {
-    let e = this.open.get(file);
+    const name = this.resolve(file);
+    if (!name) throw new Error(`Module file not found: ${file}`);
+    let e = this.open.get(name);
     if (!e) {
-      if (!this.has(file)) throw new Error(`Module file not found: ${file}`);
-      const path = `/${file}`;
-      const sql = this.createSql(new this.pool.OpfsSAHPoolDb(path), path);
+      const path = `/${name}`;
+      // Read-only: it cannot create an empty file if `has()` is ever stale, and `query_only` stays a second guard.
+      const sql = this.createSql(new this.pool.OpfsSAHPoolDb({ filename: path, flags: 'r' }), path);
       try {
         sql.execute('PRAGMA query_only = ON');
         sql.execute('PRAGMA cache_size = -2048');
@@ -200,7 +280,7 @@ export class ModulePool {
         /* pragmas are advisory */
       }
       e = { sql, repos: new Map(), touched: 0 };
-      this.open.set(file, e);
+      this.open.set(name, e);
     }
     e.touched = ++this.tick;
     return e;
