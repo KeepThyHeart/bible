@@ -6,7 +6,7 @@ import { registerRoute } from './routeRegistry.js';
 import type { SiteSettings } from '../siteSettings.js';
 import { isNamedModuleVisible } from '../utils/moduleVisibility.js';
 import { logger } from '../utils/logger.js';
-import { InterlinearReadService } from '../apiServices.js';
+import { InterlinearReadService } from '../core.js';
 import { webServiceContext } from '../services.js';
 import { serve } from './serve.js';
 

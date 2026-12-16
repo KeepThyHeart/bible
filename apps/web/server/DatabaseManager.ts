@@ -664,6 +664,11 @@ export class DatabaseManager {
    * The repositories of every installed module of type 'quiz' (by module
    * name). A module that cannot be opened is skipped.
    */
+  /** One quiz module's repository by abbreviation (the core service ModuleSource), or null. */
+  getQuizRepo(abbr: string): IQuizRepository | null {
+    try { return this.getQuizLoader().get(abbr) ?? null; } catch { return null; }
+  }
+
   getQuizRepos(): IQuizRepository[] {
     try {
       const repos: IQuizRepository[] = [];

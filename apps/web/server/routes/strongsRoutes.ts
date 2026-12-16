@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { DatabaseManager } from '../DatabaseManager.js';
 import { validateStrongsNumber } from '../utils/validation.js';
 import { sendError, ErrorCodes } from '../utils/errorResponse.js';
-import { StrongsService } from '../apiServices.js';
+import { StrongsService } from '../core.js';
 import { webServiceContext } from '../services.js';
 import { serve } from './serve.js';
 import { registerRoute } from './routeRegistry.js';

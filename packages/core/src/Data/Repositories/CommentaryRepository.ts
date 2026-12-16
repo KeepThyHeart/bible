@@ -15,7 +15,7 @@ import { parseJsonField, stringifyJsonField } from '../Core/JsonHelpers';
 import { verseRangeOverlapsRange, verseRangeOverlapsRangeNullable } from '../Core/VerseRangeQuery';
 import { VerseLinkRepository } from './VerseLinkRepository';
 import { IIndexSource } from '../Access/KeywordTypes';
-import { ICodecRegistry } from '../Access/Codec';
+import type { ICodecRegistry } from '../Access/Codec/IContentCodec';
 
 /**
  * Repository for Commentary module databases (commentary_*.db)

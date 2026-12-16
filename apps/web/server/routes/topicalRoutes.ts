@@ -1,6 +1,5 @@
 import { Router } from 'express';
-import { createRequire } from 'module';
-import type { TopicalService as TopicalServiceType } from '@bible/core/Services/Api/topical/TopicalService';
+import { TopicalService } from '../core.js';
 import type { DatabaseManager } from '../DatabaseManager.js';
 import { validateVerseId, validateModuleName, MAX_PAGE_SIZE, MAX_LOAD_MORE_SIZE } from '../utils/validation.js';
 import { sendError, ErrorCodes } from '../utils/errorResponse.js';
@@ -9,11 +8,6 @@ import { clampInt } from '../utils/requestHygiene.js';
 import { webServiceContext } from '../services.js';
 import { serve } from './serve.js';
 import { registerRoute } from './routeRegistry.js';
-
-// TODO(coordinator): once core.ts re-exports TopicalService, import it from '../core.js' instead.
-const { TopicalService } = createRequire(import.meta.url)('@bible/core/Services/Api/topical/TopicalService') as {
-  TopicalService: typeof TopicalServiceType;
-};
 
 /** `?exclude=A,B` as a list of abbreviations. */
 function parseExclude(value: unknown): string[] {

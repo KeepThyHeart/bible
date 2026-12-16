@@ -17,6 +17,7 @@ function fakeDb() {
       getCrossRefRepo: (a: string) => ({ xref: a }),
       getTagGraphRepo: () => tag,
       getTimelineRepo: () => null,
+      getQuizRepo: (a: string) => (a === 'q' ? { quiz: 'q' } : null),
       getBookRepo: () => books,
       getEnrichmentsDb: () => null,
     } as never,
@@ -34,7 +35,8 @@ describe('webServiceContext', () => {
     expect(ctx.modules.repo('bible', 'KJV')).toEqual({ bible: 'KJV' });
     expect(ctx.modules.repo('bible', 'XYZ')).toBeNull();
     expect(ctx.modules.repo('commentary', 'mhc')).toEqual({ commentary: 'mhc' });
-    expect(ctx.modules.repo('quiz', 'q')).toBeNull();
+    expect(ctx.modules.repo('quiz', 'q')).toEqual({ quiz: 'q' });
+    expect(ctx.modules.repo('quiz', 'nope')).toBeNull();
     expect(ctx.modules.dictionary('Strongs')).toEqual({ dictionary: 'Strongs' });
     expect(ctx.modules.single('tagGraph')).toBe(tag);
     expect(ctx.modules.single('timeline')).toBeNull();

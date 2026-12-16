@@ -1,8 +1,8 @@
 /** Desktop wire shapes for the `commentary:*` channels, mapped from the core service's raw results. */
 import { getProvenanceAttribution } from '@bible/core';
 import type { CommentaryEntry, CommentaryModuleInfo, ModuleMetadata, CommentaryEntrySummary } from '@bible/core';
-import { extractSearchMatches } from '@bible/core/Services/Api/commentary/text';
-import type { CommentarySearchHit } from '@bible/core/Services/Api/commentary/types';
+import { extractSearchMatches } from '@bible/core';
+import type { CommentarySearchHit } from '@bible/core';
 
 export interface AvailableCommentaryDto {
   module_id: number | undefined;

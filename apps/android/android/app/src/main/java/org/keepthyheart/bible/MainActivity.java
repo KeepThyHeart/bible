@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(Bundle savedInstanceState) {
     registerPlugin(UserDbPlugin.class);
+    registerPlugin(SecretsPlugin.class);
     registerPlugin(NetGatePlugin.class);
     registerPlugin(FilesPlugin.class);
     super.onCreate(savedInstanceState);

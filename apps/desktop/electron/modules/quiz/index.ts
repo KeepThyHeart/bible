@@ -30,8 +30,7 @@ import type {
   QuizQuestion,
   QuizSessionSummary,
 } from '@bible/core/browser';
-// TODO(coordinator): import from '@bible/core' once the Services/Api barrel lines for wordstudy/quiz land.
-import { QuizContentService } from '@bible/core/Services/Api/quiz/QuizContentService';
+import { QuizContentService } from '@bible/core';
 import { getDataPath, getUserModulesPath, resolveModulePath } from '../../utils/appPaths';
 import { IpcKnownError } from '../../ipc/result';
 import type { FeatureMainModule, ModuleIpc } from '../FeatureMainModule';

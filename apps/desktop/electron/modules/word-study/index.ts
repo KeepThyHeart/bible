@@ -29,8 +29,7 @@ import type {
   WordStudyOverview,
   WordStudySubject,
 } from '@bible/core';
-// TODO(coordinator): import from '@bible/core' once the Services/Api barrel lines for wordstudy/quiz land.
-import { WordStudyFacade } from '@bible/core/Services/Api/wordstudy/WordStudyFacade';
+import { WordStudyFacade } from '@bible/core';
 import { IpcKnownError } from '../../ipc/result';
 import { ensureBibleRepository } from '../../ipc/bibleHandlers';
 import { ensureDictionaryRepository } from '../../ipc/dictionaryHandlers';

@@ -1,28 +1,19 @@
 import { Router } from 'express';
-import { createRequire } from 'module';
 import type { IBibleRepository, WordStudyService as WordStudyServiceT } from '@bible/core';
-import type { WordStudyFacade as WordStudyFacadeT } from '@bible/core/Services/Api/wordstudy/WordStudyFacade';
-import type * as ServiceErrorNS from '@bible/core/Services/Api/ServiceError';
-import type * as WordStudyValidate from '@bible/core/Services/Api/wordstudy/validate';
 import type { DatabaseManager } from '../../DatabaseManager.js';
-import { WordStudyService } from '../../core.js';
+import {
+  WordStudyService,
+  WordStudyFacade,
+  ServiceError,
+  parseSubject as coreParseSubject,
+  parseOverviewOptions,
+  parseOccurrenceQuery,
+  WEB_WORD_STUDY_LIMITS,
+} from '../../core.js';
 import { validateSearchQuery } from '../../utils/validation.js';
 import { serve } from '../../routes/serve.js';
 import { getSettingsKey, isModuleActive, type SiteSettings } from '../../siteSettings.js';
 import { registerRoute } from '../../routes/routeRegistry.js';
-
-// TODO(coordinator): once core.ts re-exports the wordstudy files, import them from '../../core.js'.
-const wsRequire = createRequire(import.meta.url);
-const { WordStudyFacade } = wsRequire('@bible/core/Services/Api/wordstudy/WordStudyFacade') as {
-  WordStudyFacade: typeof WordStudyFacadeT;
-};
-const { ServiceError } = wsRequire('@bible/core/Services/Api/ServiceError') as typeof ServiceErrorNS;
-const {
-  parseSubject: coreParseSubject,
-  parseOverviewOptions,
-  parseOccurrenceQuery,
-  WEB_WORD_STUDY_LIMITS,
-} = wsRequire('@bible/core/Services/Api/wordstudy/validate') as typeof WordStudyValidate;
 
 export const MAX_TERMS = WEB_WORD_STUDY_LIMITS.maxTerms;
 export const MAX_TERM_LENGTH = WEB_WORD_STUDY_LIMITS.maxTermLength;
@@ -50,8 +41,8 @@ export function createWordStudyRoutes(db: DatabaseManager, siteSettings: SiteSet
     return out;
   };
 
-  let facade: WordStudyFacadeT | null = null;
-  const getFacade = (): WordStudyFacadeT => {
+  let facade: WordStudyFacade | null = null;
+  const getFacade = (): WordStudyFacade => {
     if (!facade) {
       const service: WordStudyServiceT = new WordStudyService({
         bibles: servedBibles,

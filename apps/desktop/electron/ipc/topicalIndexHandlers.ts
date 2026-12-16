@@ -1,8 +1,7 @@
 import { IpcMain } from 'electron';
 import { missingModuleError } from './moduleErrors';
 import { TopicalIndexRepository } from '@bible/core';
-// TODO(coordinator): import from '@bible/core' once the Services/Api barrel line for topical lands.
-import { TopicalService } from '@bible/core/Services/Api/topical/TopicalService';
+import { TopicalService } from '@bible/core';
 import { getSharedModuleMetadataRepo } from '../services/sharedMainDb';
 import { ModuleLoader } from '../services/ModuleLoader';
 import { ipcHandler } from './handler-helper';

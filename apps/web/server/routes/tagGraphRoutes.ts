@@ -1,23 +1,11 @@
 import { Router } from 'express';
-import { createRequire } from 'module';
-import type { TagGraphService as TagGraphServiceType } from '@bible/core/Services/Api/taggraph/TagGraphService';
-import type { parseEntityCategories as parseEntityCategoriesType } from '@bible/core/Services/Api/taggraph/categories';
+import { TagGraphService, parseEntityCategories } from '../core.js';
 import type { DatabaseManager } from '../DatabaseManager.js';
 import { webServiceContext } from '../services.js';
 import { validateVerseId } from '../utils/validation.js';
 import { sendError, ErrorCodes } from '../utils/errorResponse.js';
 import { registerRoute } from './routeRegistry.js';
 import { serve } from './serve.js';
-
-// The tag graph service and its category parser are not in the `core.js` bridge yet
-// (barrel lines pending), so load them from their built modules directly.
-const nodeRequire = createRequire(import.meta.url);
-const { TagGraphService } = nodeRequire('@bible/core/Services/Api/taggraph/TagGraphService') as {
-  TagGraphService: typeof TagGraphServiceType;
-};
-const { parseEntityCategories } = nodeRequire('@bible/core/Services/Api/taggraph/categories') as {
-  parseEntityCategories: typeof parseEntityCategoriesType;
-};
 
 const EMPTY_GENEALOGY = { module: '', persons: [], edges: [], lineages: [], sources: [] };
 

@@ -1,19 +1,10 @@
 import { Router } from 'express';
-import { createRequire } from 'module';
 import type { QuizCatalog, QuizFilter } from '@bible/core/browser';
-import type { QuizContentService as QuizContentServiceT } from '@bible/core/Services/Api/quiz/QuizContentService';
-import type * as QuizParams from '@bible/core/Services/Api/quiz/params';
+import { QuizContentService, parseRanges, listParam, MAX_QUIZ_RANGES } from '../../core.js';
 import type { DatabaseManager } from '../../DatabaseManager.js';
 import { sendError, ErrorCodes } from '../../utils/errorResponse.js';
 import { registerRoute } from '../../routes/routeRegistry.js';
 import { serve } from '../../routes/serve.js';
-
-// TODO(coordinator): once core.ts re-exports the quiz service files, import them from '../../core.js'.
-const quizRequire = createRequire(import.meta.url);
-const { QuizContentService } = quizRequire('@bible/core/Services/Api/quiz/QuizContentService') as {
-  QuizContentService: typeof QuizContentServiceT;
-};
-const { parseRanges, listParam, MAX_QUIZ_RANGES } = quizRequire('@bible/core/Services/Api/quiz/params') as typeof QuizParams;
 
 /** The catalog is static for the installed module versions: cached in memory, ETag, long-ish max-age. */
 const CATALOG_CACHE_CONTROL = 'private, max-age=3600, stale-while-revalidate=86400';

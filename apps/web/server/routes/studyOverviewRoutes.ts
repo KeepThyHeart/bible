@@ -1,16 +1,9 @@
 import { Router } from 'express';
-import { createRequire } from 'module';
-import type { StudyOverviewService as StudyOverviewServiceType } from '@bible/core/Services/Api/study/StudyOverviewService';
+import { StudyOverviewService } from '../core.js';
 import type { DatabaseManager } from '../DatabaseManager.js';
 import { webServiceContext } from '../services.js';
 import { registerRoute } from './routeRegistry.js';
 import { serve } from './serve.js';
-
-// Not in the `core.js` bridge yet (barrel lines pending): load the built module directly.
-const nodeRequire = createRequire(import.meta.url);
-const { StudyOverviewService } = nodeRequire('@bible/core/Services/Api/study/StudyOverviewService') as {
-  StudyOverviewService: typeof StudyOverviewServiceType;
-};
 
 /**
  * Study overview routes — serves pre-generated study cache data.

@@ -1,9 +1,8 @@
 import { IpcMain } from 'electron';
 import { missingModuleError } from './moduleErrors';
 import { CrossReferenceRepository } from '@bible/core';
-// TODO(coordinator): import from '@bible/core' once the Services/Api barrel line for xref lands.
-import { CrossRefService } from '@bible/core/Services/Api/xref/CrossRefService';
-import type { XrefGroupWithEntries } from '@bible/core/Services/Api/xref/types';
+import { CrossRefService } from '@bible/core';
+import type { XrefGroupWithEntries } from '@bible/core';
 import { desktopServiceContext, registerDesktopLoader } from '../services/coreServices';
 import { getSharedModuleMetadataRepo } from '../services/sharedMainDb';
 import { ModuleLoader } from '../services/ModuleLoader';

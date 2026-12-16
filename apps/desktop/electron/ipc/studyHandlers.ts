@@ -24,7 +24,7 @@ import {
 import type { ISql, ICodecRegistry, IModuleRepositoryFactory } from '@bible/core';
 import { ensureBibleRepository } from './bibleHandlers';
 import { toDesktopInterlinearWord } from './dto/bible';
-import { plainVerseTexts } from '@bible/core/Services/Api/bible/BibleService';
+import { plainVerseTexts } from '@bible/core';
 import { getDataPath } from '../utils/appPaths';
 import { ipcHandler, IpcKnownError } from './handler-helper';
 import { getSharedMainDb } from '../services/sharedMainDb';

@@ -4,7 +4,7 @@ import { validateModuleName, MAX_LOAD_MORE_SIZE } from '../utils/validation.js';
 import { sendError, ErrorCodes } from '../utils/errorResponse.js';
 import type { SiteSettings } from '../siteSettings.js';
 import { clampInt } from '../utils/requestHygiene.js';
-import { DictionaryService } from '../apiServices.js';
+import { DictionaryService } from '../core.js';
 import { webServiceContext } from '../services.js';
 import { serve } from './serve.js';
 import { registerRoute } from './routeRegistry.js';

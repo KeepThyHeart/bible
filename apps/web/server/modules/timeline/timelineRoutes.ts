@@ -1,16 +1,10 @@
 import { Router } from 'express';
-import { createRequire } from 'module';
-import type { TimelineService as TimelineServiceType } from '@bible/core/Services/Api/timeline/TimelineService';
+import { TimelineService } from '../../core.js';
 import type { DatabaseManager } from '../../DatabaseManager.js';
 import { sendError, ErrorCodes } from '../../utils/errorResponse.js';
 import { registerRoute } from '../../routes/routeRegistry.js';
 import { serve } from '../../routes/serve.js';
 import { webServiceContext } from '../../services.js';
-
-// TODO(coordinator): once core.ts re-exports TimelineService, import it from '../../core.js' instead.
-const { TimelineService } = createRequire(import.meta.url)('@bible/core/Services/Api/timeline/TimelineService') as {
-  TimelineService: typeof TimelineServiceType;
-};
 
 /**
  * The dataset is static for the life of an installed module version, so one

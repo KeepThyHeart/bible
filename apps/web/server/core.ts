@@ -131,3 +131,92 @@ export const parseFeatureModuleOverrides: typeof parseFeatureModuleOverridesType
 export const createStandardPoints: typeof createStandardPointsType = coreBrowser.createStandardPoints;
 export const standardPointList: typeof standardPointListType = coreBrowser.standardPointList;
 export const validateBuiltinManifest: typeof validateBuiltinManifestType = coreBrowser.validateBuiltinManifest;
+
+// Core API services (task 0279): `@bible/core` is CJS, so these come through the same require bridge.
+import type {
+  BibleService as BibleServiceType,
+  CommentaryService as CommentaryServiceType,
+  DictionaryService as DictionaryServiceType,
+  InterlinearReadService as InterlinearReadServiceType,
+  StrongsService as StrongsServiceType,
+  CrossRefService as CrossRefServiceType,
+  TopicalService as TopicalServiceType,
+  TagGraphService as TagGraphServiceType,
+  StudyOverviewService as StudyOverviewServiceType,
+  ModuleListService as ModuleListServiceType,
+  WordStudyFacade as WordStudyFacadeType,
+  QuizContentService as QuizContentServiceType,
+  TimelineService as TimelineServiceType,
+  XrefGraphFacade as XrefGraphFacadeType,
+  ServiceError as ServiceErrorType,
+  fail as failType,
+  plainVerseTexts as plainVerseTextsType,
+  createServices as createServicesType,
+  parseEntityCategories as parseEntityCategoriesType,
+  parseSubject as parseSubjectType,
+  parseOverviewOptions as parseOverviewOptionsType,
+  parseOccurrenceQuery as parseOccurrenceQueryType,
+  parseRanges as parseRangesType,
+  listParam as listParamType,
+  checkEgoOptions as checkEgoOptionsType,
+  WEB_LIMITS as WEB_LIMITSType,
+  WEB_WORD_STUDY_LIMITS as WEB_WORD_STUDY_LIMITSType,
+  MAX_QUIZ_RANGES as MAX_QUIZ_RANGESType,
+  Services as ServicesType,
+  ServiceExtras as ServiceExtrasType,
+  ServiceContext as ServiceContextType,
+} from '@bible/core';
+export const BibleService: typeof BibleServiceType = core.BibleService;
+export type BibleService = BibleServiceType;
+export const CommentaryService: typeof CommentaryServiceType = core.CommentaryService;
+export type CommentaryService = CommentaryServiceType;
+export const DictionaryService: typeof DictionaryServiceType = core.DictionaryService;
+export type DictionaryService = DictionaryServiceType;
+export const InterlinearReadService: typeof InterlinearReadServiceType = core.InterlinearReadService;
+export type InterlinearReadService = InterlinearReadServiceType;
+export const StrongsService: typeof StrongsServiceType = core.StrongsService;
+export type StrongsService = StrongsServiceType;
+export const CrossRefService: typeof CrossRefServiceType = core.CrossRefService;
+export type CrossRefService = CrossRefServiceType;
+export const TopicalService: typeof TopicalServiceType = core.TopicalService;
+export type TopicalService = TopicalServiceType;
+export const TagGraphService: typeof TagGraphServiceType = core.TagGraphService;
+export type TagGraphService = TagGraphServiceType;
+export const StudyOverviewService: typeof StudyOverviewServiceType = core.StudyOverviewService;
+export type StudyOverviewService = StudyOverviewServiceType;
+export const ModuleListService: typeof ModuleListServiceType = core.ModuleListService;
+export type ModuleListService = ModuleListServiceType;
+export const WordStudyFacade: typeof WordStudyFacadeType = core.WordStudyFacade;
+export type WordStudyFacade = WordStudyFacadeType;
+export const QuizContentService: typeof QuizContentServiceType = core.QuizContentService;
+export type QuizContentService = QuizContentServiceType;
+export const TimelineService: typeof TimelineServiceType = core.TimelineService;
+export type TimelineService = TimelineServiceType;
+export const XrefGraphFacade: typeof XrefGraphFacadeType = core.XrefGraphFacade;
+export type XrefGraphFacade = XrefGraphFacadeType;
+export const ServiceError: typeof ServiceErrorType = core.ServiceError;
+export type ServiceError = ServiceErrorType;
+export const fail: typeof failType = core.fail;
+export const plainVerseTexts: typeof plainVerseTextsType = core.plainVerseTexts;
+export const createServices: typeof createServicesType = core.createServices;
+export const parseEntityCategories: typeof parseEntityCategoriesType = core.parseEntityCategories;
+export const parseSubject: typeof parseSubjectType = core.parseSubject;
+export const parseOverviewOptions: typeof parseOverviewOptionsType = core.parseOverviewOptions;
+export const parseOccurrenceQuery: typeof parseOccurrenceQueryType = core.parseOccurrenceQuery;
+export const parseRanges: typeof parseRangesType = core.parseRanges;
+export const listParam: typeof listParamType = core.listParam;
+export const checkEgoOptions: typeof checkEgoOptionsType = core.checkEgoOptions;
+export const WEB_LIMITS: typeof WEB_LIMITSType = core.WEB_LIMITS;
+export const WEB_WORD_STUDY_LIMITS: typeof WEB_WORD_STUDY_LIMITSType = core.WEB_WORD_STUDY_LIMITS;
+export const MAX_QUIZ_RANGES: typeof MAX_QUIZ_RANGESType = core.MAX_QUIZ_RANGES;
+export type Services = ServicesType;
+export type ServiceExtras = ServiceExtrasType;
+export type ServiceContext = ServiceContextType;
+export const strongsHelpers = {
+  strongsLanguageOf: core.strongsLanguageOf as typeof import('@bible/core').strongsLanguageOf,
+  parseStrongsKeyInput: core.parseStrongsKeyInput as typeof import('@bible/core').parseStrongsKeyInput,
+  parseStrongsHead: core.parseStrongsHead as typeof import('@bible/core').parseStrongsHead,
+  hebrewLemma: core.hebrewLemma as typeof import('@bible/core').hebrewLemma,
+  looseStrongsMatches: core.looseStrongsMatches as typeof import('@bible/core').looseStrongsMatches,
+};
+export type { StrongsHead } from '@bible/core';

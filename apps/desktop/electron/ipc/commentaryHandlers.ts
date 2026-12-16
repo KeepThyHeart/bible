@@ -2,7 +2,7 @@ import { IpcMain } from 'electron';
 import { missingModuleError } from './moduleErrors';
 import log from 'electron-log/main';
 import { CommentaryRepository } from '@bible/core';
-import { CommentaryService } from '@bible/core/Services/Api/commentary/CommentaryService';
+import { CommentaryService } from '@bible/core';
 import { ModuleLoader } from '../services/ModuleLoader';
 import { desktopServiceContext, registerDesktopLoader } from '../services/coreServices';
 import { ipcHandler } from './handler-helper';

@@ -29,6 +29,8 @@
   },
   "scripts": {
     "build": "tsc && node scripts/copy-assets.js",
+    "gen:sql": "node scripts/gen-sql-modules.mjs",
+    "gen:sql:check": "node scripts/gen-sql-modules.mjs --check",
     "watch": "tsc --watch",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",

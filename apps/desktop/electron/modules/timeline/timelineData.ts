@@ -6,8 +6,7 @@ import {
   nodeCodecRegistry,
   wrapSqlConnection,
 } from '@bible/core';
-// TODO(coordinator): import from '@bible/core' once the Services/Api barrel line for timeline lands.
-import { TimelineService } from '@bible/core/Services/Api/timeline/TimelineService';
+import { TimelineService } from '@bible/core';
 import { desktopServiceContext, registerDesktopSingle } from '../../services/coreServices';
 import type {
   ICodecRegistry,

@@ -6,7 +6,7 @@ import { registerRoute } from './routeRegistry.js';
 import type { ServerHookRegistry } from '../plugins/ServerHooks.js';
 import { isModuleActive, type SiteSettings } from '../siteSettings.js';
 import { moduleVisibilityParam, isNamedModuleVisible } from '../utils/moduleVisibility.js';
-import { BibleService, fail } from '../apiServices.js';
+import { BibleService, fail } from '../core.js';
 import { webServiceContext } from '../services.js';
 import { serve } from './serve.js';
 

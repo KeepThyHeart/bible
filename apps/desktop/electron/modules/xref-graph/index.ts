@@ -1,6 +1,5 @@
 import type { XrefGraphIndex, EgoOptions, VerseId } from '@bible/core';
-// TODO(coordinator): import from '@bible/core' once the Services/Api barrel line for xrefgraph lands.
-import { XrefGraphFacade } from '@bible/core/Services/Api/xrefgraph/XrefGraphFacade';
+import { XrefGraphFacade } from '@bible/core';
 import { desktopServiceContext } from '../../services/coreServices';
 import { getSharedModuleMetadataRepo } from '../../services/sharedMainDb';
 import { IpcKnownError } from '../../ipc/result';

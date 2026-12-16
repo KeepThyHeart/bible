@@ -23,8 +23,8 @@ import { join } from 'path';
 import { ipcHandler, IpcKnownError } from './handler-helper';
 import { validateString, validatePositiveInt } from '../utils/validation';
 import { getModuleDatabaseRegistry } from '../services/ModuleDatabaseRegistry';
-import { TagGraphService } from '@bible/core/Services/Api/taggraph/TagGraphService';
-import { parseEntityCategory } from '@bible/core/Services/Api/taggraph/categories';
+import { TagGraphService } from '@bible/core';
+import { parseEntityCategory } from '@bible/core';
 import { desktopServiceContext, registerDesktopSingle } from '../services/coreServices';
 
 /** Whole-dataset DTO (task 0067), derived from the repository so no extra export is needed. */

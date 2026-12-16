@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { CommentaryService } from '@bible/core/Services/Api/commentary/CommentaryService';
+import { CommentaryService } from '../core.js';
 import type { DatabaseManager } from '../DatabaseManager.js';
 import { validateBookNumber, validateChapter, validateVerse, validateModuleName } from '../utils/validation.js';
 import { sendError, ErrorCodes } from '../utils/errorResponse.js';

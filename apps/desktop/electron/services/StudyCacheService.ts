@@ -21,7 +21,7 @@ import type {
   ICodecRegistry,
   IModuleRepositoryFactory,
 } from '@bible/core';
-import { StudyOverviewService } from '@bible/core/Services/Api/study/StudyOverviewService';
+import { StudyOverviewService } from '@bible/core';
 import { SqliteProvider } from '../providers/SqliteProvider';
 import { getDataPath, getUserDataPath, resolveModulePath } from '../utils/appPaths';
 import { getSharedModuleMetadataRepo } from './sharedMainDb';

@@ -1,17 +1,11 @@
 import { Router } from 'express';
-import { createRequire } from 'module';
-import type { CrossRefService as CrossRefServiceType } from '@bible/core/Services/Api/xref/CrossRefService';
+import { CrossRefService } from '../core.js';
 import type { DatabaseManager } from '../DatabaseManager.js';
 import { validateModuleName, validateVerseId } from '../utils/validation.js';
 import { sendError, ErrorCodes } from '../utils/errorResponse.js';
 import { webServiceContext } from '../services.js';
 import { serve } from './serve.js';
 import { registerRoute } from './routeRegistry.js';
-
-// TODO(coordinator): once core.ts re-exports CrossRefService, import it from '../core.js' instead.
-const { CrossRefService } = createRequire(import.meta.url)('@bible/core/Services/Api/xref/CrossRefService') as {
-  CrossRefService: typeof CrossRefServiceType;
-};
 
 export function createCrossRefRoutes(db: DatabaseManager): Router {
   const router = Router();

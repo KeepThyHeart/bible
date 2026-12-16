@@ -68,6 +68,6 @@ describe('BibleService', () => {
     expect(() => svc().getVerseOfTheDay('NOPE')).toThrow(/Module not found/);
   });
   it('plainVerseTexts leaves unknown ids out', () => {
-    expect(plainVerseTexts(repo(), [43003016, 5])).toEqual({ 43003016: 'FOR GOD SO LOVED' });
+    expect(plainVerseTexts(repo() as never, [43003016, 5])).toEqual({ 43003016: 'FOR GOD SO LOVED' });
   });
 });

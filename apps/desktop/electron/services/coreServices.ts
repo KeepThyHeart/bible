@@ -7,7 +7,8 @@
  * the loaders they already own with {@link registerDesktopLoader} (no second
  * connection is opened). Desktop has no caps and no visibility filter.
  */
-import { VerseOfTheDayService } from '@bible/core';
+import { VerseOfTheDayService, createServices } from '@bible/core';
+import type { Services } from '@bible/core';
 import type { ModuleType } from '@bible/core';
 import type { ModuleRepositoryByType } from '@bible/core';
 import type {
@@ -42,6 +43,7 @@ export function resetDesktopServiceRegistry(): void {
   loaders.clear();
   singles.clear();
   votd = null;
+  cachedServices = null;
 }
 
 function desktopModules(): ModuleSource {
@@ -62,4 +64,14 @@ export function desktopServiceContext(): ServiceContext {
       return (votd ??= VerseOfTheDayService.fromDefault());
     },
   };
+}
+
+let cachedServices: Services | null = null;
+
+/** Every core service group over the desktop context (built once; tests reset via resetDesktopServiceRegistry). */
+export function desktopServices(): Services {
+  return (cachedServices ??= createServices(desktopServiceContext(), {
+    wordStudy: { checkModule: false },
+    quiz: { maxQuestions: Infinity, emptyOk: true },
+  }));
 }
