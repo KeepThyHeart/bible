@@ -16,11 +16,12 @@
     "check:manifest": "node scripts/check-manifests.mjs"
   },
   "dependencies": {
+    "@capacitor-community/text-to-speech": "^8.0.2",
     "@capacitor/android": "~8.7.1",
     "@capacitor/app": "^8.0.0",
     "@capacitor/core": "~8.7.1",
-    "@capacitor/share": "^8.0.3",
-    "@capacitor-community/text-to-speech": "^8.0.2"
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/share": "^8.0.3"
   },
   "devDependencies": {
     "@capacitor/cli": "~8.7.1"
