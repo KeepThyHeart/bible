@@ -64,3 +64,29 @@ describe('ModulePool pinning and kwi names', () => {
     expect(reserved).toBe(3 + 1 + 4);
   });
 });
+
+describe('ModulePool pins vs evict, settle and swap', () => {
+  it('evict, discard-free eviction and settle leave a pinned file alone', () => {
+    const { mp, pool } = mk({}, 4);
+    const release = mp.pin('KJV.db');
+    mp.sql('KJV.db');
+    const opened = pool.opened.length;
+    mp.evict('KJV.db'); // e.g. the legacy migration's "already there"
+    mp.sql('KJV.db');
+    expect(pool.opened.length).toBe(opened); // not closed under the holder
+    expect(() => mp.settle('KJV.db', 'KJV.db.b')).toThrow(/in use/);
+    release();
+    mp.evict('KJV.db');
+    mp.sql('KJV.db');
+    expect(pool.opened.length).toBeGreaterThan(opened);
+  });
+
+  it('refuses new pins on a file while its copy is being swapped', () => {
+    const { mp } = mk();
+    mp.beginSwap('KJV.db');
+    expect(() => mp.pin('KJV.db')).toThrow(/being updated/);
+    expect(() => mp.pin('MHC.db')()).not.toThrow();
+    mp.endSwap('KJV.db');
+    expect(() => mp.pin('KJV.db')()).not.toThrow();
+  });
+});

@@ -56,7 +56,7 @@ describe('NativeTtsEngine', () => {
     const r = await e.synthesize({ text: 'Hi', voiceId: 'a', rate: 1.2 }, new AbortController().signal);
     expect(r.pcm.length).toBe(80);
     expect(r.sampleRate).toBe(22050);
-    expect(p.synthesize).toHaveBeenCalledWith({ text: 'Hi', voiceId: 'a', lang: 'en_US', rate: 1.2 });
+    expect(p.synthesize).toHaveBeenCalledWith({ text: 'Hi', voiceId: 'a', lang: 'en_US', rate: 1.2, id: expect.any(String) });
     expect(read).toHaveBeenCalledWith('https://localhost/_file_/cache/tts/1.wav');
     expect(p.release).toHaveBeenCalledWith({ path: '/cache/tts/1.wav' });
   });
@@ -83,6 +83,35 @@ describe('NativeTtsEngine', () => {
     const e = new NativeTtsEngine(p, async () => wav());
     await expect(e.synthesize({ text: 'x', voiceId: 'b', rate: 1 }, new AbortController().signal)).rejects.toMatchObject({ code: 'engine' });
     expect(p.synthesize).not.toHaveBeenCalled();
+  });
+});
+
+describe('NativeTtsEngine cancel and offline-only', () => {
+  it('cancels the native job when the request is aborted', async () => {
+    const ac = new AbortController();
+    let jobId = '';
+    const cancel = vi.fn(async () => {});
+    const p = fake({
+      cancel,
+      synthesize: vi.fn(async (o: { id?: string }) => {
+        jobId = o.id ?? '';
+        ac.abort();
+        throw { code: 'cancelled', message: 'cancelled' };
+      }),
+    });
+    const e = new NativeTtsEngine(p, vi.fn(async () => wav(8)));
+    await expect(e.synthesize({ text: 'x', voiceId: 'a', rate: 1 }, ac.signal)).rejects.toMatchObject({ code: 'aborted' });
+    expect(jobId).not.toBe('');
+    expect(cancel).toHaveBeenCalledWith({ id: jobId });
+  });
+
+  it('reports a clear error when no offline voice matches (never a fallback)', async () => {
+    const p = fake({ synthesize: vi.fn(async () => { throw { code: 'no-offline-voice', message: 'x' }; }) });
+    const e = new NativeTtsEngine(p, vi.fn(async () => wav(8)));
+    await expect(e.synthesize({ text: 'x', voiceId: 'a', rate: 1 }, new AbortController().signal)).rejects.toMatchObject({
+      code: 'engine',
+      message: expect.stringMatching(/offline voice/i),
+    });
   });
 });
 

@@ -1,0 +1,80 @@
+// ============================================================
+// Phone build only (`html.is-phone-build`, set in main.tsx): touch targets of at least 44 CSS px for TalkBack and
+// thumbs (task 0279 r3 N3). The web and desktop builds never get this class, so they look exactly as before. The
+// e2e check is e2e/on-device/a11y.spec.ts.
+// ============================================================
+
+html.is-phone-build {
+  // Header actions (switch app, theme, help, settings).
+  .header__action-btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .bible-tab-bar__tab-content {
+    min-block-size: 44px;
+    justify-content: center;
+  }
+
+  // Study pane
+  .study-verse-header__ref,
+  .study-verse-header__toggle,
+  .study-crossrefs__connections,
+  .mobile-study-section__browse-link {
+    min-block-size: 44px;
+    box-sizing: border-box;
+  }
+
+  .study-verse-header__pin {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  // Search panel
+  .search-panel-inline__mobile-input,
+  .search-panel-inline__mobile-submit,
+  .search-panel-inline__type-btn {
+    min-block-size: 44px;
+    box-sizing: border-box;
+  }
+
+  .search-panel-inline__mobile-submit {
+    min-inline-size: 48px;
+  }
+
+  // Verse and long-press menus
+  .verse-context-menu__item {
+    min-block-size: 44px;
+    box-sizing: border-box;
+  }
+
+  .search-panel-inline__close {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  // Settings dialog
+  .settings-panel__close,
+  .font-size-control__btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .settings-panel__tab,
+  .settings-panel__reset-btn,
+  .settings-panel__advanced-toggle,
+  .settings-panel__button,
+  .settings-select {
+    min-block-size: 44px;
+    box-sizing: border-box;
+  }
+
+  // Checkboxes and radios: the label row is the touch target.
+  label:has(> input[type='checkbox']),
+  label:has(> input[type='radio']) {
+    min-block-size: 44px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}

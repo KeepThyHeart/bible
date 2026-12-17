@@ -77,8 +77,18 @@ const logicalOf = (name: string): string => (isSideName(name) ? name.slice(0, -S
 /** Bytes per `readPages` chunk (a whole number of pages). */
 export const READ_CHUNK_BYTES = 1024 * 1024;
 
+/** A module file is held by a running search, index build or import: a caller may retry shortly. */
+export class ModuleBusyError extends ServiceError {
+  constructor(message: string) {
+    super('unavailable', message);
+    this.name = 'ModuleBusyError';
+  }
+}
+
 export class ModulePool {
   private open = new Map<string, OpenEntry>();
+  /** Logical files whose copy is being swapped (an import's final step): new pins are refused for the moment. */
+  private swapping = new Set<string>();
   /** Refcounts of pinned logical files: never evicted by `beginOp`, never removed. */
   private pins = new Map<string, number>();
   private tick = 0;
@@ -134,6 +144,7 @@ export class ModulePool {
    */
   pin(file: string): () => void {
     const key = logicalOf(file);
+    if (this.swapping.has(key)) throw new ModuleBusyError(`Module file is being updated: ${file}`);
     this.pins.set(key, (this.pins.get(key) ?? 0) + 1);
     let released = false;
     return () => {
@@ -143,6 +154,15 @@ export class ModulePool {
       if (n <= 0) this.pins.delete(key);
       else this.pins.set(key, n);
     };
+  }
+
+  /** Refuse new pins on `file` until `endSwap`: the import that is replacing it is waiting for the old holders to leave. */
+  beginSwap(file: string): void {
+    this.swapping.add(logicalOf(file));
+  }
+
+  endSwap(file: string): void {
+    this.swapping.delete(logicalOf(file));
   }
 
   isPinned(file: string): boolean {
@@ -189,7 +209,9 @@ export class ModulePool {
   }
 
   /** Close the connection (and forget its repositories). Repositories handed out earlier stop working. */
-  evict(file: string): void {
+  evict(file: string, force = false): void {
+    // A pinned file's connection belongs to a running search or index build: leave it open.
+    if (!force && this.isPinned(file)) return;
     for (const name of isSideName(file) ? [file] : [file, sideNameOf(file)]) {
       const e = this.open.get(name);
       if (!e) continue;
@@ -212,7 +234,7 @@ export class ModulePool {
 
   /** Delete a module (both of its physical names) from the pool. */
   remove(file: string): boolean {
-    if (this.isPinned(file)) throw new ServiceError('unavailable', `Module file is in use: ${file}`);
+    if (this.isPinned(file)) throw new ModuleBusyError(`Module file is in use: ${file}`);
     this.evict(file);
     let removed = false;
     for (const name of isSideName(file) ? [file] : [file, sideNameOf(file)]) {
@@ -241,7 +263,7 @@ export class ModulePool {
    */
   async importInto(target: string, pull: () => Promise<Uint8Array | undefined>, expectedFileCount?: number): Promise<number> {
     if (!isPoolFileName(logicalOf(target)) && !isSideName(target)) throw new Error(`Not a usable module file name: ${target}`);
-    this.evict(target);
+    this.evict(target, true); // the new copy's name: nobody reads it yet
     if (this.names().has(target)) this.pool.unlink(`/${target}`);
     await this.reserve(Math.max(this.pool.getFileNames().length + 1, expectedFileCount ?? 0));
     try {
@@ -254,6 +276,7 @@ export class ModulePool {
 
   /** The new copy under `target` is valid: remove the module's other copy. */
   settle(file: string, target: string): void {
+    if (this.isPinned(file)) throw new ModuleBusyError(`Module file is in use: ${file}`);
     for (const name of [file, sideNameOf(file)]) {
       if (name === target) continue;
       this.evict(name);
@@ -263,7 +286,7 @@ export class ModulePool {
 
   /** Remove one physical file (a failed or rejected import). */
   discard(target: string): void {
-    this.evict(target);
+    this.evict(target, true);
     try {
       if (this.names().has(target)) this.pool.unlink(`/${target}`);
     } catch {

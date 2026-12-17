@@ -31,10 +31,18 @@ public class LauncherActivity extends Activity {
     if (!WebViewVersion.tooOld(major)) {
       Intent i = new Intent(this, MainActivity.class);
       i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-      if (getIntent() != null) {
-        i.setAction(getIntent().getAction());
-        i.setDataAndType(getIntent().getData(), getIntent().getType());
-        if (getIntent().getExtras() != null) i.putExtras(getIntent().getExtras());
+      // This activity is exported, so its caller is untrusted: forward only a plain-text share, never other extras
+      // (kth.ref is for our own widget, which targets MainActivity directly).
+      Intent in = getIntent();
+      if (in != null && Intent.ACTION_SEND.equals(in.getAction()) && "text/plain".equals(in.getType())) {
+        try {
+          String text = in.getStringExtra(Intent.EXTRA_TEXT);
+          i.setAction(Intent.ACTION_SEND);
+          i.setType("text/plain");
+          if (text != null) i.putExtra(Intent.EXTRA_TEXT, text);
+        } catch (RuntimeException ignored) {
+          // malformed extras: open the app without the share
+        }
       }
       startActivity(i);
       finish();

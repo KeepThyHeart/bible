@@ -371,6 +371,7 @@ export * as Recite from './recite';
 export * as ReadingPlans from './ReadingPlans';
 /** Direct export (not through the namespace) so a bundle that only needs verse counts stays small (ui kit budget). */
 export { versesInChapter } from './ReadingPlans/versification';
+export type { ReadingPlanReminderPort, PlanReminderRule } from './ReadingPlans/reminders';
 
 // --- Notifications and reminders engine (task 0083) -------------------------------
 // Rule model (fixed times, windows, one-offs, quiet hours), DST-safe expansion,
@@ -462,3 +463,4 @@ export { getMigrations } from './Data/Migration/getMigrations';
 export * from './Data/Packs';
 // Keyword and Strong's search shaping shared by the web route and the phone worker (task 0279 round 3, S2)
 export * from './Services/Api/search/SearchApiService';
+

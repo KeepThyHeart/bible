@@ -20,7 +20,10 @@ export interface NativeVoice {
 
 export interface TtsFilePlugin {
   voices(): Promise<{ voices: NativeVoice[] }>;
-  synthesize(o: { text: string; voiceId: string; lang: string; rate: number }): Promise<{ path: string; sampleRate: number }>;
+  /** `id` names the job so `cancel` can drop it from the native queue. Rejects with code `no-offline-voice` when the voice is gone. */
+  synthesize(o: { text: string; voiceId: string; lang: string; rate: number; id?: string }): Promise<{ path: string; sampleRate: number }>;
+  /** Drops a queued synthesis or stops the running one. Optional: an older plugin lacks it. */
+  cancel?(o: { id: string }): Promise<void>;
   release(o: { path: string }): Promise<void>;
 }
 
@@ -43,6 +46,8 @@ function qualityOf(q: NativeVoice['quality']): AudioVoice['quality'] {
   // Android Voice.QUALITY_*: 100 very low, 200 low, 300 normal, 400 high, 500 very high.
   return q >= 400 ? 'high' : q >= 300 ? 'medium' : 'low';
 }
+
+let jobSeq = 0;
 
 export class NativeTtsEngine implements ITtsEngine {
   readonly id = 'native';
@@ -105,8 +110,12 @@ export class NativeTtsEngine implements ITtsEngine {
     const voice = list.find((v) => v.id === req.voiceId);
     if (!voice) throw { code: 'engine', message: 'This voice is not available on the device.', retryable: false };
     let path: string | null = null;
+    const id = `j${++jobSeq}-${Math.random().toString(36).slice(2, 10)}`;
+    // An aborted request (skip, seek) must not keep its slot in the serial native queue.
+    const onAbort = (): void => void this.plugin.cancel?.({ id })?.catch?.(() => {});
+    signal.addEventListener('abort', onAbort, { once: true });
     try {
-      const out = await this.plugin.synthesize({ text: req.text, voiceId: voice.id, lang: voice.lang, rate: req.rate });
+      const out = await this.plugin.synthesize({ text: req.text, voiceId: voice.id, lang: voice.lang, rate: req.rate, id });
       path = out.path;
       if (signal.aborted) throw abortedError();
       const buf = await this.readFile(this.opts.toUrl ? this.opts.toUrl(path) : path);
@@ -114,8 +123,13 @@ export class NativeTtsEngine implements ITtsEngine {
       const { pcm, sampleRate } = decodeWav16(buf);
       return { pcm, sampleRate: sampleRate || out.sampleRate };
     } catch (e) {
-      throw signal.aborted ? abortedError() : toTtsError(e);
+      if (signal.aborted) throw abortedError();
+      if ((e as { code?: unknown } | null)?.code === 'no-offline-voice') {
+        throw { code: 'engine', message: 'No offline voice is installed for this language.', retryable: false };
+      }
+      throw toTtsError(e);
     } finally {
+      signal.removeEventListener('abort', onAbort);
       if (path) await this.plugin.release({ path }).catch(() => {});
     }
   }

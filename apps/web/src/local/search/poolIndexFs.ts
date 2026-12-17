@@ -99,8 +99,9 @@ export class PoolIndexFs implements IIndexFileSystem {
     if (!bytes) throw new Error(`No such index part: ${from}`);
     if (isPart(dst)) throw new Error('Cannot rename a part onto a part');
     if (this.poolNames().has(dst)) this.pool.unlink(dst);
-    // `importDb` with a Uint8Array does its work synchronously; the promise only reports completion.
-    const done = this.pool.importDb(dst, bytes).then(
+    // The real sahpool `importDb(name, Uint8Array)` is synchronous and returns a number (only the chunk-callback form
+    // returns a promise), and may throw (no free slot): the executor turns both into a promise.
+    const done = new Promise<unknown>((resolve) => resolve(this.pool.importDb(dst, bytes))).then(
       () => undefined,
       (e) => {
         this.lastImportError = e;

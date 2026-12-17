@@ -33,6 +33,9 @@ export function getSearchProvider(
           remote: remote.via === 'browser' ? { url: remote.url, apiKey: remote.apiKey } : undefined,
         });
       }
+      // The phone answers keyword and Strong's search on the device (its providers' LocalSearchProvider) and has no
+      // browser meaning-search index, so it never takes the browser provider, whose keyword search calls /api.
+      if (import.meta.env.MODE === 'android') return ctx.providers.search;
       const browserSearchEnabled = ctx.semanticMode === 'browser' || settingsStore.browserSemanticSearch;
       if (!browserSearchEnabled) return ctx.providers.search;
       const { BrowserSearchProvider } = await import('../search/BrowserSearchProvider');

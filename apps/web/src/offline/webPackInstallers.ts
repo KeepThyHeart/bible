@@ -57,12 +57,12 @@ export async function prefetchPronunciationForVoice(voiceId: string, signal: Abo
     const config = getAudioConfig();
     const voice = config?.engines.find((e) => e.id === 'piper')?.voices.find((v) => v.id === voiceId);
     if (!config || !voice) return;
-    const [{ PronunciationStore, createAssetCache, AUDIO_CACHE_NAMES, resolveBase }, { pronunciationLocale }, { moduleStore }, { offlineStore }] = await Promise.all([
-      import('@bible/audio'),
-      import('@bible/core/browser'),
-      import('../stores/moduleStore'),
-      import('../stores/offlineStore'),
-    ]);
+    // Separate awaited destructurings: a destructured `Promise.all` result is opaque to Rollup, which then keeps each
+    // module's whole namespace (the entire core barrel, Sync included, in the entry's shared chunk).
+    const { PronunciationStore, createAssetCache, AUDIO_CACHE_NAMES, resolveBase } = await import('@bible/audio');
+    const { pronunciationLocale } = await import('../../../../packages/core/src/audio/pronunciation');
+    const { moduleStore } = await import('../stores/moduleStore');
+    const { offlineStore } = await import('../stores/offlineStore');
     const locale = pronunciationLocale(voice.language);
     const language = locale.split('-')[0];
     const base = resolveBase(config.base, import.meta.env.BASE_URL);

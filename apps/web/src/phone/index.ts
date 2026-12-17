@@ -4,9 +4,8 @@
  * no dependency on it.
  */
 
-export function isPhoneBuild(): boolean {
-  return import.meta.env.MODE === 'android';
-}
+import { isPhoneBuild } from './isPhoneBuild';
+export { isPhoneBuild };
 
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
@@ -38,7 +37,60 @@ export function installShare(): void {
   Object.defineProperty(navigator, 'canShare', { configurable: true, value: (data?: ShareData) => !data?.files?.length });
 }
 
+/**
+ * Native reminders, the verse-of-the-day widget feed and share-in/widget-tap routing. Everything is a no-op without
+ * the native plugins (neutral flavor). Runs before the notifications module starts the reminder host.
+ */
+export async function installNative(): Promise<void> {
+  // One awaited destructuring per module: Rollup then keeps only the named exports (a destructured `Promise.all`
+  // result is opaque to it and retains each module's whole namespace, which dragged core Sync into the entry graph).
+  const { setReminderDelivery, defaultNavigation } = await import('../modules/notifications/webReminders');
+  const { createNativeReminders, getLocalNotifications } = await import('./nativeReminders');
+  const { syncVotdWidget, createVotdFireRenderer } = await import('./votdWidget');
+  const { installIntentIn } = await import('./intentIn');
+  const { ReferenceParser } = await import('../../../../packages/core/src/Services/ReferenceParser');
+  // Not in the core barrel (its `VerseRef` collides with audio's); a deep import keeps the barrel small.
+  const { VerseOfTheDayService } = await import('../../../../packages/core/src/Services/VerseOfTheDayService');
+  const { bibleStore } = await import('../stores/bibleStore');
+  const { settingsStore } = await import('../stores/settingsStore');
+  const { moduleStore } = await import('../stores/moduleStore');
+  const { searchStore } = await import('../stores/searchStore');
+  const { getAppProviders } = await import('../providers/appProviders');
+  const { default: i18n } = await import('../i18n');
+  const votd = VerseOfTheDayService.fromDefault();
+  const bookName = (b: number): string => String(i18n.t(String(b), { ns: 'books' }));
+  const getVerseTexts = (m: string, ids: number[]) => getAppProviders().bible.getVerseTexts(m, ids);
+  const module = (): string => settingsStore.getDefaultBible();
+
+  if (getLocalNotifications()) {
+    const nav = defaultNavigation();
+    setReminderDelivery(createNativeReminders({
+      openTarget: (t) => nav.openTarget(t),
+      renderFire: createVotdFireRenderer({ votd, getVerseTexts, getModule: module, bookName, t: (k, p) => String(i18n.t(k, p)) }),
+    }));
+  }
+
+  let lastModule = '';
+  const syncWidget = (): void => {
+    const m = module();
+    if (!m || m === lastModule) return;
+    lastModule = m;
+    void syncVotdWidget({ votd, getVerseTexts, module: m, bookName });
+  };
+  syncWidget();
+  // The preferred Bible is known once the module list has loaded, and can change in settings.
+  settingsStore.subscribe(syncWidget);
+  moduleStore.subscribe(syncWidget);
+
+  installIntentIn({
+    parser: new ReferenceParser(),
+    openRef: (r) => void bibleStore.navigateTo(r.book!, r.chapter ?? 1, r.verse ?? 1, r.endVerse ? { endVerse: r.endVerse } : undefined),
+    openSearch: (q) => void searchStore.performSearch(q),
+  });
+}
+
 export function installPhone(): void {
   installBackButton();
   installShare();
+  void installNative().catch((err) => console.warn('[Phone] native wiring failed', err));
 }

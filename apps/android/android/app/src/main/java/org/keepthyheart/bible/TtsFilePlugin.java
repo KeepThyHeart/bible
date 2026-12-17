@@ -60,8 +60,10 @@ public class TtsFilePlugin extends Plugin {
         return;
       }
       if (initFailed) {
-        done.fail("engine", "no text-to-speech engine");
-        return;
+        // A failed init is not permanent (the user may have installed an engine since): start over.
+        initFailed = false;
+        if (tts != null) tts.shutdown();
+        tts = null;
       }
       if (tts == null) {
         tts = new TextToSpeech(getContext(), status -> {
@@ -167,11 +169,19 @@ public class TtsFilePlugin extends Plugin {
       call.reject("empty text", "invalid");
       return;
     }
-    final String id = UUID.randomUUID().toString();
+    // The caller's id lets cancel({id}) find the job; anything that is not a plain token gets a fresh one.
+    final String jobId = call.getString("id", "");
+    final String id = jobId != null && jobId.matches("[A-Za-z0-9_-]{1,64}") ? jobId : UUID.randomUUID().toString();
+    if (dir != null) TtsJobQueue.sweep(dir, System.currentTimeMillis(), SWEEP_AGE_MS);
+    final java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean(false);
     queue.submit(new TtsJobQueue.Job() {
       @Override
       public void start(final TtsJobQueue.Done done) {
         withEngine(done, () -> {
+          if (cancelled.get()) {
+            done.fail("cancelled", "cancelled");
+            return;
+          }
           try {
             Voice chosen = null;
             java.util.Set<Voice> vs = tts.getVoices();
@@ -180,12 +190,17 @@ public class TtsFilePlugin extends Plugin {
                 if (!v.isNetworkConnectionRequired() && v.getName().equals(voiceId)) chosen = v;
               }
             }
-            if (chosen != null) tts.setVoice(chosen);
-            else if (!lang.isEmpty()) tts.setLanguage(Locale.forLanguageTag(lang));
+            if (chosen == null) {
+              // Never fall back to the engine's default voice: it may synthesize over the network.
+              done.fail("no-offline-voice", "No offline voice is installed for this language.");
+              return;
+            }
+            tts.setVoice(chosen);
             tts.setSpeechRate((float) Math.max(0.5, Math.min(2.0, rate == null ? 1.0 : rate)));
             dir.mkdirs();
             pending.put(id, done);
             Bundle params = new Bundle();
+            params.putBoolean(TextToSpeech.Engine.KEY_FEATURE_EMBEDDED_SYNTHESIS, true);
             int rc = tts.synthesizeToFile(text, params, new File(dir, id + ".wav"), id);
             if (rc != TextToSpeech.SUCCESS) {
               pending.remove(id);
@@ -200,13 +215,21 @@ public class TtsFilePlugin extends Plugin {
 
       @Override
       public void cancel() {
+        cancelled.set(true);
         pending.remove(id);
         new File(dir, id + ".wav").delete();
         synchronized (initLock) {
           if (tts != null) tts.stop();
         }
       }
-    }, callback(call));
+    }, callback(call), id);
+  }
+
+  /** Drops a queued synthesis, or stops the running one (its call rejects with code "cancelled"). */
+  @PluginMethod
+  public void cancel(PluginCall call) {
+    queue.cancel(call.getString("id", ""));
+    call.resolve();
   }
 
   @PluginMethod

@@ -7,7 +7,7 @@
  */
 
 import type { AudioSiteConfig, TtsEngineFactory } from '@bible/core/browser';
-import { isPhoneBuild } from '../../../phone';
+import { isPhoneBuild } from '../../../phone/isPhoneBuild';
 import type { IBibleDataProvider } from '../../../providers/interfaces';
 import { bibleStore } from '../../../stores/bibleStore';
 import { moduleStore } from '../../../stores/moduleStore';

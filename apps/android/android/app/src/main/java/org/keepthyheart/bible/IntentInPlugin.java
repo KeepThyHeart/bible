@@ -15,6 +15,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class IntentInPlugin extends Plugin {
   private static IntentInPlugin instance;
   private static IntentInParser.Pending pending;
+  /** Set by MainActivity: the activity is being restored, so its launch intent was handled already. */
+  static volatile boolean restored;
 
   /** Called from MainActivity.onCreate (cold start) and onNewIntent. */
   public static synchronized void onIntent(Intent intent) {
@@ -44,7 +46,10 @@ public class IntentInPlugin extends Plugin {
   public void load() {
     synchronized (IntentInPlugin.class) {
       instance = this;
-      if (pending == null && getActivity() != null) pending = fromIntent(getActivity().getIntent());
+      if (pending == null && !restored && getActivity() != null) {
+        pending = fromIntent(getActivity().getIntent());
+        getActivity().setIntent(new Intent(Intent.ACTION_MAIN)); // consumed
+      }
     }
   }
 

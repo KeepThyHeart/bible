@@ -65,7 +65,7 @@ import { createPoolSidecarOpener, type Sqlite3Like } from './search/poolSidecarO
 import { QUOTA_TAG, UNSUPPORTED_TAG, isQuotaError } from './errors';
 import { LocalModuleSource } from './localModuleSource';
 import { LocalRegistry, type LocalModuleInfo } from './localRegistry';
-import { POOL_VFS_NAME, ModulePool, isPoolFileName, sideNameOf, type SahPoolLike } from './modulePool';
+import { POOL_VFS_NAME, ModuleBusyError, ModulePool, isPoolFileName, sideNameOf, type SahPoolLike } from './modulePool';
 import {
   VerseOfTheDayService,
   configureSha256Factory,
@@ -475,9 +475,10 @@ interface PhoneSearchParts {
 export interface PhoneSearch {
   api: SearchApiService;
   status(abbr: string): Promise<SearchIndexState>;
+  /** Builds the Bible's index now, even if an earlier build of it failed recently. */
   ensure(abbr: string): Promise<void>;
-  /** Wait until nothing holds a pin on `file` (an index build, a search), at most `maxMs`. */
-  quiesce(file: string, maxMs?: number): Promise<void>;
+  /** Wait until nothing holds a pin on `file` (an index build, a search), at most `maxMs`. True when it is free. */
+  quiesce(file: string, maxMs?: number): Promise<boolean>;
   afterRescan(): void;
   afterInstall(): void;
   idle(): Promise<void>;
@@ -493,20 +494,9 @@ export interface PhoneSearch {
  */
 export function createPhoneSearch({ pool, registry, source, deps }: PhoneSearchParts): PhoneSearch {
   const sqlite3 = deps.sqlite3;
-  // The real sahpool `importDb(name, Uint8Array)` is synchronous and returns the byte count (it only returns a promise
-  // for a chunk callback), while `PoolIndexFs.rename` chains `.then` on it: present it as the promise-returning
-  // shape the fake pool has. A synchronous throw (no free slot) becomes a rejection, which `rename` records.
-  const indexPool: SahPoolLike = {
-    OpfsSAHPoolDb: deps.pool.OpfsSAHPoolDb,
-    getFileNames: () => deps.pool.getFileNames(),
-    unlink: (n) => deps.pool.unlink(n),
-    reserveMinimumCapacity: (n) => deps.pool.reserveMinimumCapacity(n),
-    exportFile: deps.pool.exportFile ? (n) => deps.pool.exportFile!(n) : undefined,
-    importDb: async (n, d) => deps.pool.importDb(n, d),
-  };
-  const kwiFs = new PoolIndexFs(indexPool);
+  const kwiFs = new PoolIndexFs(deps.pool);
   const sidecar = sqlite3
-    ? new SidecarFts5Provider({ indexDir: KWI_DIR, fs: kwiFs, openDatabase: createPoolSidecarOpener(indexPool, sqlite3, kwiFs) })
+    ? new SidecarFts5Provider({ indexDir: KWI_DIR, fs: kwiFs, openDatabase: createPoolSidecarOpener(deps.pool, sqlite3, kwiFs) })
     : null;
   configureModuleKeywordIndex(sidecar);
 
@@ -514,6 +504,10 @@ export function createPhoneSearch({ pool, registry, source, deps }: PhoneSearchP
   const building = new Map<string, Promise<void>>();
   let chain: Promise<unknown> = Promise.resolve();
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Files whose index build failed for a real reason: not retried on every search, only after a while or a reinstall. */
+  const failures = new Map<string, { until: number; error: ServiceError }>();
+  const FAILURE_BACKOFF_MS = 10 * 60_000;
+  let prunePending = false;
 
   const bibleFile = (abbr: string): string | null => registry.fileFor('bible', abbr);
   const bibleAbbrs = (): string[] => source.list('bible').map((m) => m.abbreviation || m.getAbbreviation()).filter((a): a is string => !!a);
@@ -550,7 +544,10 @@ export function createPhoneSearch({ pool, registry, source, deps }: PhoneSearchP
     try {
       const src = pool.repo(file, 'bible').getIndexSource();
       const st = await sidecar.status(src.target);
-      if (st.state === 'ready') return;
+      if (st.state === 'ready') {
+        failures.delete(file);
+        return;
+      }
       if (st.state === 'unavailable') throw new ServiceError('unavailable', 'This Bible cannot be indexed for search');
       // Room for the index file (journals and a re-import also need slots).
       await pool.reserve(pool.files().length + 1);
@@ -560,24 +557,33 @@ export function createPhoneSearch({ pool, registry, source, deps }: PhoneSearchP
         const why = kwiFs.lastImportError instanceof Error ? kwiFs.lastImportError.message : String(kwiFs.lastImportError ?? 'unknown');
         throw new Error(`the index could not be stored: ${why}`);
       }
+      failures.delete(file);
     } catch (e) {
-      if (e instanceof ServiceError) throw e;
-      const message = e instanceof Error ? e.message : String(e);
-      if (isQuotaError(e)) throw new ServiceError('unavailable', `${QUOTA_TAG}Storage is full: there is not enough room to build the search index.`);
-      throw new ServiceError('unavailable', `The search index could not be built: ${message}`);
+      if (e instanceof ModuleBusyError) throw e; // an import is swapping the file: not a build failure
+      let err: ServiceError;
+      if (e instanceof ServiceError) err = e;
+      else if (isQuotaError(e)) err = new ServiceError('unavailable', `${QUOTA_TAG}Storage is full: there is not enough room to build the search index.`);
+      else err = new ServiceError('unavailable', `The search index could not be built: ${e instanceof Error ? e.message : String(e)}`);
+      failures.set(file, { until: Date.now() + FAILURE_BACKOFF_MS, error: err });
+      throw err;
     } finally {
       release();
     }
   }
 
-  function ensureFile(file: string): Promise<void> {
+  function ensureFile(file: string, force = false): Promise<void> {
     const queued = building.get(file);
     if (queued) return queued;
+    const failed = failures.get(file);
+    if (failed && !force && failed.until > Date.now()) return Promise.reject(failed.error);
     const p = chain.then(() => buildNow(file));
     chain = p.catch(() => undefined);
     const tracked = p.finally(() => {
       if (building.get(file) === tracked) building.delete(file);
+      if (building.size === 0 && prunePending) pruneOrphans();
     });
+    tracked.catch(() => undefined); // callers handle the rejection; a background build must not be "unhandled"
+
     building.set(file, tracked);
     return tracked;
   }
@@ -585,14 +591,14 @@ export function createPhoneSearch({ pool, registry, source, deps }: PhoneSearchP
   async function ensure(abbr: string): Promise<void> {
     const file = bibleFile(abbr);
     if (!file) throw new ServiceError('module_not_found', `Not an installed Bible: ${abbr}`);
-    await ensureFile(file);
+    await ensureFile(file, true);
   }
 
-  async function quiesce(file: string, maxMs = 60_000): Promise<void> {
-    const queued = building.get(file);
-    if (queued) await queued.catch(() => undefined);
+  /** Polls until nothing pins `file` (the caller has refused new pins), for at most `maxMs`. */
+  async function quiesce(file: string, maxMs = 60_000): Promise<boolean> {
     const until = Date.now() + maxMs;
     while (pool.isPinned(file) && Date.now() < until) await sleep(25);
+    return !pool.isPinned(file);
   }
 
   /** The preferred Bible: KJV when installed, else the first one. */
@@ -603,6 +609,7 @@ export function createPhoneSearch({ pool, registry, source, deps }: PhoneSearchP
   };
 
   function afterInstall(): void {
+    failures.clear(); // a new copy deserves a fresh attempt
     if (!sidecar || !deps.autoIndex) return;
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
@@ -615,7 +622,17 @@ export function createPhoneSearch({ pool, registry, source, deps }: PhoneSearchP
 
   /** Drop the indexes of removed modules and superseded revisions (never while a build runs). */
   function afterRescan(): void {
-    if (!sidecar || building.size > 0) return;
+    if (!sidecar) return;
+    if (building.size > 0) {
+      prunePending = true; // run when the last build ends
+      return;
+    }
+    pruneOrphans();
+  }
+
+  function pruneOrphans(): void {
+    if (!sidecar) return;
+    prunePending = false;
     try {
       const keep = bibleAbbrs().flatMap((a) => {
         const file = bibleFile(a);
@@ -703,15 +720,39 @@ export function createPhoneSearch({ pool, registry, source, deps }: PhoneSearchP
   /** The core search API with the phone's pinning and on-demand index builds around each call. */
   class PhoneSearchApi extends SearchApiService {
     override async keywordSearch(q: string, modules: string[], o?: Parameters<SearchApiService['keywordSearch']>[2]) {
-      const names = modules.length > 0 ? modules : bibleAbbrs();
+      // Parsing needs no Bible: a service over no repositories avoids opening a connection to every installed one.
+      const rejected = SearchApiService.rejectedFor(new BibleSearchService(new Map(), source.books()).parseQuery(q));
+      if (rejected) return super.keywordSearch(q, modules, o); // throws the same invalid_input the base class does
+      let names = modules;
+      if (names.length === 0) {
+        // No Bibles named (the Presenter, a bare search): the ones that can answer now, not a build of every installed Bible.
+        const abbrs = bibleAbbrs();
+        const preferred = abbrs.find((a) => bibleFile(a) === preferredFile());
+        const ready: string[] = [];
+        for (const a of abbrs) {
+          const f = bibleFile(a);
+          if (f && (a === preferred || (await stateOfFile(f)) === 'ready')) ready.push(a);
+        }
+        names = ready;
+        for (const a of abbrs) {
+          const f = bibleFile(a);
+          if (f && !ready.includes(a) && !building.has(f)) void ensureFile(f).catch(() => undefined); // later, in the background
+        }
+      }
       const files = [...new Set(names.map((n) => bibleFile(canonical(n))).filter((f): f is string => !!f))];
       const release = pinAll(files);
       try {
-        // Parsing happens first inside the base class; an index is only worth building for a query that will run.
-        const rejected = this.rejectedReason(q);
-        if (rejected) return super.keywordSearch(q, modules, o);
-        for (const f of files) await ensureFile(f);
-        return await super.keywordSearch(q, modules, o);
+        // A Bible whose index cannot be built is left out (the index provider reports it as skipped) instead of
+        // failing the search; only when none can be used does the search fail with the reason.
+        const results = await Promise.allSettled(files.map((f) => ensureFile(f)));
+        const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+        if (failed.length > 0 && failed.length === results.length) throw failed[0].reason;
+        if (failed.length > 0) {
+          const bad = new Set(files.filter((_, i) => results[i].status === 'rejected'));
+          console.warn(`[search] skipped ${bad.size} Bible(s) whose index is unavailable:`, [...bad].join(', '));
+          names = names.filter((n) => !bad.has(bibleFile(canonical(n))!));
+        }
+        return await super.keywordSearch(q, names, o);
       } finally {
         release();
       }
@@ -873,35 +914,49 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
       const s = sessions.get(id);
       if (!s) throw new ServiceError('not_found', 'No such import');
       s.end();
+      // The session (and with it the import lock) is held until the swap is done: nothing else can start an import
+      // for this or any file in between.
       try {
-        await s.done;
-      } catch (e) {
-        if (s.inPlace) rescan();
-        throw importFailure(e);
+        try {
+          await s.done;
+        } catch (e) {
+          if (s.inPlace) rescan();
+          throw importFailure(e);
+        }
+        // Validate the new copy under its side name BEFORE the old one goes.
+        const info = registry.probe(pool, codecs, s.target, s.file);
+        const conflict = info.state === 'ok' ? registry.conflictFor(info) : undefined;
+        if (info.state !== 'ok' || conflict) {
+          pool.discard(s.target);
+          if (s.inPlace) rescan();
+          if (info.state === 'unsupported') throw new ServiceError('invalid_input', `${UNSUPPORTED_TAG}${info.reason ?? 'This module is not supported on this device yet.'}`);
+          throw new ServiceError('invalid_input', conflict ?? info.reason ?? 'This is not a Bible module');
+        }
+        // A search or index build may still be reading the old copy. New pins are refused while the running ones
+        // finish; if they do not, the import fails and the old copy stays (never closed under a running search).
+        pool.beginSwap(s.file);
+        try {
+          if (!(await search.quiesce(s.file))) {
+            pool.discard(s.target);
+            if (s.inPlace) rescan();
+            throw new ServiceError('unavailable', 'This module is in use by a search; try the import again in a moment.');
+          }
+          pool.settle(s.file, s.target);
+        } finally {
+          pool.endSwap(s.file);
+        }
+        const after = rescan().find((i) => i.file === s.file);
+        if (!after || after.state !== 'ok') {
+          pool.remove(s.file);
+          rescan();
+          throw new ServiceError('invalid_input', after?.reason ?? 'This is not a Bible module');
+        }
+        search.afterInstall();
+        return after;
       } finally {
         dropSession(s, id);
         wakeMigration();
       }
-      // Validate the new copy under its side name BEFORE the old one goes.
-      const info = registry.probe(pool, codecs, s.target, s.file);
-      const conflict = info.state === 'ok' ? registry.conflictFor(info) : undefined;
-      if (info.state !== 'ok' || conflict) {
-        pool.discard(s.target);
-        if (s.inPlace) rescan();
-        if (info.state === 'unsupported') throw new ServiceError('invalid_input', `${UNSUPPORTED_TAG}${info.reason ?? 'This module is not supported on this device yet.'}`);
-        throw new ServiceError('invalid_input', conflict ?? info.reason ?? 'This is not a Bible module');
-      }
-      // An index build or a search may still be reading the old copy: let it finish before the swap closes it.
-      await search.quiesce(s.file);
-      pool.settle(s.file, s.target);
-      const after = rescan().find((i) => i.file === s.file);
-      if (!after || after.state !== 'ok') {
-        pool.remove(s.file);
-        rescan();
-        throw new ServiceError('invalid_input', after?.reason ?? 'This is not a Bible module');
-      }
-      search.afterInstall();
-      return after;
     },
     importAbort: (handle) => {
       const id = Number(handle);
@@ -971,8 +1026,11 @@ export async function startLocalBackend(deps: LocalBackendDeps): Promise<LocalBa
     }
   })();
 
-  void migrationDone.then(() => search.afterRescan());
-  search.afterInstall();
+  // Indexing starts only once the round-1 files have moved: a migration step closes and replaces pool files.
+  void migrationDone.then(() => {
+    search.afterRescan();
+    search.afterInstall();
+  });
 
   return { handle, services, registry, pool, migration, migrationDone, indexesIdle: () => search.idle() };
 }

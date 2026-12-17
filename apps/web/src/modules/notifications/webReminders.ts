@@ -85,8 +85,23 @@ let delivery: ReminderDelivery | null = null;
 
 /** The phone installs its native delivery before boot starts the host; `null` restores the web behaviour. */
 export function setReminderDelivery(native: ReminderDelivery | null): void {
+  const changed = delivery !== native;
   delivery = native;
+  // The phone wires its native delivery asynchronously, possibly after boot already started (or skipped, as the WebView
+  // has no Notifications API) the host: a host that was asked to start restarts on the new delivery.
+  if (changed && native && startRequested) {
+    const h = singleton;
+    if (h) {
+      h.stop();
+      void h.start();
+    } else {
+      void getWebReminders().start();
+    }
+  }
 }
+
+/** True once the boot hook has asked for the host (whether or not the browser could show notifications then). */
+let startRequested = false;
 
 export function isWebNotificationsSupported(): boolean {
   if (delivery) return delivery.capabilities().permission !== 'unsupported';
@@ -328,6 +343,7 @@ export function getWebReminders(opts?: WebReminderHostOptions): WebReminderHost 
 
 /** Boot hook: starts the host only when the browser can show notifications. */
 export async function startWebReminders(opts?: WebReminderHostOptions): Promise<void> {
+  startRequested = true;
   if (!isWebNotificationsSupported()) return;
   await getWebReminders(opts).start();
 }

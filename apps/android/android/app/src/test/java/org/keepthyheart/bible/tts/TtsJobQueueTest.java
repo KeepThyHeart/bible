@@ -152,4 +152,44 @@ public class TtsJobQueueTest {
     assertEquals(-1, TtsJobQueue.wavSampleRate(f));
     f.delete();
   }
+
+  @Test
+  public void cancelDropsQueuedJobAndStopsRunningOne() throws Exception {
+    TtsJobQueue q = new TtsJobQueue(5000);
+    final CountDownLatch started = new CountDownLatch(1);
+    final boolean[] cancelled = {false};
+    final boolean[] queuedRan = {false};
+    Rec running = new Rec(), queued = new Rec(), after = new Rec();
+    q.submit(new TtsJobQueue.Job() {
+      public void start(TtsJobQueue.Done d) {
+        started.countDown(); // never completes by itself
+      }
+
+      public void cancel() {
+        cancelled[0] = true;
+      }
+    }, running, "run");
+    q.submit(new TtsJobQueue.Job() {
+      public void start(TtsJobQueue.Done d) {
+        queuedRan[0] = true;
+        d.ok("never");
+      }
+
+      public void cancel() {}
+    }, queued, "queued");
+    assertTrue(started.await(2, TimeUnit.SECONDS));
+    assertTrue(q.cancel("queued"));
+    assertTrue(queued.latch.await(2, TimeUnit.SECONDS));
+    assertEquals("cancelled", queued.code);
+    assertTrue(q.cancel("run"));
+    assertTrue(running.latch.await(2, TimeUnit.SECONDS));
+    assertEquals("cancelled", running.code);
+    assertTrue(cancelled[0]);
+    assertFalse(queuedRan[0]);
+    assertFalse(q.cancel("nope"));
+    q.submit(immediate("C", new ArrayList<String>(), "c"), after);
+    assertTrue(after.latch.await(2, TimeUnit.SECONDS));
+    assertEquals("C", after.result);
+    q.close();
+  }
 }

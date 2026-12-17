@@ -176,4 +176,67 @@ describe('importPackFromBlob', () => {
     await expect(importPackFromBlob(makePack(), base(pool, { call }))).rejects.toThrow('boom');
     expect([...pool.committed.keys()]).toEqual(['KEEP.db']);
   });
+  it('never sends a size hint (no delete-first path) and un-registers what a failed pack added', async () => {
+    const pool = fakePool();
+    pool.committed.set('KJV.db', Buffer.from('old')); // an existing module the pack replaces
+    const inner = pool.call;
+    const begins: unknown[][] = [];
+    let ends = 0;
+    const call = async (s: string, op: string, a: unknown[]) => {
+      if (op === 'importBegin') begins.push(a);
+      if (op === 'importEnd' && ++ends === 2) throw new Error('boom');
+      return inner(s, op, a);
+    };
+    const unadopted: string[] = [];
+    const err = await importPackFromBlob(makePack(), base(pool, { call, unadopt: async (a) => { unadopted.push(a); } })).catch((e) => e);
+    expect(String(err.message)).toMatch(/boom/);
+    expect(String(err.message)).toMatch(/KJV had already been updated/);
+    expect(begins.every((a) => a.length === 1)).toBe(true);
+    expect(unadopted).toEqual(['WEB']); // only modules the pack added are un-adopted; KJV existed before
+  });
+
+  it('retries a rollback removal that is refused as in use, and un-adopts the module', async () => {
+    const pool = fakePool();
+    const inner = pool.call;
+    let ends = 0;
+    let removes = 0;
+    const call = async (s: string, op: string, a: unknown[]) => {
+      if (op === 'importEnd' && ++ends === 2) throw new Error('boom');
+      if (op === 'remove' && ++removes < 3) throw new Error('KJV.db is in use');
+      return inner(s, op, a);
+    };
+    const unadopted: string[] = [];
+    await expect(importPackFromBlob(makePack(), base(pool, { call, sleep: async () => {}, unadopt: async (a) => { unadopted.push(a); } }))).rejects.toThrow('boom');
+    expect(removes).toBe(4); // KJV: two refusals then success; WEB: one
+    expect(pool.committed.size).toBe(0);
+    expect(unadopted).toEqual(['KJV', 'WEB']);
+  });
+
+  it('stops hashing a module that is bigger than the manifest says', async () => {
+    const mods = makeMods();
+    const manifest = Buffer.from(JSON.stringify({
+      format: 'keepthyheart.biblepack/1', pack_id: 'p', name: 'P', version: '1', languages: ['en'],
+      modules: [{ path: 'KJV.db', sha256: sha(mods[0].stored), size_bytes: 100 }],
+    }));
+    const blob = new Blob([buildZip([{ name: 'pack.json', data: manifest }, { name: 'pack.json.sig', data: signManifest(manifest) }, { name: 'KJV.db', data: mods[0].stored, deflate: true }]) as BlobPart]);
+    let fed = 0;
+    const hasher = async (): Promise<Sha256Hasher> => ({ update: (c) => { fed += c.length; }, digestHex: () => '' });
+    const pool = fakePool();
+    await expect(importPackFromBlob(blob, base(pool, { createHasher: hasher }))).rejects.toMatchObject({ code: 'tampered' });
+    expect(fed).toBeLessThanOrEqual(100);
+    expect(pool.committed.size).toBe(0);
+  });
+});
+
+describe('zipReader malformed offsets', () => {
+  it('reports a local header offset past the end as a ZipError, not a RangeError', async () => {
+    const buf = buildZip([{ name: 'a.db', data: Buffer.from('abc') }]);
+    // central directory offset field of the first entry: point it past the end of the file
+    const cdStart = buf.readUInt32LE(buf.length - 6);
+    buf.writeUInt32LE(buf.length - 5, cdStart + 42);
+    const blob = new Blob([buf as BlobPart]);
+    const [entry] = await readZipEntries(blob);
+    const { openZipEntry, ZipError } = await import('./zipReader');
+    await expect(openZipEntry(blob, entry)).rejects.toBeInstanceOf(ZipError);
+  });
 });

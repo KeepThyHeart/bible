@@ -87,6 +87,7 @@ export async function readZipEntries(blob: Blob): Promise<ZipEntry[]> {
 
 /** The entry's unpacked bytes as a stream (stored: a slice; deflate: via DecompressionStream). */
 export async function openZipEntry(blob: Blob, entry: ZipEntry): Promise<ReadableStream<Uint8Array>> {
+  if (entry.offset + 30 > blob.size) throw new ZipError(`entry "${entry.name}" is damaged`);
   const head = await readBytes(blob, entry.offset, entry.offset + 30);
   if (head.getUint32(0, true) !== LOCAL_SIG) throw new ZipError(`entry "${entry.name}" is damaged`);
   const start = entry.offset + 30 + head.getUint16(26, true) + head.getUint16(28, true);

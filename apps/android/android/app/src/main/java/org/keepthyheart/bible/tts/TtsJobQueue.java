@@ -36,10 +36,12 @@ public class TtsJobQueue {
   private static final class Entry {
     final Job job;
     final Callback cb;
+    final String key;
 
-    Entry(Job job, Callback cb) {
+    Entry(Job job, Callback cb, String key) {
       this.job = job;
       this.cb = cb;
+      this.key = key;
     }
   }
 
@@ -47,6 +49,8 @@ public class TtsJobQueue {
   private final LinkedBlockingQueue<Entry> queue = new LinkedBlockingQueue<>();
   private final Thread worker;
   private volatile boolean closed;
+  private volatile Entry current;
+  private volatile Done currentDone;
 
   public TtsJobQueue(long timeoutMs) {
     this.timeoutMs = timeoutMs;
@@ -56,11 +60,42 @@ public class TtsJobQueue {
   }
 
   public void submit(Job job, Callback cb) {
+    submit(job, cb, null);
+  }
+
+  /** Like submit, with a key that cancel(key) can use to drop the job (queued) or stop it (running). */
+  public void submit(Job job, Callback cb, String key) {
     if (closed) {
       cb.onError("closed", "queue closed");
       return;
     }
-    queue.add(new Entry(job, cb));
+    queue.add(new Entry(job, cb, key));
+  }
+
+  /**
+   * Drops the queued job with this key, or stops it when it is running (its callback gets code "cancelled").
+   * Returns whether a job was found.
+   */
+  public boolean cancel(String key) {
+    if (key == null) return false;
+    for (Entry q : queue) {
+      if (key.equals(q.key) && queue.remove(q)) {
+        q.cb.onError("cancelled", "cancelled");
+        return true;
+      }
+    }
+    Entry c = current;
+    Done d = currentDone;
+    if (c != null && d != null && key.equals(c.key)) {
+      d.fail("cancelled", "cancelled");
+      try {
+        c.job.cancel();
+      } catch (RuntimeException ignored) {
+        // best effort
+      }
+      return true;
+    }
+    return false;
   }
 
   public void close() {
@@ -79,6 +114,8 @@ public class TtsJobQueue {
         return;
       }
       runOne(e);
+      current = null;
+      currentDone = null;
     }
   }
 
@@ -105,6 +142,8 @@ public class TtsJobQueue {
         }
       }
     };
+    current = e;
+    currentDone = done;
     try {
       e.job.start(done);
       if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS) && finished.compareAndSet(false, true)) {
@@ -127,6 +166,8 @@ public class TtsJobQueue {
         return;
       }
     }
+    current = null;
+    currentDone = null;
     if (err[0] != null) e.cb.onError(err[0], err[1]);
     else e.cb.onOk(result[0]);
   }

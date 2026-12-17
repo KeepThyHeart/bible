@@ -42,6 +42,10 @@ export interface PackImportDeps {
   sha256?: (b: Uint8Array) => Promise<Uint8Array>;
   /** A fresh streaming hasher. */
   createHasher?: () => Promise<Sha256Hasher>;
+  /** Forgets an installed module's registration (asset registry + store) on rollback. Default: `removeModuleAsset`. */
+  unadopt?: (abbr: string) => Promise<void>;
+  /** Waits between retries of a rollback removal that is refused as "in use" (default: setTimeout). */
+  sleep?: (ms: number) => Promise<void>;
   /** Asked for an unsigned or untrusted pack. Resolve true to install anyway. Default: declines. */
   confirmUnverified?: (info: { status: 'unsigned' | 'untrusted'; message: string; packName?: string }) => Promise<boolean>;
 }
@@ -74,17 +78,36 @@ async function defaultEd(): Promise<Ed25519> {
   return { verify: (sig, msg, pub) => ed.verifyAsync(sig, msg, pub) };
 }
 
-/** Stream an entry through a hasher; returns the byte count and hex digest. Gives up early past `limit`. */
-async function hashEntry(blob: Blob, entry: ZipEntry, hasher: Sha256Hasher): Promise<{ bytes: number; hex: string }> {
+/** Largest unpacked module a `.db.gz` entry may expand to (a decompression-bomb guard; real modules are far smaller). */
+export const MAX_UNPACKED_MODULE_BYTES = 2 * 1024 * 1024 * 1024;
+
+/** Stream an entry through a hasher; returns the byte count and hex digest. Gives up as soon as it passes `limit` bytes. */
+async function hashEntry(blob: Blob, entry: ZipEntry, hasher: Sha256Hasher, limit: number): Promise<{ bytes: number; hex: string; over: boolean }> {
   const r = (await openZipEntry(blob, entry)).getReader();
   let bytes = 0;
   for (;;) {
     const { done, value } = await r.read();
     if (done) break;
     bytes += value.length;
+    if (bytes > limit) {
+      await r.cancel().catch(() => undefined);
+      return { bytes, hex: '', over: true };
+    }
     hasher.update(value);
   }
-  return { bytes, hex: hasher.digestHex() };
+  return { bytes, hex: hasher.digestHex(), over: false };
+}
+
+/** Passes the stream through, failing once more than `limit` bytes have gone by. */
+function capBytes(limit: number, what: string): TransformStream<Uint8Array, Uint8Array> {
+  let n = 0;
+  return new TransformStream({
+    transform(chunk, c) {
+      n += chunk.length;
+      if (n > limit) throw new ImportError('too_large', `${what} unpacks to more than ${limit} bytes`);
+      c.enqueue(chunk);
+    },
+  });
 }
 
 const MODULE_NAME_RE = /\.db(\.gz)?$/i;
@@ -160,8 +183,8 @@ export async function importPackFromBlob(blob: Blob, deps: PackImportDeps = {}):
   const mismatch = (path: string, why: string) => new PackImportError('tampered', `"${path}" ${why}: the pack is damaged or has been tampered with.`);
   try {
     for (const { entry, mod } of plan) {
-      const { bytes, hex } = await hashEntry(blob, entry, await createHasher());
-      if (bytes !== mod.size_bytes) throw mismatch(mod.path, 'has the wrong size');
+      const { bytes, hex, over } = await hashEntry(blob, entry, await createHasher(), mod.size_bytes);
+      if (over || bytes !== mod.size_bytes) throw mismatch(mod.path, 'has the wrong size');
       if (hex.toLowerCase() !== mod.sha256) throw mismatch(mod.path, 'does not match its checksum');
     }
   } catch (e) {
@@ -169,8 +192,10 @@ export async function importPackFromBlob(blob: Blob, deps: PackImportDeps = {}):
     throw e;
   }
 
-  // Pass 2: install each module, re-hashing as it streams; a late mismatch rolls back what this pack added.
+  // Pass 2: install each module, re-hashing as it streams. A failure removes what this pack added and says which
+  // existing modules it had already replaced (their old copies are gone: the worker swaps each file as it lands).
   const added: string[] = [];
+  const replaced: string[] = [];
   const installed: string[] = [];
   try {
     await withImportLock(async () => {
@@ -184,19 +209,48 @@ export async function importPackFromBlob(blob: Blob, deps: PackImportDeps = {}):
         }));
         const gz = /\.gz$/i.test(mod.path);
         if (gz && typeof DecompressionStream !== 'function') throw new ImportError('unsupported', 'this WebView cannot unpack .gz modules');
-        const plain = gz ? counted.pipeThrough(new DecompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>) : counted;
-        if (!existed) added.push(file);
-        const r = await importPlainStreamViaWorker(call, plain, abbr, gz ? 0 : mod.size_bytes, { adopt: deps.adopt }, () => {
+        const plain = (gz ? counted.pipeThrough(new DecompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>) : counted)
+          .pipeThrough(capBytes(gz ? MAX_UNPACKED_MODULE_BYTES : mod.size_bytes, `"${mod.path}"`));
+        if (existed) replaced.push(file);
+        else added.push(file);
+        // No size hint: the worker's "delete the old copy first when space is short" path would lose an existing
+        // module for good if a later module of the pack fails. A pack that does not fit fails with a storage error instead.
+        const r = await importPlainStreamViaWorker(call, plain, abbr, 0, { adopt: deps.adopt }, () => {
           if (bytes !== mod.size_bytes || hasher.digestHex().toLowerCase() !== mod.sha256) throw mismatch(mod.path, 'changed while it was being installed');
         });
         installed.push(r.abbr);
       }
     });
   } catch (e) {
-    for (const file of added) await call('local', 'remove', [file]).catch(() => undefined);
-    if (e instanceof PackImportError) throw e;
-    if (e instanceof ImportError) throw new PackImportError('import', e.message);
+    await rollbackAdded(call, added, deps);
+    const done = replaced.filter((f) => installed.includes(f.replace(/\.db$/i, '')));
+    const note = done.length ? ` ${done.map((f) => f.replace(/\.db$/i, '')).join(', ')} had already been updated from this pack.` : '';
+    if (e instanceof PackImportError) throw note ? new PackImportError(e.code, e.message + note) : e;
+    if (e instanceof ImportError) throw new PackImportError('import', e.message + note);
+    if (note && e instanceof Error) e.message += note;
     throw e;
   }
   return { packId: manifest.pack_id, name: manifest.name, status: verdict.status, modules: installed };
+}
+
+/** Remove modules a failed pack added: the pool file (retrying while a background index build still holds it) and its registration. */
+async function rollbackAdded(call: LocalCall, added: string[], deps: PackImportDeps): Promise<void> {
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  for (const file of added) {
+    let removed = false;
+    for (let attempt = 0; attempt < 6 && !removed; attempt++) {
+      try {
+        await call('local', 'remove', [file]);
+        removed = true;
+      } catch (err) {
+        // Not there (the import never landed) is as good as removed; "in use" is retried.
+        if (/not.?found|no such/i.test(String((err as Error)?.message ?? err))) removed = true;
+        else await sleep(500 * (attempt + 1));
+      }
+    }
+    try {
+      const unadopt = deps.unadopt ?? (await import('../offline/moduleAssets')).removeModuleAsset;
+      await unadopt(file.replace(/\.db$/i, ''));
+    } catch { /* nothing registered */ }
+  }
 }

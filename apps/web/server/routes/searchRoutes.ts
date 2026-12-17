@@ -241,6 +241,12 @@ export function createSearchRoutes(db: DatabaseManager, routeOptions: SearchRout
 
       // Searched to the ceiling regardless of the page asked for: `bookCounts` has to describe every match,
       // not the handful the caller wants to render.
+      // A query that will be refused (a regex, an over-wide proximity) answers 400 now, without queueing behind running searches.
+      const rejected = searchApi.rejectedReason(query);
+      if (rejected) {
+        sendError(res, 400, ErrorCodes.INVALID_PARAM, rejected);
+        return;
+      }
       let result;
       try {
         result = await keywordGate.run(async () => {

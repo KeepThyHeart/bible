@@ -22,7 +22,10 @@ import '@bible/ui/css/kth.css';
 // recovery UI -- booting again would just feed the loop it caught.
 // Before boot, so the first API requests already report whether the server answers.
 if (import.meta.env.MODE !== 'android') installServerReachabilityMonitor();
-if (import.meta.env.MODE === 'android') void import('./phone').then((m) => m.installPhone());
+if (import.meta.env.MODE === 'android') {
+  document.documentElement.classList.add('is-phone-build');
+  void import('./phone').then((m) => m.installPhone());
+}
 
 if (isBootLoopTripped()) {
   console.warn('[Boot] Boot-loop detected — app start suppressed');

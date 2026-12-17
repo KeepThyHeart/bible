@@ -57,7 +57,7 @@ public class VotdWidgetProvider extends AppWidgetProvider {
     SharedPreferences sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     VotdStore.Entry e = VotdStore.pick(VotdStore.parse(sp.getString(KEY_FEED, "")), today());
     RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_votd);
-    Intent open = new Intent(context, LauncherActivity.class);
+    Intent open = new Intent(context, MainActivity.class);
     open.setAction(Intent.ACTION_MAIN);
     open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
     if (e == null) {

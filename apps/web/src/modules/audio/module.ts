@@ -32,7 +32,7 @@ import { audioStore } from './audioStore';
 import { getAudioConfig } from './lib/config';
 import { initAudio } from './lib/initAudio';
 import { loadPiperManifests } from '@bible/audio';
-import { isPhoneBuild } from '../../phone';
+import { isPhoneBuild } from '../../phone/isPhoneBuild';
 import { playingVerseDecorator, watchFollow } from './verseDecorator';
 import { watchVerseClicks } from './verseClicks';
 import { AudioDownloadsDialog } from './components/AudioDownloadsDialog';

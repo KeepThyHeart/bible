@@ -15,7 +15,7 @@ import { QUOTA_TAG, UNSUPPORTED_TAG, hasTag, isQuotaError, stripTag } from '../l
 const SQLITE_MAGIC = 'SQLite format 3\u0000';
 
 export class ImportError extends Error {
-  constructor(readonly code: 'name' | 'not_sqlite' | 'unsupported' | 'read' | 'quota', message: string) {
+  constructor(readonly code: 'name' | 'not_sqlite' | 'unsupported' | 'read' | 'quota' | 'too_large', message: string) {
     super(message);
     this.name = 'ImportError';
   }

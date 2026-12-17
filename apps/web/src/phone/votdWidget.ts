@@ -3,7 +3,9 @@
  * Bible and hands them to the native `Widget` plugin, which picks today's entry by local date. Run on boot and when
  * the preferred Bible changes. A no-op outside the native app (plugin absent).
  */
-import { plainText } from '../modules/notifications/votdSource';
+import { truncateAtWordBoundary } from '@bible/core/browser';
+import type { FireTime, NotificationContent, RuleSource } from '@bible/core/browser';
+import { plainText, VOTD_SOURCE_ID } from '../modules/notifications/votdSource';
 
 export const WIDGET_DAYS = 14;
 export const WIDGET_TEXT_MAX = 400;
@@ -97,4 +99,38 @@ export async function syncVotdWidget(deps: VotdWidgetDeps, plugin: WidgetPlugin 
     console.warn('[VotdWidget] sync failed', err);
     return 0;
   }
+}
+
+export interface VotdFireDeps {
+  votd: VotdWidgetDeps['votd'];
+  getVerseTexts: VotdWidgetDeps['getVerseTexts'];
+  /** The preferred Bible module, read at schedule time. */
+  getModule(): string;
+  bookName(book: number): string;
+  t(key: string, params?: Record<string, unknown>): string;
+  bodyMax?: number;
+}
+
+/**
+ * `renderFire` for `createNativeReminders`: the verse of the day of the fire's own date (the source's `render` always
+ * answers "today", which would put today's verse in all 14 scheduled notifications). Other sources fall through.
+ */
+export function createVotdFireRenderer(deps: VotdFireDeps): (source: RuleSource, fire: FireTime) => Promise<NotificationContent | null | undefined> {
+  return async (source, fire) => {
+    if (source.id !== VOTD_SOURCE_ID) return undefined;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fire.date);
+    if (!m) return undefined;
+    const v = deps.votd.getToday(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
+    const id = v.book * 1_000_000 + v.chapter * 1000 + v.verse;
+    const res = await deps.getVerseTexts(deps.getModule(), [id]);
+    const row = res.verses[String(id)];
+    const text = plainText(row?.text || row?.text_html || '');
+    const ref = `${deps.bookName(v.book)} ${v.chapter}:${v.verse}`;
+    return {
+      title: deps.t('notifications.votd.title'),
+      body: text ? deps.t('notifications.votd.body', { reference: ref, text: truncateAtWordBoundary(text, deps.bodyMax ?? 180).text }) : ref,
+      tag: 'votd',
+      target: { kind: 'verse', verseId: id },
+    };
+  };
 }

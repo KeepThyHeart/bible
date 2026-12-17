@@ -77,5 +77,8 @@
 @use 'study-pane';
 @use 'mobile-study';
 
+// Phone build touch targets
+@use 'phone-a11y';
+
 // Windows High Contrast overrides: keep last
 @use 'forced-colors';

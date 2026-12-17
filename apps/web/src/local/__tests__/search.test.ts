@@ -166,10 +166,12 @@ describe('on-device keyword search', () => {
     expect((await ok('local', 'remove', 'KJV.db')).removed).toBe(true);
   });
 
-  it('a failing build is reported as unavailable and the next search retries', async () => {
+  it('a failing build is reported as unavailable, is not retried on every search, and an explicit build retries', async () => {
     const { ok, call, pool } = await start({ 'KJV.db': kjv() });
     const real = pool.importDb;
+    let attempts = 0;
     pool.importDb = async () => {
+      attempts++;
       throw new Error('disk exploded');
     };
     const r = await call('search', 'keywordSearch', 'loved', ['KJV']);
@@ -178,8 +180,38 @@ describe('on-device keyword search', () => {
       expect(r.error.code).toBe('unavailable');
       expect(r.error.message).toMatch(/search index could not be built/);
     }
+    const after = attempts;
     pool.importDb = real;
+    // Backoff: the next search answers from the remembered failure without rebuilding.
+    const again = await call('search', 'keywordSearch', 'loved', ['KJV']);
+    expect(again.ok).toBe(false);
+    expect(attempts).toBe(after);
+    // An explicit "build the index" (settings) always tries again.
+    await ok('local', 'ensureSearchIndex', 'KJV');
     expect((await ok('search', 'keywordSearch', 'loved', ['KJV'])).totalAvailable).toBeGreaterThan(0);
+  });
+
+  it('a Bible whose index cannot be built is skipped, the others still answer', async () => {
+    const web = bible('WEB', '00000000-0000-4000-8000-0000000000b2', sha('b'), '1.0', VERSES);
+    const { ok, pool } = await start({ 'KJV.db': kjv(), 'WEB.db': web });
+    const real = pool.importDb;
+    pool.importDb = (async (name: string, ...rest: unknown[]) => {
+      if (name.includes('0000000000b2')) throw new Error('disk exploded');
+      return (real as (...a: unknown[]) => unknown).call(pool, name, ...rest);
+    }) as typeof pool.importDb;
+    const res = await ok('search', 'keywordSearch', 'loved', ['KJV', 'WEB']);
+    expect(res.results.length).toBeGreaterThan(0);
+    expect(res.results.every((r: { module: string }) => r.module === 'KJV')).toBe(true);
+  });
+
+  it('a search that names no Bible answers from the preferred one and does not build every index first', async () => {
+    const web = bible('WEB', '00000000-0000-4000-8000-0000000000b2', sha('b'), '1.0', VERSES);
+    const { ok, backend } = await start({ 'KJV.db': kjv(), 'WEB.db': web });
+    const res = await ok('search', 'keywordSearch', 'loved', []);
+    expect(res.results.every((r: { module: string }) => r.module === 'KJV')).toBe(true);
+    expect(res.results.length).toBeGreaterThan(0);
+    await backend.indexesIdle(); // the other Bible builds in the background
+    expect(await ok('local', 'searchIndexStatus', 'WEB')).toBe('ready');
   });
 
   it('works with a pool whose importDb(bytes) is synchronous, as the real sahpool\'s is', async () => {

@@ -83,11 +83,11 @@ describe('createLocalProviders', () => {
     expect(calls).toEqual([]);
   });
 
-  it('search rejects as offline unless a provider is given', async () => {
+  it('meaning search rejects as offline unless a provider is given', async () => {
     const { providers } = setup();
-    await expect(providers.search.keywordSearch('love', [])).rejects.toBeInstanceOf(OfflineSearchError);
-    const given = { keywordSearch: async () => 'x' } as never;
+    await expect(providers.search.semanticSearch('love')).rejects.toBeInstanceOf(OfflineSearchError);
+    const given = { semanticSearch: async () => 'x' } as never;
     const p = createLocalProviders(async () => null, { search: given });
-    expect(p.search).toBe(given);
+    await expect(p.search.semanticSearch('x')).resolves.toBe('x');
   });
 });
