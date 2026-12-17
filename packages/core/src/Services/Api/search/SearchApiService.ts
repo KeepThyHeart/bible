@@ -1,8 +1,6 @@
-import type { BibleSearchService } from '../../BibleSearchService';
-import type { WordFamilyService } from '../../WordFamilyService';
-import type { IBibleRepository } from '../../../Data/Repositories/IBibleRepository';
+import type { ParsedQuery, SearchResult } from '../../../types/search';
 import type { SearchResultData, SearchResultSet, StrongsSearchResult } from '../../../Providers/dto';
-import { VerseIdHelper } from '../../../Data/Core/Types';
+import { VerseIdHelper, type VerseId } from '../../../Data/Core/Types';
 import { StrongsNumberHelper } from '../../../Data/Core/StrongsNumberHelper';
 import { ServiceError } from '../ServiceError';
 
@@ -10,13 +8,38 @@ import { ServiceError } from '../ServiceError';
  * What the search API needs from its host. The web server backs it with its DatabaseManager; the phone
  * worker backs it with its module pool. Repos are fetched fresh per call so a pool may evict between calls.
  */
+/*
+ * Structural slices of BibleSearchService, WordFamilyService and IBibleRepository. They are declared
+ * here instead of imported so that the browser barrel's import graph (which follows type imports
+ * too, see browserBarrel.test.ts) does not reach the Node-only index file system behind the search engine.
+ */
+export interface SearchFamilyMember {
+  strongsNumber: string;
+  word?: string;
+  transliteration?: string;
+  gloss: string;
+  relationship?: string;
+}
+export interface SearchWordFamilySource {
+  getWordFamily(strongsNumber: string): { primary: SearchFamilyMember; members: SearchFamilyMember[] } | null;
+  getRelatedNumbers(strongsNumber: string): string[];
+}
+export interface SearchEngine {
+  parseQuery(query: string, options?: { symbolOperators?: boolean; allowRegex?: boolean }): ParsedQuery;
+  search(query: string, options: Record<string, unknown>): Promise<SearchResult[]>;
+  setWordFamilyService(service: never): void;
+}
+export interface StrongsVerseSource {
+  searchByStrongsNumber(strongsVariants: string[]): readonly VerseId[];
+}
+
 export interface SearchHost {
   /** The search service with every named Bible module loaded into it; null when search is unavailable. */
-  searchService(modules: string[] | undefined): BibleSearchService | null;
-  wordFamily(): WordFamilyService | null;
+  searchService(modules: string[] | undefined): SearchEngine | null;
+  wordFamily(): SearchWordFamilySource | null;
   /** Strong's-tagged Bible used for occurrence counts: KJV when installed, else any tagged Bible. */
   countingBible(): string | null;
-  bibleRepo(abbr: string): IBibleRepository | null;
+  bibleRepo(abbr: string): StrongsVerseSource | null;
 }
 
 export interface SearchApiLimits {
@@ -78,7 +101,7 @@ export class SearchApiService {
     private limits: SearchApiLimits = { maxKeyword: 5000, maxStrongs: 5000 },
   ) {}
 
-  private service(modules: string[] | undefined): BibleSearchService {
+  private service(modules: string[] | undefined): SearchEngine {
     return this.host.searchService(modules) ?? this.unavailable();
   }
 
@@ -156,7 +179,7 @@ export class SearchApiService {
 
     const wordFamilyService = this.host.wordFamily();
     const searchService = this.service(modules);
-    if (wordFamilyService) searchService.setWordFamilyService(wordFamilyService);
+    if (wordFamilyService) searchService.setWordFamilyService(wordFamilyService as never);
 
     const maxResults = clampPage(o.maxResults, this.limits.maxStrongs, DEFAULT_STRONGS_PAGE_SIZE);
     const searchOptions: Record<string, unknown> = { modules, maxResults, includeRelatedWords: includeRelated };
