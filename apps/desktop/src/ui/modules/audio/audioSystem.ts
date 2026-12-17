@@ -35,7 +35,9 @@ export function createDesktopAudioSystem(config: AudioSiteConfig): AudioSystem {
         if (!tab || tab.abbreviation !== ref.moduleAbbr || panel.currentBook !== ref.book || panel.currentChapter !== ref.chapter) continue;
         if (panel.loadingByTab.get(tab.tabId)) continue;
         const verses = panel.versesByTab.get(tab.tabId);
-        if (verses && verses.length > 0) return verses.map(v => ({ verse: v.verse, text: v.text, html: v.text_html }));
+        // Mid page turn the pane's chapter changes before its verses: use only this chapter's verses.
+        const base = ref.book * 1_000_000 + ref.chapter * 1_000;
+        if (verses && verses.length > 0 && verses.every(v => Math.floor(v.verse_id / 1000) * 1000 === base)) return verses.map(v => ({ verse: v.verse, text: v.text, html: v.text_html }));
       }
       return null;
     },

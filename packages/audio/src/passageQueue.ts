@@ -26,6 +26,18 @@ export interface PassageQueue {
   readonly kind: 'chapter' | 'list';
   readonly passages: readonly AudioPassage[];
   readonly index: number;
+  /** Randomize: the list as typed (shown and edited), while `passages` is the order it plays in. */
+  readonly typed?: readonly AudioPassage[];
+}
+
+/** A random order of `items` (Fisher–Yates). `random` for tests. */
+export function shuffled<T>(items: readonly T[], random: () => number = Math.random): T[] {
+  const out = items.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 /** A tab's resume point. */
@@ -137,7 +149,8 @@ export function sanitizeQueue(raw: unknown, chapterCount?: (book: number) => num
   if (passages.length === 0) return null;
   const index = typeof raw.index === 'number' && Number.isInteger(raw.index) && raw.index >= 0 && raw.index < passages.length
     ? raw.index : 0;
-  return { kind: raw.kind, passages, index };
+  const typed = Array.isArray(raw.typed) ? raw.typed.map(sanitizePassage).filter((p): p is AudioPassage => !!p).slice(0, MAX_PASSAGES) : [];
+  return typed.length === passages.length ? { kind: raw.kind, passages, index, typed } : { kind: raw.kind, passages, index };
 }
 
 /** Validate an unknown payload into a bookmark; null when unusable. A bad queue is dropped, the bookmark kept. */

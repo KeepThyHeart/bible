@@ -241,7 +241,9 @@
       "passage": "Loop this passage",
       "on": "חזרה פעילה",
       "off": "חזרה כבויה",
-      "short": "חזרה"
+      "short": "חזרה",
+      "playlist": "חזרה על הרשימה",
+      "shuffle": "סדר אקראי"
     },
     "elsewhere": {
       "label": "Reading in another tab: {ref} ({module})",
@@ -253,12 +255,33 @@
     },
     "finished": {
       "done": "הסתיים: {ref}",
-      "next": "השמע את {ref}"
+      "next": "השמע את {ref}",
+      "again": "השמע את {ref} שוב"
     },
     "offline": {
       "saved": "שמע שנשמר במכשיר זה:",
       "more": "{names} ועוד {count}",
       "books": "{count, plural, one {ספר אחד לא מקוון} other {# ספרים לא מקוונים}}"
+    },
+    "resume": {
+      "title": "היכן שעצרת",
+      "play": "המשך",
+      "playAt": "המשך מ{ref}",
+      "stoppedAfter": "נעצר אחרי {ref}",
+      "close": "סגור את הנגן"
+    },
+    "timer": {
+      "label": "טיימר",
+      "off": "כבוי",
+      "stopAt": "עצירה ב",
+      "badge": "~{min} דק׳",
+      "listEnds": "הרשימה תסתיים בעוד כ־{min} דק׳.",
+      "listEndsFirst": "הרשימה תסתיים קודם, בעוד כ־{min} דק׳.",
+      "paragraphEnd": "סוף פסקה",
+      "chapterEnd": "סוף פרק",
+      "minutesHeading": "דקות",
+      "custom": "זמנים נוספים",
+      "set": "הגדר"
     }
   }
 }

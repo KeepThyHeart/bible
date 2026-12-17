@@ -485,6 +485,9 @@ export class FakeAudioReader implements AudioReaderPort {
   listeners = new Set<() => void>();
   markStopped = vi.fn((tabId: string, verseId: number) => { this.selection.set(tabId, verseId); });
   reveal = vi.fn();
+  /** The listening place told to each tab (what the web URL would name), null once cleared. */
+  places = new Map<string, number | null>();
+  setListeningPlace = vi.fn((tabId: string, verseId: number | null) => { this.places.set(tabId, verseId); });
   followCalls: Array<[string, number, number]> = [];
 
   addTab(id: string, book = 43, chapter = 1): AudioReaderTab {

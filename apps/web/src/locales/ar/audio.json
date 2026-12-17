@@ -241,7 +241,9 @@
       "passage": "Loop this passage",
       "on": "التكرار مفعّل",
       "off": "التكرار متوقف",
-      "short": "تكرار"
+      "short": "تكرار",
+      "playlist": "تكرار القائمة",
+      "shuffle": "ترتيب عشوائي"
     },
     "elsewhere": {
       "label": "Reading in another tab: {ref} ({module})",
@@ -253,12 +255,33 @@
     },
     "finished": {
       "done": "انتهى {ref}",
-      "next": "تشغيل {ref}"
+      "next": "تشغيل {ref}",
+      "again": "تشغيل {ref} مرة أخرى"
     },
     "offline": {
       "saved": "صوت محفوظ على هذا الجهاز:",
       "more": "{names} و{count} أخرى",
       "books": "{count, plural, one {# سفر دون اتصال} other {# أسفار دون اتصال}}"
+    },
+    "resume": {
+      "title": "حيث توقفت",
+      "play": "متابعة",
+      "playAt": "متابعة من {ref}",
+      "stoppedAfter": "توقف بعد {ref}",
+      "close": "إغلاق المشغل"
+    },
+    "timer": {
+      "label": "المؤقت",
+      "off": "إيقاف",
+      "stopAt": "التوقف عند",
+      "badge": "~{min} دقيقة",
+      "listEnds": "تنتهي القائمة بعد نحو {min} دقيقة.",
+      "listEndsFirst": "تنتهي القائمة أولًا، بعد نحو {min} دقيقة.",
+      "paragraphEnd": "نهاية فقرة",
+      "chapterEnd": "نهاية أصحاح",
+      "minutesHeading": "الدقائق",
+      "custom": "أوقات أخرى",
+      "set": "تعيين"
     }
   }
 }

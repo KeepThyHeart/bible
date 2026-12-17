@@ -183,6 +183,38 @@ describe('typed list', () => {
   });
 });
 
+describe('Randomize', () => {
+  const list = [range({ chapter: 1 }), range({ chapter: 2 }), range({ chapter: 3 })];
+
+  it('plays the chosen passage first, the rest in some order, and keeps the list as typed', async () => {
+    store.setPassageShuffle(true);
+    await store.playPassages('A', list, 1);
+    await flush();
+    const q = store.queue!;
+    expect(q.passages[0]).toEqual(list[1]);
+    expect([...q.passages].sort((a, b) => a.chapter - b.chapter)).toEqual(list);
+    expect(q.typed).toEqual(list);
+  });
+
+  it('turned off mid-list: the typed order comes back from the current passage', async () => {
+    store.setPassageShuffle(true);
+    await store.playPassages('A', list, 2);
+    await flush();
+    store.setPassageShuffle(false);
+    expect(store.queue).toMatchObject({ index: 2, passages: list });
+    expect(store.queue!.typed).toBeUndefined();
+  });
+
+  it('turned on mid-list: the current passage stays, the rest are randomized', async () => {
+    await store.playPassages('A', list, 1);
+    await flush();
+    store.setPassageShuffle(true);
+    expect(store.queue!.passages[store.queue!.index]).toEqual(list[1]);
+    expect(store.queue!.typed).toEqual(list);
+    expect(store.prefs.passageShuffle).toBe(true);
+  });
+});
+
 describe('default chapter list', () => {
   it('continue on: goes to the next chapter and the queue follows the page', async () => {
     await store.play('A');
@@ -204,7 +236,7 @@ describe('default chapter list', () => {
     expect(store.bookmarkFor('A')).toBeNull();
     expect(reader.markStopped).not.toHaveBeenCalled();
     // The player can offer the next chapter; playing again clears the offer.
-    expect(store.finished).toEqual({ tabId: 'A', moduleAbbr: 'KJV', book: 43, chapter: 1 });
+    expect(store.finished).toEqual({ tabId: 'A', moduleAbbr: 'KJV', book: 43, chapter: 1, verse: expect.any(Number) });
     await store.play('A');
     expect(store.finished).toBeNull();
   });
@@ -216,27 +248,17 @@ describe('default chapter list', () => {
     expect(store.finished).toBeNull();
   });
 
-  it('loop "passage" replays the chapter even with continue on', async () => {
+  it('Repeat is for playlists: a chapter reading never loops', async () => {
     store.setPassageLoop('passage');
-    await store.play('A');
-    await flush();
-    await endChapter();
-    expect(cur()).toEqual(at(1));
-    expect(store.status).toBe('playing');
-    expect(reader.followCalls).toHaveLength(0);
-  });
-
-  it('loop "list" with continue off repeats the chapter', async () => {
-    store.setPassageLoop('list');
     store.setContinueAfterChapter(false);
     await store.play('A');
     await flush();
     await endChapter();
-    expect(cur()).toEqual(at(1));
-    expect(store.status).toBe('playing');
+    expect(store.status).toBe('idle');
+    expect(store.finished).toMatchObject({ chapter: 1 });
   });
 
-  it('loop "list" with continue on reads on, then starts the book again after its last chapter', async () => {
+  it('Repeat with continue on reads on through the book and stops at its end', async () => {
     store.setPassageLoop('list');
     await store.play('A');
     await flush();
@@ -245,8 +267,7 @@ describe('default chapter list', () => {
     await endChapter();
     expect(cur()).toEqual(at(1, 3));
     await endChapter();
-    expect(cur()).toEqual(at(1, 1));
-    expect(store.status).toBe('playing');
+    expect(store.status).toBe('idle');
   });
 });
 

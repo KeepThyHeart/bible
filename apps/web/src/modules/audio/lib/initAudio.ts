@@ -38,8 +38,13 @@ export function initAudio(config: AudioSiteConfig, bible: IBibleDataProvider): (
     getChapter: async (moduleAbbr, book, chapter) => (await bible.getChapter(moduleAbbr, book, chapter)).verses,
     loadedVerses: ref => {
       // The chapter on screen is already in memory; reading it again would fetch it twice.
-      const tab = bibleStore.tabs.find(t => t.moduleAbbr === ref.moduleAbbr && t.book === ref.book && t.chapter === ref.chapter && !t.loading);
-      return tab && tab.verses.length > 0 ? tab.verses.map(v => ({ verse: v.verse, text: v.text, html: v.text_html })) : null;
+      // The tab's book and chapter change before its verses do (a page turn in progress): only verses that
+      // are this chapter's are used, or the voice would read the previous chapter under this one's name.
+      const chapterBase = ref.book * 1_000_000 + ref.chapter * 1_000;
+      const isThisChapter = (v: { verse_id: number }) => Math.floor(v.verse_id / 1000) * 1000 === chapterBase;
+      const tab = bibleStore.tabs.find(t => t.moduleAbbr === ref.moduleAbbr && t.book === ref.book && t.chapter === ref.chapter && !t.loading
+        && t.verses.length > 0 && t.verses.every(isThisChapter));
+      return tab ? tab.verses.map(v => ({ verse: v.verse, text: v.text, html: v.text_html })) : null;
     },
     languageOf,
     bookName: book => moduleStore.getBookName(book),

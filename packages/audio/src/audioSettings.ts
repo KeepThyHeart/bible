@@ -45,7 +45,7 @@ export const AUDIO_SETTINGS = defineSettings([
   {
     key: 'readChapterIntro',
     type: 'boolean',
-    default: true,
+    default: false,
     scope: 'device',
     group: 'audio',
     order: 4,

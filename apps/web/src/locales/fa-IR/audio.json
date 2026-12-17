@@ -241,7 +241,9 @@
       "passage": "Loop this passage",
       "on": "تکرار روشن",
       "off": "تکرار خاموش",
-      "short": "تکرار"
+      "short": "تکرار",
+      "playlist": "تکرار فهرست",
+      "shuffle": "ترتیب تصادفی"
     },
     "elsewhere": {
       "label": "Reading in another tab: {ref} ({module})",
@@ -253,12 +255,33 @@
     },
     "finished": {
       "done": "{ref} تمام شد",
-      "next": "پخش {ref}"
+      "next": "پخش {ref}",
+      "again": "پخش دوبارهٔ {ref}"
     },
     "offline": {
       "saved": "صدای ذخیره‌شده روی این دستگاه:",
       "more": "{names} و {count} مورد دیگر",
       "books": "{count, plural, one {# کتاب آفلاین} other {# کتاب آفلاین}}"
+    },
+    "resume": {
+      "title": "جایی که ماندید",
+      "play": "ادامه",
+      "playAt": "ادامه از {ref}",
+      "stoppedAfter": "پس از {ref} متوقف شد",
+      "close": "بستن پخش‌کننده"
+    },
+    "timer": {
+      "label": "زمان‌سنج",
+      "off": "خاموش",
+      "stopAt": "توقف در",
+      "badge": "~{min} دقیقه",
+      "listEnds": "فهرست حدود {min} دقیقهٔ دیگر تمام می‌شود.",
+      "listEndsFirst": "فهرست زودتر، حدود {min} دقیقهٔ دیگر، تمام می‌شود.",
+      "paragraphEnd": "پایان بند",
+      "chapterEnd": "پایان باب",
+      "minutesHeading": "دقیقه",
+      "custom": "زمان‌های دیگر",
+      "set": "تنظیم"
     }
   }
 }

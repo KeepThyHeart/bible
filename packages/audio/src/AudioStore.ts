@@ -38,10 +38,15 @@ import {
 import type { AudioUiPrefs, PlayerStyle } from './audioPrefs';
 import type { PassageLoop } from './passageQueue';
 import {
-  MAX_PASSAGES, nextIndex, passageContains, passageLastChapter, passageStart, prevIndex, sanitizeBookmark, stopVerseIn,
+  MAX_PASSAGES, nextIndex, passageContains, shuffled, passageLastChapter, passageStart, prevIndex, sanitizeBookmark, stopVerseIn,
 } from './passageQueue';
 import type { AudioBookmark, AudioPassage, PassageQueue } from './passageQueue';
 import type { AudioSourceResolver, SourceStatus } from './AudioSourceResolver';
+import {
+  CHAPTER_INTRO_SECONDS, DEFAULT_SECONDS_PER_CHAR, TIMER_CAP_SECONDS, chooseStop, verseSeconds,
+} from './stopTimer';
+import type { StopBoundary, TimedVerse } from './stopTimer';
+import type { TimerUnit } from './audioPrefs';
 import type {
   AudioCapabilities,
   AudioError,
@@ -88,6 +93,45 @@ export interface AudioSystem {
   languageOf?(moduleAbbr: string): string;
   /** The recorded channel's manifest source and URL scheme (absent when recordings are off), for downloads. */
   recordings?: { manifests: IManifestSource; locator: IAudioLocator };
+  /** A chapter's text and paragraph starts, for the stop timer's estimate (absent: no stop timer). */
+  chapterText?(moduleAbbr: string, book: number, chapter: number): Promise<ReadonlyArray<{ verse: number; text: string; paragraphStart: boolean }>>;
+  /** Chapters in a book (for the timer's look ahead); 0 when unknown. */
+  chapterCount?(book: number): number;
+}
+
+/**
+ * The stop timer, for the UI. `minutes` null: off. `stop` is where reading will stop (estimated);
+ * `remaining` the estimated seconds of reading until then; `pinned` once the reader moved the stop
+ * with ‹ / ›. `earlier` / `later` are the neighbouring stops ‹ / › would pick.
+ */
+export class TimerStore extends Store {
+  minutes: number | null = null;
+  stop: StopBoundary | null = null;
+  earlier: StopBoundary | null = null;
+  later: StopBoundary | null = null;
+  remaining: number | null = null;
+  pinned = false;
+  /** The stop is where the reading ends anyway (Continue off, end of the book): nothing is cut. */
+  atEnd = false;
+  set(patch: Partial<Pick<TimerStore, 'minutes' | 'stop' | 'earlier' | 'later' | 'remaining' | 'pinned' | 'atEnd'>>): void {
+    let changed = false;
+    for (const [k, v] of Object.entries(patch) as Array<[keyof typeof patch, unknown]>) {
+      if (this[k] !== v) { (this as Record<string, unknown>)[k] = v; changed = true; }
+    }
+    if (changed) this.notify();
+  }
+  clear(): void {
+    this.set({ minutes: null, stop: null, earlier: null, later: null, remaining: null, pinned: false, atEnd: false });
+  }
+}
+
+/** The plan behind the timer: the verses ahead with their start times, and the stops to step through. */
+interface TimerPlan {
+  verses: Array<TimedVerse & { start: number }>;
+  bounds: StopBoundary[];
+  index: number;
+  /** The sequence ended by itself (Continue off, end of the book or list): its last stop cuts nothing. */
+  endsNaturally: boolean;
 }
 
 /** Position and duration of the current playback, in seconds. */
@@ -121,6 +165,24 @@ export class BookmarksStore extends Store {
 
 interface FollowTarget { tabId: string; module: string; book: number; chapter: number }
 
+/** A verse in a translation: where reading is, or will start. */
+export interface AudioPlace { moduleAbbr: string; book: number; chapter: number; verse: number }
+
+/** A chapter read to its end, nobody continuing: the player offers the next one. `verse`: the last verse read. */
+export interface FinishedOffer { tabId: string; moduleAbbr: string; book: number; chapter: number; verse?: number }
+
+/**
+ * The player is open but nothing is loaded: it offers to resume a tab at a verse. `restored`: after a
+ * reload or a marked link; `moved`: the reader left the chapter while paused; `timer`: the stop timer
+ * ended the reading after `stoppedAfter` (a verse number of the same chapter).
+ */
+export interface ResumeOffer extends AudioPlace { tabId: string; reason: 'restored' | 'moved' | 'timer'; stoppedAfter?: number }
+
+/** What a session saves about the player, beside the bookmarks (see `playerSnapshot`). */
+export type SavedPlayer =
+  | ({ kind: 'resume'; tabId: string } & AudioPlace)
+  | ({ kind: 'finished' } & FinishedOffer);
+
 /** A check that failed, or a "no" that has expired, is asked again no sooner than this. */
 const AVAILABILITY_RETRY_MS = 30_000;
 
@@ -131,6 +193,8 @@ export class AudioStore extends Store {
   readonly follow = new FollowStore();
   /** Notifies when any tab's bookmark changes. Does not fire as the verse moves during play (read `allBookmarks()` for the live place). */
   readonly bookmarksChanged = new BookmarksStore();
+  /** The stop timer (its own store: its estimate moves with every verse). */
+  readonly timer = new TimerStore();
 
   prefs: AudioUiPrefs = defaultAudioPrefs();
   status: AudioUiStatus = 'idle';
@@ -192,13 +256,36 @@ export class AudioStore extends Store {
    * next one. Kept after playback resets; cleared by the next play or `dismissFinished`. Chapter
    * readings only: a typed list ends where the reader asked it to.
    */
-  finished: { tabId: string; moduleAbbr: string; book: number; chapter: number } | null = null;
+  finished: FinishedOffer | null = null;
+  /** Open but not loaded: the player offers to resume here (see `ResumeOffer`). Cleared when anything plays. */
+  resumeOffer: ResumeOffer | null = null;
+  /** The listening place last told to the reader (`setListeningPlace`), so it is told only changes. */
+  private publishedPlace: { tabId: string; verseId: number } | null = null;
   /** How the next idle state of the player is to be saved, when the store itself is stopping it. */
   private pendingEnd: 'select' | 'quiet' | 'drop' | null = null;
   /** Tabs seen in the reader, so a bookmark is dropped only for a tab observed closing. */
   private readonly seenTabs = new Set<string>();
   /** Passage advances since the last verse was heard (a full cycle with none ends playback). */
   private advancesWithoutVerse = 0;
+  /** Milliseconds actually spent playing (pauses do not count): the timer's clock. */
+  private listenedMs = 0;
+  private lastPlayingTick: number | null = null;
+  /** `listenedMs` when the timer was set. */
+  private timerSetAtMs = 0;
+  private timerPlan: TimerPlan | null = null;
+  private timerSeq = 0;
+  /** The timer's stop, where it cuts the reading (null: it cuts nothing, or no timer). */
+  private timerStop: { book: number; chapter: number; verse: number } | null = null;
+  /** Set when the timer's stop was reached: the next idle state becomes a resume offer. */
+  private timerFired: { book: number; chapter: number; verse: number } | null = null;
+  /** Verses read since the last plan (it is refreshed now and then). */
+  private versesSincePlan = 0;
+  /** Measured reading speed (seconds per character at 1×), per source and voice. */
+  private secondsPerChar = DEFAULT_SECONDS_PER_CHAR;
+  private speedKey = '';
+  private verseStartMs = 0;
+  private lastVerseHeard: VerseRef | null = null;
+  private readonly textCache = new Map<string, Promise<ReadonlyArray<{ verse: number; text: string; paragraphStart: boolean }>>>();
   private readonly reader: AudioReaderPort;
   private readonly modules: AudioModulesPort;
 
@@ -252,6 +339,7 @@ export class AudioStore extends Store {
     this.enabled = false;
     this.availabilityAskedAt.clear();
     this.sessionOverride.clear();
+    this.syncListeningPlace();
   }
 
   openPlayer(): void {
@@ -380,6 +468,7 @@ export class AudioStore extends Store {
   dismissFinished(): void {
     if (!this.finished) return;
     this.finished = null;
+    if (this.status === 'idle') this.playerOpen = false;
     this.notify();
   }
 
@@ -430,7 +519,11 @@ export class AudioStore extends Store {
     if (this.availability(tab.moduleAbbr) === 'none') return;
     const index = Number.isInteger(startIndex) ? Math.min(Math.max(0, startIndex), list.length - 1) : 0;
     this.targetTabId = null; // the explicit tab was the target; it is used up
-    await this.startPassage(tab, { kind: 'list', passages: list, index });
+    // Randomize: the chosen passage first, the rest in a random order.
+    const queue: PassageQueue = this.prefs.passageShuffle && list.length > 1
+      ? { kind: 'list', passages: [list[index], ...shuffled(list.filter((_, i) => i !== index))], index: 0, typed: list }
+      : { kind: 'list', passages: list, index };
+    await this.startPassage(tab, queue);
   }
 
   /** Start the queue's current passage (turning the tab's page first when needed). */
@@ -495,11 +588,166 @@ export class AudioStore extends Store {
     this.setPrefs({ passageLoop: loop });
   }
 
+  /**
+   * Randomize the playlist (remembered). In a playing list: on, what is left plays in a random order
+   * after the current passage; off, the typed order comes back, carrying on from the current passage.
+   */
+  setPassageShuffle(on: boolean): void {
+    if (this.prefs.passageShuffle !== on) this.setPrefs({ passageShuffle: on });
+    const q = this.queue;
+    if (q?.kind !== 'list') return;
+    const current = q.passages[q.index];
+    if (on && !q.typed && q.passages.length > 1) {
+      const rest = q.passages.filter((_, i) => i !== q.index);
+      this.queue = { kind: 'list', passages: [current, ...shuffled(rest)], index: 0, typed: q.passages };
+    } else if (!on && q.typed) {
+      const i = q.typed.indexOf(current);
+      this.queue = { kind: 'list', passages: q.typed, index: i >= 0 ? i : 0 };
+    } else return;
+    if (this.timer.minutes !== null) void this.planTimer(false);
+    this.notify();
+  }
+
   /** The shared "Continue to the next chapter" setting (also in Settings > Audio). */
   setContinueAfterChapter(on: boolean): void {
     const value = on ? 'next-chapter' : 'stop';
     if (this.prefs.continueAfterChapter === value) return;
     this.setPrefs({ continueAfterChapter: value });
+  }
+
+  // ---------------------------------------------------------------- listening place and offers
+
+  /**
+   * Where the player is, for the reader's URL: the verse being read (or paused on), the verse a resume
+   * offer would start at, or the last verse of a finished chapter. Null when the player is closed.
+   */
+  listeningPlace(): { tabId: string; verseId: number } | null {
+    if (!this.enabled) return null;
+    if (this.status !== 'idle' && this.playingTabId && this.place) {
+      return { tabId: this.playingTabId, verseId: verseIdOf(this.place.book, this.place.chapter, this.place.verse) };
+    }
+    const r = this.resumeOffer;
+    if (r) return { tabId: r.tabId, verseId: verseIdOf(r.book, r.chapter, r.verse) };
+    const f = this.finished;
+    if (f?.verse) return { tabId: f.tabId, verseId: verseIdOf(f.book, f.chapter, f.verse) };
+    return null;
+  }
+
+  /** Tell the reader when the listening place moves (to another verse, another tab, or away). */
+  private syncListeningPlace(): void {
+    const next = this.listeningPlace();
+    const prev = this.publishedPlace;
+    if (prev?.tabId === next?.tabId && prev?.verseId === next?.verseId) return;
+    this.publishedPlace = next;
+    if (prev && prev.tabId !== next?.tabId) this.reader.setListeningPlace?.(prev.tabId, null);
+    if (next) this.reader.setListeningPlace?.(next.tabId, next.verseId);
+  }
+
+  protected override notify(): void {
+    this.syncListeningPlace();
+    super.notify();
+  }
+
+  /**
+   * Open the player, paused with nothing loaded, ready to resume `tabId` at `at` (the tab's saved place
+   * from now on: it wins over an older one). When the tab shows that chapter the verse is selected.
+   * `open` also opens the full player (phone) / the pop-up (desktop). Only while nothing plays.
+   */
+  offerResume(
+    tabId: string,
+    at: AudioPlace,
+    opts: { reason: ResumeOffer['reason']; open?: boolean; queue?: PassageQueue; stoppedAfter?: number },
+  ): void {
+    if (this.status !== 'idle' || !this.enabled) return;
+    const tab = this.reader.tab(tabId);
+    const prev = this.bookmarks.get(tabId);
+    const samePlace = prev && prev.book === at.book && prev.chapter === at.chapter;
+    const mark: AudioBookmark = { moduleAbbr: at.moduleAbbr, book: at.book, chapter: at.chapter, verse: at.verse };
+    const queue = opts.queue ?? (samePlace ? prev.queue : undefined);
+    if (queue) mark.queue = queue;
+    if (tab && tab.book === at.book && tab.chapter === at.chapter) {
+      this.reader.markStopped?.(tabId, verseIdOf(at.book, at.chapter, at.verse));
+    }
+    const sel = this.reader.selectionStart(tabId);
+    if (sel != null) mark.selAtSave = sel;
+    if (tab) this.seenTabs.add(tabId);
+    this.bookmarks.set(tabId, mark);
+    this.finished = null;
+    this.resumeOffer = { tabId, ...at, reason: opts.reason, ...(opts.stoppedAfter ? { stoppedAfter: opts.stoppedAfter } : {}) };
+    if (opts.open) this.playerOpen = true;
+    this.bookmarksChanged.changed();
+    this.notify();
+  }
+
+  /** A verse picked in the offer's chapter while it waits: that is where it resumes now. */
+  moveResumeTo(tabId: string, verseId: number): void {
+    const r = this.resumeOffer;
+    if (!r || r.tabId !== tabId) return;
+    const book = Math.floor(verseId / 1_000_000);
+    const chapter = Math.floor(verseId / 1_000) % 1_000;
+    const verse = verseId % 1_000;
+    if (book !== r.book || chapter !== r.chapter || verse === r.verse || verse < 1) return;
+    this.resumeOffer = { ...r, verse, reason: r.reason === 'timer' ? 'restored' : r.reason, stoppedAfter: undefined };
+    const bm = this.bookmarks.get(tabId);
+    if (bm) this.bookmarks.set(tabId, { ...bm, verse, selAtSave: verseId });
+    this.bookmarksChanged.changed();
+    this.notify();
+  }
+
+  /** Play from the resume offer: the tab's page is turned back to it when the reader went elsewhere. */
+  async resumeFromOffer(): Promise<void> {
+    const r = this.resumeOffer;
+    if (!r || !this.system) return;
+    const tab = this.reader.tab(r.tabId);
+    if (!tab || tab.loading) return;
+    if (tab.book === r.book && tab.chapter === r.chapter) { await this.play(tab.id); return; } // honours a verse picked since
+    if (this.availability(tab.moduleAbbr) === 'none') return;
+    const queue = this.bookmarks.get(tab.id)?.queue ?? chapterQueueOf(r.book, r.chapter);
+    await this.beginAt(tab, { moduleAbbr: tab.moduleAbbr, book: r.book, chapter: r.chapter, verse: r.verse }, queue);
+  }
+
+  /** Close the offer (the reader closed the player): the tab keeps its saved place for Listen. */
+  dismissResume(): void {
+    if (!this.resumeOffer) return;
+    this.resumeOffer = null;
+    if (this.status === 'idle') this.playerOpen = false;
+    this.notify();
+  }
+
+  /** What a session saves about the player (the bookmarks are saved apart): null when it is closed. */
+  playerSnapshot(): SavedPlayer | null {
+    if (this.status !== 'idle' && this.playingTabId && this.place) {
+      const p = this.place;
+      return { kind: 'resume', tabId: this.playingTabId, moduleAbbr: this.playingModule ?? p.moduleAbbr, book: p.book, chapter: p.chapter, verse: p.verse };
+    }
+    const r = this.resumeOffer;
+    if (r) return { kind: 'resume', tabId: r.tabId, moduleAbbr: r.moduleAbbr, book: r.book, chapter: r.chapter, verse: r.verse };
+    if (this.finished) return { kind: 'finished', ...this.finished };
+    return null;
+  }
+
+  /**
+   * Put a saved player back (session restore): the resume offer or the "finished" offer, with the player
+   * open. Ignored when the tab is gone, something already plays, or the data is unusable.
+   */
+  restorePlayer(raw: unknown, chapterCount?: (book: number) => number): boolean {
+    if (!raw || typeof raw !== 'object' || this.status !== 'idle') return false;
+    const o = raw as Record<string, unknown>;
+    const tabId = typeof o.tabId === 'string' ? o.tabId : '';
+    if (!tabId || !this.reader.tab(tabId)) return false;
+    const mark = sanitizeBookmark({ moduleAbbr: o.moduleAbbr, book: o.book, chapter: o.chapter, verse: o.verse ?? 1 }, chapterCount);
+    if (!mark || (chapterCount && mark.chapter > chapterCount(mark.book))) return false;
+    if (o.kind === 'finished') {
+      const verse = typeof o.verse === 'number' && Number.isInteger(o.verse) && o.verse > 0 ? o.verse : undefined;
+      this.resumeOffer = null;
+      this.finished = { tabId, moduleAbbr: mark.moduleAbbr, book: mark.book, chapter: mark.chapter, ...(verse ? { verse } : {}) };
+      this.playerOpen = true;
+      this.notify();
+      return true;
+    }
+    if (o.kind !== 'resume') return false;
+    this.offerResume(tabId, { moduleAbbr: mark.moduleAbbr, book: mark.book, chapter: mark.chapter, verse: mark.verse }, { reason: 'restored', open: true });
+    return true;
   }
 
   // ---------------------------------------------------------------- bookmarks
@@ -583,6 +831,8 @@ export class AudioStore extends Store {
     if (this.playingTabId && this.playingTabId !== tab.id) {
       this.bookmark(this.playingTabId, this.livePosition(), false);
     }
+    this.resumeOffer = null;
+    this.finished = null;
     if (queue) this.queue = queue;
     else if (!this.queue) this.queue = chapterQueueOf(from.book, from.chapter);
     this.place = { ...from };
@@ -936,6 +1186,12 @@ export class AudioStore extends Store {
       const caps = this.resolution.provider.capabilities(this.playingModule ?? '');
       this.rate = effectiveRate(this.prefs.rate, caps);
       this.system.player.setRate(this.rate);
+      if (this.timer.minutes !== null) void this.planTimer(this.timer.pinned);
+    }
+    // What is read next changed: the timer's stop is chosen again.
+    if (this.timer.minutes !== null && (this.prefs.continueAfterChapter !== before.continueAfterChapter
+      || this.prefs.passageLoop !== before.passageLoop || this.prefs.readChapterIntro !== before.readChapterIntro)) {
+      void this.planTimer(false);
     }
     if (patch.source !== undefined || patch.perTranslation !== undefined || patch.voiceByEngineLang !== undefined) {
       void this.reresolve();
@@ -962,6 +1218,14 @@ export class AudioStore extends Store {
 
   private onPlayerState(s: PlayerState): void {
     if (this.preparing) return; // still resolving / gating: the player state is about a previous playback
+    const now = Date.now();
+    if (this.lastPlayingTick !== null) this.listenedMs += now - this.lastPlayingTick;
+    this.lastPlayingTick = s.status === 'playing' ? now : null;
+    if (s.status === 'playing' && this.pendingTimerMinutes !== null) {
+      const m = this.pendingTimerMinutes;
+      this.pendingTimerMinutes = null;
+      queueMicrotask(() => { if (this.timer.minutes === m && this.status !== 'idle') this.setTimer(m); });
+    }
     this.position.set(s.position, s.duration);
     // Turn the page when reading moves into another chapter (a chapter button,
     // a seek across a chapter edge, or auto-advance). Before mirroring, so a
@@ -972,6 +1236,7 @@ export class AudioStore extends Store {
       // The default list is "the chapter in hand": it moves along as reading does.
       if (this.queue?.kind === 'chapter') this.queue = chapterQueueOf(s.current.book, s.current.chapter);
       void this.reader.followTo(this.playingTabId, s.current.book, s.current.chapter);
+      if (this.timerStop) this.applyTimerStop(); // the timer may stop in this chapter
     }
 
     if (s.current && s.status !== 'idle' && this.playingModule) this.place = { ...s.current, moduleAbbr: this.playingModule };
@@ -981,11 +1246,35 @@ export class AudioStore extends Store {
       // Whoever stopped the player (the store, or the media keys through MediaSessionBridge) keeps the
       // place. Only a reading that ran out (`ended`: nobody continued) clears it, and the selection
       // stays where it is.
-      const done = this.ended && !this.pendingEnd && this.queue?.kind !== 'list' && this.playingTabId && this.followTarget
-        ? { tabId: this.playingTabId, moduleAbbr: this.followTarget.module, book: this.followTarget.book, chapter: this.followTarget.chapter }
+      const done: FinishedOffer | null = this.ended && !this.pendingEnd && this.queue?.kind !== 'list' && this.playingTabId && this.followTarget
+        ? {
+          tabId: this.playingTabId, moduleAbbr: this.followTarget.module, book: this.followTarget.book, chapter: this.followTarget.chapter,
+          ...(this.place && this.place.book === this.followTarget.book && this.place.chapter === this.followTarget.chapter ? { verse: this.place.verse } : {}),
+        }
         : null;
+      const fired = this.timerFired;
+      if (fired && !this.pendingEnd && this.playingTabId) {
+        this.timerFired = null;
+        const tabId = this.playingTabId;
+        const module = this.playingModule ?? this.followTarget?.module ?? '';
+        const queue = this.queue;
+        const keep = this.playerOpen || (this.layout === 'desktop' && this.prefs.playerStyle === 'popup');
+        const resumeAt = this.verseAfter(tabId, fired);
+        this.endPlayback('quiet');
+        if (resumeAt) {
+          this.offerResume(tabId, { moduleAbbr: module, ...resumeAt }, { reason: 'timer', open: keep, queue: queue ?? undefined, stoppedAfter: fired.verse });
+          if (this.resumeOffer && (resumeAt.book !== fired.book || resumeAt.chapter !== fired.chapter)) {
+            this.resumeOffer = { ...this.resumeOffer, stoppedAfter: undefined }; // the stop was a chapter end: just "resume at"
+          }
+        }
+        this.notify();
+        return;
+      }
+      // A finished chapter leaves the player where it was (open, or the desktop pop-up showing), offering the next one.
+      const keepOpen = !!done && (this.playerOpen || (this.layout === 'desktop' && this.prefs.playerStyle === 'popup'));
       this.endPlayback(this.pendingEnd ?? (this.ended ? 'drop' : 'select'));
       this.finished = done;
+      if (keepOpen) this.playerOpen = true;
       this.notify();
       return;
     }
@@ -1010,6 +1299,7 @@ export class AudioStore extends Store {
     this.error = error;
     this.notice = notice;
     if (changed) this.notify();
+    else this.syncListeningPlace();
   }
 
   private noticeFor(error: AudioError): AudioNotice | null {
@@ -1031,6 +1321,9 @@ export class AudioStore extends Store {
     this.advancesWithoutVerse = 0;
     this.place = { ...v, moduleAbbr: this.playingModule ?? v.moduleAbbr };
     this.follow.set(t.tabId, verseIdOf(v.book, v.chapter, v.verse));
+    this.syncListeningPlace();
+    this.learnSpeed(v);
+    this.onTimerVerse(v);
   }
 
   /** Runs synchronously inside the player's chapterEnd emission (see AudioPlayer). */
@@ -1048,25 +1341,26 @@ export class AudioStore extends Store {
       this.ended = true;
       return;
     }
-    // The default list: the chapter in hand. Loop "passage" repeats the chapter. Loop "list" repeats what is
-    // being read: the chapter with "continue" off, the book with it on (back to chapter 1 at the book's end).
-    const loop = this.prefs.passageLoop;
+    // The default list: the chapter in hand. Continue goes on to the next chapter of the book. Repeat is a
+    // playlist setting only: a chapter reading never loops.
     const cont = this.prefs.continueAfterChapter === 'next-chapter';
-    if (loop === 'passage' || (loop === 'list' && !cont)) {
-      if (this.continueTo({ moduleAbbr: t.module, book: t.book, chapter: t.chapter, verse: 1 })) return;
-    } else if (next && cont && next.book === t.book) {
+    if (next && cont && next.book === t.book) {
       void this.system.player.seekChapter(1);
       return;
-    } else if (loop === 'list' && cont) {
-      if (this.continueTo({ moduleAbbr: t.module, book: t.book, chapter: 1, verse: 1 })) return;
     }
     this.ended = true;
   }
 
   /** The stop verse of the current passage was read. */
-  private onStopReached(_at: VerseRef): void {
+  private onStopReached(at: VerseRef): void {
+    if (this.preparing || !this.system || !this.followTarget) return;
+    const ts = this.timerStop;
+    if (ts && at.book === ts.book && at.chapter === ts.chapter && at.verse >= ts.verse) {
+      this.timerFired = { book: at.book, chapter: at.chapter, verse: at.verse }; // nobody continues: the player goes idle
+      return;
+    }
     const q = this.queue;
-    if (this.preparing || !this.system || !this.followTarget || q?.kind !== 'list') return;
+    if (q?.kind !== 'list') return;
     if (!this.afterPassage(q)) this.ended = true;
   }
 
@@ -1074,6 +1368,10 @@ export class AudioStore extends Store {
   private afterPassage(q: PassageQueue): boolean {
     const j = nextIndex(q, this.prefs.passageLoop);
     if (j === null) return false;
+    // Repeat with Randomize: each time round the list comes in a new order.
+    if (j === 0 && q.index > 0 && q.typed && this.prefs.passageShuffle) {
+      return this.goToPassage({ ...q, passages: shuffled(q.typed) }, 0);
+    }
     return this.goToPassage(q, j);
   }
 
@@ -1149,8 +1447,10 @@ export class AudioStore extends Store {
   /** Where the player must stop in this chapter for the current passage (null: read to the chapter's end). */
   private stopAfterFor(from: { book: number; chapter: number }): { book: number; chapter: number; verse: number } | null {
     const q = this.queue;
-    if (!q || q.kind !== 'list') return null;
-    const verse = stopVerseIn(q.passages[q.index], from.book, from.chapter);
+    const passage = q && q.kind === 'list' ? stopVerseIn(q.passages[q.index], from.book, from.chapter) : null;
+    const ts = this.timerStop;
+    const timer = ts && ts.book === from.book && ts.chapter === from.chapter ? ts.verse : null;
+    const verse = passage === null ? timer : timer === null ? passage : Math.min(passage, timer);
     return verse === null ? null : { book: from.book, chapter: from.chapter, verse };
   }
 
@@ -1165,6 +1465,9 @@ export class AudioStore extends Store {
         else if (this.seenTabs.has(id) && id !== this.playingTabId) { this.seenTabs.delete(id); this.dropBookmark(id); }
       }
     }
+    const offer = this.resumeOffer;
+    // An offer is only ever made for an open tab, so a missing one was closed.
+    if (offer && !this.reader.tab(offer.tabId)) { this.resumeOffer = null; this.playerOpen = false; this.notify(); }
     if (!this.playingTabId || this.status === 'idle') return;
     const tab = this.reader.tab(this.playingTabId);
     if (!tab) { // the playing tab was closed
@@ -1178,7 +1481,10 @@ export class AudioStore extends Store {
     // update `followTarget` before they navigate, so they never trip this.
     if (tab.book !== target.book || tab.chapter !== target.chapter) {
       if (tab.book === null || tab.chapter === null) return; // a load in progress with no passage yet
+      // While paused the player stays, offering to resume where it was (Resume turns the page back).
+      const paused = this.status === 'paused' && this.place ? { place: { ...this.place, moduleAbbr: this.playingModule ?? this.place.moduleAbbr }, queue: this.queue } : null;
       this.stopAndEnd('quiet'); // that chapter is no longer on screen: keep the place, select nothing
+      if (paused) this.offerResume(tab.id, paused.place, { reason: 'moved', queue: paused.queue ?? undefined });
       this.notify();
       return;
     }
@@ -1208,6 +1514,280 @@ export class AudioStore extends Store {
     void this.startPlayback(tab, { ...current, moduleAbbr: tab.moduleAbbr });
   }
 
+  // ---------------------------------------------------------------- stop timer
+
+  /** Whether the stop timer can be offered (the app gave the store the text it needs to estimate). */
+  get timerAvailable(): boolean {
+    return !!this.system?.chapterText;
+  }
+
+  /**
+   * Set the stop timer to about `minutes` of reading (null: off). It counts reading only: set while
+   * nothing plays (the player open on a resume or finished offer), it waits and starts with the reading.
+   */
+  setTimer(minutes: number | null): void {
+    if (minutes === null || !this.timerAvailable || !(minutes > 0)) { this.clearTimer(); this.applyTimerStop(); return; }
+    if (this.status === 'idle' || this.preparing || this.status === 'resolving') {
+      this.clearTimer();
+      this.pendingTimerMinutes = minutes;
+      if (this.queue?.kind !== 'list') this.setContinueAfterChapter(true);
+      this.timer.set({ minutes, pinned: false, remaining: minutes * 60 });
+      return;
+    }
+    // A timer is for reading on past this chapter: Continue goes on with it (a playlist decides its own chapters).
+    if (this.queue?.kind !== 'list') this.setContinueAfterChapter(true);
+    this.timerSetAtMs = this.listenedMs;
+    this.timer.set({ minutes, pinned: false });
+    this.updateRemaining();
+    void this.planTimer(false);
+  }
+
+  /** Stop at a paragraph or at a chapter (remembered). The stop is chosen again. */
+  setTimerUnit(unit: TimerUnit): void {
+    if (this.prefs.timerUnit !== unit) this.setPrefs({ timerUnit: unit });
+    if (this.timer.minutes !== null) void this.planTimer(false);
+  }
+
+  /**
+   * Move the stop one boundary earlier (-1) or later (1); the stop then stays there (pinned). With no
+   * timer, later (+) starts one at the first boundary ahead (the end of this paragraph or chapter);
+   * earlier (−) from the first boundary turns the timer off.
+   */
+  stepTimerStop(dir: 1 | -1): void {
+    if (this.timer.minutes === null) {
+      if (dir === 1) this.startTimerAtFirstStop();
+      return;
+    }
+    const plan = this.timerPlan;
+    if (!plan) return;
+    const j = plan.index + dir;
+    if (j < 0) { this.setTimer(null); return; }
+    if (j >= plan.bounds.length) return;
+    plan.index = j;
+    this.timer.set({ pinned: true });
+    this.publishPlan(plan);
+  }
+
+  /** Start the timer at the first boundary ahead, pinned there (+ with no timer). */
+  private startTimerAtFirstStop(): void {
+    if (!this.timerAvailable || this.status === 'idle') return;
+    if (this.queue?.kind !== 'list') this.setContinueAfterChapter(true);
+    this.timerSetAtMs = this.listenedMs;
+    this.pickFirstStop = true;
+    this.timer.set({ minutes: 1, pinned: true }); // the minutes only mark it on: the stop is pinned
+    void this.planTimer(false);
+  }
+
+  /** Set by `startTimerAtFirstStop`: the next plan picks the first boundary. */
+  private pickFirstStop = false;
+
+  /** A timer set before the reading started: it begins with the first sound. */
+  private pendingTimerMinutes: number | null = null;
+
+  private clearTimer(): void {
+    this.pendingTimerMinutes = null;
+    this.pickFirstStop = false;
+    this.timerSeq++;
+    this.timerPlan = null;
+    this.timerStop = null;
+    this.timerFired = null;
+    this.timer.clear();
+  }
+
+  /** Hand the timer's stop to the player for the chapter being read (or take it back). */
+  private applyTimerStop(): void {
+    const t = this.followTarget;
+    if (!this.system || !t || this.preparing) return;
+    this.system.player.setStopAfter(this.stopAfterFor(t));
+  }
+
+  /**
+   * Estimated seconds of reading until what is being read ends by itself (a playlist's last passage,
+   * the chapter with Continue off, the book's end), from the verse being read; null when it does not
+   * end within `horizonSeconds` (Repeat, a long book) or nothing plays.
+   */
+  async estimateReadingEnd(horizonSeconds = 6 * 3600): Promise<number | null> {
+    const at = this.place;
+    const module = this.playingModule;
+    if (!at || !module || !this.timerAvailable || this.status === 'idle') return null;
+    const ahead = await this.versesAhead(module, at, horizonSeconds);
+    const last = ahead.verses[ahead.verses.length - 1];
+    if (!ahead.endsNaturally || !last) return null;
+    return Math.round(last.start + last.seconds);
+  }
+
+  /** Seconds of reading left on the timer (pauses do not count). */
+  private timerBudget(): number {
+    return (this.timer.minutes ?? 0) * 60 - (this.listenedMs - this.timerSetAtMs) / 1000;
+  }
+
+  /**
+   * Choose (or, `keepStop`, keep and re-time) the stop. Walks the reading ahead (the chapters Continue
+   * will read, or the typed list's passages) far enough past the target, estimating each verse.
+   */
+  private async planTimer(keepStop: boolean): Promise<void> {
+    const seq = ++this.timerSeq;
+    const at = this.place;
+    const module = this.playingModule;
+    if (!at || !module || this.timer.minutes === null) return;
+    const target = Math.max(0, this.timerBudget());
+    const prevStop = keepStop ? this.timer.stop : null;
+    const ahead = await this.versesAhead(module, at, target + TIMER_CAP_SECONDS + 15 * 60);
+    if (seq !== this.timerSeq || this.timer.minutes === null) return;
+    const { bounds, index } = chooseStop(ahead.verses, target, this.prefs.timerUnit);
+    let chosen = index;
+    if (this.pickFirstStop) { this.pickFirstStop = false; chosen = bounds.length > 0 ? 0 : -1; }
+    else if (prevStop) {
+      const kept = bounds.findIndex(b => b.book === prevStop.book && b.chapter === prevStop.chapter && b.verse === prevStop.verse);
+      if (kept >= 0) chosen = kept;
+    }
+    this.versesSincePlan = 0;
+    this.timerPlan = { verses: ahead.verses, bounds, index: chosen, endsNaturally: ahead.endsNaturally };
+    this.publishPlan(this.timerPlan);
+  }
+
+  private publishPlan(plan: TimerPlan): void {
+    const stop = plan.index >= 0 ? plan.bounds[plan.index] : null;
+    const atEnd = !!stop && plan.endsNaturally && plan.index === plan.bounds.length - 1;
+    this.timerStop = stop && !atEnd ? { book: stop.book, chapter: stop.chapter, verse: stop.verse } : null;
+    this.timer.set({
+      stop,
+      atEnd,
+      earlier: plan.index > 0 ? plan.bounds[plan.index - 1] : null,
+      later: plan.index >= 0 && plan.index < plan.bounds.length - 1 ? plan.bounds[plan.index + 1] : null,
+    });
+    this.updateRemaining();
+    this.applyTimerStop();
+  }
+
+  /** Re-time the estimate from the verse being read. */
+  private updateRemaining(): void {
+    // A time picked from the list counts down from that time (the stop itself is only approximate).
+    if (this.timer.minutes !== null && !this.timer.pinned) {
+      const used = Math.max(0, this.listenedMs - this.timerSetAtMs) / 1000;
+      this.timer.set({ remaining: Math.max(0, Math.round(this.timer.minutes * 60 - used)) });
+      return;
+    }
+    const plan = this.timerPlan;
+    const at = this.place;
+    const stop = plan && plan.index >= 0 ? plan.bounds[plan.index] : null;
+    if (!plan || !at || !stop) { this.timer.set({ remaining: null }); return; }
+    const here = plan.verses.find(v => v.book === at.book && v.chapter === at.chapter && v.verse === at.verse);
+    this.timer.set({ remaining: Math.max(0, Math.round(stop.at - (here?.start ?? 0))) });
+  }
+
+  /** Each verse: keep the estimate current, and choose again when the reading left the plan or now and then. */
+  private onTimerVerse(v: VerseRef): void {
+    if (this.timer.minutes === null) return;
+    const plan = this.timerPlan;
+    const inPlan = !!plan?.verses.some(x => x.book === v.book && x.chapter === v.chapter && x.verse === v.verse);
+    const stop = plan && plan.index >= 0 ? plan.bounds[plan.index] : null;
+    const pastStop = !!stop && (v.book !== stop.book ? false : v.chapter > stop.chapter || (v.chapter === stop.chapter && v.verse > stop.verse));
+    if (!inPlan || pastStop) { this.timer.set({ pinned: false }); void this.planTimer(false); return; }
+    if (++this.versesSincePlan >= 12) { void this.planTimer(this.timer.pinned); return; }
+    this.updateRemaining();
+  }
+
+  /**
+   * The verses ahead of `from` (from it on), in reading order, with estimated times: the rest of
+   * this chapter, then what follows it (Continue's next chapters in the book; a typed list's passages),
+   * until `horizon` seconds are covered. A chapter already walked is not walked twice (a loop).
+   */
+  private async versesAhead(module: string, from: VerseRef, horizon: number): Promise<{ verses: Array<TimedVerse & { start: number }>; endsNaturally: boolean }> {
+    const out: Array<TimedVerse & { start: number }> = [];
+    const seen = new Set<string>();
+    let t = 0;
+    let first = true;
+    let endsNaturally = true;
+    for (const seg of this.segmentsAhead(from)) {
+      if (t > horizon || out.length > 20_000) { endsNaturally = false; break; }
+      const key = `${seg.book}:${seg.chapter}:${seg.from}`;
+      if (seen.has(key)) { endsNaturally = false; break; }
+      seen.add(key);
+      const text = await this.chapterTextOf(module, seg.book, seg.chapter);
+      if (!first && this.prefs.readChapterIntro && seg.from <= 1) t += CHAPTER_INTRO_SECONDS / Math.max(this.rate, 0.1);
+      for (const v of text) {
+        if (v.verse < seg.from || (seg.to !== null && v.verse > seg.to)) continue;
+        const seconds = verseSeconds(v.text, this.secondsPerChar, this.rate);
+        out.push({ book: seg.book, chapter: seg.chapter, verse: v.verse, seconds, paragraphStart: v.paragraphStart, start: t });
+        t += seconds;
+      }
+      first = false;
+    }
+    return { verses: out, endsNaturally };
+  }
+
+  /** The reading order from `from`: chapter pieces `{ book, chapter, from, to }` (`to` null: the chapter's end). */
+  private *segmentsAhead(from: VerseRef): Generator<{ book: number; chapter: number; from: number; to: number | null }> {
+    const q = this.queue;
+    const count = (b: number) => this.system?.chapterCount?.(b) ?? 0;
+    if (q?.kind === 'list') {
+      const loop = this.prefs.passageLoop;
+      let i = q.index;
+      let start: { book: number; chapter: number; verse: number } = from;
+      for (let n = 0; n < MAX_PASSAGES * 2; n++) {
+        const p = q.passages[i];
+        const last = passageLastChapter(p);
+        for (let c = start.chapter; c <= last; c++) {
+          yield { book: p.book, chapter: c, from: c === start.chapter ? start.verse : 1, to: stopVerseIn(p, p.book, c) };
+        }
+        const j = nextIndex({ ...q, index: i }, loop);
+        if (j === null) return;
+        i = j;
+        start = passageStart(q.passages[i]);
+      }
+      return;
+    }
+    const cont = this.prefs.continueAfterChapter === 'next-chapter';
+    yield { book: from.book, chapter: from.chapter, from: from.verse, to: null };
+    if (!cont) return;
+    const n = count(from.book);
+    for (let c = from.chapter + 1; c <= n; c++) yield { book: from.book, chapter: c, from: 1, to: null };
+  }
+
+  private chapterTextOf(module: string, book: number, chapter: number): Promise<ReadonlyArray<{ verse: number; text: string; paragraphStart: boolean }>> {
+    const key = `${module}|${book}|${chapter}`;
+    let p = this.textCache.get(key);
+    if (!p) {
+      const get = this.system?.chapterText;
+      p = get ? get(module, book, chapter).catch(() => []) : Promise.resolve([]);
+      if (this.textCache.size > 200) this.textCache.clear();
+      this.textCache.set(key, p);
+    }
+    return p;
+  }
+
+  /** Learn the reading speed from the verse just finished (only from a plain verse-to-verse step). */
+  private learnSpeed(v: VerseRef): void {
+    const key = `${this.providerId ?? ''}|${this.voiceId ?? ''}`;
+    if (key !== this.speedKey) { this.speedKey = key; this.secondsPerChar = DEFAULT_SECONDS_PER_CHAR; }
+    const prev = this.lastVerseHeard;
+    const startMs = this.verseStartMs;
+    this.lastVerseHeard = { ...v };
+    this.verseStartMs = this.listenedMs;
+    if (!prev || prev.book !== v.book || prev.chapter !== v.chapter || v.verse !== prev.verse + 1 || this.timer.minutes === null) return;
+    const module = this.playingModule;
+    if (!module) return;
+    const ms = this.listenedMs - startMs;
+    void this.chapterTextOf(module, prev.book, prev.chapter).then(text => {
+      const chars = text.find(x => x.verse === prev.verse)?.text.replace(/\s+/g, ' ').trim().length ?? 0;
+      if (chars < 20 || ms <= 0) return;
+      const measured = (ms / 1000) * this.rate / chars;
+      if (measured < 0.02 || measured > 0.3) return; // a stall, a seek: not a reading speed
+      this.secondsPerChar = this.secondsPerChar * 0.8 + measured * 0.2;
+    });
+  }
+
+  /** The verse after `at` in reading order, for a resume after the timer: the next verse shown, else the next chapter's first. */
+  private verseAfter(tabId: string, at: { book: number; chapter: number; verse: number }): { book: number; chapter: number; verse: number } | null {
+    const tab = this.reader.tab(tabId);
+    const shown = tab && tab.book === at.book && tab.chapter === at.chapter ? tab.verses.map(v => v.verse).filter(v => v > at.verse) : [];
+    if (shown.length > 0) return { ...at, verse: Math.min(...shown) };
+    const count = this.system?.chapterCount?.(at.book) ?? 0;
+    if (at.chapter < count) return { book: at.book, chapter: at.chapter + 1, verse: 1 };
+    return null;
+  }
+
   // ---------------------------------------------------------------- misc
 
   /** The capabilities of the provider currently in use (speed range, voices), for the transport bar. */
@@ -1220,6 +1800,9 @@ export class AudioStore extends Store {
   }
 
   private resetPlayback(): void {
+    this.clearTimer();
+    this.lastPlayingTick = null;
+    this.lastVerseHeard = null;
     this.queue = null;
     this.place = null;
     this.ended = false;
@@ -1250,6 +1833,8 @@ export class AudioStore extends Store {
   reset(): void {
     this.dispose();
     this.finished = null;
+    this.resumeOffer = null;
+    this.publishedPlace = null;
     this.prefs = defaultAudioPrefs();
     this.bookmarks.clear();
     this.targetTabId = null;

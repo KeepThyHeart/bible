@@ -18,6 +18,8 @@ import { AudioTransportButtons } from './AudioTransportButtons';
 import { AudioProgress } from './AudioProgress';
 import { AudioStatusLine } from './AudioStatusLine';
 import { AudioFinished } from './AudioFinished';
+import { AudioResume } from './AudioResume';
+import { AudioTimerButton } from './AudioTimer';
 import { AudioPassageProgress } from './AudioPassageProgress';
 import { AudioElsewhere } from './AudioElsewhere';
 import { AudioQuickSettings } from './AudioQuickSettings';
@@ -29,6 +31,8 @@ export function AudioTransportBar() {
   const status = useStore(audioStore, () => audioStore.status);
   const notice = useStore(audioStore, () => audioStore.notice);
   const finished = useStore(audioStore, () => audioStore.finished);
+  const resumeOffer = useStore(audioStore, () => audioStore.resumeOffer);
+  const playerOpen = useStore(audioStore, () => audioStore.playerOpen);
   const style = useStore(audioStore, () => audioStore.prefs.playerStyle);
   const now = useNowPlaying();
 
@@ -44,10 +48,12 @@ export function AudioTransportBar() {
   if (idle) {
     // Nothing is playing, but the reader should hear why (e.g. no audio for this translation),
     // or a chapter was just read to its end (offer the next one).
-    if (!notice && !finished) return null;
+    // An offer the open pop-up already shows is not repeated here.
+    const offer = (finished || resumeOffer) && !playerOpen;
+    if (!notice && !offer) return null;
     return (
       <div class="audio-transport audio-transport--notice" data-testid="audio-transport">
-        {notice ? <AudioStatusLine /> : <AudioFinished variant="desktop" />}
+        {notice ? <AudioStatusLine /> : finished ? <AudioFinished variant="desktop" /> : <AudioResume variant="desktop" />}
       </div>
     );
   }
@@ -60,6 +66,7 @@ export function AudioTransportBar() {
         <AudioProgress />
         <span class="audio-transport__now" data-testid="audio-now-playing">{now.refLabel}</span>
         <AudioPassageProgress />
+        <AudioTimerButton />
         <button
           type="button"
           class="audio-btn"

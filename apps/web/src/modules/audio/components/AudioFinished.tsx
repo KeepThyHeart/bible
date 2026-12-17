@@ -17,6 +17,20 @@ export function nextChapterOf(book: number, chapter: number): { book: number; ch
   return book < 66 ? { book: book + 1, chapter: 1 } : null;
 }
 
+/**
+ * Read a chapter after a finished one: `to` (the next chapter, or the same one again), in the finished
+ * tab (or the active one when it was closed), turning the page first. `phone` opens the full player.
+ */
+export async function playAfterFinished(phone: boolean, to: { book: number; chapter: number } | null): Promise<void> {
+  const finished = audioStore.finished;
+  if (!finished || !to) return;
+  const tabExists = bibleStore.tabs.some(x => x.id === finished.tabId);
+  const tabId = tabExists ? finished.tabId : bibleStore.activeTabId ?? undefined;
+  await bibleStore.navigateTo(to.book, to.chapter, undefined, { tabId });
+  if (phone) audioStore.openPlayer();
+  void audioStore.play(tabId);
+}
+
 export function AudioFinished({ variant }: { variant: 'phone' | 'desktop' }) {
   const { t } = useTranslation();
   const finished = useStore(audioStore, () => audioStore.finished);
@@ -25,15 +39,8 @@ export function AudioFinished({ variant }: { variant: 'phone' | 'desktop' }) {
 
   const name = (b: number) => moduleStore.getBookName(b) || String(b);
   const next = nextChapterOf(finished.book, finished.chapter);
-  const tabExists = bibleStore.tabs.some(x => x.id === finished.tabId);
 
-  const playNext = async () => {
-    if (!next) return;
-    const tabId = tabExists ? finished.tabId : bibleStore.activeTabId ?? undefined;
-    await bibleStore.navigateTo(next.book, next.chapter, undefined, { tabId });
-    if (variant === 'phone') audioStore.openPlayer();
-    void audioStore.play(tabId);
-  };
+  const playNext = () => playAfterFinished(variant === 'phone', next);
 
   return (
     <div class={`audio-finished audio-finished--${variant}`} role="status" data-testid="audio-finished">

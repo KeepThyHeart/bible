@@ -24,11 +24,13 @@ import { AudioStatusLine } from './AudioStatusLine';
 import { AudioTransportButtons } from './AudioTransportButtons';
 import { AudioVersePane } from './AudioVersePane';
 import { AudioQuickSettings } from './AudioQuickSettings';
-import { AudioPlaylist, PassagesButton } from './AudioPlaylist';
+import { AudioPlaylist, PlaylistButton } from './AudioPlaylist';
 import { PlaybackToggles } from './PlaybackToggles';
 import { AudioPassageProgress } from './AudioPassageProgress';
 import { AudioElsewhere } from './AudioElsewhere';
 import { AudioSpeedControl } from './AudioSpeedControl';
+import { AudioTimerButton } from './AudioTimer';
+import { AudioOfferPanel, useOfferTitle } from './AudioOfferPanel';
 import { useSources } from './useSources';
 import { sourceChipText } from './sourceChip';
 
@@ -46,7 +48,6 @@ export function AudioPlayerScreen() {
   const sources = useSources(now.moduleAbbr);
   const closeRef = useRef<HTMLButtonElement>(null);
   const visible = enabled && layout === 'phone' && open;
-  const [passagesOpen, setPassagesOpen] = useState(false);
 
   // Escape closes the sheet first, then the player.
   useEscapeKey(visible && !sheetOpen, () => audioStore.closePlayer());
@@ -60,12 +61,15 @@ export function AudioPlayerScreen() {
     return () => { before?.focus?.(); };
   }, [visible]);
 
+  // Nothing playing, but something to resume or the next chapter to offer.
+  const offerTitle = useOfferTitle();
   if (!visible) return null;
 
   const active = sources.find(s => s.provider.id === providerId);
   const voiceLabel = active?.voices.find(v => v.id === voiceId)?.label;
   const idle = status === 'idle';
   const sub = chipText;
+  const offer = offerTitle !== null;
 
   return (
     <div class="audio-screen" role="dialog" aria-modal="true" aria-label={t('audio.player.label')} data-testid="audio-player-screen">
@@ -74,7 +78,7 @@ export function AudioPlayerScreen() {
           <i class="fa-solid fa-chevron-down" aria-hidden="true" />
         </button>
         <div class="audio-screen__ref">
-          <span class="audio-screen__ref-main">{idle ? t('audio.passages.title') : now.refLabel}</span>
+          <span class="audio-screen__ref-main">{offer ? offerTitle : idle ? t('audio.passages.title') : now.refLabel}</span>
           {/* The voice in use: tapping it opens the settings, where it is chosen. */}
           {!idle && (
             <button type="button" class="audio-screen__ref-sub audio-screen__voice" onClick={() => audioStore.openQuickSettings()} title={t('audio.quick.title')} data-testid="audio-player-voice">
@@ -93,13 +97,15 @@ export function AudioPlayerScreen() {
       {!idle && <AudioProgress />}
       {!idle && <AudioTransportButtons large />}
 
-      <AudioPlaylist open={idle || passagesOpen} onClose={() => setPassagesOpen(false)} />
+      {offer && <AudioOfferPanel variant="phone" />}
+      <AudioPlaylist open={idle && !offer} onClose={() => {}} />
       {/* Last, flush with the screen's edges: the playlist opens above it. */}
-      {!idle && (
+      {(!idle || offer) && (
         <div class="audio-screen__bottom audio-tiles">
           <AudioSpeedControl large />
           <PlaybackToggles large />
-          <PassagesButton large open={passagesOpen} onToggle={() => setPassagesOpen(o => !o)} />
+          <AudioTimerButton large />
+          <PlaylistButton large />
           <button type="button" class="audio-btn audio-tool" onClick={() => audioStore.openQuickSettings()} title={t('audio.quick.title')} aria-label={t('audio.quick.title')} aria-haspopup="dialog" aria-expanded={sheetOpen} data-testid="audio-player-gear">
             <i class="fa-solid fa-gear" aria-hidden="true" />
             <span class="audio-tool__caption">{t('audio.quick.short')}</span>

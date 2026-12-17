@@ -15,7 +15,7 @@ export {
   AudioStore, FollowStore, PositionStore,
 } from '@bible/audio';
 export type {
-  AudioNotice, AudioSystem, AudioUiStatus, Availability, NoticeAction, PendingGate,
+  AudioNotice, AudioPlace, AudioSystem, AudioUiStatus, Availability, FinishedOffer, NoticeAction, PendingGate, ResumeOffer, SavedPlayer,
 } from '@bible/audio';
 
 export const webReaderPort: AudioReaderPort = {
@@ -28,6 +28,8 @@ export const webReaderPort: AudioReaderPort = {
   // Reading stopped here: the verse becomes the tab's selected verse. No scroll (no pendingScrollVerse), no history entry.
   markStopped: (tabId, verseId) => bibleStore.markAudioStop(tabId, verseId),
   reveal: tabId => bibleStore.setActiveTab(tabId),
+  // The URL names the player's place (`#/KJV/23/5/12/listen`) while it is in the chapter shown.
+  setListeningPlace: (tabId, verseId) => bibleStore.setAudioPlace(tabId, verseId),
 };
 
 export const webModulesPort: AudioModulesPort = {

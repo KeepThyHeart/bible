@@ -241,7 +241,9 @@
       "passage": "Repetir este pasaje",
       "on": "Repetir: sí",
       "off": "Repetir: no",
-      "short": "Repetir"
+      "short": "Repetir",
+      "playlist": "Repetir la lista",
+      "shuffle": "Orden aleatorio"
     },
     "elsewhere": {
       "label": "Leyendo en otra pestaña: {ref} ({module})",
@@ -253,12 +255,33 @@
     },
     "finished": {
       "done": "Terminado: {ref}",
-      "next": "Reproducir {ref}"
+      "next": "Reproducir {ref}",
+      "again": "Reproducir {ref} de nuevo"
     },
     "offline": {
       "saved": "Audio guardado en este dispositivo:",
       "more": "{names} y {count} más",
       "books": "{count, plural, one {# libro sin conexión} other {# libros sin conexión}}"
+    },
+    "resume": {
+      "title": "Donde lo dejaste",
+      "play": "Continuar",
+      "playAt": "Continuar en {ref}",
+      "stoppedAfter": "Se detuvo después de {ref}",
+      "close": "Cerrar el reproductor"
+    },
+    "timer": {
+      "label": "Temporizador",
+      "off": "No",
+      "stopAt": "Detener al",
+      "badge": "~{min} min",
+      "listEnds": "La lista termina en unos {min} min.",
+      "listEndsFirst": "La lista termina antes, en unos {min} min.",
+      "paragraphEnd": "Fin de un párrafo",
+      "chapterEnd": "Fin de un capítulo",
+      "minutesHeading": "Minutos",
+      "custom": "Más tiempos",
+      "set": "Fijar"
     }
   }
 }
