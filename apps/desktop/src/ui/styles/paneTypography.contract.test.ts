@@ -130,9 +130,8 @@ describe('dockview tab strip drop target', () => {
 });
 
 describe('parallel version picker sizing', () => {
-  const source = read('components/BiblePaneOverlays.tsx');
+  const source = read('components/bible/ParallelVersionPicker.tsx');
   const panel = source.match(/className="bg-surface rounded-lg shadow-xl ([^"]*)"/);
-  const select = source.match(/className="(flex-1[^"]*border border-border rounded text-sm)"/);
 
   it('caps the popup and clips anything that would paint past it', () => {
     expect(panel).not.toBeNull();
@@ -140,15 +139,16 @@ describe('parallel version picker sizing', () => {
     expect(panel![1]).toContain('overflow-hidden');
   });
 
-  it('lets the version selects shrink below their widest option label', () => {
-    // A flex item's default `min-width: auto` resolves, for a <select>, to its
-    // min-content width - the widest <option>, here
-    // "KJV - King James Version (Authorized)". `flex-shrink` cannot go below
-    // that, so without `min-w-0` the selects rendered at min-content width and
-    // jutted straight through the popup border.
-    expect(select).not.toBeNull();
-    expect(select![1]).toContain('min-w-0');
-    expect(select![1]).toContain('truncate');
+  it('lets long version names shrink and truncate instead of widening the popup', () => {
+    // A flex item's default `min-width: auto` is its min-content width, so a
+    // long name such as "King James Version (Authorized)" would push the row,
+    // and the popup with it, past the border without `min-w-0`.
+    const names = [...source.matchAll(/className="([^"]*text-text-secondary[^"]*)">\{(?:nameOf\(abbr\)|bible\.name)\}/g)];
+    expect(names).toHaveLength(2);
+    for (const [, cls] of names) {
+      expect(cls).toContain('min-w-0');
+      expect(cls).toContain('truncate');
+    }
   });
 });
 
