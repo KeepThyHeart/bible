@@ -5,7 +5,7 @@ import { useState } from 'react';
  */
 export function useParallelPickerOverlay() {
   const [showParallelPicker, setShowParallelPicker] = useState(false);
-  const [parallelSelections, setParallelSelections] = useState<string[]>(['', '', '', '']);
+  const [parallelSelections, setParallelSelections] = useState<string[]>([]);
 
   return {
     showParallelPicker,

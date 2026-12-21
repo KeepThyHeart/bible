@@ -25,10 +25,23 @@
   border-radius: 12px;
   box-shadow: 0 12px 40px var(--dropdown-shadow);
   width: min(420px, 92vw);
+  // dvh, not vh: on iOS `vh` is the viewport with the browser bars hidden, so 80vh could be taller
+  // than what is on screen. The dialog is centred in a fixed overlay that does not scroll, so its
+  // bottom - the end of the book list, 2 John to Revelation - was then off screen and out of reach.
   height: min(80vh, 600px);
+  height: min(80dvh, 600px);
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+
+  // Generous room under the last row (Revelation), so it scrolls well clear of the bottom edge,
+  // a browser toolbar or an iPhone's home indicator on any device. Not needed for the shared
+  // picker's own layout, hence here rather than in the KTH classes.
+  .kth-picker__body {
+    padding-block-end: calc(48px + env(safe-area-inset-bottom, 0px));
+  }
 
   // Section color-coding (canonical Bible book divisions). Section keys come from getBibleSection() in
   // @bible/core, exposed as data-section on each book cell. Bold coloured text + matching background tint
@@ -113,7 +126,8 @@
   }
 }
 
-@media (max-width: 768px) {
+// Full screen on a phone, and on any short screen (a large phone in landscape is wider than 768px).
+@media (max-width: 768px), (max-height: 500px) {
   .book-chapter-picker {
     width: 100%;
     max-height: 100%;
@@ -122,6 +136,16 @@
 
     &__overlay {
       align-items: stretch;
+      // The visible height, not the overlay's layout box: keeps the bottom of the list above the
+      // iOS toolbar.
+      bottom: auto;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    // No scroll handed on to the page behind.
+    .kth-picker__body {
+      overscroll-behavior: contain;
     }
 
     // Narrower minimum than the shared grid, except in the compact short-name grid.

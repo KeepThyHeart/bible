@@ -259,6 +259,11 @@ interface PreferencesState {
   pickerVerseStep: boolean;
   /** Verse numbering for typed references and labels: `auto` = Synodal when the UI is Russian, `kjv` = always KJV (task 0244). */
   referenceNumbering: ReferenceNumberingPref;
+  /**
+   * The versions last compared in Parallel view, in column order: the starting point the next
+   * time Parallel view is opened in a Bible pane that has no comparison of its own.
+   */
+  lastParallelVersions: string[];
 
   /** App switcher rail: `auto` (only with more than one app), `rail` (always), `none` (task 0080). */
   appSwitcher: AppSwitcherMode;
@@ -289,6 +294,7 @@ interface PreferencesState {
   setAppRailLabels: (show: boolean) => void;
   setPickerVerseStep: (on: boolean) => void;
   setReferenceNumbering: (pref: ReferenceNumberingPref) => void;
+  setLastParallelVersions: (versions: string[]) => void;
   setAppSwitcher: (mode: AppSwitcherMode) => void;
   setScrollbarSize: (size: ScrollbarSize) => void;
   setAppOrder: (ids: readonly string[]) => void;
@@ -322,6 +328,7 @@ interface PreferencesState {
     appRailLabels?: unknown;
     pickerVerseStep?: unknown;
     referenceNumbering?: unknown;
+    lastParallelVersions?: unknown;
     appSwitcher?: unknown;
     scrollbarSize?: unknown;
     appOrder?: unknown;
@@ -346,6 +353,7 @@ interface PreferencesState {
     appRailLabels: boolean;
     pickerVerseStep: boolean;
     referenceNumbering: ReferenceNumberingPref;
+    lastParallelVersions: string[];
     appSwitcher: AppSwitcherMode;
     scrollbarSize: ScrollbarSize;
     appOrder: string[];
@@ -599,6 +607,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   appRailLabels: true,
   pickerVerseStep: false,
   referenceNumbering: 'auto',
+  lastParallelVersions: [],
   appSwitcher: 'auto',
   scrollbarSize: 'standard',
   appOrder: [],
@@ -687,6 +696,11 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setReferenceNumbering: (pref: ReferenceNumberingPref) => {
     set({ referenceNumbering: sanitizeReferenceNumbering(pref) });
+    markSessionDirty();
+  },
+
+  setLastParallelVersions: (versions: string[]) => {
+    set({ lastParallelVersions: sanitizeIdList(versions).slice(0, 4) });
     markSessionDirty();
   },
 
@@ -782,6 +796,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const appRailLabels = typeof data.appRailLabels === 'boolean' ? data.appRailLabels : true;
     const pickerVerseStep = data.pickerVerseStep === true;
     const referenceNumbering = sanitizeReferenceNumbering(data.referenceNumbering);
+    const lastParallelVersions = sanitizeIdList(data.lastParallelVersions).slice(0, 4);
 
     const searchResultsPlacement = sanitizeSearchResultsPlacement(data.searchResultsPlacement);
     // Absent (every session written before 0224) means the private default: off.
@@ -798,7 +813,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     set({
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     });
     applyThemeToDOM(theme);
@@ -813,13 +828,13 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     } = get();
     return {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     };
   }

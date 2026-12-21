@@ -507,3 +507,29 @@ describe('ParallelBibleView', () => {
     });
   });
 });
+
+describe('ParallelBibleView - changing the versions compared', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('each column of three or more can be removed, leaving the rest', () => {
+    const setParallelVersions = vi.fn();
+    mockUseBiblePanel.mockReturnValue({ ...defaultBiblePanel, parallelVersions: ['KJV', 'ASV', 'WEB'], setParallelVersions });
+    renderWithProviders(<ParallelBibleView />);
+    fireEvent.click(screen.getByTestId('parallel-remove-ASV'));
+    expect(setParallelVersions).toHaveBeenCalledWith(['KJV', 'WEB']);
+  });
+
+  it('two columns cannot be removed (two is the fewest compared)', () => {
+    mockUseBiblePanel.mockReturnValue({ ...defaultBiblePanel, parallelVersions: ['KJV', 'ASV'], setParallelVersions: vi.fn() });
+    renderWithProviders(<ParallelBibleView />);
+    expect(screen.queryByTestId('parallel-remove-KJV')).not.toBeInTheDocument();
+  });
+
+  it('offers to change the versions', () => {
+    const onChangeVersions = vi.fn();
+    mockUseBiblePanel.mockReturnValue({ ...defaultBiblePanel, parallelVersions: ['KJV', 'ASV'] });
+    renderWithProviders(<ParallelBibleView onChangeVersions={onChangeVersions} />);
+    fireEvent.click(screen.getByTestId('parallel-change-versions'));
+    expect(onChangeVersions).toHaveBeenCalled();
+  });
+});

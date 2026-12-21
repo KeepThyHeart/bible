@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useReferenceNumbering } from '../services/referenceNumbering';
 import { paneChapterLabel } from '../utils/paneNumbering';
+import { useCtrlWheelReadingPaneSize } from '../hooks/useCtrlWheelBibleSize';
 import { i18nService } from '../services/I18nService';
 import BiblePane from './BiblePane';
 import CommentaryPane from './CommentaryPane';
@@ -124,6 +125,7 @@ export function DetachedWindow() {
   // goes through the main window's command system, neither of which exists here; `useBibleFind` inside
   // the Bible pane does the matching and highlighting off the same store.
   const isFindVisible = useFindStore((s) => s.isVisible);
+  useCtrlWheelReadingPaneSize();
   const setFindVisible = useFindStore((s) => s.setVisible);
   useEffect(() => {
     if (!isBible) return;

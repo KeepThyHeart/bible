@@ -23,6 +23,7 @@ const PaneLoading: React.FC = () => (
 import type { PanelContentType } from '../stores/useLayoutStore';
 import { useI18n } from '../contexts/useI18n';
 import { localizePaneLabel } from '../utils/paneNames';
+import { useKeepPaneScrollWhileHidden } from '../hooks/useKeepScrollWhileHidden';
 
 /** One React.lazy component per registry loader, so a panel type is never wrapped twice. */
 const lazyComponents = new WeakMap<object, React.LazyExoticComponent<React.ComponentType<any>>>();
@@ -55,10 +56,31 @@ function componentForPanelType(type: string): React.ComponentType<any> | undefin
  * When contentKey is provided for commentary, renders the lightweight
  * CommentarySinglePanel instead of the full CommentaryPane.
  */
-const PanelContentRenderer: React.FC<IDockviewPanelProps<{
+type PanelContentProps = IDockviewPanelProps<{
   contentType: PanelContentType;
   contentKey?: string;
-}>> = (props) => {
+}>;
+
+/**
+ * Keeps a pane's place across a tab switch (see `useKeepPaneScrollWhileHidden`). Not for the Bible
+ * pane, which does this itself against the passage it shows (`BiblePane`), nor for extension panes,
+ * whose iframe reloads when dockview puts it back.
+ */
+const PanelContentRenderer: React.FC<PanelContentProps> = (props) => {
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const { contentType } = props.params;
+  const keepScroll = contentType !== 'bible' && !(typeof contentType === 'string' && contentType.startsWith('ext:'));
+  useKeepPaneScrollWhileHidden(props.api, rootRef, keepScroll);
+  // `display: contents`: a box for the listeners only, so the pane's own `h-full` still sizes against
+  // dockview's content element.
+  return (
+    <div ref={rootRef} style={{ display: 'contents' }}>
+      <PanelContent {...props} />
+    </div>
+  );
+};
+
+const PanelContent: React.FC<PanelContentProps> = (props) => {
   const { t } = useI18n();
   // Catalog string with an English fallback until the key reaches every locale.
   const tr = (key: string, fallback: string): string => {

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { DesktopAppSwitch } from './apps/DesktopAppSwitch';
+import { useCtrlWheelReadingPaneSize } from './hooks/useCtrlWheelBibleSize';
 import React from 'react';
 import ErrorBoundary from './components/ErrorBoundary';
 import TopSearchBar from './components/TopSearchBar';
@@ -196,6 +197,7 @@ function App() {
   const [showDocumentation, setShowDocumentation] = useState(false);
   const [showManageBookmarks, setShowManageBookmarks] = useState(false);
   const isFindVisible = useFindStore(s => s.isVisible);
+  useCtrlWheelReadingPaneSize();
   const setFindVisible = useFindStore(s => s.setVisible);
   const isTourActive = useOnboardingStore(s => s.isTourActive);
   const startTour = useOnboardingStore(s => s.startTour);

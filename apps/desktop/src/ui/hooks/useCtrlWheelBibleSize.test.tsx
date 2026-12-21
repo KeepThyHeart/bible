@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
 import React from 'react';
-import { useCtrlWheelBibleSize, stepBibleFontSize } from './useCtrlWheelBibleSize';
+import { useCtrlWheelBibleSize, stepBibleFontSize, useCtrlWheelReadingPaneSize, updatePaneText, stepPaneFontSize } from './useCtrlWheelBibleSize';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useTextSettingsStore } from '../stores/useTextSettingsStore';
 
@@ -56,5 +56,50 @@ describe('Ctrl + wheel Bible text size', () => {
     stepBibleFontSize(-1);
     expect(useTextSettingsStore.getState().getSettings('bible').fontSize).toBe(29);
     expect(size()).toBe(typographyBefore);
+  });
+});
+
+describe('Ctrl + wheel and the text panel in Commentary, Dictionary and Books', () => {
+  const study = () => usePreferencesStore.getState().typography.studyFontSize;
+
+  function PaneHarness({ cls }: { cls: string }) {
+    useCtrlWheelReadingPaneSize();
+    return <div className={cls}><p data-testid="text">Text</p></div>;
+  }
+
+  beforeEach(() => {
+    usePreferencesStore.getState().resetTypography();
+    for (const p of ['commentary', 'dictionary', 'book'] as const) useTextSettingsStore.getState().resetSettings(p);
+  });
+
+  it('wheel up with Ctrl over commentary text grows the study text size, without detaching the pane', () => {
+    const { getByTestId } = render(<PaneHarness cls="pane-content-commentary" />);
+    const before = study();
+    const notCancelled = fireEvent.wheel(getByTestId('text'), { ctrlKey: true, deltaY: -100 });
+    expect(notCancelled).toBe(false);
+    expect(study()).toBe(before + 1);
+    expect(useTextSettingsStore.getState().customized.commentary).toBe(false);
+    expect(useTextSettingsStore.getState().getSettings('dictionary').fontSize).toBe(before + 1);
+  });
+
+  it('leaves Ctrl + wheel elsewhere alone', () => {
+    const { getByTestId } = render(<PaneHarness cls="something-else" />);
+    const before = study();
+    expect(fireEvent.wheel(getByTestId('text'), { ctrlKey: true, deltaY: -100 })).toBe(true);
+    expect(study()).toBe(before);
+  });
+
+  it('changes only that pane when it was customized in Fonts', () => {
+    useTextSettingsStore.getState().updateSettings('dictionary', { fontSize: 20 });
+    const before = study();
+    updatePaneText('dictionary', { fontSize: 22 });
+    expect(useTextSettingsStore.getState().getSettings('dictionary').fontSize).toBe(22);
+    expect(study()).toBe(before);
+  });
+
+  it('stays within 12-36', () => {
+    usePreferencesStore.getState().setTypography({ studyFontSize: 36 });
+    stepPaneFontSize('book', 1);
+    expect(study()).toBe(36);
   });
 });

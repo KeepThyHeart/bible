@@ -12,6 +12,23 @@ import { installBidiCopy } from '../utils/bidiCopy';
 import type { ShellContext } from './shellContext';
 
 /**
+ * How long boot waits for the server before starting in offline mode. A network that fails
+ * outright (airplane mode, server down) rejects at once; one that hangs (weak signal, Wi-Fi with
+ * no internet behind it) never answers, and every request below was awaited before the first
+ * paint, so the loading screen stayed up for good.
+ */
+export const BOOT_SERVER_TIMEOUT_MS = 6000;
+
+/** `p`, or a rejection once `ms` has passed without an answer. */
+function timeoutAfter<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Server did not answer in time')), ms);
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
  * The app-independent half of boot: locale, health/config/version,
  * service worker, update check, providers, module manifest, theme.
  * Resolves to null when boot must stop and render nothing (unauthorized, or the
@@ -39,7 +56,7 @@ export async function bootShell(): Promise<ShellContext | null> {
   let semanticMode: 'server' | 'browser' | 'off' | 'remote' = 'browser';
   let remoteSearch: RemoteSearchConfig | undefined;
 
-  const healthPromise = bootFetch(`${baseUrl}/api/health`)
+  const healthPromise = timeoutAfter(bootFetch(`${baseUrl}/api/health`)
     .then(async (res) => {
       const body = await res.text();
       if (res.status === 401 || res.status === 403 ||
@@ -50,21 +67,25 @@ export async function bootShell(): Promise<ShellContext | null> {
         return 'unauthorized' as const;
       }
       return 'ok' as const;
-    })
+    }), BOOT_SERVER_TIMEOUT_MS)
     .catch(() => {
       serverOnline = false;
       console.log('[PWA] Server unreachable — starting in offline mode');
       return 'offline' as const;
     });
 
-  const configPromise = bootFetch(`${baseUrl}/api/config`)
-    .then(async (res) => (res.ok ? res.json() : null))
+  const configPromise = timeoutAfter(
+    bootFetch(`${baseUrl}/api/config`).then(async (res) => (res.ok ? res.json() : null)),
+    BOOT_SERVER_TIMEOUT_MS,
+  )
     .catch(() => null);
 
   // `no-store` so this one answer can never come from a cache -- it is the check
   // that decides whether everything else in this bundle is stale.
-  const versionPromise = bootFetch(`${baseUrl}/api/version`, { cache: 'no-store' })
-    .then(async (res) => (res.ok ? res.json() : null))
+  const versionPromise = timeoutAfter(
+    bootFetch(`${baseUrl}/api/version`, { cache: 'no-store' }).then(async (res) => (res.ok ? res.json() : null)),
+    BOOT_SERVER_TIMEOUT_MS,
+  )
     .catch(() => null);
 
   const [healthResult, cfg, versionInfo] = await Promise.all([
@@ -141,8 +162,9 @@ export async function bootShell(): Promise<ShellContext | null> {
 
   // Load module manifest -- in offline mode this may fail, but the app can
   // still render with locally-cached Bible data from OPFS.
+  // Capped too when offline: a hung request here would hold the loading screen just the same.
   try {
-    await moduleStore.loadManifest();
+    await (serverOnline ? moduleStore.loadManifest() : timeoutAfter(moduleStore.loadManifest(), BOOT_SERVER_TIMEOUT_MS));
   } catch (err) {
     if (serverOnline) throw err; // unexpected failure when server is up
     console.warn('[PWA] Module manifest unavailable offline — using cached data');
