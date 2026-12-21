@@ -11,10 +11,12 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ReadingPlans } from '@bible/core/browser';
-import { Checkbox, ProgressRing, ReadingPlanMonthCalendar, SegmentedControl } from '@bible/ui';
+import { ProgressRing, ReadingPlanMonthCalendar, SegmentedControl } from '@bible/ui';
 import { useI18n } from '../../../contexts/useI18n';
 import { rpTextWith } from '../rpText';
 import type { ReadingPlanLabelSet } from './useReadingPlanLabels';
+import BackToPlansButton from './BackToPlansButton';
+import PassageCheck from './PassageCheck';
 import { shownPercent } from './readingPlanData';
 import { usePreferencesStore, type ReadingPlanAgendaView } from '../../../stores/usePreferencesStore';
 import PointerMenu from '../../../components/shared/PointerMenu';
@@ -88,7 +90,7 @@ interface Shared {
   onOpenReading: AgendaTabProps['onOpenReading'];
 }
 
-/** The readings of one plan day, each with its tick box and a link that opens it. */
+/** The readings of one plan day, each with its tick box and a button that opens it. */
 function dayReadings(s: Shared, p: AgendaPlan, day: number, opts: { compact?: boolean; planPrefix?: boolean } = {}) {
   const readings = p.detail.plan.days[day - 1]?.readings ?? [];
   const id = p.detail.enrollment.id;
@@ -97,15 +99,13 @@ function dayReadings(s: Shared, p: AgendaPlan, day: number, opts: { compact?: bo
     const text = `${prefix}${s.labels.formatReading(reading)}`;
     const done = p.progress.get(day)?.has(index) ?? false;
     return (
-      <li key={`${id}:${day}:${index}`} className={`flex items-start gap-sm${opts.compact ? ' text-sm' : ''}`} data-testid="agenda-reading">
-        <Checkbox checked={done} tone="success" ariaLabel={s.tx('readingPlans.today.markReading', 'Mark {reading} read', { reading: text })}
-          onChange={(checked) => s.onToggleReading(id, day, index, checked)} />
-        <span className="min-w-0">
-          {opts.planPrefix ? <span className="kth-text-muted">{`${p.displayName} · `}</span> : null}
-          <button type="button" className="kth-link text-start" style={done ? { textDecoration: 'line-through', opacity: 0.7 } : undefined}
-            aria-label={s.labels.todayCard.openReading(text)}
-            onClick={() => s.onOpenReading(id, { day, index, reading })}>{text}</button>
-        </span>
+      <li key={`${id}:${day}:${index}`} className={`flex items-center gap-sm${opts.compact ? ' text-sm' : ''}`} data-testid="agenda-reading">
+        <PassageCheck text={text} checked={done}
+          checkLabel={s.tx('readingPlans.today.markReading', 'Mark {reading} read', { reading: text })}
+          prefix={opts.planPrefix ? `${p.displayName} · ` : undefined}
+          doneStyle={{ textDecoration: 'line-through', opacity: 0.7 }}
+          onToggle={(checked) => s.onToggleReading(id, day, index, checked)}
+          onOpen={() => s.onOpenReading(id, { day, index, reading })} />
       </li>
     );
   });
@@ -169,6 +169,7 @@ const AgendaTab: React.FC<AgendaTabProps> = (props) => {
           </h2>
         </div>
         <AgendaCalendar key={calendarFor} {...props} plans={calendarPlans} shared={shared} />
+        <BackToPlansButton onClick={() => setCalendarFor(null)} />
       </div>
     );
   }
@@ -240,7 +241,7 @@ const AgendaTab: React.FC<AgendaTabProps> = (props) => {
                   {st.warn ? <span aria-hidden="true">{'⚠ '}</span> : null}{st.text}
                 </span>
                 {st.warn ? (
-                  <button type="button" className="kth-link kth-link--muted text-sm" onClick={() => onReschedule(id)}>
+                  <button type="button" className="kth-link kth-link--muted kth-link--underline text-sm" onClick={() => onReschedule(id)}>
                     {tx('readingPlans.reschedule.button', 'Reschedule')}
                   </button>
                 ) : null}
@@ -267,7 +268,7 @@ const AgendaTab: React.FC<AgendaTabProps> = (props) => {
           <section className="flex flex-col gap-xs" data-testid="agenda-next" aria-label={tx('readingPlans.home.tag.next', 'Up next')}>
             <p className="m-0 text-sm kth-text-muted italic" data-testid="agenda-check-hint"
               style={{ marginBlockEnd: 'var(--kth-space-2)' }}>
-              {tx('readingPlans.agenda.checkHint', 'To mark a passage as read, click its checkbox.')}
+              {tx('readingPlans.agenda.checkHint', 'To mark a passage as read, click its checkbox. To go to a passage, click its name.')}
             </p>
             {dayBlock(next, 'flex flex-col gap-xs', (
               <>

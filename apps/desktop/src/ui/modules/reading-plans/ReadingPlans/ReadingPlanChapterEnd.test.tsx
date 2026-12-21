@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { enT, enLocalizer } from '../../../testing/enCatalog';
 import { installTestService, uninstallTestService } from './testSupport';
@@ -29,6 +29,7 @@ describe('ReadingPlanChapterEnd (readerChapterEnd slot)', () => {
     render(<ReadingPlanChapterEnd book={40} chapter={2} displayMode="standard" onNext={onNext} />);
     const link = await screen.findByTestId('reading-plan-continue');
     expect(link).toHaveTextContent('Continue reading: Matthew 3 (chapter 3 of 5)');
+    expect(within(screen.getByTestId('reading-plan-continue-block')).getByRole('button', { name: 'Back to reading plans' })).toBeInTheDocument();
     await userEvent.setup().click(link);
     expect(onNext).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('reading-plan-end-block')).not.toBeInTheDocument();

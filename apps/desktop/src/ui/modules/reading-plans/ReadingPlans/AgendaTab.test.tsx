@@ -158,6 +158,22 @@ describe('AgendaTab', () => {
       expect(onOpenReading).toHaveBeenCalledWith(e.id, { day: 3, index: 0, reading: mine.days[2].readings[0] });
     });
 
+    it('clicking the passage name opens it and does not tick it', async () => {
+      const { service } = installTestService();
+      const mine = await threeReadingPlan(service);
+      const e = await service.startPlan(mine.key, { pacing: 'fixed', startDate: '2026-10-01' });
+      const user = userEvent.setup();
+      render(<Harness />);
+      await screen.findByTestId('agenda-plans');
+      const next = within(panel('Three')).getByTestId('agenda-next');
+      const passage = text(mine.days[0].readings[0]);
+      const go = within(next).getByRole('button', { name: `Open ${passage}` });
+      expect(go).toHaveAttribute('title', 'Go to passage');
+      await user.click(within(go).getByText(passage));
+      expect(onOpenReading).toHaveBeenCalledWith(e.id, { day: 1, index: 0, reading: mine.days[0].readings[0] });
+      expect(await service.dayProgress(e.id, 1)).toEqual([]);
+    });
+
     it('a day ticked off stays on the panel for a few minutes, so it can be unticked', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       try {
@@ -168,7 +184,7 @@ describe('AgendaTab', () => {
         await screen.findByTestId('agenda-plans');
         const next = () => within(panel('Three')).getByTestId('agenda-next');
         // How to tick is said in the card, above its first day.
-        expect(within(next()).getByTestId('agenda-check-hint')).toHaveTextContent('To mark a passage as read, click its checkbox.');
+        expect(within(next()).getByTestId('agenda-check-hint')).toHaveTextContent('To mark a passage as read, click its checkbox. To go to a passage, click its name.');
         for (let i = 0; i < 3; i++) {
           fireEvent.click(within(next()).getAllByRole('checkbox')[i]);
           await waitFor(async () => expect(await service.dayProgress(e.id, 1)).toHaveLength(i + 1));
@@ -262,6 +278,9 @@ describe('AgendaTab', () => {
       expect(within(today).getAllByTestId('agenda-reading')).toHaveLength(3);
       expect(today).not.toHaveTextContent(`${GOSPELS} ·`);
       await user.click(screen.getByRole('button', { name: 'Back' }));
+      expect(await screen.findByTestId('agenda-plans')).toBeInTheDocument();
+      fromMenu('Three', 'Calendar');
+      await user.click(screen.getByRole('button', { name: 'Back to reading plans' }));
       expect(await screen.findByTestId('agenda-plans')).toBeInTheDocument();
     });
   });

@@ -106,34 +106,100 @@ export const useActiveReadingStore = create<State>((set, get) => ({
   clear: () => { loadToken++; clearReadingTabScope(); set({ ref: null, info: null }); },
 }));
 
-/** One of today's readings with the plan facts the end block needs; see `todaySetFor`. */
-export interface TodayEntry {
-  view: ReadingPlans.TodayView;
-  r: ReadingPlans.TodayReadingRef;
-  /** `nextDueReading`: the next unticked reading of today's set (null: the day, or today's set, is done). */
+/** A reading the reader draws banners for, with the plan facts they need. */
+export interface ReaderReading extends ActiveReadingRef {
+  planKey: string;
+  planName: string;
+  reading: ReadingPlans.Reading;
+  done: boolean;
+  /** One of today's readings (else one of a day near it, or one opened from a plan). */
+  today: boolean;
+  /** A reading of the day before today's. */
+  previousDay: boolean;
+  /** For a reading of another day: today's first unread reading, or null when today's are done. */
+  todayDue: ReadingPlans.PlanReadingRef | null;
+  /** Where "continue" goes; null when nothing is left to read in its day (or, before today's, in today's set). */
   next: ReadingPlans.PlanReadingRef | null;
-  /** The plan day after `r.day`, or null at the plan's end (for "Read ahead"). */
+  /** The plan day to go on with after its own (for "Read ahead"), or null at the plan's end. */
   nextDay: number | null;
 }
 
-const todaySets = new WeakMap<readonly ReadingPlans.TodayView[], TodayEntry[]>();
+const planSets = new WeakMap<readonly ReadingPlans.TodayView[], ReaderReading[]>();
 
 /**
- * Every reading of today's set (ticked and unticked) over all active plans, computed once per `todays` array
- * (the plan store replaces the array on each refresh), so the per-verse reader slot only filters a short list.
+ * Today's readings of every active plan and those of the days near today (`TodayView.nearby`), ticked and unticked.
+ * Computed once per `todays` array (the plan store replaces the array on each refresh).
  */
-export function todaySetFor(todays: readonly ReadingPlans.TodayView[]): TodayEntry[] {
-  let set = todaySets.get(todays);
+function planSetFor(todays: readonly ReadingPlans.TodayView[]): ReaderReading[] {
+  let set = planSets.get(todays);
   if (!set) {
-    set = todays.flatMap((view) => ReadingPlans.todaysReadings(view).map((r) => ({
-      view,
-      r,
-      next: ReadingPlans.nextDueReading(view, r.day, r.index),
-      nextDay: r.day < view.dayCount ? r.day + 1 : null,
-    })));
-    todaySets.set(todays, set);
+    set = todays.flatMap((view) => {
+      const todaysOwn = ReadingPlans.todaysReadings(view);
+      const near = (view.nearby ?? []).flatMap((d) => d.readings.map((r) => ({ day: d.day, index: r.index, reading: r.reading, done: r.done })));
+      const unread = [...todaysOwn, ...near].filter((r) => !r.done);
+      const todayDue = ReadingPlans.dueReadings(view)[0] ?? null;
+      const nextDayAfter = (day: number) => {
+        const days = unread.map((r) => r.day).filter((d) => d > day);
+        if (days.length > 0) return Math.min(...days);
+        return day < view.dayCount ? day + 1 : null;
+      };
+      const nextNear = (day: number, index: number): ReadingPlans.PlanReadingRef | null => {
+        const own = near.filter((r) => r.day === day && !r.done && r.index !== index);
+        const next = own.find((r) => r.index > index) ?? own[0]
+          ?? (view.day !== null && day < view.day ? todaysOwn.find((r) => !r.done) : undefined);
+        return next ? { day: next.day, index: next.index, reading: next.reading } : null;
+      };
+      const plan = { enrollmentId: view.enrollmentId, planKey: view.planKey, planName: view.planName };
+      return [
+        ...todaysOwn.map((r) => ({ ...plan, ...r, today: true, previousDay: false, todayDue: null, next: ReadingPlans.nextDueReading(view, r.day, r.index), nextDay: nextDayAfter(r.day) })),
+        ...near.map((r) => ({ ...plan, ...r, today: false, previousDay: view.day !== null && r.day < view.day, todayDue, next: nextNear(r.day, r.index), nextDay: nextDayAfter(r.day) })),
+      ];
+    });
+    planSets.set(todays, set);
   }
   return set;
+}
+
+/** The opened reading when no active plan has it at hand (reading far ahead or back). */
+export function readerReadingOf(info: ActiveReadingInfo): ReaderReading {
+  return {
+    enrollmentId: info.enrollmentId, planKey: info.planKey, planName: info.planName, day: info.day, index: info.index,
+    reading: info.reading, done: info.done, today: false, previousDay: false, todayDue: null,
+    // It stops at its own day's last reading: never chain into the next day.
+    next: info.next && info.next.day === info.day ? info.next : null, nextDay: info.day < info.dayCount ? info.day + 1 : null,
+  };
+}
+
+export const isSameReading = (a: ActiveReadingRef, b: ActiveReadingRef): boolean =>
+  a.enrollmentId === b.enrollmentId && a.day === b.day && a.index === b.index;
+
+/** True when the reading shares at least one verse with the chapter. */
+function overlapsChapter(r: ReadingPlans.Reading, book: number, chapter: number): boolean {
+  return r.start <= ReadingPlans.vid(book, chapter, 999) && r.end >= ReadingPlans.vid(book, chapter, 0);
+}
+
+let lastLookup: { todays: unknown; info: unknown; book: number; chapter: number; out: ReaderReading[] } | null = null;
+
+/**
+ * The readings to draw banners for in a chapter, the opened one first. A reading of a day near today's stands aside
+ * where the same plan has one of today's (or the opened one) in the chapter, so a chapter split over several days
+ * does not fill with banners. The last answer is kept, as the per-verse slot asks for every verse of a chapter.
+ */
+export function readingsInChapter(
+  todays: readonly ReadingPlans.TodayView[], info: ActiveReadingInfo | null, book: number, chapter: number,
+): ReaderReading[] {
+  if (lastLookup && lastLookup.todays === todays && lastLookup.info === info && lastLookup.book === book && lastLookup.chapter === chapter) {
+    return lastLookup.out;
+  }
+  const set = planSetFor(todays);
+  const all = info && !set.some((r) => isSameReading(r, info)) ? [...set, readerReadingOf(info)] : set;
+  const here = all.filter((r) => overlapsChapter(r.reading, book, chapter));
+  const opened = (r: ReaderReading) => !!info && isSameReading(r, info);
+  const main = here.filter((r) => r.today || opened(r));
+  const rest = here.filter((r) => !main.includes(r) && !main.some((m) => m.enrollmentId === r.enrollmentId));
+  const out = [...main.filter(opened), ...main.filter((r) => !opened(r)), ...rest];
+  lastLookup = { todays, info, book, chapter, out };
+  return out;
 }
 
 /** Tick (or untick) a reading from the reader. The reading becomes the active one first, so its end block stays for undo. */
@@ -175,5 +241,6 @@ export function resetActiveReadingForTests(): void {
   stopDayWatch?.();
   stopDayWatch = null;
   loadToken++;
+  lastLookup = null;
   useActiveReadingStore.setState({ ref: null, info: null });
 }

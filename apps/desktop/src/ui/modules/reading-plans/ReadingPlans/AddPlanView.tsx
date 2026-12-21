@@ -6,6 +6,7 @@ import { useI18n } from '../../../contexts/useI18n';
 import { saveTextFile } from '../../../utils/saveTextFile';
 import { rpTextWith } from '../rpText';
 import { getReadingPlanService } from '../readingPlansAPI';
+import BackToPlansButton from './BackToPlansButton';
 import type { ReadingPlanLabelSet } from './useReadingPlanLabels';
 
 export interface AddPlanViewProps {
@@ -133,6 +134,7 @@ const AddPlanView: React.FC<AddPlanViewProps> = ({ library, labels, onBack, onEd
           onStart={onStart}
         />
       </section>
+      <BackToPlansButton onClick={onBack} />
       <MessageBox
         open={target !== null}
         tone="danger"

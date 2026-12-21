@@ -396,6 +396,18 @@ describe('ReadingPlansPane', () => {
     expect(await screen.findByTestId('agenda-plans')).toBeInTheDocument();
   });
 
+  it('Back to reading plans at the foot of Add goes home and moves focus to the page heading', async () => {
+    const { service } = installTestService();
+    await service.startPlan('stock:gospels-30');
+    const user = userEvent.setup();
+    render(<ReadingPlansPane />);
+    await agendaTab();
+    await user.click(screen.getByRole('button', { name: '+ Add another plan' }));
+    await user.click(await screen.findByRole('button', { name: 'Back to reading plans' }));
+    expect(await screen.findByTestId('agenda-plans')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
   it('opens the editor from Add and returns to Add with Back', async () => {
     installTestService();
     const user = userEvent.setup();

@@ -1576,6 +1576,10 @@
   background-image: radial-gradient(circle, currentColor 0 0.2rem, transparent 0.22rem);
 }
 .kth-check__input:where(:focus-visible) { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
+/* __input--lg: a bigger box with a heavier, darker border. */
+.kth-check__input--lg { inline-size: 1.4rem; block-size: 1.4rem; border-width: 2px; }
+.kth-check__input--lg:where(:not(:checked, :hover)) { border-color: var(--kth-text-muted); }
+.kth-check__input--lg:where([type="checkbox"]:checked)::after { inline-size: 0.42rem; block-size: 0.8rem; border-width: 0 3px 3px 0; }
 .kth-check__label { min-inline-size: 0; overflow-wrap: anywhere; }
 .kth-check__hint { color: var(--kth-text-muted); font-size: 0.9em; }
 .kth-check--disabled { opacity: 0.55; cursor: not-allowed; }
@@ -1732,6 +1736,8 @@
    towards the background, so it is fainter in light and dark themes alike. */
 .kth-link--muted { color: color-mix(in srgb, var(--kth-text-muted) 75%, var(--kth-bg)); }
 .kth-link--muted:where(:hover, :focus-visible) { color: var(--kth-accent-hover); }
+/* --underline: always underlined, for a link sitting in a line of plain text. */
+.kth-link--underline { text-decoration: underline; }
 
 /* --- Muted text helper ---------------------------------------------------------------------------------- */
 .kth-text-muted { color: var(--kth-text-muted); }

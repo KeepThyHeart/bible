@@ -31,6 +31,17 @@ describe('ReadingPlanService', () => {
     expect((await service.library()).at(-1)).toMatchObject({ key: 'user:id1', dayCount: 16, source: 'user' });
   });
 
+  it('knows the days around today, up to the first unread one', async () => {
+    const { service } = setup();
+    const e = await service.startPlan('stock:gospels-30');
+    const nearby = async () => (await service.todayViews())[0].nearby!.map((d) => d.day);
+    expect(await nearby()).toEqual([2]);
+    for (const day of [1, 2, 3, 4]) await service.setDayDone(e.id, day, true);
+    const [view] = await service.todayViews();
+    expect(view.day).toBe(1);
+    expect(view.nearby!.map((d) => [d.day, d.readings.every((r) => r.done)])).toEqual([[2, true], [4, true], [5, false]]);
+  });
+
   it('snapshots a stock plan when started and tracks progress', async () => {
     const { service, db, events } = setup();
     const e = await service.startPlan('stock:gospels-30', { pacing: 'fixed' });

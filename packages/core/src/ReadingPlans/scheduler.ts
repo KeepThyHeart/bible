@@ -130,6 +130,11 @@ export interface TodayView {
   readToday: boolean;
   /** Today is a reading day and one of today's readings (day plus catch-up quota) is unticked: drives the rail dot. */
   dueUnread: boolean;
+  /**
+   * The plan days around today's, in order, so the reader knows them too: the day before, the day after, the first
+   * unread day from today's on and the day before that one. Never a day already in `day` or `catchUp`; empty when completed.
+   */
+  nearby?: { day: number; readings: TodayReading[] }[];
 }
 
 function readingsOf(plan: PlanDefinition, progress: ProgressIndex, day: number | null): TodayReading[] {
@@ -167,6 +172,26 @@ export function progressAtDayStart(
  * `rolloverHour` is required so every caller agrees on where a reading day begins.
  */
 export function todayView(
+  plan: PlanDefinition, e: Enrollment, completions: readonly Completion[], today: IsoDate, rolloverHour: number,
+): TodayView {
+  const view = focusView(plan, e, completions, today, rolloverHour);
+  return { ...view, nearby: nearbyDays(plan, indexCompletions(completions, e.id), view) };
+}
+
+function nearbyDays(plan: PlanDefinition, progress: ProgressIndex, view: TodayView): NonNullable<TodayView['nearby']> {
+  const at = view.day ?? view.upcomingDay;
+  if (view.completed || at === null) return [];
+  const days = new Set([at - 1, at, at + 1]);
+  for (let d = at; d <= view.dayCount; d++) {
+    if (!isDayDone(plan, progress, d)) { days.add(d - 1).add(d); break; }
+  }
+  if (view.day !== null) days.delete(view.day);
+  for (const c of view.catchUp?.days ?? []) days.delete(c.day);
+  return [...days].filter((d) => d >= 1 && d <= view.dayCount).sort((a, b) => a - b)
+    .map((day) => ({ day, readings: readingsOf(plan, progress, day) }));
+}
+
+function focusView(
   plan: PlanDefinition, e: Enrollment, completions: readonly Completion[], today: IsoDate, rolloverHour: number,
 ): TodayView {
   const progress = indexCompletions(completions, e.id);

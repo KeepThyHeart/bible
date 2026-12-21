@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as appHost from '../../apps/appHost';
 import { useLayoutStore } from '../../stores/useLayoutStore';
-import { openReadingPlansBeside } from './openBeside';
+import { act, renderHook } from '@testing-library/react';
+import { openReadingPlans, openReadingPlansBeside, useReadingPlansShownBeside } from './openBeside';
 
 describe('openReadingPlansBeside', () => {
   const addPanel = vi.fn();
@@ -41,5 +42,44 @@ describe('openReadingPlansBeside', () => {
     await openReadingPlansBeside();
     expect(setActive).toHaveBeenCalled();
     expect(addPanel).not.toHaveBeenCalled();
+  });
+});
+
+describe('openReadingPlans (from the reader)', () => {
+  beforeEach(() => { vi.spyOn(appHost, 'openApp').mockResolvedValue({} as never); });
+  afterEach(() => { vi.restoreAllMocks(); useLayoutStore.setState({ panels: new Map(), dockviewApi: null }); });
+
+  it('opens the app when no pane is docked', async () => {
+    useLayoutStore.setState({ panels: new Map(), dockviewApi: { getPanel: () => undefined } } as never);
+    await openReadingPlans();
+    expect(appHost.openApp).toHaveBeenCalledWith('reading-plans');
+  });
+
+  it('activates the docked pane instead of opening the app', async () => {
+    const setActive = vi.fn();
+    useLayoutStore.setState({
+      panels: new Map([['p1', { panelId: 'p1', contentType: 'reading-plans' }]]), dockviewApi: { getPanel: () => ({ api: { setActive } }) },
+    } as never);
+    await openReadingPlans();
+    expect(setActive).toHaveBeenCalled();
+    expect(appHost.openApp).not.toHaveBeenCalledWith('reading-plans');
+  });
+
+  it('useReadingPlansShownBeside follows the docked tab coming forward and going behind', () => {
+    let isVisible = false;
+    let fire = () => {};
+    useLayoutStore.setState({
+      panels: new Map([['p1', { panelId: 'p1', contentType: 'reading-plans' }]]),
+      dockviewApi: {
+        getPanel: () => ({ api: { get isVisible() { return isVisible; } } }),
+        onDidLayoutChange: (cb: () => void) => { fire = cb; return { dispose: () => {} }; },
+      },
+    } as never);
+    const { result } = renderHook(() => useReadingPlansShownBeside());
+    expect(result.current).toBe(false);
+    act(() => { isVisible = true; fire(); });
+    expect(result.current).toBe(true);
+    act(() => { isVisible = false; fire(); });
+    expect(result.current).toBe(false);
   });
 });
