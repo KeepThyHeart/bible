@@ -21,6 +21,11 @@ vi.mock('../../stores/useTextSettingsStore', () => ({
   useTextSettingsStore: vi.fn().mockReturnValue({ fontFamily: 'serif', fontSize: 16, lineHeight: 1.6 }),
   getFontFamilyCSS: vi.fn().mockReturnValue('serif'),
 }));
+// The text-size panel's writer pulls in the preferences store, which needs the real text store.
+vi.mock('../../hooks/useCtrlWheelBibleSize', () => ({
+  paneFontRange: () => ({ min: 12, max: 36 }),
+  updatePaneText: vi.fn(),
+}));
 
 vi.mock('../../utils/verseReference', () => ({
   formatVerseReference: (id: number) => `Verse ${id}`,

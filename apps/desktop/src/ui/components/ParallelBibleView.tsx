@@ -32,9 +32,11 @@ interface BibleVerse {
 
 interface ParallelBibleViewProps {
   panelId?: string;
+  /** Opens the version picker on the versions shown, to add, remove or swap one. */
+  onChangeVersions?: () => void;
 }
 
-const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId }) => {
+const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId, onChangeVersions }) => {
   const { t, localizer } = useI18n();
   const verseLabelMode = usePreferencesStore(st => st.typography.verseLabelMode);
   const {
@@ -47,7 +49,8 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId }) => {
     scrollMode,
     scrollTrigger,
     setSelectedVerse,
-    extendSelectionTo
+    extendSelectionTo,
+    setParallelVersions,
   } = useBiblePanel(panelId);
 
   const { syncAllPanelsWithVerse } = useCommentaryStore();
@@ -253,6 +256,18 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId }) => {
       <div className="px-xl pt-lg">
         <BibleHeader />
       </div>
+      {onChangeVersions && (
+        <div className="px-md pb-xs flex justify-end">
+          <button
+            type="button"
+            onClick={onChangeVersions}
+            className="text-xs px-2 py-1 rounded border border-border text-text-secondary hover:bg-background-hover hover:text-text-primary"
+            data-testid="parallel-change-versions"
+          >
+            {t('parallelBibleView.changeVersions')}
+          </button>
+        </div>
+      )}
       <table
         ref={tableRef}
         className="w-full border-collapse"
@@ -271,6 +286,23 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId }) => {
                   className="border-b-2 border-accent px-md py-sm text-center relative"
                   style={{ width: `${columnWidths[index]}%` }}
                 >
+                  {/* Two is the fewest Parallel view compares, so the last two cannot be removed. */}
+                  {parallelVersions.length > 2 && (
+                    <button
+                      type="button"
+                      className="absolute top-1 end-2 w-6 h-6 flex items-center justify-center rounded text-text-secondary hover:bg-background-hover hover:text-text-primary font-normal"
+                      onClick={() => {
+                        const next = parallelVersions.filter(v => v !== abbr);
+                        setParallelVersions(next);
+                        usePreferencesStore.getState().setLastParallelVersions(next); // allow-getstate: event handler
+                      }}
+                      aria-label={t('parallelBibleView.removeVersion', { abbr })}
+                      title={t('parallelBibleView.removeVersion', { abbr })}
+                      data-testid={`parallel-remove-${abbr}`}
+                    >
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  )}
                   <div>
                     <div className="font-bold text-text-heading">
                       <Bdi>{abbr}</Bdi>

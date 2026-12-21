@@ -3,7 +3,8 @@ import { getSearchProvider, resetSearchProviderForTests } from '../searchProvide
 import { RemoteSearchProvider } from '../../search/remote/RemoteSearchProvider';
 import { BrowserSearchProvider } from '../../search/BrowserSearchProvider';
 
-const search = { keywordSearch: async () => ({ results: [], total: 0 }) };
+// `kind` tells the plain server provider apart once it is wrapped for offline keyword search.
+const search = { kind: 'server', keywordSearch: async () => ({ results: [], total: 0 }) };
 const providers = { search, bible: {} } as never;
 
 describe('getSearchProvider', () => {
@@ -19,11 +20,11 @@ describe('getSearchProvider', () => {
   });
 
   it('server mode keeps the plain server provider', async () => {
-    expect(await getSearchProvider({ baseUrl: '', providers, semanticMode: 'server' })).toBe(search);
+    expect((await getSearchProvider({ baseUrl: '', providers, semanticMode: 'server' }) as unknown as typeof search).kind).toBe('server');
   });
 
   it('remote mode without its settings does not build the remote provider', async () => {
-    expect(await getSearchProvider({ baseUrl: '', providers, semanticMode: 'remote' })).toBe(search);
+    expect((await getSearchProvider({ baseUrl: '', providers, semanticMode: 'remote' }) as unknown as typeof search).kind).toBe('server');
   });
 
   it('browser mode keeps the browser provider', async () => {

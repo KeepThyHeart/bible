@@ -1,4 +1,6 @@
 import React from 'react';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
+import ParallelVersionPicker from './bible/ParallelVersionPicker';
 import { requestVerseNote } from './notes/UserNotesPane/verseNoteRequest';
 import { useBibleStore } from '../stores/useBibleStore';
 import { revealNotesPanel } from './bible/revealNotesPanel';
@@ -346,72 +348,18 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
       {showParallelPicker && (
         // Portalled out of the dockview pane so the splitter cannot paint over it - see PaneOverlay.
         <PaneOverlay onDismiss={() => setShowParallelPicker(false)} testId="parallel-version-picker-overlay">
-          {/* `overflow-hidden` + a viewport-relative cap are the container half
-              of the fix below: the popup can never be wider than the window,
-              and nothing inside it can paint past its rounded edge. */}
-          <div
-            data-testid="parallel-version-picker"
-            className="bg-surface rounded-lg shadow-xl w-[380px] max-w-[90vw] overflow-hidden flex flex-col"
-            style={{ backgroundColor: 'var(--theme-bg-primary)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-4 py-3 border-b border-border">
-              <h3 className="text-lg font-semibold">{t('biblePaneOverlays.parallelTitle')}</h3>
-              <p className="text-xs text-text-secondary mt-1">{t('biblePaneOverlays.parallelSubtitle')}</p>
-            </div>
-            <div className="px-4 py-3 space-y-2">
-              {[0, 1, 2, 3].map(slot => (
-                <div key={slot} className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs text-text-secondary w-6">{slot + 1}.</span>
-                  {/* `min-w-0` is the load-bearing class. A flex item's default
-                      `min-width: auto` resolves, for a <select>, to its
-                      min-content width -- the widest <option> label, here
-                      "{abbr} - {full translation name}". `flex-shrink` cannot
-                      go below that floor, so the select rendered at its
-                      min-content width and jutted straight through the popup
-                      border. `truncate` then ellipsises the selected label
-                      rather than letting it clip mid-glyph. */}
-                  <select
-                    className="flex-1 min-w-0 truncate px-2 py-1.5 border border-border rounded text-sm"
-                    style={{ backgroundColor: 'var(--theme-bg-primary)' }}
-                    value={parallelSelections[slot]}
-                    onChange={(e) => {
-                      const newSelections = [...parallelSelections];
-                      newSelections[slot] = e.target.value;
-                      setParallelSelections(newSelections);
-                    }}
-                  >
-                    <option value="">{slot < 2 ? 'Select version...' : '(none)'}</option>
-                    {availableBibles.map(bible => (
-                      <option key={bible.abbreviation} value={bible.abbreviation}>
-                        {bible.abbreviation} - {bible.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ))}
-            </div>
-            <div className="px-4 py-3 border-t border-border flex justify-end gap-2">
-              <button
-                className="px-3 py-1.5 text-sm rounded hover:bg-background-hover"
-                onClick={() => setShowParallelPicker(false)}
-              >
-                {t('biblePaneOverlays.cancel')}
-              </button>
-              <button
-                className="px-3 py-1.5 text-sm bg-accent text-text-on-accent rounded hover:bg-accent-hover disabled:opacity-50"
-                disabled={parallelSelections.filter(v => v).length < 2}
-                onClick={() => {
-                  const selected = parallelSelections.filter(v => v);
-                  useBibleStore.getState().setParallelVersions(panelId, selected); // allow-getstate: event handler - imperative setting
-                  if (!isParallelViewMode) toggleParallelView();
-                  setShowParallelPicker(false);
-                }}
-              >
-                {t('biblePaneOverlays.compareVersions', { v1: parallelSelections.filter(v => v).length })}
-              </button>
-            </div>
-          </div>
+          <ParallelVersionPicker
+            availableBibles={availableBibles}
+            initial={parallelSelections}
+            onCancel={() => setShowParallelPicker(false)}
+            onConfirm={(selected) => {
+              setParallelSelections(selected);
+              useBibleStore.getState().setParallelVersions(panelId, selected); // allow-getstate: event handler - imperative setting
+              usePreferencesStore.getState().setLastParallelVersions(selected); // allow-getstate: event handler - the default for next time
+              if (!isParallelViewMode) toggleParallelView();
+              setShowParallelPicker(false);
+            }}
+          />
         </PaneOverlay>
       )}
 

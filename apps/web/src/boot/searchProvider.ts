@@ -3,6 +3,7 @@ import { settingsStore } from '../stores/settingsStore';
 import { preferredBible } from '../host/preferredBible';
 import { getOfflineBible } from './offlineBible';
 import type { ShellContext } from './shellContext';
+import { withOfflineKeywordSearch, type LocalKeywordSearcher } from '../search/offlineKeywordFallback';
 
 let pending: Promise<ISearchProvider> | null = null;
 
@@ -18,7 +19,19 @@ export function getSearchProvider(
   ctx: Pick<ShellContext, 'baseUrl' | 'providers' | 'semanticMode' | 'remoteSearch'>,
 ): Promise<ISearchProvider> {
   if (!pending) {
-    pending = (async (): Promise<ISearchProvider> => {
+    pending = buildSearchProvider(ctx).then(provider => withOfflineKeywordSearch(
+      provider,
+      async () => (await getOfflineBible(ctx)) as unknown as LocalKeywordSearcher,
+    ));
+    pending.catch(() => { pending = null; });
+  }
+  return pending;
+}
+
+function buildSearchProvider(
+  ctx: Pick<ShellContext, 'baseUrl' | 'providers' | 'semanticMode' | 'remoteSearch'>,
+): Promise<ISearchProvider> {
+  return (async (): Promise<ISearchProvider> => {
       if (ctx.semanticMode === 'remote' && ctx.remoteSearch) {
         const { RemoteSearchProvider } = await import('../search/remote/RemoteSearchProvider');
         const { remoteConsentStore } = await import('../search/remote/consentStore');
@@ -47,9 +60,6 @@ export function getSearchProvider(
         `${baseUrl}/ort/`,        // self-hosted ONNX Runtime wasm (CSP blocks the jsDelivr default)
       );
     })();
-    pending.catch(() => { pending = null; });
-  }
-  return pending;
 }
 
 /** Test hook: forget the memoised provider. */

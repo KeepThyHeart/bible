@@ -11,10 +11,15 @@
  * Only the reader's *working* translations are fetched. A site may offer
  * dozens, and opening one in passing — a shared link, a quick comparison, a
  * look through the translation list — must not cost a full download each. So:
- *   - a translation is downloaded only after {@link MIN_CHAPTER_READS} chapter
- *     reads in it (counted across visits, in localStorage);
+ *   - the first translation read in this browser is downloaded at once: with
+ *     no Bible stored, the app cannot open a single chapter offline, and
+ *     every chapter change waits on the server;
+ *   - any other translation is downloaded only after {@link MIN_CHAPTER_READS}
+ *     chapter reads in it (counted across visits, in localStorage);
  *   - at most {@link MAX_AUTO_DOWNLOADS} auto-downloaded translations are kept;
- *     adding one past that removes the least recently used of them.
+ *     adding one past that removes the least recently used of them;
+ *   - the stale-module cleanup never removes the most recently used Bible, so
+ *     a reader back after a few weeks away can still read offline.
  */
 
 import { offlineStore } from '../stores/offlineStore';
@@ -165,8 +170,11 @@ function whenIdle(fn: () => void, timeoutMs = 5000): void {
 export function triggerAutoDownload(abbreviation: string, name: string): void {
   if (!storageManager) return;
   if (offlineStore.isModuleDownloaded(abbreviation)) return;
-  // Not a working translation (yet): a passing visit costs no download.
-  if (countRead(abbreviation) < MIN_CHAPTER_READS) return;
+  const reads = countRead(abbreviation);
+  // With no Bible stored yet this is the reader's translation: fetch it now. Otherwise, not a
+  // working translation (yet): a passing visit costs no download.
+  const firstBible = !offlineStore.downloadedModules.some(m => m.type === 'bible');
+  if (!firstBible && reads < MIN_CHAPTER_READS) return;
   if (recentlyEvicted(abbreviation)) return; // W-024
   if (inProgressDownloads.has(abbreviation)) return;
   if (offlineStore.activeDownloads.has(abbreviation)) return;
@@ -200,7 +208,11 @@ export function triggerAutoDownload(abbreviation: string, name: string): void {
 export async function runAutoCleanup(): Promise<void> {
   if (!storageManager) return;
 
-  const stale = offlineStore.getStaleAutoModules(staleDays);
+  // Keep the Bible read most recently, however long ago: it is what makes the app usable offline.
+  const newestBible = offlineStore.downloadedModules
+    .filter(m => m.type === 'bible')
+    .sort((a, b) => lastUsed(b) - lastUsed(a))[0]?.abbreviation;
+  const stale = offlineStore.getStaleAutoModules(staleDays).filter(m => m.abbreviation !== newestBible);
   for (const mod of stale) {
     try {
       await storageManager.removeModule(mod.abbreviation);

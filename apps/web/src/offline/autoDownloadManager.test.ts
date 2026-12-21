@@ -33,11 +33,31 @@ beforeEach(() => {
 });
 
 describe('autoDownloadManager', () => {
-  it('does not download a translation opened only in passing', async () => {
+  it('downloads the first translation read at once: with no Bible stored, nothing works offline', async () => {
+    const { triggerAutoDownload, manager } = await setup();
+    triggerAutoDownload('KJV', 'KJV');
+    await flush();
+    expect(manager.downloadModuleLite).toHaveBeenCalledWith('KJV', 'KJV');
+  });
+
+  it('does not download another translation opened only in passing', async () => {
     const { triggerAutoDownload, manager, MIN_CHAPTER_READS } = await setup();
+    triggerAutoDownload('KJV', 'KJV');
+    await flush();
+    manager.downloadModuleLite.mockClear();
     for (let i = 0; i < MIN_CHAPTER_READS - 1; i++) triggerAutoDownload('ASV', 'ASV');
     await flush();
     expect(manager.downloadModuleLite).not.toHaveBeenCalled();
+  });
+
+  it('cleanup keeps the most recently used Bible however stale, so offline reading survives a break', async () => {
+    const { runAutoCleanup, manager } = await setup();
+    const old = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    offlineStore.addDownloadedModule({ abbreviation: 'KJV', name: 'KJV', type: 'bible', sizeBytes: 1, downloadedAt: old(60), lastUsedAt: old(30), autoDownloaded: true });
+    offlineStore.addDownloadedModule({ abbreviation: 'ASV', name: 'ASV', type: 'bible', sizeBytes: 1, downloadedAt: old(60), lastUsedAt: old(40), autoDownloaded: true });
+    await runAutoCleanup();
+    expect(manager.removeModule).toHaveBeenCalledWith('ASV');
+    expect(manager.removeModule).not.toHaveBeenCalledWith('KJV');
   });
 
   it('downloads a working translation once it has been read enough', async () => {

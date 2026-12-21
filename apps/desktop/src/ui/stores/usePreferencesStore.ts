@@ -248,6 +248,11 @@ interface PreferencesState {
   readingPlanShowStreak: boolean;
   /** The Go to Passage picker goes on to a verse grid after the chapter ("Also choose a verse"). Default off. */
   pickerVerseStep: boolean;
+  /**
+   * The versions last compared in Parallel view, in column order: the starting point the next
+   * time Parallel view is opened in a Bible pane that has no comparison of its own.
+   */
+  lastParallelVersions: string[];
 
   /** App switcher rail: `auto` (only with more than one app), `rail` (always), `none` (task 0080). */
   appSwitcher: AppSwitcherMode;
@@ -271,6 +276,7 @@ interface PreferencesState {
   setReadingPlanRolloverHour: (hour: number) => void;
   setReadingPlanShowStreak: (show: boolean) => void;
   setPickerVerseStep: (on: boolean) => void;
+  setLastParallelVersions: (versions: string[]) => void;
   setAppSwitcher: (mode: AppSwitcherMode) => void;
   setScrollbarSize: (size: ScrollbarSize) => void;
   setAppOrder: (ids: readonly string[]) => void;
@@ -297,6 +303,7 @@ interface PreferencesState {
     readingPlanRolloverHour?: number;
     readingPlanShowStreak?: boolean;
     pickerVerseStep?: unknown;
+    lastParallelVersions?: unknown;
     appSwitcher?: unknown;
     scrollbarSize?: unknown;
     appOrder?: unknown;
@@ -315,6 +322,7 @@ interface PreferencesState {
     readingPlanRolloverHour: number;
     readingPlanShowStreak: boolean;
     pickerVerseStep: boolean;
+    lastParallelVersions: string[];
     appSwitcher: AppSwitcherMode;
     scrollbarSize: ScrollbarSize;
     appOrder: string[];
@@ -549,6 +557,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   readingPlanRolloverHour: 3,
   readingPlanShowStreak: false,
   pickerVerseStep: false,
+  lastParallelVersions: [],
   appSwitcher: 'auto',
   scrollbarSize: 'standard',
   appOrder: [],
@@ -611,6 +620,11 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setPickerVerseStep: (on: boolean) => {
     set({ pickerVerseStep: on });
+    markSessionDirty();
+  },
+
+  setLastParallelVersions: (versions: string[]) => {
+    set({ lastParallelVersions: sanitizeIdList(versions).slice(0, 4) });
     markSessionDirty();
   },
 
@@ -694,6 +708,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       : 3;
     const readingPlanShowStreak = typeof data.readingPlanShowStreak === 'boolean' ? data.readingPlanShowStreak : false;
     const pickerVerseStep = data.pickerVerseStep === true;
+    const lastParallelVersions = sanitizeIdList(data.lastParallelVersions).slice(0, 4);
 
     const searchResultsPlacement = sanitizeSearchResultsPlacement(data.searchResultsPlacement);
     // Absent (every session written before 0224) means the private default: off.
@@ -709,7 +724,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     set({
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, pickerVerseStep, appSwitcher, scrollbarSize, appOrder, appHidden,
+      readingPlanRolloverHour, readingPlanShowStreak, pickerVerseStep, lastParallelVersions, appSwitcher, scrollbarSize, appOrder, appHidden,
     });
     applyThemeToDOM(theme);
     notifyMainOfTheme(theme);
@@ -723,12 +738,12 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, pickerVerseStep, appSwitcher, scrollbarSize, appOrder, appHidden,
+      readingPlanRolloverHour, readingPlanShowStreak, pickerVerseStep, lastParallelVersions, appSwitcher, scrollbarSize, appOrder, appHidden,
     } = get();
     return {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, pickerVerseStep, appSwitcher, scrollbarSize, appOrder, appHidden,
+      readingPlanRolloverHour, readingPlanShowStreak, pickerVerseStep, lastParallelVersions, appSwitcher, scrollbarSize, appOrder, appHidden,
     };
   }
 }));

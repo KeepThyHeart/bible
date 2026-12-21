@@ -14,7 +14,8 @@ import BibleVerseList from './BibleVerseList';
 import { ReaderBars } from '../modules/host/slots';
 
 // Cross-cutting hooks (live in src/ui/hooks)
-import { useBibleScrolling } from '../hooks/useBibleScrolling';
+import { useBibleScrolling, scrollCenterOnceLaidOut } from '../hooks/useBibleScrolling';
+import { useKeepScrollWhileHidden } from '../hooks/useKeepScrollWhileHidden';
 import { useBibleHighlights } from '../hooks/useBibleHighlights';
 import { useBibleSelection } from '../hooks/useBibleSelection';
 import { useBibleKeyboard, useBibleFind } from '../hooks/useBibleKeyboard';
@@ -135,6 +136,16 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
     panel.scrollTrigger, panel.scrollMode, currentVerses, isLoading,
     panel.saveScrollPosition, panel.goBackVisit, panel.navigateToHistoryEntry,
     panel.goForwardVisit,
+  );
+
+  // Switching to another dockview tab and back must not lose the reader's place.
+  useKeepScrollWhileHidden(
+    dockviewPanelApi,
+    bibleTextRef,
+    `${activeTab?.tabId}|${activeTab?.abbreviation}|${currentBook}:${currentChapter}|${displayMode}|${isParallelViewMode}`,
+    (el) => {
+      if (selectedVerseRef.current) scrollCenterOnceLaidOut(selectedVerseRef.current, el);
+    },
   );
 
   const { handleMouseUpWithToolbar } = useBibleSelection(highlights.showFloatingToolbar);

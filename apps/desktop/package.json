@@ -8,7 +8,7 @@
     "rebuild-native:force": "node scripts/rebuild-native.mjs --force",
     "fonts": "node scripts/fetch-fonts.mjs",
     "icons": "node scripts/generate-icons.js",
-    "predev": "pnpm run fonts && pnpm run icons",
+    "predev": "pnpm run fonts && pnpm run icons && pnpm run rebuild-native",
     "prebuild": "pnpm run fonts && pnpm run icons",
     "dev": "cross-env ELECTRON_DISABLE_SANDBOX=1 electron-vite dev",
     "build": "electron-vite build",

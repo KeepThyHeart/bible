@@ -4,6 +4,8 @@ import { adjacentChapter } from './bible/adjacentChapter';
 import { useI18n } from '../contexts/useI18n';
 import { useBiblePaneContext } from './BiblePaneContext';
 import { useBibleStore } from '../stores/useBibleStore';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
+import { parallelStart } from './bible/parallelStart';
 import BibleSettingsMenu from './bible/BibleSettingsMenu';
 import BookmarkMenu from './bible/BookmarkMenu';
 import ToolbarPopover from './bible/ToolbarPopover';
@@ -274,14 +276,22 @@ const BibleToolbar: React.FC = () => {
                   // they can add one instead of showing a broken picker.
                   openModuleManager('bible');
                 } else {
-                  // Prefill slot 1 with this panel's translation and slot 2 with
-                  // the next installed one, so the picker opens on a usable pair.
-                  const selections = ['', '', '', ''];
-                  selections[0] = activeTab.abbreviation;
-                  const other = availableBibles.find(b => b.abbreviation !== activeTab.abbreviation);
-                  if (other) selections[1] = other.abbreviation;
-                  setParallelSelections(selections);
-                  setShowParallelPicker(true);
+                  const start = parallelStart(
+                    activeTab.abbreviation,
+                    // allow-getstate: event handler - reads the pane's last comparison
+                    useBibleStore.getState().getPanelState(panelId).parallelVersions,
+                    // allow-getstate: event handler - reads the last comparison anywhere
+                    usePreferencesStore.getState().lastParallelVersions,
+                    availableBibles.map(b => b.abbreviation),
+                  );
+                  if (start.direct) {
+                    // This pane has compared before: straight back to that comparison.
+                    useBibleStore.getState().setParallelVersions(panelId, start.versions); // allow-getstate: event handler
+                    toggleParallelView();
+                  } else {
+                    setParallelSelections(start.versions);
+                    setShowParallelPicker(true);
+                  }
                 }
               }}
               className={`flex items-center text-xs font-medium transition-colors ${
