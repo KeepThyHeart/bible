@@ -37,7 +37,7 @@ const OVERRIDE_KEY = 'kth.modules';
 
 /** Release-profile removals always apply; the dev localStorage override layers on top in development only. */
 function devOverrides(): Record<string, boolean> {
-  const fromProfile = releaseModuleOverrides();
+  const fromProfile = releaseModuleOverrides(desktopRecords.keys());
   if (!import.meta.env.DEV) return fromProfile;
   try {
     return { ...fromProfile, ...parseFeatureModuleOverrides(window.localStorage.getItem(OVERRIDE_KEY)) };

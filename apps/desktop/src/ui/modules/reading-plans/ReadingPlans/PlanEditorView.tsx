@@ -17,12 +17,14 @@ export interface PlanEditorViewProps {
   /** Back / cancel (after any discard confirmation). */
   onClose: () => void;
   onSaved: (plan: ReadingPlans.PlanDefinition, isNew: boolean) => void;
+  /** The plan was deleted (after the reader confirmed). */
+  onDeleted: () => void;
   onError: (message: string | null) => void;
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClose, onSaved, onError }) => {
+const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClose, onSaved, onDeleted, onError }) => {
   const { t, locale } = useI18n();
   const service = getReadingPlanService();
   const [loaded, setLoaded] = useState(planKey === null);
@@ -32,6 +34,7 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
   const [dirty, setDirty] = useState(false);
   const [fillOpen, setFillOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -74,6 +77,8 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
     moveUp: (day) => t('readingPlans.editor.moveUp', { day }),
     moveDown: (day) => t('readingPlans.editor.moveDown', { day }),
     removeDay: (day) => t('readingPlans.editor.removeDay', { day }),
+    dragToReorder: t('readingPlans.editor.dragToReorder'),
+    insertDay: (day) => t('readingPlans.editor.insertDay', { day }),
     addDay: t('readingPlans.editor.addDay'),
     emptyDay: t('readingPlans.editor.emptyDay'),
     empty: t('readingPlans.editor.empty'),
@@ -88,17 +93,9 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
     gospels: t('readingPlans.builder.gospels'),
     clear: t('readingPlans.builder.clear'),
     books: t('readingPlans.builder.books'),
-    chooseBooks: t('readingPlans.autofill.chooseBooks'),
-    addPassage: t('readingPlans.builder.addPassage'),
-    removePassage: (label) => t('readingPlans.builder.removePassage', { label }),
-    passages: t('readingPlans.builder.passages'),
-    addPassagePlaceholder: t('readingPlans.builder.addPassagePlaceholder'),
-    addPassageSuggestions: t('readingPlans.builder.addPassageSuggestions'),
-    addPassageInvalid: t('readingPlans.builder.addPassageInvalid'),
-    addPassageCount: t('readingPlans.builder.addPassageCount', { count: '{count}' }),
+    booksHint: t('readingPlans.autofill.booksHint'),
     order: t('readingPlans.builder.order'),
     orderCanonical: t('readingPlans.builder.orderCanonical'),
-    orderAsListed: t('readingPlans.builder.orderAsListed'),
     orderChronological: t('readingPlans.builder.orderChronological'),
     pace: t('readingPlans.builder.pace'),
     paceDays: t('readingPlans.builder.paceDays'),
@@ -154,6 +151,20 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
     }
   };
 
+  const deletePlan = async () => {
+    if (planKey === null || saving) return;
+    setSaving(true);
+    try {
+      onError(null);
+      await service.deletePlan(planKey);
+      onDeleted();
+    } catch (err) {
+      onError(message(err));
+      setDeleteOpen(false);
+      setSaving(false);
+    }
+  };
+
   // Days the user has really written: trailing empty days (the blank day 1 of a new plan) do not count.
   const authoredDays = useMemo(() => {
     let n = days.length;
@@ -175,6 +186,7 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
           {t('readingPlans.nav.back')}
         </button>
         <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold m-0">{t(planKey === null ? 'readingPlans.editor.newTitle' : 'readingPlans.editor.editTitle')}</h2>
+        <span className="kth-badge">{t('readingPlans.add.experimental')}</span>
       </div>
 
       {loaded ? (
@@ -203,6 +215,9 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
               <span className="kth-text-muted text-sm flex-1">
                 {days.length > 0 ? t('readingPlans.editor.summary', { days: days.length, readings: totalReadings, minutes }) : null}
               </span>
+              {planKey !== null ? (
+                <button type="button" className="kth-btn kth-btn--danger" disabled={saving} onClick={() => setDeleteOpen(true)}>{t('readingPlans.action.confirmDelete')}</button>
+              ) : null}
               <button type="button" className="kth-btn" onClick={leave}>{t('readingPlans.card.cancel')}</button>
               <button type="button" className="kth-btn kth-btn--primary" disabled={saving} onClick={() => void save()}>{t('readingPlans.editor.save')}</button>
             </div>
@@ -212,7 +227,7 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
 
       <Dialog open={fillOpen} onClose={() => setFillOpen(false)} title={t('readingPlans.autofill.title')} size="lg">
         <ReadingPlanAutoFillForm today={service.today()} existingDays={authoredDays} onApply={applyFill}
-          onCancel={() => setFillOpen(false)} locale={locale} bookName={labels.bookName} labels={fillLabels} />
+          onCancel={() => setFillOpen(false)} bookName={labels.bookName} labels={fillLabels} />
       </Dialog>
 
       <MessageBox open={pendingReplace !== null} title={t('readingPlans.editor.replaceTitle')} tone="danger"
@@ -220,6 +235,11 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
         confirmLabel={t('readingPlans.autofill.replace')} cancelLabel={t('readingPlans.card.cancel')}
         onConfirm={() => { if (pendingReplace) changeDays(pendingReplace); setPendingReplace(null); setFillOpen(false); }}
         onCancel={() => setPendingReplace(null)} />
+
+      <MessageBox open={deleteOpen} tone="danger" busy={saving} title={t('readingPlans.add.deleteTitle')}
+        message={`${t('readingPlans.library.deleteConfirm', { name })} ${t('readingPlans.add.deleteBody')}`}
+        confirmLabel={t('readingPlans.action.confirmDelete')} cancelLabel={t('readingPlans.card.cancel')}
+        onConfirm={() => void deletePlan()} onCancel={() => setDeleteOpen(false)} />
 
       <MessageBox open={discardOpen} title={t('readingPlans.editor.discardTitle')} message={t('readingPlans.editor.discardBody')}
         confirmLabel={t('readingPlans.editor.discard')} cancelLabel={t('readingPlans.editor.keepEditing')} tone="danger"

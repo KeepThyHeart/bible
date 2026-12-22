@@ -27,21 +27,33 @@ describe('ReadingPlanAutoFillForm', () => {
     expect(days[0].readings[0]).not.toHaveProperty('track');
   });
 
-  it('counts a passage that is typed but not yet entered', async () => {
+  it('has only checkmarks: a group button checks its books, and any can be changed', async () => {
     const { onApply, user } = setup();
-    await user.type(screen.getByRole('combobox', { name: 'Add passage' }), 'John 1-3');
-    expect(screen.queryByText('Choose something to read')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /passage/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Gospels' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Mark' }));
+    expect(screen.getAllByRole('checkbox').filter((c) => (c as HTMLInputElement).checked)).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: 'Fill plan' }));
     const [days] = onApply.mock.calls[0] as [ReadingPlans.PlanDay[], string];
-    expect(days.length).toBeGreaterThan(0);
+    expect(new Set(days.flatMap((d) => d.readings.map((r) => Math.floor(r.start / 1_000_000))))).toEqual(new Set([40, 42, 43]));
   });
 
-  it('shows the invalid-passage message as visible text', async () => {
+  it('Shift+click checks or unchecks every book from the last one changed', async () => {
     const { user } = setup();
-    await user.type(screen.getByRole('combobox', { name: 'Add passage' }), 'Nonsense 99{Enter}');
-    const shown = screen.getAllByText(/That is not a passage|Not a valid reference/).filter((el) => !el.classList.contains('kth-visually-hidden'));
-    expect(shown.length).toBeGreaterThan(0);
-    expect(shown[0]).toHaveClass('kth-combobox__error');
+    const box = (name: string) => screen.getByRole('checkbox', { name });
+    const count = () => screen.getAllByRole('checkbox').filter((c) => (c as HTMLInputElement).checked).length;
+    await user.click(box('Genesis'));
+    await user.keyboard('{Shift>}');
+    await user.click(screen.getByText('Deuteronomy')); // on the label, as most people do
+    await user.keyboard('{/Shift}');
+    expect(count()).toBe(5);
+    await user.click(box('Exodus')); // unchecks one, and starts the next range there
+    await user.keyboard('{Shift>}');
+    await user.click(box('Numbers'));
+    await user.keyboard('{/Shift}');
+    expect(count()).toBe(2);
+    await user.click(box('Revelation')); // no Shift: just this one
+    expect(count()).toBe(3);
   });
 
   it('changing the pace value and kind changes the summary', async () => {
@@ -63,10 +75,9 @@ describe('ReadingPlanAutoFillForm', () => {
     expect(screen.getByText(/^10 days/)).toBeInTheDocument();
   });
 
-  it('John 1-3 over 10 days shows the split note', async () => {
+  it('Ruth over 10 days shows the split note', async () => {
     const { user } = setup();
-    await user.type(screen.getByRole('combobox', { name: 'Add passage' }), 'John 1-3{Enter}');
-    expect(screen.getByRole('button', { name: /^Remove John/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Ruth' }));
     const n = screen.getByRole('spinbutton', { name: 'Number of days' });
     await user.clear(n);
     await user.type(n, '10');
@@ -75,12 +86,12 @@ describe('ReadingPlanAutoFillForm', () => {
 
   it('notes when there are fewer days than asked', async () => {
     const { user } = setup();
-    await user.type(screen.getByRole('combobox', { name: 'Add passage' }), 'John 1:1-2{Enter}');
+    await user.click(screen.getByRole('checkbox', { name: '2 John' }));
     await user.click(screen.getByRole('radio', { name: /Balanced/ }));
     const n = screen.getByRole('spinbutton', { name: 'Number of days' });
     await user.clear(n);
-    await user.type(n, '10');
-    expect(screen.getByText(/This makes only 2 days/)).toBeInTheDocument();
+    await user.type(n, '20');
+    expect(screen.getByText(/This makes only 13 days/)).toBeInTheDocument();
   });
 
   it('offers replace and append when the plan has days', async () => {

@@ -2515,6 +2515,7 @@
   "apps.extension.unavailable": "यह ऐप अभी उपलब्ध नहीं है।",
   "apps.extension.closeApp": "{app} बंद करें",
   "apps.extension.settingsFor": "{app} सेटिंग्स",
+  "apps.present.title": "प्रस्तुतकर्ता",
   "apps.quiz.title": "प्रश्नोत्तरी",
   "apps.readingPlans.title": "पठन योजनाएँ",
   "userNotesPane.backToNote": "Back to {title}",

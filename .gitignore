@@ -43,6 +43,7 @@ playwright-report/
 *.db-shm
 *.db-wal
 !fixtures/bible-data/**/*.db
+!packages/verse-hover/test/fixtures/*.db
 *.log
 
 # Secrets. Catalog signing: only the PUBLIC key belongs in the repo.

@@ -1,13 +1,10 @@
 /**
- * ReadingPlanAutoFillForm: "spread these passages over N days". Pick what to read (books and passages), an order,
+ * ReadingPlanAutoFillForm: "spread these books over N days". Pick the books, an order,
  * a pace and a split, watch the live preview, then replace or extend the plan's days with the result. It renders
  * its own action row and no dialog chrome (the app shows it inside a Dialog). The result is ordinary days.
  */
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { ReadingPlans, getBookName } from '@bible/core/browser';
-import { ReferencePicker } from '../ReferencePicker';
-import { parseReferenceInput } from '../referenceInput';
-import type { ReferenceValue } from '../ReferencePicker';
 import { Checkbox, Radio } from '../Checkbox';
 
 type PaceKind = 'days' | 'endDate' | 'chaptersPerDay' | 'versesPerDay';
@@ -21,17 +18,9 @@ export interface ReadingPlanAutoFillFormLabels {
   gospels: string;
   clear: string;
   books: string;
-  chooseBooks: string;
-  addPassage: string;
-  removePassage: (label: string) => string;
-  passages: string;
-  addPassagePlaceholder: string;
-  addPassageSuggestions: string;
-  addPassageInvalid: string;
-  addPassageCount: string;
+  booksHint: string;
   order: string;
   orderCanonical: string;
-  orderAsListed: string;
   orderChronological: string;
   pace: string;
   paceDays: string;
@@ -67,17 +56,9 @@ export const DEFAULT_READING_PLAN_AUTO_FILL_FORM_LABELS: ReadingPlanAutoFillForm
   gospels: 'Gospels',
   clear: 'Clear',
   books: 'Books',
-  chooseBooks: 'Choose books',
-  addPassage: 'Add passage',
-  removePassage: (l) => `Remove ${l}`,
-  passages: 'Passages',
-  addPassagePlaceholder: 'Add passage, e.g. John 1-3',
-  addPassageSuggestions: 'Suggestions',
-  addPassageInvalid: 'That is not a passage. Try John 3, John 1-3 or John 3:16-18.',
-  addPassageCount: '{count} suggestions',
+  booksHint: 'Shift+click selects a range of books.',
   order: 'Order',
   orderCanonical: 'Canonical (Bible order)',
-  orderAsListed: 'As listed (books, then passages)',
   orderChronological: 'Chronological',
   pace: 'Pace',
   paceDays: 'Number of days',
@@ -111,7 +92,6 @@ export interface ReadingPlanAutoFillFormProps {
   existingDays: number;
   onApply: (days: ReadingPlans.PlanDay[], mode: 'replace' | 'append') => void;
   onCancel: () => void;
-  locale?: string;
   bookName?: (book: number) => string;
   labels?: Partial<ReadingPlanAutoFillFormLabels>;
   dir?: 'ltr' | 'rtl';
@@ -145,22 +125,12 @@ function booksToRanges(books: ReadonlySet<number>): ReadingPlans.ScopeRange[] {
   return out;
 }
 
-function passageRange(v: ReferenceValue): ReadingPlans.ScopeRange {
-  if (v.wholeChapter) {
-    const { book, chapter } = ReadingPlans.splitVid(v.verseId);
-    return { start: ReadingPlans.vid(book, chapter, 1), end: ReadingPlans.vid(book, chapter, ReadingPlans.versesInChapter(book, chapter)) };
-  }
-  return { start: v.verseId, end: v.endVerseId ?? v.verseId };
-}
-
 export function ReadingPlanAutoFillForm({
-  today, existingDays, onApply, onCancel, locale, bookName = defaultBookName, labels, dir,
+  today, existingDays, onApply, onCancel, bookName = defaultBookName, labels, dir,
 }: ReadingPlanAutoFillFormProps) {
   const L = { ...DEFAULT_READING_PLAN_AUTO_FILL_FORM_LABELS, ...labels };
   const uid = useId();
   const [books, setBooks] = useState<ReadonlySet<number>>(new Set());
-  const [passages, setPassages] = useState<ReadingPlans.ScopeRange[]>([]);
-  const [passageText, setPassageText] = useState('');
   const [order, setOrder] = useState<ReadingPlans.BuilderOrder>('canonical');
   const [paceKind, setPaceKind] = useState<PaceKind>('days');
   const [daysN, setDaysN] = useState('30');
@@ -177,11 +147,8 @@ export function ReadingPlanAutoFillForm({
       case 'chaptersPerDay': pace = { by: 'chaptersPerDay', chapters: wholeAtLeast1(chapters) }; break;
       default: pace = { by: 'versesPerDay', verses: wholeAtLeast1(verses) };
     }
-    // A passage that is typed but not yet entered counts too, so the preview answers at once and nothing typed is lost.
-    const pending = parseReferenceInput(passageText, locale);
-    const typed = pending.ok ? [passageRange(pending.value)] : [];
-    return { name: 'plan', scope: [...booksToRanges(books), ...passages, ...typed], order, pace, split };
-  }, [books, passages, passageText, locale, order, paceKind, daysN, today, endDate, chapters, verses, split]);
+    return { name: 'plan', scope: booksToRanges(books), order, pace, split };
+  }, [books, order, paceKind, daysN, today, endDate, chapters, verses, split]);
 
   // Built only when the spec changes; error text is mapped at render so labels never rebuild the preview.
   const built = useMemo(() => {
@@ -206,10 +173,17 @@ export function ReadingPlanAutoFillForm({
     }
   };
 
-  const setBookSet = (list: number[]) => setBooks(new Set(list));
-  const toggleBook = (b: number) => {
+  /** Where a Shift+click range starts: the last checkbox changed by hand. */
+  const anchor = useRef<number | null>(null);
+  /** Shift state of the press behind the next change (a change event does not carry it, and a label's click may not). */
+  const shift = useRef(false);
+  const setBookSet = (list: number[]) => { anchor.current = null; setBooks(new Set(list)); };
+  /** Check or uncheck a book; with Shift, every book from the last one changed to this one. */
+  const setBook = (b: number, on: boolean) => {
+    const from = shift.current && anchor.current !== null ? anchor.current : b;
     const next = new Set(books);
-    if (next.has(b)) next.delete(b); else next.add(b);
+    for (let k = Math.min(from, b); k <= Math.max(from, b); k++) { if (on) next.add(k); else next.delete(k); }
+    anchor.current = b;
     setBooks(next);
   };
   const fmt = (r: ReadingPlans.Reading) => ReadingPlans.formatReading(r, bookName);
@@ -221,7 +195,7 @@ export function ReadingPlanAutoFillForm({
   };
 
   const bookCheck = (b: number) => (
-    <Checkbox key={b} checked={books.has(b)} onChange={() => toggleBook(b)} label={bookName(b)} />
+    <Checkbox key={b} checked={books.has(b)} onChange={(on) => setBook(b, on)} label={bookName(b)} />
   );
 
   let paceInput;
@@ -258,45 +232,13 @@ export function ReadingPlanAutoFillForm({
           <button type="button" className="kth-btn kth-btn--sm" onClick={() => setBookSet(OT)}>{L.oldTestament}</button>
           <button type="button" className="kth-btn kth-btn--sm" onClick={() => setBookSet(NT)}>{L.newTestament}</button>
           <button type="button" className="kth-btn kth-btn--sm" onClick={() => setBookSet([40, 41, 42, 43])}>{L.gospels}</button>
-          <button type="button" className="kth-btn kth-btn--sm" onClick={() => { setBookSet([]); setPassages([]); setPassageText(''); }}>{L.clear}</button>
+          <button type="button" className="kth-btn kth-btn--sm" onClick={() => setBookSet([])}>{L.clear}</button>
         </div>
-        <div className="kth-rp-autofill__passage">
-          <ReferencePicker
-            id={`${uid}-ref`}
-            locale={locale}
-            dir={dir}
-            value={passageText}
-            onInputChange={setPassageText}
-            labels={{
-              label: L.addPassage, placeholder: L.addPassagePlaceholder, suggestions: L.addPassageSuggestions,
-              invalid: L.addPassageInvalid, count: L.addPassageCount,
-            }}
-            showInvalidMessage
-            showLabel={false}
-            onChange={(v) => {
-              setPassages((p) => [...p, passageRange(v)]);
-              setPassageText('');
-            }}
-          />
-        </div>
-        {passages.length > 0 ? (
-          <ul className="kth-rp-autofill__chips" aria-label={L.passages}>
-            {passages.map((p, i) => (
-              <li key={`${p.start}-${p.end}-${i}`} className="kth-rp-autofill__chip">
-                {fmt(p)}
-                <button type="button" className="kth-rp-autofill__chip-remove" aria-label={L.removePassage(fmt(p))}
-                  onClick={() => setPassages((all) => all.filter((_, j) => j !== i))}>
-                  <span aria-hidden="true">×</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <details className="kth-rp-autofill__details">
-          <summary>{books.size > 0 ? `${L.chooseBooks} (${books.size})` : L.chooseBooks}</summary>
+        <p className="kth-rp-autofill__note">{L.booksHint}</p>
+        <div onMouseDownCapture={(e) => { shift.current = e.shiftKey; }} onKeyDownCapture={(e) => { shift.current = e.shiftKey; }}>
           <div className="kth-rp-autofill__books" role="group" aria-label={`${L.books}: ${L.oldTestament}`}>{OT.map(bookCheck)}</div>
           <div className="kth-rp-autofill__books" role="group" aria-label={`${L.books}: ${L.newTestament}`}>{NT.map(bookCheck)}</div>
-        </details>
+        </div>
       </fieldset>
 
       <div className="kth-rp-autofill__grid">
@@ -317,7 +259,6 @@ export function ReadingPlanAutoFillForm({
           <label htmlFor={`${uid}-order`}>{L.order}</label>
           <select id={`${uid}-order`} className="kth-select" value={order} onChange={(e) => setOrder(e.currentTarget.value as ReadingPlans.BuilderOrder)}>
             <option value="canonical">{L.orderCanonical}</option>
-            <option value="as-listed">{L.orderAsListed}</option>
             <option value="chronological">{L.orderChronological}</option>
           </select>
         </div>

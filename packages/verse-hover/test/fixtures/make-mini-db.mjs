@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = process.argv[2] || '/home/psran/Documents/Tasks/work/0079-verse-hover/bible_kjv.db';
+const src = process.argv[2] || join(here, '../../../../data/modules/bible_kjv.db');
 
 // [book, chapter, firstVerse|null, lastVerse|null]; null = whole chapter
 const PICKS = [

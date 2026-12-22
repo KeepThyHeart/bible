@@ -84,9 +84,12 @@ function slice(k, rows, n, withFormatting) {
   return o;
 }
 
+/** Modules mark direction as `right_to_left` (0/1); some builds have a `text_direction` text column instead. */
+const textDirection = (m) => String(m.text_direction ?? (m.right_to_left ? 'rtl' : 'ltr'));
+
 function manifest(m, counts) {
   return {
-    abbr: String(m.abbreviation), name: String(m.full_name), lang: String(m.language_code), dir: String(m.text_direction),
+    abbr: String(m.abbreviation), name: String(m.full_name), lang: String(m.language_code), dir: textDirection(m),
     copyright: m.copyright === null ? null : String(m.copyright),
     license: m.license_spdx === null ? null : String(m.license_spdx),
     versification: String(m.versification),
@@ -100,7 +103,7 @@ export function buildStatic(dbPath, outDir, opt = {}) {
   const plain = !opt['no-plain'];
   const fmt = !opt['no-formatting'];
   const db = new Database(dbPath, { readonly: true, fileMustExist: true });
-  const meta = db.prepare('SELECT abbreviation, full_name, language_code, text_direction, copyright, license_spdx, versification, content_sha256 FROM module_info LIMIT 1').get();
+  const meta = db.prepare('SELECT * FROM module_info LIMIT 1').get();
   if (!meta) throw new Error('module_info is empty');
   const abbr = String(meta.abbreviation);
   if (!ABBR_RE.test(abbr)) throw new Error('Unsafe abbreviation: ' + abbr);

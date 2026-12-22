@@ -35,6 +35,25 @@ describe('PlanSettingsDialog', () => {
     expect(await service.enrollments()).toHaveLength(1);
   });
 
+  it('names a ready-made plan when starting it, and renames it later', async () => {
+    const { service } = installTestService();
+    const plan = (await service.library()).find((p) => p.key === 'stock:gospels-30')!;
+    const user = userEvent.setup();
+    const first = render(<Harness mode={{ kind: 'start', plan }} onClose={() => {}} />);
+    expect(screen.getByLabelText('Plan name')).toHaveValue('The Gospels in 30 days');
+    await user.clear(screen.getByLabelText('Plan name'));
+    await user.type(screen.getByLabelText('Plan name'), 'Family reading');
+    await user.click(screen.getByRole('button', { name: /^Start Reading Plan/ }));
+    await waitFor(async () => expect((await service.enrollments())[0]?.planName).toBe('Family reading'));
+    first.unmount();
+    const detail = await service.detail((await service.enrollments())[0].id);
+    render(<Harness mode={{ kind: 'edit', detail }} onClose={() => {}} />);
+    expect(screen.getByLabelText('Plan name')).toHaveValue('Family reading'); // not the ready-made name again
+    await user.clear(screen.getByLabelText('Plan name'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await service.enrollments())[0].planName).toBe('The Gospels in 30 days'));
+  });
+
   it('start mode: an invalid date disables Start', async () => {
     const { service } = installTestService();
     const plan = (await service.library())[0];

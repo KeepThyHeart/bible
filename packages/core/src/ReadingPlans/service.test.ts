@@ -265,3 +265,14 @@ describe('hand-made plans (savePlan)', () => {
     });
   });
 });
+
+describe('naming a followed plan', () => {
+  it('takes a name at the start and later; blank means the plan\'s own name', async () => {
+    const { service } = setup();
+    const e = await service.startPlan('stock:gospels-30', { name: '  Family reading ' });
+    expect(e.planName).toBe('Family reading');
+    expect((await service.updateEnrollment(e.id, { planName: 'With Anna' })).planName).toBe('With Anna');
+    expect((await service.updateEnrollment(e.id, { planName: '  ' })).planName).toBe('With Anna');
+    expect((await service.startPlan('stock:gospels-30', { name: ' ' })).planName).toBe('The Gospels in 30 days');
+  });
+});

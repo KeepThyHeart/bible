@@ -2500,6 +2500,7 @@
   "apps.extension.unavailable": "این برنامه در حال حاضر در دسترس نیست.",
   "apps.extension.closeApp": "بستن {app}",
   "apps.extension.settingsFor": "تنظیمات {app}",
+  "apps.present.title": "ارائه",
   "apps.quiz.title": "آزمون",
   "apps.readingPlans.title": "برنامه‌های مطالعه",
   "userNotesPane.backToNote": "Back to {title}",

@@ -319,7 +319,7 @@ function vh_slice($k, array $rows, $n, $withFormatting)
 
 function vh_meta(VhDb $db)
 {
-    $r = $db->all('SELECT abbreviation, full_name, language_code, text_direction, copyright, license_spdx, versification, content_sha256 FROM module_info LIMIT 1');
+    $r = $db->all('SELECT * FROM module_info LIMIT 1');
     if (!$r) {
         throw new RuntimeException('module_info is empty');
     }
@@ -354,7 +354,7 @@ function vh_manifest_array(array $m, array $counts)
         'abbr' => (string)$m['abbreviation'],
         'name' => (string)$m['full_name'],
         'lang' => (string)$m['language_code'],
-        'dir' => (string)$m['text_direction'],
+        'dir' => isset($m['text_direction']) ? (string)$m['text_direction'] : (empty($m['right_to_left']) ? 'ltr' : 'rtl'),
         'copyright' => $m['copyright'] === null ? null : (string)$m['copyright'],
         'license' => $m['license_spdx'] === null ? null : (string)$m['license_spdx'],
         'versification' => (string)$m['versification'],

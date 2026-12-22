@@ -35,6 +35,14 @@ export const DEFAULT_REFERENCE_PICKER_LABELS: ReferencePickerLabels = {
   count: '{count} suggestions',
 };
 
+/** Lets a host read more than one plain reference (lists, whole books) while keeping the combobox behaviour. */
+export interface ReferencePickerReader {
+  /** What the text means now: the option label, and what to do on commit (the host then clears the text). Null = not readable. */
+  read: (text: string) => { label: string; commit: () => void } | null;
+  /** Where the piece being typed starts: book suggestions look at, and replace, only that piece. */
+  pieceStart: (text: string) => number;
+}
+
 export interface ReferencePickerProps {
   /** Prefix for inner ids (input, listbox, options). Give each picker on a page its own. */
   id?: string;
@@ -59,11 +67,14 @@ export interface ReferencePickerProps {
   autoFocus?: boolean;
   /** Also show the `invalid` message as visible text under the input (default: screen readers only). */
   showInvalidMessage?: boolean;
+  /** Replaces the single-reference reading; `onChange` is then not called. */
+  reader?: ReferencePickerReader;
 }
 
 type Option =
   | { kind: 'book'; key: string; label: string; book: number }
-  | { kind: 'ref'; key: string; label: string; value: ReferenceValue };
+  | { kind: 'ref'; key: string; label: string; value: ReferenceValue }
+  | { kind: 'read'; key: string; label: string; commit: () => void };
 
 export function ReferencePicker({
   id: idProp,
@@ -81,6 +92,7 @@ export function ReferencePicker({
   disabled,
   autoFocus,
   showInvalidMessage = false,
+  reader,
 }: ReferencePickerProps) {
   const labels: ReferencePickerLabels = { ...DEFAULT_REFERENCE_PICKER_LABELS, ...labelOverrides };
   const generatedId = useId();
@@ -101,15 +113,20 @@ export function ReferencePicker({
   };
 
   const options = useMemo<Option[]>(() => {
-    const parsed = parseReferenceInput(text, locale, { noRanges, noWholeChapter });
-    if (parsed.ok) return [{ kind: 'ref', key: 'ref', label: parsed.value.ref, value: parsed.value }];
-    return suggestBooks(text, locale, maxSuggestions).map((s) => ({
+    const books = (part: string) => suggestBooks(part, locale, maxSuggestions).map((s) => ({
       kind: 'book' as const,
       key: `book-${s.book}`,
       label: s.name,
       book: s.book,
     }));
-  }, [text, locale, noRanges, noWholeChapter, maxSuggestions]);
+    if (reader) {
+      const got = reader.read(text);
+      return [...(got ? [{ kind: 'read' as const, key: 'read', ...got }] : []), ...books(text.slice(reader.pieceStart(text)))];
+    }
+    const parsed = parseReferenceInput(text, locale, { noRanges, noWholeChapter });
+    if (parsed.ok) return [{ kind: 'ref', key: 'ref', label: parsed.value.ref, value: parsed.value }];
+    return books(text);
+  }, [text, locale, noRanges, noWholeChapter, maxSuggestions, reader]);
 
   const listOpen = open && options.length > 0;
   const activeIndex = listOpen && active >= 0 && active < options.length ? active : -1;
@@ -124,13 +141,24 @@ export function ReferencePicker({
     onChange?.(v);
   };
 
+  const commitRead = (run: () => void) => {
+    setInvalid(false);
+    setOpen(false);
+    setActive(-1);
+    run();
+  };
+
   const choose = (opt: Option) => {
+    if (opt.kind === 'read') {
+      commitRead(opt.commit);
+      return;
+    }
     if (opt.kind === 'ref') {
       commit(opt.value);
       return;
     }
     setInvalid(false);
-    setText(`${opt.label} `);
+    setText(`${reader ? text.slice(0, reader.pieceStart(text)) : ''}${opt.label} `);
     setOpen(true);
     setActive(-1);
   };
@@ -160,6 +188,12 @@ export function ReferencePicker({
         e.preventDefault();
         if (activeIndex >= 0) {
           choose(options[activeIndex]);
+          return;
+        }
+        if (reader) {
+          const got = reader.read(text);
+          if (got) commitRead(got.commit);
+          else setInvalid(true);
           return;
         }
         const parsed = parseReferenceInput(text, locale, { noRanges, noWholeChapter });

@@ -20,9 +20,10 @@ const labels = { bookName: (b: number) => getBookName(b) } as unknown as Reading
 const onClose = vi.fn();
 const onSaved = vi.fn();
 const onError = vi.fn();
+const onDeleted = vi.fn();
 
 function renderEditor(planKey: string | null = null) {
-  return render(<PlanEditorView planKey={planKey} labels={labels} onClose={onClose} onSaved={onSaved} onError={onError} />);
+  return render(<PlanEditorView planKey={planKey} labels={labels} onClose={onClose} onSaved={onSaved} onDeleted={onDeleted} onError={onError} />);
 }
 
 async function addPassage(user: ReturnType<typeof userEvent.setup>, day: number, text: string) {
@@ -34,7 +35,7 @@ async function addPassage(user: ReturnType<typeof userEvent.setup>, day: number,
 }
 
 describe('PlanEditorView', () => {
-  beforeEach(() => { onClose.mockClear(); onSaved.mockClear(); onError.mockClear(); });
+  beforeEach(() => { onClose.mockClear(); onSaved.mockClear(); onError.mockClear(); onDeleted.mockClear(); });
   afterEach(() => uninstallTestService());
 
   it('a new plan starts with an empty day 1; typing John 1-3 and Enter adds it', async () => {
@@ -69,6 +70,27 @@ describe('PlanEditorView', () => {
       { readings: [{ start: vid(43, 3, 16), end: vid(43, 3, 16) }] },
       { readings: [{ start: vid(45, 8, 1), end: vid(45, 8, 39) }] },
     ]);
+  });
+
+  it('deletes an existing plan only after a warning that it cannot be undone', async () => {
+    const { service } = installTestService();
+    const plan = await service.savePlan({ name: 'Mine', days: [{ readings: [{ start: vid(1, 1, 1), end: vid(1, 1, 31) }] }] });
+    const has = async () => (await service.library()).some((p) => p.key === plan.key);
+    const user = userEvent.setup();
+    renderEditor(plan.key);
+    await user.click(await screen.findByRole('button', { name: 'Delete plan' }));
+    const box = await screen.findByRole('alertdialog');
+    expect(box).toHaveTextContent('Delete the plan Mine? This cannot be undone.');
+    expect(await has()).toBe(true);
+    await user.click(within(box).getByRole('button', { name: 'Delete plan' }));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
+    expect(await has()).toBe(false);
+  });
+
+  it('a new plan has nothing to delete', () => {
+    installTestService();
+    renderEditor();
+    expect(screen.queryByRole('button', { name: 'Delete plan' })).not.toBeInTheDocument();
   });
 
   it('blocks saving with no passages and names the empty days', async () => {

@@ -2496,6 +2496,7 @@
   "apps.extension.unavailable": "האפליקציה אינה זמינה כרגע.",
   "apps.extension.closeApp": "סגירת {app}",
   "apps.extension.settingsFor": "הגדרות {app}",
+  "apps.present.title": "הקרנה",
   "apps.quiz.title": "חידון",
   "apps.readingPlans.title": "תוכניות קריאה",
   "userNotesPane.backToNote": "Back to {title}",

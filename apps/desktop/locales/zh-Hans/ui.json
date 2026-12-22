@@ -2517,6 +2517,7 @@
   "apps.extension.unavailable": "此应用当前不可用。",
   "apps.extension.closeApp": "关闭{app}",
   "apps.extension.settingsFor": "{app}设置",
+  "apps.present.title": "投影演示",
   "apps.quiz.title": "测验",
   "apps.readingPlans.title": "读经计划",
   "userNotesPane.backToNote": "Back to {title}",

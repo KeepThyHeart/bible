@@ -3,7 +3,8 @@
  * list, registered through the real host with a dev override switching a module
  * off, the way a developer boots it with `localStorage['kth.modules'] = '-host'`.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import releaseProfiles from '../../../release-profiles.json';
 import { installModuleBootHooks, trackHost } from './moduleTestHooks';
 
 installModuleBootHooks(() => import('./builtinModules'));
@@ -34,6 +35,21 @@ describe('desktop renderer boot with a module disabled', () => {
     for (const id of ['genealogy', 'timeline', 'reading-plans', 'quiz']) expect(modulePoints.panelTypes.has(id)).toBe(true);
     expect(modulePoints.newTabTiles.list().length).toBeGreaterThan(0);
     expect(featureModules.list().find((m) => m.id === 'host')).toMatchObject({ enabled: false, offReason: 'override' });
+  }, 60_000);
+});
+
+describe('release build (base profile)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('ships only the core reader and reading plans', async () => {
+    vi.stubGlobal('__BIBLE_ENABLED_MODULES__', releaseProfiles.base.enabledModules.join(','));
+    const { featureModules } = await boot('');
+    const { appRegistry } = await import('../apps/appHost');
+    const on = featureModules.list().filter((m) => m.enabled).map((m) => m.id);
+    // Every id in the allowlist is a real module, and nothing else is on.
+    expect([...on].sort()).toEqual([...releaseProfiles.base.enabledModules].sort());
+    expect(appRegistry.has('reading-plans')).toBe(true);
+    for (const id of ['present', 'quiz', 'memory', 'timeline']) expect(appRegistry.has(id)).toBe(false);
   }, 60_000);
 });
 

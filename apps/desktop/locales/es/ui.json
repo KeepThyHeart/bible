@@ -2513,6 +2513,7 @@
   "apps.extension.unavailable": "Esta aplicación no está disponible en este momento.",
   "apps.extension.closeApp": "Cerrar {app}",
   "apps.extension.settingsFor": "Configuración de {app}",
+  "apps.present.title": "Presentador",
   "apps.quiz.title": "Cuestionario",
   "apps.readingPlans.title": "Planes de lectura",
   "userNotesPane.backToNote": "Back to {title}",

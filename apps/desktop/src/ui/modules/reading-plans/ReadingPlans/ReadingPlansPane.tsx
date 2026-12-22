@@ -223,6 +223,7 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
             go({ kind: 'add' });
             if (isNew) setSettings({ kind: 'start', planKey: plan.key });
           }}
+          onDeleted={() => go({ kind: 'add' })}
           onError={setActionError}
         />
       );
@@ -251,7 +252,7 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
         title={t('readingPlans.title')}
         actions={(
           <>
-            {asApp ? (
+            {asApp && view.kind === 'home' ? (
               <button type="button" className="kth-btn" onClick={() => { void openReadingPlansBeside().catch((err: unknown) => setActionError(err instanceof Error ? err.message : String(err))); }}>
                 {rpTextWith(t, 'readingPlans.home.openBeside', 'Open beside the Bible')}
               </button>

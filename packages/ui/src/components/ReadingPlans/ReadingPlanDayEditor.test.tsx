@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ReadingPlans } from '@bible/core/browser';
 import { ReadingPlanDayEditor } from './ReadingPlanDayEditor';
@@ -47,6 +47,12 @@ describe('ReadingPlanDayEditor', () => {
     expect(screen.getByText('John 3:16')).toBeInTheDocument();
   });
 
+  it('takes whole books and lists, one reading per book of a span', async () => {
+    const { spy, user } = setup([{ readings: [] }]);
+    await user.type(screen.getByRole('combobox'), 'Jude; 2 John-3 John{Enter}');
+    expect(last(spy)[0].readings).toEqual([65, 63, 64].map((b) => { const { start, end } = ReadingPlans.booksRange(b); return { start, end }; }));
+  });
+
   it('shows the invalid message and adds nothing for a non-passage', async () => {
     const { spy, user } = setup([{ readings: [] }]);
     await user.type(screen.getByRole('combobox'), 'zzz{Enter}');
@@ -82,5 +88,28 @@ describe('ReadingPlanDayEditor', () => {
     expect(last(spy)).toEqual([john3, a]);
     await user.click(screen.getAllByRole('button', { name: 'Move day 2 up' })[0]);
     expect(last(spy)).toEqual([a, john3]);
+  });
+
+  it('adds a day after a given day and opens its input', async () => {
+    const { spy, user } = setup([john3, john3]);
+    await user.click(screen.getByRole('button', { name: 'Add a day after day 1' }));
+    expect(last(spy)).toEqual([john3, { readings: [] }, john3]);
+    expect(screen.getByRole('combobox', { name: 'Add a passage to day 2' })).toHaveFocus();
+  });
+
+  it('reorders by dragging the handle, and ignores a drop in place', () => {
+    const day = (b: number): Day => ({ readings: [ReadingPlans.booksRange(b)] });
+    const { spy } = setup([day(1), day(2), day(3)]);
+    const rows = () => screen.getAllByRole('listitem');
+    const grab = (i: number) => fireEvent.dragStart(rows()[i].querySelector('[draggable]')!);
+    // jsdom boxes are all zero, so clientY 0 is the lower half (after the row) and -1 the upper half (before it).
+    grab(0);
+    fireEvent.dragOver(rows()[2], { clientY: 0 });
+    fireEvent.drop(rows()[2], { clientY: 0 });
+    expect(last(spy)).toEqual([day(2), day(3), day(1)]);
+    spy.mockClear();
+    grab(1);
+    fireEvent.drop(rows()[1], { clientY: 0 });
+    expect(spy).not.toHaveBeenCalled();
   });
 });

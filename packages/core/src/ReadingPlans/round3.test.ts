@@ -226,7 +226,7 @@ describe('cursor helpers (R3)', () => {
   const e = enrollment({ catchUp: { extraPerDay: 1 } });
   const view = todayView(
     { ...plan, days: plan.days.map((d, i) => (i === 4 ? { readings: [d.readings[0], { start: vid(19, 1, 1), end: vid(19, 1, 6) }] } : d)) },
-    e, [done(2), done(3), done(4)], '2026-10-05',
+    e, [done(2), done(3), done(4)], '2026-10-05', 3,
   );
   it('dueReadings and nextDueReading follow day then catch-up order', () => {
     expect(dueReadings(view).map((r) => [r.day, r.index])).toEqual([[5, 0], [5, 1], [1, 0]]);
@@ -240,7 +240,7 @@ describe('cursor helpers (R3)', () => {
     const p5 = { ...plan, days: plan.days.map((d, i) => (i === 4 ? { readings: [d.readings[0], d.readings[0], d.readings[0]] } : d)) };
     const T = '2026-10-05';
     const fixed = enrollment({ catchUp: { extraPerDay: 1 } });
-    const mk = (extra: object[]) => todayView(p5, fixed, [done(2), done(3), done(4), ...extra] as never, '2026-10-05');
+    const mk = (extra: object[]) => todayView(p5, fixed, [done(2), done(3), done(4), ...extra] as never, '2026-10-05', 3);
     // Day 5's last passage ticked first: the wrap finds the earlier passages.
     const v = mk([done(1, T), { ...done(5, T), reading: 2 }]);
     expect(nextDueReading(v, 5, 2)).toMatchObject({ day: 5, index: 0 });
@@ -251,7 +251,7 @@ describe('cursor helpers (R3)', () => {
     const all = mk([done(1, T), done(5, T), { ...done(5, T), reading: 1 }, { ...done(5, T), reading: 2 }]);
     expect(nextDueReading(all, 5, 1)).toBeNull();
     // Flexible stays in its own day.
-    const flex = todayView(p5, enrollment({ pacing: 'flexible' }), [{ ...done(1, T), reading: 0 }] as never, '2026-10-05');
+    const flex = todayView(p5, enrollment({ pacing: 'flexible' }), [{ ...done(1, T), reading: 0 }] as never, '2026-10-05', 3);
     expect(nextDueReading(flex, 1, 0)).toBeNull();
   });
   it('chapter helpers', () => {

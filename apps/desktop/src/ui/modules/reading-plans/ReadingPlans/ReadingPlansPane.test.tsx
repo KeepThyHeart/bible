@@ -334,6 +334,9 @@ describe('ReadingPlansPane', () => {
     render(<ReadingPlansApp />);
     await user.click(await screen.findByRole('button', { name: 'Open beside the Bible' }));
     expect(openBeside).toHaveBeenCalledTimes(1);
+    // Only on the app's home page, not in the views it opens.
+    await user.click(screen.getByRole('button', { name: '+ Add reading plan' }));
+    expect(screen.queryByRole('button', { name: 'Open beside the Bible' })).not.toBeInTheDocument();
   });
 
   it('Plan settings (from the card\'s menu) edits the plan on Save, and Remove asks in a message box', async () => {
@@ -413,24 +416,20 @@ describe('ReadingPlansPane', () => {
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
     await user.click(await screen.findByRole('button', { name: '+ Add reading plan' }));
-    await user.click(await screen.findByRole('button', { name: 'Create custom plan' }));
+    await user.click(await screen.findByRole('button', { name: 'Create custom plan (experimental)' }));
     expect(await screen.findByTestId('editor-stub')).toHaveTextContent('null');
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('heading', { name: 'Add a reading plan' })).toBeInTheDocument();
   });
 
-  it('deletes one of your own plans through a message box', async () => {
+  it('the plan list offers Edit but no Delete', async () => {
     const { service } = installTestService();
-    const plan = await service.savePlan({ name: 'Mine', days: [{ readings: [{ start: 1001001, end: 1001031 }] }] } as never);
+    await service.savePlan({ name: 'Mine', days: [{ readings: [{ start: 1001001, end: 1001031 }] }] } as never);
     const user = userEvent.setup();
     render(<ReadingPlansPane />);
     await user.click(await screen.findByRole('button', { name: '+ Add reading plan' }));
-    await user.click(await screen.findByRole('button', { name: 'Delete Mine' }));
-    const box = await screen.findByRole('alertdialog');
-    expect(within(box).getByText(/Delete the plan Mine\?/)).toBeInTheDocument();
-    await user.click(within(box).getByRole('button', { name: 'Delete plan' }));
-    await waitFor(async () => expect((await service.library()).some((p) => p.key === plan.key)).toBe(false));
-    expect(screen.getByRole('heading', { name: 'Add a reading plan' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Edit Mine' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
   });
 
   it('docked in Study it leaves the reader\'s request to the app, and closes its dialogs when its app is hidden', async () => {

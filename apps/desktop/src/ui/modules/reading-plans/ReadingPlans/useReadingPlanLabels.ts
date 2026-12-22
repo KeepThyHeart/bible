@@ -108,11 +108,14 @@ export function useReadingPlanLabels(): ReadingPlanLabelSet {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, stockIds]);
 
-  /** Localized name of an enrollment's plan: stock plans by key (`stock:<id>@<version>`), others as stored. */
+  /** Localized name of an enrollment's plan: stock plans by key (`stock:<id>@<version>`), others, and any the reader renamed, as stored. */
   const localizePlanName = useCallback((planKey: string, fallback: string) => {
     const base = planKey.split('@')[0];
+    const id = stockId(base);
+    if (id && fallback !== ReadingPlans.stockPlanName(id)) return fallback;
     return stockName({ key: base, name: fallback, source: base.startsWith(ReadingPlans.STOCK_PREFIX) ? 'stock' : 'user' });
-  }, [stockName]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stockName, stockIds]);
 
   const todayCard = useMemo<ReadingPlanTodayCardLabels>(() => ({
     dayOf: (day, count) => t('readingPlans.card.dayOf', { day, count }),

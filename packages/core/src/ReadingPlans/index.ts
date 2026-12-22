@@ -16,7 +16,7 @@ export {
 } from './scheduler';
 export type { ProgressIndex, TodayView, TodayReading, PlanStats, DayStatus, FocusKind, WeekStripDay, CalendarDay, AgendaDate, AgendaEntry, AgendaInput, AgendaDayState, AgendaDateState } from './scheduler';
 export {
-  STOCK_PREFIX, CHRONOLOGICAL_ORDER, CHRONOLOGICAL_BASIS, stockPlanKey, isStockPlanKey, stockPlanIds, getStockPlan,
+  STOCK_PREFIX, CHRONOLOGICAL_ORDER, CHRONOLOGICAL_BASIS, stockPlanKey, isStockPlanKey, stockPlanIds, stockPlanName, getStockPlan,
   summarizePlan, listStockPlans,
 } from './stock';
 export {

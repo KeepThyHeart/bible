@@ -134,8 +134,8 @@ jobs:
 
       # 'base' ships only the core reader: the optional feature modules and the
       # extension host are removed at build time. The list lives in
-      # apps/desktop/release-profiles.json; delete an id there to turn that
-      # feature back on in the next release.
+      # apps/desktop/release-profiles.json; an allowlist, so a module not named
+      # there stays off. Add an id there to ship that feature in the next release.
       BIBLE_RELEASE_PROFILE: base
 
       # --- macOS: Developer ID signing + notarization --------------------------

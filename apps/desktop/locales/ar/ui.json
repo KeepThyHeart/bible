@@ -2511,6 +2511,7 @@
   "apps.extension.unavailable": "هذا التطبيق غير متاح حاليًا.",
   "apps.extension.closeApp": "إغلاق {app}",
   "apps.extension.settingsFor": "إعدادات {app}",
+  "apps.present.title": "العارض",
   "apps.quiz.title": "اختبار",
   "apps.readingPlans.title": "خطط القراءة",
   "userNotesPane.backToNote": "Back to {title}",
