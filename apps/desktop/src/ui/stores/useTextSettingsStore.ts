@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { FONT_CATALOG } from '@bible/core/browser';
-import type { FontKind, FontOrigin } from '@bible/core/browser';
+import { DEFAULT_SUPPLIED_WORDS_STYLE, FONT_CATALOG, parseSuppliedWordsStyle, SUPPLIED_WORDS_ATTRIBUTE } from '@bible/core/browser';
+import type { FontKind, FontOrigin, SuppliedWordsStyle } from '@bible/core/browser';
 
 import { markSessionDirty } from './helpers/sessionNotifier';
 import { registerSessionSerializer } from './helpers/sessionRegistry';
@@ -13,6 +13,7 @@ export interface TextSettings {
   fontFamily: string;      // Font family name
   lineHeight: number;      // Line height multiplier (1.3-2.0)
   showRedLetter?: boolean; // Show Christ's words in red (Bible pane only)
+  suppliedWords?: SuppliedWordsStyle; // How translator-supplied words look (stored on the Bible pane, applies everywhere)
 }
 
 /**
@@ -22,7 +23,8 @@ const DEFAULT_SETTINGS: TextSettings = {
   fontSize: 20,
   fontFamily: 'Georgia',
   lineHeight: 1.75,
-  showRedLetter: true  // Default to showing Christ's words in red
+  showRedLetter: true,  // Default to showing Christ's words in red
+  suppliedWords: DEFAULT_SUPPLIED_WORDS_STYLE
 };
 
 /**
@@ -176,7 +178,8 @@ function sanitizePaneSettings(saved: Partial<TextSettings> | undefined, fallback
       ? saved.fontFamily
       : fallback.fontFamily,
     lineHeight: isFiniteInRange(saved.lineHeight, 1.0, 3.0) ? saved.lineHeight : fallback.lineHeight,
-    showRedLetter: typeof saved.showRedLetter === 'boolean' ? saved.showRedLetter : fallback.showRedLetter
+    showRedLetter: typeof saved.showRedLetter === 'boolean' ? saved.showRedLetter : fallback.showRedLetter,
+    suppliedWords: parseSuppliedWordsStyle(saved.suppliedWords, fallback.suppliedWords)
   };
 }
 
@@ -208,7 +211,7 @@ export const useTextSettingsStore = create<TextSettingsState>((set, get) => ({
    * Update settings for a specific pane type. Touching the font family, size,
    * or line height marks the pane as customized, detaching it from the
    * Typography section's live sync (see `customized` doc comment). Toggling
-   * `showRedLetter` alone does not - it is unrelated to which font tier the
+   * `showRedLetter` or changing `suppliedWords` alone does not - it is unrelated to which font tier the
    * pane is following.
    */
   updateSettings: (paneType: PaneType, newSettings: Partial<TextSettings>) => {
@@ -244,7 +247,7 @@ export const useTextSettingsStore = create<TextSettingsState>((set, get) => ({
             fontSize: source.fontSize,
             fontFamily: source.fontFamily,
             lineHeight: source.lineHeight,
-            ...(paneType === 'bible' ? { showRedLetter: DEFAULT_SETTINGS.showRedLetter } : {})
+            ...(paneType === 'bible' ? { showRedLetter: DEFAULT_SETTINGS.showRedLetter, suppliedWords: DEFAULT_SETTINGS.suppliedWords } : {})
           }
         },
         customized: { ...state.customized, [paneType]: false }
@@ -325,6 +328,17 @@ export const useTextSettingsStore = create<TextSettingsState>((set, get) => ({
     return get().settings;
   }
 }));
+
+/** Put the supplied-words choice on the root element, where globals.css reads it. */
+function applySuppliedWords(style: SuppliedWordsStyle | undefined): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute(SUPPLIED_WORDS_ATTRIBUTE, parseSuppliedWordsStyle(style));
+}
+applySuppliedWords(useTextSettingsStore.getState().settings.bible.suppliedWords);
+useTextSettingsStore.subscribe((state, prev) => {
+  const next = state.settings.bible.suppliedWords;
+  if (next !== prev.settings.bible.suppliedWords) applySuppliedWords(next);
+});
 
 // Register session serializers so useSessionStore doesn't import us directly.
 registerSessionSerializer('textSettings', () => {

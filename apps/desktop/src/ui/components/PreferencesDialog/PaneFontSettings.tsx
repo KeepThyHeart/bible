@@ -7,6 +7,7 @@
  * (item 2.1).
  */
 
+import { parseSuppliedWordsStyle } from '@bible/core/browser';
 import React from 'react';
 import { FontOptions } from './FontOptions';
 import type { PickableFont } from '../../hooks/useOfferedFonts';
@@ -199,6 +200,29 @@ export const PaneFontSettings: React.FC<PaneFontSettingsProps> = ({
               </label>
               <p className="text-xs mt-1 ms-6" style={{ color: 'var(--theme-text-secondary)' }}>
                 {t('ui.preferences.showRedLetterHint')}
+              </p>
+            </div>
+          )}
+
+          {/* Translator-supplied words (Bible pane only) */}
+          {paneType === 'bible' && (
+            <div>
+              <label htmlFor="pane-supplied-words" className="block text-xs font-medium mb-1" style={{ color: 'var(--theme-text-secondary)' }}>
+                {t('ui.preferences.suppliedWords')}
+              </label>
+              <select
+                id="pane-supplied-words"
+                value={parseSuppliedWordsStyle(settings.suppliedWords)}
+                onChange={(e) => onUpdate({ suppliedWords: parseSuppliedWordsStyle(e.target.value) })}
+                aria-describedby="pane-supplied-words-hint"
+                className="w-full px-2 py-1.5 rounded text-sm"
+                style={{ backgroundColor: 'var(--theme-input-bg)', border: '1px solid var(--theme-input-border)', color: 'var(--theme-input-text)' }}
+              >
+                <option value="italic">{t('ui.preferences.suppliedWordsItalic')}</option>
+                <option value="plain">{t('ui.preferences.suppliedWordsPlain')}</option>
+              </select>
+              <p id="pane-supplied-words-hint" className="text-xs mt-1" style={{ color: 'var(--theme-text-secondary)' }}>
+                {t('ui.preferences.suppliedWordsHint')}
               </p>
             </div>
           )}

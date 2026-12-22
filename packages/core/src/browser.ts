@@ -142,6 +142,7 @@ export {
   parseStoredVerseFormatting,
 } from './Services/VerseTextFormatter';
 export type { FormattedVerse, VerseFormattingData, VerseWordRange } from './Services/VerseTextFormatter';
+export * from './Settings/suppliedWords';
 
 // --- Word indexing and interlinear cells ------------------------------------
 // The English-word index space (`extractWordsWithFormatting`) that interlinear

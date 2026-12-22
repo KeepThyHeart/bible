@@ -196,7 +196,9 @@ describe('parseStoredVerseFormatting (v2 `formatting` column, offline read path)
 
     const fd = parseStoredVerseFormatting(MATT_5_3.formatting);
     expect(hasWordsOfChrist(fd)).toBe(true);
-    expect(formatVerseFields(MATT_5_3.text, fd).textHtml).toBe(`<span class="christ-words">${MATT_5_3.text}</span>`);
+    expect(formatVerseFields(MATT_5_3.text, fd).textHtml).toBe(
+      '<span class="christ-words">Blessed <span class="supplied">are</span> the poor in spirit: for theirs is the kingdom of heaven.</span>',
+    );
   });
 
   it('projects paragraph starts, headings and divine-name spans', () => {
@@ -207,6 +209,23 @@ describe('parseStoredVerseFormatting (v2 `formatting` column, offline read path)
     const out = formatVerseFields(PS_23_1.text, parseStoredVerseFormatting(PS_23_1.formatting));
     expect(out.sectionHeading).toBe('A Psalm of David.');
     expect(out.textHtml).toContain('<span class="divine-name">Lord</span>');
+    expect(out.textHtml).toContain('<span class="supplied">is</span>');
+  });
+
+  it('italicizes the supplied words of 2 Chronicles 22:2 and no others', () => {
+    const text = 'Forty and two years old was Ahaziah when he began to reign, and he reigned one year in Jerusalem. His mother’s name also was Athaliah the daughter of Omri.';
+    const fd = parseStoredVerseFormatting('{"v":1,"spans":[{"type":"supplied","start":5,"end":5},{"type":"supplied","start":23,"end":23}]}');
+    const html = formatVerseFields(text, fd).textHtml;
+    expect(html.match(/<span class="supplied">.*?<\/span>/g)).toEqual(['<span class="supplied">was</span>', '<span class="supplied">was</span>']);
+    expect(html).toContain('old <span class="supplied">was</span> Ahaziah');
+    expect(html.replace(/<[^>]*>/g, '')).toBe(text);
+  });
+
+  it('nests overlapping red-letter, supplied and divine-name spans legally', () => {
+    const html = formatVerseFields('a b Lord d', {
+      wordsOfChrist: [{ start: 1, end: 2 }], addedWords: [{ start: 0, end: 2 }], divineName: [{ start: 2, end: 2 }],
+    }).textHtml;
+    expect(html).toBe('<span class="supplied">a</span> <span class="christ-words"><span class="supplied">b <span class="divine-name">Lord</span></span></span> d');
   });
 
   it('passes a legacy formatting_data payload through and tolerates empty/bad input', () => {

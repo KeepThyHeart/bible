@@ -44,7 +44,7 @@ function word(displayText: string, flags: Partial<WordInfo> = {}): WordInfo {
     text: displayText.replace(/[^\w']/g, ''),
     displayText,
     isChristWords: false,
-    isDivineName: false,
+    isDivineName: false, isSupplied: false,
     hasTrailingSpace: true,
     ...flags,
   };
@@ -166,6 +166,12 @@ for (const [name, Layout] of [
       const { container } = render(<Layout cells={cells} />);
 
       expect(container.querySelector('.divine-name')?.textContent).toBe('LORD');
+    });
+
+    it('carries the supplied (italic) formatting through', () => {
+      const { container } = render(<Layout cells={[cell(0, [word('was', { isSupplied: true })], null)]} />);
+
+      expect(container.querySelector('.supplied')?.textContent).toBe('was');
     });
 
     it('applies both flags to a word that carries both', () => {

@@ -61,6 +61,8 @@ export interface WordRenderContext {
   isChristWords: boolean;
   /** Word is inside a `<span class="divine-name">` (small caps). */
   isDivineName?: boolean;
+  /** Word is inside a `<span class="supplied">` (italics). */
+  isSupplied?: boolean;
   /** Source text had whitespace after this word. */
   hasTrailingSpace: boolean;
   /**
@@ -108,6 +110,7 @@ export function wordRenderAttrs(
   const classes: string[] = ['word'];
   if (context.isChristWords) classes.push('christ-words');
   if (context.isDivineName) classes.push('divine-name');
+  if (context.isSupplied) classes.push('supplied');
   if (context.find === 'match' || context.find === 'current') classes.push('find-match');
   if (context.find === 'current') classes.push('find-match-current');
 
@@ -279,6 +282,7 @@ export function renderVerseWords(
         // every mode that renders through HighlightedVerse - which is all of
         // them: Standard, Reading, and Study.
         isDivineName: wordInfo.isDivineName,
+        isSupplied: wordInfo.isSupplied,
         hasTrailingSpace: wordInfo.hasTrailingSpace,
         nextWordIndex: index + 1 < words.length ? index + 1 : null,
         nextWordSourceKeys: resolved?.words.get(index + 1)?.sourceKeys,

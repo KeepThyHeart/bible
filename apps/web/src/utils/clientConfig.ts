@@ -50,10 +50,23 @@ export interface ClientConfig {
 }
 
 let config: ClientConfig = {};
+let configMissing = false;
 
-/** Record the config `main.tsx` fetched. A null answer (offline) leaves defaults. */
+/**
+ * Record the config `main.tsx` fetched. A null answer (offline, a timeout, a server
+ * error) leaves defaults and is remembered: see `isClientConfigMissing`.
+ */
 export function setClientConfig(cfg: ClientConfig | null): void {
+  configMissing = !cfg;
   if (cfg) config = cfg;
+}
+
+/**
+ * True when boot asked for the config and got none, so which features this site has
+ * turned off is unknown. The module host then hides whatever it cannot vouch for.
+ */
+export function isClientConfigMissing(): boolean {
+  return configMissing;
 }
 
 export function getClientConfig(): ClientConfig {

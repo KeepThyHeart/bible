@@ -158,6 +158,7 @@ Each site reads its own `data/site-config.json` at server start, so a public sit
 - `true` (or leaving an id out) keeps the module's normal behaviour. It never bypasses a module's feature flag or requirements: `"genealogy": true` with `tagGraph` off stays off. Turn flagged modules on with `features`.
 - Non-boolean values are ignored with a logged warning; unknown ids log a warning.
 - In development, the `BIBLE_MODULES` environment variable still wins over this key.
+- If the browser cannot get `/api/config` (offline, slow or failing server), only the core modules (`CORE_MODULE_IDS` in `src/modules/moduleHost.ts`) and those it last saw enabled on this site are shown. If `site-config.json` exists but is not valid JSON, the server turns every module in the table above off and logs an error.
 
 Public site, core only:
 

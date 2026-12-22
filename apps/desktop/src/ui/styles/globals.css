@@ -165,10 +165,18 @@
     font-variant-caps: small-caps;
   }
 
-  /* Translator-supplied words (typically in KJV and other translations) */
+  /* Translator-supplied words (typically in KJV and other translations).
+     `.supplied` is what formatVerseText emits; unscoped, so previews and the
+     parallel view get it too. */
+  .supplied,
   .bible-text i,
   .bible-text .transChange {
     @apply italic;
+  }
+
+  /* The reader's choice for supplied words, on the root element (useTextSettingsStore). */
+  [data-supplied-words="plain"] .supplied {
+    font-style: inherit;
   }
 
   /* Quill Editor List Styles (legacy) */

@@ -1,3 +1,4 @@
+import { DEFAULT_SUPPLIED_WORDS_STYLE, parseSuppliedWordsStyle, SUPPLIED_WORDS_ATTRIBUTE, type SuppliedWordsStyle } from '@bible/core/browser';
 import { Store } from './Store';
 import { webSettings, WEB_SETTINGS, STORAGE_KEY } from './settingsRegistry';
 import { moduleStore } from './moduleStore';
@@ -73,6 +74,7 @@ export const DEFAULT_SETTINGS = {
   lineHeight: 1.8,
   studyLineHeight: 1.6,
   wordsOfChristInRed: true,
+  suppliedWords: DEFAULT_SUPPLIED_WORDS_STYLE,
   browserSemanticSearch: false,
   excludedTopicalModules: [] as string[],
   showCommentaryOverview: true,
@@ -165,6 +167,7 @@ class SettingsStore extends Store {
   lineHeight = DEFAULT_SETTINGS.lineHeight;
   studyLineHeight = DEFAULT_SETTINGS.studyLineHeight;
   wordsOfChristInRed = DEFAULT_SETTINGS.wordsOfChristInRed;
+  suppliedWords: SuppliedWordsStyle = DEFAULT_SETTINGS.suppliedWords;
   /** When true, Ideas Search (semantic) runs in the browser instead of the server */
   browserSemanticSearch = DEFAULT_SETTINGS.browserSemanticSearch;
   /** Topical module abbreviations that are excluded from topic lookups */
@@ -213,6 +216,8 @@ class SettingsStore extends Store {
   resetToDefaults(): void {
     this.theme = DEFAULT_SETTINGS.theme;
     this.wordsOfChristInRed = DEFAULT_SETTINGS.wordsOfChristInRed;
+    this.suppliedWords = DEFAULT_SETTINGS.suppliedWords;
+    this.applySuppliedWords();
     this.browserSemanticSearch = DEFAULT_SETTINGS.browserSemanticSearch;
     this.excludedTopicalModules = [...DEFAULT_SETTINGS.excludedTopicalModules];
     this.showCommentaryOverview = DEFAULT_SETTINGS.showCommentaryOverview;
@@ -384,6 +389,19 @@ class SettingsStore extends Store {
     this.wordsOfChristInRed = enabled;
     this.save();
     this.notify();
+  }
+
+  setSuppliedWords(style: SuppliedWordsStyle): void {
+    this.suppliedWords = style;
+    this.applySuppliedWords();
+    this.save();
+    this.notify();
+  }
+
+  /** On the root element, where `_bible-content.scss` reads it. */
+  private applySuppliedWords(): void {
+    if (typeof document === 'undefined') return;
+    document.documentElement.setAttribute(SUPPLIED_WORDS_ATTRIBUTE, this.suppliedWords);
   }
 
   setBrowserSemanticSearch(enabled: boolean): void {
@@ -599,6 +617,7 @@ class SettingsStore extends Store {
         studyLineHeight: this.studyLineHeight,
         commentaryLineHeight: this.studyLineHeight, // backward compat
         wordsOfChristInRed: this.wordsOfChristInRed,
+        suppliedWords: this.suppliedWords,
         browserSemanticSearch: this.browserSemanticSearch,
         excludedTopicalModules: this.excludedTopicalModules,
         showCommentaryOverview: this.showCommentaryOverview,
@@ -630,6 +649,7 @@ class SettingsStore extends Store {
         this.lineHeight = sanitizeStoredSize(TEXT_SIZE_RANGES.lineHeight, parsed.lineHeight, this.lineHeight);
         this.studyLineHeight = sanitizeStoredSize(TEXT_SIZE_RANGES.studyLineHeight, parsed.studyLineHeight ?? parsed.commentaryLineHeight, this.studyLineHeight);
         this.wordsOfChristInRed = parsed.wordsOfChristInRed ?? this.wordsOfChristInRed;
+        this.suppliedWords = parseSuppliedWordsStyle(parsed.suppliedWords, this.suppliedWords);
         this.browserSemanticSearch = parsed.browserSemanticSearch ?? this.browserSemanticSearch;
         this.excludedTopicalModules = parsed.excludedTopicalModules ?? this.excludedTopicalModules;
         this.showCommentaryOverview = parsed.showCommentaryOverview ?? this.showCommentaryOverview;
@@ -645,6 +665,7 @@ class SettingsStore extends Store {
     } catch { /* ignore */ }
     // The swipe settings belong to the registry store; re-read the blob it shares.
     void webSettings.reload();
+    this.applySuppliedWords();
     this.applyTheme();
     this.applyFontSizes();
   }

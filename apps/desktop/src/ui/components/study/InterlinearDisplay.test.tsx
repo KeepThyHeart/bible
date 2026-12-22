@@ -443,6 +443,17 @@ describe('InterlinearDisplay', () => {
       expect(container.innerHTML).not.toContain('transChange');
     });
 
+    it.each(['stacked', 'inline'] as const)('carries the supplied (italic) class through onto the word tokens: %s', (layout) => {
+      const { container } = renderInterlinear({
+        interlinearWords: [
+          { wordPositionStart: 0, wordPositionEnd: 1, originalWord: '', strongsNumber: 'H1121', gloss: 'old was' },
+        ],
+        englishText: 'old <span class="supplied">was</span> Ahaziah',
+        layout,
+      });
+      expect(Array.from(container.querySelectorAll('.supplied')).map((el) => el.textContent?.trim())).toEqual(['was']);
+    });
+
     it('carries the christ-words class through onto the word tokens', () => {
       const { container } = renderInterlinear({
         interlinearWords: [

@@ -311,6 +311,7 @@ describe('cellsPartitionWordSpace', () => {
     displayText: 'x',
     isChristWords: false,
     isDivineName: false,
+    isSupplied: false,
     hasTrailingSpace: false,
   };
 

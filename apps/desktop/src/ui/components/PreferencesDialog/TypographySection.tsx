@@ -68,9 +68,10 @@ const PaneOverrideNotes: React.FC<{ panes: PaneType[] }> = ({ panes }) => {
               className="shrink-0 px-2 py-1 rounded font-medium"
               style={{ border: '1px solid var(--theme-border-primary)', color: 'var(--theme-text-primary)' }}
               onClick={() => {
-                const redLetter = settings[pane].showRedLetter;
+                const { showRedLetter, suppliedWords } = settings[pane];
                 resetSettings(pane);
-                if (pane === 'bible' && redLetter !== undefined) updateSettings(pane, { showRedLetter: redLetter });
+                // Following the global font again must not undo choices that are not about the font.
+                if (pane === 'bible') updateSettings(pane, { showRedLetter: showRedLetter ?? true, suppliedWords });
               }}
             >
               {t('preferencesDialog.paneOverrideFollow')}

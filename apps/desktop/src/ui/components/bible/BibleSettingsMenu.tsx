@@ -2,6 +2,7 @@ import React from 'react';
 import { useI18n } from '../../contexts/useI18n';
 import { useOverlayDismissal } from '../../hooks/useOverlayDismissal';
 import { BIBLE_FONT_MAX, BIBLE_FONT_MIN, updateBibleText } from '../../hooks/useCtrlWheelBibleSize';
+import { parseSuppliedWordsStyle } from '@bible/core/browser';
 import type { PickableFont } from '../../hooks/useOfferedFonts';
 import {
   AVAILABLE_FONT_FAMILIES,
@@ -53,7 +54,7 @@ const stepButtonClass =
  *     from (`updateBibleText`): the pane's own override if Preferences > Fonts
  *     has customized it, otherwise Preferences > Typography. The font does the
  *     same, with the list that setting stores (font ids vs face names).
- *   - Red letters is the Bible pane setting from Preferences > Fonts.
+ *   - Red letters and supplied words are Bible pane settings from Preferences > Fonts.
  *   - Text width (for the display mode on screen; Parallel has none) and verse
  *     labels are Preferences > Typography > Reading layout. Reading mode's own options are not here: they have their own
  *     strip above the text in that mode (`ReadingControls`), as Study mode's do.
@@ -239,6 +240,24 @@ const BibleSettingsMenu: React.FC = () => {
               />
               <span className="text-sm text-text-primary">{t('ui.preferences.showRedLetter')}</span>
             </label>
+
+            {/* Translator-supplied words */}
+            <div>
+              <label htmlFor={`${panelId}-supplied`} className={labelClass} title={t('ui.preferences.suppliedWordsHint')}>
+                {t('ui.preferences.suppliedWords')}
+              </label>
+              <select
+                id={`${panelId}-supplied`}
+                value={parseSuppliedWordsStyle(pane.suppliedWords)}
+                onChange={(e) => updatePane('bible', { suppliedWords: parseSuppliedWordsStyle(e.target.value) })}
+                className={selectClass}
+                style={selectStyle}
+                data-testid="bible-settings-supplied"
+              >
+                <option value="italic">{t('ui.preferences.suppliedWordsItalic')}</option>
+                <option value="plain">{t('ui.preferences.suppliedWordsPlain')}</option>
+              </select>
+            </div>
 
             {/* Text width for the view on screen; Parallel fills the pane and has none. */}
             {width && (

@@ -35,6 +35,29 @@ test.describe('Bible Pane', () => {
     await expect(verse16).toContainText(/God.*loved/i);
   });
 
+  test('shows the words of Christ in red and supplied words in italics', async ({ window }) => {
+    // John 3:16 is red-letter; "[unto him]" ends 3:34, which is not.
+    const red = window.locator('[data-testid="verse-16"] .christ-words').first();
+    const italic = window.locator('[data-testid="verse-34"] .supplied');
+    await expect(italic).toHaveText(['unto', 'him.']);
+    await expect(italic.first()).toHaveCSS('font-style', 'italic');
+
+    const plain = window.locator('[data-testid="verse-34"] .word:not(.supplied)').first();
+    await expect(plain).toHaveCSS('font-style', 'normal');
+    const plainColor = await plain.evaluate((el) => getComputedStyle(el).color);
+    await expect(red).not.toHaveCSS('color', plainColor);
+  });
+
+  test('the gear panel can show supplied words plain', async ({ window }) => {
+    await window.locator('[data-testid="passage-settings"]').click({ force: true });
+    const choice = window.locator('[data-testid="bible-settings-supplied"]');
+    await expect(choice).toHaveValue('italic');
+    const word = window.locator('[data-testid="verse-34"] .supplied').first();
+    await expect(word).toHaveCSS('font-style', 'italic');
+    await choice.selectOption('plain', { force: true });
+    await expect(word).toHaveCSS('font-style', 'normal');
+  });
+
   test.describe('Navigation', () => {
     test('should navigate to next and previous chapter', async ({ window }) => {
       const heading = window.locator('[data-testid="bible-chapter-heading"]');

@@ -45,7 +45,7 @@ function CellEnglish({ cell, resolved }: { cell: InterlinearCell; resolved?: Res
           // it does for the plain verse (a wash cannot bridge stacked cells,
           // so no next word is passed).
           const attrs = wordRenderAttrs(0, cell.wordStart + offset, [], {
-            isChristWords: word.isChristWords, isDivineName: word.isDivineName,
+            isChristWords: word.isChristWords, isDivineName: word.isDivineName, isSupplied: word.isSupplied,
             hasTrailingSpace: false, nextWordIndex: null,
           }, paint);
           const isLastPainted = offset === cell.englishWords.length - 1;
@@ -62,6 +62,7 @@ function CellEnglish({ cell, resolved }: { cell: InterlinearCell; resolved?: Res
         const classes = [
           word.isChristWords ? 'christ-words' : '',
           word.isDivineName ? 'divine-name' : '',
+          word.isSupplied ? 'supplied' : '',
         ].filter(Boolean).join(' ');
         const isLast = offset === cell.englishWords.length - 1;
         return (

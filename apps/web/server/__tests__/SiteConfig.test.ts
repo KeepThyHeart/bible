@@ -575,6 +575,13 @@ describe('SiteConfig', () => {
   });
 
   describe('featureModules', () => {
+    it('switches every optional module off when site-config.json is malformed', () => {
+      writeFileSync(join(tempDir, 'site-config.json'), '{ "featureModules": { "games": false }, }');
+      const modules = new SiteConfig(tempDir).featureModules;
+      expect(modules).toMatchObject({ games: false, present: false, 'word-study': false });
+      expect(Object.values(modules).every((on) => on === false)).toBe(true);
+    });
+
     const write = (featureModules: unknown) =>
       writeFileSync(join(tempDir, 'site-config.json'), JSON.stringify({ featureModules }));
 
