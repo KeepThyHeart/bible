@@ -22,6 +22,8 @@ import {
   type PassageMarkupLabels,
 } from './copyFormats';
 import { buildVerseContext, formatExpansion, loadInsertOptions } from './verseExpansionService';
+import { remapVersesForDisplay } from '@bible/core/browser';
+import { getReferenceNumbering } from './referenceNumbering';
 import { getVersesCached, type CachedVerse } from './verseFetchCache';
 
 /** The part of a search result a copy needs. */
@@ -120,10 +122,12 @@ function escapeHtmlText(text: string): string {
 
 /** One passage: the clipboard pair, plus the bare HTML body for composing several. */
 function buildPassagePayload(
-  verses: CachedVerse[],
+  kjvVerses: CachedVerse[],
   translation: string,
   labels: PassageMarkupLabels,
 ): { text: string; html?: string; htmlBody?: string } {
+  // Labels use the app-wide display numbers; the ids stay KJV (remapping is idempotent).
+  const verses = remapVersesForDisplay(kjvVerses, getReferenceNumbering());
   const formatId = getLastUsedPassageFormatId();
   const options = loadInsertOptions(formatId);
   const advanced = loadAdvancedCopyOptions();

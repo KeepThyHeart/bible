@@ -19,11 +19,12 @@ type Appearance = {
   typography: unknown;
   /** The main window's Bible translation: a pop-out has no Bible pane to ask (note reference expansion). */
   activeTranslation: string | null;
+  referenceNumbering: string;
 };
 
 function snapshot(): Appearance {
-  const { theme, globalFontScale, uiControlFontSize, typography } = usePreferencesStore.getState();
-  return { theme, globalFontScale, uiControlFontSize, typography, activeTranslation: getActiveTranslation() };
+  const { theme, globalFontScale, uiControlFontSize, typography, referenceNumbering } = usePreferencesStore.getState();
+  return { theme, globalFontScale, uiControlFontSize, typography, referenceNumbering, activeTranslation: getActiveTranslation() };
 }
 
 /** Main window: publish now and on every change of the appearance fields. */

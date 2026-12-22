@@ -1,6 +1,6 @@
 # Bible Pane
 
-**Last verified:** 2026-09-08
+**Last verified:** 2026-12-04
 
 Core Bible reading and display. Supports parallel Bible view, display modes, verse selection, and context menus.
 
@@ -190,6 +190,8 @@ The preface/heading logic (`isPrefaceVerse`, `getSectionHeading`, the shared `PR
 | `src/ui/utils/verseFormatting.ts` | Verse formatting helpers; book names come from `@bible/core`, the abbreviation table is local |
 | `src/ui/utils/verseParser.ts` | Parses verse reference strings (strict: rejects chapter/verse 0 and reversed ranges) |
 | `src/ui/utils/verseReference.ts` | Verse reference utilities; owns the module-language book-name cache |
+| `src/ui/utils/paneNumbering.ts` | The display-numbering seam (see "Display numbering" below): chapter headings, verse labels, copy input, reference labels and the chapter list in the pane Bible's numbering, over `@bible/core`'s `DisplayNumbering` |
+| `src/ui/components/bible/usePaneNumbering.ts` | Hook: the numbering of the pane's active Bible (or a named one, per parallel column) from `availableBibles` |
 | `packages/core/src/Services/WordIndexing.ts` | Word-level indexing for interlinear alignment (`extractWordsWithFormatting`), DOM-free and shared with the web app via `@bible/core/browser` |
 | `src/ui/utils/selectionUtils.ts` | Text selection utilities for verse copying - a pure operation on the current selection, with no timers of its own |
 | `src/ui/services/verseReferenceParser.ts` | Parses user-entered verse references |
@@ -232,6 +234,20 @@ The preface/heading logic (`isPrefaceVerse`, `getSectionHeading`, the shared `PR
 **Overlays must portal to `<body>`.** dockview's root (`.dv-dockview`) sets `contain: layout`, which makes it the containing block for every `position: fixed` descendant. Anything positioned from `getBoundingClientRect()` or `clientX/clientY` and rendered *inside* a panel therefore measures against the viewport but paints relative to the dockview root, landing off by exactly that root's offset. `VerseContextMenu`, `HighlightMenu` and `FloatingAnnotationToolbar` all `createPortal` to `document.body` for this reason. Note this is a *different* trap from the toolbar-menu one above (`overflow: hidden` clipping, solved by `ToolbarPopover`); a new overlay can hit either.
 
 `FloatingAnnotationToolbar` also places itself **below** the selection by preference (flipping above only when there is no room below) and aligns to the selection's leading edge rather than centring on it - a centred toolbar is wider than most phrase selections and would overhang their left edge. It measures `range.getClientRects()`, not the bounding box: a wrapped selection's bounding box is as wide as the paragraph, and its left edge belongs to no line the reader actually selected.
+
+## Display numbering (Synodal)
+
+When the interface language is Russian (and Preferences > General > Verse numbering is not KJV), every pane shows Synodal numbers, whatever its Bible; in any other language every pane is KJV, including a Russian Bible. Storage, links, notes, cross-references and navigation state stay on KJV verse ids. `services/referenceNumbering.ts` is the one source (`getReferenceNumbering`, `useReferenceNumbering`, `kjvRangesForParsed`, `kjvSpanForNavigation`; the main process mirrors it in `electron/services/mainReferenceNumbering.ts` for the verse-of-the-day notification and the note-link indexer). Pane components label through `utils/paneNumbering.ts` (never ad hoc numbering): `paneChapterLabel` / `paneChapterHeading` give "Psalms 22" for KJV Ps 23 ("114-115" for KJV Ps 116, which is two Synodal chapters), `paneVerseLabel` the verse number (KJV Ps 51:1 is verse 3; "" for a verse whose Synodal counterpart is a title, which shows no number but is never hidden; "115:1" style when a verse belongs to another display chapter), `paneVerses` copies verses with display chapter/verse for the copy, print and context-menu input, and `formatPaneReference` runs KJV ranges through `toDisplayRanges` before the reference engine's formatter. Labels outside the pane (`utils/verseReference.ts`, `utils/verseFormatting.ts`, `utils/referenceLabels.ts` for bookmarks and search rows) convert stored ids the same way.
+
+Wired in: the chapter heading (`BibleHeader`), the toolbar's reference button, the tab title (`useDockviewTitleSync`, `useContentKeyInit`, the pop-out window title, new tabs), verse labels in Standard, Study and Parallel, the select-verse aria label, the verse context menu and Copy/Print dialog, footer links, bookmarks, search results, note names and compile, and the book/chapter picker (it lists the display chapters and verse counts; a picked or typed chapter/verse is converted to KJV before navigating).
+
+Typed references (top search bar, new-tab page, picker, Copy dialog, notes' passage references and "+ Bible Passage", compile lists) are read in the same numbering and converted to KJV once, at the point of navigation or lookup; English book names typed in a Russian interface are read as Synodal too. A reference with no KJV counterpart (Ps 151) is reported as not found. KJV verses no Synodal verse reaches (Isa 3:26, 2 Cor 11:33) cannot be typed in Synodal numbering.
+
+## Default Bible and module-text language
+
+When nothing more specific names a Bible (a fresh session, an empty pane, a new tab with no tab to copy, verse of the day), the default is chosen by one rule. When the UI language is `es`, `pt-BR`, `ru` or `zh-Hans` and a Bible in that content language (`es`, `pt`, `ru`, `zh-Hans`; `pt-BR` matches `pt` by primary subtag) is installed, that Bible is the default instead of KJV (`pickBibleForUiLanguage` in `@bible/core`, `Data/Core/DefaultBible.ts`). It is only a default: a Bible the reader chose (the translation already on screen, a restored tab, a Bible named in a request) always wins, and an English UI, or a UI language with no Bible installed, keeps the KJV-first rule. Traditional-script Chinese UIs (`zh-Hant`, `zh-TW`) get no language default.
+
+Bible, commentary, dictionary and book text containers carry `lang` (the module's `language_code`) and `dir` (from the language's script direction) plus `data-content-dir`. `lang="zh-Hans"` module text gets the serif system stack (Songti SC, SimSun, Noto Serif CJK SC, Source Han Serif SC) and a `zh-Hans` UI the sans stack (PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Source Han Sans SC) after the reader's own UI font, from `packages/ui/css/kth-cjk.css`. System fonts only, specific to `zh-Hans` (Japanese and Traditional Chinese need their own stacks). Line-height stays the pane's own value (1.75 desktop, 1.8 web), which suits Han text.
 
 ## Choosing a verse, and following a link to one
 

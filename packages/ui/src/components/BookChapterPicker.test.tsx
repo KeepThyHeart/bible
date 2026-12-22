@@ -162,6 +162,18 @@ describe('BookChapterPicker: chapter grid', () => {
     expect(onPick).toHaveBeenCalledWith(43, 3);
   });
 
+  it('lists the chapters the app names and sends a grid pick to onPickChapter, not onPick', async () => {
+    const user = userEvent.setup();
+    const onPickChapter = vi.fn();
+    const { onPick } = setup({ chapters: () => [1, 2, 22], onPickChapter, current: { book: 19, chapter: 22 } });
+    await user.click(screen.getByRole('button', { name: 'Psalms' }));
+    expect(screen.getAllByRole('button', { name: /^Psalms chapter \d+$/ })).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Psalms chapter 22' })).toHaveAttribute('aria-current', 'true');
+    await user.click(screen.getByRole('button', { name: 'Psalms chapter 22' }));
+    expect(onPickChapter).toHaveBeenCalledWith(19, 22);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
   it('goes back to the book list with the Back button', async () => {
     const user = userEvent.setup();
     setup();

@@ -22,6 +22,7 @@ This folder contains feature-oriented documentation for the `@bible/desktop` pac
 | [Bible Pane](features/bible-pane.md) | Core Bible reading with multi-tab, parallel view, display modes, and verse interaction |
 | [Interlinear & Study Mode](features/interlinear-study.md) | Study mode with interlinear display, cross-references, footnotes, and verse links |
 | [Commentary](features/commentary.md) | Commentary pane with tree view, reference linking, and multi-commentary support |
+| [Audio Bible](features/audio.md) | Listen to a chapter: downloaded or streamed recordings and on-device Piper speech, follow-along highlight, per-book downloads (flag `audio`) |
 | [Search](features/search.md) | Keyword, advanced, and semantic search, and find-in-page |
 | [Dictionary](features/dictionary.md) | Dictionary/lexicon pane for Strong's and other reference lookups |
 | [Notes & Writing](features/notes-writing.md) | File-backed user notes (browser + rich text editor) and the Prayer pane |
@@ -35,6 +36,7 @@ This folder contains feature-oriented documentation for the `@bible/desktop` pac
 | [Module Management](features/module-management.md) | Module browser, download, repository settings, study/starter packs, and the install policy for already-installed modules |
 | [Updates](features/updates.md) | One Updates view for app and module updates: detection, the header badge, ordered install with progress, store installs |
 | [Backup & Restore](features/backup-restore.md) | User data backup and restore with encryption support |
+| [Accounts & Sync](features/accounts-sync.md) | Optional accounts with end-to-end encrypted sync (flag `accounts`) |
 | [Diagnostics & Issue Reporting](features/diagnostics-reporting.md) | Opt-in crash reports and manual issue reports with local queue and background uploader |
 | [Electron Shell](features/electron-shell.md) | Main process, IPC registration, menus, window management, database providers, build-time `BIBLE_*` configuration, and the product mark |
 | [Sidebar & Layout](features/sidebar-layout.md) | dockview pane layout: groups, tab strip, layout presets, collapsing and resizing |

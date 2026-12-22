@@ -4,7 +4,7 @@ import { useBibleStore, DEFAULT_PANEL_ID } from '../stores/useBibleStore';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { useTextSettingsStore } from '../stores/useTextSettingsStore';
 import { syncPanesWithVerse } from '../stores/syncPanesWithVerse';
-import { SearchResult, StrongsNumberHelper, truncateAtWordBoundary, VerseIdHelper } from '@bible/core';
+import { SearchResult, StrongsNumberHelper, truncateAtWordBoundary, VerseIdHelper, RemoteSemantic } from '@bible/core';
 import { Bdi } from '@bible/ui';
 import { announce } from '../services/announcer';
 import { useNetworkStore } from '../stores/useNetworkStore';
@@ -22,6 +22,8 @@ import { copySearchResults, fetchResultPassages, type CopyableResult } from '../
 import { buildVerseContext } from '../services/verseExpansionService';
 import type { CachedVerse } from '../services/verseFetchCache';
 import { useToastStore } from '../stores/useToastStore';
+import { relabelKjvReference } from '../utils/referenceLabels';
+import { useReferenceNumbering } from '../services/referenceNumbering';
 
 /**
  * How much of a Strong's gloss the search header shows before it is cut.
@@ -87,7 +89,8 @@ interface SearchResultsPaneProps {
  * - Empty/loading/error states
  */
 const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi, panelId }) => {
-  const { t, localizer } = useI18n();
+  const numbering = useReferenceNumbering();
+  const { t, localizer, locale } = useI18n();
   // This tab's own search session (task 0210): several search tabs can be on
   // screen at once, so the pane must not simply show "the" search.
   const {
@@ -311,12 +314,12 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
     if (isSemanticMode) {
       return visibleSemanticResults.map(r => ({
         id: semanticResultId(r),
-        reference: r.reference,
+        reference: relabelKjvReference(r.reference, r.startVerseId, r.endVerseId, numbering),
         copy: { verseId: r.startVerseId, endVerseId: r.endVerseId },
       }));
     }
-    return [...exactAndStemResults, ...fuzzyResults].map(r => ({ id: searchResultId(r), reference: r.reference, copy: r }));
-  }, [isSemanticMode, visibleSemanticResults, exactAndStemResults, fuzzyResults]);
+    return [...exactAndStemResults, ...fuzzyResults].map(r => ({ id: searchResultId(r), reference: relabelKjvReference(r.reference, r.verseId, undefined, numbering), copy: r }));
+  }, [isSemanticMode, visibleSemanticResults, exactAndStemResults, fuzzyResults, numbering]);
 
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
   const selectionAnchorRef = useRef<string | null>(null);
@@ -427,7 +430,7 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
     try {
       await navigateToVerse(result.verseId);
       syncPanesWithVerse(result.verseId);
-      announce(t('a11y.announce.resultOpened', { reference: result.reference }));
+      announce(t('a11y.announce.resultOpened', { reference: relabelKjvReference(result.reference, result.verseId, undefined, numbering) }));
     } catch (error) {
       console.error('Error navigating to verse:', error, result);
     }
@@ -553,6 +556,13 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
   // the query (through the consent dialog when it is needed).
   const tryIdeasSearch = () => { void requestIdeasMode(); };
   const webBlocked = isSemanticMode && semanticNotice?.kind === 'webBlocked';
+  // D2: the installed pack understands English only. When it answered a query that is not English, say so
+  // (the search is never blocked). Online answers (source 'remote') need no note.
+  const onlineConfigured = useSearchStore(s => s.remoteSemanticStatus?.configured ?? false);
+  const englishOnlyNote = isSemanticMode && semanticSource === 'local' && resultsForQuery.trim().length > 0
+    && RemoteSemantic.isLikelyNonEnglishQuery(resultsForQuery, locale)
+    ? t(onlineConfigured ? 'searchResultsPane.semanticNote.englishOnly' : 'searchResultsPane.semanticNote.englishOnlyNoOnline')
+    : null;
 
   const semanticNote = (() => {
     if (!semanticNotice || semanticNotice.kind === 'webBlocked') return null;
@@ -818,6 +828,16 @@ const SearchResultsPane: React.FC<SearchResultsPaneProps> = ({ dockviewPanelApi,
                 {t('remoteConsent.getPack')}
               </button>
             )}
+          </div>
+        )}
+
+        {!isLoading && !error && englishOnlyNote && !webBlocked && (
+          <div
+            className="px-md py-sm border-b border-accent-soft text-sm text-text-secondary"
+            data-testid="semantic-note-english-only"
+            role="status"
+          >
+            {englishOnlyNote}
           </div>
         )}
 
@@ -1227,6 +1247,7 @@ interface SearchResultItemProps {
 }
 
 const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, onContextMenu, onCopy, onSelectionKey, selected, currentModule, lastClicked, approximate }) => {
+  const numbering = useReferenceNumbering();
   const { t } = useI18n();
   // The verse text follows its module's language, not the UI's.
   const resultLanguage = useBibleModuleLanguage(result?.module ?? currentModule);
@@ -1307,7 +1328,7 @@ const SearchResultItem: React.FC<SearchResultItemProps> = ({ result, onClick, on
                 approximate ? 'text-text-secondary' : 'text-accent-strong'
               }`}
             >
-              <Bdi>{result.reference}</Bdi>
+              <Bdi>{relabelKjvReference(result.reference, result.verseId, undefined, numbering)}</Bdi>
             </span>
 
             {/* Module Badge (if not current module) */}
@@ -1375,6 +1396,7 @@ interface SemanticResultItemProps {
 }
 
 const SemanticResultItem: React.FC<SemanticResultItemProps> = ({ result, onClick, onContextMenu, onCopy, onSelectionKey, selected, lastClicked }) => {
+  const numbering = useReferenceNumbering();
   const { t } = useI18n();
   // Format similarity as percentage
   const similarityPercent = Math.round(result.similarity * 100);
@@ -1424,7 +1446,7 @@ const SemanticResultItem: React.FC<SemanticResultItemProps> = ({ result, onClick
             {lastClicked && <span className="sr-only">{t('searchResultsPane.lastClickedSrLabel')}</span>}
             {selected && <span className="sr-only">{t('searchResultsPane.selectedSrLabel')}</span>}
             <span className="text-sm font-bold text-accent-strong group-hover:text-accent-strong">
-              <Bdi>{result.reference}</Bdi>
+              <Bdi>{relabelKjvReference(result.reference, result.startVerseId, result.endVerseId, numbering)}</Bdi>
             </span>
 
             {/* Level Badge */}

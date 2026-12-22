@@ -54,10 +54,34 @@ export function openPresentReceiver(joinCode: string, options: { preview?: boole
   let latest: PresentState | null = null;
   let closedByServer = false;
 
-  const source = new EventSource(
-    `${API_BASE}/api/present/j/${encodeURIComponent(joinCode)}/stream${options.preview ? '?preview=1' : ''}`,
-  );
-  const localChannel = openLocalChannel(joinCode);
+  let currentCode = joinCode;
+  let source = openSource(currentCode);
+  let localChannel = openLocalChannel(currentCode);
+  let unsubscribeLocal: () => void = () => {};
+
+  function openSource(code: string): EventSource {
+    return new EventSource(
+      `${API_BASE}/api/present/j/${encodeURIComponent(code)}/stream${options.preview ? '?preview=1' : ''}`,
+    );
+  }
+
+  /**
+   * The controller replaced the join code. This stream is told in its next frame,
+   * but its own URL still holds the old code, which would 404 on any reconnect:
+   * move to the new one.
+   */
+  function followCode(code: string): void {
+    if (closedByServer || code === currentCode) return;
+    currentCode = code;
+    const old = source;
+    source = openSource(code);
+    wire(source);
+    old.close();
+    unsubscribeLocal();
+    localChannel.close();
+    localChannel = openLocalChannel(code);
+    unsubscribeLocal = localChannel.subscribe(state => accept(state, 'local'));
+  }
 
   function accept(state: PresentState, origin: 'network' | 'local'): void {
     if (!isNewer(latest, { origin, state })) return;
@@ -72,58 +96,62 @@ export function openPresentReceiver(joinCode: string, options: { preview?: boole
     emit({ type: 'state', state });
   }
 
-  source.addEventListener('state', event => {
-    let next: PresentState;
-    try {
-      next = JSON.parse((event as MessageEvent<string>).data) as PresentState;
-    } catch {
-      // A frame we cannot read is not a reason to change what is displayed.
-      return;
-    }
-    accept(next, 'network');
-  });
+  function wire(src: EventSource): void {
+    src.addEventListener('state', event => {
+      let next: PresentState;
+      try {
+        next = JSON.parse((event as MessageEvent<string>).data) as PresentState;
+      } catch {
+        // A frame we cannot read is not a reason to change what is displayed.
+        return;
+      }
+      accept(next, 'network');
+      if (next.session?.joinCode) followCode(next.session.joinCode);
+    });
 
-  const unsubscribeLocal = localChannel.subscribe(state => accept(state, 'local'));
+    src.addEventListener('closed', event => {
+      let reason: PresentClosedPayload['reason'] = 'ended';
+      try {
+        reason = (JSON.parse((event as MessageEvent<string>).data) as PresentClosedPayload).reason;
+      } catch {
+        // Fall back to the generic ending.
+      }
+      closedByServer = true;
+      // Stop reconnecting: EventSource treats a closed stream as a failure to
+      // retry rather than an answer, and there is nothing left to reconnect to.
+      src.close();
+      emit({ type: 'closed', reason });
+    });
 
-  source.addEventListener('closed', event => {
-    let reason: PresentClosedPayload['reason'] = 'ended';
-    try {
-      reason = (JSON.parse((event as MessageEvent<string>).data) as PresentClosedPayload).reason;
-    } catch {
-      // Fall back to the generic ending.
-    }
-    closedByServer = true;
-    // Stop reconnecting: EventSource treats a closed stream as a failure to
-    // retry rather than an answer, and there is nothing left to reconnect to.
-    source.close();
-    emit({ type: 'closed', reason });
-  });
+    src.onerror = () => {
+      if (closedByServer || src !== source) return;
+      // A fatal error (the browser gave up: the server answered 404) before any
+      // state ever arrived means the code is unknown or expired. A network drop
+      // leaves the source CONNECTING and retrying, so it never lands here.
+      if (latest === null && src.readyState === 2) {
+        // A fatal close is also what a proxy 502 or a captive portal causes: ask
+        // the state endpoint, and only a 404/410 means the code is unknown.
+        void fetch(`${API_BASE}/api/present/j/${encodeURIComponent(currentCode)}/state`)
+          .then(res => {
+            if (closedByServer) return;
+            if (res.status === 404 || res.status === 410) {
+              closedByServer = true;
+              emit({ type: 'closed', reason: 'unknown' });
+            } else {
+              emit({ type: 'reconnecting' });
+            }
+          })
+          .catch(() => emit({ type: 'reconnecting' }));
+        return;
+      }
+      // Deliberately no payload: EventSource is already retrying on its own,
+      // and every caller already knows what it last had.
+      emit({ type: 'reconnecting' });
+    };
+  }
 
-  source.onerror = () => {
-    if (closedByServer) return;
-    // A fatal error (the browser gave up: the server answered 404) before any
-    // state ever arrived means the code is unknown or expired. A network drop
-    // leaves the source CONNECTING and retrying, so it never lands here.
-    if (latest === null && source.readyState === 2) {
-      // A fatal close is also what a proxy 502 or a captive portal causes: ask
-      // the state endpoint, and only a 404/410 means the code is unknown.
-      void fetch(`${API_BASE}/api/present/j/${encodeURIComponent(joinCode)}/state`)
-        .then(res => {
-          if (closedByServer) return;
-          if (res.status === 404 || res.status === 410) {
-            closedByServer = true;
-            emit({ type: 'closed', reason: 'unknown' });
-          } else {
-            emit({ type: 'reconnecting' });
-          }
-        })
-        .catch(() => emit({ type: 'reconnecting' }));
-      return;
-    }
-    // Deliberately no payload: EventSource is already retrying on its own,
-    // and every caller already knows what it last had.
-    emit({ type: 'reconnecting' });
-  };
+  wire(source);
+  unsubscribeLocal = localChannel.subscribe(state => accept(state, 'local'));
 
   return {
     subscribe(onEvent) {

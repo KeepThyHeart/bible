@@ -20,6 +20,8 @@ export interface BibleModule {
   language_code?: string;
   version?: string;
   database_path: string;
+  /** Numbering the Bible is displayed in: "synodal" or "kjv" (default). Ids stay KJV. */
+  display_versification?: 'kjv' | 'synodal';
 }
 
 // Display mode options

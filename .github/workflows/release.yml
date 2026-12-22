@@ -282,6 +282,8 @@ jobs:
                       MSSTORE_IDENTITY_NAME MSSTORE_PUBLISHER MSSTORE_PUBLISHER_DISPLAY_NAME; do
             [ -n "${!name}" ] || unset "$name"
           done
+          # Release builds never bake feature flags in (VITE_KTH_FLAGS is for demo and test builds).
+          if [ -n "${VITE_KTH_FLAGS:-}" ]; then echo "VITE_KTH_FLAGS must be empty for a release build" >&2; exit 1; fi
           pnpm --filter @bible/desktop run package:code-only:${{ matrix.target }} --publish ${{ (github.event_name == 'push' && !matrix.store) && 'always' || 'never' }}
 
       # --- SignPath (Windows) -------------------------------------------------

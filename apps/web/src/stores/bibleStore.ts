@@ -86,6 +86,12 @@ export interface BibleTab {
    */
   followNav?: boolean;
   /**
+   * Where the audio player is in this tab (reading, paused, finished, or ready to resume), as a verse
+   * id; null when the player is closed. While it is in the chapter shown, the URL names this verse
+   * and carries the audio marker (`#/KJV/23/5/12/listen`). Set only through `setAudioPlace`.
+   */
+  audioPlace?: number | null;
+  /**
    * Monotonic counter identifying the newest load started for this tab.
    *
    * Every chapter fetch takes a copy before awaiting and re-checks it after,
@@ -175,8 +181,14 @@ function isValidChapter(book: number, chapter: number): boolean {
   return Number.isInteger(book) && Number.isInteger(chapter) && !!max && chapter >= 1 && chapter <= max;
 }
 
-/** `#/MODULE/book/chapter[/verse]` — the shape `updateHash` writes. */
-const HASH_PATTERN = /^#\/([^/]+)\/(\d+)\/(\d+)(?:\/(\d+))?\/?$/; // trailing slash tolerated (W-025)
+/**
+ * `#/MODULE/book/chapter[/verse[/listen]]` — the shape `updateHash` writes. `/listen` (group 5) is
+ * the audio marker: the audio player was open at that verse. Trailing slash tolerated (W-025).
+ */
+const HASH_PATTERN = /^#\/([^/]+)\/(\d+)\/(\d+)(?:\/(\d+)(?:\/(listen))?)?\/?$/;
+
+/** The URL suffix that marks the verse as the audio player's place. */
+export const LISTEN_SEGMENT = 'listen';
 
 /**
  * How to write a reader hash. A user navigation to a different chapter pushes a
@@ -1063,6 +1075,48 @@ class BibleStore extends Store {
     this.notify();
   }
 
+  /**
+   * The audio player's place in a tab (see `BibleTab.audioPlace`); null when the player closes.
+   * Only the URL follows it: no selection, no scroll, no history entry, no saved session.
+   */
+  setAudioPlace(tabId: string, verseId: number | null): void {
+    const tab = this.tabs.find(t => t.id === tabId);
+    if (!tab || (tab.audioPlace ?? null) === verseId) return;
+    tab.audioPlace = verseId;
+    if (tab.id === this.activeTabId) this.updateHash();
+  }
+
+  /**
+   * A URL with the audio marker (`#/KJV/23/5/12/listen`) was opened: the audio module takes it
+   * (`takeListenRequest`) and opens the player, paused, at that verse. Left alone (audio off), the
+   * marker just disappears from the URL.
+   */
+  listenRequest: { tabId: string; verseId: number } | null = null;
+
+  takeListenRequest(): { tabId: string; verseId: number } | null {
+    const r = this.listenRequest;
+    this.listenRequest = null;
+    return r;
+  }
+
+  /**
+   * Audio stopped at this verse: make it the tab's selected verse, so Study follows it and a later
+   * Listen resumes there. Unlike a click, it never scrolls (no `pendingScrollVerse`), adds no history
+   * entry and works on any tab, not just the active one. A shift-click range collapses to the verse.
+   */
+  markAudioStop(tabId: string, verseId: number): void {
+    const tab = this.tabs.find(t => t.id === tabId);
+    if (!tab || tab.studyVerse === verseId && !tab.selectionEndVerse && !tab.hiddenStudyVerse) return;
+    tab.previewVerse = null;
+    tab.previewVerseEnd = null;
+    tab.selectionEndVerse = null;
+    tab.hiddenStudyVerse = null;
+    tab.studyVerse = verseId;
+    if (tab.id === this.activeTabId) this.syncCommentaryToSelection();
+    this.saveSession();
+    this.notify();
+  }
+
   setActiveTab(tabId: string): void {
     if (this.activeTabId === tabId) return;
 
@@ -1387,6 +1441,17 @@ class BibleStore extends Store {
         noteStudyHash(hash);
         return;
       }
+      // The audio player's place in this chapter wins: the URL names the verse being read (or where
+      // it paused) with the audio marker, so a reload or a saved link reopens the player there.
+      const place = tab.audioPlace;
+      if (place != null && Math.floor(place / 1000) === tab.book * 1000 + tab.chapter) {
+        const listenHash = `${hash}/${place % 1000}/${LISTEN_SEGMENT}`;
+        if (window.location.hash !== listenHash) {
+          if (hashWriteMode(window.location.hash, listenHash, userNav) === 'push') history.pushState(null, '', listenHash);
+          else history.replaceState(null, '', listenHash);
+        }
+        return;
+      }
       // A deep link that names a verse (`#/ASV/43/3/16`) keeps naming one, following
       // the selection, so a reload lands on the verse the reader is on.
       const current = window.location.hash.match(HASH_PATTERN);
@@ -1459,9 +1524,12 @@ class BibleStore extends Store {
       tab.moduleName = module;
     }
 
+    if (match[5] && verse && tab) this.listenRequest = { tabId: tab.id, verseId: book * 1_000_000 + chapter * 1000 + verse };
     // The URL already is the user's step (Back, a hand-edit): rewrite it in place, never push.
     // `replace`: Back/Forward already moved the URL; do not append a duplicate to the tab's own history.
     await this.navigateTo(book, chapter, verse, { fromHash: true, replace: true });
+    // Audio may already be listening for it (a marked link opened while the app runs).
+    if (this.listenRequest) this.notify();
     return true;
   }
 
@@ -1470,6 +1538,7 @@ class BibleStore extends Store {
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify({
         tabs: this.tabs.map(t => ({
+          id: t.id,
           moduleAbbr: t.moduleAbbr,
           book: t.book,
           chapter: t.chapter,
@@ -1512,8 +1581,10 @@ class BibleStore extends Store {
           // where their cached text came from; assume it matched, which is what
           // it did whenever no load was in flight at save time.
           const restoredVersesModule = tabData.versesModule ?? restoredModule;
+          // The saved id is kept, so whatever was saved per tab (the audio resume point) finds its tab again.
+          const savedId = typeof tabData.id === 'string' && tabData.id && !this.tabs.some(t => t.id === tabData.id) ? tabData.id : null;
           const tab: BibleTab = {
-            id: newTabId(),
+            id: savedId ?? newTabId(),
             moduleAbbr: restoredModule,
             moduleName: restoredModule,
             book: tabData.book,

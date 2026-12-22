@@ -24,6 +24,7 @@ export interface AvailableBible {
   name: string;
   language_code?: string;
   version?: string;
+  display_versification?: 'kjv' | 'synodal';
 }
 
 export interface WordSelection {

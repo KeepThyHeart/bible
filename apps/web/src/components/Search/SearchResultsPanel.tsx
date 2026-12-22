@@ -7,7 +7,8 @@ import { bibleStore } from '../../stores/bibleStore';
 import { offlineStore } from '../../stores/offlineStore';
 import { announce } from '../../utils/announcer';
 import { useStore } from '../../hooks/useStore';
-import { SemanticNote } from './SemanticNote';
+import { SemanticNote, EnglishOnlyNote, engineIsLocalFor } from './SemanticNote';
+import { remoteConsentStore } from '../../search/remote/consentStore';
 import { SearchResultItem } from './SearchResultItem';
 import { SearchDistributionChart, type SearchDistributionMode } from './SearchDistributionChart';
 import { parseVerseId } from '../../utils/verseId';
@@ -53,6 +54,7 @@ export function SearchResultsPanel({ onNavigate, onOpenStrongsEntry }: SearchRes
   const searchedModule = useStore(searchStore, () => searchStore.searchedModule);
   const searchedModules = useStore(searchStore, () => searchStore.searchedModules);
   const semanticMeta = useStore(searchStore, () => searchStore.semanticMeta);
+  const remoteConsentConfigured = useStore(remoteConsentStore, () => remoteConsentStore.configured);
   const keywordMatchCount = useStore(searchStore, () => searchStore.keywordMatchCount);
   const canLoadMore = useStore(searchStore, () => searchStore.canLoadMore);
   const loadingMore = useStore(searchStore, () => searchStore.loadingMore);
@@ -456,6 +458,9 @@ export function SearchResultsPanel({ onNavigate, onOpenStrongsEntry }: SearchRes
           </div>
         )}
         {!loading && searchType === 'semantic' && <SemanticNote meta={semanticMeta} />}
+        {!loading && searchType === 'semantic' && !searchError && query.trim() && (
+          <EnglishOnlyNote query={query} engineIsLocal={engineIsLocalFor(semanticMeta, remoteConsentConfigured)} />
+        )}
         {!loading && searchType === 'semantic' && keywordMatchCount > 0 && results.length > 0 && semanticMeta?.source !== 'keyword' && (
           <div class="search-panel-inline__keyword-banner">
             {t('search.keywordBanner', { count: keywordMatchCount })}{' '}

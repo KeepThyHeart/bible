@@ -6,6 +6,7 @@ import type { NoteHighlight } from '../notes/types';
 import type { PlanItem } from '../notes/notesStore';
 import { isSwipeLeft, rangeOnWall } from './planLogic';
 import type { HighlightRange } from '../../lib/protocol';
+import { itemDialogStore } from '../items/itemDialogStore';
 import { focusFirstMenuItem, handleMenuKey, useExclusiveMenu } from '../../lib/menuKeys';
 
 export interface PlanRowProps {
@@ -135,6 +136,9 @@ export function PlanRow(props: PlanRowProps) {
                     <i class="fa-solid fa-highlighter" aria-hidden="true" />{t('present.phone.editVerse')}
                   </button>
                 )}
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); itemDialogStore.open({ mode: 'edit', itemId: entry.id }); }}>
+                  <i class="fa-solid fa-pen" aria-hidden="true" />{t('present.phone.editItem', { defaultValue: 'Edit' })}
+                </button>
                 <button type="button" role="menuitem" disabled={props.index === 0} onClick={() => { setMenuOpen(false); props.onMove('up'); }}>
                   <i class="fa-solid fa-arrow-up" aria-hidden="true" />{t('present.phone.moveUp')}
                 </button>

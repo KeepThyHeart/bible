@@ -1,0 +1,341 @@
+/**
+ * Today's queue (task 0219): which verses to practise now, in what order.
+ *
+ * Pure and DOM-free; `now` always arrives as an argument. "Done today" is
+ * derived from attempt timestamps (`lastPractisedAt`), never stored.
+ */
+
+import type { PassageView, Rung, RungView } from './types';
+import { RUNG_ORDER } from './types';
+import { isActivitySatisfied, isOptionalRung, WELL_LEARNED_LEVEL } from './ladder';
+import { localDayStart } from './status';
+
+/** Most brand-new verses started per local day. */
+export const MAX_NEW_PER_DAY = 3;
+/** Rough practice time per verse, used for the minutes estimate. */
+export const SECONDS_PER_VERSE = 30;
+
+/** Midnight local time for the day containing `ms` (one function, shared with `status.ts`). */
+export const startOfLocalDay = localDayStart;
+
+function startOfNextLocalDay(ms: number): number {
+  const d = new Date(ms);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+
+/**
+ * The activity a verse's Practice button should start: the applicable one due
+ * soonest; else the first applicable one below level 4; else the hardest one.
+ * Null when nothing applies.
+ */
+export function suggestedRung(rungs: readonly RungView[], now: number): Rung | null {
+  return pickSuggestedRung(
+    rungs.filter((r) => r.applicable).map((r) => ({ rung: r.rung, dueAt: r.dueAt, level: r.level })),
+    now,
+  );
+}
+
+/**
+ * The one rule behind every "which activity next" decision (Today's queue, the
+ * verse page, Add and start): the candidate due soonest; else the first in
+ * ladder order below level 4; else the hardest. Optional rungs (recite) are
+ * ignored. Pass only the applicable candidates.
+ */
+export function pickSuggestedRung(
+  candidates: readonly { rung: Rung; dueAt: number | null; level: number }[],
+  now: number,
+): Rung | null {
+  const applicable = candidates.filter((r) => !isOptionalRung(r.rung));
+  if (applicable.length === 0) return null;
+
+  const due = applicable.filter((r) => r.dueAt !== null && r.dueAt <= now);
+  if (due.length > 0) {
+    due.sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0));
+    return due[0]!.rung;
+  }
+
+  for (const rung of RUNG_ORDER) {
+    const rv = applicable.find((r) => r.rung === rung);
+    if (rv && rv.level < WELL_LEARNED_LEVEL) return rv.rung;
+  }
+  return applicable[applicable.length - 1]!.rung;
+}
+
+export type VerseStatus = 'new' | 'learning' | 'known';
+
+export interface VerseStatusInfo {
+  status: VerseStatus;
+  /** Min dueAt over applicable non-optional rungs; null if none scheduled. */
+  nextReviewAt: number | null;
+  /** Any applicable non-optional rung with dueAt <= now. */
+  dueNow: boolean;
+  /** Any non-optional rung practised at or after the start of today. */
+  doneToday: boolean;
+  /** Not new, and its first practice was today. */
+  startedToday: boolean;
+  /** The suggested rung has a resume point. */
+  paused: boolean;
+}
+
+export function verseStatus(
+  pv: PassageView,
+  now: number,
+  dayStart: number = startOfLocalDay(now),
+): VerseStatusInfo {
+  const core = pv.rungs.filter((r) => !isOptionalRung(r.rung));
+  const applicable = core.filter((r) => r.applicable);
+
+  const status: VerseStatus = core.every((r) => r.attempts === 0)
+    ? 'new'
+    : pv.wellLearned
+      ? 'known'
+      : 'learning';
+
+  let nextReviewAt: number | null = null;
+  let dueNow = false;
+  for (const r of applicable) {
+    if (r.dueAt === null) continue;
+    if (nextReviewAt === null || r.dueAt < nextReviewAt) nextReviewAt = r.dueAt;
+    if (r.dueAt <= now) dueNow = true;
+  }
+
+  const doneToday = core.some((r) => (r.lastPractisedAt ?? 0) >= dayStart && r.lastPractisedAt != null);
+
+  let first: number | null = null;
+  for (const r of core) {
+    if (r.firstPractisedAt == null) continue;
+    if (first === null || r.firstPractisedAt < first) first = r.firstPractisedAt;
+  }
+  const startedToday = status !== 'new' && first !== null && first >= dayStart;
+
+  const sug = suggestedRung(pv.rungs, now);
+  const paused = sug !== null && (pv.rungs.find((r) => r.rung === sug)?.resume ?? null) !== null;
+
+  return { status, nextReviewAt, dueNow, doneToday, startedToday, paused };
+}
+
+/** Verses first practiced today; pass the all-lists passages for the global new-verse cap. */
+export function countStartedToday(passages: readonly PassageView[], now: number): number {
+  const dayStart = startOfLocalDay(now);
+  return passages.filter((pv) => verseStatus(pv, now, dayStart).startedToday).length;
+}
+
+export interface TodayItem {
+  passageId: number;
+  reference: string;
+  moduleId: string;
+  verseCount: number;
+  kind: 'review' | 'new';
+  rung: Rung;
+  dueAt: number | null;
+  paused: boolean;
+}
+
+export interface TodayQueue {
+  /** Remaining today, in order. */
+  items: TodayItem[];
+  reviewCount: number;
+  newCount: number;
+  /** Verses in scope done today. */
+  doneToday: number;
+  /** Verses in scope. */
+  totalVerses: number;
+  /** First new verse not in `items` ("Learn a new verse"). */
+  nextNewAvailable: TodayItem | null;
+  /** Earliest future local day with reviews, and how many verses share it. */
+  upcoming: { day: number; count: number } | null;
+  /** Rough estimate; 0 when items is empty. */
+  minutes: number;
+}
+
+interface Entry {
+  pv: PassageView;
+  info: VerseStatusInfo;
+  rung: Rung | null;
+}
+
+function toItem(e: Entry, kind: 'review' | 'new'): TodayItem {
+  const rv = e.pv.rungs.find((r) => r.rung === e.rung);
+  return {
+    passageId: e.pv.passage.id,
+    reference: e.pv.passage.reference,
+    moduleId: e.pv.passage.moduleId,
+    verseCount: e.pv.passage.verseCount,
+    kind,
+    rung: e.rung!,
+    dueAt: rv?.dueAt ?? null,
+    paused: e.info.paused,
+  };
+}
+
+function byDueThenAdded(a: Entry, b: Entry): number {
+  const ad = a.info.nextReviewAt ?? Infinity;
+  const bd = b.info.nextReviewAt ?? Infinity;
+  if (ad !== bd) return ad < bd ? -1 : 1;
+  return byAdded(a, b);
+}
+
+function byAdded(a: Entry, b: Entry): number {
+  if (a.pv.passage.addedAt !== b.pv.passage.addedAt) return a.pv.passage.addedAt - b.pv.passage.addedAt;
+  return a.pv.passage.id - b.pv.passage.id;
+}
+
+function byPosition(a: Entry, b: Entry): number {
+  const ap = a.pv.passage.position ?? Infinity;
+  const bp = b.pv.passage.position ?? Infinity;
+  if (ap !== bp) return ap < bp ? -1 : 1;
+  return byAdded(a, b);
+}
+
+/**
+ * New verses in Today order (design 4e): one sequence per list, ordered by `position` (unset last), then
+ * `addedAt`, then id; then a k-way merge that always takes the head with the oldest `addedAt` (ties: id).
+ * Until a list is reordered this is exactly "oldest added first".
+ */
+function mergeNewByList(news: readonly Entry[]): Entry[] {
+  const lists = new Map<number, Entry[]>();
+  for (const e of news) {
+    const seq = lists.get(e.pv.passage.collectionId);
+    if (seq) seq.push(e);
+    else lists.set(e.pv.passage.collectionId, [e]);
+  }
+  const seqs = [...lists.values()].map((seq) => seq.sort(byPosition));
+  const heads = seqs.map(() => 0);
+  const out: Entry[] = [];
+  for (;;) {
+    let best = -1;
+    for (let i = 0; i < seqs.length; i++) {
+      if (heads[i]! >= seqs[i]!.length) continue;
+      if (best === -1 || byAdded(seqs[i]![heads[i]!]!, seqs[best]![heads[best]!]!) < 0) best = i;
+    }
+    if (best === -1) return out;
+    out.push(seqs[best]![heads[best]!++]!);
+  }
+}
+
+export function todayQueue(
+  passages: readonly PassageView[],
+  now: number,
+  opts: { dayStart?: number; skipped?: ReadonlySet<number>; startedToday?: number } = {},
+): TodayQueue {
+  const dayStart = opts.dayStart ?? startOfLocalDay(now);
+  const skipped = opts.skipped;
+  const entries: Entry[] = passages.map((pv) => ({
+    pv,
+    info: verseStatus(pv, now, dayStart),
+    rung: suggestedRung(pv.rungs, now),
+  }));
+  const open = entries.filter(
+    (e) => e.rung !== null && !e.info.doneToday && !(skipped?.has(e.pv.passage.id) ?? false),
+  );
+
+  const reviews = open.filter((e) => e.info.dueNow && e.info.status !== 'new').sort(byDueThenAdded);
+  const news = mergeNewByList(open.filter((e) => e.info.status === 'new'));
+  // Callers that see only one list pass the count across all lists.
+  const startedToday = opts.startedToday ?? entries.filter((e) => e.info.startedToday).length;
+  const room = Math.max(0, MAX_NEW_PER_DAY - startedToday);
+
+  const items = [
+    ...reviews.map((e) => toItem(e, 'review')),
+    ...news.slice(0, room).map((e) => toItem(e, 'new')),
+  ];
+  const nextNew = news[room];
+
+  // Upcoming: earliest future day with reviews among non-new verses.
+  const days = new Map<number, number>();
+  for (const e of entries) {
+    if (e.info.status === 'new') continue;
+    let day: number | null = null;
+    if (e.info.doneToday && e.info.dueNow) day = startOfNextLocalDay(now);
+    else if (e.info.nextReviewAt !== null && e.info.nextReviewAt > now) {
+      day = startOfLocalDay(e.info.nextReviewAt);
+    }
+    if (day !== null) days.set(day, (days.get(day) ?? 0) + 1);
+  }
+  let upcoming: TodayQueue['upcoming'] = null;
+  for (const [day, count] of days) {
+    if (upcoming === null || day < upcoming.day) upcoming = { day, count };
+  }
+
+  const minutes = items.length
+    ? Math.max(
+        1,
+        Math.round((items.reduce((s, i) => s + Math.min(i.verseCount, 12), 0) * SECONDS_PER_VERSE) / 60),
+      )
+    : 0;
+
+  return {
+    items,
+    reviewCount: reviews.length,
+    newCount: Math.min(room, news.length),
+    doneToday: entries.filter((e) => e.info.doneToday).length,
+    totalVerses: passages.length,
+    nextNewAvailable: nextNew ? toItem(nextNew, 'new') : null,
+    upcoming,
+    minutes,
+  };
+}
+
+/**
+ * The first applicable core activity, in ladder order, that is not yet satisfied (its own level 4,
+ * or carried down from a harder one). Null when every one is satisfied or none applies. This is
+ * what "keep learning this verse" should open: never an activity the verse has already finished.
+ */
+export function nextUnfinishedRung(rungs: readonly RungView[]): Rung | null {
+  for (const rung of RUNG_ORDER) {
+    if (isOptionalRung(rung)) continue;
+    const rv = rungs.find((r) => r.rung === rung);
+    if (!rv || !rv.applicable) continue;
+    if (!isActivitySatisfied(rungs, rung)) return rung;
+  }
+  return null;
+}
+
+/** Share of applicable core activities satisfied, 0..1 (0 with none). */
+function finishedFraction(rungs: readonly RungView[]): number {
+  const core = rungs.filter((r) => r.applicable && !isOptionalRung(r.rung));
+  if (core.length === 0) return 0;
+  return core.filter((r) => isActivitySatisfied(rungs, r.rung)).length / core.length;
+}
+
+/**
+ * The "Practice more" order (once today is done, or any time the user wants to keep going), minus
+ * `visited`. It clears as much as possible without breaking the spacing:
+ *
+ *   1. every started verse that is due now (even if done today), earliest due first, at its due
+ *      activity;
+ *   2. verses still being learned (started, not learned) that are not due, closest to finished
+ *      first (ties: list position, then oldest added), at their next unfinished activity;
+ *   3. verses not started yet, in Today's new-verse order. No daily new-verse cap here: the cap
+ *      paces the default queue, and this is the user choosing to do more.
+ *
+ * Learned verses whose next review is not due are left out: practising them early would only
+ * spin wheels (and push their schedule on). When only those remain the order is empty and the
+ * caller shows the all-caught-up state.
+ */
+export function anywayOrder(
+  passages: readonly PassageView[],
+  now: number,
+  visited: ReadonlySet<number>,
+  includeLearned = false,
+): TodayItem[] {
+  const dayStart = startOfLocalDay(now);
+  const entries: Entry[] = passages
+    .filter((pv) => !visited.has(pv.passage.id))
+    .map((pv) => ({ pv, info: verseStatus(pv, now, dayStart), rung: suggestedRung(pv.rungs, now) }))
+    .filter((e) => e.rung !== null);
+  const due = entries.filter((e) => e.info.status !== 'new' && e.info.dueNow).sort(byDueThenAdded);
+  const learning = entries
+    .filter((e) => e.info.status === 'learning' && !e.info.dueNow)
+    .map((e) => ({ e: { ...e, rung: nextUnfinishedRung(e.pv.rungs) ?? e.rung }, done: finishedFraction(e.pv.rungs) }))
+    .sort((a, b) => b.done - a.done || byPosition(a.e, b.e))
+    .map((x) => x.e);
+  const fresh = mergeNewByList(entries.filter((e) => e.info.status === 'new'));
+  // "Practice anyway" (a list's own button): learned verses not yet due come last, soonest review first.
+  const rest = includeLearned
+    ? entries.filter((e) => e.info.status !== 'new' && e.info.status !== 'learning' && !e.info.dueNow).sort(byDueThenAdded)
+    : [];
+  return [...due, ...learning, ...rest].map((e) => toItem(e, 'review')).concat(fresh.map((e) => toItem(e, 'new')));
+}

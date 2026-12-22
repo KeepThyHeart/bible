@@ -10,9 +10,9 @@ import type { AudioCapabilities, AudioVoice, IAudioProvider, ITtsEngine } from '
 import { audioStore } from '../audioStore';
 import type { AudioSystem } from '../audioStore';
 import { bibleStore } from '../../../stores/bibleStore';
-import { AudioPlayer } from './AudioPlayer';
-import { AudioSourceResolver } from './AudioSourceResolver';
-import { FakeOutput, FakeProvider, FakeTtsEngine } from './testing';
+import { AudioPlayer } from '@bible/audio';
+import { AudioSourceResolver } from '@bible/audio';
+import { FakeOutput, FakeProvider, FakeTtsEngine } from '@bible/audio/testing';
 import type { VerseData } from '../../../types';
 
 export const flush = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise<void>(r => setTimeout(r, 0)); };
@@ -65,6 +65,9 @@ export function buildUiRig(opts: { recordings?: boolean; engine?: boolean; layou
   const system: AudioSystem = {
     player, resolver, config: { base: '/audio', recorded: true, engines: [] }, languageOf: () => 'en',
     engines: withEngine ? new Map<string, ITtsEngine>([['fake', engine]]) : new Map(),
+    // The stop timer's estimate: the fixture text, a paragraph at verses 1 and 3.
+    chapterText: async (_m, b, c) => chapterVerses(b, c).map(v => ({ verse: v.verse, text: v.text, paragraphStart: v.verse === 1 || v.verse === 3 })),
+    chapterCount: b => (b === 43 ? 3 : 0),
   };
   audioStore.init(system, { getItem: k => storage.get(k) ?? null, setItem: (k, v) => { storage.set(k, v); } });
   if (opts.layout) audioStore.setLayout(opts.layout);

@@ -1,11 +1,18 @@
-/** The playback speed: a button showing the rate ("1.25×"); pressing it opens a pop-up of the speeds the current source supports. */
+/**
+ * The playback speed: a button showing the rate ("1.25×"); pressing it opens a pop-up with a slider
+ * (in the current source's own steps and range: recordings 0.05, generated speech 0.1) and the usual
+ * speeds as quick picks.
+ */
+
+/** Slider step when the source names none. */
+const SLIDER_STEP = 0.05;
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
 import { Popover } from '@bible/ui';
 import { audioStore } from '../audioStore';
 import { useStore } from '../../../hooks/useStore';
-import { RATE_PRESETS, effectiveRate } from '../lib/audioPrefs';
+import { RATE_PRESETS, effectiveRate } from '@bible/audio';
 import { formatRate } from './AudioControls';
 
 export function AudioSpeedControl({ large }: { large?: boolean }) {
@@ -59,7 +66,7 @@ export function AudioSpeedControl({ large }: { large?: boolean }) {
       <button
         type="button"
         ref={btnRef}
-        class="audio-speed__btn"
+        class={`audio-speed__btn${large ? ' audio-tool' : ''}`}
         disabled={!range}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -68,20 +75,44 @@ export function AudioSpeedControl({ large }: { large?: boolean }) {
         data-testid="audio-speed-button"
         onClick={() => setOpen(o => !o)}
       >
-        {formatRate(shown)}
+        {large ? (
+          <>
+            <span class="audio-speed__value">{formatRate(shown)}</span>
+            <span class="audio-tool__caption">{t('audio.speed.label')}</span>
+          </>
+        ) : formatRate(shown)}
       </button>
       <Popover
         open={open && options.length > 0}
         anchor={open && btnRef.current ? btnRef.current.getBoundingClientRect() : null}
         onClose={() => setOpen(false)}
         label={t('audio.speed.label')}
-        width={148}
-        estimatedHeight={options.length * 38 + 12}
+        width={232}
+        estimatedHeight={options.length * 38 + 72}
         align="center"
         autoFocus
         className="audio-popover audio-speed__menu"
         insideRefs={[btnRef]}
       >
+        <label class="audio-speed__slider">
+          <span class="audio-speed__slider-value" aria-hidden="true">{formatRate(shown)}</span>
+          <input
+            type="range"
+            min={range?.min ?? 0.5}
+            max={range?.max ?? 2}
+            step={range?.step ?? SLIDER_STEP}
+            value={shown}
+            aria-label={t('audio.speed.label')}
+            aria-valuetext={formatRate(shown)}
+            data-testid="audio-speed-slider"
+            onInput={e => {
+              const step = range?.step ?? SLIDER_STEP;
+              const v = Math.round(parseFloat((e.target as HTMLInputElement).value) / step) * step;
+              if (Number.isFinite(v)) audioStore.setPrefs({ rate: Math.round(v * 100) / 100 });
+            }}
+            onKeyDown={e => { if (e.key === 'Escape') onListKey(e); }}
+          />
+        </label>
         <ul class="audio-speed__list" role="listbox" aria-label={t('audio.speed.label')} ref={listRef} onKeyDown={onListKey}>
           {options.map(r => (
             <li key={r} role="presentation">

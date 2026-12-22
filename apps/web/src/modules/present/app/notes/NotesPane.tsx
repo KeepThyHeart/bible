@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../../../hooks/useStore';
-import { focusCommandBox } from '../../lib/command';
+import { SegmentedControl } from '@bible/ui';
+import { AddSplitButton } from '../items/AddSplitButton';
+import { itemDialogStore } from '../items/itemDialogStore';
 import { LazyNotesEditor } from './editor/LazyNotesEditor';
 import type { InsertKind } from './editor/Toolbar';
 import { ItemChooser } from './ItemChooser';
 import { notesStore } from './notesStore';
 import { PlanOutline } from './PlanOutline';
+import { SelectionPopup } from './SelectionPopup';
+import { SuggestionBar } from './SuggestionBar';
 import './notesPane.css';
 
 const PHONE_QUERY = '(max-width: 759px)';
@@ -27,17 +31,26 @@ function useIsPhone(): boolean {
 
 type View = 'notes' | 'plan';
 
+const VIEW_KEY = 'present-notes-view';
+function readView(): View {
+  try { return localStorage.getItem(VIEW_KEY) === 'notes' ? 'notes' : 'plan'; } catch { return 'plan'; }
+}
+
 /**
- * The Notes column: the service's rich-text notes (autosaved), with the
- * detection decorations and the green Play gutter, and a Notes | Plan toggle
- * (the Plan view is the outline of the notes' items). The service menu lives
- * in the app bar.
+ * The left column: the service plan (default) or the raw rich-text notes, a
+ * Plan | Raw notes switch (remembered per device) and "+ Add". Items open in
+ * the shared item dialog; only highlight clicks use the small chooser popover.
  */
 export function NotesPane() {
   const { t } = useTranslation();
   const phone = useIsPhone();
-  const [view, setView] = useState<View>('notes');
+  const [view, setViewState] = useState<View>(readView);
+  const setView = (v: View) => {
+    setViewState(v);
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: not remembered */ }
+  };
   useStore(notesStore, () => notesStore.doc);
+  const initialized = useStore(notesStore, () => notesStore.initialized);
   const chooser = notesStore.chooser;
 
   useEffect(() => {
@@ -45,30 +58,9 @@ export function NotesPane() {
     void notesStore.init();
   }, [t]);
 
+  // "+ Insert" in the editor toolbar: the same dialog as "+ Add" (a verse is a passage).
   const onInsertRequest = (kind: InsertKind) => {
-    if (kind === 'hymn') {
-      notesStore.openChooser({ mode: 'insert', anchor: new DOMRect(window.innerWidth / 3, 120, 0, 0) });
-    } else if (kind === 'quote') {
-      notesStore.addQuoteLine();
-    } else {
-      focusCommandBox();
-    }
-  };
-
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const VIEWS = ['notes', 'plan'] as const;
-  // WAI-ARIA tabs: roving tabindex; Left/Right/Home/End move and activate.
-  const onTabKey = (event: KeyboardEvent) => {
-    const at = VIEWS.indexOf(view);
-    let next = -1;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (at + 1) % VIEWS.length;
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (at - 1 + VIEWS.length) % VIEWS.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = VIEWS.length - 1;
-    if (next < 0) return;
-    event.preventDefault();
-    setView(VIEWS[next]);
-    tabsRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+    itemDialogStore.open({ mode: 'new', destination: 'plan', kind: kind === 'verse' ? 'passage' : kind });
   };
 
   const showEditor = !phone && view === 'notes';
@@ -78,33 +70,25 @@ export function NotesPane() {
       <div class="pz-notes__head">
         <h2 class="pz-pane__title pz-notes__title">{t('present.app.notes')}</h2>
         {!phone && (
-          <>
-            <div
-              class="pz-notes__toggle"
-              role="tablist"
-              ref={tabsRef}
-              aria-label={t('present.notes.viewsLabel', { defaultValue: 'Notes views' })}
-              onKeyDown={onTabKey}
-            >
-              {VIEWS.map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={view === v}
-                  tabIndex={view === v ? 0 : -1}
-                  class={`pz-notes__tab${view === v ? ' is-active' : ''}`}
-                  onClick={() => setView(v)}
-                >
-                  {t(`present.notes.view.${v}`)}
-                </button>
-              ))}
-            </div>
-          </>
+          <SegmentedControl
+            label={t('present.notes.viewsLabel', { defaultValue: 'Notes views' })}
+            value={view}
+            onChange={(id) => setView(id === 'notes' ? 'notes' : 'plan')}
+            options={[
+              { id: 'plan', label: t('present.notes.view.plan', { defaultValue: 'Plan' }) },
+              { id: 'notes', label: t('present.notes.view.notes', { defaultValue: 'Raw notes' }) },
+            ]}
+          />
         )}
+        <div class="pz-notes__head-actions">
+          <AddSplitButton destination="plan" onPick={(kind) => itemDialogStore.open({ mode: 'new', destination: 'plan', kind })} />
+        </div>
       </div>
       <div class="pz-notes__body">
-        {showEditor ? (
+        {showEditor && <SuggestionBar />}
+        {showEditor && !initialized ? (
+          <div class="notes-editor notes-editor--loading" aria-busy="true" />
+        ) : showEditor ? (
           <LazyNotesEditor
             doc={notesStore.doc}
             onChange={notesStore.onDocChange}
@@ -113,12 +97,14 @@ export function NotesPane() {
             onShowAtCaret={notesStore.showAtCaret}
             onInsertRequest={onInsertRequest}
             label={t('present.app.notes')}
+            placeholder={t('present.notes.placeholder', { defaultValue: 'Type or paste notes here. References such as John 3:16, lines such as “Hymn: Amazing Grace” and “Quote: …” become things to show. Press the ▶ beside one to put it on the screen.' })}
           />
         ) : (
           <PlanOutline />
         )}
       </div>
-      {chooser && <ItemChooser key={chooser.mode === 'insert' ? 'insert' : chooser.id} target={chooser} />}
+      {showEditor && <SelectionPopup />}
+      {chooser && chooser.mode === 'highlight' && <ItemChooser key={chooser.id} target={chooser} />}
     </section>
   );
 }

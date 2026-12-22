@@ -14,6 +14,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/preact';
 import type { BibleTab } from '../../stores/bibleStore';
 
 // ---- i18n ----------------------------------------------------------------
+vi.mock('../../utils/referenceNumbering', () => ({ getReferenceNumbering: () => 'kjv', useReferenceNumbering: () => 'kjv', onReferenceNumberingChange: () => () => {}, setReferenceNumberingForTests: () => {} }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
@@ -22,6 +23,10 @@ vi.mock('react-i18next', () => ({
 }));
 
 // ---- Module descriptions -------------------------------------------------
+vi.mock('../../stores/settingsStore', () => ({
+  settingsStore: { recentBibleVersions: [] as string[], recordRecentBibleVersion: () => {} },
+}));
+
 vi.mock('../../moduleDescriptions', () => {
   const descriptions: Record<string, { tagline?: string; description: string }> = {
     KJV: { tagline: 'King James Version', description: 'The classic English Bible' },

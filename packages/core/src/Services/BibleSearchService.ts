@@ -33,6 +33,7 @@ import {
   wordsOf,
   type Vocabulary,
 } from './Search/FuzzyMatching';
+import { foldWord, isEnglishLanguage, isPlainWord, plainWordMatch, usesQueryStemming } from '../Data/Access/Fts5/Fts5Language';
 import { hasModuleTable, moduleKeywordIndex } from '../Data/Access/Fts5/ModuleKeywordIndex';
 
 /**
@@ -279,6 +280,7 @@ export class BibleSearchService implements ISearchService {
       moduleUuid: info?.moduleUuid ?? abbreviation,
       moduleType: 'bible',
       contentSha256: info?.contentSha256 ?? '',
+      languageCode: info?.languageCode,
     };
   }
 
@@ -304,6 +306,24 @@ export class BibleSearchService implements ISearchService {
       targets.push(this.indexTargetFor(abbreviation, repository));
     }
     return targets;
+  }
+
+  /** The `language_code` of a registered module (undefined when unknown, which counts as English). */
+  private languageOf(moduleAbbr: string): string | undefined {
+    const repo = this.bibleModules.get(this.canonicalModuleName(moduleAbbr));
+    if (!repo) return undefined;
+    // Cached per repository instance: a reopened module is a new instance, so it is read again.
+    if (this.languageCache.get(repo) === undefined) {
+      this.languageCache.set(repo, { value: repo.getModuleInfo()?.languageCode });
+    }
+    return this.languageCache.get(repo)!.value;
+  }
+  private readonly languageCache = new WeakMap<object, { value: string | undefined }>();
+
+  /** The registered modules among `options`' selection whose language is English. */
+  private englishOnlyOptions<T extends SearchOptions>(options: T): T | null {
+    const names = [...this.getModulesToSearch(options).keys()].filter(n => isEnglishLanguage(this.languageOf(n)));
+    return names.length === 0 ? null : { ...options, modules: names };
   }
 
   /** The inverse of `indexTargetFor()`, via `targetKeyToAbbr`. */
@@ -553,19 +573,23 @@ export class BibleSearchService implements ISearchService {
     if (results.length === 0) {
       const variantQuery = this.generateCharacterVariantQuery(query);
       if (variantQuery && variantQuery !== query) {
+        // English modules only: the ligature spellings are an old-English
+        // artefact, and rewriting 'ae'/'th' in another language would only
+        // search for nonsense.
+        const englishOptions = this.englishOnlyOptions(options);
         const variantParsed = this.parseQuery(variantQuery, options);
         // Re-run the same search type with variant query
-        switch (variantParsed.searchType) {
+        if (englishOptions) switch (variantParsed.searchType) {
           case 'multi-word':
-            results = await this.searchMultiWord(variantParsed.terms || [], options);
+            results = await this.searchMultiWord(variantParsed.terms || [], englishOptions);
             break;
           case 'phrase':
-            results = await this.searchPhrase(variantParsed.phrase || '', options);
+            results = await this.searchPhrase(variantParsed.phrase || '', englishOptions);
             break;
           default:
             // For other search types, try the variant terms directly
             if (variantParsed.terms) {
-              results = await this.searchMultiWord(variantParsed.terms, options);
+              results = await this.searchMultiWord(variantParsed.terms, englishOptions);
             }
             break;
         }
@@ -579,10 +603,16 @@ export class BibleSearchService implements ISearchService {
     //    with the nearest real word (correctSpelling). A query whose words all
     //    exist but never occur together stays empty - nothing suggests a typo.
     if (options.autoFuzzy !== false && results.length < 10 && results.length > 0) {
-      const fuzzyResults = await this.addFuzzyMatches(parsed, results, options);
-      results = [...results, ...fuzzyResults];
+      // English modules only (task 0244, C4): the wildcard supplement, the
+      // spelling correction and their stop-word gate are tuned for English word forms.
+      const englishOptions = this.englishOnlyOptions(options);
+      if (englishOptions) {
+        const fuzzyResults = await this.addFuzzyMatches(parsed, results, englishOptions);
+        results = [...results, ...fuzzyResults];
+      }
     } else if (options.autoFuzzy !== false && results.length === 0) {
-      results = await this.correctSpelling(parsed, options);
+      const englishOptions = this.englishOnlyOptions(options);
+      if (englishOptions) results = await this.correctSpelling(parsed, englishOptions);
     }
 
     // Scope results to the requested book/chapter range.
@@ -819,16 +849,16 @@ export class BibleSearchService implements ISearchService {
             const finalHighlightTerms = highlightTerms.length > 0 ? highlightTerms : terms;
 
             // Create snippet with context
-            const snippet = this.createSnippet(combinedText, finalHighlightTerms, 200);
+            const snippet = this.createSnippet(combinedText, finalHighlightTerms, 200, this.languageOf(moduleAbbr));
 
             allResults.push({
               verseId: firstVerse.verseId,
               verseIds: group,
               module: moduleAbbr,
               reference: this.formatVerseRange(firstVerse.verseId, lastVerse.verseId),
-              text: await this.highlightMatches(combinedText, finalHighlightTerms),
-              snippet: await this.highlightMatches(snippet, finalHighlightTerms),
-              matches: this.extractMatches(combinedText, finalHighlightTerms),
+              text: await this.highlightMatches(combinedText, finalHighlightTerms, this.languageOf(moduleAbbr)),
+              snippet: await this.highlightMatches(snippet, finalHighlightTerms, this.languageOf(moduleAbbr)),
+              matches: this.extractMatches(combinedText, finalHighlightTerms, this.languageOf(moduleAbbr)),
               score: 1.0,
               type: fuzzyDistance > 0 ? 'fuzzy' : 'exact',
             });
@@ -898,9 +928,10 @@ export class BibleSearchService implements ISearchService {
         // 'near' kind escapes plain terms; the fuzzy/prefix-wildcard variant
         // isn't part of that shape, so each term is compiled as its own
         // 'prefix' query and NEAR(...) is assembled from the results.
+        const moduleLanguage = repo.getModuleInfo()?.languageCode;
         const fts5Query = fuzzyDistance > 0
-          ? `NEAR(${terms.map(t => compileKeywordQuery({ kind: 'prefix', stem: t })).join(' ')}, ${distance})`
-          : compileKeywordQuery({ kind: 'near', terms, distance });
+          ? `NEAR(${terms.map(t => compileKeywordQuery({ kind: 'prefix', stem: t }, moduleLanguage)).join(' ')}, ${distance})`
+          : compileKeywordQuery({ kind: 'near', terms, distance }, moduleLanguage);
 
         // Perform proximity search (now at module level)
         const matches = repo.searchBookFTS5(bookNumber, fts5Query);
@@ -941,8 +972,8 @@ export class BibleSearchService implements ISearchService {
               verseId: verse.verseId,
               module: moduleAbbr,
               reference: this.formatReference(verse.verseId),
-              text: await this.highlightMatches(verseText, finalHighlightTerms),
-              matches: this.extractMatches(verseText, finalHighlightTerms),
+              text: await this.highlightMatches(verseText, finalHighlightTerms, this.languageOf(moduleAbbr)),
+              matches: this.extractMatches(verseText, finalHighlightTerms, this.languageOf(moduleAbbr)),
               score: 1.0,
               type: fuzzyDistance > 0 ? 'fuzzy' : 'exact',
             });
@@ -962,16 +993,16 @@ export class BibleSearchService implements ISearchService {
             const finalHighlightTerms = highlightTerms.length > 0 ? highlightTerms : terms;
 
             // Create snippet showing matched terms with context and ellipses
-            const snippet = this.createSnippet(combinedText, finalHighlightTerms, 200);
+            const snippet = this.createSnippet(combinedText, finalHighlightTerms, 200, this.languageOf(moduleAbbr));
 
             allResults.push({
               verseId: firstVerse.verseId,
               verseIds: matchingVerseIds,
               module: moduleAbbr,
               reference: this.formatVerseRange(firstVerse.verseId, lastVerse.verseId),
-              text: await this.highlightMatches(combinedText, finalHighlightTerms),
-              snippet: await this.highlightMatches(snippet, finalHighlightTerms),
-              matches: this.extractMatches(combinedText, finalHighlightTerms),
+              text: await this.highlightMatches(combinedText, finalHighlightTerms, this.languageOf(moduleAbbr)),
+              snippet: await this.highlightMatches(snippet, finalHighlightTerms, this.languageOf(moduleAbbr)),
+              matches: this.extractMatches(combinedText, finalHighlightTerms, this.languageOf(moduleAbbr)),
               score: 1.0,
               type: fuzzyDistance > 0 ? 'fuzzy' : 'exact',
             });
@@ -1207,7 +1238,7 @@ export class BibleSearchService implements ISearchService {
 
           const text = verse.textPlain || verse.text;
           const matches: Match[] = glosses.length > 0
-            ? this.extractMatches(text, glosses)
+            ? this.extractMatches(text, glosses, this.languageOf(moduleAbbr))
             : [];
           // B-167: where the verse's HTML marks the divine name, keep it in the result.
           const { divine, christ } = markedRangesOfVerse(verse, text);
@@ -1215,14 +1246,14 @@ export class BibleSearchService implements ISearchService {
           const highlightedText = hasDivine
             ? markUp(text, 0, text.length, matchRanges(matches), divine ?? [], christ ?? [])
             : glosses.length > 0
-              ? await this.highlightMatches(text, glosses)
+              ? await this.highlightMatches(text, glosses, this.languageOf(moduleAbbr))
               : text;
 
           let snippet: string | undefined;
           if (text.length > 100 && matches.length > 0) {
-            const rawSnippet = this.createSnippet(text, glosses, 120);
-            snippet = (hasDivine ? this.markUpSnippet(text, rawSnippet, matches, divine ?? [], christ ?? []) : null)
-              ?? await this.highlightMatches(rawSnippet, glosses);
+            const rawSnippet = this.createSnippet(text, glosses, 120, this.languageOf(moduleAbbr));
+            snippet = (hasDivine ? this.markUpSnippet(text, rawSnippet, matches, divine ?? [], christ ?? [], this.languageOf(moduleAbbr)) : null)
+              ?? await this.highlightMatches(rawSnippet, glosses, this.languageOf(moduleAbbr));
           }
 
           allResults.push({
@@ -1275,8 +1306,8 @@ export class BibleSearchService implements ISearchService {
     matchType: MatchType
   ): Promise<SearchResult> {
     const text = verse.textPlain || verse.text;
-    const highlightedText = await this.highlightMatches(text, searchTerms);
-    const matches = this.extractMatches(text, searchTerms);
+    const highlightedText = await this.highlightMatches(text, searchTerms, this.languageOf(moduleAbbr));
+    const matches = this.extractMatches(text, searchTerms, this.languageOf(moduleAbbr));
 
     // Create a snippet that prioritizes the matched text (for live search display)
     // Only needed for longer verses where matches might not be visible at the start
@@ -1284,8 +1315,8 @@ export class BibleSearchService implements ISearchService {
     if (text.length > 100 && matches.length > 0) {
       // Use the actual matched terms (not search terms) to ensure fuzzy/stem matches are highlighted
       const matchedTerms = matches.map(m => m.term);
-      const rawSnippet = this.createSnippet(text, matchedTerms.length > 0 ? matchedTerms : searchTerms, 120);
-      snippet = await this.highlightMatches(rawSnippet, matchedTerms.length > 0 ? matchedTerms : searchTerms);
+      const rawSnippet = this.createSnippet(text, matchedTerms.length > 0 ? matchedTerms : searchTerms, 120, this.languageOf(moduleAbbr));
+      snippet = await this.highlightMatches(rawSnippet, matchedTerms.length > 0 ? matchedTerms : searchTerms, this.languageOf(moduleAbbr));
     }
 
     return {
@@ -1362,9 +1393,9 @@ export class BibleSearchService implements ISearchService {
       // ensure fuzzy/stem matches are properly highlighted in the snippet
       const matchedTerms = matches.map(m => m.term);
       const termsForSnippet = matchedTerms.length > 0 ? matchedTerms : searchTerms;
-      const rawSnippet = this.createSnippet(text, termsForSnippet, 120);
-      snippet = (hasDivine ? this.markUpSnippet(text, rawSnippet, matches, divine ?? [], christ ?? []) : null)
-        ?? await this.highlightMatches(rawSnippet, termsForSnippet);
+      const rawSnippet = this.createSnippet(text, termsForSnippet, 120, this.languageOf(moduleAbbr));
+      snippet = (hasDivine ? this.markUpSnippet(text, rawSnippet, matches, divine ?? [], christ ?? [], this.languageOf(moduleAbbr)) : null)
+        ?? await this.highlightMatches(rawSnippet, termsForSnippet, this.languageOf(moduleAbbr));
     }
 
     return {
@@ -1388,7 +1419,7 @@ export class BibleSearchService implements ISearchService {
    * over with match and divine-name markup. Null when a piece cannot be found,
    * so the caller falls back to the plain highlighter.
    */
-  private markUpSnippet(text: string, rawSnippet: string, matches: Match[], divine: TextRange[], christ: TextRange[] = []): string | null {
+  private markUpSnippet(text: string, rawSnippet: string, matches: Match[], divine: TextRange[], christ: TextRange[] = [], language?: string): string | null {
     const lead = rawSnippet.startsWith('...') && !text.startsWith('...');
     const trail = rawSnippet.endsWith('...') && !text.endsWith('...') && rawSnippet.length > 3;
     const core = rawSnippet.slice(lead ? 3 : 0, trail ? -3 : undefined);
@@ -1397,7 +1428,7 @@ export class BibleSearchService implements ISearchService {
     for (const piece of core.split('...')) {
       const at = piece ? text.indexOf(piece, cursor) : -1;
       if (at < 0) return null;
-      parts.push(markUp(text, at, at + piece.length, matchRanges(matches.filter(m => !ENGLISH_STOP_WORDS.has(m.term.toLowerCase()))), divine, christ));
+      parts.push(markUp(text, at, at + piece.length, matchRanges(isEnglishLanguage(language) ? matches.filter(m => !ENGLISH_STOP_WORDS.has(m.term.toLowerCase())) : matches), divine, christ));
       cursor = at + piece.length;
     }
     return (lead ? '...' : '') + parts.join('...') + (trail ? '...' : '');
@@ -1413,7 +1444,13 @@ export class BibleSearchService implements ISearchService {
   private highlighterFor(moduleAbbr: string, repo: IBibleRepository): Fts5Highlighter {
     let highlighter = this.highlighters.get(moduleAbbr);
     if (!highlighter) {
-      highlighter = new Fts5Highlighter(repo.getSql());
+      // A v0.1 module's own `bible_verse_fts` is always Porter and is queried without a
+      // language, so its highlighter must behave the same way (no language = English).
+      highlighter = new Fts5Highlighter(
+        repo.getSql(),
+        undefined,
+        shipsInModuleIndex(repo) ? undefined : repo.getModuleInfo()?.languageCode
+      );
       this.highlighters.set(moduleAbbr, highlighter);
     }
     return highlighter;
@@ -1451,12 +1488,26 @@ export class BibleSearchService implements ISearchService {
    * Highlight matched terms in text
    * Wraps matches in <strong><u>...</u></strong> tags
    */
-  private async highlightMatches(text: string, terms: string[]): Promise<string> {
+  private async highlightMatches(text: string, terms: string[], language?: string): Promise<string> {
     let highlighted = text;
+
+    if (!isEnglishLanguage(language)) {
+      // Folding-aware: marks the text as written ("Señor" for `senor`, "ё" for `е`).
+      const ranges = this.foldedTermRanges(text, terms, language)
+        .sort((a, b) => a.startPos - b.startPos || b.endPos - a.endPos);
+      let out = '';
+      let cursor = 0;
+      for (const r of ranges) {
+        if (r.startPos < cursor) continue;
+        out += `${text.slice(cursor, r.startPos)}<strong><u>${text.slice(r.startPos, r.endPos)}</u></strong>`;
+        cursor = r.endPos;
+      }
+      return out + text.slice(cursor);
+    }
 
     for (const term of terms) {
       // Skip common stop words - they match nearly every verse and add noise
-      if (ENGLISH_STOP_WORDS.has(term.toLowerCase())) continue;
+      if (isEnglishLanguage(language) && ENGLISH_STOP_WORDS.has(term.toLowerCase())) continue;
       const regex = new RegExp(`(${this.escapeRegex(term)})`, 'gi');
       highlighted = highlighted.replace(regex, '<strong><u>$1</u></strong>');
     }
@@ -1465,13 +1516,51 @@ export class BibleSearchService implements ISearchService {
   }
 
   /**
+   * Where each term occurs in `text` when diacritics (and Russian ё) are ignored,
+   * as the module's index ignores them. The fold keeps one character per
+   * character, so offsets are valid in the original text.
+   */
+  private foldedTermRanges(text: string, terms: string[], language?: string): Match[] {
+    const fold = (s: string): string =>
+      Array.from(s).map(ch => {
+        const f = foldWord(ch, language);
+        return f.length === ch.length ? f : ch;
+      }).join('');
+    const folded = fold(text);
+    const out: Match[] = [];
+    for (const term of terms) {
+      const t = fold(term);
+      if (!t) continue;
+      if (usesQueryStemming(language) && isPlainWord(term)) {
+        // Matched as the index matches it: the light stem as a prefix of a word
+        // ("corazones" finds "corazón"), else the whole word; marked to the word's end.
+        const { key, prefix } = plainWordMatch(term, language);
+        const wordRe = new RegExp(`(?<![\\p{L}\\p{N}_])${this.escapeRegex(key)}${prefix ? '[\\p{L}\\p{N}_]*' : '(?![\\p{L}\\p{N}_])'}`, 'gu');
+        let w;
+        while ((w = wordRe.exec(folded)) !== null) {
+          out.push({ term, startPos: w.index, endPos: w.index + w[0].length });
+          if (w[0].length === 0) wordRe.lastIndex++;
+        }
+        continue;
+      }
+      const regex = new RegExp(this.escapeRegex(t), 'g');
+      let m;
+      while ((m = regex.exec(folded)) !== null) {
+        out.push({ term, startPos: m.index, endPos: m.index + t.length });
+      }
+    }
+    return out;
+  }
+
+  /**
    * Extract match positions from text
    */
-  private extractMatches(text: string, terms: string[]): Match[] {
+  private extractMatches(text: string, terms: string[], language?: string): Match[] {
+    if (!isEnglishLanguage(language)) return this.foldedTermRanges(text, terms, language);
     const matches: Match[] = [];
 
     for (const term of terms) {
-      if (ENGLISH_STOP_WORDS.has(term.toLowerCase())) continue;
+      if (isEnglishLanguage(language) && ENGLISH_STOP_WORDS.has(term.toLowerCase())) continue;
       const regex = new RegExp(this.escapeRegex(term), 'gi');
       let match;
 
@@ -1637,12 +1726,16 @@ export class BibleSearchService implements ISearchService {
    * Create snippet with ellipses showing matched terms in context
    * Example: "...Go to the ant, thou sluggard...there is no guide, overseer, or ruler..."
    */
-  private createSnippet(text: string, terms: string[], maxLength: number): string {
+  private createSnippet(text: string, terms: string[], maxLength: number, language?: string): string {
     // Find positions of all matched terms (deduplicated by position to avoid counting overlapping matches)
     const matchPositions: Array<{ pos: number; term: string }> = [];
 
-    for (const term of terms) {
-      if (ENGLISH_STOP_WORDS.has(term.toLowerCase())) continue;
+    if (!isEnglishLanguage(language)) {
+      for (const m of this.foldedTermRanges(text, terms, language)) matchPositions.push({ pos: m.startPos, term: m.term });
+    }
+
+    for (const term of isEnglishLanguage(language) ? terms : []) {
+      if (isEnglishLanguage(language) && ENGLISH_STOP_WORDS.has(term.toLowerCase())) continue;
       const regex = new RegExp(this.escapeRegex(term), 'gi');
       let match;
 
@@ -2450,7 +2543,9 @@ export class BibleSearchService implements ISearchService {
    * @returns Array of suggested query strings
    */
   async getSuggestions(partialQuery: string, _limit: number = 10): Promise<string[]> {
-    return this.parser.getSuggestions(partialQuery);
+    // KJV spelling variants are English-only: offer them only when an English module is registered.
+    const hasEnglish = [...this.bibleModules.keys()].some(n => isEnglishLanguage(this.languageOf(n)));
+    return hasEnglish ? this.parser.getSuggestions(partialQuery) : [];
   }
 
   /**

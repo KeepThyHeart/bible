@@ -1,10 +1,14 @@
 import { Bdi } from '@bible/ui';
 import BibleHeader from './BibleHeader';
 import { contentDirAttrs } from '../utils/contentDirection';
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useContext, useRef, useEffect, useState } from 'react';
 import { useI18n } from '../contexts/useI18n';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
-import { verseLabelText, verseGutterClass } from '../utils/verseLabel';
+import { verseGutterClass } from '../utils/verseLabel';
+import BiblePaneContext from './BiblePaneContext';
+import { ReaderChapterEnd } from '../modules/host/slots';
+import { useReferenceNumbering } from '../services/referenceNumbering';
+import { paneVerseLabel, paneVerseNumbers } from '../utils/paneNumbering';
 import { useVerseLabelWidth } from '../hooks/useVerseLabelWidth';
 import { useBiblePanel } from '../stores/hooks/useBiblePanel';
 import { useCommentaryStore } from '../stores/useCommentaryStore';
@@ -38,6 +42,7 @@ interface ParallelBibleViewProps {
 
 const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId, onChangeVersions }) => {
   const { t, localizer } = useI18n();
+  const numbering = useReferenceNumbering();
   const verseLabelMode = usePreferencesStore(st => st.typography.verseLabelMode);
   const {
     parallelVersions,
@@ -52,6 +57,10 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId, onChange
     extendSelectionTo,
     setParallelVersions,
   } = useBiblePanel(panelId);
+
+  // The pane context is absent in isolated renders; the chapter-end slot then gets a no-op.
+  const paneContext = useContext(BiblePaneContext);
+  const handleNextChapter = paneContext?.handleNextChapter;
 
   const { syncAllPanelsWithVerse } = useCommentaryStore();
   const { syncAllPanelsWithVerse: syncAllNotesPanelsWithVerse } = useNotesStore();
@@ -453,17 +462,17 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId, onChange
                           */
                           <button
                             type="button"
-                            className={`flex-shrink-0 ${verseGutterClass(verseLabelMode, 'parallel')} rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
+                            className={`flex-shrink-0 self-start ${verseGutterClass(verseLabelMode, 'parallel')} rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
                             aria-label={t(
                               'biblePane.selectVerse',
-                              { book: getBookName(verse.book_number), chapter: verse.chapter, verse: verse.verse, },
+                              { book: getBookName(verse.book_number), ...paneVerseNumbers(verse, numbering), },
                             )}
                           >
                             {/* <bdi> rather than a bare <span>: a bare numeral is
                                 weak-directional and would otherwise be reordered
                                 out of its column in RTL scripture. */}
                             <bdi aria-hidden="true" data-verse-label="" className="font-bold text-accent">
-                              {verseLabelText(verseLabelMode, { book: verse.book_number, chapter: verse.chapter, verse: verse.verse }, localizer)}
+                              {paneVerseLabel(verseLabelMode, verse, numbering, localizer)}
                             </bdi>
                           </button>
                         )}
@@ -482,6 +491,14 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId, onChange
           })}
         </tbody>
       </table>
+      <div className="px-xl">
+        <ReaderChapterEnd
+          book={currentBook}
+          chapter={currentChapter}
+          displayMode="parallel"
+          onNext={handleNextChapter ?? (() => {})}
+        />
+      </div>
     </div>
   );
 };

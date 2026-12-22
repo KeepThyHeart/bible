@@ -8,14 +8,15 @@
  */
 import type { WebFeatureModule } from '../moduleHost';
 import { presentManifest } from './manifest';
-import { takeControlLinkFromUrl, takeFollowLinkFromUrl } from './lib/controlLink';
+import { takeControlLinkFromUrl, takeFollowLinkFromUrl, takePairLinkFromUrl } from './lib/controlLink';
 import type { AdoptedSession } from './lib/controlLink';
 import { ensurePresenterRuntime, hasStoredPresenterSession } from './runtime';
 
 /** What the boot probe found; read by the module code. */
-export const presentBoot: { adopted: AdoptedSession | null; followCode: string | null; taken: boolean } = {
+export const presentBoot: { adopted: AdoptedSession | null; followCode: string | null; pairCode: string | null; taken: boolean } = {
   adopted: null,
   followCode: null,
+  pairCode: null,
   taken: false,
 };
 
@@ -49,6 +50,8 @@ function takeLinks(): void {
   if (fromUrl) writeHandoff(fromUrl);
   presentBoot.adopted = fromUrl ?? readHandoff();
   presentBoot.followCode = takeFollowLinkFromUrl();
+  // A screen's pairing QR: the Presenter links that screen once it has a session.
+  presentBoot.pairCode = takePairLinkFromUrl();
 }
 
 export const presentModule: WebFeatureModule = {
@@ -86,9 +89,9 @@ export const presentModule: WebFeatureModule = {
     } catch {
       /* ignore */
     }
-    // A follow link wins (Study, following); a control link adopts the Presenter.
+    // A follow link wins (Study, following); a control link or a pairing link opens the Presenter.
     if (presentBoot.followCode) return { initialApp: 'study', activate: true };
-    if (presentBoot.adopted) return { initialApp: 'present', activate: true };
+    if (presentBoot.adopted || presentBoot.pairCode) return { initialApp: 'present', activate: true };
     // The Presenter's restore policy is 'while-busy': a saved session marks it busy first.
     if (hasStoredPresenterSession()) return { busyApps: ['present'], activate: true };
     return null;

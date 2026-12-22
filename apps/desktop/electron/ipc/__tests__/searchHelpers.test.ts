@@ -11,6 +11,7 @@
  * index rather than a broken filter.
  */
 import { describe, it, expect, vi } from 'vitest';
+import { highlightSearchTerms } from '@bible/core';
 import {
   resolveSearchScope,
   applySearchHighlighting,
@@ -178,6 +179,15 @@ describe('resolveSearchScope — allModules', () => {
     const result = resolveSearchScope('allModules', undefined, INSTALLED);
 
     expect(result.modulesToRegister).toEqual(['KJV', 'ASV', 'WEB']);
+  });
+});
+
+describe('applySearchHighlighting with the real highlighter (non-English text)', () => {
+  it('keeps the highlight on a Chinese hit and a Cyrillic hit', () => {
+    expect(applySearchHighlighting('神爱世人，甚至将他的独生子赐给他们，反得永生。', [{ term: '永生' }], highlightSearchTerms))
+      .toContain('反得<strong><u>永生</u></strong>。');
+    expect(applySearchHighlighting('Ибо так возлюбил Бог мир', [{ term: 'возлюбил' }], highlightSearchTerms))
+      .toBe('Ибо так <strong><u>возлюбил</u></strong> Бог мир');
   });
 });
 

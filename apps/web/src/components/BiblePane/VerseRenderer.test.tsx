@@ -112,6 +112,30 @@ describe('VerseRenderer', () => {
     expect(container.querySelector('.verse__number-left')?.textContent).toBe('16');
   });
 
+  // Display numbering (SPEC 0244 E2): the same stored KJV verse, numbered by the pane's Bible.
+  it('shows KJV Ps 51:1 as verse 3 in a Synodal pane, and as verse 1 in a KJV pane', () => {
+    const verse = makeVerse({ verse_id: 19051001, book_number: 19, chapter: 51, verse: 1 });
+    const synodal = render(<VerseRenderer verse={verse} {...defaultProps} numbering="synodal" />);
+    expect(synodal.container.querySelector('.verse__number-left')?.textContent).toBe('3');
+    expect(synodal.container.querySelector('.verse')?.getAttribute('data-verse-id')).toBe('19051001');
+    synodal.unmount();
+    const kjv = render(<VerseRenderer verse={verse} {...defaultProps} numbering="kjv" />);
+    expect(kjv.container.querySelector('.verse__number-left')?.textContent).toBe('1');
+  });
+
+  it('shows KJV Ps 23:1 as verse 1 (of Synodal Ps 22) in reading mode', () => {
+    const verse = makeVerse({ verse_id: 19023001, book_number: 19, chapter: 23, verse: 1 });
+    const { container } = render(<VerseRenderer verse={verse} {...defaultProps} displayMode="reading" numbering="synodal" />);
+    expect(container.querySelector('.verse__number')?.textContent).toBe('1');
+  });
+
+  it('prints no number for a verse whose Synodal counterpart is a title, but still renders it', () => {
+    const verse = makeVerse({ verse_id: 22001001, book_number: 22, chapter: 1, verse: 1, text_html: 'Synthetic placeholder text' });
+    const { container } = render(<VerseRenderer verse={verse} {...defaultProps} numbering="synodal" />);
+    expect(container.querySelector('.verse__number-left')).toBeNull();
+    expect(container.innerHTML).toContain('Synthetic placeholder text');
+  });
+
   it('does not render verse number when showVerseNumbers is false', () => {
     const verse = makeVerse();
     const { container } = render(<VerseRenderer verse={verse} {...defaultProps} showVerseNumbers={false} />);

@@ -1,17 +1,21 @@
 /**
- * "Today's reading" bar for the Bible pane (task 0073). When an active plan's current day has an
- * unticked reading that overlaps the chapter on screen, a slim bar offers to mark it read. Kept for
- * readers who arrive at the chapter by themselves; a reading opened from the plan views (task 0196) gets
- * the in-text start / end blocks instead, so the bar skips that one. Shows
- * nothing when there are no plans, so a reader without plans pays one IPC call on mount.
+ * The reading's banner for the Bible pane's Study and Parallel views, which cannot draw one among the verses (the
+ * other modes have `StartOfReadingBlock` at the start of the chapter and no bar; task 0073, reworked in task 0222
+ * R3-2). A slim bar for each reading in the chapter (`readingsInChapter`: today's, those of the days near it and the
+ * opened one) names it, offers to mark it read or to go on (`StartActions`) and to go to Reading plans (unless they
+ * are on show beside the Bible). Shows nothing when there are no plans, so a reader without plans pays one IPC call
+ * on mount.
  */
-import React, { useEffect, useMemo, useState } from 'react';
-import { ReadingPlans } from '@bible/core/browser';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../contexts/useI18n';
-import { getReadingPlanService } from '../readingPlansAPI';
+import { openReadingPlans, useReadingPlansShownBeside } from '../openBeside';
 import { useReadingPlanStore } from '../useReadingPlanStore';
-import { useActiveReadingStore } from '../useActiveReadingStore';
-import { useReadingPlanLabels } from './useReadingPlanLabels';
+import { readingsInChapter, useActiveReadingStore } from '../useActiveReadingStore';
+import type { StartBlockModel } from './ReadingBlocks';
+import ReadingPlanMark from './ReadingPlanMark';
+import { startModelOf } from './ReadingPlanVerseBlocks';
+import StartActions from './StartActions';
+import { useStartText } from './useStartText';
 
 interface Props {
   currentBook: number;
@@ -19,78 +23,59 @@ interface Props {
   displayMode?: string;
 }
 
-/** Chapters whose bar was dismissed this session, as `book:chapter`. */
+/** Bars closed this session, as `enrollment:day:index:chapter id`. */
 const dismissed = new Set<string>();
 
-/** True when the reading shares at least one verse with the chapter. */
-export function readingOverlapsChapter(r: ReadingPlans.Reading, book: number, chapter: number): boolean {
-  const first = ReadingPlans.vid(book, chapter, 1);
-  const last = ReadingPlans.vid(book, chapter, 999);
-  return r.start <= last && r.end >= first;
-}
+/** Standard and Reading modes draw a banner before the reading's first verse instead (`StartOfReadingBlock`). */
+const hasVerseBlocks = (displayMode: string | undefined) => displayMode === 'standard' || displayMode === 'reading';
+
+const keyOf = (m: StartBlockModel) => `${m.enrollmentId}:${m.day}:${m.index}:${m.chapterId}`;
+
+const BarRow: React.FC<{ model: StartBlockModel; onDismiss: () => void }> = ({ model, onDismiss }) => {
+  const { t } = useI18n();
+  const startText = useStartText();
+  const shownBeside = useReadingPlansShownBeside();
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const text = startText(model);
+  return (
+    <div
+      ref={rootRef}
+      tabIndex={-1}
+      className="flex items-center gap-sm px-md py-xs text-sm border-b border-border"
+      style={{ backgroundColor: 'var(--theme-bg-secondary)', color: 'var(--theme-text-primary)', outline: 'none' }}
+      role="status"
+    >
+      <ReadingPlanMark />
+      <span className="flex-1 min-w-0 truncate" title={text}>{text}</span>
+      <StartActions model={model} rootRef={rootRef} />
+      {shownBeside ? null : (
+        <button type="button" className="kth-btn kth-btn--sm" onClick={() => { void openReadingPlans(); }}>
+          {t('readingPlans.title')}
+        </button>
+      )}
+      <button type="button" className="kth-btn kth-btn--sm kth-btn--ghost" aria-label={t('readingPlans.bar.dismiss')} onClick={onDismiss}>
+        ×
+      </button>
+    </div>
+  );
+};
 
 const ReadingPlanBar: React.FC<Props> = ({ currentBook, currentChapter, displayMode }) => {
-  const { t } = useI18n();
-  const labels = useReadingPlanLabels();
   const todays = useReadingPlanStore((s) => s.todays);
   const ensureLoaded = useReadingPlanStore((s) => s.ensureLoaded);
+  const info = useActiveReadingStore((s) => s.info);
   const [, bump] = useState(0);
-  // A reading opened from the plan views gets the in-text "end of reading" block (task 0196): no bar for it.
-  const active = useActiveReadingStore((s) => s.ref);
-  // The blocks are drawn in Standard and Reading modes only; elsewhere the bar stays the way to mark it.
-  const blocksDrawn = displayMode === undefined || displayMode === 'standard' || displayMode === 'reading';
 
   useEffect(() => { void ensureLoaded(); }, [ensureLoaded]);
 
-  const matches = useMemo(() => {
-    if (!(currentBook > 0 && currentChapter > 0)) return [];
-    return todays.flatMap((view) => {
-      if (view.day === null || view.dayDone) return [];
-      const hits = view.readings.filter((r) => !r.done && readingOverlapsChapter(r.reading, currentBook, currentChapter)
-        && !(blocksDrawn && active && active.enrollmentId === view.enrollmentId && active.day === view.day && active.index === r.index));
-      return hits.length > 0 ? [{ view, hits }] : [];
-    });
-  }, [todays, currentBook, currentChapter, active, blocksDrawn]);
-
-  const key = `${currentBook}:${currentChapter}`;
-  if (matches.length === 0 || dismissed.has(key)) return null;
-
-  const service = getReadingPlanService();
+  if (hasVerseBlocks(displayMode) || !(currentBook > 0 && currentChapter > 0)) return null;
+  const models = readingsInChapter(todays, info, currentBook, currentChapter)
+    .map((r) => startModelOf(r, currentBook, currentChapter)).filter((m) => !dismissed.has(keyOf(m)));
+  if (models.length === 0) return null;
   return (
     <div className="flex flex-col" data-testid="reading-plan-bar">
-      {matches.map(({ view, hits }) => (
-        <div
-          key={view.enrollmentId}
-          className="flex items-center gap-sm px-md py-xs text-sm border-b border-border"
-          style={{ backgroundColor: 'var(--theme-bg-secondary)', color: 'var(--theme-text-primary)' }}
-          role="status"
-        >
-          <span className="flex-1 min-w-0 truncate">
-            {t('readingPlans.bar.label', {
-              plan: labels.localizePlanName(view.planKey, view.planName),
-              reading: hits.map((h) => labels.formatReading(h.reading)).join('; '),
-            })}
-          </span>
-          <button
-            type="button"
-            className="kth-btn kth-btn--sm"
-            onClick={() => {
-              void (async () => {
-                for (const h of hits) await service.setReadingDone(view.enrollmentId, view.day!, h.index, true, 'reader');
-              })().catch(() => {});
-            }}
-          >
-            {t('readingPlans.bar.markRead')}
-          </button>
-          <button
-            type="button"
-            className="kth-btn kth-btn--sm kth-btn--ghost"
-            aria-label={t('readingPlans.bar.dismiss')}
-            onClick={() => { dismissed.add(key); bump((n) => n + 1); }}
-          >
-            ×
-          </button>
-        </div>
+      {models.map((m) => (
+        <BarRow key={keyOf(m)} model={m} onDismiss={() => { dismissed.add(keyOf(m)); bump((n) => n + 1); }} />
       ))}
     </div>
   );

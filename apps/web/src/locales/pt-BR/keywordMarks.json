@@ -1,0 +1,19 @@
+{
+  "$schema": "../schemas/keywordMarks.schema.json",
+  "keywordMarks": {
+    "button": "Palavras-chave",
+    "buttonTitle": "Marcas de palavras-chave",
+    "toggle": "Marcas de palavras-chave",
+    "showMarks": "Mostrar marcações",
+    "empty": "Nenhuma palavra-chave encontrada neste capítulo.",
+    "count": "{count, plural, one {# ocorrência} other {# ocorrências}}",
+    "show": "Mostrar {label}",
+    "hide": "Ocultar {label}",
+    "next": "Próximo: {label}",
+    "prev": "Anterior: {label}",
+    "approximate": "aprox.",
+    "approximateHint": "Aproximado: encontrado pela forma da palavra, não pela palavra no idioma original",
+    "interlinearNote": "As marcas de Strong's precisam de uma tradução interlinear.",
+    "announce": "{label}, versículo {verse}, {index} de {total}"
+  }
+}

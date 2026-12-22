@@ -1,0 +1,193 @@
+{
+  "$schema": "../schemas/games.schema.json",
+  "games": {
+    "play": {
+      "showOnTv": "Mostrar na TV",
+      "scanOnTv": "Escanear na TV",
+      "tvQr": "QR code para adicionar esta sala a uma TV ou a uma segunda tela",
+      "joinAnother": "Entrar em outra sala",
+      "joining": "Entrando na sala…",
+      "room": "Sala",
+      "startAgain": "Recomeçar"
+    },
+    "common": {
+      "close": "Fechar",
+      "reconnecting": "Reconectando…",
+      "retryNow": "Tentar agora",
+      "tryAgain": "Tentar de novo",
+      "or": "ou",
+      "takeBackControl": "Reassumir o controle",
+      "startGame": "Iniciar o jogo",
+      "away": "(ausente)",
+      "off": "Desativado"
+    },
+    "timer": {
+      "remaining": "Tempo restante",
+      "secondsLeft": "{seconds} segundos restantes",
+      "paused": "Em pausa",
+      "secondsShort": "{seconds}s",
+      "oneSecondLeft": "1 segundo restante"
+    },
+    "frame": {
+      "roomAria": "Sala {code}",
+      "total": "Total",
+      "answered": "Responderam {answered} / {total}",
+      "revealNow": "Revelar agora"
+    },
+    "host": {
+      "newRoom": "Criar uma nova sala",
+      "opening": "Abrindo a sala…",
+      "runningBy": "{name} está conduzindo a sala.",
+      "someone": "Alguém",
+      "runningByOwner": "O dono da sala a está conduzindo.",
+      "roomCodeAria": "Código da sala {code}",
+      "joinAt": "Entre em",
+      "code": "Código",
+      "qrLabel": "QR code para entrar na sala {code}",
+      "playToo": "Jogar também e conduzir daqui",
+      "players": "Jogadores ({total})",
+      "nobodyYet": "Ninguém entrou ainda.",
+      "waitingFirst": "Aguardando o primeiro jogador.",
+      "leaderName": "Líder"
+    },
+    "bar": {
+      "roomMenu": "Menu da sala",
+      "scoresEveryone": "Pontuação: todos",
+      "scoresTopThree": "Pontuação: os três primeiros",
+      "overallWinners": "Vencedores gerais",
+      "managePlayers": "Gerenciar jogadores",
+      "fullStandings": "Classificação completa",
+      "notFinished": "Este jogo ainda não terminou.",
+      "startNewGame": "Iniciar um novo jogo",
+      "keepPlaying": "Continuar jogando",
+      "newGame": "Novo jogo",
+      "endIt": "Encerrar",
+      "closeRoom": "Fechar a sala",
+      "nobodyScored": "Ninguém pontuou ainda.",
+      "askingRoom": "Consultando a sala…",
+      "previousQuestion": "Pergunta anterior",
+      "lastTime": "Da última vez",
+      "referenceOnly": "Apenas para consulta — nada aqui altera a sala.",
+      "requestsLabel": "Pedidos para conduzir a sala",
+      "wantsToRun": "Quer conduzir o jogo",
+      "letThem": "Permitir",
+      "no": "Não",
+      "roomControls": "Controles da sala",
+      "back": "Voltar",
+      "resume": "Continuar",
+      "pause": "Pausar",
+      "skipIt": "Pular",
+      "keepGoing": "Continuar",
+      "skip": "Pular",
+      "nextQuestion": "Próxima pergunta",
+      "scoresEveryoneItem": "Mostrar a pontuação de todos"
+    },
+    "join": {
+      "enterCode": "Digite o código da sala",
+      "codeHelp": "Letras e números que aparecem na tela grande.",
+      "yourName": "Seu nome",
+      "joining": "Entrando…",
+      "joinRoom": "Entrar na sala",
+      "solo": "Jogar sozinho",
+      "codeInvalid": "O código de uma sala tem {length} letras e números, como 5HK27. Confira a tela grande.",
+      "nameNeeded": "Digite seu nome para entrar.",
+      "codeFiltered": "Os códigos de sala usam apenas estes caracteres: {chars}. Os demais foram descartados."
+    },
+    "solo": {
+      "onYourOwn": "Por conta própria — ninguém mais pode ver esta sala.",
+      "start": "Iniciar",
+      "joinInstead": "Entrar em uma sala"
+    },
+    "lobby": {
+      "noBibleBefore": "Nenhum módulo de Bíblia está instalado neste servidor — os jogos baseados em versículos farão a rodada inteira sem mostrar nada. Veja",
+      "noBibleAfter": "para instalar um, ou escolha um jogo que não precise de Bíblia.",
+      "game": "Jogo",
+      "set": "Conjunto",
+      "pickForMe": "Escolher por mim",
+      "translation": "Tradução",
+      "howWellKnown": "Grau de familiaridade",
+      "rounds": "Rodadas",
+      "timePerQuestion": "Tempo por pergunta",
+      "secondsShort": "{value}s",
+      "settings": "Configurações",
+      "teams": "Equipes",
+      "teamsOn": "Ativadas — {teams}",
+      "voteTogether": "Votar em conjunto",
+      "voteOnTeam": "Ativado — cada equipe chega a uma só resposta",
+      "voteOnRoom": "Ativado — a sala chega a uma só resposta",
+      "voteNoticeTeam": "Cada equipe vota em conjunto: a resposta da maioria vale para todos.",
+      "voteNoticeRoom": "A sala vota em conjunto: a resposta da maioria vale para todos.",
+      "buzzLabel": "Como os jogadores pedem a vez",
+      "buzzButtons": "Botões no celular — todos correm para tocar em Achei",
+      "buzzHostCalls": "O anfitrião chama — sem botão no celular, você chama quem achou",
+      "roomTheme": "Tema da sala"
+    },
+    "phone": {
+      "waitingYes": "Aguardando a sala dizer sim",
+      "neverMind": "Deixa pra lá",
+      "waitingStart": "Aguardando a sala começar",
+      "denied": "Desta vez não — tentar de novo?",
+      "runTheGame": "Conduzir o jogo",
+      "inRoomOne": "{total} pessoa na sala",
+      "inRoom": "{total} pessoas na sala",
+      "yourName": "Seu nome:",
+      "team": "Equipe",
+      "othersHere": "Outros aqui",
+      "firstHere": "Ninguém mais por enquanto. Você é o primeiro.",
+      "settings": "Configurações",
+      "yourTheme": "Seu tema",
+      "useRoomTheme": "Usar o tema da sala",
+      "shareRoom": "Compartilhar esta sala",
+      "leaveTitle": "Sair da sala",
+      "leaveQuestion": "Sair da sala?",
+      "leaveRejoin": "Você pode entrar de novo com o mesmo código enquanto a sala estiver aberta.",
+      "stay": "Ficar",
+      "theme": "Tema",
+      "leave": "Sair",
+      "themeCycle": "Tema: {name}. Mudar para o próximo tema",
+      "themeCycleCustom": "Mudar para o próximo tema",
+      "playersCount": "Jogadores: {total}",
+      "lobbyHeading": "Sala de espera"
+    },
+    "brand": {
+      "title": "Jogos Bíblicos em Grupo",
+      "by": "Por Keep Thy Heart"
+    },
+    "home": {
+      "tagline": "Perguntas bíblicas e jogos de festa para um grupo, jogados no celular de cada um.",
+      "join": "Entrar em uma sala",
+      "host": "Criar uma sala"
+    },
+    "app": {
+      "live": "Sala ativa"
+    },
+    "names": {
+      "fillInTheBlank": "Complete a lacuna",
+      "nameThatReference": "Qual é a referência",
+      "whoSaidIt": "Quem disse",
+      "whoAmI": "Quem sou eu",
+      "putInOrder": "Colocar em ordem",
+      "categoryBoard": "Painel de categorias",
+      "swordDrill": "Duelo da espada",
+      "describeIt": "Descreva",
+      "detective": "Detetive"
+    },
+    "scopes": {
+      "wholeBible": "Bíblia inteira",
+      "peopleOfTheBible": "Pessoas da Bíblia"
+    },
+    "familiarity": {
+      "core": "Versículos que todos conhecem",
+      "familiar": "Versículos conhecidos",
+      "broad": "Familiares e um pouco além",
+      "deep": "Para um grupo que lê",
+      "any": "Qualquer lugar da Bíblia"
+    },
+    "errors": {
+      "roomNotFound": "Nenhuma sala usa esse código. Confira o código na tela grande.",
+      "roomsFull": "Este servidor já está hospedando o máximo de salas possível. Tente novamente daqui a pouco.",
+      "offline": "Não foi possível alcançar o servidor. Verifique o Wi-Fi e tente novamente.",
+      "status": "O servidor respondeu {status}."
+    }
+  }
+}

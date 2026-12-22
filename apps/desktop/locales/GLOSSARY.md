@@ -17,8 +17,8 @@ Related docs: [`README.md`](README.md) (how to add a locale, ICU rules, tooling)
 | `ar` | Arabic | **beta (machine-drafted, complete)** | No - review wanted |
 | `he-IL` | Hebrew | **draft (machine-drafted)** | No - review wanted |
 | `fa-IR` | Persian (Iran) | **draft (machine-drafted)** | No - review wanted |
-| `pt-BR` | Portuguese (Brazil) | **draft (machine-drafted)** | No - review wanted |
-| `ru` | Russian | **draft (machine-drafted)** | No - review wanted |
+| `pt-BR` | Portuguese (Brazil) | **beta (machine-drafted, complete)** | No - review wanted |
+| `ru` | Russian | **beta (machine-drafted, complete)** | No - review wanted |
 | `hi` | Hindi | **draft (machine-drafted)** | No - review wanted |
 | `zh-Hans` | Chinese (Simplified) | **beta (machine-drafted, complete)** | No - review wanted |
 

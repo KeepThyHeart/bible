@@ -60,6 +60,12 @@ describe('shipped cache rules', () => {
     }
   });
 
+  it('never cache the versioned sync API (/api/sync/v1/*)', () => {
+    for (const path of ['/api/sync/v1/info', '/api/sync/v1/changes?since=0', '/api/sync/v1/push', '/base/api/sync/v1/devices']) {
+      expect(cacheRuleFor(CACHE_RULES, u(path)), path).toBeUndefined();
+    }
+  });
+
   it('never cache sync even when a later rule is written far too broadly', () => {
     const broad = rule({ id: 'broad', pattern: /.*/, cacheName: 'broad', allowApi: true });
     // The registry test would reject it, but the run-time guard must hold regardless.
@@ -70,7 +76,7 @@ describe('shipped cache rules', () => {
   it('keep the large caches on reset, including the external transformers cache', () => {
     expect(preservedOnReset(CACHE_RULES).sort()).toEqual(
       [
-        'assets-v1', 'audio-chapters-v1', 'audio-manifests-v1', 'embedding-model-v1', 'semantic-index-v1',
+        'assets-v1', 'audio-chapters-v1', 'audio-downloads-v1', 'audio-manifests-v1', 'embedding-model-v1', 'semantic-index-v1',
         'transformers-cache', 'tts-models-v1',
       ].sort(),
     );
@@ -132,7 +138,7 @@ describe('isApiPath', () => {
 
 describe('audio rules', () => {
   it('resolve to the cache names the page writes to', async () => {
-    const { AUDIO_CACHE_NAMES } = await import('../modules/audio/lib/cacheNames');
+    const { AUDIO_CACHE_NAMES } = await import('@bible/audio/cacheNames');
     const names = Object.values(AUDIO_CACHE_NAMES).sort();
     const fromRules = CACHE_RULES.filter(r => r.owner === 'audio').map(resolveCacheName).sort();
     expect(fromRules).toEqual(names);

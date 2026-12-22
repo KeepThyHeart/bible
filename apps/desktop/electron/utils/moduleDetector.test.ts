@@ -32,6 +32,7 @@ vi.mock('electron-log', () => ({
 }));
 
 import { SqliteProvider } from '../providers/SqliteProvider';
+import { displayVersificationOf } from '@bible/core';
 import { initializeMainDatabase } from './initMainDatabase';
 import { detectAndRegisterModules, detectAndRegisterModulesAsync } from './moduleDetector';
 
@@ -58,8 +59,8 @@ const VALID_UUID = '123e4567-e89b-12d3-a456-426614174000';
  * repository or additional tables required - the simplest fixture that still
  * exercises the real scan, not a stub of it.
  */
-function makeBookModuleFile(dbPath: string, opts: { moduleUuid?: string | null; formatVersion?: string | null } = {}): void {
-  const { moduleUuid = VALID_UUID, formatVersion = '0.2' } = opts;
+function makeBookModuleFile(dbPath: string, opts: { moduleUuid?: string | null; formatVersion?: string | null; metadata?: string | null } = {}): void {
+  const { moduleUuid = VALID_UUID, formatVersion = '0.2', metadata = null } = opts;
   const db = new SqliteProvider(dbPath, { readonly: false });
   db.exec(`
     CREATE TABLE module_info (
@@ -69,13 +70,14 @@ function makeBookModuleFile(dbPath: string, opts: { moduleUuid?: string | null; 
       abbreviation TEXT,
       content_version TEXT,
       language_code TEXT,
-      format_version TEXT
+      format_version TEXT,
+      metadata TEXT
     );
   `);
   db.execute(
-    `INSERT INTO module_info (info_id, module_uuid, full_name, abbreviation, content_version, language_code, format_version)
-     VALUES (1, ?, 'Test Book', 'TESTBOOK', '1', 'en', ?)`,
-    [moduleUuid, formatVersion]
+    `INSERT INTO module_info (info_id, module_uuid, full_name, abbreviation, content_version, language_code, format_version, metadata)
+     VALUES (1, ?, 'Test Book', 'TESTBOOK', '1', 'en', ?, ?)`,
+    [moduleUuid, formatVersion, metadata]
   );
   db.close();
 }
@@ -140,6 +142,41 @@ describe.skipIf(!nativeSqliteAvailable)('detectAndRegisterModules - F5 rule tabl
     expect(registeredAbbreviations()).toEqual(['TESTBOOK']);
     // Another callback got to run while the scan was in progress.
     expect(immediates + ticks).toBeGreaterThan(0);
+  });
+
+  describe('module_info.metadata reaches module_metadata.metadata', () => {
+    function registeredMetadata(): string | null {
+      const db = new SqliteProvider(state.mainDbPath, { readonly: true });
+      try {
+        return db.queryOne<{ metadata: string | null }>('SELECT metadata FROM module_metadata')?.metadata ?? null;
+      } finally {
+        db.close();
+      }
+    }
+
+    it('copies display_versification when the scan registers a module', () => {
+      makeBookModuleFile(join(modulesDir, 'book_syn.db'), { metadata: '{"display_versification":"synodal"}' });
+      detectAndRegisterModules();
+      expect(displayVersificationOf(registeredMetadata())).toBe('synodal');
+    });
+
+    it('fills a registered row that has no metadata (bible only) and marks it looked-at', () => {
+      const file = join(modulesDir, 'bible_syn.db');
+      const db = new SqliteProvider(file, { readonly: false });
+      db.exec(`CREATE TABLE module_info (info_id INTEGER PRIMARY KEY, module_uuid TEXT, full_name TEXT, abbreviation TEXT,
+        content_version TEXT, language_code TEXT, format_version TEXT, metadata TEXT);`);
+      db.execute(`INSERT INTO module_info VALUES (1, ?, 'Syn', 'SYN', '1', 'ru', '0.2', ?)`,
+        [VALID_UUID, '{"display_versification":"synodal"}']);
+      db.close();
+      const main = new SqliteProvider(state.mainDbPath, { readonly: false });
+      main.execute(`INSERT INTO module_metadata (module_type, module_name, abbreviation, language_code, installed_date, database_path, is_indexed, features, module_uuid)
+        VALUES ('bible', 'Syn', 'SYN', 'ru', '2026-01-01', 'modules/bible_syn.db', 0, '[]', ?)`, [VALID_UUID]);
+      main.close();
+
+      detectAndRegisterModules();
+
+      expect(displayVersificationOf(registeredMetadata())).toBe('synodal');
+    });
   });
 
   describe('SQLite header (new)', () => {

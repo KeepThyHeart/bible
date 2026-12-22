@@ -341,6 +341,9 @@ function presentViewerDevPlugin(): Plugin {
       server.middlewares.use((req, _res, next) => {
         if (req.url && /^\/present\/v\/[^/?#]+/.test(req.url)) {
           req.url = '/present/viewer.html';
+        } else if (req.url && /^\/present\/screen(?:[/?#]|$)/.test(req.url)) {
+          // The pairing screen (`?join=` is read client-side): the viewer's page again.
+          req.url = '/present/viewer.html';
         } else if (req.url && /^\/present\/solo(?:[/?#]|$)/.test(req.url)) {
           // The solo viewer (`present/solo.html`): a local session, no join code.
           req.url = '/present/solo.html';
@@ -442,11 +445,16 @@ export default defineConfig({
       // Speech engine (task 0151), consumed as source like the entries above. The web app reaches it only
       // through src/speech/ (never the entry chunk) and the dev harness (dev/speech.html, not built).
       '@bible/core/speech': resolve(__dirname, '../../packages/core/src/speech/index.ts'),
+      // Also used by Memory on web (task 0150), which runs @bible/memory in the user-DB worker.
       '@bible/core/recite': resolve(__dirname, '../../packages/core/src/recite/index.ts'),
+      // Memory's core (in the user-DB worker, task 0150) reads the flag table (memory M3 on main).
+      '@bible/core/Settings/FeatureFlags': resolve(__dirname, '../../packages/core/src/Settings/FeatureFlags.ts'),
       '@bible/speech': resolve(__dirname, '../../packages/speech/src/index.ts'),
       // Dev harness only: the hands-free loop and grading are not on the memory core's public surface.
       '@bible/memory/recite': resolve(__dirname, '../../packages/memory/src/core/recite'),
       '@bible/memory/core': resolve(__dirname, '../../packages/memory/src/core/index.ts'),
+      // The lazy "Add to Memory" dialog (reader context menu), consumed as source like core above.
+      '@bible/memory/add-to-memory': resolve(__dirname, '../../packages/memory/src/ui/addToMemoryDialog.ts'),
       // Shared UI kit, consumed as source. Order matters: Vite string aliases
       // match `id === key || id.startsWith(key + '/')` and the first entry wins,
       // so the more specific css entry must precede the bare package entry.
@@ -454,6 +462,8 @@ export default defineConfig({
       '@bible/ui': resolve(__dirname, '../../packages/ui/src/index.ts'),
     },
   },
+  // sqlite-wasm loads its own worker and wasm by URL; pre-bundling breaks that (task 0150).
+  optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
   plugins: [
     brandingPlugin(),
     splashLocalesPlugin(),

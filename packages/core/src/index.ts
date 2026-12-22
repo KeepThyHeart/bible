@@ -24,6 +24,8 @@ export {
   isSingleChapterBook,
 } from './Data/Core/BookNames';
 export { VERSE_COUNTS, verseCount } from './Data/Core/VerseCounts';
+export * from './Data/Versification/SynodalKjv';
+export * from './Data/Versification/DisplayNumbering';
 export {
   createLookUpRegistry, lookUpAll, isLookUpCandidate, normalizeLookUpText, orderLookUpGroups, strongsEntryKey,
 } from './Services/LookUp';
@@ -242,3 +244,10 @@ export { createSemanticVectorSource } from './Services/Similar/semanticVectorSou
 
 // Online meaning search client (bibsearch), consent record and fallback chain (task 0190).
 export * as RemoteSemantic from './RemoteSemantic';
+
+// --- Accounts and sync (task 0150) ---------------------------------------------
+// End-to-end encrypted sync: contracts, crypto, tracking, engine, account client. Browser-safe.
+export * as Sync from './Sync';
+// Core user schema (one DDL for desktop and web) and the Memory tables it owns.
+export { createUserSchema, migrateUserSchema, USER_SCHEMA_DDL, MEMORY_DDL, MEMORY_TABLES, MEMORY_IMPORT_TABLE, installMemorySchema, ensureMemoryPassagePosition } from './Data/UserSchema';
+export type { MemoryTable } from './Data/UserSchema';

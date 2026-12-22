@@ -1,0 +1,21 @@
+{
+  "$schema": "../schemas/measures.schema.json",
+  "measures": {
+    "popup": {
+      "range": "Intervalo",
+      "rangeHint": "conforme o valor usado",
+      "verseNote": "Neste versículo",
+      "usageIllustrative": "Ilustrativo",
+      "usageFigurative": "Figurado",
+      "usageHintIllustrative": "Uma quantia de exemplo; o número exato não é o ponto",
+      "usageHintFigurative": "Uso figurado; o número não deve ser tomado literalmente",
+      "draft": "Rascunho – ainda não revisado",
+      "sources": "Fontes",
+      "units": "Unidades…"
+    },
+    "study": {
+      "title": "Pesos, medidas e dinheiro",
+      "listLabel": "Pesos, medidas e dinheiro neste versículo: {count}"
+    }
+  }
+}

@@ -30,6 +30,12 @@ export interface SemanticRow {
 export interface SemanticSearchExOptions {
   maxResults?: number;
   levels?: string[];
+  /**
+   * The Bible the hits are shown in (the search tab's active Bible). The hosted service only has KJV-based
+   * ids; the rows' text and book names are looked up here by verse id, so a Spanish, Portuguese or Russian
+   * Bible shows its own text. Absent: the app's default Bible.
+   */
+  module?: string;
 }
 
 export interface SemanticSearchExResult {
@@ -46,7 +52,7 @@ export interface SemanticSearchExDeps {
   /** The existing local path; may throw. */
   runLocal: (query: string, options?: SemanticSearchExOptions) => Promise<SemanticRow[]>;
   /** Turn remote hits into rows; hits that cannot be hydrated are dropped. */
-  hydrate: (hits: RemoteSemantic.RemoteHit[]) => SemanticRow[];
+  hydrate: (hits: RemoteSemantic.RemoteHit[], module?: string) => SemanticRow[];
 }
 
 /** True when the semantic toggle should be offered. */
@@ -77,7 +83,7 @@ export async function runSemanticSearchEx(
     remote: online
       ? async () => {
           const res = await deps.service.search(query, { maxResults: options.maxResults });
-          let results = deps.hydrate(res.hits);
+          let results = deps.hydrate(res.hits, options.module);
           if (levels) results = results.filter(r => levels.includes(r.level));
           const rl = res.rateLimit;
           const hasRl = rl && (rl.limit !== undefined || rl.remaining !== undefined || rl.resetAtMs !== undefined);

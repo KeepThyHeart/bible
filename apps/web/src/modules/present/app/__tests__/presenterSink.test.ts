@@ -16,9 +16,10 @@ vi.mock('../../stores/presentStore', () => {
   return { presentStore: store };
 });
 
+import { shownStore } from '../../stores/shownStore';
 import { presentStore } from '../../stores/presentStore';
 import {
-  goLive, presenterIsLive, presenterSend, presenterShow, presenterState, presenterToggleBlank,
+  goLive, presenterIsLive, presenterSend, presenterShow, presenterShowFromNotes, presenterState, presenterToggleBlank,
   seedIntents, setPreliveSessionForTests,
 } from '../presenterSink';
 
@@ -30,6 +31,7 @@ beforeEach(() => {
   store.session = null;
   store.wall = null;
   store.send.mockClear();
+  shownStore.clear();
   started.calls.length = 0;
   setPreliveSessionForTests(createLocalSession({ storage: null, context: ctx }));
 });
@@ -77,7 +79,31 @@ describe('going live', () => {
     expect(started.calls[1]).toEqual({ type: 'show', item: john, index: 4 });
   });
 
+  it('does not blank the screen when the local session is untouched', async () => {
+    await goLive();
+    expect(started.calls).toEqual([]);
+  });
+
+  it('keeps a blank the presenter chose, but adds none', async () => {
+    presenterShow(john, 4);
+    presenterSend({ type: 'blank' });
+    await goLive();
+    expect(started.calls.map((c: any) => c.type)).toEqual(['show', 'blank']);
+  });
+
   it('seeds nothing from an untouched local session', () => {
     expect(seedIntents(presenterState()!)).toEqual([]);
+  });
+});
+
+describe('shown recording', () => {
+  it('records every show as history, including shows from the notes', () => {
+    presenterShow(john, 1);
+    presenterSend({ type: 'show', item: john });
+    expect(shownStore.items).toHaveLength(1);
+    shownStore.clear();
+    presenterShowFromNotes(john, 1);
+    expect(shownStore.items).toHaveLength(1);
+    expect(presenterState()?.live).toEqual(john);
   });
 });

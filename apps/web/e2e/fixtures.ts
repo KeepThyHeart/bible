@@ -18,6 +18,18 @@ const EXPECTED = 'expected-console-problems';
 /** What a deliberately failed request leaves in the console: the browser's own line, or the app's report of the failure. */
 const PROVOKED = /Failed to load resource|net::ERR_|Failed to load module manifest|A preload for .* cross-world service worker/;
 
+const SLOW_PRELOAD = 'tolerate-slow-preload-warning';
+/**
+ * WebKit warns when a modulepreload'd lazy chunk is not executed within ~3 s of the window's load event.
+ * On a loaded machine (the full suite, several workers) a lazy route's chunk graph can take that long to run
+ * even though the page works, so a test that enters such a route cold tolerates exactly that warning, and
+ * nothing else, for itself alone.
+ */
+const SLOW_PRELOAD_TEXT = /was preloaded using link preload but not used within a few seconds from the window's load event/;
+export function tolerateSlowPreloadWarning(reason: string, info?: TestInfo): void {
+  (info ?? base.info()).annotations.push({ type: SLOW_PRELOAD, description: reason });
+}
+
 /** The running test provokes console errors on purpose (offline, a 404 probe...): the guard stays quiet for it alone. */
 export function expectConsoleProblems(reason: string, info?: TestInfo): void {
   (info ?? base.info()).annotations.push({ type: EXPECTED, description: reason });
@@ -32,9 +44,19 @@ export const test = base.extend<{ failOnConsoleProblems: boolean }>({
     context.on('page', p => guard.attach(p));
     await use(context);
     if (!failOnConsoleProblems) return;
-    if (!testInfo.annotations.some(a => a.type === EXPECTED)) { guard.assertClean(); return; }
+    const slowPreload = testInfo.annotations.some(a => a.type === SLOW_PRELOAD);
+    const provoked = testInfo.annotations.some(a => a.type === EXPECTED);
+    // Each annotation excuses only its own kind of message; both can apply to one test.
+    const problems = guard.problems().filter(p => !(slowPreload && p.kind === 'console.warn' && SLOW_PRELOAD_TEXT.test(p.text)));
+    if (!provoked) {
+      if (problems.length > 0) {
+        if (!slowPreload) { guard.assertClean(); return; }
+        throw new Error(`Unexpected console problems:\n${problems.map(p => `  ${p.kind}: ${p.text.split('\n')[0]}`).join('\n')}`);
+      }
+      return;
+    }
     // The test provokes failed requests on purpose; anything else (an exception, an app error) still fails it.
-    const unexpected = guard.problems().filter(p => p.kind === 'pageerror' || !PROVOKED.test(p.text));
+    const unexpected = problems.filter(p => p.kind === 'pageerror' || !PROVOKED.test(p.text));
     if (unexpected.length > 0) {
       throw new Error(`Unexpected console problems in a test that expects failed requests:\n${unexpected.map(p => `  ${p.kind}: ${p.text.split('\n')[0]}`).join('\n')}`);
     }

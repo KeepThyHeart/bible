@@ -10,6 +10,10 @@ export { parseReference, filterBooks, getBookFilterText } from './components/boo
 export type { ParsedReference, ReferenceLookup } from './components/bookReference';
 export { ReferencePicker, DEFAULT_REFERENCE_PICKER_LABELS } from './components/ReferencePicker';
 export type { ReferencePickerLabels, ReferencePickerProps } from './components/ReferencePicker';
+export { VerseSelector, DEFAULT_VERSE_SELECTOR_LABELS } from './components/VerseSelector';
+export type { VerseSelection, VerseSelectorLabels, VerseSelectorProps, VerseTextLookup } from './components/VerseSelector';
+export { mountVerseSelector } from './components/mountVerseSelector';
+export type { VerseSelectorHandle } from './components/mountVerseSelector';
 export { parseReferenceInput, suggestBooks } from './components/referenceInput';
 export type { ReferenceValue, ReferenceInputOptions, ParseReferenceInputResult, BookSuggestion } from './components/referenceInput';
 export { HighlightSwatch, DEFAULT_HIGHLIGHT_SWATCH_LABELS } from './components/HighlightSwatch';
@@ -136,14 +140,20 @@ export type { QuizPanelProps, QuizLabels } from './components/Quiz/types';
 
 export { ReadingPlanTodayCard, DEFAULT_READING_PLAN_TODAY_CARD_LABELS } from './components/ReadingPlans/ReadingPlanTodayCard';
 export type { ReadingPlanTodayCardProps, ReadingPlanTodayCardLabels } from './components/ReadingPlans/ReadingPlanTodayCard';
+export { ReadingPlanWeekStrip, DEFAULT_READING_PLAN_WEEK_STRIP_LABELS } from './components/ReadingPlans/ReadingPlanWeekStrip';
+export type { ReadingPlanWeekStripProps, ReadingPlanWeekStripLabels } from './components/ReadingPlans/ReadingPlanWeekStrip';
+export { ReadingPlanMonthCalendar, DEFAULT_READING_PLAN_MONTH_CALENDAR_LABELS } from './components/ReadingPlans/ReadingPlanMonthCalendar';
+export type { ReadingPlanMonthCalendarProps, ReadingPlanMonthCalendarLabels } from './components/ReadingPlans/ReadingPlanMonthCalendar';
 export { ReadingPlanDayGrid, DEFAULT_READING_PLAN_DAY_GRID_LABELS } from './components/ReadingPlans/ReadingPlanDayGrid';
 export type { ReadingPlanDayGridProps, ReadingPlanDayGridLabels } from './components/ReadingPlans/ReadingPlanDayGrid';
 export { ReadingPlanLibrary, DEFAULT_READING_PLAN_LIBRARY_LABELS } from './components/ReadingPlans/ReadingPlanLibrary';
 export type { ReadingPlanLibraryProps, ReadingPlanLibraryLabels } from './components/ReadingPlans/ReadingPlanLibrary';
 export { WeekdayPicker, DEFAULT_WEEKDAY_PICKER_LABELS, DEFAULT_WEEKDAY_NAMES } from './components/ReadingPlans/WeekdayPicker';
 export type { WeekdayPickerProps, WeekdayPickerLabels } from './components/ReadingPlans/WeekdayPicker';
-export { ReadingPlanBuilderForm, DEFAULT_READING_PLAN_BUILDER_FORM_LABELS } from './components/ReadingPlans/ReadingPlanBuilderForm';
-export type { ReadingPlanBuilderFormProps, ReadingPlanBuilderFormLabels, ReadingPlanBuilderStart } from './components/ReadingPlans/ReadingPlanBuilderForm';
+export { ReadingPlanDayEditor, DEFAULT_READING_PLAN_DAY_EDITOR_LABELS } from './components/ReadingPlans/ReadingPlanDayEditor';
+export type { ReadingPlanDayEditorProps, ReadingPlanDayEditorLabels } from './components/ReadingPlans/ReadingPlanDayEditor';
+export { ReadingPlanAutoFillForm, DEFAULT_READING_PLAN_AUTO_FILL_FORM_LABELS } from './components/ReadingPlans/ReadingPlanAutoFillForm';
+export type { ReadingPlanAutoFillFormProps, ReadingPlanAutoFillFormLabels } from './components/ReadingPlans/ReadingPlanAutoFillForm';
 
 // Direction primitives (task 0076): UI direction provider + hooks, isolated runs, content containers.
 export {
@@ -165,7 +175,7 @@ export type {
 
 // App host surfaces (task 0080).
 export {
-  AppBadge, AppRail, AppTileGrid, AppSheet, AppSwitchButton, AppStage,
+  AppBadge, AppRail, AppTileGrid, AppSheet, AppSwitchButton, aggregateBadge, AppStage,
   DEFAULT_APP_RAIL_LABELS, DEFAULT_APP_TILE_GRID_LABELS,
   AppsPreferences, DEFAULT_APPS_PREFERENCES_LABELS,
 } from './components/apps';
@@ -175,3 +185,31 @@ export type {
   AppNavBadge, AppNavEntry,
   AppsPreferencesProps, AppsPreferencesLabels, AppsPreferencesItem, AppsPreferencesMode,
 } from './components/apps';
+export {
+  SignUpForm, RecoveryCodeStep, SignInForm, RecoverForm, AccountPanel, ChangePasswordForm, PrivacyPanel, SyncStatusBadge,
+  DEFAULT_SIGN_UP_LABELS, DEFAULT_RECOVERY_CODE_LABELS, DEFAULT_SIGN_IN_LABELS, DEFAULT_RECOVER_LABELS,
+  DEFAULT_ACCOUNT_PANEL_LABELS, DEFAULT_CHANGE_PASSWORD_LABELS, DEFAULT_PRIVACY_LABELS, DEFAULT_SYNC_STATUS_LABELS,
+} from './components/Account';
+export type * from './components/Account/types';
+
+// Stock controls: dialog, message box, checkbox/radio, tabs, progress bar, notice (lists, links: CSS only).
+export { Dialog, DEFAULT_DIALOG_LABELS } from './components/Dialog';
+export type { DialogProps, DialogLabels } from './components/Dialog';
+export { MessageBox } from './components/MessageBox';
+export type { MessageBoxProps } from './components/MessageBox';
+export { Checkbox, Radio } from './components/Checkbox';
+export type { CheckboxProps, RadioProps } from './components/Checkbox';
+export { Tabs, tabPanelProps } from './components/Tabs';
+export type { TabsProps, TabItem } from './components/Tabs';
+export { AppPage } from './components/AppPage';
+export type { AppPageProps } from './components/AppPage';
+export { SegmentedControl } from './components/SegmentedControl';
+export type { SegmentedControlProps, SegmentedOption } from './components/SegmentedControl';
+export { ProgressBar } from './components/ProgressBar';
+export type { ProgressBarProps } from './components/ProgressBar';
+export { ProgressRing } from './components/ProgressRing';
+export type { ProgressRingProps } from './components/ProgressRing';
+export { ProgressTile, ProgressTiles } from './components/ProgressTile';
+export type { ProgressTileProps, ProgressTilesProps, ProgressTileTone } from './components/ProgressTile';
+export { Notice } from './components/Notice';
+export type { NoticeProps } from './components/Notice';

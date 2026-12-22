@@ -286,6 +286,22 @@ const PRESETS = {
   tests: EXPECTED_MODULES.filter((m) => m.starter || m.need !== 'optional').map((m) => m.abbr),
 };
 
+/**
+ * The module's own `module_info.metadata` JSON text (it holds
+ * `display_versification`), or null. Copied to `module_metadata.metadata`, which
+ * is what the apps' module lists read.
+ */
+function moduleInfoMetadata(info) {
+  const raw = info && info.metadata;
+  if (typeof raw !== 'string' || raw === '') return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
 /** `module_metadata.module_type` values, mirroring core's MODULE_TYPES. */
 const MODULE_TYPES = new Set([
   'bible', 'commentary', 'dictionary', 'book', 'devotional',
@@ -530,11 +546,11 @@ function upsertModule(db, module, log) {
       `UPDATE module_metadata
           SET module_type = ?, module_name = ?, abbreviation = ?, version = ?,
               language_code = ?, database_path = ?, size_bytes = ?, last_updated = ?,
-              module_uuid = ?
+              module_uuid = ?, metadata = COALESCE(?, metadata)
         WHERE module_id = ?`
     ).run(
       info.module_type, info.full_name, info.abbreviation, info.content_version ?? null,
-      info.language_code ?? 'en', databasePath, size, now, uuid, existing.module_id
+      info.language_code ?? 'en', databasePath, size, now, uuid, moduleInfoMetadata(info), existing.module_id
     );
     if (existing.abbreviation !== info.abbreviation) {
       log.info(`  ${existing.abbreviation} -> ${info.abbreviation} (renamed)`);
@@ -547,11 +563,11 @@ function upsertModule(db, module, log) {
     `INSERT INTO module_metadata
        (module_type, module_name, abbreviation, version, language_code,
         installed_date, last_updated, database_path, size_bytes, is_indexed,
-        features, module_uuid)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '[]', ?)`
+        features, module_uuid, metadata)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '[]', ?, ?)`
   ).run(
     info.module_type, info.full_name, info.abbreviation, info.content_version ?? null,
-    info.language_code ?? 'en', now, now, databasePath, size, info.module_uuid
+    info.language_code ?? 'en', now, now, databasePath, size, info.module_uuid, moduleInfoMetadata(info)
   );
   return 'inserted';
 }
@@ -1160,5 +1176,5 @@ if (require.main === module) {
 
 module.exports = {
   loadSchemaSql, buildReferenceSpace, readModuleInfo, linkSharedModules, nodeVersionProblem,
-  chooseDefaultBible, EXPECTED_MODULES, PRESETS, readStarterPackPresets,
+  chooseDefaultBible, upsertModule, moduleInfoMetadata, EXPECTED_MODULES, PRESETS, readStarterPackPresets,
 };

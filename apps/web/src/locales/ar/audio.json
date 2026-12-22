@@ -26,7 +26,7 @@
       "source": "مصدر الصوت والصوت المقروء والسرعة",
       "settings": "إعدادات الصوت",
       "close": "إيقاف المشغّل وإغلاقه",
-      "popOut": "فتح المشغّل في نافذة منبثقة"
+      "popOut": "إظهار المشغّل الكامل"
     },
     "player": {
       "label": "مشغّل الصوت",
@@ -54,7 +54,8 @@
     "notice": {
       "noAudio": "لا يتوفر بعد تسجيل صوتي أو صوت قراءة لهذه الترجمة.",
       "preferredUnavailable": "مصدر الصوت المفضل لديك غير متاح لهذه الترجمة، لذا يعمل مصدر آخر بدلًا منه.",
-      "voiceUnavailable": "الصوت الذي اخترته لم يعد متاحًا، لذا يُستخدم صوت آخر."
+      "voiceUnavailable": "الصوت الذي اخترته لم يعد متاحًا، لذا يُستخدم صوت آخر.",
+      "passageSkipped": "Skipped a passage this translation does not have."
     },
     "error": {
       "network": "تعذّر تنزيل {ref}. تحقّق من اتصالك ثم أعد المحاولة.",
@@ -75,10 +76,13 @@
       "noVoice": "لا يوجد لدى {engine} صوت للغة {language}.",
       "generated": "مولَّد",
       "engine": "محرك الصوت",
-      "noGenerated": "لا يوجد صوت مولَّد للغة {language} على هذا الجهاز."
+      "noGenerated": "لا يوجد صوت مولَّد للغة {language} على هذا الجهاز.",
+      "recordingOption": "تسجيل (موصى به)",
+      "generatedOption": "مُولَّد · {engine}"
     },
     "voice": {
-      "label": "الصوت"
+      "label": "الصوت",
+      "which": "القارئ"
     },
     "speed": {
       "label": "السرعة",
@@ -129,11 +133,14 @@
       "intro": "الإعلان عن «السفر، الأصحاح N» في البداية",
       "storage": "التخزين",
       "storageVoices": "أصوات القراءة والمحرك · {size}",
-      "storageChapters": "الأصحاحات التي شُغِّلت مؤخرًا · {size} · {count, plural, zero {لا أصحاحات} one {أصحاح واحد} two {أصحاحان} few {# أصحاحات} many {# أصحاحًا} other {# أصحاح}}"
+      "storageChapters": "الأصحاحات التي شُغِّلت مؤخرًا · {size} · {count, plural, zero {لا أصحاحات} one {أصحاح واحد} two {أصحاحان} few {# أصحاحات} many {# أصحاحًا} other {# أصحاح}}",
+      "onDevice": "على هذا الجهاز",
+      "downloadsOnPlay": "يُنزَّل عند أول تشغيل"
     },
     "quick": {
       "title": "إعدادات الصوت",
-      "all": "كل إعدادات الصوت…"
+      "all": "كل إعدادات الصوت…",
+      "short": "الإعدادات"
     },
     "style": {
       "label": "المشغّل",
@@ -142,7 +149,7 @@
     },
     "popup": {
       "label": "مشغّل الصوت",
-      "dock": "عرض المشغّل كشريط"
+      "dock": "العودة إلى المشغّل البسيط"
     },
     "verses": {
       "label": "نص الأصحاح. اختر عددًا للقراءة منه.",
@@ -151,6 +158,130 @@
     },
     "shortcut": {
       "focusPlayer": "الانتقال إلى مشغّل الصوت"
+    },
+    "downloads": {
+      "title": "تنزيل الصوت للاستماع دون اتصال",
+      "heading": "الاستماع دون اتصال",
+      "settingsHint": "احتفظ بالأسفار المسجّلة على هذا الجهاز للاستماع إليها دون اتصال.",
+      "open": "تنزيل الصوت…",
+      "hint": "اختر الأسفار التي تريد حفظها على هذا الجهاز. يُحفظ نص الترجمة أيضًا إن لم يكن موجودًا هنا.",
+      "translation": "الترجمة",
+      "narrator": "القارئ",
+      "loading": "جارٍ تحميل التسجيلات…",
+      "none": "لا توجد تسجيلات متاحة لـ {module}.",
+      "ot": "العهد القديم",
+      "nt": "العهد الجديد",
+      "selectAll": "تحديد الكل",
+      "clear": "مسح",
+      "selectGroup": "تحديد جميع الأسفار في {testament}",
+      "clearGroup": "مسح التحديد في {testament}",
+      "wholeBible": "الكتاب المقدس كاملًا",
+      "sizeLoading": "جارٍ حساب الحجم…",
+      "state": {
+        "downloaded": "تم التنزيل",
+        "partial": "تم تنزيل جزء منه"
+      },
+      "chapters": "{count} من {total} أصحاحًا",
+      "removeBook": "إزالة {book} من هذا الجهاز",
+      "selected": "{count, plural, one {# سفر محدد} other {# أسفار محددة}} · {size}",
+      "free": "{size} متاح",
+      "noFit": "التحديد أكبر من المساحة الحرة على هذا الجهاز.",
+      "download": "تنزيل",
+      "confirmTitle": "تنزيل كبير",
+      "confirmBody": "حجم هذا التنزيل {size}. تحقق من الاتصال والمساحة على هذا الجهاز قبل البدء.",
+      "confirmNoFit": "حجم هذا التنزيل {size}، لكن المتاح على هذا الجهاز {free} فقط. قد لا يتسع.",
+      "confirmGo": "تنزيل على أي حال",
+      "back": "رجوع",
+      "progress": "جارٍ تنزيل {book} · {done} من {total} أسفار · {loaded} من {size}",
+      "done": "اكتمل التنزيل.",
+      "cancelled": "توقف التنزيل. التقدم محفوظ، فيتابع التنزيل التالي من هنا.",
+      "failed": "لم يكتمل التنزيل. {message}",
+      "close": "إغلاق",
+      "otherBooks": "أسفار أخرى"
+    },
+    "passages": {
+      "open": "Play passages…",
+      "title": "Play passages",
+      "input": "Passages to read",
+      "placeholder": "e.g. Ps 23; Rom 8:28-39; Gen 1-2",
+      "play": "Play list",
+      "remove": "Remove {ref}",
+      "progress": "{index} of {count} · {ref}",
+      "prev": "Previous passage",
+      "next": "Next passage",
+      "error": {
+        "empty": "Type one or more references.",
+        "noBook": "“{text}” does not name a book of the Bible.",
+        "badNumbers": "“{text}” has chapter or verse numbers that could not be read.",
+        "outOfRange": "“{text}” is past the end of {book}.",
+        "tooMany": "Up to {max} passages at a time."
+      },
+      "toggle": "القائمة: اختر مقاطع للقراءة",
+      "useChapter": "{ref} فقط",
+      "short": "القائمة",
+      "save": "حفظ",
+      "edit": "تعديل القائمة"
+    },
+    "playlist": {
+      "label": "Playlist",
+      "edit": "Change",
+      "chapter": "Current chapter"
+    },
+    "continue": {
+      "label": "Continue to the next chapter",
+      "listHint": "Applies when reading by chapter; a typed list ends at its last verse.",
+      "on": "يتابع إلى الأصحاح التالي",
+      "off": "يتوقف في نهاية الأصحاح",
+      "short": "متابعة"
+    },
+    "loop": {
+      "label": "Repeat",
+      "once": "Play once",
+      "list": "Loop the list",
+      "passage": "Loop this passage",
+      "on": "التكرار مفعّل",
+      "off": "التكرار متوقف",
+      "short": "تكرار",
+      "playlist": "تكرار القائمة",
+      "shuffle": "ترتيب عشوائي"
+    },
+    "elsewhere": {
+      "label": "Reading in another tab: {ref} ({module})",
+      "goto": "Go to it"
+    },
+    "live": {
+      "passage": "Now reading {ref}, {index} of {count}",
+      "retarget": "Now reading this tab. The other tab keeps its place."
+    },
+    "finished": {
+      "done": "انتهى {ref}",
+      "next": "تشغيل {ref}",
+      "again": "تشغيل {ref} مرة أخرى"
+    },
+    "offline": {
+      "saved": "صوت محفوظ على هذا الجهاز:",
+      "more": "{names} و{count} أخرى",
+      "books": "{count, plural, one {# سفر دون اتصال} other {# أسفار دون اتصال}}"
+    },
+    "resume": {
+      "title": "حيث توقفت",
+      "play": "متابعة",
+      "playAt": "متابعة من {ref}",
+      "stoppedAfter": "توقف بعد {ref}",
+      "close": "إغلاق المشغل"
+    },
+    "timer": {
+      "label": "المؤقت",
+      "off": "إيقاف",
+      "stopAt": "التوقف عند",
+      "badge": "~{min} دقيقة",
+      "listEnds": "تنتهي القائمة بعد نحو {min} دقيقة.",
+      "listEndsFirst": "تنتهي القائمة أولًا، بعد نحو {min} دقيقة.",
+      "paragraphEnd": "نهاية فقرة",
+      "chapterEnd": "نهاية أصحاح",
+      "minutesHeading": "الدقائق",
+      "custom": "أوقات أخرى",
+      "set": "تعيين"
     }
   }
 }

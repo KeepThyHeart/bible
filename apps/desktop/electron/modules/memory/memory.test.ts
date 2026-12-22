@@ -93,9 +93,9 @@ afterEach(async () => {
 });
 
 describe('memory main module: registration', () => {
-  it('has a valid desktop-only manifest and is in the production table', () => {
+  it('has a valid manifest (desktop, and web behind localUserDb) and is in the production table', () => {
     expect(validateBuiltinManifest(memoryManifest)).toEqual([]);
-    expect(memoryManifest.platforms).toEqual(['desktop']);
+    expect(memoryManifest.platforms).toEqual(['desktop', 'web']); // web registers it behind localUserDb (task 0150)
     expect(MAIN_MODULES.map((m) => m.manifest.id)).toContain('memory');
   });
 
@@ -414,7 +414,7 @@ describe('memory main module: badge, restore, push cards (M2)', () => {
     await reminders!.onActivated((e) => seen.push(e));
     expect(seen).toEqual([{ key: 'k1', keys: ['k1'], firedAt: 5 }]);
     await reminders!.replaceAll([]);
-    expect(host.scheduler.replaceItems).toHaveBeenCalledWith('app:memory', [], 'Scripture memory');
+    expect(host.scheduler.replaceItems).toHaveBeenCalledWith('app:memory', [], 'Memory');
   });
 
   it('starts the core after launch only when push cards are switched on', async () => {

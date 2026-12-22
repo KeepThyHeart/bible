@@ -27,6 +27,8 @@ import {
   referenceLocalesVersion,
 } from './registry';
 import { parseTail, type RawRange } from './tail';
+import type { ReferenceListError, ReferenceListItem, ReferenceListOptions, ReferenceListResult } from './list';
+
 import type {
   BookNameStyle,
   RefBook,
@@ -40,6 +42,10 @@ import type {
   ReferenceScanOptions,
   ReferenceRange,
 } from './types';
+
+/** List separators after normalisation (NFKC already folds the full-width forms). */
+const LIST_SEPARATORS = /[;,\u060C\u061B\u3001]/u;
+const LIST_BOOK_START = /^(?:\d\s*)?\p{L}/u;
 
 export interface ReferenceEngineOptions {
   /** BCP 47 tags in priority order, e.g. [uiLocale, 'en']. Tags with no loaded data are skipped. */
@@ -284,6 +290,71 @@ export class ReferenceEngine {
     return partial !== undefined ? { ok: false, reason: failure === 'no-book' ? 'bad-numbers' : failure, book: partial } : { ok: false, reason: 'no-book' };
   }
 
+  /**
+   * Parses a list that may span several books ("Ps 23; Rom 8:28-39"). Splits
+   * the normalised text (so any Unicode digit or separator form is handled as
+   * `parse` does) at list separators; a piece opens a new book group when a
+   * book name starts there (`candidatesAt`, as in `parseTail`) or it looks
+   * like one ("1 Foo", "Deuter"); other pieces continue the previous group.
+   * Offsets are mapped back to `input`.
+   */
+  parseList(input: string, opts: ReferenceListOptions = {}): ReferenceListResult {
+    const allowWholeBook = opts.allowWholeBook ?? true;
+    const checkChapters = opts.checkChapters ?? true;
+    const fuzzy = opts.fuzzy ?? false;
+    const maxItems = opts.maxItems ?? 50;
+    const norm = normalizeText(input);
+    const s = norm.text;
+    const folds = new Map<string, FoldedText>();
+    const origStart = (i: number) => norm.start[i] ?? input.length;
+    const origEnd = (i: number) => (i > 0 ? norm.end[i - 1] : 0);
+    const bookAt = (i: number) => this.locs.some((l) => this.candidatesAt(l, s, i, folds).length > 0);
+
+    const pieces: Array<{ a: number; b: number }> = [];
+    const push = (from: number, to: number) => {
+      const a = from + (s.slice(from, to).length - s.slice(from, to).trimStart().length);
+      const b = from + s.slice(from, to).trimEnd().length;
+      if (a < b) pieces.push({ a, b });
+    };
+    let from = 0;
+    for (let i = 0; i < s.length; i++) {
+      if (LIST_SEPARATORS.test(s[i])) {
+        push(from, i);
+        from = i + 1;
+      }
+    }
+    push(from, s.length);
+
+    if (pieces.length === 0) {
+      return { ok: false, items: [], errors: [{ text: input.trim(), start: 0, end: input.length, reason: 'empty' }] };
+    }
+
+    const groups: Array<{ a: number; b: number }> = [];
+    for (const p of pieces) {
+      if (groups.length === 0 || LIST_BOOK_START.test(s.slice(p.a, p.b)) || bookAt(p.a)) groups.push({ ...p });
+      else groups[groups.length - 1].b = p.b;
+    }
+
+    const items: ReferenceListItem[] = [];
+    const errors: ReferenceListError[] = [];
+    for (const g of groups) {
+      const start = origStart(g.a);
+      const end = origEnd(g.b);
+      const text = input.slice(start, end);
+      const res = this.parse(text, { allowWholeBook, checkChapters, fuzzy, lists: true });
+      if (res.ok) {
+        for (const range of res.ranges) items.push({ range, text, start, end });
+      } else {
+        errors.push({ text, start, end, reason: res.reason, ...(res.book !== undefined ? { book: res.book } : {}) });
+      }
+    }
+    if (items.length > maxItems) {
+      items.length = maxItems;
+      errors.push({ text: input.trim(), start: 0, end: input.length, reason: 'too-many' });
+    }
+    return { ok: errors.length === 0 && items.length > 0, items, errors };
+  }
+
   /** Exact name terminals starting at normalised index `at`, longest first, with boundaries checked. */
   private candidatesAt(loc: CompiledLocale, s: string, at: number, folds: Map<string, FoldedText>): Candidate[] {
     const f = foldedFor(s, loc.fold, folds);
@@ -395,9 +466,10 @@ export class ReferenceEngine {
     const origEnd = (i: number) => (i > 0 ? norm.end[i - 1] : 0);
 
     let i = 0;
+    let inputOnlyEnd = 0;
     outer: while (i < s.length) {
       const ch = s[i];
-      if (ch === ' ') {
+      if (ch === ' ' || i < inputOnlyEnd) {
         i++;
         continue;
       }
@@ -408,10 +480,25 @@ export class ReferenceEngine {
           if (isLetter(prev) || isDigit(prev)) continue;
         }
         for (const cand of this.candidatesAt(loc, s, i, folds)) {
-          if (cand.t.inputOnly) continue;
+          if (cand.t.inputOnly) {
+            // A typed-only name is not a reference in prose: "First" in "First John 4:8"
+            // is an ordinary word, so John 4:8 still scans. But when the words after the
+            // ordinal are no name of their own ("Первое послание Иоанна"), a shorter
+            // name inside them ("Иоанна", the Gospel) must not match either.
+            const stem = s.indexOf(' ', i) + 1;
+            const stemIsName = stem > 0 && stem < cand.end && this.locs.some((l) => this.candidatesAt(l, s, stem, folds).some((x) => !x.t.inputOnly));
+            if (!stemIsName) inputOnlyEnd = Math.max(inputOnlyEnd, cand.end);
+            continue;
+          }
           if (requireCapital) {
-            const firstLetter = [...s.slice(i, cand.end)].find((c) => isLetter(c));
-            if (firstLetter && hasCase(firstLetter) && firstLetter !== firstLetter.toUpperCase()) continue;
+            // Some word of the name must start with a capital: "Job 3", and also
+            // "1 послание Иоанна" / "послание к Римлянам", whose first word is lower case.
+            const initials = s
+              .slice(i, cand.end)
+              .split(' ')
+              .map((w) => [...w].find((c) => isLetter(c)))
+              .filter((c): c is string => !!c && hasCase(c));
+            if (initials.length && !initials.some((c) => c === c.toUpperCase())) continue;
           }
           // At most one space between name and number in prose.
           let j = cand.end;

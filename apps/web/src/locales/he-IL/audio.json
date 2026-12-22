@@ -26,7 +26,7 @@
       "source": "מקור השמע, קול ומהירות",
       "settings": "הגדרות שמע",
       "close": "עצירה וסגירת הנגן",
-      "popOut": "פתיחת הנגן בחלון קופץ"
+      "popOut": "הצגת הנגן המלא"
     },
     "player": {
       "label": "נגן שמע",
@@ -54,7 +54,8 @@
     "notice": {
       "noAudio": "עדיין אין הקלטה או קול דיבור זמינים עבור תרגום זה.",
       "preferredUnavailable": "מקור השמע המועדף עליך אינו זמין עבור תרגום זה, ולכן מנוגן מקור אחר.",
-      "voiceUnavailable": "הקול שבחרת אינו זמין עוד, ולכן נעשה שימוש בקול אחר."
+      "voiceUnavailable": "הקול שבחרת אינו זמין עוד, ולכן נעשה שימוש בקול אחר.",
+      "passageSkipped": "Skipped a passage this translation does not have."
     },
     "error": {
       "network": "לא ניתן היה להוריד את {ref}. יש לבדוק את החיבור ולנסות שוב.",
@@ -75,10 +76,13 @@
       "noVoice": "ל-{engine} אין קול עבור {language}.",
       "generated": "נוצר",
       "engine": "מנוע דיבור",
-      "noGenerated": "אין קול שנוצר עבור {language} במכשיר זה."
+      "noGenerated": "אין קול שנוצר עבור {language} במכשיר זה.",
+      "recordingOption": "הקלטה (מומלץ)",
+      "generatedOption": "מחולל · {engine}"
     },
     "voice": {
-      "label": "קול"
+      "label": "קול",
+      "which": "קריין"
     },
     "speed": {
       "label": "מהירות",
@@ -129,11 +133,14 @@
       "intro": "הכרזת \"ספר, פרק N\" בתחילה",
       "storage": "אחסון",
       "storageVoices": "קולות דיבור ומנוע · {size}",
-      "storageChapters": "פרקים שהושמעו לאחרונה · {size} · {count, plural, one {פרק #} two {# פרקים} other {# פרקים}}"
+      "storageChapters": "פרקים שהושמעו לאחרונה · {size} · {count, plural, one {פרק #} two {# פרקים} other {# פרקים}}",
+      "onDevice": "במכשיר זה",
+      "downloadsOnPlay": "יורד בהשמעה הראשונה"
     },
     "quick": {
       "title": "הגדרות שמע",
-      "all": "כל הגדרות השמע…"
+      "all": "כל הגדרות השמע…",
+      "short": "הגדרות"
     },
     "style": {
       "label": "נגן",
@@ -142,7 +149,7 @@
     },
     "popup": {
       "label": "נגן שמע",
-      "dock": "הצגת הנגן כסרגל"
+      "dock": "חזרה לנגן הפשוט"
     },
     "verses": {
       "label": "טקסט הפרק. יש לבחור פסוק כדי להקריא משם.",
@@ -151,6 +158,130 @@
     },
     "shortcut": {
       "focusPlayer": "מעבר לנגן השמע"
+    },
+    "downloads": {
+      "title": "הורדת שמע להאזנה ללא חיבור",
+      "heading": "האזנה ללא חיבור",
+      "settingsHint": "שמרו ספרים מוקלטים במכשיר הזה כדי להאזין להם ללא חיבור.",
+      "open": "הורדת שמע…",
+      "hint": "בחרו את הספרים לשמירה במכשיר הזה. טקסט התרגום יישמר גם הוא אם אינו כאן עדיין.",
+      "translation": "תרגום",
+      "narrator": "מקריא",
+      "loading": "טוען הקלטות…",
+      "none": "אין הקלטות זמינות עבור {module}.",
+      "ot": "הברית הישנה",
+      "nt": "הברית החדשה",
+      "selectAll": "בחירת הכול",
+      "clear": "נקה",
+      "selectGroup": "בחירת כל הספרים ב{testament}",
+      "clearGroup": "ניקוי הבחירה ב{testament}",
+      "wholeBible": "כל המקרא",
+      "sizeLoading": "מחשב גודל…",
+      "state": {
+        "downloaded": "הורד",
+        "partial": "הורד חלקית"
+      },
+      "chapters": "{count} מתוך {total} פרקים",
+      "removeBook": "הסרת {book} מהמכשיר הזה",
+      "selected": "{count, plural, one {נבחר ספר #} other {נבחרו # ספרים}} · {size}",
+      "free": "{size} פנויים",
+      "noFit": "הבחירה גדולה מהמקום הפנוי במכשיר הזה.",
+      "download": "הורדה",
+      "confirmTitle": "הורדה גדולה",
+      "confirmBody": "ההורדה הזו היא {size}. לפני ההתחלה בדקו את החיבור ואת המקום במכשיר הזה.",
+      "confirmNoFit": "ההורדה הזו היא {size}, אבל במכשיר הזה פנויים רק {free}. ייתכן שלא תיכנס.",
+      "confirmGo": "להוריד בכל זאת",
+      "back": "חזרה",
+      "progress": "מוריד את {book} · {done} מתוך {total} ספרים · {loaded} מתוך {size}",
+      "done": "ההורדה הסתיימה.",
+      "cancelled": "ההורדה נעצרה. ההתקדמות נשמרת, וההורדה הבאה תמשיך מכאן.",
+      "failed": "ההורדה לא הסתיימה. {message}",
+      "close": "סגירה",
+      "otherBooks": "ספרים אחרים"
+    },
+    "passages": {
+      "open": "Play passages…",
+      "title": "Play passages",
+      "input": "Passages to read",
+      "placeholder": "e.g. Ps 23; Rom 8:28-39; Gen 1-2",
+      "play": "Play list",
+      "remove": "Remove {ref}",
+      "progress": "{index} of {count} · {ref}",
+      "prev": "Previous passage",
+      "next": "Next passage",
+      "error": {
+        "empty": "Type one or more references.",
+        "noBook": "“{text}” does not name a book of the Bible.",
+        "badNumbers": "“{text}” has chapter or verse numbers that could not be read.",
+        "outOfRange": "“{text}” is past the end of {book}.",
+        "tooMany": "Up to {max} passages at a time."
+      },
+      "toggle": "רשימת השמעה: בחירת קטעים לקריאה",
+      "useChapter": "רק {ref}",
+      "short": "רשימת השמעה",
+      "save": "שמירה",
+      "edit": "עריכת רשימת ההשמעה"
+    },
+    "playlist": {
+      "label": "Playlist",
+      "edit": "Change",
+      "chapter": "Current chapter"
+    },
+    "continue": {
+      "label": "Continue to the next chapter",
+      "listHint": "Applies when reading by chapter; a typed list ends at its last verse.",
+      "on": "ממשיך לפרק הבא",
+      "off": "עוצר בסוף הפרק",
+      "short": "המשך"
+    },
+    "loop": {
+      "label": "Repeat",
+      "once": "Play once",
+      "list": "Loop the list",
+      "passage": "Loop this passage",
+      "on": "חזרה פעילה",
+      "off": "חזרה כבויה",
+      "short": "חזרה",
+      "playlist": "חזרה על הרשימה",
+      "shuffle": "סדר אקראי"
+    },
+    "elsewhere": {
+      "label": "Reading in another tab: {ref} ({module})",
+      "goto": "Go to it"
+    },
+    "live": {
+      "passage": "Now reading {ref}, {index} of {count}",
+      "retarget": "Now reading this tab. The other tab keeps its place."
+    },
+    "finished": {
+      "done": "הסתיים: {ref}",
+      "next": "השמע את {ref}",
+      "again": "השמע את {ref} שוב"
+    },
+    "offline": {
+      "saved": "שמע שנשמר במכשיר זה:",
+      "more": "{names} ועוד {count}",
+      "books": "{count, plural, one {ספר אחד לא מקוון} other {# ספרים לא מקוונים}}"
+    },
+    "resume": {
+      "title": "היכן שעצרת",
+      "play": "המשך",
+      "playAt": "המשך מ{ref}",
+      "stoppedAfter": "נעצר אחרי {ref}",
+      "close": "סגור את הנגן"
+    },
+    "timer": {
+      "label": "טיימר",
+      "off": "כבוי",
+      "stopAt": "עצירה ב",
+      "badge": "~{min} דק׳",
+      "listEnds": "הרשימה תסתיים בעוד כ־{min} דק׳.",
+      "listEndsFirst": "הרשימה תסתיים קודם, בעוד כ־{min} דק׳.",
+      "paragraphEnd": "סוף פסקה",
+      "chapterEnd": "סוף פרק",
+      "minutesHeading": "דקות",
+      "custom": "זמנים נוספים",
+      "set": "הגדר"
     }
   }
 }

@@ -12,6 +12,9 @@ export type { EditorBlock, EditorBlockMark } from './docToBlocks';
 export type { ProseMirrorJSON } from './schema';
 export type { InsertKind } from './Toolbar';
 
+export const DEFAULT_PLACEHOLDER =
+  'Type or paste notes here. References such as John 3:16, lines such as “Hymn: Amazing Grace” and “Quote: …” become things to show. Press the ▶ beside one to put it on the screen.';
+
 export interface NotesEditorProps {
   /** The saved document; null starts empty. Pass a different object (e.g. after opening another service) to replace the content. */
   doc: ProseMirrorJSON | null;
@@ -27,27 +30,42 @@ export interface NotesEditorProps {
   onReady?: (view: EditorView | null) => void;
   /** Accessible name of the editing surface (a contenteditable has no label of its own). */
   label?: string;
+  /** Hint shown while the document is empty. Defaults to the English text. */
+  placeholder?: string;
   class?: string;
 }
 
 /**
  * ProseMirror mounted in Preact. The editor owns the live document; `doc`
- * only seeds it and replaces it when the host hands over a different object
- * than the last one this editor emitted.
+ * only seeds it and replaces it when the host hands over a document this
+ * editor did not emit itself (another service, a remote copy).
+ *
+ * Every emitted document is remembered (weakly), not just the last one: the
+ * `doc` prop a render carries can be several keystrokes old by the time the
+ * effect below runs (Preact runs effects after paint, and a busy page renders
+ * often). Comparing it with only the latest emission mistook that stale copy
+ * for a new document and reset the editor to it, which threw the caret back to
+ * the start while typing (task 0237, bug 1).
  */
 export function NotesEditor(props: NotesEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const lastEmitted = useRef<ProseMirrorJSON | null>(null);
+  const emitted = useRef(new WeakSet<object>());
   const propsRef = useRef(props);
   propsRef.current = props;
   const [tick, setTick] = useState(0);
   const [view, setView] = useState<EditorView | null>(null);
 
+  const cbs = () => ({
+    ...propsRef.current,
+    placeholder: propsRef.current.placeholder ?? DEFAULT_PLACEHOLDER,
+  });
+
   const makeState = (json: ProseMirrorJSON | null, extra?: Plugin[]) =>
     EditorState.create({
       doc: docFromJSON(json),
-      plugins: buildPlugins(() => propsRef.current, extra ?? propsRef.current.plugins),
+      plugins: buildPlugins(cbs, extra ?? propsRef.current.plugins),
     });
 
   useEffect(() => {
@@ -66,6 +84,7 @@ export function NotesEditor(props: NotesEditorProps) {
         if (tr.docChanged) {
           const json = next.doc.toJSON() as ProseMirrorJSON;
           lastEmitted.current = json;
+          emitted.current.add(json);
           propsRef.current.onChange(json);
         }
         setTick((n) => n + 1);
@@ -73,6 +92,7 @@ export function NotesEditor(props: NotesEditorProps) {
     });
     viewRef.current = v;
     lastEmitted.current = props.doc;
+    if (props.doc) emitted.current.add(props.doc);
     setView(v);
     props.onReady?.(v);
     return () => {
@@ -86,7 +106,10 @@ export function NotesEditor(props: NotesEditorProps) {
   useEffect(() => {
     const v = viewRef.current;
     if (!v || props.doc === lastEmitted.current) return;
+    // One of our own, possibly stale: the editor already holds a newer document.
+    if (props.doc && emitted.current.has(props.doc)) return;
     lastEmitted.current = props.doc;
+    if (props.doc) emitted.current.add(props.doc);
     v.updateState(makeState(props.doc));
     setTick((n) => n + 1);
   }, [props.doc]);
@@ -95,7 +118,7 @@ export function NotesEditor(props: NotesEditorProps) {
   useEffect(() => {
     const v = viewRef.current;
     if (!v) return;
-    v.updateState(v.state.reconfigure({ plugins: buildPlugins(() => propsRef.current, props.plugins) }));
+    v.updateState(v.state.reconfigure({ plugins: buildPlugins(cbs, props.plugins) }));
   }, [props.plugins]);
 
   return (

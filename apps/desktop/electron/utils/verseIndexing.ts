@@ -5,7 +5,7 @@
 
 import { VerseReferenceIndexingService, ISql } from '@bible/core';
 import log from 'electron-log/main';
-import { getLocalizedReferenceParser } from '../services/localizedReferenceParser';
+import { getIndexingReferenceParser } from '../services/localizedReferenceParser';
 
 /**
  * Content type for verse links
@@ -27,7 +27,7 @@ export async function indexContentVerseReferences(
   }
 ): Promise<void> {
   try {
-    const indexingService = new VerseReferenceIndexingService(getLocalizedReferenceParser());
+    const indexingService = new VerseReferenceIndexingService(getIndexingReferenceParser());
 
     // Extract verse references from content
     const references = indexingService.extractVerseReferences(content, {

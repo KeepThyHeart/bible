@@ -38,6 +38,7 @@ import { useBibleNavigation } from './bible/hooks/useBibleNavigation';
 import { useBibleTabActions } from './bible/hooks/useBibleTabActions';
 import { useVerseInteractionHandlers } from './bible/hooks/useVerseInteractionHandlers';
 import { useBiblePaneContextValue } from './bible/hooks/useBiblePaneContextValue';
+import { useReferenceNumbering } from '../services/referenceNumbering';
 
 interface BiblePaneProps {
   panelId?: string;
@@ -109,6 +110,7 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
   const selectedVerseRef = useRef<HTMLDivElement>(null);
 
   // Derived state - one passage per panel, so the first tab is the passage.
+  const numbering = useReferenceNumbering();
   const activeTab = openTabs[0];
   const emptyVerses = React.useMemo(() => [], []);
   const currentVerses = activeTab ? versesByTab.get(activeTab.tabId) || emptyVerses : emptyVerses;
@@ -218,7 +220,8 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
     dockviewPanelApi, panelId,
     hasPassage: !!activeTab,
     abbreviation: activeTab?.abbreviation,
-    currentBookName, currentChapter,
+    currentBook, currentBookName, currentChapter,
+    numbering,
   });
   const versesWithNotes = useVersesWithNotes(currentVerses, currentBook, currentChapter);
 
@@ -285,7 +288,7 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
           onDismiss={handleDismissBackBar}
         />
         <BibleToolbar />
-        <ReaderBars currentBook={currentBook} currentChapter={currentChapter} displayMode={displayMode} />
+        <ReaderBars currentBook={currentBook} currentChapter={currentChapter} displayMode={isParallelViewMode ? 'parallel' : displayMode} />
         <BibleVerseList />
 
         <BiblePaneOverlays

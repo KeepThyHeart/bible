@@ -155,6 +155,8 @@ export interface IAudioProvider {
   voices(moduleAbbr: string, language: string): Promise<AudioVoice[]>;
   /** False: the first play downloads something. */
   isReady(voiceId?: string): Promise<boolean>;
+  /** Bytes the first play still downloads for this voice (runtime included), when known. */
+  pendingBytes?(voiceId?: string): Promise<number | undefined>;
   prepare(voiceId: string | undefined, onProgress: (p: LoadProgress) => void, signal: AbortSignal): Promise<void>;
   openChapter(ref: ChapterRef, opts: OpenChapterOptions, signal: AbortSignal): Promise<IChapterAudio>;
   prefetch?(ref: ChapterRef, opts: OpenChapterOptions, signal: AbortSignal): Promise<void>;
@@ -180,6 +182,26 @@ export interface ManifestFile {
 /** `[verse, start, end]`, seconds from the start of the file. Psalm titles are verse 0. */
 export type ManifestVerse = [verse: number, start: number, end: number];
 
+/** How a recording was made; the build tool compares it to decide whether a chapter must be rendered again. */
+export interface AudioBuildInfo {
+  engine: string;
+  voice: string;
+  /** Engine model and precision, e.g. `Kokoro-82M-v1.0-ONNX q8`. */
+  model?: string;
+  rate: number;
+  /** Silence after each verse and after the intro, milliseconds. */
+  gapMs: number;
+  introGapMs: number;
+  /** True when the phonemes were rewritten for careful diction (`clearSpeechIpa`); absent means off. */
+  clearSpeech?: boolean;
+  /** The clear-speech rules' version (`CLEAR_SPEECH_VERSION`) when `clearSpeech` is on; absent means 1. */
+  clearSpeechVersion?: number;
+  /** Ogg Opus bitrate, kbps, when it is not the tool's default; absent means the default. */
+  opusKbps?: number;
+  /** The producing tool and version. */
+  tool?: string;
+}
+
 export interface ChapterManifest {
   schema: typeof CHAPTER_MANIFEST_SCHEMA;
   module: string;
@@ -195,6 +217,27 @@ export interface ChapterManifest {
   /** The spoken "Book, chapter N" lead-in, when the recording has one. */
   intro?: [start: number, end: number];
   verses: ManifestVerse[];
+  /** How the audio was produced (recordings from the build tool). Players ignore it. */
+  build?: AudioBuildInfo;
+}
+
+/** A named, licensed ingredient of a recording (engine, model, voice or the translation's text). */
+export interface AudioCredit {
+  name: string;
+  /** SPDX identifier or a short licence name. */
+  license?: string;
+  url?: string;
+  /** Attribution text the licence asks for. */
+  attribution?: string;
+}
+
+/** Where a narrator's audio came from, with licences. */
+export interface AudioProvenance {
+  engine: AudioCredit;
+  model: AudioCredit;
+  voice: AudioCredit;
+  /** The translation's text. */
+  text?: AudioCredit;
 }
 
 export interface AudioNarrator {
@@ -208,6 +251,8 @@ export interface AudioNarrator {
   books: number[];
   /** Partial books: book number (as a string key) to the chapters recorded. */
   chapters?: Record<string, number[]>;
+  /** Engine, model, voice and text licences (recordings from the build tool). */
+  provenance?: AudioProvenance;
 }
 
 /** `index.json` of one translation: the only mutable file of a published build. */
@@ -268,9 +313,15 @@ export interface TtsEngineCapabilities {
   languages: string[];
   backends: Array<'wasm' | 'webgpu'>;
   approxRuntimeBytes: number;
+  /**
+   * True: `SynthesisRequest.text` may carry pronunciation markers (`⟦word|ipa⟧`, see
+   * `pronunciation.ts`) and the engine speaks their IPA. Without it callers send plain text.
+   */
+  pronunciation?: boolean;
 }
 
 export interface SynthesisRequest {
+  /** What to say. May carry pronunciation markers when the engine's capabilities say so. */
   text: string;
   voiceId: string;
   rate: number;
@@ -293,6 +344,8 @@ export interface ITtsEngine {
   /** From app config, filtered to what the engine can run. */
   listVoices(): Promise<AudioVoice[]>;
   isVoiceReady(voiceId: string): Promise<boolean>;
+  /** Bytes still to download before this voice can speak (shared runtime included), when known. */
+  pendingBytes?(voiceId: string): Promise<number | undefined>;
   prepare(voiceId: string, onProgress: (p: LoadProgress) => void, signal: AbortSignal): Promise<void>;
   synthesize(req: SynthesisRequest, signal: AbortSignal): Promise<SynthesisResult>;
   evictVoice(voiceId: string): Promise<void>;
@@ -333,11 +386,20 @@ export interface IAudioPlayer {
   resume(): void;
   stop(): void;
   seekVerse(delta: 1 | -1): Promise<void>;
+  /** Jump to a verse of the open chapter and play from it; false (nothing done) when it is not there. */
+  seekToVerse(verse: number): Promise<boolean>;
   seekChapter(delta: 1 | -1): Promise<void>;
   setRate(rate: number): void;
+  /**
+   * Stop after this verse has been read (null: no stop). Not tied to a module, so it survives a restart on another one.
+   * A missing verse stops at the first later verse instead. Survives `play()`; `stop()` clears it.
+   * Reaching it emits `stopReached` and then goes idle unless a listener continued.
+   */
+  setStopAfter(ref: { book: number; chapter: number; verse: number } | null): void;
   on(e: 'state', cb: (s: PlayerState) => void): () => void;
   on(e: 'verse', cb: (v: VerseRef) => void): () => void;
   on(e: 'chapterEnd', cb: (next: ChapterRef | null) => void): () => void;
+  on(e: 'stopReached', cb: (at: VerseRef) => void): () => void;
 }
 
 /** HtmlAudioOutput today; a Web Audio output is possible behind the same seam. */

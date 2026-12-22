@@ -16,7 +16,7 @@
  */
 import type { Editor } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
-import { VerseIdHelper, type ParsedReference } from '@bible/core';
+import { VerseIdHelper, remapVersesForDisplay, type DisplayVersification, type ParsedReference } from '@bible/core';
 import { sanitizeHtml } from '../utils/sanitize';
 import { useBibleStore, DEFAULT_PANEL_ID } from '../stores/useBibleStore';
 import { isDetachedWindow } from '../utils/isDetachedWindow';
@@ -33,6 +33,7 @@ import {
 import { loadPassageMarkupOptions } from './copyFormats/passageMarkupPreferences';
 import { getVersesCached, type CachedVerse } from './verseFetchCache';
 import { getLocalizedReferenceParser } from './localizedReferenceParser';
+import { getReferenceNumbering } from './referenceNumbering';
 
 /**
  * Upper bound on how many verses a single expansion may insert.
@@ -128,6 +129,13 @@ export interface ExpansionMeta {
   reference: string;
   formatId: string;
   options: PassageInsertOptions;
+  /**
+   * The numbering the reference text was written in. Stamped at insert time
+   * (default: the app's current numbering) so a later UI-language switch never
+   * changes which verses "change format" re-fetches. Absent on a stored mark
+   * means KJV (notes written before this existed).
+   */
+  numbering?: DisplayVersification;
 }
 
 /**
@@ -181,6 +189,8 @@ function expansionWrapper(
   const attrs = [
     `data-expansion-id="${escapeAttr(meta.expansionId)}"`,
     `data-expansion-ref="${escapeAttr(meta.reference)}"`,
+    // KJV is the absence of the attribute, so old and KJV notes stay byte-identical.
+    ...(meta.numbering === 'synodal' ? [`data-expansion-numbering="synodal"`] : []),
     `data-expansion-format="${escapeAttr(meta.formatId)}"`,
     `data-expansion-options="${escapeAttr(JSON.stringify(meta.options))}"`,
     `data-expansion-hash="${escapeAttr(contentHash)}"`,
@@ -275,9 +285,34 @@ export async function fetchVersesForReference(
   return getVersesCached(translation, range.startId, range.endId);
 }
 
+/**
+ * Fetch every KJV run a typed reference names (Synodal Rom 14 = Rom 14 +
+ * Rom 16:25-27) and join them in verse order. Null when nothing resolves.
+ */
+export async function fetchVersesForRefs(
+  refs: readonly ParsedReference[],
+  translation: string,
+): Promise<CachedVerse[] | null> {
+  const parts = await Promise.all(refs.map(r => fetchVersesForReference(r, translation)));
+  if (parts.some(p => p === null)) return null;
+  const seen = new Set<number>();
+  const out: CachedVerse[] = [];
+  for (const v of (parts as CachedVerse[][]).flat()) {
+    if (seen.has(v.verse_id)) continue;
+    seen.add(v.verse_id);
+    out.push(v);
+  }
+  return out.sort((a, b) => a.verse_id - b.verse_id);
+}
+
+/** Verses carrying display numbers in their chapter/verse fields (idempotent: derived from verse_id). */
+function displayVerses(verses: CachedVerse[]): CachedVerse[] {
+  return remapVersesForDisplay(verses, getReferenceNumbering());
+}
+
 /** Build the `VerseContext` the copy formats expect. */
 export function buildVerseContext(verses: CachedVerse[], translation: string): VerseContext {
-  const first = verses[0];
+  const first = displayVerses(verses)[0];
   return {
     bookName: getLocalizedReferenceParser().getBookName(first.book_number),
     chapter: first.chapter,
@@ -297,7 +332,11 @@ export function formatExpansion(
   formatId: string,
   options: PassageInsertOptions,
 ): string {
-  return formatVersesWithFormat(verses, buildVerseContext(verses, translation), formatId, options);
+  // Display numbers for the printed verse numbers and the reference. The
+  // reference is built from the verses themselves, so a passage that splits
+  // across Synodal chapters (KJV Rom 16:25-27) prints as exact runs.
+  const shown = displayVerses(verses);
+  return formatVersesWithFormat(shown, buildVerseContext(shown, translation), formatId, options);
 }
 
 /**
@@ -326,13 +365,14 @@ export function buildInsertHtml(
   } = {},
 ): string {
   const meta: ExpansionMeta | undefined = opts.meta
-    ? { ...opts.meta, formatId, options }
+    ? { ...opts.meta, formatId, options, numbering: opts.meta.numbering ?? getReferenceNumbering() }
     : undefined;
 
   if (isPassageMarkupFormat(formatId)) {
+    const shown = displayVerses(verses);
     const markup = renderPassageMarkup(
-      verses,
-      buildVerseContext(verses, translation),
+      shown,
+      buildVerseContext(shown, translation),
       formatId,
       options,
       opts.labels,
@@ -409,7 +449,7 @@ export function insertBlockAfter(editor: Editor, blockEnd: number, html: string)
  */
 export async function expandReference(
   editor: Editor,
-  range: { from: number; to: number; ref: ParsedReference },
+  range: { from: number; to: number; ref: ParsedReference; /** Every KJV run the typed reference names (Synodal Rom 14 = two). Absent = just `ref`. */ refs?: ParsedReference[] },
   formatId: string,
   options: PassageInsertOptions,
   opts: {
@@ -425,12 +465,12 @@ export async function expandReference(
   const translation = getActiveTranslation();
   if (!translation) return { ok: false, reason: 'no-translation' };
 
-  const resolved = resolveReferenceRange(range.ref);
-  if (!resolved) return { ok: false, reason: 'invalid-reference' };
+  const refs = range.refs ?? [range.ref];
+  if (refs.some(r => !resolveReferenceRange(r))) return { ok: false, reason: 'invalid-reference' };
 
   let verses: CachedVerse[];
   try {
-    verses = await getVersesCached(translation, resolved.startId, resolved.endId);
+    verses = (await fetchVersesForRefs(refs, translation)) ?? [];
   } catch (error) {
     console.error('Verse expansion fetch failed:', error);
     return { ok: false, reason: 'fetch-failed' };

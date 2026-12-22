@@ -8,10 +8,11 @@
  * a new item, a blank, and the end of the session.
  */
 
+import { refBookName } from './bookName';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import type { HighlightRange, PresentState, PresentTheme } from './protocol';
 import { displayedState, usePresentStream, type PresentConnection } from './usePresentStream';
-import { selectedVerses, usePassage, type ChapterVerse, type Passage } from './usePassage';
+import { selectedVerses, usePassageState, type ChapterVerse, type Passage, type UnavailablePassage } from './usePassage';
 import { useHymn } from './useHymn';
 import type { HymnDetail } from './hymns';
 import { fontScaleForStep, prefersReducedMotion, shrinkToFit, shrinkToFitWidth } from './typography';
@@ -27,6 +28,21 @@ import { createPostMessageSink, forwardUnhandledKeys, type IntentSink } from './
 import { usePointerIntents } from './interaction/usePointerIntents';
 import type { WordAddress } from './interaction/words';
 import { API_BASE } from '../../../utils/apiUrl';
+
+/**
+ * "Psalms 23" reads wrong for a single chapter; it is "Psalm 23". Book names
+ * come from the server (English) and no singular form exists in the codebase,
+ * so this only maps the exact English "Psalms". Other names/languages are left
+ * unchanged.
+ */
+export function passageHeading(bookName: string, chapter: number): string {
+  return `${refBookName(bookName)} ${chapter}`;
+}
+
+/** Shown in the presenter's preview when a chapter cannot be loaded. */
+export function passageUnavailableMessage(module: string): string {
+  return `This passage is not available in ${module}.`;
+}
 
 /** The join code is the last path segment of `/present/v/<code>`. */
 export function joinCodeFromLocation(pathname: string): string {
@@ -49,6 +65,12 @@ export interface ViewerAppProps {
    * stream is opened; null shows the lobby.
    */
   localState?: PresentState | null;
+  /** Follow this join code instead of reading it from the path (the pairing screen page). */
+  joinCode?: string;
+  /** Shows "Unlink this screen" in the screen menu. */
+  onUnlink?(): void;
+  /** Called once when the followed session has ended (the closed screen is showing). */
+  onClosed?(): void;
 }
 
 /** Whether this page was asked for the interactive layer (`?interactive=1`). */
@@ -64,7 +86,7 @@ const SR_ONLY = {
 
 export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
   const isLocal = props.localState !== undefined;
-  const joinCode = useMemo(() => (isLocal ? '' : joinCodeFromLocation(window.location.pathname)), [isLocal]);
+  const joinCode = useMemo(() => (isLocal ? '' : props.joinCode ?? joinCodeFromLocation(window.location.pathname)), [isLocal, props.joinCode]);
   /**
    * The same page, rendered small inside the controller as a preview.
    *
@@ -86,6 +108,12 @@ export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
     : streamed;
   const state = displayedState(connection);
 
+  const closed = connection.status === 'closed';
+  const onClosed = props.onClosed;
+  useEffect(() => {
+    if (closed) onClosed?.();
+  }, [closed]); // eslint-disable-line react-hooks/exhaustive-deps -- fire on the transition only
+
   // Decided once: a sink that changed identity on every render would
   // re-register the pointer layer's key handler each time.
   const frameSink = useMemo(
@@ -99,7 +127,7 @@ export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
   const forwardKeys = !props.intentSink && frameSink !== undefined;
   useEffect(() => (forwardKeys ? forwardUnhandledKeys(window.parent) : undefined), [forwardKeys]);
 
-  const passage = usePassage(state?.live ?? null);
+  const { passage, unavailable } = usePassageState(state?.live ?? null);
   const hymn = useHymn(state?.live ?? null);
 
   const { overscan, adjust } = useOverscan();
@@ -131,7 +159,9 @@ export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
   // The hover menu is a screen's own affordance, not a mirror's: it never
   // appears in the controller's preview, and there is nothing to adjust the
   // display of before anything is on the wall.
-  const menuVisible = useHoverMenu(isPreview || !state?.live);
+  // A linked screen (`ScreenApp`) offers the menu in its lobby too, so it can be unlinked
+  // before anything is shown.
+  const menuMode = useHoverMenu(isPreview || (!state?.live && !props.onUnlink));
 
   // The old viewer's fade between passages, reproduced as a brief cross-fade
   // whenever the live item itself changes (not on `next`/`previous`).
@@ -143,7 +173,7 @@ export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
       {/* Hidden from assistive technology while blanked (inert too, except in the interactive preview, whose pointer layer still works). */}
       <div class="pv-safe" aria-hidden={blanked ? 'true' : undefined} inert={(blanked && !sink) || undefined}>
         {renderBody(connection, state, passage, hymn, joinCode,
-          isPreview || isFullscreen, toggle, overscan, isPreview, display.theme, display.fontStep, sink)}
+          isPreview || isFullscreen, toggle, overscan, isPreview, display.theme, display.fontStep, sink, unavailable)}
       </div>
       {/*
         The blanking curtain is a sibling of the content, not a swap for it.
@@ -157,7 +187,7 @@ export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
       {flashSeq > 0 && <div key={flashSeq} class="pv-curtain-flash" aria-hidden="true" />}
       {isPreview ? null : (
         <ScreenMenu
-          visible={menuVisible}
+          mode={menuMode}
           theme={display.theme}
           fontStep={display.fontStep}
           hasOverride={override.hasOverride}
@@ -169,6 +199,7 @@ export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
           isFullscreen={isFullscreen}
           onToggleFullscreen={toggle}
           joinCode={joinCode}
+          onUnlink={props.onUnlink}
         />
       )}
     </div>
@@ -188,6 +219,7 @@ function renderBody(
   theme: PresentTheme,
   fontStep: number,
   sink: IntentSink | undefined,
+  unavailable: UnavailablePassage | null,
 ): preact.JSX.Element {
   // A closed session takes the wall, even if something was on it. `closed` is
   // only ever sent because a presenter chose to end the session, or because
@@ -218,6 +250,16 @@ function renderBody(
   }
   if (state.live.kind === 'quote') {
     return <QuoteSlide text={state.live.text} attribution={state.live.attribution} />;
+  }
+  // Only the presenter's own preview is told; the public screen stays as it
+  // is (heading only) so the room never sees an error.
+  if (state.live.kind === 'passage' && unavailable && sink) {
+    return (
+      <div class="pv-passage">
+        <h1 class="pv-heading">{passageHeading(unavailable.bookName, unavailable.chapter)}</h1>
+        <p class="pv-unavailable">{passageUnavailableMessage(unavailable.module)}</p>
+      </div>
+    );
   }
   if (state.live.kind === 'passage' && passage) {
     return (
@@ -321,7 +363,7 @@ function PassageView(props: {
         screen -- and the congregation can see which verse is which from the
         numbers in the text.
       */}
-      <h1 class="pv-heading" ref={headingRef}>{props.passage.bookName} {props.passage.chapter}</h1>
+      <h1 class="pv-heading" ref={headingRef}>{passageHeading(props.passage.bookName, props.passage.chapter)}</h1>
       <div class="pv-scroll" ref={scrollRef} {...(handlers ?? {})}>
         {props.verses.map(verse => (
           <p
@@ -567,7 +609,7 @@ function Lobby(props: {
           <span>Join code appears when you go live</span>
         </div>
       )}
-      <p class="pv-lobby-hint">Waiting for the presenter.</p>
+      <p class="pv-lobby-hint">{props.isPreview ? 'Nothing on screen yet.' : 'Waiting for the presenter.'}</p>
       {/*
         For a phone with no working camera, or someone who would rather type
         than scan: a short address to key in by hand, plus the code already on

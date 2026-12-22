@@ -10,6 +10,7 @@
 
 import { render } from 'preact';
 import { ViewerApp } from './ViewerApp';
+import { ScreenApp } from './ScreenApp';
 // The Presenter's pre-live preview: renders a local state posted by the parent page.
 // Both modules import only ViewerApp and types, so the bundle stays light.
 import { LocalPreviewHost } from '../app/control/LocalPreviewHost';
@@ -17,4 +18,17 @@ import { isLocalPreviewSearch } from '../app/control/localPreviewProtocol';
 import './viewer.css';
 
 const root = document.getElementById('present-viewer');
-if (root) render(isLocalPreviewSearch(window.location.search) ? <LocalPreviewHost /> : <ViewerApp />, root);
+
+/** `/present/screen` is the pairing page (set up first, linked later); everything else is a plain viewer. */
+function isScreenPath(pathname: string): boolean {
+  return /\/present\/screen\/?$/.test(pathname);
+}
+
+if (root) {
+  render(
+    isLocalPreviewSearch(window.location.search)
+      ? <LocalPreviewHost />
+      : isScreenPath(window.location.pathname) ? <ScreenApp /> : <ViewerApp />,
+    root,
+  );
+}

@@ -28,7 +28,7 @@ import type {
   ParsedReferenceDto,
 } from './ports';
 import type {
-  AddVersesOutcome,
+  AddVersesResult,
   MemoryApi,
   MemoryImportStatus,
   MemoryImportResult,
@@ -38,6 +38,7 @@ import type {
 import type {
   AnswerMode,
   Card,
+  AddTargets,
   Passage,
   PanelRequest,
   PassageContext,
@@ -51,9 +52,11 @@ import type {
   SpeechAvailability,
   StepAnswer,
   VerseText,
+  Scope,
 } from './types';
+import { localDayStart } from './status';
 import { MemoryStore, activityLevels, byCard, scopeOf, ensureDefaultCollection } from './store';
-import type { ScopeFacts, TierProgressRow } from './store';
+import type { ResumeRow, ScopeFacts, TierProgressRow } from './store';
 import {
   applicableRungs,
   inRungOrder,
@@ -63,16 +66,16 @@ import {
   passageWellLearned,
   summarizeActivity,
   TIERS,
-  WELL_LEARNED_LEVEL,
 } from './ladder';
 import { schedule, makeRng, isDue } from './scheduler';
+import { countStartedToday, pickSuggestedRung, todayQueue } from './today';
 import { PushController } from './pushController';
 import { localCalendar } from './reminderPlan';
 import type { Calendar } from './reminderPlan';
 import { Session, nextSessionId, MAX_REFERENCE_STEPS } from './session';
 import type { ReferenceCatalog } from './session';
 import { toVerseText, CONTEXT_VERSES } from './verses';
-import { resolveReference, ReferenceError, MAX_PASSAGE_VERSES } from './reference';
+import { resolveReference, resolveRange, ReferenceError, MAX_PASSAGE_VERSES } from './reference';
 import { reciteEnabled } from './features';
 import { ReciteService } from './recite/service';
 import type { RecordAndScheduleArgs, RecordAndScheduleResult } from './recite/service';
@@ -87,6 +90,8 @@ import { LEGACY_SOURCE_KEY } from './legacyImport';
 
 /** memory_setting key: the translation last chosen explicitly in Memory (a tag in the Add field). */
 const SETTING_LAST_TRANSLATION = 'lastTranslation';
+const SETTING_LAST_ADD_LIST = 'lastAddList';
+const SETTING_AUTO_ADVANCE = 'autoAdvance';
 
 const DEFAULT_COLLECTION_NAME = 'Default';
 /**
@@ -210,6 +215,10 @@ export class MemoryService implements MemoryApi {
    * this field pointing at a row that no longer exists.
    */
   private defaultCollectionId = 0;
+  /** Random per service instance; with `version` it orders plan snapshots for the UI cache. */
+  private readonly epoch = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  /** Bumped on every plan push; a plan view captures it before its first read. */
+  private version = 0;
   /**
    * Abbreviation of the translation new passages are recorded against. Null:
    * the first installed module. A later UI step may set it to the reader's.
@@ -270,6 +279,8 @@ export class MemoryService implements MemoryApi {
 
     this.defaultCollectionId = await ensureDefaultCollection(this.sql, DEFAULT_COLLECTION_NAME, this.now());
     await this.renameLegacyDefaultCollection();
+    // Number any passage that has no stored position yet (v3 data, a restore, a merge or sync).
+    await this.store.ensurePositions();
     // Housekeeping only: a failed purge must never block start.
     try {
       await this.store.purgeOldDeletedPassages(this.now(), DELETED_PASSAGE_RETENTION_MS);
@@ -552,7 +563,11 @@ export class MemoryService implements MemoryApi {
    * scope `'all'` - the Default list, created fresh if something has deleted
    * it since start.
    */
-  private async resolveAddTargetCollectionId(): Promise<number> {
+  private async resolveAddTargetCollectionId(explicit?: number): Promise<number> {
+    if (explicit !== undefined) {
+      const lists = await this.store.listCollections();
+      if (lists.some((l) => l.id === explicit)) return explicit;
+    }
     const scope = await this.store.getScope();
     if (scope.kind === 'list') return scope.id;
 
@@ -572,8 +587,13 @@ export class MemoryService implements MemoryApi {
    * reminders to hand the host (the plan, the due dates or the lists moved).
    */
   private planChanged(): void {
-    this.emit({ type: 'planChanged' });
+    this.emit({ type: 'planChanged', epoch: this.epoch, version: ++this.version });
     this.push?.requestRecompute('plan');
+  }
+
+  /** Availability moved: tell the UI, but do not recompute reminders (nothing they use changed). */
+  private planChangedQuiet(): void {
+    this.emit({ type: 'planChanged', epoch: this.epoch, version: ++this.version });
   }
 
   private notice(message: string): void {
@@ -581,10 +601,10 @@ export class MemoryService implements MemoryApi {
   }
 
   private async computeStatus(): Promise<MemoryStatus> {
-    // Global on purpose: the status is a system-wide reminder, not a
-    // reflection of whatever list the UI has scoped right now - and the app
-    // need not even be open for it to matter.
-    const due = await this.store.dueCount({ kind: 'all' }, this.now());
+    // The badge follows the persisted focus and the queue: verses due and not
+    // yet practised today (`status.ts#readMemoryStatus` is the same count).
+    const now = this.now();
+    const due = await this.store.todayReviewCount(await this.store.getScope(), now, localDayStart(now));
     const waiting = this.push ? await this.push.waitingCount() : 0;
     return { due, waiting };
   }
@@ -624,8 +644,8 @@ export class MemoryService implements MemoryApi {
     }
   }
 
-  getPlan(): Promise<PlanView> {
-    return this.guard('getPlan', () => this.buildPlanView());
+  getPlan(args?: Req<'getPlan'>): Promise<PlanView> {
+    return this.guard('getPlan', () => this.buildPlanView(args?.scope));
   }
 
   getAnalytics(): Promise<RequestMap['getAnalytics']> {
@@ -637,9 +657,10 @@ export class MemoryService implements MemoryApi {
   getSettings(): Promise<RequestMap['getSettings']> {
     return this.guard('getSettings', async () => ({
       defaultAnswerMode: await this.store.getDefaultAnswerMode(),
+      autoAdvance: await this.readAutoAdvance(),
       // Absent while recite is off (see features.ts): the UI then draws no recite block.
       ...(reciteEnabled()
-        ? { recite: await this.getRecite().getSettings(), speech: await this.getRecite().probe(true) }
+        ? { recite: await this.getRecite().getSettings(), speech: this.getRecite().availabilityNow() }
         : {}),
     }));
   }
@@ -674,7 +695,7 @@ export class MemoryService implements MemoryApi {
 
   addPassage(args: Req<'addPassage'>): Promise<{ passage: Passage; existed?: boolean }> {
     return this.guard('addPassage', async () => {
-      const { passage, existed } = await this.addPassageFromReference(args.reference);
+      const { passage, existed } = await this.addPassageFromReference(args.reference, args.collectionId);
       return { passage, ...(existed ? { existed: true } : {}) };
     });
   }
@@ -683,6 +704,7 @@ export class MemoryService implements MemoryApi {
     return this.guard('removePassage', async () => {
       await this.store.removePassage(args.passageId, this.now());
       await this.refreshStatus();
+      this.planChanged();
       return {};
     });
   }
@@ -696,10 +718,11 @@ export class MemoryService implements MemoryApi {
       await this.store.resetPassageProgress(args.passageId, this.now());
       await this.refreshStatus();
       this.planChanged();
-      // Unlike `removePassage`, the reply carries the rebuilt plan: the
-      // screen that asked is showing the levels that just changed, and
-      // waiting for the push to come round would flash the old ones.
-      return this.buildPlanView();
+      // The reply carries the rebuilt plan: the screen that asked is showing
+      // the levels that just changed, and waiting for the push to come round
+      // would flash the old ones. Built with scope all (and `focus`) so the UI
+      // cache can apply it as it is.
+      return this.buildPlanView({ kind: 'all' });
     });
   }
 
@@ -740,7 +763,7 @@ export class MemoryService implements MemoryApi {
     return this.guard('createList', async () => {
       await this.store.createCollection(args.name, this.now());
       this.planChanged();
-      return this.buildPlanView();
+      return this.buildPlanView({ kind: 'all' });
     });
   }
 
@@ -748,7 +771,7 @@ export class MemoryService implements MemoryApi {
     return this.guard('renameList', async () => {
       await this.store.renameCollection(args.id, args.name);
       this.planChanged();
-      return this.buildPlanView();
+      return this.buildPlanView({ kind: 'all' });
     });
   }
 
@@ -760,7 +783,7 @@ export class MemoryService implements MemoryApi {
       await this.store.deleteCollection(args.id, args.movePassagesTo);
       await this.refreshStatus();
       this.planChanged();
-      return this.buildPlanView();
+      return this.buildPlanView({ kind: 'all' });
     });
   }
 
@@ -773,15 +796,17 @@ export class MemoryService implements MemoryApi {
       await this.store.movePassage(args.passageId, args.collectionId);
       await this.refreshStatus();
       this.planChanged();
-      return this.buildPlanView();
+      return this.buildPlanView({ kind: 'all' });
     });
   }
 
   setScope(args: Req<'setScope'>): Promise<PlanView> {
     return this.guard('setScope', async () => {
       await this.store.setScope(args.scope);
+      // The badge counts the focus, so a new focus can change it.
+      await this.refreshStatus();
       this.planChanged();
-      return this.buildPlanView();
+      return this.buildPlanView({ kind: 'all' });
     });
   }
 
@@ -867,10 +892,16 @@ export class MemoryService implements MemoryApi {
   // -------------------------------------------------------------------------
 
   async practiceDue(): Promise<{ due: boolean }> {
-    // Same global choice as `refreshStatus`: this is reached from the palette
-    // or the status item, neither of which is scoped to one list.
-    const next = await this.store.nextDueCard({ kind: 'all' }, this.now());
-    if (!next) {
+    // "Due" means what Today would show: its queue for the persisted focus
+    // (reviews due and not practised today, then new verses within the daily
+    // cap). The app opens on Today, so anything else would open it onto
+    // "Done for today". The new-verse cap counts across all lists, as Today does.
+    const now = this.now();
+    const scope = await this.store.getScope();
+    const all = (await this.buildPlanView({ kind: 'all' })).passages;
+    const inScope = scope.kind === 'list' ? all.filter((pv) => pv.passage.collectionId === scope.id) : all;
+    const queue = todayQueue(inScope, now, { startedToday: countStartedToday(all, now) });
+    if (queue.items.length === 0) {
       this.notice(tc('memory.core.nothingDue', 'Nothing is due right now.'));
       return { due: false };
     }
@@ -903,13 +934,154 @@ export class MemoryService implements MemoryApi {
   async addVerses(args: {
     verseIds: readonly number[];
     module?: string;
-  }): Promise<{ outcome: AddVersesOutcome; passageId: number }> {
+    collectionId?: number;
+    newListName?: string;
+  }): Promise<AddVersesResult & { collectionId: number; listName: string }> {
     // The verses the user selected, which need not be the reader's active
     // verse: a contiguous run within one chapter becomes one passage,
     // anything else just its first verse.
     const picked = versesFromMenuArgs(args);
-    if (!picked) throw new Error(tc('memory.core.selectVerseFirst', 'Select a verse first, then add it to your plan.'));
-    return this.addPassageFromVerseId(picked.start, picked.end, picked.module);
+    if (!picked) throw new Error(tc('memory.core.selectVerseFirst', 'Select a verse first, then add it to Memory.'));
+    // Two steps, not one transaction: if the add fails, a newly created list stays (empty).
+    let explicitListId: number | undefined;
+    if (args.newListName !== undefined) {
+      explicitListId = await this.findOrCreateList(args.newListName);
+    } else if (args.collectionId !== undefined) {
+      explicitListId = args.collectionId;
+    }
+    const result = await this.addPassageFromVerseId(picked.start, picked.end, picked.module, explicitListId);
+    const passage = await this.store.getPassage(result.passageId);
+    const collectionId = passage?.collectionId ?? 0;
+    const listName = (await this.store.listCollections()).find((l) => l.id === collectionId)?.name ?? '';
+    if (explicitListId !== undefined && passage) await this.store.setSetting(SETTING_LAST_ADD_LIST, listName);
+    return { ...result, collectionId, listName };
+  }
+
+  /**
+   * Add the verse selector's range. Validated like a typed reference (extents,
+   * order, the 25-verse cap, counted across chapters) and recorded in the
+   * translation `addPassageFromReference` would use.
+   */
+  addPassageRange(args: {
+    startVerseId: number;
+    endVerseId: number;
+    module?: string;
+    collectionId?: number;
+    newListName?: string;
+  }): Promise<{ passage: Passage; existed?: boolean }> {
+    return this.guard('addPassageRange', async () => {
+      const moduleId = await this.activeModuleId(args.module ?? (await this.lastChosenTranslation()));
+      const resolved = await resolveRange(this.host, args.startVerseId, args.endVerseId, moduleId);
+      let targetCollectionId: number;
+      if (args.newListName !== undefined) {
+        targetCollectionId = await this.findOrCreateList(args.newListName);
+      } else {
+        targetCollectionId = await this.resolveAddTargetCollectionId(args.collectionId);
+      }
+      const { passage, created, revived } = await this.store.addPassage({
+        collectionId: targetCollectionId,
+        moduleId,
+        startVerseId: resolved.startVerseId,
+        endVerseId: resolved.endVerseId,
+        reference: resolved.reference,
+        verseCount: resolved.verseCount,
+        addedAt: this.now(),
+      });
+      if (args.newListName !== undefined || args.collectionId !== undefined) {
+        const targetName = (await this.store.listCollections()).find((l) => l.id === targetCollectionId)?.name;
+        if (targetName !== undefined) await this.store.setSetting(SETTING_LAST_ADD_LIST, targetName);
+      }
+      if (created || revived) await this.refreshStatus();
+      this.planChanged();
+      return { passage, ...(!created && !revived ? { existed: true } : {}) };
+    });
+  }
+
+  /** The selector's preview: validates the range, then up to 30 verses of text. */
+  previewVerses(args: {
+    startVerseId: number;
+    endVerseId: number;
+    module?: string;
+  }): Promise<{ reference: string; verses: VerseText[] }> {
+    return this.guard('previewVerses', async () => {
+      const moduleId = await this.activeModuleId(args.module ?? (await this.lastChosenTranslation()));
+      const resolved = await resolveRange(this.host, args.startVerseId, args.endVerseId, moduleId);
+      const verses = await this.fetchVersesSafely(
+        resolved.startVerseId,
+        resolved.endVerseId,
+        moduleId,
+        this.makeLabeller(resolved.startVerseId, resolved.endVerseId),
+      );
+      return { reference: resolved.reference, verses: verses.slice(0, 30) };
+    });
+  }
+
+  /** What the Add dialog needs: lists, the last list used (if it still exists) and where the range already is. */
+  getAddTargets(args?: { verseIds?: readonly number[]; module?: string }): Promise<AddTargets> {
+    return this.guard('getAddTargets', async () => {
+      const lists = await this.store.listCollections();
+      const defaultListId = this.findDefaultListId(lists) ?? lists[0]?.id ?? this.defaultCollectionId;
+      const lastListId = await this.readLastAddListId(lists);
+      let reference: string | null = null;
+      let existingIn: number[] = [];
+      const picked = args?.verseIds ? versesFromMenuArgs({ verseIds: args.verseIds, module: args.module }) : null;
+      if (picked) {
+        const moduleId = await this.activeModuleId(picked.module);
+        reference = this.referenceFor(picked.start, picked.end);
+        existingIn = await this.store.listsHoldingRange(moduleId, picked.start, picked.end);
+      }
+      return { lists, lastListId, defaultListId, reference, existingIn };
+    });
+  }
+
+  /** Put a list's verses in the given order; replies with the all-scope plan. */
+  reorderList(args: { collectionId: number; passageIds: readonly number[] }): Promise<PlanView> {
+    return this.guard('reorderList', async () => {
+      await this.store.reorderList(args.collectionId, args.passageIds);
+      this.planChanged();
+      return this.buildPlanView({ kind: 'all' });
+    });
+  }
+
+  /** Reuse a list of this name (trimmed, case-insensitive) or create it. An empty name throws. */
+  private async findOrCreateList(rawName: string): Promise<number> {
+    const name = rawName.trim();
+    if (name === '') throw new Error(tc('memory.core.newListNameEmpty', 'Give the new list a name.'));
+    const lists = await this.store.listCollections();
+    const same = lists.find((l) => l.name.toLowerCase() === name.toLowerCase());
+    return same ? same.id : (await this.store.createCollection(name, this.now())).id;
+  }
+
+  /** The id of the list the last explicit add went to. The setting holds the list NAME (so it syncs between devices); null when the list no longer exists. */
+  private async readLastAddListId(lists?: readonly { id: number; name: string }[]): Promise<number | null> {
+    const raw = await this.store.getSetting(SETTING_LAST_ADD_LIST);
+    if (raw === undefined || raw.trim() === '') return null;
+    const known = lists ?? (await this.store.listCollections());
+    const want = raw.trim().toLowerCase();
+    return known.find((l) => l.name.toLowerCase() === want)?.id ?? null;
+  }
+
+  private async readAutoAdvance(): Promise<boolean> {
+    return (await this.store.getSetting(SETTING_AUTO_ADVANCE)) !== 'false';
+  }
+
+  /**
+   * Probe the speech engine now (de-duplicated, cached 5 min). Reads never do
+   * this; a recite surface asks after it has rendered. A change in
+   * availability reaches the UI as a quiet `planChanged` push.
+   */
+  refreshSpeech(args: { force?: boolean } = {}): Promise<Record<string, never>> {
+    return this.guard('refreshSpeech', async () => {
+      if (reciteEnabled()) await this.getRecite().probe(args?.force === true);
+      return {};
+    });
+  }
+
+  setAutoAdvance(args: { on: boolean }): Promise<Record<string, never>> {
+    return this.guard('setAutoAdvance', async () => {
+      await this.store.setSetting(SETTING_AUTO_ADVANCE, args.on ? 'true' : 'false');
+      return {};
+    });
   }
 
   async getStatus(): Promise<MemoryStatus> {
@@ -942,6 +1114,7 @@ export class MemoryService implements MemoryApi {
       }
       const result = await legacy.merge();
       if (result.status === 'merged') {
+        await this.store.ensurePositions();
         await this.refreshStatus();
         this.planChanged();
       }
@@ -980,6 +1153,7 @@ export class MemoryService implements MemoryApi {
       bookNames: () => Array.from(this.bookNames.values()),
       recordAndSchedule: (a) => this.recordAndSchedule(a),
       push: (state) => this.pushReciteState(state),
+      onAvailabilityChange: () => this.planChangedQuiet(),
     });
     return this.recite;
   }
@@ -1019,6 +1193,7 @@ export class MemoryService implements MemoryApi {
     passage: Passage,
     cards: Card[],
     tierRows: Map<number, TierProgressRow[]>,
+    resumes: Map<number, ResumeRow>,
     scope: ScopeFacts,
     now: number,
     availability: SpeechAvailability,
@@ -1053,7 +1228,7 @@ export class MemoryService implements MemoryApi {
       // tier, so sizing this against today's suggested tier could make a
       // perfectly valid tier-0 resume point read as "past the end" (or vice
       // versa) the moment `nextTier` moves on.
-      const resumeRow = await this.store.getResume(c.id);
+      const resumeRow = resumes.get(c.id);
       const totalSteps = totalStepsFor(c.rung, passage.verseCount, resumeRow?.tier ?? 0);
       const resume =
         resumeRow && resumeRow.cursor > 0 && resumeRow.cursor < totalSteps
@@ -1076,6 +1251,10 @@ export class MemoryService implements MemoryApi {
           (latest, r) => (latest === null || r.lastAt > latest ? r.lastAt : latest),
           null,
         ),
+        firstPractisedAt: (tierRows.get(c.id) ?? []).reduce<number | null>(
+          (first, r) => (first === null || r.firstAt < first ? r.firstAt : first),
+          null,
+        ),
         nextTier: progress.nextTier,
         ...(optional ? { optional: true as const } : {}),
       });
@@ -1095,26 +1274,57 @@ export class MemoryService implements MemoryApi {
   }
 
   private requirePush(): PushController {
-    if (!this.push) throw new Error(tc('memory.core.cardsUnavailable', 'Memory cards are not available right now.'));
+    if (!this.push) throw new Error(tc('memory.core.remindersUnavailable', 'Reminders are not available right now.'));
     return this.push;
   }
 
-  private async buildPlanView(): Promise<PlanView> {
+  /** `scopeOverride`: a one-off scope for this view; never persisted. */
+  private async buildPlanView(scopeOverride?: Scope): Promise<PlanView> {
+    // Captured before the first read: a push that lands while this builds
+    // carries a higher version, so the UI keeps the newer of the two.
+    const version = this.version;
     const now = this.now();
-    const scope = await this.store.getScope();
+    const focusScope = await this.store.getScope();
+    const scope = scopeOverride ?? focusScope;
     const passages = await this.store.listPassagesInScope(scope);
     const scopeFacts = scopeOf(passages);
+    // Applicability is per passage's OWN list (as startSession and
+    // getPassageView do), not the browsing scope: under scope 'all' a lone verse
+    // in a small list must not look eligible for reference activities.
+    const byList = new Map<number, Passage[]>();
+    for (const p of passages) {
+      const g = byList.get(p.collectionId);
+      if (g) g.push(p);
+      else byList.set(p.collectionId, [p]);
+    }
+    const factsByList = new Map<number, ScopeFacts>();
+    for (const [id, group] of byList) {
+      factsByList.set(id, scope.kind === 'list' ? scopeFacts : scopeOf(group));
+    }
     // One query for the whole plan's attempt history, reduced in SQL. A plan of
     // thirty passages is ~150 cards, and every one of their levels is needed to
     // draw the list.
     const tierRows = byCard(await this.store.listTierProgress(passages.map((p) => p.id)));
     const views: PassageView[] = [];
     let totalDue = 0;
-    const speech = await this.getRecite().probe();
+    // Never waits on the speech engine: the cached value, or "unavailable".
+    const speech = this.getRecite().availabilityNow();
+    const cardsByPassage = await this.store.listCardsFor(passages.map((p) => p.id));
+    const resumes = await this.store.listResumes(
+      [...cardsByPassage.values()].flatMap((cs) => cs.map((c) => c.id)),
+    );
 
     for (const passage of passages) {
-      const cards = await this.store.listCards(passage.id);
-      const view = await this.assemblePassageView(passage, cards, tierRows, scopeFacts, now, speech);
+      const cards = cardsByPassage.get(passage.id) ?? [];
+      const view = await this.assemblePassageView(
+        passage,
+        cards,
+        tierRows,
+        resumes,
+        factsByList.get(passage.collectionId) ?? scopeFacts,
+        now,
+        speech,
+      );
       totalDue += view.dueCount;
       views.push(view);
     }
@@ -1132,13 +1342,20 @@ export class MemoryService implements MemoryApi {
       lists,
       scope: scope.kind === 'all' ? 'all' : scope.id,
       scopeVerseCount: scopeFacts.scopeVerseCount,
-      referenceActivitiesUnlocked: scopeFacts.scopeVerseCount >= MIN_VERSES_FOR_REFERENCE_ACTIVITIES,
+      referenceActivitiesUnlocked: [...factsByList.values()].some(
+        (f) => f.scopeVerseCount >= MIN_VERSES_FOR_REFERENCE_ACTIVITIES,
+      ),
       passages: views,
       totalDue,
       defaultAnswerMode: await this.store.getDefaultAnswerMode(),
       sortOrder: await this.store.getPassageSortOrder(),
       speech,
       reciteDueCount: reciteEnabled() ? await this.store.reciteDueCount(scope, now) : 0,
+      focus: focusScope.kind === 'all' ? 'all' : focusScope.id,
+      epoch: this.epoch,
+      version,
+      streakDays: await this.store.streakDays(now),
+      lastAddListId: await this.readLastAddListId(lists),
     };
   }
 
@@ -1154,20 +1371,22 @@ export class MemoryService implements MemoryApi {
    */
   private async buildPassageView(passageId: number): Promise<PassageView> {
     const passage = await this.store.getPassage(passageId);
-    if (!passage) throw new Error(tc('memory.core.passageGone', 'That passage is no longer in your plan.'));
+    if (!passage) throw new Error(tc('memory.core.verseGone', 'That verse is no longer in Memory.'));
 
     const siblings = await this.store.listPassages(passage.collectionId);
     const scopeFacts = scopeOf(siblings);
-    const cards = await this.store.listCards(passage.id);
+    const cards = (await this.store.listCardsFor([passage.id])).get(passage.id) ?? [];
     const tierRows = byCard(await this.store.listTierProgress([passage.id]));
+    const resumes = await this.store.listResumes(cards.map((c) => c.id));
 
     return this.assemblePassageView(
       passage,
       cards,
       tierRows,
+      resumes,
       scopeFacts,
       this.now(),
-      await this.getRecite().probe(),
+      this.getRecite().availabilityNow(),
     );
   }
 
@@ -1187,7 +1406,7 @@ export class MemoryService implements MemoryApi {
     opts: { withholdAfter: boolean },
   ): Promise<PassageContext> {
     const passage = await this.store.getPassage(passageId);
-    if (!passage) throw new Error(tc('memory.core.passageGone', 'That passage is no longer in your plan.'));
+    if (!passage) throw new Error(tc('memory.core.verseGone', 'That verse is no longer in Memory.'));
 
     const label = this.makeLabeller(passage.startVerseId, passage.endVerseId);
 
@@ -1304,12 +1523,15 @@ export class MemoryService implements MemoryApi {
     return modules.find((m) => m.abbreviation === saved)?.abbreviation;
   }
 
-  private async addPassageFromReference(input: string): Promise<{ passage: Passage; existed: boolean }> {
+  private async addPassageFromReference(
+    input: string,
+    collectionId?: number,
+  ): Promise<{ passage: Passage; existed: boolean }> {
     const { reference, moduleId: tagged } = await this.splitTranslationTag(input);
     const moduleId = tagged ?? (await this.activeModuleId(await this.lastChosenTranslation()));
     const resolved = await resolveReference(this.host, reference, moduleId);
     const now = this.now();
-    const targetCollectionId = await this.resolveAddTargetCollectionId();
+    const targetCollectionId = await this.resolveAddTargetCollectionId(collectionId);
 
     const { passage, created, revived } = await this.store.addPassage({
       collectionId: targetCollectionId,
@@ -1332,10 +1554,19 @@ export class MemoryService implements MemoryApi {
     startVerseId: number,
     endVerseId = startVerseId,
     preferredModule?: string,
-  ): Promise<{ outcome: AddVersesOutcome; passageId: number }> {
+    explicitListId?: number,
+  ): Promise<AddVersesResult> {
     const moduleId = await this.activeModuleId(preferredModule);
     const now = this.now();
-    const targetCollectionId = await this.resolveAddTargetCollectionId();
+    // A run inside one chapter is counted by subtraction (the reader only
+    // offers verses that exist). One that crosses chapters goes through
+    // `resolveRange`, which counts across the boundary and enforces the cap.
+    const sameChapter = Math.floor(startVerseId / CHAPTER_FACTOR) === Math.floor(endVerseId / CHAPTER_FACTOR);
+    const verseCount =
+      this.verseIdEncodingTrusted && !sameChapter
+        ? (await resolveRange(this.host, startVerseId, endVerseId, moduleId)).verseCount
+        : endVerseId - startVerseId + 1;
+    const targetCollectionId = await this.resolveAddTargetCollectionId(explicitListId);
 
     const { passage, created, revived } = await this.store.addPassage({
       collectionId: targetCollectionId,
@@ -1343,20 +1574,18 @@ export class MemoryService implements MemoryApi {
       startVerseId,
       endVerseId,
       reference: this.referenceFor(startVerseId, endVerseId),
-      verseCount: endVerseId - startVerseId + 1,
+      verseCount,
       addedAt: now,
     });
 
     await this.refreshStatus();
     this.planChanged();
-    this.notice(
-      created
-        ? tc('memory.core.noticeAdded', 'Added to your memorization plan.')
-        : revived
-          ? tc('memory.core.noticeRestored', 'Restored to your memorization plan with its progress.')
-          : tc('memory.core.noticeAlreadyInPlan', 'That verse is already in your plan.'),
-    );
-    return { outcome: created ? 'added' : revived ? 'revived' : 'exists', passageId: passage.id };
+    // No notice here: the host shows the result (see AddVersesResult).
+    return {
+      outcome: created ? 'added' : revived ? 'revived' : 'exists',
+      passageId: passage.id,
+      reference: passage.reference,
+    };
   }
 
   // -------------------------------------------------------------------------
@@ -1381,7 +1610,7 @@ export class MemoryService implements MemoryApi {
     tier?: number,
   ) {
     const passage = await this.store.getPassage(passageId);
-    if (!passage) throw new Error(tc('memory.core.passageGone', 'That passage is no longer in your plan.'));
+    if (!passage) throw new Error(tc('memory.core.verseGone', 'That verse is no longer in Memory.'));
 
     // The passage's own list, not the UI's current browsing scope - see
     // `buildPassageView`'s doc comment for why applicability is anchored to a
@@ -1400,11 +1629,11 @@ export class MemoryService implements MemoryApi {
     const now = this.now();
     const chosen = rung ?? (await this.suggestedRungForPassage(passage, applicable, now));
     if (!applicable.includes(chosen)) {
-      throw new Error(tc('memory.core.exerciseNotApplicable', 'That exercise does not apply to this passage.'));
+      throw new Error(tc('memory.core.activityNotApplicable', 'That activity does not apply to this verse.'));
     }
 
     const card = await this.store.getCard(passageId, chosen);
-    if (!card) throw new Error(tc('memory.core.exerciseNotSetUp', 'That exercise has not been set up for this passage.'));
+    if (!card) throw new Error(tc('memory.core.activityNotSetUp', 'That activity has not been set up for this verse.'));
 
     // Resolved decision D4: omitted, serve the lowest tier not yet passed (or
     // the hardest tier once every tier has been passed) - the same computation
@@ -1463,7 +1692,7 @@ export class MemoryService implements MemoryApi {
       referencePoints = this.referencePointsFor(verses);
       const correctBook = referencePoints[0]?.bookNumber;
       if (correctBook === undefined) {
-        throw new Error(tc('memory.core.noVersesToMatch', 'That passage has no verses to match a reference against.'));
+        throw new Error(tc('memory.core.noVersesToMatch', 'That verse has no verse text to match a reference against.'));
       }
       referenceCatalog = await this.buildReferenceCatalog(
         correctBook,
@@ -1516,7 +1745,20 @@ export class MemoryService implements MemoryApi {
 
     this.sessions.set(session.sessionId, session);
     this.sessionStartedAt.set(session.sessionId, now);
-    return session.view();
+    const firstLook = await this.takeFirstLook(passage);
+    return firstLook ? { ...session.view(), firstLook: true } : session.view();
+  }
+
+  /**
+   * True the first time a verse is met in any activity, and records it (setting `seenFull:...`, keyed
+   * by translation and range so it syncs and survives a re-add). A verse with earlier attempts counts
+   * as already seen, so existing users are not asked.
+   */
+  private async takeFirstLook(passage: Passage): Promise<boolean> {
+    const key = `seenFull:${passage.moduleId}:${passage.startVerseId}-${passage.endVerseId}`;
+    if ((await this.store.getSetting(key)) !== undefined) return false;
+    await this.store.setSetting(key, '1');
+    return (await this.store.listTierProgress([passage.id])).length === 0;
   }
 
   /**
@@ -1532,9 +1774,8 @@ export class MemoryService implements MemoryApi {
     applicable: Rung[],
     now: number,
   ): Promise<Rung> {
-    let dueBest: { rung: Rung; dueAt: number } | null = null;
-    const levels = new Map<Rung, number>();
     const tierRows = byCard(await this.store.listTierProgress([passage.id]));
+    const candidates: { rung: Rung; dueAt: number | null; level: number }[] = [];
 
     for (const rung of applicable) {
       if (isOptionalRung(rung)) continue; // recite is never suggested
@@ -1543,18 +1784,14 @@ export class MemoryService implements MemoryApi {
       // The same derived level the plan screen shows. Reading `lastScore` here
       // instead would suggest an activity the user's own screen says is
       // finished, on the strength of one bad session.
-      levels.set(rung, levelForActivity(summarizeActivity(rung, tierRows.get(card.id) ?? [])));
-      if (isDue(card.dueAt, now) && (dueBest === null || (card.dueAt as number) < dueBest.dueAt)) {
-        dueBest = { rung, dueAt: card.dueAt as number };
-      }
+      candidates.push({
+        rung,
+        dueAt: card.dueAt,
+        level: levelForActivity(summarizeActivity(rung, tierRows.get(card.id) ?? [])),
+      });
     }
-    if (dueBest) return dueBest.rung;
-
-    const suggestible = applicable.filter((r) => !isOptionalRung(r));
-    for (const rung of suggestible) {
-      if ((levels.get(rung) ?? 0) < WELL_LEARNED_LEVEL) return rung;
-    }
-    return suggestible[suggestible.length - 1] as Rung;
+    // One shared rule with Today's queue (core/today.ts).
+    return pickSuggestedRung(candidates, now) ?? (applicable.filter((r) => !isOptionalRung(r)).pop() as Rung);
   }
 
   private async submitStepImpl(sessionId: string, answer: StepAnswer) {
@@ -1646,7 +1883,7 @@ export class MemoryService implements MemoryApi {
     await this.store.clearResume(a.cardId);
 
     const card = await this.store.getCard(a.passageId, a.rung);
-    if (!card) throw new Error(tc('memory.core.exerciseDisappeared', 'That exercise disappeared mid-session.'));
+    if (!card) throw new Error(tc('memory.core.activityDisappeared', 'That activity disappeared mid-session.'));
 
     const result = schedule({
       intervalStep: card.intervalStep,

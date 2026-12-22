@@ -1,0 +1,19 @@
+// The Memory page (`#/@memory`): fills the app stage; the UI package styles itself under `.sm-app`.
+.memory-app {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  background: var(--kth-bg, transparent);
+  color: var(--kth-text, inherit);
+}
+
+.memory-app__host {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  // The UI's app page is the scroller.
+  overflow: hidden;
+}

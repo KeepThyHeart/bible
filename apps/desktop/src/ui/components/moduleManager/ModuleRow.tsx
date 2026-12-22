@@ -2,6 +2,8 @@ import React from 'react';
 import { isRecommendedModule, type ModuleRow } from '../../stores/module/moduleRows';
 import type { DownloadProgress } from '../../stores/module/types';
 import { useTd } from './moduleManagerI18n';
+import { useI18n } from '../../contexts/useI18n';
+import { languageDisplayName } from './languageNames';
 import { ProgressRing } from '../shared/ProgressRing';
 import type { InstallJob } from '../../stores/module/moduleAPI';
 import { InstallProgressCell } from './InstallProgressCell';
@@ -32,6 +34,12 @@ export function findRowDownload(row: ModuleRow, downloads: DownloadProgress[]): 
   return downloads.find(d => d.status !== 'completed' && ids.has(String(d.moduleId)));
 }
 
+/** Can this row be ticked for "Install selected"? Not installed (with a catalog entry), or has an update. */
+export function isRowSelectable(row: ModuleRow): boolean {
+  if (row.installed) return row.updateAvailable && !!row.installedModule;
+  return !!row.catalogModule;
+}
+
 export type ModuleRowStatus = 'installed' | 'update' | 'available';
 
 export function getRowStatus(row: ModuleRow): ModuleRowStatus {
@@ -53,6 +61,14 @@ export interface ModuleTableRowProps {
   onCancelInstall?: (jobId: number) => void;
   onRetryInstall?: (jobId: number) => void;
   onDismissInstall?: (jobId: number) => void;
+  /** Render the leading checkbox cell (batch install). Rows that cannot be ticked get an empty cell. */
+  showCheckbox?: boolean;
+  /** This row can be ticked for "Install selected". */
+  checkable?: boolean;
+  checked?: boolean;
+  /** Checkbox disabled (network off, or a batch is running). */
+  checkDisabled?: boolean;
+  onToggleCheck?: (row: ModuleRow, checked: boolean) => void;
   onSelect: (row: ModuleRow) => void;
   onInstall: (row: ModuleRow) => void;
   onUpdate: (row: ModuleRow) => void;
@@ -74,11 +90,17 @@ export const ModuleTableRow: React.FC<ModuleTableRowProps> = ({
   onCancelInstall,
   onRetryInstall,
   onDismissInstall,
+  showCheckbox = false,
+  checkable = false,
+  checked = false,
+  checkDisabled = false,
+  onToggleCheck,
   onSelect,
   onInstall,
   onUpdate,
 }) => {
   const td = useTd();
+  const { locale } = useI18n();
   const status = getRowStatus(row);
   const abbrev = row.abbreviation;
 
@@ -106,6 +128,21 @@ export const ModuleTableRow: React.FC<ModuleTableRowProps> = ({
         selected ? 'bg-accent-soft' : 'hover:bg-background-hover'
       }`}
     >
+      {showCheckbox && (
+        <td className="ps-4 py-2 align-middle w-8" onClick={stop}>
+          {checkable && (
+            <input
+              type="checkbox"
+              data-testid={`module-row-check-${abbrev}`}
+              checked={checked}
+              disabled={checkDisabled}
+              onChange={(e) => onToggleCheck?.(row, e.currentTarget.checked)}
+              aria-label={td('moduleTable.selectAria', 'Select {name}', { name: row.name })}
+              className="h-4 w-4 accent-accent"
+            />
+          )}
+        </td>
+      )}
       <td className="px-4 py-2 align-middle">
         <button
           type="button"
@@ -123,8 +160,12 @@ export const ModuleTableRow: React.FC<ModuleTableRowProps> = ({
           <span className="block text-xs text-text-secondary font-mono">{abbrev}</span>
         </button>
       </td>
-      <td className="px-4 py-2 text-sm text-text-secondary whitespace-nowrap">
-        {row.language_code ? row.language_code.toUpperCase() : '—'}
+      <td
+        className="px-4 py-2 text-sm text-text-secondary whitespace-nowrap"
+        title={row.language_code || undefined}
+        data-language-code={row.language_code || undefined}
+      >
+        {row.language_code ? languageDisplayName(row.language_code, locale) : '—'}
       </td>
       <td dir="ltr" className="px-4 py-2 text-sm text-text-secondary whitespace-nowrap text-start">{versionText}</td>
       <td dir="ltr" className="px-4 py-2 text-sm text-text-secondary whitespace-nowrap text-start">

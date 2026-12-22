@@ -1,0 +1,81 @@
+/* Scripture Memory - app shell. The frame itself is the shared `.kth-app-page` / `.kth-tabs` (see
+ * packages/ui/css/kth-classes.css): start edge, reading-width cap, the page scrolls. Only the Memory
+ * extras live here (focus chip, opened-screen header). Scoped under .sm-app. */
+
+/* The page is the scroller (the sticky practice dock is offset by its padding). */
+.sm-app .sm-shell {
+  --sm-main-pad: var(--kth-space-4, 16px);
+  scrollbar-gutter: stable;
+  container-type: inline-size;
+  container-name: sm-shell;
+}
+
+/* Narrow panel (phone or a side panel): four tabs still fit on a line. */
+@container sm-shell (max-width: 30rem) {
+  .sm-app .sm-shell-tab {
+    flex: 1 1 0;
+    padding-inline: var(--sm-s1);
+    white-space: nowrap;
+  }
+}
+
+.sm-app .sm-shell-chip-slot:empty {
+  display: none;
+}
+
+.sm-app .sm-shell-panel[aria-busy='true'] {
+  min-block-size: 8rem;
+}
+
+.sm-app .sm-shell-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sm-s1);
+  padding-block: var(--sm-s1);
+  padding-inline: var(--sm-s3);
+  border: 1px solid var(--sm-border);
+  border-radius: 999px;
+  background: var(--sm-accent-light);
+  color: var(--sm-text);
+}
+
+.sm-app .sm-shell-chip-clear {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding-inline: var(--sm-s1);
+}
+
+.sm-app .sm-shell-chip-clear:hover {
+  color: var(--sm-heading);
+}
+
+.sm-app .sm-shell-panel:focus {
+  outline: none;
+}
+
+/* Focused screens (practice, verse page, cards, recite) */
+.sm-app .sm-focused-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sm-s2);
+  margin-block-end: var(--sm-s3);
+}
+
+.sm-app .sm-focused-close {
+  flex: none;
+}
+
+.sm-app .sm-focused-title {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.sm-app .sm-focused-meta {
+  flex: none;
+  color: var(--sm-text-dim);
+}

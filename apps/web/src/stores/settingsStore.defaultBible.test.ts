@@ -11,6 +11,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { settingsStore } from './settingsStore';
 import { moduleStore } from './moduleStore';
+import i18n from '../i18n';
 import type { ModuleInfo } from '../types';
 
 function module(abbreviation: string, type = 'bible'): ModuleInfo {
@@ -105,5 +106,47 @@ describe('settingsStore.resolveInstalledBible', () => {
   it('leaves the translation alone while the module list is unknown', () => {
     settingsStore.serverDefaultModule = 'ASV';
     expect(settingsStore.resolveInstalledBible('KJV')).toBe('KJV');
+  });
+});
+
+describe('settingsStore.getDefaultBible - UI language', () => {
+  const inLang = (abbreviation: string, language_code: string): ModuleInfo => ({
+    module_id: 0, abbreviation, name: abbreviation, type: 'bible', language_code,
+  });
+  const original = i18n.language;
+  beforeEach(() => {
+    settingsStore.serverDefaultModule = 'KJV';
+  });
+  it('prefers an installed Bible in the UI language over the configured default', async () => {
+    await i18n.changeLanguage('ru');
+    install(module('KJV'), inLang('Synodal', 'ru'));
+    expect(settingsStore.getDefaultBible()).toBe('Synodal');
+    await i18n.changeLanguage('pt-BR');
+    install(module('KJV'), inLang('Almeida', 'pt'));
+    expect(settingsStore.getDefaultBible()).toBe('Almeida');
+    await i18n.changeLanguage(original);
+  });
+
+  it('keeps the configured default when no Bible in the UI language is installed', async () => {
+    await i18n.changeLanguage('ru');
+    install(module('KJV'), module('ASV'));
+    expect(settingsStore.getDefaultBible()).toBe('KJV');
+    await i18n.changeLanguage(original);
+  });
+
+  it('keeps KJV for an English UI even with other-language Bibles installed', async () => {
+    await i18n.changeLanguage('en');
+    install(module('KJV'), inLang('Synodal', 'ru'));
+    expect(settingsStore.getDefaultBible()).toBe('KJV');
+  });
+
+  it('getUiLanguageBible is unknown until modules load, then names the UI-language Bible', async () => {
+    await i18n.changeLanguage('es');
+    moduleStore.availableModules = [module('KJV'), inLang('RV1909', 'es')];
+    moduleStore.loaded = false;
+    expect(settingsStore.getUiLanguageBible()).toBeUndefined();
+    moduleStore.loaded = true;
+    expect(settingsStore.getUiLanguageBible()).toBe('RV1909');
+    await i18n.changeLanguage(original);
   });
 });

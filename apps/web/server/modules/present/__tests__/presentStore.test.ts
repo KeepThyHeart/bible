@@ -237,3 +237,24 @@ describe('corrupt rows', () => {
     expect(row.plan).toEqual([]);
   });
 });
+
+describe('rotating the join code', () => {
+  it('moves the session to a new code and drops the old one', () => {
+    const created = store.createSession()!;
+    const rotated = store.rotateJoinCode(created.sessionId)!;
+    const code = rotated.joinCode;
+    expect(rotated.state.version).toBe(1);
+    expect(rotated.state.session.joinCode).toBe(code);
+    expect(code).toHaveLength(8);
+    expect(code).not.toBe(created.joinCode);
+    expect(store.getByJoinCode(created.joinCode)).toBeNull();
+    expect(store.getByJoinCode(code)?.sessionId).toBe(created.sessionId);
+  });
+
+  it('refuses an unknown or ended session', () => {
+    const created = store.createSession()!;
+    expect(store.rotateJoinCode('NOSUCHSESSION000')).toBeNull();
+    store.endSession(created.sessionId);
+    expect(store.rotateJoinCode(created.sessionId)).toBeNull();
+  });
+});

@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { setReferenceNumberingForTests } from '../services/referenceNumbering';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -394,5 +395,41 @@ describe('BookChapterPicker: verse step', () => {
     await user.click(screen.getByRole('button', { name: 'Genesis chapter 1' }));
     await user.click(screen.getByRole('button', { name: /Genesis 1:3$/ }));
     expect(onSelect).toHaveBeenCalledWith(1, 1, 3);
+  });
+});
+
+describe('BookChapterPicker: Synodal numbering (Russian UI)', () => {
+  const onClose = vi.fn();
+  const onSelect = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setReferenceNumberingForTests('synodal');
+  });
+  afterEach(() => setReferenceNumberingForTests(null));
+
+  it('reads a typed Synodal reference as Synodal and selects the KJV verse (Ps 22:1 -> Ps 23:1)', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<BookChapterPicker isOpen={true} onClose={onClose} onSelect={onSelect} />);
+    await user.type(screen.getByPlaceholderText(enString('bookChapterPicker.referencePlaceholder')), 'Psalms 22:1');
+    await user.click(screen.getByText('Go'));
+    expect(onSelect).toHaveBeenCalledWith(19, 23, 1);
+  });
+
+  it('maps a typed Synodal Ps 50:1 to the KJV Ps 51:1 (title snap)', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<BookChapterPicker isOpen={true} onClose={onClose} onSelect={onSelect} />);
+    await user.type(screen.getByPlaceholderText(enString('bookChapterPicker.referencePlaceholder')), 'Psalms 50:1');
+    await user.click(screen.getByText('Go'));
+    expect(onSelect).toHaveBeenCalledWith(19, 51, 1);
+  });
+
+  it('a picked Synodal chapter and verse go to their KJV location (Ps 22:1 -> 23:1)', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<BookChapterPicker isOpen={true} onClose={onClose} onSelect={onSelect} />);
+    await user.click(screen.getByRole('button', { name: 'Psalms' }));
+    await user.click(screen.getByRole('button', { name: 'Psalms chapter 22' }));
+    await user.click(screen.getByRole('button', { name: 'Psalms 22:1' }));
+    expect(onSelect).toHaveBeenCalledWith(19, 23, 1);
   });
 });

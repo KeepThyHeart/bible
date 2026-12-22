@@ -26,6 +26,8 @@ import { getActiveTranslation, resolveReferenceRange } from '../../../services/v
 import { getVersesCached, type CachedVerse } from '../../../services/verseFetchCache';
 import { getLocalizedReferenceParser } from '../../../services/localizedReferenceParser';
 import { mergePassages } from '../../../services/searchResultCopy';
+import type { DisplayVersification } from '@bible/core/browser';
+import { kjvParsedRefs } from './verseReferenceRanges';
 
 /** How long the field stays quiet before a keystroke turns into a fetch. */
 const DEBOUNCE_MS = 300;
@@ -91,6 +93,12 @@ export interface UsePassageResolverOptions {
   initialVerses?: CachedVerse[];
   /** `initialVerses` split into separate passages, when there is more than one. */
   initialPassages?: CachedVerse[][];
+  /**
+   * The numbering `initialReference` was written in (a re-formatted expansion's
+   * stamp). Applies only while the box still holds `initialReference`; once it is
+   * edited, what is typed is read in the app's current numbering.
+   */
+  initialNumbering?: DisplayVersification;
 }
 
 /**
@@ -128,7 +136,9 @@ export function usePassageResolver({
   initialTranslation,
   initialVerses,
   initialPassages,
+  initialNumbering,
 }: UsePassageResolverOptions): PassageResolver {
+  const seedRef = useRef({ reference: initialReference, numbering: initialNumbering });
   const [reference, setReference] = useState(initialReference);
   const [translation, setTranslation] = useState(initialTranslation);
   const [passages, setPassages] = useState<CachedVerse[][]>(() =>
@@ -214,13 +224,18 @@ export function usePassageResolver({
         // fetched only verse 1, "John 3-5" only 3:1, and a whole book was
         // unreachable, because an absent verse defaulted to a *single* verse
         // rather than to the end of the span.
-        const range = parsed.isValid ? resolveReferenceRange(parsed) : null;
-        if (!range) {
+        // The one conversion point: the piece is read in the app's numbering and
+        // may name several KJV runs (Synodal Rom 14 = KJV Rom 14 + 16:25-27).
+        // `resolveReferenceRange` itself stays KJV-pure.
+        const runs = parsed.isValid
+          ? kjvParsedRefs(parsed, text === seedRef.current.reference ? seedRef.current.numbering : undefined).map(r => resolveReferenceRange(r))
+          : [];
+        if (runs.length === 0 || runs.some(r => !r)) {
           setPassages([]);
           setStatus('invalid');
           return;
         }
-        ranges.push(range);
+        for (const r of runs) ranges.push(r!);
         previous = candidate;
         previousBook = parsed.book ?? 0;
       }

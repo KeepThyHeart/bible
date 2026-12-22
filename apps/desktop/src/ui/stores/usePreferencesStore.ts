@@ -1,9 +1,10 @@
+import { registerReferenceNumberingSource } from '../services/referenceNumbering';
 import { create } from 'zustand';
 import { whenContextService } from '../services/WhenContextService';
 import { preferencesChanged } from '../modules/host/readerHooks';
 import { useTextSettingsStore } from './useTextSettingsStore';
 import type { SearchResultsPlacement } from './useLayoutStore';
-import type { AppSwitcherMode, FontKind, FontOrigin } from '@bible/core/browser';
+import type { AppSwitcherMode, FontKind, FontOrigin, ReferenceNumberingPref } from '@bible/core/browser';
 import { FONT_CATALOG } from '@bible/core/browser';
 import { THEME_TOKENS, isValidThemeId, type ThemeId } from '../styles/themeTokens';
 
@@ -246,8 +247,18 @@ interface PreferencesState {
   readingPlanRolloverHour: number;
   /** Show reading streaks in reading plans (task 0073). */
   readingPlanShowStreak: boolean;
+  /** Where a plan reading opens: a dedicated reading tab, or the current Bible tab (task 0222 R3-7). */
+  readingPlanOpenIn: ReadingPlanOpenIn;
+  /** The first day of the week in the Reading plans Week and Month views. */
+  readingPlanWeekStart: ReadingPlanWeekStart;
+  /** The Reading plans Agenda view last chosen (List, Week or Month); it opens there next time. */
+  readingPlanAgendaView: ReadingPlanAgendaView;
+  /** Show short app names under the rail icons (task 0222 R3-12). */
+  appRailLabels: boolean;
   /** The Go to Passage picker goes on to a verse grid after the chapter ("Also choose a verse"). Default off. */
   pickerVerseStep: boolean;
+  /** Verse numbering for typed references and labels: `auto` = Synodal when the UI is Russian, `kjv` = always KJV (task 0244). */
+  referenceNumbering: ReferenceNumberingPref;
   /**
    * The versions last compared in Parallel view, in column order: the starting point the next
    * time Parallel view is opened in a Bible pane that has no comparison of its own.
@@ -260,6 +271,8 @@ interface PreferencesState {
   appOrder: string[];
   /** App ids the user hid from the switcher surfaces (Study cannot be hidden). */
   appHidden: string[];
+  /** Bible versions the reader picked in a Bible pane's selector, most recent first (per device). */
+  recentBibleVersions: string[];
 
   /** Scrollbar thickness: `standard` (14px) or `large` (20px). Default `standard`. */
   scrollbarSize: ScrollbarSize;
@@ -275,12 +288,19 @@ interface PreferencesState {
   setCheckUpdatesAtStartup: (on: boolean) => void;
   setReadingPlanRolloverHour: (hour: number) => void;
   setReadingPlanShowStreak: (show: boolean) => void;
+  setReadingPlanOpenIn: (where: ReadingPlanOpenIn) => void;
+  setReadingPlanWeekStart: (day: ReadingPlanWeekStart) => void;
+  setReadingPlanAgendaView: (view: ReadingPlanAgendaView) => void;
+  setAppRailLabels: (show: boolean) => void;
   setPickerVerseStep: (on: boolean) => void;
+  setReferenceNumbering: (pref: ReferenceNumberingPref) => void;
   setLastParallelVersions: (versions: string[]) => void;
   setAppSwitcher: (mode: AppSwitcherMode) => void;
   setScrollbarSize: (size: ScrollbarSize) => void;
   setAppOrder: (ids: readonly string[]) => void;
   setAppHidden: (ids: readonly string[]) => void;
+  /** Record a reader-chosen Bible version (never call for automatic opens). */
+  recordRecentBibleVersion: (abbreviation: string) => void;
   setTypography: (prefs: Partial<TypographyPrefs>) => void;
   resetTypography: () => void;
   applyTheme: (theme: ThemeId) => void;
@@ -302,12 +322,18 @@ interface PreferencesState {
     checkUpdatesAtStartup?: unknown;
     readingPlanRolloverHour?: number;
     readingPlanShowStreak?: boolean;
+    readingPlanOpenIn?: unknown;
+    readingPlanWeekStart?: unknown;
+    readingPlanAgendaView?: unknown;
+    appRailLabels?: unknown;
     pickerVerseStep?: unknown;
+    referenceNumbering?: unknown;
     lastParallelVersions?: unknown;
     appSwitcher?: unknown;
     scrollbarSize?: unknown;
     appOrder?: unknown;
     appHidden?: unknown;
+    recentBibleVersions?: unknown;
   }) => void;
   getSessionData: () => {
     theme: ThemeId;
@@ -321,12 +347,18 @@ interface PreferencesState {
     checkUpdatesAtStartup: boolean;
     readingPlanRolloverHour: number;
     readingPlanShowStreak: boolean;
+    readingPlanOpenIn: ReadingPlanOpenIn;
+    readingPlanWeekStart: ReadingPlanWeekStart;
+    readingPlanAgendaView: ReadingPlanAgendaView;
+    appRailLabels: boolean;
     pickerVerseStep: boolean;
+    referenceNumbering: ReferenceNumberingPref;
     lastParallelVersions: string[];
     appSwitcher: AppSwitcherMode;
     scrollbarSize: ScrollbarSize;
     appOrder: string[];
     appHidden: string[];
+    recentBibleVersions: string[];
   };
 }
 
@@ -335,6 +367,9 @@ export function sanitizeSearchResultsPlacement(raw: unknown): SearchResultsPlace
   return raw === 'right' || raw === 'tab' ? raw : 'below';
 }
 
+/** How many recently chosen Bible versions are remembered. */
+export const MAX_RECENT_BIBLE_VERSIONS = 5;
+
 /** Keep only distinct, non-empty string ids. */
 function sanitizeIdList(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -342,6 +377,12 @@ function sanitizeIdList(raw: unknown): string[] {
   for (const v of raw) if (typeof v === 'string' && v !== '') seen.add(v);
   return [...seen];
 }
+
+/** Where a plan reading opens (task 0222 R3-7). */
+export type ReadingPlanOpenIn = 'tab' | 'current';
+export type ReadingPlanWeekStart = 'monday' | 'sunday';
+export type ReadingPlanAgendaView = 'list' | 'week' | 'month';
+const toAgendaView = (v: unknown): ReadingPlanAgendaView => (v === 'week' || v === 'month' ? v : 'list');
 
 export type ScrollbarSize = 'standard' | 'large';
 
@@ -356,6 +397,10 @@ function applyScrollbarSizeToDOM(size: ScrollbarSize): void {
     if (size === 'large') document.documentElement.setAttribute('data-scrollbar-size', 'large');
     else document.documentElement.removeAttribute('data-scrollbar-size');
   }
+}
+
+function sanitizeReferenceNumbering(raw: unknown): ReferenceNumberingPref {
+  return raw === 'kjv' ? 'kjv' : 'auto';
 }
 
 function sanitizeAppSwitcher(raw: unknown): AppSwitcherMode {
@@ -556,12 +601,18 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   checkUpdatesAtStartup: false,
   readingPlanRolloverHour: 3,
   readingPlanShowStreak: false,
+  readingPlanOpenIn: 'tab',
+  readingPlanWeekStart: 'sunday',
+  readingPlanAgendaView: 'list',
+  appRailLabels: true,
   pickerVerseStep: false,
+  referenceNumbering: 'auto',
   lastParallelVersions: [],
   appSwitcher: 'auto',
   scrollbarSize: 'standard',
   appOrder: [],
   appHidden: [],
+  recentBibleVersions: [],
 
   setTheme: (theme: ThemeId) => {
     set({ theme });
@@ -618,8 +669,33 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     markSessionDirty();
   },
 
+  setReadingPlanOpenIn: (where: ReadingPlanOpenIn) => {
+    set({ readingPlanOpenIn: where === 'current' ? 'current' : 'tab' });
+    markSessionDirty();
+  },
+
+  setReadingPlanAgendaView: (view: ReadingPlanAgendaView) => {
+    set({ readingPlanAgendaView: toAgendaView(view) });
+    markSessionDirty();
+  },
+
+  setReadingPlanWeekStart: (day: ReadingPlanWeekStart) => {
+    set({ readingPlanWeekStart: day === 'monday' ? 'monday' : 'sunday' });
+    markSessionDirty();
+  },
+
+  setAppRailLabels: (show: boolean) => {
+    set({ appRailLabels: show });
+    markSessionDirty();
+  },
+
   setPickerVerseStep: (on: boolean) => {
     set({ pickerVerseStep: on });
+    markSessionDirty();
+  },
+
+  setReferenceNumbering: (pref: ReferenceNumberingPref) => {
+    set({ referenceNumbering: sanitizeReferenceNumbering(pref) });
     markSessionDirty();
   },
 
@@ -647,6 +723,13 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setAppHidden: (ids) => {
     set({ appHidden: sanitizeIdList(ids) });
+    markSessionDirty();
+  },
+
+  recordRecentBibleVersion: (abbreviation) => {
+    if (typeof abbreviation !== 'string' || abbreviation === '') return;
+    const rest = get().recentBibleVersions.filter(a => a !== abbreviation);
+    set({ recentBibleVersions: [abbreviation, ...rest].slice(0, MAX_RECENT_BIBLE_VERSIONS) });
     markSessionDirty();
   },
 
@@ -707,7 +790,12 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       ? Math.round(data.readingPlanRolloverHour)
       : 3;
     const readingPlanShowStreak = typeof data.readingPlanShowStreak === 'boolean' ? data.readingPlanShowStreak : false;
+    const readingPlanOpenIn: ReadingPlanOpenIn = data.readingPlanOpenIn === 'current' ? 'current' : 'tab';
+    const readingPlanWeekStart: ReadingPlanWeekStart = data.readingPlanWeekStart === 'monday' ? 'monday' : 'sunday';
+    const readingPlanAgendaView = toAgendaView(data.readingPlanAgendaView);
+    const appRailLabels = typeof data.appRailLabels === 'boolean' ? data.appRailLabels : true;
     const pickerVerseStep = data.pickerVerseStep === true;
+    const referenceNumbering = sanitizeReferenceNumbering(data.referenceNumbering);
     const lastParallelVersions = sanitizeIdList(data.lastParallelVersions).slice(0, 4);
 
     const searchResultsPlacement = sanitizeSearchResultsPlacement(data.searchResultsPlacement);
@@ -720,11 +808,13 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const scrollbarSize = sanitizeScrollbarSize(data.scrollbarSize);
     const appOrder = sanitizeIdList(data.appOrder);
     const appHidden = sanitizeIdList(data.appHidden);
+    const recentBibleVersions = sanitizeIdList(data.recentBibleVersions).slice(0, MAX_RECENT_BIBLE_VERSIONS);
 
     set({
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, pickerVerseStep, lastParallelVersions, appSwitcher, scrollbarSize, appOrder, appHidden,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
+      appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     });
     applyThemeToDOM(theme);
     notifyMainOfTheme(theme);
@@ -738,12 +828,14 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, pickerVerseStep, lastParallelVersions, appSwitcher, scrollbarSize, appOrder, appHidden,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
+      appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     } = get();
     return {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, pickerVerseStep, lastParallelVersions, appSwitcher, scrollbarSize, appOrder, appHidden,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
+      appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     };
   }
 }));
@@ -776,3 +868,7 @@ registerSessionSerializer('preferences', () => usePreferencesStore.getState().ge
 // instead of DEFAULT_TYPOGRAPHY. loadFromSession() (called once the real
 // session loads) re-syncs to the saved/actual typography afterward.
 applyTypographyToDOM(usePreferencesStore.getState().typography);
+
+// The numbering module reads the reference-numbering preference through this
+// registration instead of importing the store (see referenceNumbering.ts).
+registerReferenceNumberingSource(usePreferencesStore);

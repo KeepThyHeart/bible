@@ -6,7 +6,9 @@
  * `CompileDeps`. Types for the bulk note read are local and structural so this
  * file does not depend on the IPC layer.
  */
+import { remapVersesForDisplay } from '@bible/core';
 import { sanitizeHtml } from '../../utils/sanitize';
+import { getReferenceNumbering } from '../referenceNumbering';
 import { buildInsertHtml, loadInsertOptions } from '../verseExpansionService';
 import type { CachedVerse } from '../verseFetchCache';
 import type { PassageSpec } from './parsePassageList';
@@ -143,8 +145,10 @@ export async function compilePassageNotes(
       if (withText) {
         parts.push(buildInsertHtml([v], tr, 'blockquote', insertOptions));
       } else if (o.verseLabel !== 'none') {
+        // Notes are looked up by KJV chapter/verse above; only the printed label uses display numbers.
+        const [shown] = remapVersesForDisplay([v], getReferenceNumbering());
         const label =
-          o.verseLabel === 'reference' ? `${d.bookName(v.book_number)} ${v.chapter}:${v.verse}` : `${v.chapter}:${v.verse}`;
+          o.verseLabel === 'reference' ? `${d.bookName(v.book_number)} ${shown.chapter}:${shown.verse}` : `${shown.chapter}:${shown.verse}`;
         parts.push(`<h3>${esc(label)}</h3>`);
       }
       if (note !== null) {

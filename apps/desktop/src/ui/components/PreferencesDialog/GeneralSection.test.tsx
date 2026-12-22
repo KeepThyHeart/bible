@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { GeneralSection, selectableLocales } from './GeneralSection';
+import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import type { LocaleMetadata } from '../../services/II18nService';
 
 /**
@@ -165,5 +166,25 @@ describe('GeneralSection language picker', () => {
     render(<GeneralSection />);
 
     expect(screen.getByTestId('language-current')).toHaveTextContent('Español');
+  });
+
+  describe('verse numbering preference', () => {
+    beforeEach(() => usePreferencesStore.setState({ referenceNumbering: 'auto' }));
+
+    it('is hidden when the interface is not Russian', () => {
+      render(<GeneralSection />);
+      expect(screen.queryByTestId('reference-numbering')).not.toBeInTheDocument();
+    });
+
+    it('is shown for a Russian interface and changes the preference', async () => {
+      h.locale = 'ru';
+      render(<GeneralSection />);
+      const select = screen.getByLabelText('preferencesDialog.referenceNumberingLabel');
+      expect(select).toHaveValue('auto');
+      await userEvent.selectOptions(select, 'kjv');
+      expect(usePreferencesStore.getState().referenceNumbering).toBe('kjv');
+      await userEvent.selectOptions(select, 'auto');
+      expect(usePreferencesStore.getState().referenceNumbering).toBe('auto');
+    });
   });
 });

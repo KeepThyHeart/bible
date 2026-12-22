@@ -25,9 +25,10 @@ export function ListenButton({ tab }: ReaderToolbarActionProps) {
       if (!audioActive) void audioStore.play();
       return;
     }
-    audioStore.togglePlay();
+    audioStore.togglePlay(tab?.id);
   };
 
+  // Just Play: the playlist is inside the player.
   return (
     <button
       class="bible-toolbar__btn bible-toolbar__listen"

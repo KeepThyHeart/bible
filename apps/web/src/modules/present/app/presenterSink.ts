@@ -1,12 +1,13 @@
 /**
  * Where the Presenter's actions go.
  *
- * Before going live there is no session, but the presenter can still prepare:
- * every action (show, next, blank, highlight, theme...) runs against a local,
- * offline copy of the session, and the pre-live preview draws that copy. Once
- * live, the same actions go to `presentStore`, and the wall is the real one.
+ * Without a session (offline, or the start failed) the presenter can still
+ * prepare: every action (show, next, blank, highlight, theme...) runs against a
+ * local, offline copy of the session, and the preview draws that copy. With a
+ * session, the same actions go to `presentStore`, and the wall is the real one.
  * `goLive` starts the real session and replays the local state into it, so
- * the screen opens where the presenter already was.
+ * the screen opens where the presenter already was. There is no "Live" step
+ * for the user: the controller starts its session on open (`ensureSession`).
  *
  * The local session is the same reducer the server runs (`createLocalSession`),
  * kept under its own storage key so it never collides with the simple viewer's.
@@ -15,6 +16,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { presentStore } from '../stores/presentStore';
 import { DEFAULT_FONT_STEP, type PresentIntent, type PresentItem, type PresentState } from '../lib/protocol';
+import { shownStore } from '../stores/shownStore';
 import { createLocalSession, type LocalSession } from '../lib/solo/localSession';
 
 export const PRELIVE_STORAGE_KEY = 'present-prelive';
@@ -49,6 +51,11 @@ export function presenterSettled(): Promise<unknown> {
 
 /** Send an intent to the live session, or, before going live, to the local one. Returns the live promise. */
 export function presenterSend(intent: PresentIntent): void | Promise<unknown> {
+  if (intent.type === 'show') shownStore.record(intent.item, undefined, intent.index);
+  return sendUnrecorded(intent);
+}
+
+function sendUnrecorded(intent: PresentIntent): void | Promise<unknown> {
   if (presenterIsLive()) {
     const posted = Promise.resolve(presentStore.send(intent));
     lastPost = posted.catch(() => undefined);
@@ -60,6 +67,12 @@ export function presenterSend(intent: PresentIntent): void | Promise<unknown> {
 /** Put an item up (same meaning as `presentStore.show`). */
 export function presenterShow(item: PresentItem, index?: number): void | Promise<unknown> {
   return presenterSend({ type: 'show', item, index });
+}
+
+/** Put an item up from the notes or plan: same as `presenterShow`; every show is history. */
+export function presenterShowFromNotes(item: PresentItem, index?: number): void | Promise<unknown> {
+  shownStore.record(item, undefined, index);
+  return sendUnrecorded({ type: 'show', item, index });
 }
 
 /** Blank or unblank, whichever is not the current state. */
@@ -108,6 +121,7 @@ export async function goLive(): Promise<boolean> {
   const seed = seedIntents(getPreliveSession().getState());
   const ok = await presentStore.start();
   if (!ok) return false;
+  // What the user shows goes up at once: the screen is not blanked here.
   for (const intent of seed) await presentStore.send(intent);
   return true;
 }

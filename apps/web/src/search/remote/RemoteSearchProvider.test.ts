@@ -73,6 +73,21 @@ describe('RemoteSearchProvider (via server)', () => {
     expect(t.consent.status).toBe('granted');
   });
 
+  it('sends no lang filter for a Russian query and labels hits in the UI language, not the server\'s', async () => {
+    const body = { ...okBody, results: [{ ...okBody.results[0], reference: 'Server label 99:99' }] };
+    t = setup({ fetch: vi.fn(async () => jsonRes(200, body)) });
+    const p = t.provider.semanticSearch('перестань бояться и тревожиться', { pageSize: 20, modules: ['RST'] });
+    await Promise.resolve();
+    t.consent.grant();
+    const res = await p;
+    const url = String(t.fetchMock.mock.calls[0][0]);
+    expect(url).not.toMatch(/[?&]lang=/);
+    const params = new URL(url).searchParams;
+    expect(params.get('q')).toBe('перестань бояться и тревожиться');
+    expect(params.get('modules')).toBe('RST');
+    expect(res.results[0].reference).toBe('John 3:16');
+  });
+
   it('Not now falls back to keyword with the declined hint and does not ask again', async () => {
     const p = t.provider.semanticSearch('love your enemies', { modules: ['KJV'] });
     await Promise.resolve();

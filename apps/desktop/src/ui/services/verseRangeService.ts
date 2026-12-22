@@ -10,6 +10,8 @@ import { BibleVerse } from './verseCopyService';
 
 // Import VerseIdHelper from Data layer
 import { VerseIdHelper } from '@bible/core';
+import { labelForKjvIds } from '../utils/referenceLabels';
+import { getReferenceNumbering } from './referenceNumbering';
 
 /** The shape `bible:getAllBooks` actually returns - snake_case, straight from `bible_book`. */
 interface BibleBookRow {
@@ -147,6 +149,14 @@ export function getDisplayReference(
   _chapter?: number
 ): string {
   if (verses.length === 0) return '';
+
+  // Synodal numbering: build from the stored KJV ids and exact display ranges, so the
+  // string the copy dialog re-parses names the same verses (Rom 16 never reads "16:24-14:26").
+  const first = verses[0];
+  const last = verses[verses.length - 1];
+  if (getReferenceNumbering() === 'synodal' && first.verse_id && last.verse_id) {
+    return labelForKjvIds(first.verse_id, last.verse_id, bookName, 'synodal', { chapterRangeSep: '-' });
+  }
 
   if (verses.length === 1) {
     const v = verses[0];

@@ -141,3 +141,13 @@ describe('the /watch address', () => {
     expect(typedWatchAddress('http://localhost:5173')).toBe('localhost:5173/watch');
   });
 });
+
+describe('the screen pairing link', () => {
+  it('is read from the URL and scrubbed', async () => {
+    const { takePairLinkFromUrl } = await import('../controlLink');
+    window.history.replaceState(null, '', '/present/p/ABC123');
+    expect(takePairLinkFromUrl()).toBe('ABC123');
+    expect(window.location.pathname).toBe('/');
+    expect(takePairLinkFromUrl()).toBeNull();
+  });
+});

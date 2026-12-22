@@ -2,6 +2,8 @@ import { Bdi } from '@bible/ui';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { activateFocusTrap } from '../utils/focusTrap';
 import { useI18n } from '../contexts/useI18n';
+import { bookmarkLabel } from '../utils/referenceLabels';
+import { useReferenceNumbering } from '../services/referenceNumbering';
 import { useBookmarkStore } from '../stores/useBookmarkStore';
 import { useBibleStore } from '../stores/useBibleStore';
 import type { SerializedPinnedItem } from '../services/collectionAPI';
@@ -30,6 +32,7 @@ interface ManageBookmarksDialogProps {
  * the verse, which the Notes pane already does properly.
  */
 const ManageBookmarksDialog: React.FC<ManageBookmarksDialogProps> = ({ onClose }) => {
+  const numbering = useReferenceNumbering();
   const { t } = useI18n();
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
@@ -206,7 +209,7 @@ const ManageBookmarksDialog: React.FC<ManageBookmarksDialogProps> = ({ onClose }
                 {bookmarks.map((item, index) => {
                   const pinId = item.pinId!;
                   const isEditing = editingPinId === pinId;
-                  const label = item.title?.trim() || item.referenceText || '';
+                  const label = item.title?.trim() || bookmarkLabel(item, numbering) || '';
 
                   return (
                     <li
@@ -263,7 +266,7 @@ const ManageBookmarksDialog: React.FC<ManageBookmarksDialogProps> = ({ onClose }
                             autoFocus
                             className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background-input"
                             value={draftTitle}
-                            placeholder={item.referenceText}
+                            placeholder={bookmarkLabel(item, numbering)}
                             aria-label={t('ui.bookmarks.nameLabel')}
                             data-testid={`bookmark-name-input-${pinId}`}
                             onChange={e => setDraftTitle(e.target.value)}
@@ -283,7 +286,7 @@ const ManageBookmarksDialog: React.FC<ManageBookmarksDialogProps> = ({ onClose }
                           <button
                             className="flex-1 min-w-0 text-start"
                             onClick={() => goTo(item)}
-                            title={t('ui.bookmarks.goToTitle', { reference: item.referenceText ?? '' })}
+                            title={t('ui.bookmarks.goToTitle', { reference: bookmarkLabel(item, numbering) })}
                             data-testid={`bookmark-goto-${pinId}`}
                           >
                             <span className="block truncate text-sm text-text-primary" dir="auto">{label}</span>
@@ -291,7 +294,7 @@ const ManageBookmarksDialog: React.FC<ManageBookmarksDialogProps> = ({ onClose }
                                 already the reference. */}
                             {item.title?.trim() && (
                               <span className="block truncate text-xs text-text-secondary">
-                                <Bdi>{item.referenceText}</Bdi>
+                                <Bdi>{bookmarkLabel(item, numbering)}</Bdi>
                               </span>
                             )}
                           </button>

@@ -1,0 +1,45 @@
+{
+  "$schema": "../schemas/annotations.schema.json",
+  "annotations": {
+    "close": "关闭",
+    "error": "出了点问题，请重试。",
+    "bookmarkAdded": "已为 {reference} 添加书签",
+    "bookmarkRemoved": "已移除 {reference} 的书签",
+    "colors": {
+      "yellow": "黄色",
+      "green": "绿色",
+      "blue": "蓝色",
+      "red": "红色",
+      "purple": "紫色",
+      "orange": "橙色"
+    },
+    "highlight": {
+      "title": "高亮",
+      "colour": "高亮颜色",
+      "remove": "移除高亮"
+    },
+    "note": {
+      "heading": "{reference} 的笔记",
+      "titleLabel": "标题（可选）",
+      "titlePlaceholder": "添加标题",
+      "textLabel": "笔记",
+      "textPlaceholder": "写下你的笔记",
+      "save": "保存",
+      "cancel": "取消",
+      "delete": "删除笔记",
+      "deleteConfirm": "删除",
+      "confirmDelete": "要删除这条笔记吗？此操作无法撤销。",
+      "previous": "上一条笔记",
+      "next": "下一条笔记",
+      "position": "第 {n} 条，共 {total} 条笔记",
+      "conflict": "来自其他设备的冲突副本",
+      "unsavedSwitch": "切换笔记前，请先保存或取消您的更改。"
+    },
+    "mark": {
+      "editNote": "编辑笔记",
+      "editNoteTitled": "编辑笔记：{title}",
+      "bookmarked": "已加书签",
+      "editNotes": "编辑笔记（{count} 条）"
+    }
+  }
+}

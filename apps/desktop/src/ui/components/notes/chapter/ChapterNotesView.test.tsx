@@ -54,7 +54,10 @@ vi.mock('../../../utils/verseReference', async importOriginal => ({
   ...(await importOriginal<typeof import('../../../utils/verseReference')>()),
   getBookNameFromCache: (b: number) => (b === 45 ? 'Romans' : `Book${b}`),
 }));
-vi.mock('./chapterTitle', () => ({ chapterTitle: (s: { book: number; chapter: number }) => `T${s.book}:${s.chapter}` }));
+vi.mock('./chapterTitle', () => ({
+  chapterTitle: (s: { book: number; chapter: number }) => `T${s.book}:${s.chapter}`,
+  chapterCompileReference: (book: number, chapter: number) => `T${book}:${chapter}`,
+}));
 
 import ChapterNotesView, { type ChapterNotesHandle } from './ChapterNotesView';
 import type { ChapterModeNavState } from '../../../stores/notesChapterNavState';

@@ -52,32 +52,6 @@
 }
 .pz-appbar__live { color: var(--text-muted); white-space: nowrap; }
 .pz-appbar__live--on { color: var(--pz-live); font-weight: 600; }
-.pz-appbar__menu-wrap { position: relative; }
-.pz-appbar__menu {
-  position: absolute;
-  inset-inline-end: 0;
-  top: 100%;
-  z-index: 30;
-  min-width: 180px;
-  padding: 4px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  background: var(--bg-primary);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
-}
-.pz-appbar__menu-item {
-  display: block;
-  width: 100%;
-  text-align: start;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  padding: 6px 10px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.pz-appbar__menu-item:hover { background: var(--bg-tertiary); }
 
 /* Grid and splitters ----------------------------------------------------- */
 
@@ -94,8 +68,11 @@
   min-height: 0;
   overflow: hidden;
 }
-.pz-right__control { flex-shrink: 0; min-height: 0; overflow: hidden; display: flex; }
-.pz-right__control > .pz-pane { flex: 1; }
+.pz-right__control { flex-shrink: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+/* The tab list keeps its height; the panel under it takes the rest and scrolls inside. */
+.pz-right__tabs { flex-shrink: 0; padding-inline: 8px; }
+.pz-right__panel { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.pz-right__panel > .pz-pane { flex: 1; min-height: 0; }
 
 .pz-splitter {
   flex-shrink: 0;
@@ -174,6 +151,9 @@
 
 .pz-control__top { position: relative; flex-shrink: 0; border-bottom: 1px solid var(--border-color); }
 .pz-command { flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; max-height: 60%; border-bottom: 1px solid var(--border-color); }
+/* Match the panel's content inset; the box must not overflow or be clipped by the panel. */
+.pz-right__panel .pz-command { padding-inline: 12px; box-sizing: border-box; min-width: 0; }
+.pz-right__panel .pz-command .present-cmd { box-sizing: border-box; max-width: 100%; }
 .pz-command__results { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
 .pz-command__results:empty { display: none; }
 
@@ -235,9 +215,15 @@
 .pz-btn--on { background: var(--bg-tertiary); border-color: var(--accent-color); }
 
 /* Transport: three big icon buttons */
-.pz-transport { display: flex; gap: 10px; }
+.pz-transport { display: flex; gap: 10px; container-type: inline-size; }
 .pz-transport__btn {
   flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-inline: 6px;
   min-height: 48px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
@@ -248,6 +234,8 @@
 }
 .pz-transport__btn:hover:not(:disabled) { background: var(--bg-tertiary); }
 .pz-transport__btn:disabled { opacity: 0.45; cursor: default; }
+.pz-transport__label { font-size: 14px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+@container (max-width: 260px) { .pz-transport__label { display: none; } }
 .pz-transport__btn--on { background: var(--accent-color); border-color: var(--accent-color); color: var(--accent-text, #fff); }
 
 /* Add row and pickers */

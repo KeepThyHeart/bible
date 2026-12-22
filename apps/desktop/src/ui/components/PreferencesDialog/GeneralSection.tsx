@@ -168,6 +168,7 @@ export const GeneralSection: React.FC = () => {
   const {
     advancedPaneManagerEnabled, setAdvancedPaneManagerEnabled,
     scrollbarSize, setScrollbarSize,
+    referenceNumbering, setReferenceNumbering,
   } = usePreferencesStore();
 
   const localeInfos = selectableLocales(i18n.availableLocaleInfos, locale);
@@ -296,6 +297,40 @@ export const GeneralSection: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Verse numbering: only meaningful when the interface is Russian (Synodal vs KJV numbers) */}
+      {locale.split(/[-_]/)[0].toLowerCase() === 'ru' && (
+        <div data-testid="reference-numbering">
+          <label
+            htmlFor="preferences-reference-numbering"
+            className="block text-sm font-medium mb-1"
+            style={{ color: 'var(--theme-text-primary)' }}
+          >
+            {t('preferencesDialog.referenceNumberingLabel')}
+          </label>
+          <p
+            id="preferences-reference-numbering-description"
+            className="text-xs mb-2"
+            style={{ color: 'var(--theme-text-secondary)' }}
+          >
+            {t('preferencesDialog.referenceNumberingDescription')}
+          </p>
+          <select
+            id="preferences-reference-numbering"
+            aria-describedby="preferences-reference-numbering-description"
+            value={referenceNumbering}
+            onChange={(e) => setReferenceNumbering(e.target.value === 'kjv' ? 'kjv' : 'auto')}
+            className="px-2 py-1 rounded text-sm"
+            style={{
+              color: 'var(--theme-text-primary)',
+              border: '1px solid var(--theme-border-primary)'
+            }}
+          >
+            <option value="auto">{t('preferencesDialog.referenceNumberingSynodal')}</option>
+            <option value="kjv">{t('preferencesDialog.referenceNumberingKjv')}</option>
+          </select>
+        </div>
+      )}
 
       {/* Scrollbar size */}
       <div>

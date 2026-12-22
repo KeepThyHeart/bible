@@ -177,6 +177,20 @@ Component tests sit beside each component (`BiblePane.test.tsx`,
 - [Copy & Export](copy-export.md) - Consumes the passage selection
 
 
+## Display numbering (Synodal)
+
+When the interface language is Russian (and Settings > Language > Verse numbering is not KJV), every tab shows Synodal numbers, whatever its Bible; in any other language everything is KJV, including a Russian Bible. Storage, links, URLs, notes, cross-references and navigation state stay on KJV verse ids. `src/utils/referenceNumbering.ts` is the one source (`getReferenceNumbering`, `useReferenceNumbering`, `kjvRanges`). Components label through `src/utils/paneNumbering.ts` (pure labels over `@bible/core`'s `DisplayNumbering`: `paneChapterLabel` "Psalms 22" for KJV Ps 23, `paneRef` for history entries, `paneVerseLabel` KJV Ps 51:1 as "3" and "" for a verse whose Synodal counterpart is a title, `paneVerses` for copy input, `formatPaneReference`, `paneChapterList`, `kjvLocationForPickedChapter`), and the shared formatters `formatPassageRef` (`constants.ts`) and `formatVerseRange` (`utils/verseId.ts`) take KJV values and convert them, so search results, study panes and the verse of the day follow too. `GET /api/modules` still returns `display_versification` as metadata.
+
+Wired in: the chapter heading and the toolbar reference button, the tab title and chapter nav, the history menu, verse numbers, the Copy/Print dialog, and the book/chapter picker (display chapters and verse counts; a picked or typed chapter/verse is converted to KJV before navigating).
+
+Typed references (the header search box, quick jump, picker, Copy dialog) are read in the same numbering and converted to KJV in `parseReference` (`utils/referenceParse.ts`); a bookless number is read against the displayed chapter. A reference with no KJV counterpart (Ps 151) is not a reference and falls through to search.
+
+## Default Bible and module-text language
+
+When nothing more specific names a Bible (a fresh session, an empty pane, verse of the day), `settingsStore.getDefaultBible()` chooses. When the UI language is `es`, `pt-BR`, `ru` or `zh-Hans` and a Bible in that content language (`es`, `pt`, `ru`, `zh-Hans`; `pt-BR` matches `pt` by primary subtag) is installed, that Bible is the default instead of the server's configured default or KJV (`settingsStore.getUiLanguageBible()`; the verse of the day asks the server for it with `?module=` and falls back to the plain request if refused) (`pickBibleForUiLanguage` in `@bible/core`, `Data/Core/DefaultBible.ts`). It is only a default: a Bible the reader chose (the translation already on screen, a restored tab, a Bible named in a request) always wins, and an English UI, or a UI language with no Bible installed, keeps the KJV-first rule. Traditional-script Chinese UIs (`zh-Hant`, `zh-TW`) get no language default.
+
+Bible, commentary, dictionary and book text containers carry `lang` (the module's `language_code`) and `dir` (from the language's script direction) plus `data-content-dir`. `lang="zh-Hans"` module text gets the serif system stack (Songti SC, SimSun, Noto Serif CJK SC, Source Han Serif SC) and a `zh-Hans` UI the sans stack (PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Source Han Sans SC) after the reader's own UI font, from `packages/ui/css/kth-cjk.css`. System fonts only, specific to `zh-Hans` (Japanese and Traditional Chinese need their own stacks). Line-height stays the pane's own value (1.75 desktop, 1.8 web), which suits Han text.
+
 ## Which translation the text is actually in
 
 `moduleAbbr` is updated **synchronously** when the reader picks a translation,

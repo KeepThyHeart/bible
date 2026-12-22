@@ -8,6 +8,8 @@ import { buildVerseInterlinearCells } from '../../utils/interlinearRows';
 import { extractWordsWithFormatting, renderVerseWords, type ResolvedVerse } from '@bible/core/browser';
 import { StackedInterlinear, InlineInterlinear } from './InterlinearLayouts';
 import type { VerseDecoration } from '../../host/slots';
+import { paneVerseLabel } from '../../utils/paneNumbering';
+import type { DisplayVersification } from '@bible/core/browser';
 import type { VerseData, InterlinearWordData, StrongsEntryData, VerseFootnote } from '../../types';
 
 interface VerseRendererProps {
@@ -17,6 +19,8 @@ interface VerseRendererProps {
   /** Inside a shift-click passage selection, but not the anchor verse. */
   isInRange?: boolean;
   showVerseNumbers: boolean;
+  /** Numbering the verse's Bible is displayed in (default KJV); Synodal shows the Synodal verse number. */
+  numbering?: DisplayVersification;
   displayMode: 'standard' | 'reading' | 'study';
   interlinearWords?: InterlinearWordData[];
   strongsEntries?: Record<string, StrongsEntryData>;
@@ -46,6 +50,7 @@ export function VerseRenderer({
   isSelected,
   isInRange,
   showVerseNumbers,
+  numbering = 'kjv',
   displayMode,
   interlinearWords,
   strongsEntries,
@@ -61,6 +66,9 @@ export function VerseRenderer({
   const interlinearLayout = useStore(settingsStore, () => settingsStore.interlinearLayout);
   const isBlock = displayMode === 'standard' || displayMode === 'study';
   const isPreface = verse.verse === 0;
+  // "" = the verse has no number of its own in this numbering (a Synodal title): print none, keep the verse.
+  const numberLabel = paneVerseLabel(verse, numbering);
+  const showNumber = showVerseNumbers && !isPreface && numberLabel !== '';
   const sectionHeading = verse.section_heading;
 
   const classList = [
@@ -171,7 +179,7 @@ export function VerseRenderer({
         {headingEl}
         <div class={classList} data-verse-id={verse.verse_id} onMouseDown={handleMouseDown} onClick={handleClick}>
           {railEl}
-          {showVerseNumbers && !isPreface && <span class="verse__number-left">{verse.verse}</span>}
+          {showNumber && <span class="verse__number-left">{numberLabel}</span>}
           {interlinearLayout === 'stacked'
             ? <StackedInterlinear {...layoutProps} />
             : <InlineInterlinear {...layoutProps} />}
@@ -188,7 +196,7 @@ export function VerseRenderer({
       {headingEl}
       <div class={classList} data-verse-id={verse.verse_id} onMouseDown={handleMouseDown} onClick={handleClick}>
         {railEl}
-        {showVerseNumbers && !isPreface && <span class="verse__number-left">{verse.verse}</span>}
+        {showNumber && <span class="verse__number-left">{numberLabel}</span>}
         <div class="verse__body">
           {textBody}
         </div>
@@ -205,7 +213,7 @@ export function VerseRenderer({
     {headingEl}
     {isParagraphStart && <span class="verse__paragraph-break" />}
     <span class={classList} data-verse-id={verse.verse_id} onMouseDown={handleMouseDown} onClick={handleClick}>{
-      showVerseNumbers && !isPreface && <sup class="verse__number">{verse.verse}</sup>
+      showNumber && <sup class="verse__number">{numberLabel}</sup>
     }{textBody}</span>{' '}
     </>
   );

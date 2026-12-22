@@ -34,6 +34,7 @@
     "offlineTooltip": "Está sin conexión",
     "shortcutHint": "Pulse / o Ctrl+K para buscar",
     "feedback": "Enviar comentarios",
+    "syncStatus": "Estado de sincronización",
     "clearSearch": "Borrar búsqueda",
     "searchTypeCurrent": "Tipo de búsqueda: {type}"
   },
@@ -70,12 +71,14 @@
     "noMatches": "Sin coincidencias",
     "popular": "Populares",
     "allTranslations": "Todas las traducciones",
+    "recent": "Recientes",
     "other": "Otras",
     "modeStandard": "Estándar",
     "modeReading": "Lectura",
     "modeStudy": "Estudio",
     "modeHint": "La vista de estudio muestra los números de Strong y las palabras interlineales de las traducciones que los incluyen, como KJV.",
     "modeLabel": "Modo de visualización",
+    "more": "Más",
     "recentPassages": "Pasajes recientes",
     "noHistory": "Todavía no se ha visitado ningún pasaje",
     "translationButton": "Traducción: {abbr}",
@@ -222,6 +225,7 @@
       "offline": "Sin conexión",
       "about": "Acerca de",
       "notifications": "Notificaciones",
+      "account": "Cuenta",
       "privacy": "Privacidad"
     },
     "textSize": {
@@ -351,7 +355,8 @@
           "overQuota": "Se necesitan unos {size} más de espacio."
         },
         "remove": "Quitar",
-        "keepHint": "Seleccionar un elemento que ya está en este dispositivo lo conserva aquí; nunca se elimina automáticamente."
+        "keepHint": "Seleccionar un elemento que ya está en este dispositivo lo conserva aquí; nunca se elimina automáticamente.",
+        "selectAllGroup": "Seleccionar todo en {group}"
       }
     },
     "downloads": {
@@ -394,7 +399,11 @@
       "auto": "Detectar automáticamente",
       "localePreviewBadge": "Vista previa",
       "localePreviewTooltip": "Traducción automática, aún sin revisar por un hablante nativo. El inglés cuenta con soporte completo.",
-      "moreComingNote": "Habrá más idiomas disponibles próximamente. Aquí solo se ofrecen sin distintivo las traducciones que ha revisado un hablante nativo."
+      "moreComingNote": "Habrá más idiomas disponibles próximamente. Aquí solo se ofrecen sin distintivo las traducciones que ha revisado un hablante nativo.",
+      "referenceNumbering": "Numeración de versículos",
+      "referenceNumberingDescription": "Las Biblias rusas numeran tradicionalmente los Salmos y algunos otros pasajes de otra manera (numeración sinodal). Elija cómo se leen y muestran las referencias.",
+      "referenceNumberingSynodal": "Sinodal (tradición rusa)",
+      "referenceNumberingKjv": "KJV"
     },
     "keywords": {
       "colorSafe": "Marcas de palabras clave seguras para el color (subrayado y símbolo adicionales)",
@@ -501,7 +510,8 @@
     "printThisFormat": "Imprimir con este formato…",
     "printSavePdf": "Guardar como PDF…",
     "printTitle": "Imprimir pasaje",
-    "printPdfHint": "Para guardar un PDF, elige «Guardar como PDF» como impresora en la ventana de impresión."
+    "printPdfHint": "Para guardar un PDF, elige «Guardar como PDF» como impresora en la ventana de impresión.",
+    "multiRunNote": "Esta referencia indica más de un pasaje; solo se selecciona el primero."
   },
   "ui": {
     "passageInsert": {
@@ -952,7 +962,8 @@
     "passwordPlaceholder": "Contraseña",
     "submit": "Entrar",
     "incorrectPassword": "Contraseña incorrecta.",
-    "tooManyAttempts": "Demasiados intentos. Inténtelo de nuevo más tarde."
+    "tooManyAttempts": "Demasiados intentos. Inténtelo de nuevo más tarde.",
+    "rememberDevice": "Recordar este dispositivo"
   },
   "wordStudy": {
     "open": "Estudio de palabras"
@@ -1009,6 +1020,9 @@
     },
     "quiz": {
       "title": "Cuestionario"
+    },
+    "memory": {
+      "title": "Memoria"
     }
   },
   "remoteSemantic": {
@@ -1028,7 +1042,8 @@
       "quotaNoTime": "Se alcanzó el límite diario de la búsqueda por significado. Se muestran resultados por palabras clave.",
       "paused": "La búsqueda por significado está en pausa durante un tiempo. Se muestran resultados por palabras clave.",
       "unavailable": "La búsqueda por significado no está disponible en este momento. Se muestran resultados por palabras clave.",
-      "rephrase": "Pruebe con una frase más larga o distinta para la búsqueda por significado. Se muestran resultados por palabras clave."
+      "rephrase": "Pruebe con una frase más larga o distinta para la búsqueda por significado. Se muestran resultados por palabras clave.",
+      "englishOnly": "La búsqueda por significado de este sitio solo entiende inglés. Pruebe a buscar en inglés."
     },
     "settings": {
       "title": "Búsqueda",
@@ -1045,5 +1060,11 @@
     "studyPane": "Panel de estudio",
     "mobileNav": "Navegación principal",
     "chapterLoaded": "{ref} cargado"
+  },
+  "verseActions": {
+    "highlight": "Resaltar",
+    "note": "Añadir o editar nota",
+    "bookmark": "Marcador",
+    "memorize": "Memorizar"
   }
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ChapterEndLinks from './ChapterEndLinks';
@@ -6,6 +6,7 @@ import { render } from '@testing-library/react';
 import type React from 'react';
 import { ContextProvider, type AppServices } from '../../contexts/ContextProvider';
 import { enT } from '../../testing/enCatalog';
+import { setReferenceNumberingForTests } from '../../services/referenceNumbering';
 
 function renderWithProviders(ui: React.ReactElement) {
   const services = {
@@ -23,6 +24,8 @@ function renderWithProviders(ui: React.ReactElement) {
 }
 
 describe('ChapterEndLinks', () => {
+  afterEach(() => setReferenceNumberingForTests(null));
+
   it('shows both neighbours and calls the handlers (button = keyboard reachable)', async () => {
     const user = userEvent.setup();
     const onPrevious = vi.fn();
@@ -35,6 +38,13 @@ describe('ChapterEndLinks', () => {
     expect(onNext).toHaveBeenCalledTimes(1);
     await user.click(screen.getByTestId('chapter-end-prev'));
     expect(onPrevious).toHaveBeenCalledTimes(1);
+  });
+
+  it('labels the neighbours in the app numbering (Synodal Ps 22/24 around KJV Ps 23 read 21/23)', () => {
+    setReferenceNumberingForTests('synodal');
+    renderWithProviders(<ChapterEndLinks book={19} chapter={23} onPrevious={vi.fn()} onNext={vi.fn()} />);
+    expect(screen.getByTestId('chapter-end-prev')).toHaveTextContent('Psalms 21');
+    expect(screen.getByTestId('chapter-end-next')).toHaveTextContent('Psalms 23');
   });
 
   it('crosses book boundaries in the labels', () => {

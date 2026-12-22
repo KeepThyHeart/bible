@@ -20,6 +20,21 @@
 
 import type { ControllerSession } from '../stores/presentStore';
 
+/** `/present/p/<pairCode>`: a waiting screen's one-time pairing code (see `screenLink.ts`). */
+const PAIR_PATH = /^\/present\/p\/([0-9A-HJKMNP-TV-Z]{6})\/?$/;
+
+/** The URL a controller opens by scanning a waiting screen's QR. Nothing privileged. */
+export function buildPairLink(pairCode: string, origin?: string): string {
+  const base = origin ?? (typeof window !== 'undefined' ? window.location.origin : '');
+  return `${base}/present/p/${pairCode}`;
+}
+
+/** The pairing code in a `/present/p/<code>` path, if this is one. */
+export function parsePairLink(pathname: string): string | null {
+  const match = PAIR_PATH.exec(pathname);
+  return match ? match[1] : null;
+}
+
 // The Presenter's deep link (`formatAppLink('present')`, once core exports it). Kept local so this
 // module does not import `apps/present/route.ts` (and its popstate listeners) into the entry.
 const PRESENTER_HASH = '#/@present';
@@ -169,4 +184,21 @@ export function buildWatchLink(origin?: string): string {
 export function typedWatchAddress(origin?: string): string {
   const base = origin ?? (typeof window !== 'undefined' ? window.location.origin : '');
   return `${base.replace(/^[a-z]+:\/\//i, '')}/watch`;
+}
+
+/**
+ * Take a screen's pairing code out of `/present/p/<code>` and scrub the address
+ * bar, like `takeControlLinkFromUrl`. The code is no secret, but leaving it in
+ * the URL would re-link on every reload.
+ */
+export function takePairLinkFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const code = parsePairLink(window.location.pathname);
+  if (!code) return null;
+  try {
+    window.history.replaceState(null, '', `/${PRESENTER_HASH}`);
+  } catch {
+    // The code stays visible; linking still works.
+  }
+  return code;
 }

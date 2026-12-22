@@ -6,28 +6,31 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useStore } from '../../../hooks/useStore';
-import { describeItem } from '../study/usePresenter';
+import { describeItem, usePresenter } from '../study/usePresenter';
 import { CommandBox, CommandSearchResults } from '../lib/command';
 import type { PresentItem } from '../lib/protocol';
-import { presentStore } from '../stores/presentStore';
-import { ControlMenu } from './control/ControlMenu';
-import { StatusRow } from './control/StatusRow';
 import { Transport } from './control/Transport';
+import { shownStore } from '../stores/shownStore';
+import { OnScreenCard } from './phone/OnScreenCard';
 import { notesStore } from './notes/notesStore';
 import type { PlanItem } from './notes/notesStore';
 import type { NoteHighlight } from './notes/types';
 import { presenterSend, presenterSettled, presenterShow, usePresenterState } from './presenterSink';
 import { PlanRow } from './phone/PlanRow';
-import { PhoneAddRow, type PickerKind } from './phone/PhoneAddRow';
+import { PhoneAddRow } from './phone/PhoneAddRow';
 import { WordSheet } from './phone/WordSheet';
-import { moveTarget, newestItem, rangeOnWall } from './phone/planLogic';
+import { Sheet } from './phone/Sheet';
+import { DisplaysTab, HOWTO_SEEN_KEY } from './session/DisplaysTab';
+import { SettingsTab } from './session/SettingsTab';
+import { adoptShown, moveTarget, newestItem, rangeOnWall, sameItem } from './phone/planLogic';
 import './phone/phone.css';
 
 const ADD_FALLBACK_MS = 2000;
 
 /**
  * Below 760 px. No Notes/Control/Preview tabs and no rich-text editor:
- *  - frozen top: status line, transport, and the Verse / Hymn / Quote buttons.
+ *  - frozen top: a compact row (screens count, Displays and Settings buttons that
+ *    open those tabs in a sheet), transport, and the Verse / Hymn / Quote buttons.
  *    Choosing one appends it to the end of the plan, shows it, and scrolls to it.
  *  - the plan list scrolls beneath, drag-reorderable by its handle, the item on
  *    screen in green, each verse's highlight phrases as chips under it.
@@ -41,15 +44,18 @@ export function PhoneLayout(props: {
 }) {
   const { t } = useTranslation();
   const state = usePresenterState();
-  const session = useStore(presentStore, () => presentStore.session);
+  const view = usePresenter();
   const planItems: PlanItem[] = useStore(notesStore, () => notesStore.planItems) ?? [];
   const liveId = useStore(notesStore, () => notesStore.livePlanItemId);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [picker, setPicker] = useState<PickerKind | null>(null);
+  // A first-time controller is shown the Displays sheet (how to open or link a screen) once,
+  // until its how-to is dismissed.
+  const [sheet, setSheet] = useState<'displays' | 'settings' | null>(() => {
+    try { return localStorage.getItem(HOWTO_SEEN_KEY) === '1' ? null : 'displays'; } catch { return null; }
+  });
   const [editing, setEditing] = useState<string | null>(null);
   const removed = useStore(notesStore, () => notesStore.removed);
   const listRef = useRef<HTMLUListElement>(null);
-  const pending = useRef<{ ids: Set<string>; item: PresentItem; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const pending = useRef<{ ids: Set<string>; item: PresentItem; show: boolean; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   useEffect(() => {
     notesStore.setTranslate((key, params) => t(key, params) as string);
@@ -75,6 +81,7 @@ export function PhoneLayout(props: {
     if (!added) return;
     clearTimeout(wait.timer);
     pending.current = null;
+    // Marks the row live; for an item already on screen this re-shows the same thing.
     notesStore.showPlanItem(added.id);
     requestAnimationFrame(() => scrollTo(added.id));
   });
@@ -82,14 +89,37 @@ export function PhoneLayout(props: {
     if (pending.current) clearTimeout(pending.current.timer);
   }, []);
 
-  const addToPlan = (item: PresentItem, label?: string): void => {
-    setPicker(null);
+  // Anything shown ad hoc (Show buttons, command bar) joins the plan as a row. `shownStore` is the
+  // history of every show now, so a newly shown item is told apart by its id, not by being present:
+  // re-showing a plan row records the same id again and so never loops back here.
+  const shown = useStore(shownStore, () => shownStore.items) ?? [];
+  const seenShown = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const newest = shown[0];
+    // The history from before this screen opened is not adopted.
+    if (seenShown.current === undefined) { seenShown.current = newest?.id ?? null; return; }
+    if (!newest || newest.id === seenShown.current) return;
+    seenShown.current = newest.id;
+    // A show made from the notes (a plan row, the item dialog's edit mode) is already a plan row:
+    // adopting it would show it a second time, scroll, and maybe mark the wrong row.
+    const fromNotes = planItems.find((p) => p.id === notesStore.lastShownItemId || p.id === notesStore.livePlanItemId);
+    if (fromNotes && sameItem(fromNotes.item, newest.item)) return;
+    const decision = adoptShown(newest.item, planItems);
+    if (decision.action === 'reuse') {
+      notesStore.showPlanItem(decision.id);
+      requestAnimationFrame(() => scrollTo(decision.id));
+    } else {
+      addToPlan(newest.item, newest.label, false);
+    }
+  }, [shown]);
+
+  const addToPlan = (item: PresentItem, label?: string, show = true): void => {
     if (pending.current) clearTimeout(pending.current.timer);
     // If detection never yields a plan entry for it, at least put it on screen.
     const timer = setTimeout(() => {
-      if (pending.current) { pending.current = null; presenterShow(item); }
+      if (pending.current) { pending.current = null; if (show) presenterShow(item); }
     }, ADD_FALLBACK_MS);
-    pending.current = { ids: new Set(planItems.map(p => p.id)), item, timer };
+    pending.current = { ids: new Set(planItems.map(p => p.id)), item, show, timer };
     notesStore.addItem(item, label ?? describeItem(item, item.kind === 'passage' ? item.verseStart ?? 0 : 0) ?? t('present.untitledItem'));
   };
 
@@ -117,13 +147,23 @@ export function PhoneLayout(props: {
   return (
     <div class="pz-phone pzp-root" aria-label={t('present.app.phoneLabel')}>
       <div class="pzp-top">
-        <div class="pz-control__top pzp-status">
-          <StatusRow menuOpen={menuOpen} onToggleMenu={() => setMenuOpen(open => !open)} />
-          {menuOpen && <ControlMenu session={session} onClose={() => setMenuOpen(false)} onOpenHelp={props.onOpenHelp} />}
+        <div class="pz-phone-bar pzp-status">
+          <span class="pz-screens-chip" role="status">
+            <i class="fa-solid fa-tv" aria-hidden="true" />
+            {t('present.viewersCount', { count: view.connection === 'live' ? view.viewers : '…', defaultValue: 'Screens: {count}' })}
+          </span>
+          <span class="pz-phone-bar__spacer" />
+          <button type="button" class="pz-btn" onClick={() => setSheet('displays')} aria-haspopup="dialog">
+            {t('present.displays.tab', { defaultValue: 'Displays' })}
+          </button>
+          <button type="button" class="pz-btn" onClick={() => setSheet('settings')} aria-haspopup="dialog">
+            {t('present.settings.tab', { defaultValue: 'Settings' })}
+          </button>
         </div>
         <div class="pzp-controls">
+          <OnScreenCard />
           <Transport />
-          <PhoneAddRow open={picker} onOpen={setPicker} onAdd={addToPlan} />
+          <PhoneAddRow />
         </div>
       </div>
 
@@ -167,12 +207,20 @@ export function PhoneLayout(props: {
 
       <div class="pzp-bottom">
         <div class="pzp-results">
-          <CommandSearchResults variant="banner" sink={presenterSend} state={state} onAddToNotes={addToPlan} />
+          <CommandSearchResults variant="banner" sink={presenterSend} state={state} onAddToNotes={addToPlan} addLabel={t('present.phone.addToList', { defaultValue: 'Add to list' })} />
         </div>
-        <CommandBox variant="bar" searchEnabled sink={presenterSend} state={state} onHelp={props.onOpenHelp} />
+        <CommandBox variant="bar" searchEnabled sink={presenterSend} state={state} onHelp={props.onOpenHelp} onAddToNotes={addToPlan} />
       </div>
 
       {editingEntry && <WordSheet entry={editingEntry} onClose={() => setEditing(null)} />}
+      {sheet && (
+        <Sheet
+          title={sheet === 'displays' ? t('present.displays.tab', { defaultValue: 'Displays' }) : t('present.settings.tab', { defaultValue: 'Settings' })}
+          onClose={() => setSheet(null)}
+        >
+          {sheet === 'displays' ? <DisplaysTab /> : <SettingsTab />}
+        </Sheet>
+      )}
     </div>
   );
 }

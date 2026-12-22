@@ -277,6 +277,44 @@ class PresentStore extends Store {
     this.notify();
   }
 
+  /**
+   * Replace the join code (and so the QR and viewer links) of the running
+   * session. Screens already watching stay linked; the old code stops working.
+   * Returns false if the server refused or was unreachable.
+   */
+  async rotateCode(): Promise<boolean> {
+    const session = this.session;
+    if (!session) return false;
+    try {
+      const res = await fetch(`${API_BASE}/api/present/s/${session.sessionId}/rotate-code`, {
+        method: 'POST',
+        headers: { 'X-Present-Token': session.controlToken },
+      });
+      if (!res.ok) return false;
+      const body = await res.json() as { joinCode?: string; state?: PresentState };
+      if (!body.joinCode) return false;
+      // Left or ended while the request was out: do not bring the session back.
+      if (this.session?.sessionId !== session.sessionId) return false;
+      this.adoptJoinCode(body.joinCode);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Follow the session onto a new join code: remember it and watch the stream under it. */
+  private adoptJoinCode(joinCode: string): void {
+    if (!this.session || this.session.joinCode === joinCode) return;
+    this.session = { ...this.session, joinCode };
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(this.session));
+    } catch {
+      // Private browsing: the session is simply not remembered across reloads.
+    }
+    this.openStream(joinCode);
+    this.notify();
+  }
+
   /** End the session for everyone. The wall goes to its closing screen. */
   async end(): Promise<void> {
     if (this.session) await this.post({ type: 'end' });
@@ -333,6 +371,11 @@ class PresentStore extends Store {
       this.learnHymnTitles([this.wall!.live]);
       this.connection = 'live';
       this.notify();
+      // Another controller rotated the code: follow it, or a reload would lose the session.
+      if (this.stream === source && this.session && next.session.joinCode
+          && next.session.joinCode !== this.session.joinCode) {
+        this.adoptJoinCode(next.session.joinCode);
+      }
     });
 
     source.addEventListener('closed', event => {
@@ -393,6 +436,8 @@ class PresentStore extends Store {
       if (this.session?.joinCode !== joinCode) return;
       try {
         const res = await fetch(`${API_BASE}/api/present/j/${encodeURIComponent(joinCode)}/state`);
+        // The code may have been replaced while the request was out: a 404 for the old one means nothing.
+        if (this.session?.joinCode !== joinCode) return;
         if (res.status === 404 || res.status === 410) {
           this.leave();
           return;

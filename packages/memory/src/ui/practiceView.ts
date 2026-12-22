@@ -56,6 +56,7 @@ import type {
   OrderingStep,
   PassageContext,
   PassageView,
+  PlanView,
   RefMatchStep,
   RefProvideStep,
   Rung,
@@ -67,30 +68,44 @@ import type {
 import { startReciteRun } from './activities';
 import { reciteEnabled } from '../core/features';
 import { append, button, clear, el, focusQuietly, replace, textNode } from './dom';
-import { breadcrumb, errorBanner, iconButton, levelBoxes, tabs } from './components';
-import {
-  RUNG_LABEL,
-  formatScore,
-  formatStepProgress,
-  inLadderOrder,
-  matchesFirstLetter,
-  pickDueTarget,
-} from './format';
+import { errorBanner, menu, modal } from './components';
+import type { MenuItem } from './components';
+import { RUNG_LABEL, formatScore, inLadderOrder, matchesFirstLetter } from './format';
 import type { PanelHost } from './host';
 import type { Flow, NavAction } from './state';
 import { plainWord, renderPassage } from './scripture';
 import type { WordRenderer } from './scripture';
 import { resolveWrongPositions, revealedWord } from './stepResult';
 import type { HiddenWords } from './stepResult';
-import { tierLabel } from '../core/ladder';
-import { tr, uiLocale } from './i18n';
-import { listTargets, pickShuffledTarget } from './suggest';
+import { tr } from './i18n';
+import { scopedView } from './dataCache';
+import { flowRemaining, flowScope, planNextTarget } from './flows';
+import type { PracticeTarget } from './flows';
+import { queueBar } from './queueBar';
+import { MAX_NEW_PER_DAY, countStartedToday } from '../core/today';
+import { focusedHeader } from './shell';
+import { nextReviewText, statusChip } from './verseStatusUi';
+import './styles/practice.css';
 
 /** How long a wrong pick stays marked before the picker is handed back clean. */
 const WRONG_MARK_MS = 3000;
 
 /** How long a correct pick shows as correct before the next step replaces it. */
 const CORRECT_FLASH_MS = 420;
+
+/** The last "Put in order" verse is placed automatically after this pause. */
+const AUTO_PLACE_MS = 400;
+
+/** A typed step answered with no misses moves on after this pause (auto-advance on). */
+const STEP_ADVANCE_MS = 900;
+
+/** Seconds counted down before the next verse starts by itself. */
+const COUNTDOWN_SECONDS = 3;
+/** After an imperfect verse: a little longer, so the result can be read first. */
+const COUNTDOWN_SECONDS_IMPERFECT = 5;
+
+/** The activities whose prompt is a reference: a countdown line must not name the next verse for these. */
+const HIDES_REFERENCE: readonly Rung[] = ['refmatch', 'refprovide'];
 
 export class PracticeView {
   readonly root: HTMLElement;
@@ -102,6 +117,8 @@ export class PracticeView {
   private readonly actionsEl: HTMLElement;
   /** Wraps exercise prompt/hint, feedback and actions; sticks to the bottom on typed steps (see `renderExercise`). */
   private readonly dockEl: HTMLElement;
+  /** The compact queue status bar (non-verse flows); empty until the plan arrives. */
+  private readonly queueEl: HTMLElement;
   /** Document-level key handlers of the current step (letter picks); removed on re-render and destroy. */
   private keyCleanups: (() => void)[] = [];
 
@@ -145,6 +162,15 @@ export class PracticeView {
   private disposed = false;
   private readonly timers = new Set<number>();
 
+  /** `SettingsView.autoAdvance` (default on); read with the speech probe in `loadSpeechReady`. */
+  private autoAdvanceOn = true;
+  /** Bumped by every `renderExercise`; a timer from an earlier render must not act on a later one. */
+  private renderEpoch = 0;
+  /** The running auto-advance countdown, if any (see `startCountdown`). */
+  private countdown: { stop: () => void } | null = null;
+  /** A next verse has been started (by button or countdown); blocks a second start. */
+  private starting = false;
+
   constructor(
     private readonly host: PanelHost,
     session: SessionView,
@@ -152,7 +178,7 @@ export class PracticeView {
      * The flow this session belongs to (`state.ts#Flow`). Only a non-`passage`
      * flow shows the Next skip button. Defaults to the session's own passage.
      */
-    private readonly flow: Flow = { kind: 'passage', passageId: session.passageId },
+    private readonly flow: Flow = { kind: 'verse', passageId: session.passageId },
   ) {
     this.session = session;
 
@@ -172,7 +198,9 @@ export class PracticeView {
     this.actionsEl = el('div', { class: 'sm-exercise-actions' });
     this.dockEl = el('div', { class: 'sm-dock' }, [this.exerciseEl, this.feedbackEl, this.actionsEl]);
 
-    this.root = el('section', { class: 'sm-screen sm-practice' }, [this.headEl, this.contextEl, this.dockEl]);
+    this.queueEl = el('div', { class: 'sm-queue', hidden: true });
+
+    this.root = el('section', { class: 'sm-screen sm-practice' }, [this.headEl, this.queueEl, this.contextEl, this.dockEl]);
 
     // Whichever blank gets focus (typing, Tab, Enter, a click) scrolls into view
     // and is announced in the dock, so a long passage never loses the user's place.
@@ -190,38 +218,46 @@ export class PracticeView {
    */
   mount(container: HTMLElement): void {
     container.appendChild(this.root);
+    this.root.ownerDocument.addEventListener('keydown', this.onDocumentKey);
     this.render();
     void this.loadContext();
     void this.loadPassageView();
+    void this.loadQueue();
   }
-
-  /** True while a mouse-clicked activity tab's focus is waiting for the new strip. */
-  private wantTabFocus = false;
 
   /**
-   * The screen replaced this one because its activity tab was clicked: the
-   * old tab (and its focus) is gone, so put focus on the new screen's
-   * selected tab as soon as the strip exists, rather than dropping to <body>.
+   * Esc closes practice, unless something else owns it: an open "..." menu or
+   * dialog handles its own Escape (and marks it handled with preventDefault).
+   * Added in `mount()` and removed in `destroy()`; separate from `keyCleanups`,
+   * which are per step.
+   *
+   * Scoped, because on web the Memory UI shares the document with the reader:
+   * only an Escape whose target is inside the Memory app root (`.sm-app`, or
+   * this screen when mounted elsewhere) counts, so Escape for a reader popover,
+   * search box or tooltip is left alone. An Escape aimed at the page itself
+   * (nothing focused) counts too, like `attachLetterKeys`: the picker steps
+   * focus nothing when drawn, so focus is usually on the body there.
    */
-  restoreTabFocus(): void {
-    this.wantTabFocus = true;
-    this.focusSelectedTab();
-  }
-
-  private focusSelectedTab(): void {
-    if (!this.wantTabFocus) return;
-    const tab = this.headEl.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (!tab) return;
-    this.wantTabFocus = false;
-    const active = this.root.ownerDocument.activeElement;
-    if (active === null || active === this.root.ownerDocument.body) focusQuietly(tab);
-  }
+  private readonly onDocumentKey = (ev: KeyboardEvent): void => {
+    if (ev.key !== 'Escape' || ev.defaultPrevented || this.disposed) return;
+    // Duck-typed, not `instanceof Node`: the panel may live in another realm.
+    const target = ev.target as Node | null;
+    const scope = this.root.closest('.sm-app') ?? this.root;
+    const doc = this.root.ownerDocument;
+    const onPage = target === doc.body || target === doc.documentElement;
+    if (target === null || typeof target.nodeType !== 'number' || (!onPage && !scope.contains(target))) return;
+    if (doc.querySelector('[role="menu"]:not([hidden]), [role="dialog"]:not([hidden]), .sm-modal-backdrop:not([hidden])')) return;
+    ev.preventDefault();
+    void this.endSession();
+  };
 
   destroy(): void {
     this.disposed = true;
+    this.root.ownerDocument.removeEventListener('keydown', this.onDocumentKey);
     this.layoutObserver?.disconnect();
     this.layoutObserver = null;
     this.clearKeyHandlers();
+    this.countdown?.stop();
     for (const id of this.timers) window.clearTimeout(id);
     this.timers.clear();
     this.root.remove();
@@ -290,7 +326,6 @@ export class PracticeView {
     }
     this.passageView = reply.data;
     this.renderHead();
-    this.focusSelectedTab();
     void this.loadSpeechReady();
   }
 
@@ -303,6 +338,7 @@ export class PracticeView {
   private async loadSpeechReady(): Promise<void> {
     const reply = await this.host.request({ type: 'getSettings' });
     if (this.disposed || !reply.ok) return;
+    this.autoAdvanceOn = reply.data.autoAdvance !== false;
     const ready = reciteEnabled() && reply.data.speech?.state === 'ready';
     if (ready === this.reciteReady) return;
     this.reciteReady = ready;
@@ -332,55 +368,25 @@ export class PracticeView {
   private renderHead(): void {
     const step = this.session.step;
     // `refmatch`/`refprovide`: the passage's own reference IS the answer being
-    // asked for, so the passage crumb must not show it; a generic "Passage"
-    // stands in. (The context is still loaded: `refProvideAnswer` needs it to
-    // grade and to show the answer after the step.)
+    // asked for, so the title must not show it: just the activity name.
     const hidesReference = this.session.rung === 'refprovide' || this.session.rung === 'refmatch';
-    const genericPassage = tr('memory.ui.practice.passage', 'Passage');
-    const translation = this.context?.moduleId ? ` (${this.context.moduleId})` : '';
-    const passageLabel = hidesReference ? genericPassage : (this.context?.reference ? `${this.context.reference}${translation}` : genericPassage);
-    const passageId = this.session.passageId;
-    const rung = this.session.rung;
+    const activity = RUNG_LABEL[this.session.rung];
+    const reference = this.context?.reference ?? '';
+    const title = hidesReference || reference === ''
+      ? activity
+      : tr('memory.ui.practice.title', '{reference} · {activity}', { reference, activity });
 
     replace(this.headEl, [
-      breadcrumb({
-        // Home > passage > activity. Leaving mid-exercise is not "ending"
-        // anything: the resume point is written to disk after every verse (see
-        // `main.ts`), so going back picks up later. Each crumb ends the
-        // session, then goes where it says.
-        crumbs: [
-          { label: tr('memory.ui.practice.home', 'Home'), onClick: () => void this.endSession({ type: 'goPlan' }) },
-          { label: passageLabel, onClick: () => void this.endSession({ type: 'goPassage', passageId, rung }) },
-          { label: RUNG_LABEL[rung] },
-        ],
-        actions: [
-          step !== null
-            ? el('span', { class: 'kth-crumbs__meta', text: formatStepProgress(step.stepNumber, step.totalSteps) })
-            : null,
-          // Only a flow with a rule to re-run has anywhere to skip to.
-          this.flow.kind !== 'passage'
-            ? button(tr('memory.ui.practice.next', 'Next'), () => void this.onNext(), {
-                class: 'sm-btn sm-btn-quiet sm-btn-small',
-                attrs: { 'aria-label': tr('memory.ui.practice.skipToNextPassage', 'Skip to the next passage') },
-              })
-            : null,
-        ],
+      // Leaving mid-exercise is not "ending" anything: the resume point is
+      // written to disk after every verse (see `main.ts`), so coming back
+      // picks up later.
+      focusedHeader({
+        title,
+        onClose: () => void this.endSession(),
+        closeLabel: tr('memory.ui.practice.closePractice', 'Close practice'),
+        menu: this.buildMenu(),
       }),
-      el('div', { class: 'sm-practice-sub' }, [
-        this.session.tiers > 1
-          ? el('span', {
-              class: 'sm-practice-tier',
-              text: tr('memory.ui.practice.tierOf', '{label} (Tier {tier} of {tiers})', {
-                label: tierLabel(this.session.rung, this.session.tier),
-                tier: this.session.tier + 1,
-                tiers: this.session.tiers,
-              }),
-            })
-          : null,
-        iconButton('🔀', tr('memory.ui.practice.shuffle', 'Shuffle - practise something else'), () => void this.shuffle()),
-      ]),
-      this.renderActivityTabs(),
-      step !== null
+      step !== null && step.totalSteps > 1
         ? el('div', { class: 'sm-practice-progress' }, [
             el(
               'div',
@@ -398,14 +404,17 @@ export class PracticeView {
                 el('div', {
                   class: 'sm-bar-fill',
                   style: {
-                    width: `${stepFraction(step.stepNumber, step.totalSteps) * 100}%`,
+                    width: `${(this.doneStep === step.stepNumber ? 1 : stepFraction(step.stepNumber, step.totalSteps)) * 100}%`,
                   },
                 }),
               ],
             ),
             el('span', {
-              class: 'sm-step-tally',
-              text: tr('memory.ui.practice.rightFirstTime', '{count} right first time', { count: this.session.correctFirst }),
+              class: 'sm-step-count',
+              text: tr('memory.ui.practice.stepCount', '{step} of {total}', {
+                step: step.stepNumber,
+                total: Math.max(step.totalSteps, step.stepNumber),
+              }),
             }),
           ])
         : null,
@@ -413,44 +422,116 @@ export class PracticeView {
   }
 
   /**
-   * The step/tab strip: one tab per applicable activity on this passage, from
-   * `this.passageView` (see `loadPassageView`). `null` - no strip at all -
-   * until that fetch resolves, and also for a passage with only one
-   * applicable activity: a strip with a single, unclickable tab would only
-   * ever say "you are here, there is nowhere else to go" in a more
-   * complicated way than showing nothing.
-   *
-   * The strip is drawn by `components.ts#tabs`, which marks the current tab
-   * with `aria-selected`. It once used `aria-current="true"` rather than the more
-   * usual `"step"` value the plan text names - `aria-current="step"` is
-   * already this file's own vocabulary for the verse being worked on inside
-   * the passage (`scripture.ts`'s `current` word renderer option), and a
-   * second, unrelated element claiming the same value on the same screen
-   * would break every test (and every screen reader query) that treats
-   * `[aria-current="step"]` as identifying exactly one node.
+   * The "..." menu: Switch activity, Skip this verse (queue flows), Show in
+   * Bible, and Harder/Easier version when the activity has more than one tier.
    */
-  private renderActivityTabs(): HTMLElement | null {
-    if (this.passageView === null) return null;
-
-    const applicable = inLadderOrder(this.passageView.rungs).filter(
-      (rv) => rv.applicable && (rv.rung !== 'recite' || this.reciteReady),
-    );
-    if (applicable.length <= 1) return null;
-
-    return tabs({
-      items: applicable.map((rv) => ({ value: rv.rung, label: RUNG_LABEL[rv.rung] })),
-      selected: this.session.rung,
-      onSelect: (rung) => {
-        if (rung !== this.session.rung) void this.switchActivity(this.session.passageId, rung);
-      },
-      ariaLabel: tr('memory.ui.practice.activitiesForPassage', 'Activities for this passage'),
+  private buildMenu(): HTMLElement {
+    const items: MenuItem[] = [];
+    if (this.switchTargets().length > 0) {
+      items.push({
+        label: tr('memory.ui.practice.switchActivity', 'Switch activity'),
+        onClick: () => this.openSwitchPicker(),
+      });
+    }
+    if (this.flow.kind !== 'verse') {
+      items.push({
+        label: tr('memory.ui.practice.skipVerse', 'Skip this verse'),
+        onClick: () => void this.skipVerse(),
+      });
+    }
+    items.push({
+      label: tr('memory.ui.practice.showInBible', 'Show in Bible'),
+      onClick: () => this.showInBible(),
     });
+    const { tier, tiers } = this.session;
+    if (tiers > 1 && tier + 1 < tiers) {
+      items.push({
+        label: tr('memory.ui.practice.harderVersion', 'Harder version'),
+        onClick: () => void this.changeTier(tier + 1),
+      });
+    }
+    if (tiers > 1 && tier > 0) {
+      items.push({
+        label: tr('memory.ui.practice.easierVersion', 'Easier version'),
+        onClick: () => void this.changeTier(tier - 1),
+      });
+    }
+    return menu({ label: tr('memory.ui.practice.moreOptions', 'More options'), items });
+  }
+
+  /** Applicable activities on this verse other than the current one, in ladder order. */
+  private switchTargets(): Rung[] {
+    if (this.passageView === null) return [];
+    return inLadderOrder(this.passageView.rungs)
+      .filter((rv) => rv.applicable && rv.rung !== this.session.rung && (rv.rung !== 'recite' || this.reciteReady))
+      .map((rv) => rv.rung);
+  }
+
+  /** A small modal listing the other activities; each button switches to it. */
+  private openSwitchPicker(): void {
+    const rungs = this.switchTargets();
+    if (rungs.length === 0) return;
+    const handle = modal({
+      title: tr('memory.ui.practice.switchActivity', 'Switch activity'),
+      body: [
+        el(
+          'div',
+          { class: 'sm-switch-list' },
+          rungs.map((rung) =>
+            button(
+              RUNG_LABEL[rung],
+              () => {
+                handle.close();
+                void this.switchActivity(this.session.passageId, rung);
+              },
+              { class: 'sm-btn' },
+            ),
+          ),
+        ),
+      ],
+      onClose: () => handle.element.remove(),
+    });
+    (this.host.overlayRoot ?? document.body).appendChild(handle.element);
+    handle.open();
+  }
+
+  private showInBible(): void {
+    const verseId = this.context?.verses[0]?.verseId ?? this.passageView?.passage.startVerseId;
+    if (verseId !== undefined) this.host.openInBible(verseId);
+  }
+
+  /** The flow with this verse added to what it has skipped or visited (flows are immutable). */
+  private flowWithVisited(): Flow {
+    const id = this.session.passageId;
+    const f = this.flow;
+    switch (f.kind) {
+      case 'today':
+        return f.skipped.includes(id) ? f : { ...f, skipped: [...f.skipped, id] };
+      case 'verse':
+        return f;
+      default:
+        return f.visited.includes(id) ? f : { ...f, visited: [...f.visited, id] };
+    }
+  }
+
+  private async skipVerse(): Promise<void> {
+    if (this.disposed || this.switchingActivity) return;
+    const next = this.flowWithVisited();
+    await this.endSession();
+    void this.host.startFlow(next);
+  }
+
+  private async changeTier(tier: number): Promise<void> {
+    if (this.disposed || this.switchingActivity) return;
+    const { passageId, rung } = this.session;
+    const flow = this.flow;
+    await this.endSession();
+    void this.host.startSession(passageId, rung, true, tier, flow);
   }
 
   /**
-   * Ends the current session and starts a different one, for the tab strip
-   * and the shuffle button alike - both are "bail into something else mid-
-   * screen", the only difference being whether the passage changes too.
+   * Ends the current session and starts a different one, for "Switch
+   * activity" (and the tier changes).
    *
    * The old session is ended *before* the new one starts, and its reply is
    * not inspected - same reasoning as `endSession()` below: the resume point
@@ -473,44 +554,7 @@ export class PracticeView {
       void startReciteRun(this.host, { kind: 'passage', passageId }, 'tap');
       return;
     }
-    void this.host.startSession(passageId, rung);
-  }
-
-  /**
-   * The same shuffle the home screen offers (`planView.ts`), reached mid-
-   * screen: re-fetches the plan (this view only ever held one passage's
-   * worth of data) and hands it to `suggest.ts#pickShuffledTarget` - the one
-   * shuffle implementation, not a second copy of its weighting.
-   */
-  private async shuffle(): Promise<void> {
-    if (this.disposed || this.switchingActivity) return;
-
-    const reply = await this.host.request({ type: 'getPlan' });
-    if (this.disposed) return;
-    if (!reply.ok) {
-      this.host.announce(reply.error);
-      return;
-    }
-
-    const now = this.host.now();
-    const all = listTargets(reply.data, now);
-    const current = all.find(
-      (t) => t.passageId === this.session.passageId && t.rung === this.session.rung,
-    );
-    const others = current
-      ? all.filter((t) => !(t.passageId === current.passageId && t.rung === current.rung))
-      : all;
-    if (others.length === 0) {
-      this.host.announce(tr('memory.ui.practice.nothingElseToPractise', 'Nothing else to practise right now.'));
-      return;
-    }
-
-    const target = pickShuffledTarget(reply.data, now, Math.random, current);
-    if (target === null) {
-      this.host.announce(tr('memory.ui.practice.nothingElseToPractise', 'Nothing else to practise right now.'));
-      return;
-    }
-    void this.switchActivity(target.passageId, target.rung);
+    void this.host.startSession(passageId, rung, undefined, undefined, this.flow);
   }
 
   /**
@@ -735,12 +779,14 @@ export class PracticeView {
     clear(this.actionsEl);
     this.clearKeyHandlers();
     this.slotCounterEl = null;
+    this.renderEpoch += 1;
+    this.countdown?.stop();
     const typed = this.session.step?.kind === 'blanks' || this.session.step?.kind === 'firstletters';
     this.dockEl.classList.toggle('sm-dock-sticky', typed);
     this.setFeedback(null);
 
     if (this.summary !== null && this.session.step === null) {
-      this.renderSummary(this.summary);
+      this.renderResult(this.summary);
       return;
     }
 
@@ -797,6 +843,34 @@ export class PracticeView {
    * to lose your keyboard focus.
    */
   private renderOrdering(step: OrderingStep): void {
+    const only = step.candidates.length === 1 ? step.candidates[0]! : null;
+    if (only !== null) {
+      // One verse left: there is nothing to choose, so no question. It is shown as placed and then
+      // submitted exactly like a click, so scoring and step counts are the core's, unchanged.
+      const placed = el('button', {
+        class: 'sm-choice sm-choice-placed',
+        attrs: { 'data-verse-id': String(only.verseId) },
+        disabled: true,
+      });
+      placed.type = 'button';
+      append(placed, [
+        el('span', { class: 'sm-choice-text', text: only.truncated ? `${only.preview}…` : only.preview }),
+        el('span', { class: 'sm-choice-mark', attrs: { 'aria-hidden': 'true' } }),
+      ]);
+      this.exerciseEl.appendChild(
+        el('ul', { class: 'sm-choices', attrs: { 'aria-label': tr('memory.ui.practice.placedVerse', 'Placed') } }, [
+          el('li', {}, [placed]),
+        ]),
+      );
+      this.markStepDone(step);
+      this.setFeedback(tr('memory.ui.practice.lastVersePlaced', 'Last verse placed.'), 'good');
+      const epoch = this.renderEpoch;
+      this.after(AUTO_PLACE_MS, () => {
+        if (epoch === this.renderEpoch) void this.pickOrdering(step, only.verseId, placed);
+      });
+      return;
+    }
+
     this.exerciseEl.appendChild(
       el('h2', { class: 'sm-prompt', text: tr('memory.ui.practice.whichVerseNext', 'Which verse comes next?') }),
     );
@@ -890,7 +964,7 @@ export class PracticeView {
       // seen. Without it the screen changes at the same instant as the click
       // and the user cannot tell whether they were right or the picker simply
       // moved on.
-      this.after(CORRECT_FLASH_MS, () => this.advance());
+      this.afterCorrectPick(reply.summary);
       return;
     }
 
@@ -981,7 +1055,7 @@ export class PracticeView {
       this.busy = false;
       choice.classList.add('sm-choice-correct');
       this.setFeedback(tr('memory.ui.practice.yes', 'Yes.'), 'good');
-      this.after(CORRECT_FLASH_MS, () => this.advance());
+      this.afterCorrectPick(reply.summary);
       return;
     }
 
@@ -1072,7 +1146,7 @@ export class PracticeView {
 
     if (reply.result.correct) {
       this.setFeedback(tr('memory.ui.practice.yes', 'Yes.'), 'good');
-      this.after(CORRECT_FLASH_MS, () => this.advance());
+      this.afterCorrectPick(reply.summary);
       return;
     }
 
@@ -1391,7 +1465,6 @@ export class PracticeView {
 
   private renderBlanks(step: BlanksStep): void {
     const count = step.blanks.reduce((n, b) => n + b.indices.length, 0);
-    const prefix = tierPrefix(this.session.rung, this.session.tier, this.session.tiers);
     const wholePassage = step.verses.length > 1;
 
     this.exerciseEl.appendChild(
@@ -1402,24 +1475,22 @@ export class PracticeView {
             ? wholePassage
               ? tr(
                   'memory.ui.practice.blanksFirstLetterWhole',
-                  '{prefix}Type the first letter of each missing word across the whole passage.',
-                  { prefix },
+                  'Type the first letter of each missing word across the whole passage.',
                 )
               : tr(
                   'memory.ui.practice.blanksFirstLetterVerse',
-                  '{prefix}Type the first letter of each missing word in the highlighted verse.',
-                  { prefix },
+                  'Type the first letter of each missing word in the highlighted verse.',
                 )
             : wholePassage
               ? tr(
                   'memory.ui.practice.blanksWordsWhole',
-                  '{prefix}Type the missing {count, plural, one {word} other {words}} across the whole passage.',
-                  { prefix, count },
+                  'Type the missing {count, plural, one {word} other {words}} across the whole passage.',
+                  { count },
                 )
               : tr(
                   'memory.ui.practice.blanksWordsVerse',
-                  '{prefix}Type the missing {count, plural, one {word} other {words}} in the highlighted verse.',
-                  { prefix, count },
+                  'Type the missing {count, plural, one {word} other {words}} in the highlighted verse.',
+                  { count },
                 ),
       }),
     );
@@ -1461,7 +1532,6 @@ export class PracticeView {
   }
 
   private renderFirstLetters(step: FirstLettersStep): void {
-    const prefix = tierPrefix(this.session.rung, step.tier, this.session.tiers);
 
     // Easy tier's preview: the verse in full, read before it is asked for
     // back. Tier 1 never reaches this branch - `renderContext` sends it
@@ -1469,7 +1539,7 @@ export class PracticeView {
     // look different, and the prompt below says so.
     if (step.tier === 0 && this.firstLettersStartedFor !== step) {
       this.exerciseEl.appendChild(
-        el('h2', { class: 'sm-prompt', text: tr('memory.ui.practice.readThenStart', '{prefix}Read the verse, then press Start.', { prefix }) }),
+        el('h2', { class: 'sm-prompt', text: tr('memory.ui.practice.readThenStart', 'Read the verse, then press Start.') }),
       );
       this.exerciseEl.appendChild(
         el('p', {
@@ -1487,8 +1557,7 @@ export class PracticeView {
       this.exerciseEl.appendChild(
         el('h2', {
           class: 'sm-prompt',
-          text: tr('memory.ui.practice.typeFirstLetterEachWord', '{prefix}Type the first letter of each word ({count} in this verse).', {
-            prefix,
+          text: tr('memory.ui.practice.typeFirstLetterEachWord', 'Type the first letter of each word ({count} in this verse).', {
             count: step.verse.words.length,
           }),
         }),
@@ -1517,8 +1586,8 @@ export class PracticeView {
         class: 'sm-prompt',
         text: tr(
           'memory.ui.practice.typeEveryWord',
-          '{prefix}Type every word in the verse ({count, plural, one {# word} other {# words}}).',
-          { prefix, count: step.verse.words.length },
+          'Type every word in the verse ({count, plural, one {# word} other {# words}}).',
+          { count: step.verse.words.length },
         ),
       }),
     );
@@ -1750,8 +1819,14 @@ export class PracticeView {
       return null;
     }
 
+    const answered = this.session.step;
     this.session = reply.data.session;
     this.summary = reply.data.summary;
+    // The step advanced (or the session ended): the step just graded is done, so its share of
+    // the bar is full now, while the head still names it (the head is redrawn on Next).
+    if (answered !== null && (this.session.step === null || this.session.step.stepNumber > answered.stepNumber)) {
+      this.markStepDone(answered);
+    }
     // The head is NOT redrawn here: the session has already advanced, but the review of the
     // step just graded is still on screen, so "Step N of M" must keep naming that step until
     // Next/Finish (B-121). advance() and the Finish handler redraw it. The tally does not name
@@ -1763,13 +1838,22 @@ export class PracticeView {
     return { result: reply.data.result, summary: reply.data.summary };
   }
 
+  /** Fills the step bar to the full share of a step that has just been answered (M4). */
+  private markStepDone(step: { stepNumber: number; totalSteps: number }): void {
+    this.doneStep = step.stepNumber; // a head redraw (context arriving) keeps the bar full
+    const fill = this.headEl.querySelector<HTMLElement>('.sm-practice-progress .sm-bar-fill');
+    if (!fill) return;
+    const total = Math.max(step.totalSteps, step.stepNumber, 1);
+    fill.style.width = `${Math.min(1, step.stepNumber / total) * 100}%`;
+  }
+
   /**
    * The verdict line for a typed exercise, plus the button that moves on.
    *
-   * Typed steps do not auto-advance the way the picker does. The user has just
-   * been shown which words they missed, in place, inside the verse - taking
-   * that away after a fixed delay would be taking away the only part of the
-   * exercise that teaches anything.
+   * A typed step with misses never moves on by itself: the user has just been shown which words
+   * they missed, in place, and taking that away after a delay would remove the only part of the
+   * exercise that teaches anything. With no misses (and "Move on automatically" on) there is
+   * nothing to study, so it moves on after a short pause; Next is still there.
    */
   private reportTyped(missed: number, total: number, summary: SessionSummary | null): void {
     const right = Math.max(0, total - missed);
@@ -1780,38 +1864,47 @@ export class PracticeView {
       missed === 0 ? 'good' : 'bad',
     );
     this.appendAdvanceButton(summary);
+    if (missed === 0 && summary === null && this.autoAdvanceOn) {
+      const epoch = this.renderEpoch;
+      this.after(STEP_ADVANCE_MS, () => {
+        if (epoch === this.renderEpoch) this.advance();
+      });
+    }
   }
 
   /**
-   * The "Next"/"Finish" control shared by every non-blocking typed exercise
-   * (`blanks`, `firstletters` via `reportTyped`, and `refprovide`'s own
-   * graded-wrong case) - the user has just been shown what they missed, and
-   * moving on is a deliberate action, not a timed auto-advance, so the
-   * feedback stays readable until they choose to continue.
+   * The "Next" control shared by every non-blocking typed exercise (`blanks`, `firstletters` via
+   * `reportTyped`, and `refprovide`'s own graded-wrong case). The last step of a verse has no Next:
+   * the result (`renderResult`) is added under the review instead of a "Finish" button.
    */
   private appendAdvanceButton(summary: SessionSummary | null): void {
     clear(this.actionsEl);
-    const label =
-      summary !== null ? tr('memory.ui.practice.finish', 'Finish') : tr('memory.ui.practice.next', 'Next');
-    const next = button(
-      label,
-      () => {
-        if (summary !== null) {
-          this.renderHead();
-          this.renderExercise();
-          return;
-        }
-        this.advance();
-      },
-      { class: 'sm-btn sm-btn-primary' },
-    );
+    if (summary !== null) {
+      this.busy = true;
+      this.renderHead();
+      this.renderResult(summary);
+      return;
+    }
+    const next = button(tr('memory.ui.practice.next', 'Next'), () => this.advance(), { class: 'sm-btn sm-btn-primary' });
     this.actionsEl.appendChild(next);
     focusQuietly(next);
+  }
+
+  /** A correct picker answer: flash, then the next step, or the verse's result when it was the last. */
+  private afterCorrectPick(summary: SessionSummary | null): void {
+    if (summary !== null) this.busy = true;
+    this.after(CORRECT_FLASH_MS, () => this.advance());
   }
 
   /** Draws whatever the session now says the current step is. */
   private advance(): void {
     if (this.disposed) return;
+    if (this.summary !== null && this.session.step === null) {
+      // The review of the last step stays on screen; the result is added under it.
+      this.renderHead();
+      this.renderResult(this.summary);
+      return;
+    }
     this.renderAfterStepChange();
   }
 
@@ -1821,103 +1914,337 @@ export class PracticeView {
     this.renderExercise();
   }
 
-  private renderSummary(summary: SessionSummary): void {
-    this.contextEl.hidden = true;
+  // -------------------------------------------------------------------------
+  // The queue bar and the one result (R2-3, R2-4)
+  // -------------------------------------------------------------------------
 
-    this.exerciseEl.appendChild(
-      el('div', { class: 'sm-summary' }, [
-        el('h2', { class: 'sm-summary-title', text: tr('memory.ui.practice.activityDone', '{activity} — done', { activity: RUNG_LABEL[summary.rung] }) }),
-        summary.tiers > 1
-          ? el('p', {
-              class: 'sm-summary-tier',
-              text: tr('memory.ui.practice.tierOf', '{label} (Tier {tier} of {tiers})', {
-                label: tierLabel(summary.rung, summary.tier),
-                tier: summary.tier + 1,
-                tiers: summary.tiers,
-              }),
-            })
-          : null,
-        el('div', { class: 'sm-summary-level' }, [
-          levelBoxes(summary.level),
-          el('span', { class: 'sm-summary-level-text', text: tr('memory.ui.practice.levelOutOfFive', 'Level {level} of 5', { level: summary.level }) }),
-        ]),
-        el('p', {
-          class: 'sm-summary-detail',
-          text: tr('memory.ui.practice.summaryRightFirstTime', '{correct} of {total} right first time ({score}).', {
-            correct: summary.correctFirst,
-            total: summary.totalSteps,
-            score: formatScore(summary.score),
-          }),
-        }),
-        summary.passageWellLearned
-          ? el('p', { class: 'sm-summary-good', text: tr('memory.ui.practice.wellLearned', 'This passage is well learned.') })
-          : null,
-        el('p', {
-          class: 'sm-summary-detail',
-          text:
-            summary.nextDueAt !== null
-              ? tr('memory.ui.practice.nextReview', 'Next review {date}.', {
-                  date: new Date(summary.nextDueAt).toLocaleDateString(uiLocale()),
-                })
-              : tr('memory.ui.practice.noFurtherReview', 'No further review scheduled.'),
-        }),
-      ]),
-    );
-
-    this.actionsEl.appendChild(
-      button(tr('memory.ui.practice.done', 'Done'), () => void this.endSession(), { class: 'sm-btn sm-btn-primary' }),
-    );
-    this.actionsEl.appendChild(
-      button(
-        tr('memory.ui.practice.practiceAgain', 'Practice again'),
-        () =>
-          void this.host.startSession(this.session.passageId, this.session.rung, undefined, undefined, this.flow),
-        { class: 'sm-btn' },
-      ),
-    );
-    // The wider plan can hold far more than one screenful of passages (task
-    // 0004's review raised a plan of 250 individual verses); this is the
-    // "just keep going" path so the user is never forced back through the
-    // plan list to find whatever else is due.
-    this.actionsEl.appendChild(
-      button(tr('memory.ui.practice.nextDue', 'Next due'), () => void this.startNextDue(), { class: 'sm-btn sm-btn-quiet' }),
-    );
-    // B-113: the step controls that had focus are gone; land on the summary heading (never <body>).
-    const heading = this.exerciseEl.querySelector<HTMLElement>('.sm-summary-title');
-    if (heading) {
-      heading.tabIndex = -1;
-      heading.focus({ preventScroll: true });
+  /** Finished (or skipped) items of a flow, as recorded in the flow itself. */
+  private doneCount(flow: Flow): number {
+    switch (flow.kind) {
+      case 'today':
+        return flow.skipped.length;
+      case 'verse':
+        return 0;
+      default:
+        return flow.visited.length;
     }
   }
 
-  private async startNextDue(): Promise<void> {
-    const reply = await this.host.request({ type: 'getPlan' });
-    if (this.disposed) return;
-    if (!reply.ok) {
-      this.host.announce(reply.error);
-      return;
-    }
-    const target = pickDueTarget(reply.data, this.host.now());
-    if (!target) {
-      this.host.announce(tr('memory.ui.practice.nothingElseDue', 'Nothing else is due right now.'));
-      void this.endSession();
-      return;
-    }
-    void this.host.startSession(target.passageId, target.rung, undefined, undefined, this.flow);
+  /** The step number whose bar share is already full (see `markStepDone`). */
+  private doneStep: number | null = null;
+
+  private async loadQueue(): Promise<void> {
+    if (this.flow.kind === 'verse') return;
+    this.renderQueue(this.flow, null);
+    if (this.flow.kind !== 'today' && this.flow.kind !== 'anyway') return;
+    const snap = await this.snapshotFlow(this.flow, false);
+    if (this.disposed || snap === null) return;
+    this.renderQueue(this.flow, snap.left);
+  }
+
+  /** `left` null: only "{n} done". */
+  private renderQueue(flow: Flow, left: number | null): void {
+    if (flow.kind === 'verse') return;
+    this.queueEl.hidden = false;
+    const startTotal = flow.startTotal;
+    replace(this.queueEl, [
+      queueBar({ done: this.doneCount(flow), left, ...(startTotal !== undefined ? { startTotal } : {}) }),
+    ]);
   }
 
   /**
-   * The Next button: "not this one right now". Ends the session as the
-   * crumbs do, then re-runs this session's flow excluding the passage just
-   * left. `flow` and the passage id are captured first because `endSession`
-   * drives `sessionEnded`, which can destroy this view.
+   * What is left in `flow` and what it would start next, from ONE plan read (and, for today, the
+   * all-lists plan the new-verse cap needs). The target is computed once here and then started as
+   * it is, so a random flow never redraws between the preview and the start. `null`: unreadable.
    */
-  private async onNext(): Promise<void> {
-    if (this.flow.kind === 'passage') return;
-    const flow = this.flow;
-    const exclude = new Set([this.session.passageId]);
-    await this.endSession();
-    void this.host.startFlow(flow, exclude);
+  private async snapshotFlow(
+    flow: Flow,
+    wantTarget: boolean,
+  ): Promise<{ left: number | null; target: PracticeTarget | null } | null> {
+    if (this.host.data) {
+      // One read of the all-lists plan feeds both the scope view and the new-verse cap, and leaves
+      // the cache fresh for the screens after practice.
+      let all: PlanView;
+      try {
+        all = await this.host.data.refresh();
+      } catch {
+        return null;
+      }
+      const now = this.host.now();
+      const plan = scopedView(all, flowScope(flow, all.focus ?? 'all'), now);
+      const opts = flow.kind === 'today' ? { startedToday: countStartedToday(all.passages, now) } : {};
+      return {
+        left: flowRemaining(plan, flow, now, opts),
+        target: wantTarget ? planNextTarget(plan, flow, now, Math.random, opts) : null,
+      };
+    }
+    const scope = flowScope(flow, 'all');
+    const reply = await this.host.request(scope === 'all' ? { type: 'getPlan' } : { type: 'getPlan', scope: { kind: 'list', id: scope } });
+    if (!reply.ok) return null;
+    let startedToday: number | undefined;
+    if (flow.kind === 'today') {
+      const all = reply.data.scope === 'all' ? reply : await this.host.request({ type: 'getPlan', scope: { kind: 'all' } });
+      // The cap counts every list; if they cannot be read, treat it as reached rather than undercount.
+      startedToday = all.ok ? countStartedToday(all.data.passages, this.host.now()) : MAX_NEW_PER_DAY;
+    }
+    const opts = startedToday !== undefined ? { startedToday } : {};
+    const now = this.host.now();
+    return {
+      left: flowRemaining(reply.data, flow, now, opts),
+      target: wantTarget ? planNextTarget(reply.data, flow, now, Math.random, opts) : null,
+    };
+  }
+
+  /**
+   * The one message when an activity ends (R2-4): the review of the last step stays where it is and
+   * this section is added under it: verdict, score, next review and status, then Continue (N left)
+   * or Done, Again, and Stop for today (in flows). Also serves the `summary && step === null`
+   * re-render.
+   */
+  private renderResult(summary: SessionSummary): void {
+    this.countdown?.stop();
+    clear(this.actionsEl);
+    // The result block is the one place that says how it went: the verdict (title) and one
+    // count line. A leftover per-step line ("0 of 11 correct.") would repeat it (N3).
+    this.setFeedback(null);
+    const now = this.host.now();
+    const status = summary.passageWellLearned ? 'known' : 'learning';
+    const perfect = summary.totalSteps > 0 && summary.correctFirst >= summary.totalSteps;
+
+    const title = el('h2', {
+      class: 'sm-result-title',
+      text: perfect ? tr('memory.ui.practice.resultPerfect', 'Perfect.') : tr('memory.ui.practice.resultFinished', 'Finished.'),
+    });
+    title.tabIndex = -1;
+    const autoLine = el('p', { class: 'sm-result-auto', hidden: true });
+    const buttonsEl = el('div', { class: 'sm-result-actions' });
+    const text = el('div', { class: 'sm-result-text', attrs: { role: 'status' } }, [
+      title,
+      el('p', {
+        class: 'sm-result-detail',
+        text: tr('memory.ui.practice.summaryRightFirstTime', '{correct} of {total} right first time ({score}).', {
+          correct: summary.correctFirst,
+          total: summary.totalSteps,
+          score: formatScore(summary.score),
+        }),
+      }),
+      el('p', { class: 'sm-result-detail sm-result-next' }, [
+        textNode(
+          summary.nextDueAt !== null
+            ? tr('memory.ui.practice.nextReviewIn', 'Next review: {when}', {
+                when: nextReviewText({ status, nextReviewAt: summary.nextDueAt }, now),
+              })
+            : tr('memory.ui.practice.noFurtherReview', 'No further review scheduled.'),
+        ),
+        textNode(' '),
+        statusChip(status),
+      ]),
+      autoLine,
+    ]);
+    const section = el('section', { class: 'sm-result' }, [text, buttonsEl]);
+    this.actionsEl.appendChild(section);
+
+    const epoch = this.renderEpoch;
+    const next = this.flowWithVisited();
+    const show = (left: number | null, target: PracticeTarget | null): void => {
+      if (this.disposed || this.summary !== summary || epoch !== this.renderEpoch) return;
+      this.renderResultActions(buttonsEl, autoLine, section, summary, next, left, target, perfect);
+    };
+
+    if (this.flow.kind === 'verse') {
+      show(0, null);
+      return;
+    }
+    // Today and "anyway" count what is left, which needs the plan; open-ended flows say plain
+    // Continue at once (and show this verse as done) and learn their next target when the plan arrives.
+    const counted = this.flow.kind === 'today' || this.flow.kind === 'anyway';
+    if (!counted) {
+      this.renderQueue(next, null);
+      show(null, null);
+    }
+    void (async () => {
+      const snap = await this.snapshotFlow(next, true);
+      if (this.disposed || this.summary !== summary || epoch !== this.renderEpoch) return;
+      if (counted) {
+        show(snap === null ? 0 : (snap.left ?? 0), snap?.target ?? null);
+      } else if (snap !== null && snap.target !== null) {
+        this.plannedTarget = snap.target;
+        this.maybeStartCountdown(buttonsEl, autoLine, section, next, snap.target, perfect);
+      }
+      if (snap !== null && (this.flow.kind === 'today' || this.flow.kind === 'anyway')) this.renderQueue(next, snap.left);
+    })();
+  }
+
+  /** The target the Continue button (and the countdown) will start; computed once per result. */
+  private plannedTarget: PracticeTarget | null = null;
+
+  /** `left`: items remaining; 0 = nothing more (Done); null = open-ended (plain Continue). */
+  private renderResultActions(
+    buttonsEl: HTMLElement,
+    autoLine: HTMLElement,
+    section: HTMLElement,
+    summary: SessionSummary,
+    next: Flow,
+    left: number | null,
+    target: PracticeTarget | null,
+    perfect: boolean,
+  ): void {
+    clear(buttonsEl);
+    this.plannedTarget = target;
+    let primary: HTMLButtonElement;
+    if (left === null || left > 0) {
+      primary = button(
+        left === null
+          ? tr('memory.ui.practice.continue', 'Continue')
+          : tr('memory.ui.practice.continueLeft', 'Continue ({count} left)', { count: left }),
+        () => void this.startNext(next, this.plannedTarget),
+        { class: 'sm-btn sm-btn-primary' },
+      );
+    } else {
+      primary = button(tr('memory.ui.practice.done', 'Done'), () => void this.endSession(), {
+        class: 'sm-btn sm-btn-primary',
+      });
+    }
+    buttonsEl.appendChild(primary);
+    buttonsEl.appendChild(
+      button(
+        tr('memory.ui.practice.again', 'Again'),
+        () => void this.host.startSession(this.session.passageId, summary.rung, undefined, undefined, this.flow),
+        { class: 'sm-btn' },
+      ),
+    );
+    if (this.flow.kind !== 'verse') {
+      buttonsEl.appendChild(
+        button(
+          tr('memory.ui.practice.stopForToday', 'Stop for today'),
+          () => void this.endSession({ type: 'stopForToday' }),
+          { class: 'sm-btn sm-btn-quiet' },
+        ),
+      );
+    }
+    // The step's controls are gone; land on the primary button, never <body>.
+    focusQuietly(primary);
+    if (left !== null && left > 0) this.maybeStartCountdown(buttonsEl, autoLine, section, next, target, perfect);
+  }
+
+  /** Starts the planned target when the host can, else the host's own pick for the flow. */
+  private async startNext(flow: Flow, target: PracticeTarget | null): Promise<void> {
+    if (this.disposed || this.starting) return;
+    this.starting = true;
+    this.countdown?.stop();
+    const started =
+      target !== null && this.host.startTarget !== undefined
+        ? await this.host.startTarget(target, flow)
+        : await this.host.startFlow(flow);
+    // Nothing started (an error or nothing left): hand the buttons back.
+    if (!started) this.starting = false;
+  }
+
+  /**
+   * The auto-advance countdown (R2-3): after any verse, with "Move on automatically" on (3 s after a
+   * perfect one, 5 s after an imperfect one), and only when a next target exists. Visible ("Next: {reference} in 3"), announced once to
+   * screen readers, and cancelled by a key, pointer or focus inside the result or by "Stay here".
+   * A reference activity next says "Next verse" instead: the reference is the answer there.
+   */
+  private maybeStartCountdown(
+    buttonsEl: HTMLElement,
+    autoLine: HTMLElement,
+    section: HTMLElement,
+    next: Flow,
+    target: PracticeTarget | null,
+    perfect: boolean,
+  ): void {
+    if (!this.autoAdvanceOn || target === null || this.starting || this.countdown !== null) return;
+    if (this.flow.kind === 'verse') return;
+
+    const total = perfect ? COUNTDOWN_SECONDS : COUNTDOWN_SECONDS_IMPERFECT;
+    const hide = HIDES_REFERENCE.includes(target.rung);
+    const line = (seconds: number): string =>
+      hide
+        ? tr('memory.ui.practice.nextVerseIn', 'Next verse in {seconds}', { seconds })
+        : tr('memory.ui.practice.nextIn', 'Next: {reference} in {seconds}', { reference: target.reference, seconds });
+    const announce = hide
+      ? tr('memory.ui.practice.nextVerseAnnounce', 'Next verse in {seconds} seconds. Press any key or choose Stay here to cancel.', {
+          seconds: total,
+        })
+      : tr('memory.ui.practice.nextAnnounce', 'Next: {reference} in {seconds} seconds. Press any key or choose Stay here to cancel.', {
+          reference: target.reference,
+          seconds: total,
+        });
+
+    // The visible number ticks silently (aria-hidden); the sr-only sentence is the one announcement.
+    const visible = el('span', { class: 'sm-result-count', text: line(total), attrs: { 'aria-hidden': 'true' } });
+    const spoken = el('span', { class: 'sm-sr-only', text: announce });
+    const stay = button(tr('memory.ui.practice.stayHere', 'Stay here'), () => this.countdown?.stop(), {
+      class: 'sm-btn sm-btn-quiet sm-result-stay',
+    });
+    replace(autoLine, [visible, spoken]);
+    autoLine.hidden = false;
+    buttonsEl.appendChild(stay);
+
+    let seconds = total;
+    const state: { id: number | null; stop: (deferVisuals?: boolean) => void } = { id: null, stop: () => undefined };
+    const cancelEvents = ['keydown', 'pointerdown', 'focusin'] as const;
+    // A pointer press cancels the countdown at once but leaves the layout alone for a moment: hiding the
+    // line and the "Stay here" button between pointerdown and pointerup shifts the buttons and the click
+    // on Continue / Done would miss.
+    const onCancel = (ev: Event): void => state.stop(ev.type === 'pointerdown');
+    state.stop = (deferVisuals?: boolean): void => {
+      if (this.countdown !== state) return;
+      this.countdown = null;
+      if (state.id !== null) {
+        window.clearTimeout(state.id);
+        this.timers.delete(state.id);
+        state.id = null;
+      }
+      for (const name of cancelEvents) section.removeEventListener(name, onCancel);
+      if (deferVisuals === true) {
+        const tid = window.setTimeout(() => {
+          this.timers.delete(tid);
+          tidyVisuals();
+        }, 600);
+        this.timers.add(tid);
+        return;
+      }
+      tidyVisuals();
+    };
+    const tidyVisuals = (): void => {
+      if (stay.isConnected) {
+        const hadFocus = stay.ownerDocument.activeElement === stay;
+        stay.remove();
+        if (hadFocus) focusQuietly(buttonsEl.querySelector<HTMLElement>('.sm-btn-primary'));
+      }
+      autoLine.hidden = true;
+      clear(autoLine);
+    };
+    this.countdown = state;
+
+    const schedule = (): void => {
+      const id = window.setTimeout(() => {
+        this.timers.delete(id);
+        state.id = null;
+        if (this.disposed || this.countdown !== state) return;
+        seconds -= 1;
+        if (seconds <= 0) {
+          state.stop();
+          void this.startNext(next, target);
+          return;
+        }
+        visible.textContent = line(seconds);
+        schedule();
+      }, 1000);
+      state.id = id;
+      this.timers.add(id);
+    };
+    schedule();
+
+    // Listen only after the primary button took focus, so that does not cancel its own countdown.
+    for (const name of cancelEvents) section.addEventListener(name, onCancel);
+  }
+
+  /** Ends the session without mounting (used by the first-look screen's Close). */
+  closeSession(): Promise<void> {
+    return this.endSession();
   }
 
   private async endSession(dest: NavAction = { type: 'sessionEnded' }): Promise<void> {
@@ -2042,20 +2369,6 @@ export class PracticeView {
 // ---------------------------------------------------------------------------
 // Free functions
 // ---------------------------------------------------------------------------
-
-/**
- * "Easier tier: " / "Harder tier: ", or nothing at all.
- *
- * Only shown once an activity actually HAS more than one tier
- * (`ladder.ts#TIERS`) - for every real `blanks`/`firstletters` session that is
- * always true (both are 2-tier activities), but a fixture built without
- * `tiers` set (several of `panelRender.test.ts`'s older helpers predate tiers
- * entirely) must not print a nonsensical label, so the guard is on the data
- * rather than on the rung name.
- */
-function tierPrefix(rung: Rung, tier: number, tiers: number): string {
-  return tiers > 1 ? tr('memory.ui.practice.tierPrefix', '{label} tier: ', { label: tierLabel(rung, tier) }) : '';
-}
 
 function stepFraction(stepNumber: number, totalSteps: number): number {
   if (totalSteps <= 0) return 0;

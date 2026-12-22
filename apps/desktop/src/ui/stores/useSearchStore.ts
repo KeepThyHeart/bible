@@ -544,7 +544,7 @@ const DEFAULT_SEARCH_OPTIONS: SearchOptions = {
  * re-fetch cannot silently drift from the original query's scope, module list
  * or Strong's word-family setting.
  */
-function buildKeywordRequestOptions(
+export function buildKeywordRequestOptions(
   state: { searchOptions: SearchOptions; includeRelatedWords: boolean; symbolOperators?: boolean },
   query: string,
   maxResults: number,
@@ -553,6 +553,12 @@ function buildKeywordRequestOptions(
   if (state.symbolOperators) options = { ...options, symbolOperators: true };
   if (state.searchOptions.scope === 'allOpenModules') {
     options = { ...options, modules: resolveOpenModuleAbbreviations() };
+  }
+  if ((state.searchOptions.scope ?? 'currentModule') === 'currentModule' && !(options.modules && options.modules.length > 0)) {
+    // "Current module" is the Bible of the active tab; without this the service searched whatever
+    // Bibles it happened to have registered (the default one), so a zh/ru/es tab found nothing.
+    const active = resolveActiveBibleModule();
+    if (active) options = { ...options, modules: [active] };
   }
   if (StrongsNumberHelper.isStrongsNumber(query.trim())) {
     options = { ...options, includeRelatedWords: state.includeRelatedWords };
@@ -1590,9 +1596,13 @@ export const useSearchStore = create<SearchState>((set, get) => {
         }
       }
 
+      // The hits are shown in the Bible this tab searches (so a Spanish, Portuguese or Russian
+      // Bible gets its own text); the service only knows verse ids.
+      const textModule = get().searchOptions.modules?.[0] ?? resolveActiveBibleModule() ?? undefined;
       const reply = await searchAPI.semanticSearchEx(queryToSearch, {
         maxResults: SEMANTIC_FETCH_LIMIT,
         levels: ['verse', 'paragraph'],
+        ...(textModule ? { module: textModule } : {}),
       });
 
       if (!isLatestRequest(sessionId, 'semantic', ticket)) return;

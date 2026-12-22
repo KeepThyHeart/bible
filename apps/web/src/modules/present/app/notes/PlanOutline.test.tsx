@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   items: [] as Array<Record<string, unknown>>,
   moveItem: vi.fn(),
   removeItem: vi.fn(),
+  openDialog: vi.fn(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -36,7 +37,7 @@ vi.mock('@dnd-kit/sortable', () => ({
   }),
 }));
 vi.mock('@dnd-kit/utilities', () => ({ CSS: { Transform: { toString: () => undefined } } }));
-vi.mock('../../lib/command', () => ({ focusCommandBox: () => true }));
+vi.mock('../items/itemDialogStore', () => ({ itemDialogStore: { open: h.openDialog } }));
 vi.mock('./notesStore', () => ({
   notesStore: {
     get planItems() { return h.items; },
@@ -140,29 +141,12 @@ describe('PlanOutline row menu', () => {
   });
 });
 
-// 0209 R2 W14 item 5: the Add disclosure closes on Escape (focus back to Add) and on an outside press.
-describe('PlanOutline Add disclosure', () => {
-  beforeEach(() => { h.items = [entry('a', 'John 3:16')]; });
+describe('PlanOutline item dialog', () => {
+  beforeEach(() => { h.items = [entry('a', 'John 3:16')]; h.openDialog.mockClear(); });
 
-  it('Escape collapses it and returns focus to Add', async () => {
+  it('clicking a card opens the item dialog in edit mode', async () => {
     const { container } = render(<PlanOutline />);
-    const add = container.querySelector<HTMLButtonElement>('.pn-plan__add-btn')!;
-    await act(async () => { fireEvent.click(add); });
-    expect(container.querySelector('.pn-plan__add-choices')).not.toBeNull();
-    expect(add.getAttribute('aria-expanded')).toBe('true');
-    const chip = container.querySelector<HTMLButtonElement>('.pn-plan__add-choices button')!;
-    chip.focus();
-    await act(async () => { fireEvent.keyDown(chip, { key: 'Escape' }); });
-    expect(container.querySelector('.pn-plan__add-choices')).toBeNull();
-    expect(add.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(add);
-  });
-
-  it('an outside press collapses it', async () => {
-    const { container } = render(<PlanOutline />);
-    await act(async () => { fireEvent.click(container.querySelector('.pn-plan__add-btn')!); });
-    expect(container.querySelector('.pn-plan__add-choices')).not.toBeNull();
-    await act(async () => { document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })); });
-    expect(container.querySelector('.pn-plan__add-choices')).toBeNull();
+    await act(async () => { fireEvent.click(container.querySelector('.pn-plan__label')!); });
+    expect(h.openDialog).toHaveBeenCalledWith({ mode: 'edit', itemId: 'a' });
   });
 });

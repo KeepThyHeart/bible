@@ -21,6 +21,8 @@ import { HighlightColor, MarkupType, UnderlineStyle } from '@bible/core';
 import { StudyPaneTab } from '../stores/useDictionaryStore';
 import type { WordSelection } from './BiblePaneContext';
 import { useI18n } from '../contexts/useI18n';
+import { useReferenceNumbering } from '../services/referenceNumbering';
+import { paneHeadingChapter, paneVerses } from '../utils/paneNumbering';
 import { useEscapeKey } from '../hooks/useOverlayDismissal';
 import { useBookmarkStore } from '../stores/useBookmarkStore';
 import { wordMenuItems, useSlot } from '../modules/host/slots';
@@ -245,6 +247,11 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
   handleNoteTooltipEnter,
 }) => {
   const { t } = useI18n();
+  // App-wide display numbering (Synodal chapter/verse numbers in the menu, copy and print;
+  // ids stay KJV). One seam: utils/paneNumbering.
+  const numbering = useReferenceNumbering();
+  const contextMenuVerses = React.useMemo(() => (contextMenu ? paneVerses(contextMenu.verses, numbering) : []), [contextMenu, numbering]);
+  const copyDialogVerses = React.useMemo(() => (copyOptionsDialog ? paneVerses(copyOptionsDialog.verses, numbering) : []), [copyOptionsDialog, numbering]);
 
   const bookmarks = useBookmarkStore(s => s.bookmarks);
   const bookmarkedVerses = useBookmarkStore(s => s.bookmarkedVerses);
@@ -295,6 +302,7 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
     [setShowParallelPicker]
   );
   useEscapeKey(showParallelPicker, closeParallelPicker);
+  const recentBibleVersions = usePreferencesStore(state => state.recentBibleVersions);
 
   return (
     <>
@@ -327,8 +335,11 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
             openCount: openTabs.filter(tab => tab.abbreviation === bible.abbreviation).length
           }))}
           isLoading={loadingBibles}
+          recentIds={recentBibleVersions}
           emptyMessage={t('biblePaneOverlays.noBibleTranslationsInstalledPleaseInstall')}
           onSelect={(module) => {
+            // A reader's pick in the selector (not an automatic open): remember it for the Recent group.
+            usePreferencesStore.getState().recordRecentBibleVersion(module.id); // allow-getstate: event handler - imperative write, no subscription needed
             if (versionSelectorTabId) {
               changeTabVersion(versionSelectorTabId, module.abbreviation, module.name);
               setVersionSelectorTabId(null);
@@ -366,10 +377,10 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
       {/* Context Menu */}
       {contextMenu && (
         <VerseContextMenu
-          verses={contextMenu.verses}
+          verses={contextMenuVerses}
           context={{
             bookName: currentBookName,
-            chapter: currentChapter,
+            chapter: paneHeadingChapter(currentBook, currentChapter, numbering),
             translation: activeTab?.abbreviation || ''
           }}
           position={contextMenu.position}
@@ -501,11 +512,11 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
       {/* Copy Options Dialog */}
       {copyOptionsDialog && (
         <CopyOptionsDialog
-          verses={copyOptionsDialog.verses}
+          verses={copyDialogVerses}
           context={{
             bookName: currentBookName,
             bookAbbreviation: currentBookName.substring(0, 3), // Use first 3 chars as fallback
-            chapter: currentChapter,
+            chapter: paneHeadingChapter(currentBook, currentChapter, numbering),
             translation: activeTab?.abbreviation || ''
           }}
           bibleAbbreviation={activeTab?.abbreviation}

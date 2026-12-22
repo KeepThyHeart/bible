@@ -23,7 +23,8 @@ import { registerAssetHandlers } from './ipc/assetHandlers';
 import { closeAssetService } from './services/assets/AssetService';
 import { registerFeaturePackHandlers, closeFeaturePackHandlers } from './ipc/featurePackHandlers';
 import { registerI18nHandlers } from './ipc/i18nHandlers';
-import { loadMainCatalogs, t } from './services/MainI18n';
+import { loadMainCatalogs, t, getMainLocale } from './services/MainI18n';
+import { pickDefaultBible } from './ipc/defaultBible';
 import {
   ElectronReminderHost,
   NotificationStateFile,
@@ -121,6 +122,7 @@ import {
   registerExtUiProtocol,
   registerExtUiSchemePrivileged,
 } from './extensions/extUiProtocol';
+import { AUDIO_SCHEME_PRIVILEGE } from './modules/audio/audioScheme';
 import { setActiveHostTheme } from './extensions/hostThemeCss';
 import { isZoomInAlias } from './zoomShortcuts';
 import { clampZoomLevel, readZoomLevel, writeZoomLevel } from './zoomState';
@@ -709,7 +711,21 @@ function createReminderHost(): ElectronReminderHost {
   host.registerSource(
     createVotdSource({
       getVerseText: async (verseId) => {
-        const repo = await ensureBibleRepository('KJV');
+        // The default Bible: one in the UI language when installed, else KJV.
+        let abbreviation = 'KJV';
+        try {
+          abbreviation =
+            pickDefaultBible(
+              getSharedModuleMetadataRepo()
+                .getByType('bible')
+                .map((m) => ({ abbreviation: m.abbreviation || m.getAbbreviation(), language_code: m.languageCode })),
+              undefined,
+              getMainLocale(),
+            ) ?? 'KJV';
+        } catch {
+          /* fall back to KJV */
+        }
+        const repo = await ensureBibleRepository(abbreviation);
         const verse = repo?.getVerse(verseId);
         return verse ? verse.textPlain || verse.text || null : null;
       },
@@ -775,6 +791,8 @@ const registerAllHandlersOnce = runOnce(() => {
           ready: () => extensionRegistryLoaded,
           isEnabled: (id) => host.listEntries().some((e) => e.id === id && e.entry.enabled),
           disable: (id) => host.disable(id),
+          kvSyncOptIn: (id) =>
+            host.listEntries().some((e) => e.id === id && e.entry.enabled && e.entry.manifest.userData?.sync === true),
         };
       },
     },
@@ -1487,7 +1505,7 @@ async function initializeUserContentInBackground(): Promise<void> {
 
 // Register the `ext-ui://` custom scheme as privileged BEFORE app.whenReady().
 // The actual file handler is wired further down once `extensionHost` exists.
-registerExtUiSchemePrivileged();
+registerExtUiSchemePrivileged([AUDIO_SCHEME_PRIVILEGE]);
 
 // App lifecycle
 app.whenReady().then(async () => {

@@ -7,7 +7,7 @@
  * - Separator: What goes between verses
  */
 
-import { type PassageVerse as BibleVerse, type VerseContext, type FormatOptions } from '@bible/core';
+import { buildPassageReference, type PassageVerse as BibleVerse, type VerseContext, type FormatOptions } from '@bible/core';
 
 /**
  * A complete template configuration
@@ -162,9 +162,19 @@ export function buildMasterVariables(
   const verseEnd = String(lastVerse?.verse ?? '');
 
   // Smart verse range: "16" for single verse, "16-17" for multiple
-  const verseRange = verses.length === 1 || verseStart === verseEnd
+  let verseRange = verses.length === 1 || verseStart === verseEnd
     ? verseStart
     : `${verseStart}-${verseEnd}`;
+
+  // A display-numbered passage (e.g. a Synodal pane) can span chapters or run
+  // out of order; then the range is chapter-qualified and {chapter} is the first verse's.
+  const spansChapters = verses.some(v => v.chapter !== firstVerse?.chapter);
+  if (spansChapters) {
+    const ref = buildPassageReference(verses, context, false);
+    const prefix = `${context.bookName} `;
+    verseRange = ref.startsWith(prefix) ? ref.slice(prefix.length) : ref;
+  }
+  const chapter = spansChapters ? firstVerse.chapter : context.chapter;
 
   // Get book abbreviation from context, fallback to first 3 chars of book name
   const bookAbbreviation = context.bookAbbreviation ?? context.bookName.substring(0, 3);
@@ -172,7 +182,7 @@ export function buildMasterVariables(
   return {
     book: context.bookName,
     book_short: bookAbbreviation,
-    chapter: String(context.chapter),
+    chapter: String(chapter),
     verse_start: verseStart,
     verse_end: verseEnd,
     verse_range: verseRange,

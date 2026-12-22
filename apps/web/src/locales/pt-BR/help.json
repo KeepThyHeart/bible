@@ -1,0 +1,133 @@
+{
+  "$schema": "../schemas/help.schema.json",
+  "title": "Ajuda",
+  "docs": {
+    "cta": "Abrir o Guia do Usuário",
+    "desc": "Documentação com capturas de tela e passo a passo"
+  },
+  "feedback": {
+    "cta": "Enviar comentários",
+    "desc": "Relatar um problema ou compartilhar uma ideia"
+  },
+  "gettingStarted": {
+    "title": "Primeiros passos",
+    "intro": "Keep Thy Heart é uma ferramenta de estudo bíblico. Use a barra de pesquisa para ir a qualquer passagem ou pesquisar palavras e frases.",
+    "introContext": {
+      "desktop": "baseada na web ",
+      "mobile": ""
+    },
+    "referenceHint": "Digite uma referência como <strong>João 3:16</strong> ou <strong>Gn 1</strong> para ir direto a uma passagem.",
+    "searchHint": "Digite qualquer palavra ou frase para pesquisar nas traduções ativas.",
+    "searchTypeHint": "Use a lista suspensa da barra de pesquisa para alternar entre <strong>Pesquisa padrão</strong> (correspondência de palavras-chave) e <strong>Busca de ideias</strong> (relaciona os conceitos da sua consulta aos conceitos dos versículos bíblicos).",
+    "searchTypeHintMobile": "Alterne entre <strong>Padrão</strong> e <strong>Busca de ideias</strong> na lista suspensa da barra de pesquisa."
+  },
+  "biblePaneDesktop": {
+    "title": "Painel da Bíblia",
+    "translationSelector": "Use o <strong>seletor de tradução</strong> para trocar de versão da Bíblia.",
+    "displayModes": "Alterne os modos de exibição: <strong>Leitura</strong> (sem números de versículos), <strong>Padrão</strong> ou <strong>Estudo</strong> (com números Strong e dados interlineares).",
+    "strongsClick": "Clique em um <strong>número Strong</strong> no modo Estudo para ver a entrada do dicionário.",
+    "copyDialog": "Clique com o botão direito em qualquer versículo para abrir a caixa de diálogo <strong>Copiar passagem</strong>."
+  },
+  "readingMobile": {
+    "title": "Leitura",
+    "translationSelector": "Use o <strong>seletor de tradução</strong> para trocar de versão da Bíblia.",
+    "displayModes": "Alterne os modos de exibição: <strong>Leitura</strong>, <strong>Padrão</strong> ou <strong>Estudo</strong> (com números Strong e dados interlineares).",
+    "longPress": "Toque e segure um versículo para acessar opções como <strong>Copiar</strong>."
+  },
+  "navigation": {
+    "title": "Navegação",
+    "bottomTabs": "Use as <strong>abas inferiores</strong> para alternar entre Ler, Pesquisar, Estudo e Comentário.",
+    "studyTab": "A aba <strong>Estudo</strong> mostra referências cruzadas, tópicos e dados interlineares.",
+    "commentaryTab": "A aba <strong>Comentário</strong> mostra os comentários do versículo atual."
+  },
+  "commentaryAndSearch": {
+    "title": "Comentário e pesquisa",
+    "rightPane": "O painel da direita mostra o <strong>comentário</strong> da passagem atual e se atualiza conforme você navega.",
+    "switchPanes": "Alterne entre Comentário e resultados da pesquisa usando as abas na parte superior do painel da direita.",
+    "ctrlClick": "Use <strong>Ctrl+clique</strong> em um resultado da pesquisa para abri-lo em uma nova aba."
+  },
+  "shortcuts": {
+    "title": "Atalhos de teclado",
+    "focusSearch": "Focar a barra de pesquisa",
+    "focusSearchAlt": "Focar a barra de pesquisa (quando não estiver digitando)",
+    "copyDialog": "Abrir a caixa de diálogo de cópia (sem texto selecionado)",
+    "esc": "Esc",
+    "closeDialog": "Fechar qualquer caixa de diálogo ou janela aberta",
+    "audioToggle": "Reproduzir ou pausar a Bíblia em áudio",
+    "audioVerse": "Versículo anterior / seguinte durante a audição",
+    "audioChapter": "Capítulo anterior / seguinte durante a audição",
+    "audioFocus": "Ir para o player de áudio"
+  },
+  "settings": {
+    "title": "Configurações",
+    "desktopOnly": "Notas, destaques, marcadores, memorização de Escritura, planos de leitura e listas de oração estão disponíveis no aplicativo para computador.",
+    "descMobile": "Toque no ícone de engrenagem para personalizar o tema, a fonte, o idioma e as notificações.",
+    "descDesktop": "Clique no ícone de engrenagem para personalizar o tema, a família da fonte, o tamanho da fonte, a entrelinha, o idioma e as notificações."
+  },
+  "present": {
+    "title": "Ajuda do Apresentador",
+    "close": "Fechar",
+    "joining": {
+      "title": "Participação",
+      "share": "Depois de entrar ao vivo, compartilhe o código, o link ou o QR code de acesso para que uma televisão ou um celular possa acompanhar.",
+      "handoff": "<strong>Passar o controle para outro dispositivo</strong> transfere o papel de apresentador para um celular. É um caminho sem volta até o fim da sessão, então use apenas com pessoas de confiança.",
+      "lock": "<strong>Bloquear entradas</strong> impede que novas telas entrem, sem incomodar as que já estão assistindo."
+    },
+    "tab": {
+      "notes": "Notas",
+      "control": "Controle",
+      "preview": "Pré-visualizar",
+      "command": "Caixa de comandos",
+      "simple": "Visualizador simples",
+      "joining": "Participação",
+      "study": "A partir do Estudo"
+    },
+    "notes": {
+      "title": "Notas",
+      "references": "Digite referências de versículos em qualquer lugar das suas notas (<strong>João 3:16</strong>, <strong>Rm 8:28-30</strong>): cada uma vira um item do roteiro.",
+      "hymns": "Digite um hino como <strong>hymn 460</strong> ou <strong>hymn Amazing Grace</strong>, opcionalmente com estrofes (<strong>hymn 460 1,3,R</strong>).",
+      "quotes": "Coloque uma citação em um bloco de citação. Ela aparece como um item próprio, separada do seu texto.",
+      "highlight": "Deixe um texto em <strong>negrito</strong> sob um versículo para marcar palavras a destacar. Uma frase em negrito correspondente recebe um sublinhado amarelo discreto; ela só aparece na tela quando você a revela.",
+      "play": "O <strong>&#9654;</strong> verde na margem esquerda marca o que está na tela e acompanha o seu último clique. Clique em um item do roteiro para exibi-lo.",
+      "ctrlEnter": "<strong>Ctrl+Enter</strong> com o cursor em uma referência, hino ou citação a exibe.",
+      "amber": "Um item âmbar precisa de uma escolha (um hino desconhecido, uma referência ambígua). Passe o mouse para ver o motivo; clique para escolher."
+    },
+    "control": {
+      "title": "Controle",
+      "transport": "Os três botões são <strong>anterior</strong>, <strong>mostrar / ocultar</strong> (o olho apaga a tela sem perder o ponto em que você está) e <strong>próximo</strong>. As setas, Page Up/Down e um apresentador de slides fazem o mesmo; <strong>.</strong> ou <strong>B</strong> apaga a tela.",
+      "pickers": "<strong>Versículo</strong>, <strong>Hino</strong> e <strong>Citação</strong> abrem um seletor: <em>Mostrar agora</em> coloca na tela, <em>Adicionar às notas</em> escreve nas suas notas.",
+      "chips": "Quando o versículo na tela tem destaques vindos das suas notas, eles aparecem como etiquetas. <strong>Clique em uma etiqueta</strong> ou pressione <strong>H</strong> para revelar a próxima; <strong>X</strong> as limpa.",
+      "keys": "<strong>N</strong> / <strong>Shift+N</strong> mostra o próximo / anterior item do roteiro. <strong>?</strong> abre esta ajuda; <strong>/</strong> ou <strong>Ctrl+K</strong> vai para a caixa de comandos. Nenhum desses atalhos funciona enquanto você digita nas notas ou em um campo.",
+      "prepare": "Você pode se preparar antes de entrar ao vivo: a prévia roda em uma cópia offline. <strong>Entrar ao vivo</strong> inicia a sessão real exatamente de onde você está."
+    },
+    "preview": {
+      "title": "Pré-visualizar",
+      "what": "A prévia é a tela real, em escala reduzida. O que você vê é o que a sala vê.",
+      "dblclick": "<strong>Clique duas vezes</strong> em uma palavra (ou arraste sobre várias) para destacá-la; clique em um destaque para removê-lo.",
+      "clickVerse": "Clique em um versículo vizinho para mover a tela até ele.",
+      "presenterOnly": "Esses gestos funcionam apenas na prévia do Apresentador, nunca nas telas da sala."
+    },
+    "command": {
+      "title": "Caixa de comandos",
+      "verse": "<strong>18</strong>, <strong>v18</strong> ou <strong>18-20</strong> vai para um versículo do capítulo atual.",
+      "passage": "<strong>joão 3:16</strong>, <strong>sl 23 esv</strong>, <strong>rm 8</strong>: livro, capítulo e versículo, com tradução opcional.",
+      "hymn": "<strong>hymn 460</strong>, <strong>hymn amazing grace</strong>, <strong>hymn 460 1-3</strong>.",
+      "blank": "<strong>blank</strong> oculta a tela; <strong>.</strong> ou <strong>clear</strong> remove os destaques; <strong>?</strong> abre a ajuda.",
+      "search": "Qualquer outra coisa é uma pesquisa. Os resultados aparecem no painel Controle; adicione um às suas notas ou exiba-o.",
+      "open": "Pressione <strong>/</strong> ou <strong>Ctrl+K</strong> para focá-la. As setas para cima e para baixo recuperam comandos anteriores."
+    },
+    "simple": {
+      "title": "Visualizador simples",
+      "what": "Uma tela que você mesmo conduz, sem sessão, código de acesso nem notas: abra-a em um projetor ou em uma segunda janela.",
+      "open": "Abra-a pelo menu Controle (<strong>Abrir o visualizador simples</strong>) ou em <strong>/present/solo</strong>.",
+      "prompt": "Pressione <strong>/</strong>, ou clique no pequeno <strong>/</strong> na parte inferior, para ir a um versículo. As setas e o <strong>.</strong> funcionam como no Apresentador.",
+      "noSearch": "A pesquisa não está disponível no visualizador simples."
+    },
+    "study": {
+      "title": "Apresentar a partir do Estudo",
+      "send": "No painel da Bíblia, o botão redondo à esquerda de cada versículo o <strong>envia</strong> para a tela. Uma marca verde (e uma linha verde) indica o versículo que está na tela agora. <strong>Alt+Enter</strong> envia o versículo selecionado.",
+      "highlight": "Para destacar uma frase, <strong>mantenha pressionada</strong> uma palavra por cerca de meio segundo e depois <strong>toque na última palavra</strong> da frase. <strong>Enviar destaque</strong> coloca-o na tela; <strong>Limpar</strong> ou <strong>Esc</strong> o remove.",
+      "companion": "A faixa na parte inferior mostra o que está na tela, com botões de anterior, próximo e apagar. <strong>Abrir o Apresentador</strong> leva você ao Apresentador completo (notas, roteiro e prévia); o Apresentador continua em execução quando você volta."
+    }
+  }
+}

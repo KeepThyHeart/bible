@@ -452,6 +452,14 @@ describe('highlightSearchTerms', () => {
     expect(result).toBe('Godly and <strong><u>God</u></strong> and ungodly');
   });
 
+  it('marks Chinese, Cyrillic and accented words (JS \\b only knows ASCII)', () => {
+    expect(highlightSearchTerms('神爱世人，甚至将他的独生子赐给他们，反得永生。', ['永生'])).toContain('反得<strong><u>永生</u></strong>。');
+    expect(highlightSearchTerms('Ибо так возлюбил Бог мир', ['возлюбил'])).toBe('Ибо так <strong><u>возлюбил</u></strong> Бог мир');
+    expect(highlightSearchTerms('mas tenha vida eterna, amó Dios', ['amó'])).toContain('<strong><u>amó</u></strong>');
+    // still whole-word for alphabetic scripts
+    expect(highlightSearchTerms('Бог и богатство', ['Бог'])).toBe('<strong><u>Бог</u></strong> и богатство');
+  });
+
   it('should handle duplicate terms without double-wrapping', () => {
     const result = highlightSearchTerms('God is God', ['God', 'God']);
     const count = (result.match(/<strong><u>/g) || []).length;
