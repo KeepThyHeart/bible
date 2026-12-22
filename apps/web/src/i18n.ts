@@ -11,6 +11,7 @@ import booksShort from './locales/en/booksShort.json';
 import modules from './locales/en/modules.json';
 import help from './locales/en/help.json';
 import enMeta from './locales/en/meta.json';
+import { draftLocalesAllowed } from './utils/draftLocales';
 
 /**
  * Every i18next namespace this app ships. `meta` (locale identity - name,
@@ -295,6 +296,9 @@ const SUPPORTED_TAGS = [...REGISTRY_TAGS, ...devPseudoTags()];
  *    (`es-MX` -> `es`; `pt-PT` -> `pt-BR`, since this wave only ships the
  *    Brazilian catalog; `zh-Hant` -> `zh-Hans` likewise).
  *  - Nothing shipped shares a primary subtag: `en`.
+ *  - Production builds: a match that is still a `draft` (or has no folder)
+ *    also resolves to `en`, so a language the picker withholds is never
+ *    chosen for someone by their browser settings.
  *  - DEV builds only: an exact `xx-*` pseudo-locale tag that has a locale
  *    folder (`xx-rtl`) resolves to itself.
  *
@@ -313,10 +317,16 @@ export function resolveSupportedLng(detected: string): string {
     if (pseudo) return pseudo;
   }
   const exact = REGISTRY_TAGS.find((t) => t.toLowerCase() === lower);
-  if (exact) return exact;
+  if (exact) return offeredOrEnglish(exact);
   const primary = lower.split('-')[0];
   const byPrimary = REGISTRY_TAGS.find((t) => t.split('-')[0].toLowerCase() === primary);
-  return byPrimary ?? 'en';
+  return byPrimary ? offeredOrEnglish(byPrimary) : 'en';
+}
+
+function offeredOrEnglish(tag: string): string {
+  if (draftLocalesAllowed()) return tag;
+  const status = LOCALE_INFOS.get(tag)?.status;
+  return status && status !== 'draft' ? tag : 'en';
 }
 
 /**

@@ -140,8 +140,8 @@ function brandingPlugin(): Plugin {
  * direction from every shipped locale folder and injects them as
  * `%LOCALE_SPLASH_JSON%`, keyed by lower-cased tag (`fa-ir`) and by primary
  * subtag (`fa`, first folder wins). A new language therefore needs only its
- * locale files -- no second edit in index.html. `xx-*` pseudo-locales are
- * dev-only, matching src/i18n.ts.
+ * locale files -- no second edit in index.html. `xx-*` pseudo-locales and
+ * `draft` languages are dev-only, matching src/i18n.ts.
  */
 function loadSplashStrings(dev: boolean): Record<string, { text: string; dir: string }> {
   const localesDir = resolve(__dirname, 'src/locales');
@@ -158,6 +158,7 @@ function loadSplashStrings(dev: boolean): Record<string, { text: string; dir: st
     if (typeof text !== 'string' || !text) continue;
     const metaPath = resolve(localesDir, tag, 'meta.json');
     const meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf-8')) : {};
+    if (!dev && (meta['locale.status'] ?? 'draft') === 'draft') continue;
     const entry = { text, dir: meta['locale.direction'] === 'rtl' ? 'rtl' : 'ltr' };
     const lower = tag.toLowerCase();
     out[lower] = entry;

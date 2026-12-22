@@ -3,17 +3,31 @@
  * reader's `i18n.ts` (that pulls the whole `ui` catalogue). It carries only the
  * `games` catalogue, fetched for the phone's language as a lazy chunk, and
  * falls back to English. The language is the reader's saved choice when there
- * is one (`localStorage['i18nextLng']`), else the browser's.
+ * is one (`localStorage['i18nextLng']`), else the browser's. Production builds
+ * skip languages still at `draft`, as the reader does.
  */
 import { createInstance } from 'i18next';
+import { draftLocalesAllowed } from '../../../../utils/draftLocales.js';
 import { setGamesI18n } from './t.js';
 
 type Catalog = { default: Record<string, unknown> };
 
 // One lazy chunk per locale; Vite resolves the glob at build time.
 const loaders = import.meta.glob<Catalog>('../../../../locales/*/games.json');
+const metaLoaders = import.meta.glob<Catalog>('../../../../locales/*/meta.json');
 
-function pickLocale(): string {
+async function isOffered(code: string): Promise<boolean> {
+  if (code === 'en' || draftLocalesAllowed()) return true;
+  try {
+    const meta = await metaLoaders[`../../../../locales/${code}/meta.json`]?.();
+    const status = meta?.default['locale.status'];
+    return status === 'beta' || status === 'complete';
+  } catch {
+    return false;
+  }
+}
+
+export async function pickLocale(): Promise<string> {
   const wanted: string[] = [];
   try {
     const saved = localStorage.getItem('i18nextLng');
@@ -24,9 +38,9 @@ function pickLocale(): string {
   if (typeof navigator !== 'undefined') wanted.push(...(navigator.languages ?? [navigator.language]));
   const available = new Set(Object.keys(loaders).map((path) => /locales\/([^/]+)\/games\.json$/.exec(path)?.[1] ?? ''));
   for (const raw of wanted) {
-    if (available.has(raw)) return raw;
     const base = raw.split('-')[0] ?? '';
-    for (const code of available) if (code === base || code.startsWith(`${base}-`)) return code;
+    const match = available.has(raw) ? raw : [...available].find((code) => code === base || code.startsWith(`${base}-`));
+    if (match && (await isOffered(match))) return match;
   }
   return 'en';
 }
@@ -38,7 +52,7 @@ export function loadLocale(code: string): Promise<Record<string, unknown>> {
 
 /** Install the instance; resolves when the catalogue for the phone's language is in (or failed: English then). */
 export async function installStandaloneI18n(): Promise<void> {
-  const lng = pickLocale();
+  const lng = await pickLocale();
   const instance = createInstance();
   let strings: Record<string, unknown> = {};
   try {

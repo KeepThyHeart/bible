@@ -235,7 +235,7 @@ This gate applies to **built-in** catalogs only. A locale a user drops into `<us
 
 Promoting a built-in locale is exactly one edit: change `locale.status` in its `meta.json`. `selectableLocales()` (`GeneralSection.tsx`) and both pickers pick it up with no other code change - there is no separate allowlist. `I18nService.getLocaleMetadata()` reads the field from the locale's own catalog (never through the English fallback) and defaults to `draft` when it is absent or unrecognized, so an unknown locale can never silently present itself as reviewed or even beta-stable. `availableLocaleInfos` returns the whole list ready for a picker, sorted English -> `complete` -> `beta` -> `draft`.
 
-**Do not flip a locale to `beta` or `complete` yourself without meeting the bar above.** `beta` is a claim that the catalog is complete (all namespaces, full key coverage); `complete` is a claim that a native speaker signed off. As of task 0244, `es`, `zh-Hans`, `pt-BR` and `ru` meet the `beta` bar in both apps; `ar` and `hi` are still `draft`. None is `complete`: that needs a native speaker's sign-off.
+**Do not flip a locale to `beta` or `complete` yourself without meeting the bar above.** `beta` is a claim that the catalog is complete (all namespaces, full key coverage); `complete` is a claim that a native speaker signed off. For now every locale except `en` is `draft`: English is the only language offered, and the parity tests skip drafts.
 
 ---
 

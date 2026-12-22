@@ -72,7 +72,9 @@ app (`apps/desktop/locales/README.md`):
 
 - **`draft`** - withheld from the picker entirely (unless it is already the
   active locale). Use this for a machine-drafted or incomplete translation
-  that has not been reviewed enough to offer at all.
+  that has not been reviewed enough to offer at all. Production builds open in
+  English even if the browser asks for a draft, and the parity test skips it.
+  Every language except English is a draft for now.
 - **`beta`** - offered, with a "Beta" badge next to its name. Machine-drafted
   but complete and stable enough to try.
 - **`complete`** - offered, no badge. Reviewed by a native speaker.
