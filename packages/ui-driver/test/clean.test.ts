@@ -76,7 +76,8 @@ describe('cleanTemp', () => {
     expect(existsSync(fresh)).toBe(true);
     expect(existsSync(old)).toBe(false);
     expect(r.skipped).toContainEqual({ path: fresh, reason: 'modified recently' });
-    await cleanTemp({ tmpRoot: root, olderThanMinutes: 0 });
+    // `now` a second ahead: filesystem mtimes can land a few ms past Date.now() on CI runners.
+    await cleanTemp({ tmpRoot: root, olderThanMinutes: 0, now: Date.now() + 1000 });
     expect(existsSync(fresh)).toBe(false);
   });
 
