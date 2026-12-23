@@ -1,7 +1,7 @@
 /**
  * The reader's "start of reading" and "end of reading" blocks (task 0196, reworked in task 0222 R3-6). The start
- * block is the one banner at the top of each chapter of a reading, before its first verse there: what is being read, Mark
- * read or, once read, the way on (`StartActions`), the way back to Reading plans and a close button. The end block
+ * block is the one banner at the top of each chapter of a reading, before its first verse there: what is being read,
+ * once read the way on (`StartActions`), the way back to Reading plans and a close button. The end block
  * follows the last verse of a reading: one primary button that marks it read and goes on to the next
  * due reading (or just marks it, for the last one, and then says the day is done), the passage's name, an Undo link
  * once it is marked, the same link back. It never marks anything by itself. Separate from the chapter links the

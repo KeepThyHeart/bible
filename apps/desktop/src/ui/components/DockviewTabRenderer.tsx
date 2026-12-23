@@ -28,6 +28,8 @@ import { declaredPanelWindowSize } from '../extensions/panelWindowSize';
 // category tiles (NewTabPage) resolve their icons from the same rule this tab
 // does rather than a second, drifting list.
 import { tabIconFor } from './paneIcons';
+import { AppIconGlyph } from '../apps/AppIconGlyph';
+import { bibleTabNumber, bibleTabShortcutHint } from '../utils/bibleTabShortcuts';
 import { useSearchStore, selectSessionView, sessionTitleQuery } from '../stores/useSearchStore';
 
 export { SEARCH_TAB_TITLE_LENGTH, searchTabTitle } from './searchTabTitle';
@@ -140,6 +142,8 @@ const DockviewTabRenderer: React.FC<IDockviewPanelHeaderProps> = (props) => {
   const contentKey = props.params?.contentKey as string | undefined;
   const staticSubtitle = props.params?.subtitle as string | undefined;
   const dynamicSubtitle = useLayoutStore(s => s.dynamicSubtitles.get(api.id));
+  const marker = useLayoutStore(s => s.tabMarkers.get(api.id));
+  const lastActiveBibleId = useLayoutStore(s => s.lastActiveBiblePanelId);
   // A search tab is titled with its own session's query (task 0210); the panel
   // id is the session id.
   const isSearchTab = contentType === 'search';
@@ -195,6 +199,16 @@ const DockviewTabRenderer: React.FC<IDockviewPanelHeaderProps> = (props) => {
     return () => disposables.forEach(d => d.dispose());
   }, [api, containerApi]);
 
+  // This tab's number in the Bible strip (Alt+1 ... Alt+9), for the tooltip. Follows tabs being added, closed, reordered
+  // and moved, and the reader moving to another Bible group.
+  const [tabNumber, setTabNumber] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const update = (): void => setTabNumber(bibleTabNumber(containerApi, lastActiveBibleId, api.id));
+    update();
+    const disposables = [containerApi.onDidLayoutChange(update), api.onDidGroupChange(update)];
+    return () => disposables.forEach(d => d.dispose());
+  }, [api, containerApi, lastActiveBibleId]);
+
   // Dockview persists the title it was created with into the serialized layout,
   // so a generic panel ("Study", "Commentary") carries an English label across
   // restarts. Translate it here, per render, so switching locale re-labels the
@@ -204,7 +218,11 @@ const DockviewTabRenderer: React.FC<IDockviewPanelHeaderProps> = (props) => {
   const title = isSearchTab && searchQuery ? searchTabTitle(searchQuery) : genericTitle;
   const accessibleName = isSearchTab && searchQuery
     ? t(searchIsSemantic ? 'searchTabs.accessibleNameMeaning' : 'searchTabs.accessibleName', { query: searchQuery })
-    : title;
+    : marker ? `${title} · ${marker.label}` : title;
+  // Same form as the app rail's tooltips: "Genesis 4 (Alt+1)".
+  const tooltip = tabNumber !== undefined
+    ? `${isSearchTab && searchQuery ? searchQuery : accessibleName} (${bibleTabShortcutHint(tabNumber)})`
+    : isSearchTab && searchQuery ? searchQuery : marker ? accessibleName : undefined;
 
   /**
    * Close this tab and keep keyboard focus in its strip: the focused tab is
@@ -553,6 +571,7 @@ const DockviewTabRenderer: React.FC<IDockviewPanelHeaderProps> = (props) => {
       <div
         ref={contentRef}
         className="dockview-tab-content"
+        title={tooltip}
         onMouseDown={handleMouseDown}
         onContextMenu={handleContextMenu}
         onDoubleClick={isSearchTab ? () => { if (searchIsPreview) handleToggleSearchPin(); } : undefined}
@@ -585,11 +604,27 @@ const DockviewTabRenderer: React.FC<IDockviewPanelHeaderProps> = (props) => {
         {icon && <span style={{ fontSize: controlScaled(12), alignSelf: subtitle ? 'flex-start' : undefined }}>{icon}</span>}
         {subtitle ? (
           <div className="dockview-tab-text" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-            <span className="dockview-tab-title" style={{ fontWeight: 600 }} title={isSearchTab && searchQuery ? searchQuery : undefined}><Bdi>{title}</Bdi></span>
+            <span className="dockview-tab-title" style={{ fontWeight: 600 }}><Bdi>{title}</Bdi></span>
             <span className="dockview-tab-title" style={{ fontSize: controlScaled(10), color: 'var(--theme-text-secondary)', fontWeight: 400 }}><Bdi>{subtitle}</Bdi></span>
           </div>
         ) : (
-          <span className="dockview-tab-title" title={isSearchTab && searchQuery ? searchQuery : undefined}><Bdi>{title}</Bdi></span>
+          <span className="dockview-tab-title"><Bdi>{title}</Bdi></span>
+        )}
+        {marker && (
+          <span
+            data-testid="tab-marker"
+            aria-hidden="true"
+            style={{
+              display: 'flex',
+              flexShrink: 0,
+              // Level with the title when a translation name sits under it.
+              alignSelf: subtitle ? 'flex-start' : undefined,
+              marginTop: subtitle ? controlScaled(2) : undefined,
+              color: 'var(--theme-text-secondary)',
+            }}
+          >
+            <AppIconGlyph icon={{ kind: 'builtin', name: marker.icon }} size={13} />
+          </span>
         )}
         {badge !== undefined && (
           <span

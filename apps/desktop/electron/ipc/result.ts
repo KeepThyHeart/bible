@@ -33,6 +33,8 @@
  *     `backup_damaged`, `backup_not_a_backup`, `backup_restore_failed`,
  *     `backup_inspection_expired` - the expected ways opening or restoring a
  *     backup fails (see `backupHandlers.ts`); the renderer shows a specific message for each.
+ *   - `user_data_locked` - the encrypted user database's key cannot be read (keyring
+ *     unavailable etc.); nothing was changed (see `encryptionKeyManager.ts`).
  *   - `internal` - unexpected error (DB failure, FS failure, bug)
  *
  * Handlers should classify expected user-facing errors with one of the codes
@@ -57,6 +59,7 @@ export type IpcErrorCode =
   | 'backup_not_a_backup'
   | 'backup_restore_failed'
   | 'backup_inspection_expired'
+  | 'user_data_locked'
   | 'internal';
 
 export interface IpcError {

@@ -82,7 +82,9 @@ test('sign up on A, annotate, sync, sign in on B and see everything', async () =
 
   await openApp(b, '#/@memory');
   await unlockIfLocked(b);
-  await expect(b.locator('body')).toContainText(/John\s*3:16/, { timeout: 60000 });
+  // Home lists the lists, not the references: the synced verse is named under My verses.
+  await b.getByRole('tab', { name: 'My verses', exact: true }).click({ timeout: 60000 });
+  await expect(b.locator('section[data-app="memory"]')).toContainText(/John\s*3:16/, { timeout: 60000 });
 });
 
 test('offline conflict: both devices converge, the note keeps both copies', async () => {

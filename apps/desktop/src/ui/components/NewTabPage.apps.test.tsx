@@ -28,6 +28,8 @@ const services = {
 const desc = (id: string, order: number) => ({
   id, title: { key: `apps.${id}.title`, fallback: id === 'study' ? 'Study' : 'Fixture' }, icon: { kind: 'builtin' as const, name: 'app' },
   order, lifecycle: { keepAlive: 'always' as const, restore: 'reopen' as const },
+  // As in builtinApps.ts: Study is the workspace, never offered on the New Tab page.
+  ...(id === 'study' ? { newTab: 'hidden' as const } : {}),
 });
 
 beforeAll(() => registerHostUiForTests());
@@ -44,24 +46,35 @@ describe('NewTabPage apps row', () => {
     expect(screen.queryByRole('list', { name: 'Apps' })).toBeNull();
   });
 
-  it('shows the apps tile row below the pane tiles once there are two apps', () => {
+  it('shows the apps tile row below the pane tiles once there are two apps, without Study', () => {
     appRegistry.register(desc('study', 0), { kind: 'builtin', moduleId: 'study' });
     render(<ContextProvider services={services}><NewTabPage panelId="p" /></ContextProvider>);
     act(() => { appRegistry.register(desc('fx', 20), { kind: 'builtin', moduleId: 'fx' }); });
     const grid = screen.getByRole('list', { name: 'Apps' });
-    expect(grid.querySelectorAll('button')).toHaveLength(2);
+    expect(grid.querySelectorAll('button')).toHaveLength(1);
+    expect(grid.textContent).not.toContain('Study');
     const paneTile = screen.getByRole('button', { name: 'Bible' });
     expect(grid.compareDocumentPosition(paneTile) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
-  it('drops the pane tile of a module that has an app entry (Study), keeping it under Apps only', () => {
+  it('never offers the Study app under Apps; the Study pane tile stays in the tab grid (as in 1.0.1)', () => {
     appRegistry.register(desc('study', 0), { kind: 'builtin', moduleId: 'study' });
     act(() => { appRegistry.register(desc('fx', 20), { kind: 'builtin', moduleId: 'fx' }); });
     render(<ContextProvider services={services}><NewTabPage panelId="p" /></ContextProvider>);
     const grid = screen.getByRole('list', { name: 'Apps' });
-    expect(grid.textContent).toContain('Study');
-    // Only the Apps entry remains; the tab grid has no second "Study" button.
-    expect(screen.getAllByRole('button', { name: 'Study' })).toHaveLength(1);
+    expect(grid.textContent).not.toContain('Study');
+    const study = screen.getAllByRole('button', { name: 'Study' });
+    expect(study).toHaveLength(1);
+    expect(grid.contains(study[0]!)).toBe(false);
+  });
+
+  it('drops the pane tile of an app listed under Apps (Reading plans), keeping it under Apps only', () => {
+    appRegistry.register(desc('study', 0), { kind: 'builtin', moduleId: 'study' });
+    act(() => { appRegistry.register({ ...desc('bible', 20), title: { key: 'x.bibleApp', fallback: 'BibleApp' } }, { kind: 'builtin', moduleId: 'bible' }); });
+    render(<ContextProvider services={services}><NewTabPage panelId="p" /></ContextProvider>);
+    // The "bible" pane tile shares the app's id, so it moves to Apps.
+    expect(screen.queryByRole('button', { name: 'Bible' })).toBeNull();
+    expect(screen.getByRole('list', { name: 'Apps' }).textContent).toContain('BibleApp');
   });
 
   it('keeps the Study pane tile when no Study app exists', () => {

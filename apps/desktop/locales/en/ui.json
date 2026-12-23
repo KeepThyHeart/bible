@@ -2553,6 +2553,7 @@
   "a11y.announce.underlineApplied": "Underline applied",
   "a11y.announce.highlightRemoved": "Highlight removed",
   "a11y.announce.themeChanged": "Theme: {theme}",
+  "ui.keyboardShortcuts.navigation.switchBibleTab": "Switch Bible tab (1 to 9, in tab order)",
   "ui.keyboardShortcuts.navigation.nextRegion": "Next region (header, apps, panes, status)",
   "ui.keyboardShortcuts.navigation.previousRegion": "Previous region",
   "a11y.announce.resultOpened": "Opened {reference}",
@@ -2811,6 +2812,9 @@
   "updates.statusUpdated": "Updated",
   "updates.statusFailed": "Failed: {message}",
   "updates.statusFailedNoMessage": "Failed",
+  "updates.errorUnavailable": "This update is not available to download yet. Try again later.",
+  "updates.errorNetwork": "Could not reach the update server. Check the internet connection and try again.",
+  "updates.errorDownload": "The update could not be downloaded. Try again later.",
   "updates.statusCancelled": "Cancelled",
   "updates.statusReadyToRestart": "Downloaded. Restart to finish.",
   "updates.appCheckError": "Could not check for a new version of the app: {message}",
@@ -2832,5 +2836,14 @@
   "updates.bannerMessage": "Updates are available ({count}).",
   "updates.bannerView": "View updates",
   "updates.bannerDismiss": "Dismiss",
-  "updates.bannerRegionLabel": "Update notice"
+  "updates.bannerRegionLabel": "Update notice",
+  "userData.locked.title": "Your notes and highlights are locked",
+  "userData.locked.keyring_unavailable": "They were protected with your system keyring, which isn't available in this session. Nothing has been changed or deleted. Unlock or start your keyring, then restart. On Linux that is GNOME Keyring or KWallet; launch the app the same way as before (not with --password-store=basic).",
+  "userData.locked.storage_unavailable": "This computer's secure storage (system keyring) isn't available, so the app can't protect a key for your notes. Nothing has been written. Make the system keyring available, then restart.",
+  "userData.locked.decrypt_failed": "The saved key could not be read from your system keyring. Nothing has been changed. Allow keyring access and restart.",
+  "userData.locked.key_missing": "Your notes database exists but its key is missing. Nothing has been changed.",
+  "userData.locked.file_invalid": "The file holding your notes key is damaged. Nothing has been changed.",
+  "userData.locked.restart": "Restart",
+  "userData.protection.title": "Notes encryption",
+  "userData.protection.fileOnly": "This computer has no system keyring, so the key that encrypts your notes is stored in a file only your user account can read. Anyone who can use your account can read your notes. Install or enable GNOME Keyring or KWallet and the app will move the key there automatically."
 }

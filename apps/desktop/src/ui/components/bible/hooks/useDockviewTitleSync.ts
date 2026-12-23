@@ -24,7 +24,7 @@ export function useDockviewTitleSync(args: {
 }) {
   const { dockviewPanelApi, panelId, hasPassage, abbreviation, currentBook, currentBookName, currentChapter, numbering = 'kjv' } = args;
 
-  // A module may override the title (task 0222: the plan reading tab, "{reading} · plan"); it wins while set and the passage title returns when cleared.
+  // A module may override the title (task 0222: the plan reading tab shows the whole reading, "Genesis 4-6"); it wins while set and the passage title returns when cleared.
   const titleOverride = useLayoutStore((s) => s.titleOverrides.get(panelId));
 
   useEffect(() => {

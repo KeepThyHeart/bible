@@ -152,8 +152,12 @@ export { WeekdayPicker, DEFAULT_WEEKDAY_PICKER_LABELS, DEFAULT_WEEKDAY_NAMES } f
 export type { WeekdayPickerProps, WeekdayPickerLabels } from './components/ReadingPlans/WeekdayPicker';
 export { ReadingPlanDayEditor, DEFAULT_READING_PLAN_DAY_EDITOR_LABELS } from './components/ReadingPlans/ReadingPlanDayEditor';
 export type { ReadingPlanDayEditorProps, ReadingPlanDayEditorLabels } from './components/ReadingPlans/ReadingPlanDayEditor';
-export { ReadingPlanAutoFillForm, DEFAULT_READING_PLAN_AUTO_FILL_FORM_LABELS } from './components/ReadingPlans/ReadingPlanAutoFillForm';
-export type { ReadingPlanAutoFillFormProps, ReadingPlanAutoFillFormLabels } from './components/ReadingPlans/ReadingPlanAutoFillForm';
+export { ReadingPlanGuidedBuilder, DEFAULT_READING_PLAN_GUIDED_BUILDER_LABELS } from './components/ReadingPlans/ReadingPlanGuidedBuilder';
+export type { ReadingPlanGuidedBuilderProps, ReadingPlanGuidedBuilderLabels, GuidedStep } from './components/ReadingPlans/ReadingPlanGuidedBuilder';
+export { ReadingPlanDayListInput, DEFAULT_READING_PLAN_DAY_LIST_INPUT_LABELS } from './components/ReadingPlans/ReadingPlanDayListInput';
+export type { ReadingPlanDayListInputProps, ReadingPlanDayListInputLabels } from './components/ReadingPlans/ReadingPlanDayListInput';
+export { DEFAULT_GUIDED_CHOICES, PLAN_GROUPS, buildGuidedPlan } from './components/ReadingPlans/planBuilderModel';
+export type { GuidedChoices, GroupKey, PickItem, GuidedProblem } from './components/ReadingPlans/planBuilderModel';
 
 // Direction primitives (task 0076): UI direction provider + hooks, isolated runs, content containers.
 export {

@@ -77,23 +77,70 @@
 .kth-rp-days__day[data-drop="after"] { box-shadow: 0 2px 0 0 var(--kth-accent); }
 .kth-rp-days__footer { display: flex; }
 
-/* Auto-fill form */
-.kth-rp-autofill { display: flex; flex-direction: column; gap: var(--kth-space-3); color: var(--kth-text); font-size: var(--kth-font-size-ui); }
-.kth-rp-autofill__row { display: flex; flex-wrap: wrap; gap: var(--kth-space-1); margin-block-end: var(--kth-space-2); }
-.kth-rp-autofill__books { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--kth-space-1); margin-block: var(--kth-space-2); user-select: none; }
-.kth-rp-autofill__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--kth-space-3) var(--kth-space-4); align-items: start; }
-.kth-rp-autofill__pace { display: flex; align-items: center; gap: var(--kth-space-2); }
-.kth-rp-autofill__select { flex: 1 1 auto; min-inline-size: 0; }
-.kth-rp-autofill__choices { display: flex; flex-wrap: wrap; gap: var(--kth-space-1) var(--kth-space-4); }
-.kth-rp-autofill__number { flex: none; inline-size: 5.5rem; }
-.kth-rp-autofill__date { inline-size: auto; }
-.kth-rp-autofill__preview { padding: var(--kth-space-3); border: 1px solid var(--kth-border); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); }
-.kth-rp-autofill__summary { margin: 0 0 var(--kth-space-1); font-weight: 600; }
-.kth-rp-autofill__days { margin: 0; padding-inline-start: 0; list-style: none; color: var(--kth-text-muted); }
-.kth-rp-autofill__note { margin: var(--kth-space-2) 0 0; color: var(--kth-text-muted); font-size: 0.9em; }
-.kth-rp-autofill__error { margin: 0; color: var(--kth-text-muted); }
-/* Stays in view at the bottom of a scrolling dialog body (it cancels that body's bottom padding). */
-.kth-rp-autofill__actions { position: sticky; inset-block-end: calc(-1 * var(--kth-space-4)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--kth-space-2); margin-block-end: calc(-1 * var(--kth-space-4)); padding-block: var(--kth-space-3); border-block-start: 1px solid var(--kth-border); background: var(--kth-surface-raised); }
+/* --- Plan builder (task 0281 R3): div.kth-rp-builder, the steps of "Help me build one" and "Type my own list" -- */
+.kth-rp-builder { display: flex; flex-direction: column; gap: var(--kth-space-3); max-inline-size: 46rem; color: var(--kth-text); font-size: var(--kth-font-size-ui); }
+.kth-rp-builder__head { display: flex; flex-direction: column; gap: var(--kth-space-1); }
+.kth-rp-builder__step { color: var(--kth-text-muted); font-size: 0.85em; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+.kth-rp-builder__title { margin: 0; font-size: 1.15em; font-weight: 600; color: var(--kth-text-heading); }
+.kth-rp-builder__label { margin: 0 0 var(--kth-space-1); font-size: 0.9em; font-weight: 600; color: var(--kth-text-muted); }
+.kth-rp-builder__group { display: flex; flex-direction: column; }
+.kth-rp-builder__chips { display: flex; flex-wrap: wrap; gap: var(--kth-space-1); margin-block-end: var(--kth-space-2); }
+.kth-rp-builder__chip { padding: var(--kth-space-1) var(--kth-space-3); border: 1px solid var(--kth-border); border-radius: 999px; background: transparent; color: var(--kth-text); font: inherit; cursor: pointer; }
+.kth-rp-builder__chip:hover { border-color: var(--kth-accent); }
+.kth-rp-builder__chip:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
+.kth-rp-builder__chip[aria-pressed="true"] { border-color: var(--kth-accent); background: var(--kth-accent); color: var(--kth-accent-text); }
+.kth-rp-builder__books > summary { margin-block-end: var(--kth-space-2); color: var(--kth-accent); cursor: pointer; }
+.kth-rp-builder__chip:disabled { opacity: 0.5; cursor: not-allowed; }
+.kth-rp-builder__chip:disabled:hover { border-color: var(--kth-border); }
+.kth-rp-builder__manual { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--kth-space-1) var(--kth-space-3); margin: 0 0 var(--kth-space-2); color: var(--kth-text-muted); font-size: 0.9em; }
+/* The single books scroll in their own box, so "Your choice" and Order below stay in view. */
+.kth-rp-builder__book-list { max-block-size: 15rem; overflow: auto; margin-block-start: var(--kth-space-2); padding: var(--kth-space-2); border: 1px solid var(--kth-border); border-radius: var(--kth-radius); }
+.kth-rp-builder__spans { margin: 0 0 var(--kth-space-1); }
+/* A radio's hint goes on its own line under the label (never wrapped beside it). */
+.kth-rp-builder__options .kth-check { flex-wrap: wrap; row-gap: 0; }
+.kth-rp-builder__options .kth-check__hint { flex-basis: 100%; padding-inline-start: calc(1.1rem + var(--kth-space-2)); }
+.kth-rp-builder__picked { padding: var(--kth-space-2) var(--kth-space-3); border: 1px solid var(--kth-border); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); }
+.kth-rp-builder__picks { display: flex; flex-wrap: wrap; gap: var(--kth-space-1); margin: 0 0 var(--kth-space-1); padding: 0; list-style: none; }
+.kth-rp-builder__pick { display: inline-flex; align-items: center; gap: var(--kth-space-1); padding-block: 2px; padding-inline: var(--kth-space-2) var(--kth-space-1); border-radius: 999px; background: var(--kth-surface-raised); border: 1px solid var(--kth-border); }
+.kth-rp-builder__remove { padding: 0 var(--kth-space-1); border: 0; border-radius: 999px; background: transparent; color: var(--kth-text-muted); font: inherit; line-height: 1.2; cursor: pointer; }
+.kth-rp-builder__remove:hover { color: var(--kth-text); }
+.kth-rp-builder__remove:focus-visible { outline: 2px solid var(--kth-focus); }
+.kth-rp-builder__muted { margin: 0; color: var(--kth-text-muted); font-size: 0.9em; }
+.kth-rp-builder__fieldset { margin: 0; }
+.kth-rp-builder__choices { display: flex; flex-wrap: wrap; gap: var(--kth-space-1) var(--kth-space-4); }
+.kth-rp-builder__options { display: flex; flex-direction: column; align-items: flex-start; gap: var(--kth-space-2); }
+.kth-rp-builder__option { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kth-space-2) var(--kth-space-3); }
+.kth-rp-builder__inline { display: inline-flex; align-items: center; gap: var(--kth-space-2); }
+.kth-rp-builder__nested { display: flex; flex-direction: column; align-items: flex-start; gap: var(--kth-space-2); flex-basis: 100%; padding-inline-start: 1.75rem; }
+.kth-rp-builder__number { inline-size: 6rem; }
+.kth-rp-builder__date { inline-size: auto; }
+.kth-rp-builder__preview { padding: var(--kth-space-3); border: 1px solid var(--kth-border); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); }
+.kth-rp-builder__summary { margin: 0 0 var(--kth-space-1); font-weight: 600; }
+.kth-rp-builder__days { margin: 0; padding: 0; list-style: none; color: var(--kth-text-muted); }
+.kth-rp-builder__problem { margin: 0; color: var(--kth-danger); }
+/* Stays in view at the bottom of the scrolling page (it reaches into the app page's bottom padding). */
+.kth-rp-builder__actions { position: sticky; inset-block-end: calc(-1 * var(--kth-space-4)); display: flex; justify-content: flex-end; gap: var(--kth-space-2); margin-block-end: calc(-1 * var(--kth-space-4)); padding-block: var(--kth-space-2) calc(var(--kth-space-2) + var(--kth-space-4)); border-block-start: 1px solid var(--kth-border); background: var(--kth-bg); }
+/* The first choice: two big buttons (button.kth-rp-builder__way > strong + span). */
+.kth-rp-builder__ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--kth-space-3); }
+.kth-rp-builder__way { display: flex; flex-direction: column; align-items: flex-start; gap: var(--kth-space-1); padding: var(--kth-space-4); border: 1px solid var(--kth-border); border-radius: var(--kth-radius); background: var(--kth-surface); color: var(--kth-text); font: inherit; text-align: start; cursor: pointer; }
+.kth-rp-builder__way:hover { border-color: var(--kth-accent); background: var(--kth-surface-raised); }
+.kth-rp-builder__way:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
+.kth-rp-builder__way-title { font-size: 1.05em; font-weight: 600; color: var(--kth-text-heading); }
+.kth-rp-builder__way-body { color: var(--kth-text-muted); }
+/* "Type my own list": the box and its preview side by side when there is room. */
+.kth-rp-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--kth-space-3); align-items: stretch; }
+.kth-rp-list__field { margin: 0; }
+.kth-rp-list__text { min-block-size: 16rem; resize: vertical; font-family: inherit; line-height: 1.5; }
+.kth-rp-list__preview { max-block-size: 22rem; overflow: auto; }
+.kth-rp-list__days { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.kth-rp-list__day { display: flex; gap: var(--kth-space-2); }
+.kth-rp-list__num { flex: none; min-inline-size: 4rem; color: var(--kth-text-muted); }
+.kth-rp-list__help { padding: var(--kth-space-3); }
+.kth-rp-list__example { margin: 0 0 var(--kth-space-2); }
+.kth-rp-list__example > dt { color: var(--kth-text-muted); font-size: 0.9em; }
+.kth-rp-list__example > dd { margin: 0 0 var(--kth-space-2); }
+.kth-rp-list__example code { font-family: inherit; padding: 1px var(--kth-space-1); border-radius: 4px; background: var(--kth-bg-subtle); }
+.kth-rp-list__bad { padding: 2px var(--kth-space-2); border-inline-start: 3px solid var(--kth-danger); background: color-mix(in srgb, var(--kth-danger) 12%, transparent); color: var(--kth-text); }
 
 /* --- Week strip (ul.kth-weekstrip > li.kth-weekstrip__day) ------------------------------------------------ */
 .kth-weekstrip { display: flex; gap: var(--kth-space-1); margin: 0; padding: 0; list-style: none; }

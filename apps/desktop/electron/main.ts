@@ -45,6 +45,7 @@ import { UserDataRepository } from '@bible/core';
 import { NotificationSettingsStore } from '@bible/core/browser';
 import { initializeUserSchema } from './schema/userSchema';
 import { registerBackupHandlers } from './ipc/backupHandlers';
+import { registerUserDataHandlers } from './ipc/userDataHandlers';
 import { registerFileNotesHandlers, initializeFileNotesService } from './ipc/fileNotesHandlers';
 import {
   registerDiagnosticsHandlers,
@@ -799,6 +800,7 @@ const registerAllHandlersOnce = runOnce(() => {
     { packaged: app.isPackaged },
   ).catch((error) => log.error('[modules] registerMainModules failed:', error));
   registerBackupHandlers({ getExtensionPort: getBackupExtensionPort });
+  registerUserDataHandlers();
   initializeFileNotesService();
   registerFileNotesHandlers();
   // Initialize the single network egress gateway + master offline switch

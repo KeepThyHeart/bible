@@ -9,6 +9,7 @@ import ExtensionUiHost from './components/extensions/ExtensionUiHost';
 import CompilePassageNotesHost from './components/notes/compile/CompilePassageNotesHost';
 import ToastContainer from './components/ToastContainer';
 import UpdateBanner from './components/UpdateBanner';
+import UserDataLockedBanner from './components/UserDataLockedBanner';
 import LiveAnnouncer from './components/LiveAnnouncer';
 import DesktopAppStage from './apps/DesktopAppStage';
 import CompanionSlot from './apps/CompanionSlot';
@@ -500,6 +501,7 @@ function App() {
       <div className="flex flex-col h-screen bg-background overflow-hidden" data-testid="app-loaded">
         {/* Update notice (opt-in startup check); renders nothing otherwise */}
         <UpdateBanner />
+        <UserDataLockedBanner />
         {/* Top bar */}
         <header data-kth-region="header" className="relative z-30 border-b border-border px-lg py-sm flex-shrink-0" style={{ backgroundColor: 'var(--theme-pane-header-bg)' }}>
           <div className="flex flex-wrap items-center gap-x-lg gap-y-sm min-w-0">

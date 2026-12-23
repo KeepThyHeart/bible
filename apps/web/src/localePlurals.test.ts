@@ -7,10 +7,11 @@ import { describe, expect, it } from 'vitest';
 import i18n, { availableLocaleInfos, ensureLocaleLoaded, loadNamespace, resolveSupportedLng } from './i18n';
 
 describe('wave-1 locales', () => {
-  it('lists pt-BR and ru as beta locales', () => {
+  // English is the only language offered for now (2026-12-21): both are registered, as drafts.
+  it('registers pt-BR and ru (as drafts for now)', () => {
     const infos = availableLocaleInfos();
-    expect(infos.find((i) => i.code === 'pt-BR')?.status).toBe('beta');
-    expect(infos.find((i) => i.code === 'ru')?.status).toBe('beta');
+    expect(infos.find((i) => i.code === 'pt-BR')?.status).toBe('draft');
+    expect(infos.find((i) => i.code === 'ru')?.status).toBe('draft');
     expect(infos.find((i) => i.code === 'ru')?.nativeName).toBe('Русский');
   });
 

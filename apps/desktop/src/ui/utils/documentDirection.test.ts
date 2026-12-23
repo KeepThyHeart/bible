@@ -8,6 +8,7 @@ import {
   restorePersistedLocale,
   LOCALE_STORAGE_KEY,
 } from './documentDirection';
+import { ALLOW_DRAFT_LOCALES_KEY } from './draftLocales';
 
 function serviceWithLocales(): I18nService {
   const i18n = new I18nService();
@@ -69,6 +70,8 @@ describe('documentDirection', () => {
   });
 
   it('restores a persisted locale and keeps persisting later changes', async () => {
+    // `ar` is a built-in draft: only restored for a tester who opted in.
+    window.localStorage.setItem(ALLOW_DRAFT_LOCALES_KEY, '1');
     writeStoredLocale('ar');
     const i18n = serviceWithLocales();
     bindDocumentDirection(i18n);
@@ -81,6 +84,32 @@ describe('documentDirection', () => {
 
     await i18n.setLocale('en');
     expect(readStoredLocale()).toBe('en');
+  });
+
+  it('falls back to English and LTR for a saved built-in draft locale, keeping the saved choice', async () => {
+    // A 1.0.1 user who picked Arabic while it was `beta`.
+    writeStoredLocale('ar');
+    const i18n = serviceWithLocales();
+    bindDocumentDirection(i18n);
+    restorePersistedLocale(i18n);
+    await Promise.resolve();
+    expect(i18n.currentLocale).toBe('en');
+    expect(document.documentElement.getAttribute('dir')).toBe('ltr');
+    expect(readStoredLocale()).toBe('ar');
+  });
+
+  it('restores a saved locale that is offered (beta)', async () => {
+    writeStoredLocale('es');
+    const i18n = serviceWithLocales();
+    i18n.loadCatalog('es', 'meta', {
+      'locale.name': 'Spanish',
+      'locale.nativeName': 'Español',
+      'locale.status': 'beta',
+      'locale.direction': 'ltr',
+    });
+    restorePersistedLocale(i18n);
+    await Promise.resolve();
+    expect(i18n.currentLocale).toBe('es');
   });
 
   it('leaves the locale alone when nothing is persisted', () => {

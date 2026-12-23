@@ -7,9 +7,8 @@
  * nobody switched to Beta is offered the next stable release, not more betas.
  * Testers opt in by picking Beta or Alpha.
  *
- * Both the check (`UpdateCheckService`) and the installer
- * (`UpdateInstallService`) read {@link updateChannelForChecks}, so they agree on
- * which releases are on offer.
+ * The check (`UpdateCheckService`) reads {@link updateChannelForChecks}; the
+ * installer (`UpdateInstallService`) installs the release that check finds.
  *
  * Sync fs mirrors `NetworkConfig`: the file is tiny and written only when the
  * user changes the setting.
@@ -92,7 +91,7 @@ export function effectiveUpdateChannel(chosen: UpdateChannel | undefined): Updat
   return chosen ?? DEFAULT_UPDATE_CHANNEL;
 }
 
-/** The pre-release channel the check and the installer work with: null for Stable, else the channel name. */
+/** The pre-release channel the check works with: null for Stable, else the channel name. */
 export function updateChannelForChecks(chosen: UpdateChannel | undefined): string | null {
   const channel = effectiveUpdateChannel(chosen);
   return channel === 'stable' ? null : channel;

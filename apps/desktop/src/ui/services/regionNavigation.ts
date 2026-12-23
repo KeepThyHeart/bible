@@ -96,6 +96,13 @@ export function focusRegion(region: HTMLElement, rescue = false): void {
   region.focus(focusOptions);
 }
 
+/** Focus the pane of a dockview panel, without scrolling it. Does nothing when focus is already inside, or it is not on screen. */
+export function focusPanelRegion(panelId: string, root: ParentNode = document): void {
+  const region = Array.from(root.querySelectorAll<HTMLElement>('[data-kth-region="pane"][data-panel-id]'))
+    .find((el) => el.getAttribute('data-panel-id') === panelId);
+  if (region && !region.contains(document.activeElement)) focusRegion(region, true);
+}
+
 export function cycleRegion(dir: 1 | -1, root: ParentNode = document, isVisible?: (el: HTMLElement) => boolean): void {
   // Dialogs own their focus trap.
   if (document.querySelector('[aria-modal="true"]')) return;

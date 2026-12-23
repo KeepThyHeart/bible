@@ -197,7 +197,7 @@ describe('start / end of reading blocks', () => {
     expect(await screen.findByTestId('reading-plan-start-block')).toHaveTextContent(/^Today's reading/);
   });
 
-  it('one start banner per chapter for a reading that was not opened: Mark read, Undo, close', async () => {
+  it('one start banner per chapter for a reading that was not opened: Undo once read, close; marking is left to the end banner', async () => {
     const { service } = installTestService();
     const e = await service.startPlan('stock:gospels-30'); // today: Matthew 1-5
     const user = userEvent.setup();
@@ -205,8 +205,8 @@ describe('start / end of reading blocks', () => {
     const banner = await screen.findByTestId('reading-plan-start-block');
     expect(banner).toHaveTextContent(/Matthew 1-5 · chapter 2 of 5/);
     expect(banner.nextElementSibling).toHaveAttribute('data-testid', `v${vid(40, 2, 1)}`);
-    await user.click(within(banner).getByRole('button', { name: 'Mark read' }));
-    await waitFor(async () => expect(await service.dayProgress(e.id, 1)).toEqual([0]));
+    expect(within(banner).queryByRole('button', { name: /mark/i })).not.toBeInTheDocument();
+    await service.setReadingDone(e.id, 1, 0, true);
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await service.dayProgress(e.id, 1)).toEqual([]));
     await user.click(await screen.findByRole('button', { name: 'Dismiss' }));
@@ -216,7 +216,8 @@ describe('start / end of reading blocks', () => {
     expect(await screen.findByTestId('reading-plan-end-block')).toBeInTheDocument();
     const last = screen.getByTestId('reading-plan-start-block');
     expect(last).toHaveTextContent(/Matthew 1-5 · chapter 5 of 5/);
-    expect(within(last).getByRole('button', { name: 'Mark read' })).toBeInTheDocument();
+    expect(within(last).queryByRole('button', { name: /mark/i })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('reading-plan-end-block')).getByRole('button', { name: /^Mark/ })).toBeInTheDocument();
   });
 
   it('has the start banner in a middle chapter of a ticked reading that was not opened', async () => {
@@ -254,7 +255,7 @@ describe('start / end of reading blocks', () => {
     expect(await screen.findByTestId('reading-plan-start-block')).toHaveTextContent(/^Day 3 /);
   });
 
-  it("the next day's reading leads to today's while that is unread, and offers Mark read once it is done or when opened", async () => {
+  it("the next day's reading leads to today's while that is unread, but not once that is done or when it was opened", async () => {
     const { service } = installTestService();
     const e = await service.startPlan('stock:gospels-30');
     const { days } = (await service.detail(e.id)).plan;
@@ -263,18 +264,17 @@ describe('start / end of reading blocks', () => {
     render(<Chapter ids={seq(at.book, at.chapter, 1, 5)} />);
     const banner = await screen.findByTestId('reading-plan-start-block');
     expect(banner).toHaveTextContent(/^Day 2 /);
-    expect(within(banner).queryByRole('button', { name: 'Mark read' })).not.toBeInTheDocument();
     await userEvent.setup().click(within(banner).getByRole('button', { name: "Start today's reading" }));
     expect(navigate).toHaveBeenLastCalledWith(days[0].readings[0].start);
     // Opened from the plan.
     openPlanReading({ enrollmentId: e.id, day: 2, index: 0, reading: second });
-    expect(await screen.findByRole('button', { name: 'Mark read' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: "Start today's reading" })).not.toBeInTheDocument());
     // Not opened, today's done.
     resetActiveReadingForTests();
     expect(await screen.findByRole('button', { name: "Start today's reading" })).toBeInTheDocument();
     await service.setReadingDone(e.id, 1, 0, true);
-    expect(await screen.findByRole('button', { name: 'Mark read' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: "Start today's reading" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: "Start today's reading" })).not.toBeInTheDocument());
+    expect(screen.getByTestId('reading-plan-start-block')).toBeInTheDocument();
   });
 
   it('a read-ahead reading stops at its own day: next never chains into the next day', () => {

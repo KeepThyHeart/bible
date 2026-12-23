@@ -16,6 +16,8 @@ import type { FeatureFlags, FeatureModuleHost, FeatureModuleManifest } from '../
 import { listRoutes, unregisterRoutesByModule, withRouteModuleId } from '../routes/routeRegistry.js';
 import { logger } from '../utils/logger.js';
 import { serverModules } from './serverModules.js';
+import { releaseAllows, resolveWebReleaseProfile } from '../releaseProfiles.js';
+import type { EnabledModules } from '../releaseProfiles.js';
 import type { ServerModuleEntry } from './serverModules.js';
 
 export interface LoadServerModulesOptions {
@@ -29,6 +31,11 @@ export interface LoadServerModulesOptions {
    * still wins over these.
    */
   readonly featureModules?: Readonly<Record<string, boolean>>;
+  /**
+   * Release-profile allowlist (`releaseProfiles.ts`). Default: `BIBLE_RELEASE_PROFILE`
+   * (base in production). A module not on it is off, whatever the flags and overrides say.
+   */
+  readonly enabledModules?: EnabledModules;
   /** Module table. Default: the production table. */
   readonly modules?: readonly ServerModuleEntry[];
 }
@@ -68,6 +75,10 @@ let current: { entries: readonly ServerModuleEntry[]; handle: ServerModuleHandle
 
 export async function loadServerModules(options: LoadServerModulesOptions): Promise<ServerModuleHandle> {
   const entries = options.modules ?? serverModules;
+  const enabledModules = options.enabledModules ?? resolveWebReleaseProfile().enabledModules;
+  const releaseOff = Object.fromEntries(
+    entries.map((e) => e.manifest.id).filter((id) => !releaseAllows(enabledModules, id)).map((id) => [id, false]),
+  );
   const points = createStandardPoints();
   const host = createFeatureModuleHost({
     platform: 'web',
@@ -76,6 +87,8 @@ export async function loadServerModules(options: LoadServerModulesOptions): Prom
     overrides: () => ({
       ...Object.fromEntries(siteDisabledModules(options.featureModules).map((id) => [id, false])),
       ...(options.overrides ?? envOverrides)(),
+      // Last: the release allowlist beats the dev override too.
+      ...releaseOff,
     }),
     onWarning: (message, error) => logger.warn(error ? `${message}: ${String(error)}` : message),
   });

@@ -31,6 +31,14 @@ async function open(page: Page, hash: string) {
   }
 }
 
+/** Listen opens the simple player (the bar, the default); its pop-out button opens the full player (the pop-up). */
+async function popOut(page: Page) {
+  const bar = page.getByTestId('audio-transport');
+  await expect(bar).toBeVisible({ timeout: 10000 });
+  await bar.getByTestId('audio-popout').click();
+  await expect(page.getByTestId('audio-popup')).toBeVisible();
+}
+
 const playingVerse = (page: Page) => page.locator('.verse--playing').first();
 const verseIdOf = async (page: Page, sel: string) => Number(await page.locator(sel).first().getAttribute('data-verse-id'));
 
@@ -41,15 +49,15 @@ test.describe('Audio Bible: desktop', () => {
     await open(page, '#/KJV/43/3/16');
     await expect(page.locator('.verse--study')).toHaveAttribute('data-verse-id', '43003016');
     await expect(page.getByTestId('audio-popup')).toHaveCount(0);
-    const urlBefore = page.url();
+    const historyBefore = await page.evaluate(() => history.length);
 
     const listen = page.getByTestId('audio-listen');
     await expect(listen).toBeEnabled({ timeout: 15000 });
     await listen.click();
 
-    // The player pop-up (the desktop default) opens in the corner and says what is playing.
+    // The bar (the desktop default) appears; popped out, the full player opens in the corner and says what is playing.
+    await popOut(page);
     const popup = page.getByTestId('audio-popup');
-    await expect(popup).toBeVisible({ timeout: 10000 });
     await expect(popup).toContainText('Recorded · KJV');
     await expect(listen).toHaveAttribute('aria-pressed', 'true');
 
@@ -57,9 +65,10 @@ test.describe('Audio Bible: desktop', () => {
     await expect(playingVerse(page)).toHaveAttribute('data-verse-id', '43003016', { timeout: 10000 });
     await expect.poll(async () => verseIdOf(page, '.verse--playing'), { timeout: 10000 }).toBeGreaterThan(43003016);
     await expect(page.locator('.verse--study')).toHaveAttribute('data-verse-id', '43003016');
-    // Nothing else followed the reading: one selected verse, and the address is unchanged.
+    // One selected verse. The address names the player's place (with the audio marker), without adding history.
     await expect(page.locator('.verse--study')).toHaveCount(1);
-    expect(page.url()).toBe(urlBefore);
+    await expect(page).toHaveURL(/#\/KJV\/43\/3\/(1[7-9]|[23]\d)\/listen$/);
+    expect(await page.evaluate(() => history.length)).toBe(historyBefore);
   });
 
   test('pause, resume and close from the pop-up', async ({ page }) => {
@@ -67,7 +76,7 @@ test.describe('Audio Bible: desktop', () => {
     const listen = page.getByTestId('audio-listen');
     await expect(listen).toBeEnabled({ timeout: 15000 });
     await listen.click();
-    await expect(page.getByTestId('audio-popup')).toBeVisible({ timeout: 10000 });
+    await popOut(page);
     await expect(playingVerse(page)).toBeVisible({ timeout: 10000 });
 
     await page.getByTestId('audio-play-pause').click();
@@ -96,46 +105,46 @@ test.describe('Audio Bible: desktop', () => {
     await expect.poll(async () => verseIdOf(page, '.verse--playing'), { timeout: 10000 }).toBeGreaterThanOrEqual(43003030);
   });
 
-  test('clicking a verse in the pop-up moves the reading there, in both panes, and not the selection', async ({ page }) => {
+  test('clicking a verse of the chapter being read moves the reading there', async ({ page }) => {
     await open(page, '#/KJV/43/3/1');
     await expect(page.getByTestId('audio-listen')).toBeEnabled({ timeout: 15000 });
     await page.getByTestId('audio-listen').click();
-    const popup = page.getByTestId('audio-popup');
-    await expect(popup).toBeVisible({ timeout: 10000 });
+    await expect(playingVerse(page)).toBeVisible({ timeout: 10000 });
     await page.getByTestId('audio-play-pause').click(); // hold still while clicking
-    const target = popup.locator('.verse[data-verse-id="43003020"]');
-    await target.scrollIntoViewIfNeeded();
-    await target.click();
-    await expect(popup.locator('.verse--playing')).toHaveAttribute('data-verse-id', '43003020', { timeout: 10000 });
-    await expect(page.locator('.bible-content .verse--playing')).toHaveAttribute('data-verse-id', '43003020');
+    await expect(page.getByTestId('audio-play-pause')).toHaveAttribute('aria-label', 'Play');
+    await page.locator('.bible-content .verse[data-verse-id="43003020"]').click();
+    await expect(page.locator('.bible-content .verse--playing')).toHaveAttribute('data-verse-id', '43003020', { timeout: 10000 });
+    // The clicked verse is also the selected one: one verse, one highlight.
     await expect(page.locator('.verse--study')).toHaveCount(1);
-    await expect(page.locator('.verse--study')).toHaveAttribute('data-verse-id', '43003001');
+    await expect(page.locator('.verse--study')).toHaveAttribute('data-verse-id', '43003020');
   });
 
-  test('the player can be a bar instead, and switched back to the pop-up', async ({ page }) => {
+  test('the player is a bar, can be popped out, and docked again', async ({ page }) => {
     await open(page, '#/KJV/43/3/1');
     await expect(page.getByTestId('audio-listen')).toBeEnabled({ timeout: 15000 });
     await page.getByTestId('audio-listen').click();
-    await expect(page.getByTestId('audio-popup')).toBeVisible({ timeout: 10000 });
-    await page.getByTestId('audio-dock').click();
-    await expect(page.getByTestId('audio-popup')).toHaveCount(0);
     const bar = page.getByTestId('audio-transport');
-    await expect(bar).toBeVisible();
-    // Speed is on the bar; the rest is behind the settings icon.
-    await expect(bar.getByTestId('audio-speed')).toBeVisible();
+    await expect(bar).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('audio-popup')).toHaveCount(0);
+    // The settings are behind the icon on the bar; speed is in the full player.
     await bar.getByTestId('audio-gear').click();
     await expect(page.getByTestId('audio-quick-settings')).toBeVisible();
     await page.keyboard.press('Escape');
     await bar.getByTestId('audio-popout').click();
-    await expect(page.getByTestId('audio-popup')).toBeVisible();
-    await expect(page.getByTestId('audio-transport')).toHaveCount(0);
+    const popup = page.getByTestId('audio-popup');
+    await expect(popup).toBeVisible();
+    await expect(bar).toHaveCount(0);
+    await expect(popup.getByTestId('audio-speed')).toBeVisible();
+    await popup.getByTestId('audio-dock').click();
+    await expect(popup).toHaveCount(0);
+    await expect(bar).toBeVisible();
   });
 
   test('Alt+P toggles playback', async ({ page }) => {
     await open(page, '#/KJV/43/3/1');
     await expect(page.getByTestId('audio-listen')).toBeEnabled({ timeout: 15000 });
     await page.keyboard.press('Alt+p');
-    await expect(page.getByTestId('audio-popup')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('audio-transport')).toBeVisible({ timeout: 10000 });
     await page.keyboard.press('Alt+p');
     await expect(page.getByTestId('audio-play-pause')).toHaveAttribute('aria-label', 'Play');
   });
@@ -153,32 +162,39 @@ test.describe('Audio Bible: desktop', () => {
     // This test site publishes no offline module catalog (404), so the text step finds nothing to add.
     expectConsoleProblems('the offline module catalog is not published on the e2e site (404)');
     await open(page, '#/KJV/43/3/1');
-    await page.locator('.header__action-btn[title="Settings"]').click();
-    await page.locator('.settings-panel__tab', { hasText: 'Audio' }).click();
-    await page.getByTestId('audio-open-downloads').click();
+    // Downloads are reached from the player's gear: start it, hold it still, and open them there.
+    const listen = page.getByTestId('audio-listen');
+    await expect(listen).toBeEnabled({ timeout: 15000 });
+    await listen.click();
+    await expect(playingVerse(page)).toBeVisible({ timeout: 10000 });
+    await page.getByTestId('audio-play-pause').click();
+    await page.getByTestId('audio-gear').click();
+    await page.getByTestId('audio-quick-downloads').click();
 
     const dialog = page.getByTestId('audio-downloads-dialog');
     await expect(dialog).toBeVisible();
-    // John is the one recorded book, and only chapter 3 of it is recorded.
-    const john = dialog.getByRole('checkbox', { name: 'John' });
+    // John is the one recorded book, and only chapter 3 of it is recorded. It is the book being read, so it is shown first.
+    const current = dialog.getByTestId('audio-dl-current');
+    const john = current.getByRole('checkbox', { name: 'John' });
     await expect(john).toBeVisible({ timeout: 15000 });
-    await expect(dialog.getByTestId('audio-dl-book-43')).toContainText('1 of 21 chapters');
+    await expect(current.getByTestId('audio-dl-book-43')).toContainText('1 of 21 chapters');
     await john.check();
     await expect(dialog.getByTestId('audio-dl-summary')).toContainText('1 book selected');
     await dialog.getByTestId('audio-dl-start').click();
     await expect(dialog.getByTestId('audio-dl-status')).toHaveText('The download finished.', { timeout: 60000 });
-    await expect(dialog.getByTestId('audio-dl-book-43')).toContainText('Downloaded');
+    await expect(current.getByTestId('audio-dl-book-43')).toContainText('Downloaded');
     await dialog.getByTestId('audio-dl-close').click();
     await expect(dialog).toHaveCount(0);
 
     // Network off: the downloaded chapter still plays, and seeking works (it plays from a blob).
+    await page.keyboard.press('Escape'); // close the player settings, if still open
+    await expect(page.getByTestId('audio-quick-settings')).toHaveCount(0);
+    await page.getByTestId('audio-close').click(); // stop, so Listen starts afresh
+    await expect(page.getByTestId('audio-transport')).toHaveCount(0);
     await context.setOffline(true);
-    await page.keyboard.press('Escape'); // close Settings
-    await expect(page.locator('.settings-panel-overlay')).toHaveCount(0);
-    const listen = page.getByTestId('audio-listen');
     await expect(listen).toBeEnabled({ timeout: 15000 });
     await listen.click();
-    await expect(page.getByTestId('audio-popup')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('audio-transport')).toBeVisible({ timeout: 10000 });
     await expect(playingVerse(page)).toBeVisible({ timeout: 10000 });
     const slider = page.getByTestId('audio-progress');
     await expect(slider).toBeVisible();

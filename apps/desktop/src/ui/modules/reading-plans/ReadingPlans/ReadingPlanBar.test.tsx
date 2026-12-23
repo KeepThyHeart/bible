@@ -25,14 +25,14 @@ describe('ReadingPlanBar', () => {
     expect(screen.queryByTestId('reading-plan-bar')).not.toBeInTheDocument();
   });
 
-  it("shows for an overlapping chapter and 'Mark read' ticks it", async () => {
+  it("shows for an overlapping chapter without a way to mark it; once read, offers Undo", async () => {
     const { service } = installTestService();
     await service.startPlan('stock:gospels-30');
     render(<ReadingPlanBar currentBook={40} currentChapter={1} />);
     expect(await screen.findByText(/Today's reading \(The Gospels in 30 days\): Matthew 1-5 · chapter 1 of 5/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Mark read' }));
+    expect(screen.queryByRole('button', { name: /mark/i })).not.toBeInTheDocument();
     const enrollment = (await service.enrollments())[0];
-    await waitFor(async () => expect(await service.dayProgress(enrollment.id, 1)).toEqual([0]));
+    await service.setReadingDone(enrollment.id, 1, 0, true);
     expect(await screen.findByText('Marked as read')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await service.dayProgress(enrollment.id, 1)).toEqual([]));
@@ -67,7 +67,7 @@ describe('ReadingPlanBar', () => {
       panels: new Map([['p1', { panelId: 'p1', contentType: 'reading-plans' }]]), dockviewApi: { getPanel: () => ({ api: { isVisible: true } }) },
     } as never);
     render(<ReadingPlanBar currentBook={40} currentChapter={1} />);
-    expect(await screen.findByRole('button', { name: 'Mark read' })).toBeInTheDocument();
+    expect(await screen.findByTestId('reading-plan-bar')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reading plans' })).not.toBeInTheDocument();
     useLayoutStore.setState({ panels: new Map(), dockviewApi: null });
   });
@@ -90,7 +90,7 @@ describe('ReadingPlanBar', () => {
     expect(await screen.findByText(/Matthew 1-5 · chapter 2 of 5/)).toBeInTheDocument();
     rerender(<ReadingPlanBar currentBook={40} currentChapter={5} />);
     expect(await screen.findByText(/Matthew 1-5 · chapter 5 of 5/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Mark read' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /mark/i })).not.toBeInTheDocument();
   });
 
   it("on the previous day's finished reading, leads to today's", async () => {

@@ -18,6 +18,7 @@ import { useI18n } from '../../contexts/useI18n';
 import { useNetworkStore } from '../../stores/useNetworkStore';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import { clearHistory } from '../../services/clearHistory';
+import { useUserDbStatus } from '../UserDataLockedBanner';
 
 /** History switches and the Clear history action (task 0224). */
 export const HistoryPrivacy: React.FC = () => {
@@ -132,6 +133,7 @@ export const PrivacySection: React.FC = () => {
   // than waiting on the native confirmation dialog's round trip; snapped back
   // to the store's value below if the user cancels that dialog.
   const [pending, setPending] = useState(false);
+  const userDbStatus = useUserDbStatus();
 
   // Until the catalog carries the key, `t` hands the key back; use English.
   const pendingKey = 'preferencesDialog.allowWebRequestsPending';
@@ -193,6 +195,17 @@ export const PrivacySection: React.FC = () => {
       </div>
 
       <HistoryPrivacy />
+
+      {userDbStatus?.protection === 'file' && (
+        <div data-testid="user-data-key-file-notice">
+          <h3 className="text-sm font-medium" style={{ color: 'var(--theme-text-primary)' }}>
+            {t('userData.protection.title')}
+          </h3>
+          <p className="text-xs mt-1" style={{ color: 'var(--theme-text-secondary)' }}>
+            {t('userData.protection.fileOnly')}
+          </p>
+        </div>
+      )}
 
       {/* B-161: every online feature in one place, with where it is controlled. */}
       <div data-testid="privacy-online-features">

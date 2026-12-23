@@ -99,3 +99,29 @@ export function lastPieceStart(text: string): number {
   while (text[at] === ' ') at++;
   return at;
 }
+
+/** One line of a typed day list: its passages, or the piece that could not be read. */
+export type DayLine =
+  | { line: number; text: string; ok: true; ranges: ScopeRange[] }
+  | { line: number; text: string; ok: false; bad: string };
+
+/**
+ * A typed day list: one line is one day; a line may hold several passages separated by semicolons
+ * ("Genesis 1-3; Matthew 1"). Blank lines are skipped. `line` is the 1-based line number in the text.
+ */
+export function parseDayLines(text: string, locale = 'en'): DayLine[] {
+  const out: DayLine[] = [];
+  text.split(/\r\n|\r|\n/).forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line) return;
+    const got = parsePassageList(line, locale);
+    if (!got.ok && got.bad === '') return; // only separators (";"): nothing to read, like a blank line
+    out.push(got.ok ? { line: i + 1, text: line, ok: true, ranges: got.ranges } : { line: i + 1, text: line, ok: false, bad: got.bad });
+  });
+  return out;
+}
+
+/** Plan days from the readable lines of a day list (a range spanning books becomes one reading per book). */
+export function dayLinesToDays(lines: readonly DayLine[]): ReadingPlans.PlanDay[] {
+  return lines.flatMap((l) => (l.ok ? [{ readings: l.ranges.flatMap((r) => ReadingPlans.splitByBook(r)).map((r) => ({ start: r.start, end: r.end })) }] : []));
+}

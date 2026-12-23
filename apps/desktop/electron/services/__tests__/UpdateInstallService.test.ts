@@ -29,7 +29,8 @@ vi.mock('electron-log', () => ({
 }));
 vi.mock('../../ipc/networkHandlers', () => ({ isNetworkAllowed: () => true }));
 
-import { UpdateInstallService, resolveUnsupportedReason } from '../UpdateInstallService';
+import { UpdateInstallService, classifyUpdateError, resolveUnsupportedReason } from '../UpdateInstallService';
+import type { UpdateCheckOutcome } from '../UpdateCheckService';
 import { pickAutoUpdater, pickExport } from '../updaterLoader';
 
 function fakeUpdater() {
@@ -53,6 +54,11 @@ function fakeUpdater() {
     quitAndInstall: vi.fn(),
   };
 }
+
+/** What the update check answers when it finds `version`. */
+const found = (version: string) => async (): Promise<UpdateCheckOutcome> => ({
+  status: 'update-available', currentVersion: '1.0.0-beta.2', latestVersion: version, releaseNotes: '', releaseUrl: '', host: 'h',
+});
 
 /** The namespace Node builds for `import('electron-updater')` from CJS: no named autoUpdater. */
 function esmNamespaceOverCjs(updater: unknown) {
@@ -98,14 +104,13 @@ describe('UpdateInstallService with a namespace-shaped module', () => {
   it('configures and downloads without "setting autoDownload" errors', async () => {
     const updater = fakeUpdater();
     const ns = esmNamespaceOverCjs(updater);
-    const service = new UpdateInstallService(() => pickAutoUpdater(ns));
+    const service = new UpdateInstallService(() => pickAutoUpdater(ns), found('1.0.0-beta.3'));
 
     const outcome = await service.download();
 
     expect(outcome).toEqual({ status: 'downloaded', version: '1.0.0-beta.3' });
     expect(updater.autoDownload).toBe(false);
     expect(updater.autoInstallOnAppQuit).toBe(false);
-    expect(updater.allowPrerelease).toBe(false); // Stable unless the user picks Beta or Alpha
     expect(updater.downloadUpdate).toHaveBeenCalledTimes(1);
   });
 
@@ -115,6 +120,7 @@ describe('UpdateInstallService with a namespace-shaped module', () => {
     const outcome = await new UpdateInstallService(oldLoader).download();
     expect(outcome).toEqual({
       status: 'error',
+      reason: 'other',
       message: expect.stringContaining("Cannot set properties of undefined (setting 'autoDownload')"),
     });
   });
@@ -127,7 +133,7 @@ describe('UpdateInstallService with a namespace-shaped module', () => {
 
   it('install() quits through the loaded updater', async () => {
     const updater = fakeUpdater();
-    const service = new UpdateInstallService(() => updater as unknown as AppUpdater);
+    const service = new UpdateInstallService(() => updater as unknown as AppUpdater, found('1.0.0-beta.3'));
     await service.download();
     service.install();
     expect(updater.quitAndInstall).toHaveBeenCalledWith(false, true);
@@ -139,42 +145,62 @@ describe('UpdateInstallService with a namespace-shaped module', () => {
     const dev = fakeUpdater();
     expect((await new UpdateInstallService(() => dev as unknown as AppUpdater).download()).status).toBe('downloaded');
     expect(dev.forceDevUpdateConfig).toBe(true);
+    expect(dev.setFeedURL).not.toHaveBeenCalled();
     expect(fs.readFileSync(dev.updateConfigPath, 'utf8')).toContain('url: "http://127.0.0.1:1234"');
 
     appState.packaged = true; // a shipped app ignores the variable
     const shipped = fakeUpdater();
-    await new UpdateInstallService(() => shipped as unknown as AppUpdater).download();
+    await new UpdateInstallService(() => shipped as unknown as AppUpdater, found('1.0.0-beta.3')).download();
     expect(shipped.forceDevUpdateConfig).toBe(false);
   });
 });
 
-describe('UpdateInstallService release channel', () => {
-  const run = async (version: string, chosen: 'stable' | 'beta' | 'alpha' | undefined) => {
-    appState.version = version;
+describe('UpdateInstallService release choice', () => {
+  const run = async (find: () => Promise<UpdateCheckOutcome>, updater = fakeUpdater()) => ({
+    updater,
+    outcome: await new UpdateInstallService(() => updater as unknown as AppUpdater, find).download(),
+  });
+
+  // 1.0.2: electron-updater's GitHub lookup reads a feed that lists the tag of a draft release.
+  it('downloads exactly the release the check found, not whatever the public feed lists', async () => {
+    const { updater } = await run(found('1.0.2-beta.2'));
+    expect(updater.setFeedURL).toHaveBeenCalledWith({
+      provider: 'generic',
+      url: 'https://github.com/KeepThyHeart/bible/releases/download/v1.0.2-beta.2',
+      useMultipleRangeRequest: false,
+    });
+    expect([updater.channel, updater.allowDowngrade]).toEqual(['latest', false]);
+  });
+
+  it.each([
+    [{ status: 'offline', host: 'h' }, { status: 'blocked' }],
+    [{ status: 'error', message: 'HTTP 503', host: 'h' }, { status: 'error', reason: 'network' }],
+    [{ status: 'up-to-date', currentVersion: '1', latestVersion: '1', host: 'h' }, { status: 'error', reason: 'unavailable' }],
+  ] as [UpdateCheckOutcome, object][])('downloads nothing when the check answers %o', async (answer, expected) => {
+    const { updater, outcome } = await run(async () => answer);
+    expect(outcome).toMatchObject(expected);
+    expect(updater.checkForUpdates).not.toHaveBeenCalled();
+  });
+
+  it('gives a failed download a reason', async () => {
     const updater = fakeUpdater();
-    await new UpdateInstallService(() => updater as unknown as AppUpdater, () => chosen).download();
-    appState.version = '1.0.0-beta.2';
-    return updater;
-  };
-
-  it('defaults to Stable when nothing was chosen, even on a beta build', async () => {
-    const u = await run('1.0.0-beta.2', undefined);
-    expect([u.allowPrerelease, u.channel, u.allowDowngrade]).toEqual([false, 'latest', false]);
+    updater.checkForUpdates.mockRejectedValue(new Error('net::ERR_INTERNET_DISCONNECTED'));
+    expect((await run(found('1.0.0-beta.3'), updater)).outcome).toMatchObject({ status: 'error', reason: 'network' });
   });
+});
 
-  it('Stable: no pre-releases, latest.yml, no downgrade', async () => {
-    const u = await run('1.0.0-beta.2', 'stable');
-    expect(u.allowPrerelease).toBe(false);
-    expect(u.channel).toBe('latest');
-    expect(u.allowDowngrade).toBe(false);
-  });
-
-  it('Beta / Alpha: pre-releases on, channel named, no downgrade', async () => {
-    const beta = await run('1.0.0', 'beta');
-    expect([beta.allowPrerelease, beta.channel, beta.allowDowngrade]).toEqual([true, 'beta', false]);
-    const alpha = await run('1.0.0-beta.2', 'alpha');
-    expect([alpha.allowPrerelease, alpha.channel, alpha.allowDowngrade]).toEqual([true, 'alpha', false]);
-  });
+describe('classifyUpdateError', () => {
+  const err = (message: string, extra: object = {}) => Object.assign(new Error(message), extra);
+  it.each([
+    [err('Cannot find latest.yml: HttpError: 404', { code: 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND' }), 'unavailable'],
+    [err('404 Not Found', { statusCode: 404 }), 'unavailable'],
+    [err('503', { statusCode: 503 }), 'network'],
+    [err('net::ERR_NAME_NOT_RESOLVED'), 'network'],
+    [err('connect failed', { code: 'ECONNRESET' }), 'network'],
+    [err('sha512 checksum mismatch', { code: 'ERR_CHECKSUM_MISMATCH' }), 'other'],
+    [err('ENOSPC: no space left\n at x timeout.js'), 'other'],
+    [undefined, 'other'],
+  ])('%s -> %s', (error, reason) => expect(classifyUpdateError(error)).toBe(reason));
 });
 
 describe('resolveUnsupportedReason: store installs', () => {

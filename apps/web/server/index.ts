@@ -33,6 +33,7 @@ import './routes/feedbackRoutes.js';
 import './routes/desktopReportRoutes.js';
 import { getRegisteredRoutes, getRegisteredBodyParsers, getSelfParsedPaths } from './routes/routeRegistry.js';
 import { loadServerModules, listServerModules, disabledModuleIds } from './modules/loadServerModules.js';
+import { resolveWebReleaseProfile } from './releaseProfiles.js';
 import { createUnavailableRoutes } from './modules/unavailableRoutes.js';
 import { stopUsageStats } from './modules/usage-stats/runtime.js';
 import type { ISearchPipeline, IVectorSearch } from '@bible/core';
@@ -260,7 +261,10 @@ app.use((req, res, next) => {
 // Feature modules (task 0113): enabled modules' route files import and self-register here
 // (mounting stays below). Loaded this early so a module's body parsers, registered
 // through `registerBodyParser`, go ahead of the global parser.
-await loadServerModules({ flags: siteConfig.flags, featureModules: siteConfig.featureModules });
+// The release profile's allowlist (releaseProfiles.ts): unlisted modules are off here and in the browser.
+const releaseProfile = resolveWebReleaseProfile();
+logger.info(`Release profile: ${releaseProfile.name}`);
+await loadServerModules({ flags: siteConfig.flags, featureModules: siteConfig.featureModules, enabledModules: releaseProfile.enabledModules });
 
 // Body size limits (item #5)
 // A route that carries more than 100 KB (the presenter notes document) gets its own
@@ -428,8 +432,10 @@ app.get('/api/version', (_req, res) => {
 
 app.get('/api/config', (_req, res) => {
   // `modules.disabled`: server feature modules that are off, so the client can treat them as off too.
+  // `modules.enabledOnly`: the release allowlist, so the browser switches off every client module not on it.
   const disabled = disabledModuleIds(siteConfig.featureModules);
-  res.json({ ...siteConfig.getClientConfig(), modules: { disabled } });
+  const enabledOnly = releaseProfile.enabledModules === '*' ? {} : { enabledOnly: releaseProfile.enabledModules };
+  res.json({ ...siteConfig.getClientConfig(), modules: { disabled, ...enabledOnly } });
 });
 
 // Plugin system — discover and activate server-side plugins

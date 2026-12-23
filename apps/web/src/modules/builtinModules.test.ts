@@ -75,3 +75,35 @@ describe('web app boot without the site config', () => {
     expect(enabled).not.toContain('present');
   }, 60_000);
 });
+
+/** The release allowlist (`modules.enabledOnly`, server `releaseProfiles.ts`): unlisted and future modules are off. */
+describe('web app boot with a release allowlist', () => {
+  it('switches off every module not on the list, and nothing on it', async () => {
+    vi.resetModules();
+    const { setClientConfig } = await import('../utils/clientConfig');
+    const { WEB_RELEASE_PROFILES } = await import('../../server/releaseProfiles');
+    const allowed = WEB_RELEASE_PROFILES.base!.enabledModules as readonly string[];
+    setClientConfig({ modules: { disabled: [], enabledOnly: allowed } });
+    const { registerBuiltinModules } = await import('./builtinModules');
+    const host = await import('./moduleHost');
+    registerBuiltinModules();
+    const all = host.featureModules.list();
+    for (const m of all) {
+      if (!allowed.includes(m.id)) expect(m, m.id).toMatchObject({ enabled: false, offReason: 'override' });
+    }
+    // Listed modules are not switched off by the list (flagged ones may still be off by flag).
+    for (const m of all.filter((x) => allowed.includes(x.id))) expect(m.offReason, m.id).not.toBe('override');
+    for (const id of ['annotations', 'memory', 'accounts']) expect(all.find((m) => m.id === id)?.enabled, id).toBe(false);
+  }, 60_000);
+});
+
+describe('web release profile ids', () => {
+  it('names only real modules (a typo would silently drop a shipped module)', async () => {
+    vi.resetModules();
+    const { WEB_RELEASE_PROFILES } = await import('../../server/releaseProfiles');
+    const { BUILTIN_MODULES } = await import('./builtinModules');
+    const { serverModules } = await import('../../server/modules/serverModules');
+    const known = new Set([...BUILTIN_MODULES.map((m) => m.manifest.id), ...serverModules.map((m) => m.manifest.id)]);
+    for (const id of WEB_RELEASE_PROFILES.base!.enabledModules as readonly string[]) expect(known.has(id), id).toBe(true);
+  }, 60_000);
+});

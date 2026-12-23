@@ -1,14 +1,17 @@
 /**
- * The custom plan editor (task 0222, R6): a drill-in view to make or edit a hand-made reading plan. The plan is
- * its list of days; each day holds passages. "Fill automatically" generates days into the same list.
+ * The custom plan editor (task 0222, R6; reworked in task 0281 R3): a drill-in view to make or edit a hand-made
+ * reading plan. A new plan starts with one choice: "Type my own list" (one line per day) or "Help me build one"
+ * (three small steps). Both end here in the editor, where the plan is its list of days and each day holds
+ * passages; Back from the editor returns to the list or the last step with everything kept.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ReadingPlans } from '@bible/core/browser';
-import { Dialog, MessageBox, Notice, ReadingPlanAutoFillForm, ReadingPlanDayEditor } from '@bible/ui';
-import type { ReadingPlanAutoFillFormLabels, ReadingPlanDayEditorLabels } from '@bible/ui';
+import { DEFAULT_GUIDED_CHOICES, MessageBox, Notice, ReadingPlanDayEditor, ReadingPlanDayListInput, ReadingPlanGuidedBuilder } from '@bible/ui';
+import type { GuidedChoices, GuidedStep, PickItem, ReadingPlanDayEditorLabels } from '@bible/ui';
 import { useI18n } from '../../../contexts/useI18n';
 import { getReadingPlanService } from '../readingPlansAPI';
 import type { ReadingPlanLabelSet } from './useReadingPlanLabels';
+import { useGuidedBuilderLabels, useDayListLabels } from './planBuilderLabels';
 
 export interface PlanEditorViewProps {
   /** null = a new plan; else the `user:` plan key to edit. */
@@ -20,11 +23,22 @@ export interface PlanEditorViewProps {
   /** The plan was deleted (after the reader confirmed). */
   onDeleted: () => void;
   onError: (message: string | null) => void;
+  /** First day of the week in day pickers (0 = Sunday). */
+  firstWeekday?: 0 | 1;
+}
+
+/** Where a new plan is in its making; an existing plan is always in `edit`. */
+type Stage = 'choose' | 'type' | 'guided' | 'edit';
+
+/** A name from the guided picks: "Old Testament, Psalms" (three at most). */
+function suggestName(picks: readonly PickItem[], pickName: (p: PickItem) => string): string {
+  const names = picks.slice(0, 3).map(pickName);
+  return picks.length > 3 ? `${names.join(', ')}, …` : names.join(', ');
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClose, onSaved, onDeleted, onError }) => {
+const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClose, onSaved, onDeleted, onError, firstWeekday }) => {
   const { t, locale } = useI18n();
   const service = getReadingPlanService();
   const [loaded, setLoaded] = useState(planKey === null);
@@ -32,7 +46,17 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
   const [days, setDays] = useState<ReadingPlans.PlanDay[]>(planKey === null ? [{ readings: [] }] : []);
   const [followed, setFollowed] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [fillOpen, setFillOpen] = useState(false);
+  const [stage, setStage] = useState<Stage>(planKey === null ? 'choose' : 'edit');
+  /** How the days of a new plan were made: Back from the editor returns there. */
+  const [source, setSource] = useState<'type' | 'guided' | null>(null);
+  const [listText, setListText] = useState('');
+  const [choices, setChoices] = useState<GuidedChoices>(DEFAULT_GUIDED_CHOICES);
+  const [step, setStep] = useState<GuidedStep>(1);
+  /** The days were changed in the editor after they were made (Back would lose that). */
+  const [editedSinceMade, setEditedSinceMade] = useState(false);
+  const [backOpen, setBackOpen] = useState(false);
+  /** The name the builder last suggested: replaced on a rebuild until the reader changes it. */
+  const suggested = useRef<string | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -40,7 +64,13 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
 
   // The control that opened the editor is gone: take focus (never leave it on <body>).
   const headingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { headingRef.current?.focus({ preventScroll: true }); }, []);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+    rootRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [stage, step]);
+  const guidedLabels = useGuidedBuilderLabels();
+  const listLabels = useDayListLabels();
 
   useEffect(() => {
     if (planKey === null) return undefined;
@@ -62,7 +92,21 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planKey, service]);
 
-  const changeDays = (next: ReadingPlans.PlanDay[]) => { setDays(next); setDirty(true); setProblem(null); };
+  const changeDays = (next: ReadingPlans.PlanDay[]) => { setDays(next); setDirty(true); setProblem(null); setEditedSinceMade(true); };
+
+  /** Days made by the list or the guided builder: into the editor (Back returns to `from`). */
+  const made = (next: ReadingPlans.PlanDay[], from: 'type' | 'guided') => {
+    setDays(next);
+    setDirty(true);
+    setProblem(null);
+    setEditedSinceMade(false);
+    setSource(from);
+    if (from === 'guided' && (!name.trim() || name === suggested.current)) {
+      suggested.current = suggestName(choices.picks, (p) => (p.kind === 'group' ? guidedLabels.groupNames[p.key] : labels.bookName(p.book)));
+      setName(suggested.current);
+    }
+    setStage('edit');
+  };
 
   const dayLabels = useMemo<Partial<ReadingPlanDayEditorLabels>>(() => ({
     list: t('readingPlans.editor.daysTitle'),
@@ -84,49 +128,27 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
     empty: t('readingPlans.editor.empty'),
   }), [t]);
 
-  const fillLabels = useMemo<Partial<ReadingPlanAutoFillFormLabels>>(() => ({
-    intro: t('readingPlans.autofill.intro'),
-    whatToRead: t('readingPlans.builder.whatToRead'),
-    wholeBible: t('readingPlans.builder.wholeBible'),
-    oldTestament: t('readingPlans.builder.oldTestament'),
-    newTestament: t('readingPlans.builder.newTestament'),
-    gospels: t('readingPlans.builder.gospels'),
-    clear: t('readingPlans.builder.clear'),
-    books: t('readingPlans.builder.books'),
-    booksHint: t('readingPlans.autofill.booksHint'),
-    order: t('readingPlans.builder.order'),
-    orderCanonical: t('readingPlans.builder.orderCanonical'),
-    orderChronological: t('readingPlans.builder.orderChronological'),
-    pace: t('readingPlans.builder.pace'),
-    paceDays: t('readingPlans.builder.paceDays'),
-    paceEndDate: t('readingPlans.builder.paceEndDate'),
-    paceChapters: t('readingPlans.builder.paceChapters'),
-    paceVerses: t('readingPlans.builder.paceVerses'),
-    split: t('readingPlans.builder.split'),
-    splitChapter: t('readingPlans.builder.splitChapter'),
-    splitVerse: t('readingPlans.builder.splitVerse'),
-    preview: t('readingPlans.builder.preview'),
-    chooseSomething: t('readingPlans.builder.chooseSomething'),
-    errorEmptyScope: t('readingPlans.builder.error.emptyScope'),
-    errorInvalidRange: t('readingPlans.builder.error.invalidRange'),
-    errorInvalidPace: t('readingPlans.builder.error.invalidPace'),
-    errorTooManyDays: t('readingPlans.builder.error.tooManyDays'),
-    errorTooManyReadings: t('readingPlans.builder.error.tooManyReadings'),
-    previewSummary: (d, minutes) => t('readingPlans.builder.previewSummary', { days: d, minutes }),
-    previewDay: (day, readings) => t('readingPlans.builder.previewDay', { day, readings }),
-    noteSplit: t('readingPlans.autofill.noteSplit'),
-    noteFewerDays: (d) => t('readingPlans.autofill.noteFewerDays', { days: d }),
-    replace: t('readingPlans.autofill.replace'),
-    append: (afterDay) => t('readingPlans.autofill.append', { day: afterDay }),
-    apply: t('readingPlans.autofill.apply'),
-    cancel: t('readingPlans.card.cancel'),
-  }), [t]);
-
   const totalReadings = days.reduce((n, d) => n + d.readings.length, 0);
   const totalVerses = days.reduce((n, d) => n + d.readings.reduce((m, r) => m + ReadingPlans.readingVerseCount(r), 0), 0);
   const minutes = days.length > 0 ? ReadingPlans.estimateMinutes(totalVerses / days.length) : 0;
 
-  const leave = () => { if (dirty) setDiscardOpen(true); else onClose(); };
+  // Anything typed or chosen counts as work to confirm before leaving.
+  const hasWork = dirty || listText.trim() !== '' || choices.picks.length > 0;
+  const leave = () => { if (hasWork) setDiscardOpen(true); else onClose(); };
+  /** One step back: editor -> list or last guided step; a step -> the step before; the first choice -> out. */
+  const goBack = () => {
+    if (stage === 'edit' && planKey === null) {
+      if (editedSinceMade) setBackOpen(true);
+      else setStage(source ?? 'choose');
+    } else if (stage === 'guided' && step > 1) {
+      setStep((step - 1) as GuidedStep);
+    } else if (stage === 'type' || stage === 'guided') {
+      setStage('choose');
+    } else {
+      leave();
+    }
+  };
+  const backFromEditor = () => { setBackOpen(false); setEditedSinceMade(false); setStage(source ?? 'choose'); };
 
   const save = async () => {
     if (saving) return;
@@ -165,23 +187,10 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
     }
   };
 
-  // Days the user has really written: trailing empty days (the blank day 1 of a new plan) do not count.
-  const authoredDays = useMemo(() => {
-    let n = days.length;
-    while (n > 0 && days[n - 1].readings.length === 0) n--;
-    return n;
-  }, [days]);
-  const [pendingReplace, setPendingReplace] = useState<ReadingPlans.PlanDay[] | null>(null);
-  const applyFill = (filled: ReadingPlans.PlanDay[], mode: 'replace' | 'append') => {
-    if (mode === 'replace' && authoredDays > 0) { setPendingReplace(filled); return; } // ask first: it removes hand-made days
-    changeDays(mode === 'replace' ? filled : [...days.slice(0, authoredDays), ...filled]);
-    setFillOpen(false);
-  };
-
   return (
-    <div className="flex flex-col gap-md" data-testid="plan-editor" aria-busy={loaded ? undefined : 'true'}>
+    <div ref={rootRef} className="flex flex-col gap-md" data-testid="plan-editor" data-stage={stage} aria-busy={loaded ? undefined : 'true'}>
       <div className="flex items-center gap-sm">
-        <button type="button" className="kth-back" onClick={leave}>
+        <button type="button" className="kth-back" onClick={goBack}>
           <span className="kth-back__icon" aria-hidden="true">{'‹'}</span>
           {t('readingPlans.nav.back')}
         </button>
@@ -189,8 +198,42 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
         <span className="kth-badge">{t('readingPlans.add.experimental')}</span>
       </div>
 
-      {loaded ? (
+      {stage === 'choose' ? (
+        <div className="kth-rp-builder">
+          <p className="kth-rp-builder__muted">{t('readingPlans.create.chooseIntro')}</p>
+          <div className="kth-rp-builder__ways">
+            <button type="button" className="kth-rp-builder__way" onClick={() => setStage('type')}>
+              <span className="kth-rp-builder__way-title">{t('readingPlans.create.typeTitle')}</span>
+              <span className="kth-rp-builder__way-body">{t('readingPlans.create.typeBody')}</span>
+            </button>
+            <button type="button" className="kth-rp-builder__way" onClick={() => { setStep(1); setStage('guided'); }}>
+              <span className="kth-rp-builder__way-title">{t('readingPlans.create.guidedTitle')}</span>
+              <span className="kth-rp-builder__way-body">{t('readingPlans.create.guidedBody')}</span>
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {stage === 'type' ? (
+        <ReadingPlanDayListInput value={listText} onChange={setListText} onBack={goBack}
+          onNext={(d) => made(d, 'type')} locale={locale} bookName={labels.bookName} labels={listLabels} />
+      ) : null}
+
+      {stage === 'guided' ? (
+        <ReadingPlanGuidedBuilder value={choices} onChange={setChoices} step={step} onStep={setStep} onBack={goBack}
+          onBuild={(d) => made(d, 'guided')} today={service.today()} bookName={labels.bookName}
+          weekdayNames={labels.weekdayNames} firstWeekday={firstWeekday} labels={guidedLabels} />
+      ) : null}
+
+      {loaded && stage === 'edit' ? (
         <>
+          {source === 'guided' ? (
+            <div className="kth-rp-builder__head">
+              <span className="kth-rp-builder__step">{guidedLabels.stepOf(4, 4)}</span>
+              <h3 className="kth-rp-builder__title">{t('readingPlans.create.reviewTitle')}</h3>
+            </div>
+          ) : null}
+          {source !== null ? <p className="kth-text-muted text-sm m-0">{t('readingPlans.create.reviewIntro')}</p> : null}
           {followed ? <Notice tone="info">{t('readingPlans.editor.followedNote')}</Notice> : null}
 
           <div className="kth-field">
@@ -201,15 +244,18 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
           </div>
 
           <section className="flex flex-col gap-xs">
-            <div className="flex items-center gap-sm">
-              <h3 className="text-sm font-semibold m-0 flex-1">{t('readingPlans.editor.daysTitle')}</h3>
-              <button type="button" className="kth-btn" onClick={() => setFillOpen(true)}>{t('readingPlans.editor.autoFill')}</button>
-            </div>
+            <h3 className="text-sm font-semibold m-0">{t('readingPlans.editor.daysTitle')}</h3>
             <p className="kth-text-muted text-sm m-0">{t('readingPlans.editor.daysHint')}</p>
             <ReadingPlanDayEditor days={days} onChange={changeDays} locale={locale} bookName={labels.bookName} labels={dayLabels} />
           </section>
 
-          <div className="sticky bottom-0 flex flex-col gap-sm py-sm" style={{ backgroundColor: 'var(--theme-bg-primary)', borderBlockStart: '1px solid var(--theme-border, currentColor)' }}>
+          {/* Sticks to the very bottom of the page's scroll area: it reaches into the page's bottom padding, so no
+              day shows through underneath it. */}
+          <div className="sticky flex flex-col gap-sm" style={{
+            insetBlockEnd: 'calc(-1 * var(--kth-space-4))', marginBlockEnd: 'calc(-1 * var(--kth-space-4))',
+            paddingBlock: 'var(--kth-space-2) calc(var(--kth-space-2) + var(--kth-space-4))',
+            backgroundColor: 'var(--theme-bg-primary)', borderBlockStart: '1px solid var(--theme-border, currentColor)',
+          }}>
             {problem ? <Notice tone="error" role="alert">{problem}</Notice> : null}
             <div className="flex flex-wrap items-center gap-sm">
               <span className="kth-text-muted text-sm flex-1">
@@ -218,6 +264,7 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
               {planKey !== null ? (
                 <button type="button" className="kth-btn kth-btn--danger" disabled={saving} onClick={() => setDeleteOpen(true)}>{t('readingPlans.action.confirmDelete')}</button>
               ) : null}
+              {source !== null ? <button type="button" className="kth-btn" onClick={goBack}>{t('readingPlans.nav.back')}</button> : null}
               <button type="button" className="kth-btn" onClick={leave}>{t('readingPlans.card.cancel')}</button>
               <button type="button" className="kth-btn kth-btn--primary" disabled={saving} onClick={() => void save()}>{t('readingPlans.editor.save')}</button>
             </div>
@@ -225,16 +272,10 @@ const PlanEditorView: React.FC<PlanEditorViewProps> = ({ planKey, labels, onClos
         </>
       ) : null}
 
-      <Dialog open={fillOpen} onClose={() => setFillOpen(false)} title={t('readingPlans.autofill.title')} size="lg">
-        <ReadingPlanAutoFillForm today={service.today()} existingDays={authoredDays} onApply={applyFill}
-          onCancel={() => setFillOpen(false)} bookName={labels.bookName} labels={fillLabels} />
-      </Dialog>
-
-      <MessageBox open={pendingReplace !== null} title={t('readingPlans.editor.replaceTitle')} tone="danger"
-        message={t('readingPlans.editor.replaceBody', { count: authoredDays })}
-        confirmLabel={t('readingPlans.autofill.replace')} cancelLabel={t('readingPlans.card.cancel')}
-        onConfirm={() => { if (pendingReplace) changeDays(pendingReplace); setPendingReplace(null); setFillOpen(false); }}
-        onCancel={() => setPendingReplace(null)} />
+      <MessageBox open={backOpen} title={t('readingPlans.create.backTitle')} tone="danger"
+        message={t(source === 'type' ? 'readingPlans.create.backBodyList' : 'readingPlans.create.backBodySteps')}
+        confirmLabel={t('readingPlans.create.backConfirm')} cancelLabel={t('readingPlans.editor.keepEditing')}
+        onConfirm={backFromEditor} onCancel={() => setBackOpen(false)} />
 
       <MessageBox open={deleteOpen} tone="danger" busy={saving} title={t('readingPlans.add.deleteTitle')}
         message={`${t('readingPlans.library.deleteConfirm', { name })} ${t('readingPlans.add.deleteBody')}`}

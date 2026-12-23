@@ -246,7 +246,8 @@ test.describe('Bible pane chrome', () => {
         `no ${locale} catalog in apps/desktop/locales yet`,
       );
       await expect(window.locator('[data-testid="app-loaded"]')).toBeAttached({ timeout: 30000 });
-      await window.evaluate((value: string) => globalThis.localStorage.setItem('bible.ui.locale', value), locale);
+      // Every non-English catalog is a draft for now: opt in, as a tester would.
+      await window.evaluate((value: string) => { globalThis.localStorage.setItem('bible.allowDraftLocales', '1'); globalThis.localStorage.setItem('bible.ui.locale', value); }, locale);
       await window.reload();
       await window.waitForSelector('[data-testid="app-loaded"]', { timeout: 30000 });
       await window.waitForSelector('[data-testid^="verse-"]', { timeout: 30000 });

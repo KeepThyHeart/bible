@@ -22,6 +22,7 @@ import { useSessionStore } from '../stores/useSessionStore';
 import { useBibleStore } from '../stores/useBibleStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useIsAppActive } from '../apps/appHost';
+import { useBibleTabShortcuts } from '../hooks/useBibleTabShortcuts';
 import { DEFAULT_LAYOUT_PRESET_ID } from '../presets';
 import { zeroSizedGroupIds } from '../services/PresetApplier';
 import { sanitizeDockviewState, type LayoutRepairLogEntry } from '../services/LayoutStateSanitizer';
@@ -242,6 +243,7 @@ const DockviewLayout: React.FC<DockviewLayoutProps> = ({ savedLayout, layoutDeci
   const apiRef = useRef<DockviewApi | null>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const studyActive = useIsAppActive('study');
+  useBibleTabShortcuts(studyActive);
   const restoredFromSavedRef = useRef(false);
   // Incremented each time onReady fires; drives the layout-init effect.
   const [apiVersion, setApiVersion] = useState(0);

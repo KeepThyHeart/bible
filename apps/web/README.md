@@ -147,6 +147,17 @@ a public deployment:
 
 `features.timeline` and `features.quiz` (both off by default) show the Timeline and Quiz tabs. The Quiz tab needs an installed `quiz` module; the web app keeps quiz progress in memory only and saves nothing in the browser.
 
+#### Release profile: which modules exist at all (`BIBLE_RELEASE_PROFILE`)
+
+Like the desktop's `release-profiles.json`, the web has an allowlist of feature-module ids, in `server/releaseProfiles.ts`. A module not on the active profile, including any module added later, is off: the server does not load it, and `/api/config` sends the list as `modules.enabledOnly`, so the browser switches off every client module not on it. A listed module still needs its own feature flag, and `featureModules` (below) can still switch it off; neither can switch on a module the profile leaves out.
+
+| Profile | Modules |
+|---|---|
+| `base` | what the web shipped in 1.0.1: `host-panes`, `host-ui`, `downloads`, `notifications`, `similar`, `present`, `games`, `word-study`, `xref-graph`, `measures`, `keyword-marks`, `genealogy`, `timeline`, `quiz`, `audio`, `usage-stats`. Not yet: `annotations`, `memory`, `accounts`. |
+| `full` | every module |
+
+`BIBLE_RELEASE_PROFILE` picks one. Unset, it is `base` when `NODE_ENV=production` (every real deployment, see `deploy/systemd/kth-web.service`) and `full` otherwise (development, the end-to-end suites). An unknown name falls back to `base`. A test site that should show unreleased modules (accounts, for example) sets `BIBLE_RELEASE_PROFILE=full`. To ship a module on the web, add its id to `base`.
+
 #### Turning feature modules off per site (`featureModules`)
 
 Each site reads its own `data/site-config.json` at server start, so a public site and a QA site (separate checkouts or deploys) can differ. `featureModules` maps a module id to a boolean and works in every `NODE_ENV`, production included:
@@ -229,6 +240,7 @@ Deployments that predate `site-config.json` still read `server-config.json` from
 | `PORT` | `3100` | Express server port |
 | `BIBLE_DATA_DIR` | `data` (repo root) | Data directory (main.db, site-config.json, semantic indexes, etc.) |
 | `BIBLE_MODULES_DIR` | `data` (repo root) | Parent of `modules/` directory containing module .db files |
+| `BIBLE_RELEASE_PROFILE` | `base` in production, else `full` | Feature-module allowlist (`server/releaseProfiles.ts`); see "Release profile" above |
 | `NO_AUTH` | — | Set to `1` to disable password gate |
 | `SITE_PASSWORD` | — | Override password (alternative to server-config.json) |
 

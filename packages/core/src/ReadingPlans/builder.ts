@@ -10,6 +10,7 @@ import type { BuilderSpec, BuilderTrackSpec, IsoDate, PlanDay, Reading, ScopeRan
 import { ALL_WEEKDAYS } from './types';
 import { countVerses, estimateMinutes, isValidVerseId, nextVerse, splitByBook, splitVid, versesBetween, versesInChapter } from './versification';
 import { addDays, parseIsoDate, weekdayOf } from './dates';
+import { isSharedParagraphStart } from '../Services/Paragraphs/paragraphBreaks';
 
 export type PlanBuildErrorCode = 'empty_scope' | 'invalid_range' | 'invalid_pace' | 'too_many_days' | 'too_many_readings';
 
@@ -147,9 +148,14 @@ export function countReadingDays(start: IsoDate, end: IsoDate, readingDays: read
   return n;
 }
 
-function resolveDayCount(spec: BuilderSpec, streams: Stream[]): number {
+/**
+ * The plan's number of days. Together (the default), every track runs the whole plan, so an amount a day is
+ * measured on the longest track. Alternating, each day reads one track, so the tracks' days add up.
+ */
+function resolveDayCount(spec: BuilderSpec, streams: Stream[], alternate = false): number {
   const pace = spec.pace;
-  const maxVerses = Math.max(...streams.map((s) => s.verses.length));
+  const combine = (per: number[]) => (alternate ? per.reduce((a, b) => a + b, 0) : Math.max(...per));
+  const maxVerses = combine(streams.map((s) => s.verses.length));
   let days: number;
   switch (pace.by) {
     case 'days':
@@ -160,11 +166,11 @@ function resolveDayCount(spec: BuilderSpec, streams: Stream[]): number {
       break;
     case 'chaptersPerDay':
       if (!Number.isInteger(pace.chapters) || pace.chapters < 1) throw new PlanBuildError('invalid_pace', 'Chapters per day must be a whole number');
-      days = Math.max(...streams.map((s) => Math.ceil(unitEnds(s).length / pace.chapters)));
+      days = combine(streams.map((s) => Math.ceil(unitEnds(s).length / pace.chapters)));
       break;
     case 'versesPerDay':
       if (!Number.isInteger(pace.verses) || pace.verses < 1) throw new PlanBuildError('invalid_pace', 'Verses per day must be a whole number');
-      days = Math.ceil(maxVerses / pace.verses);
+      days = combine(streams.map((s) => Math.ceil(s.verses.length / pace.verses)));
       break;
     default:
       throw new PlanBuildError('invalid_pace', 'Unknown pace');
@@ -243,6 +249,71 @@ function cutsVerse(s: Stream, days: number): number[] {
   return out;
 }
 
+/** Cut rank of a paragraph end that is not also a chapter or piece end (between verse and chapter). */
+const RANK_PARAGRAPH = 1.5;
+
+/** Does a paragraph (the shared, version-independent breaks) start right after `v`, in the same chapter? */
+function endsParagraph(v: VerseIdNumber): boolean {
+  const n = nextVerse(v);
+  return n !== null && Math.floor(n / 1000) === Math.floor(v / 1000) && isSharedParagraphStart(n);
+}
+
+/**
+ * Paragraph mode: days end only at a paragraph, chapter or piece end, balanced by verse count. Within the verse
+ * tolerance a better end wins (piece > chapter > paragraph), else the end nearest the target. Null when there are
+ * fewer such ends than days (the caller then cuts by verse).
+ */
+/** Where a paragraph-mode day may end (indexes into the stream) and how good each end is. */
+function paragraphEnds(s: Stream): { ends: number[]; rank: number[] } {
+  const ends: number[] = [];
+  const rank: number[] = [];
+  for (let i = 0; i < s.verses.length; i++) {
+    const r = s.priority[i] >= PRIORITY_CHAPTER ? s.priority[i] : endsParagraph(s.verses[i]) ? RANK_PARAGRAPH : 0;
+    if (r > 0) {
+      ends.push(i);
+      rank.push(r);
+    }
+  }
+  return { ends, rank };
+}
+
+function cutsParagraph(s: Stream, days: number): number[] | null {
+  const { ends, rank } = paragraphEnds(s);
+  if (ends.length < days) return null;
+  const total = s.verses.length;
+  const tol = Math.max(0.5, (total / days) * 0.3);
+  const out: number[] = [];
+  let prevJ = -1;
+  for (let k = 1; k < days; k++) {
+    const target = (k * total) / days;
+    const maxJ = ends.length - 1 - (days - k);
+    let best = -1;
+    let bestRank = -1;
+    let bestDist = Infinity;
+    let nearest = prevJ + 1;
+    let nearestDist = Infinity;
+    for (let j = prevJ + 1; j <= maxJ; j++) {
+      const pos = ends[j] + 1;
+      const dist = Math.abs(pos - target);
+      if (dist < nearestDist) {
+        nearest = j;
+        nearestDist = dist;
+      }
+      if (dist <= tol && (rank[j] > bestRank || (rank[j] === bestRank && dist < bestDist))) {
+        best = j;
+        bestRank = rank[j];
+        bestDist = dist;
+      }
+      if (pos > target + tol) break;
+    }
+    const pick = best >= 0 ? best : nearest;
+    out.push(ends[pick]);
+    prevJ = pick;
+  }
+  out.push(total - 1);
+  return out;
+}
+
 /** Turn a run of verses into readings: contiguous verses in one book become one range. */
 export function versesToReadings(verses: readonly VerseIdNumber[], track?: string): Reading[] {
   const out: Reading[] = [];
@@ -257,13 +328,15 @@ export function versesToReadings(verses: readonly VerseIdNumber[], track?: strin
   return out;
 }
 
-function buildTrack(s: Stream, days: number, spec: BuilderSpec, track?: string): Reading[][] {
+function buildTrack(s: Stream, days: number, spec: BuilderSpec, track?: string, balanced = false): Reading[][] {
   if (s.verses.length === 0) return Array.from({ length: days }, () => []);
   const effectiveDays = Math.min(days, s.verses.length);
   let cuts: number[] | null = null;
   if (spec.split === 'chapter') {
-    const perDay = spec.pace.by === 'chaptersPerDay' ? spec.pace.chapters : undefined;
+    const perDay = spec.pace.by === 'chaptersPerDay' && !balanced ? spec.pace.chapters : undefined;
     cuts = cutsChapter(s, effectiveDays, perDay);
+  } else if (spec.split === 'paragraph') {
+    cuts = cutsParagraph(s, effectiveDays);
   }
   if (!cuts) cuts = cutsVerse(s, effectiveDays);
   const out: Reading[][] = [];
@@ -287,17 +360,91 @@ export function buildPlanDays(spec: BuilderSpec, options: BuildOptions = {}): Pl
   for (const t of tracks) for (const r of t.scope) validateRange(r);
   const streams = tracks.map((t) => toStream(orderScope(t.scope, spec.order, options.chronology)));
   if (streams.every((s) => s.verses.length === 0)) throw new PlanBuildError('empty_scope', 'Nothing to read');
-  const days = resolveDayCount(spec, streams);
-  const perTrack = streams.map((s, i) => buildTrack(s, days, spec, tracks[i].id));
+  const alternate = spec.trackMode === 'alternate' && streams.length > 1;
+  let days = resolveDayCount(spec, streams, alternate);
+  // Taking turns, every stream needs at least one day of its own.
+  if (alternate) days = Math.max(days, streams.filter((s) => s.verses.length > 0).length);
+  const perDay: Reading[][] = alternate
+    ? alternateDays(streams, days, spec, tracks.map((t) => t.id))
+    : zipTracks(streams.map((s, i) => (spec.evenDays && streams.length > 1
+      ? spreadTrack(s, days, spec, tracks[i].id)
+      : buildTrack(s, days, spec, tracks[i].id))), days);
   const out: PlanDay[] = [];
-  for (let d = 0; d < days; d++) {
-    const readings = perTrack.flatMap((t) => t[d] ?? []);
+  for (const readings of perDay) {
     if (readings.length > MAX_READINGS_PER_DAY) {
       throw new PlanBuildError('too_many_readings', `A day can have at most ${MAX_READINGS_PER_DAY} separate passages`);
     }
     out.push({ readings });
   }
   return out;
+}
+
+function zipTracks(perTrack: Reading[][][], days: number): Reading[][] {
+  return Array.from({ length: days }, (_, d) => perTrack.flatMap((t) => t[d] ?? []));
+}
+
+/**
+ * `evenDays`, tracks together: a track with fewer whole units (chapters, or paragraphs in paragraph mode) than the
+ * plan has days reads one unit on evenly spread days instead of splitting its units, so a short stream (Psalms
+ * beside the Old Testament) appears on some days only and every day stays about the same length.
+ */
+function spreadTrack(s: Stream, days: number, spec: BuilderSpec, track?: string): Reading[][] {
+  let units = Infinity;
+  if (spec.split === 'chapter') units = unitEnds(s).length;
+  else if (spec.split === 'paragraph') units = paragraphEnds(s).ends.length;
+  if (s.verses.length === 0 || units >= days) return buildTrack(s, days, spec, track);
+  const built = buildTrack(s, units, spec, track, true);
+  const out: Reading[][] = Array.from({ length: days }, () => []);
+  built.forEach((day, k) => { out[Math.floor((k * days) / units)] = day; });
+  return out;
+}
+
+/**
+ * Alternating tracks: each day reads one track. A track gets days in proportion to its size (at least one, at most
+ * one per verse), so every day is about the same length, and its days are spread evenly through the plan, so every
+ * track runs from the start of the plan to its end. Equal tracks simply take turns.
+ */
+function alternateDays(streams: Stream[], days: number, spec: BuilderSpec, ids: (string | undefined)[]): Reading[][] {
+  const size = streams.map((s) => s.verses.length);
+  const total = size.reduce((a, b) => a + b, 0);
+  const counts: number[] = size.map((v) => (v > 0 ? 1 : 0));
+  let left = days - counts.reduce((a, b) => a + b, 0);
+  while (left > 0) {
+    let best = -1;
+    let bestGap = -Infinity;
+    for (let i = 0; i < streams.length; i++) {
+      if (counts[i] >= size[i]) continue;
+      const gap = (days * size[i]) / total - counts[i];
+      if (gap > bestGap) {
+        best = i;
+        bestGap = gap;
+      }
+    }
+    if (best < 0) break;
+    counts[best]++;
+    left--;
+  }
+  const planDays = counts.reduce((a, b) => a + b, 0);
+  // Each day goes to the track furthest behind its own even pace.
+  const owner: number[] = [];
+  const given = streams.map(() => 0);
+  for (let d = 0; d < planDays; d++) {
+    let best = -1;
+    let bestLag = -Infinity;
+    for (let i = 0; i < streams.length; i++) {
+      if (given[i] >= counts[i]) continue;
+      const lag = (counts[i] * (d + 1)) / planDays - given[i];
+      if (lag > bestLag + 1e-9) {
+        best = i;
+        bestLag = lag;
+      }
+    }
+    owner.push(best);
+    given[best]++;
+  }
+  const built = streams.map((s, i) => (counts[i] > 0 ? buildTrack(s, counts[i], spec, ids[i], true) : []));
+  const next = streams.map(() => 0);
+  return owner.map((t) => built[t][next[t]++] ?? []);
 }
 
 export interface PlanPreview {

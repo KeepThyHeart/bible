@@ -1,10 +1,10 @@
 /**
  * The reusable plan reading tab (task 0222 R3-7). With the `readingPlanOpenIn` pref on 'tab', opening a plan
  * reading navigates one dedicated Bible tab (panel id `bible_plan-reading`) instead of the tab the user is
- * reading in, creating it next to the last active Bible tab when it is gone (closed, or a layout preset
- * replaced the layout).
+ * reading in, creating it next to the last active Bible tab (else any open one, else on the left) when it is
+ * gone (closed, or a layout preset replaced the layout).
  *
- * Its title is "{reading} · plan", a layout title override that applies only while the tab shows a chapter
+ * Its title is the reading ("Genesis 4-6") with a calendar icon after it, a layout title override and tab marker that apply only while the tab shows a chapter
  * inside that reading's range (so a tab the user has walked elsewhere reads like any Bible tab again). The
  * scope lives in memory; after a restart or a layout restore it is re-derived from today's readings.
  */
@@ -32,9 +32,9 @@ export interface ReadingTabScope {
 
 let scope: ReadingTabScope | null = null;
 
-/** "Genesis 4-6 · plan". */
+/** "Genesis 4-6". */
 export function readingTabTitle(reading: ReadingPlans.Reading): string {
-  return rpText('readingPlans.tab.title', '{reading} · plan', { reading: formatReadingText(reading) });
+  return formatReadingText(reading);
 }
 
 export function scopeOf(reading: ReadingPlans.Reading, title: string): ReadingTabScope {
@@ -86,19 +86,27 @@ function deriveScope(): ReadingTabScope | null {
   return null;
 }
 
-/** Make the layout's title override match the tab: the scope's title while in range, else none. */
-export function applyReadingTabTitle(): void {
+/** Set the title and the calendar icon that mark this as a plan tab, or clear both. */
+function markAsPlanTab(title: string | null): void {
   const layout = useLayoutStore.getState(); // allow-getstate: imperative layout write
-  if (!readingTabExists()) { layout.setTitleOverride(PLAN_READING_PANEL_ID, null); return; }
+  layout.setTitleOverride(PLAN_READING_PANEL_ID, title);
+  layout.setTabMarker(PLAN_READING_PANEL_ID, title === null
+    ? null
+    : { icon: 'calendar-check', label: rpText('readingPlans.newTab.heading', 'Reading plan') });
+}
+
+/** Make the tab's title and icon match what it shows: the scope's while in range, else a plain Bible tab's. */
+export function applyReadingTabTitle(): void {
+  if (!readingTabExists()) { markAsPlanTab(null); return; }
   scope ??= deriveScope();
   const at = panelChapter();
-  layout.setTitleOverride(PLAN_READING_PANEL_ID, scope && at && inScope(scope, at.book, at.chapter) ? scope.title : null);
+  markAsPlanTab(scope && at && inScope(scope, at.book, at.chapter) ? scope.title : null);
 }
 
 /** Forget the scope and the title override (the active reading was cleared). */
 export function clearReadingTabScope(): void {
   scope = null;
-  useLayoutStore.getState().setTitleOverride(PLAN_READING_PANEL_ID, null); // allow-getstate: imperative layout write
+  markAsPlanTab(null);
 }
 
 /**
@@ -122,24 +130,28 @@ export async function openInReadingTab(target: { reading: ReadingPlans.Reading }
     if (layout.panels.has(PLAN_READING_PANEL_ID)) layout.unregisterPanel(PLAN_READING_PANEL_ID);
     const bible = useBibleStore.getState(); // allow-getstate: event handler
     const lastId = layout.lastActiveBiblePanelId;
-    const lastActive = lastId && api.getPanel(lastId) ? lastId : null;
-    const abbreviation = (lastActive ? bible.getPanelState(lastActive)?.openTabs?.[0]?.abbreviation : undefined)
+    // No Bible tab has been focused yet after a restart (or the last one was closed): use any open Bible tab. Without
+    // a position dockview would add the tab to the active group, the one holding the Reading plans pane.
+    const anchor = lastId && api.getPanel(lastId)
+      ? lastId
+      : layout.getPanelsByType('bible').find((p) => api.getPanel(p.panelId))?.panelId;
+    const abbreviation = (anchor ? bible.getPanelState(anchor)?.openTabs?.[0]?.abbreviation : undefined)
       ?? bible.getDefaultBible() ?? (await bible.resolveDefaultBible());
     if (!abbreviation) return false;
     const { book, chapter } = ReadingPlans.splitVid(start);
-    const group = lastActive ? api.getPanel(lastActive)?.group : undefined;
+    const group = anchor ? api.getPanel(anchor)?.group : undefined;
     const id = layout.addPanel(
       'bible',
       encodeBibleContentKey({ abbreviation, book, chapter, selectedVerseId: start }),
       title,
-      group ? { referenceGroup: group, direction: 'within' } : undefined,
+      group ? { referenceGroup: group, direction: 'within' } : { direction: 'left' },
       abbreviation,
       PLAN_READING_PANEL_ID,
     );
     if (!id) { scope = null; return false; }
   }
   // The title first (a new panel's passage state is seeded later); the subscriptions re-check it against the chapter.
-  useLayoutStore.getState().setTitleOverride(PLAN_READING_PANEL_ID, title); // allow-getstate: event handler
+  markAsPlanTab(title);
   return true;
 }
 

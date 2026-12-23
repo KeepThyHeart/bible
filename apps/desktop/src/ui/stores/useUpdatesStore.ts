@@ -44,7 +44,7 @@ export type UpdateItemStatus =
   | 'ready-to-restart';
 
 /** Why an item failed, when the UI has a translated sentence for it; otherwise `error` carries the message. */
-export type UpdateErrorKind = 'blocked' | 'unsupported' | 'cancelled' | 'other';
+export type UpdateErrorKind = 'blocked' | 'unsupported' | 'cancelled' | 'unavailable' | 'network' | 'other';
 
 export interface ModuleUpdateItem {
   kind: 'module';
@@ -154,7 +154,7 @@ type DownloadOutcome =
   | { status: 'downloaded'; version: string }
   | { status: 'blocked' }
   | { status: 'unsupported'; reason: string }
-  | { status: 'error'; message: string };
+  | { status: 'error'; reason: 'unavailable' | 'network' | 'other'; message: string };
 
 function updatesBridge(): UpdatesBridge | undefined {
   return (window as unknown as { electron?: { updates?: UpdatesBridge } }).electron?.updates;
@@ -433,7 +433,7 @@ export const useUpdatesStore = create<UpdatesState>((set, get) => {
       } else if (outcome.status === 'unsupported') {
         patchApp({ status: 'failed', errorKind: 'unsupported' });
       } else {
-        patchApp({ status: 'failed', errorKind: 'other', error: outcome.message });
+        patchApp({ status: 'failed', errorKind: outcome.reason, error: outcome.message });
       }
     } catch (error) {
       patchApp({ status: 'failed', errorKind: 'other', error: messageOf(error) });

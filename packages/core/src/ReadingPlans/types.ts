@@ -79,9 +79,14 @@ export type BuilderPace =
 /**
  * `chapter`: whole chapters per day where possible (a range that starts or ends mid-chapter keeps
  * its partial chapter as one unit). `verse`: days balanced by verse count, cutting inside chapters
- * when that is closer to the target (Psalm 119, a three-day Jude).
+ * when that is closer to the target (Psalm 119, a three-day Jude). `paragraph`: days end at a paragraph end (the
+ * shared paragraph breaks, `Services/Paragraphs`) or a chapter end, balanced by verse count; falls back to `verse`
+ * when there are fewer paragraphs than days.
  */
-export type BuilderSplit = 'chapter' | 'verse';
+export type BuilderSplit = 'chapter' | 'paragraph' | 'verse';
+
+/** How parallel tracks share the days: all tracks every day (`together`, the default) or one track a day in turn. */
+export type BuilderTrackMode = 'together' | 'alternate';
 
 export type BuilderOrder = 'as-listed' | 'canonical' | 'chronological';
 
@@ -101,6 +106,14 @@ export interface BuilderSpec {
   split: BuilderSplit;
   /** Parallel tracks (each built to the same number of days and zipped). */
   tracks?: BuilderTrackSpec[];
+  /** With `tracks`: read them together each day (default) or alternate between them day by day. */
+  trackMode?: BuilderTrackMode;
+  /**
+   * With `tracks` read together: keep days about the same length. A track with fewer chapters (or paragraphs) than
+   * the plan has days then reads whole ones on evenly spread days instead of splitting them. Off by default (stock
+   * plans split instead).
+   */
+  evenDays?: boolean;
   /** Used to resolve an `endDate` pace into a number of reading days. Default: every day. */
   readingDays?: Weekday[];
 }

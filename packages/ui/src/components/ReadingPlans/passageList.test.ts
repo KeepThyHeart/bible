@@ -1,5 +1,5 @@
 import { ReadingPlans, getBookName } from '@bible/core/browser';
-import { formatPassage, lastPieceStart, parsePassageList } from './passageList';
+import { dayLinesToDays, formatPassage, lastPieceStart, parseDayLines, parsePassageList } from './passageList';
 
 const { booksRange, vid } = ReadingPlans;
 const read = (text: string, locale?: string) => {
@@ -48,5 +48,41 @@ describe('parsePassageList', () => {
   it('finds the piece being typed', () => {
     expect(lastPieceStart('Genesis 1-3; Jo')).toBe(13);
     expect(lastPieceStart('Jo')).toBe(0);
+  });
+});
+
+describe('parseDayLines', () => {
+  it('a trailing semicolon (or several) does no harm', () => {
+    const lines = parseDayLines('Psalm 23;\nGenesis 1-2; Psalm 1; Matthew 1;;\n;');
+    expect(lines.map((l) => l.ok)).toEqual([true, true]);
+    expect(lines[0].ok && lines[0].ranges).toHaveLength(1);
+    expect(lines[1].ok && lines[1].ranges).toHaveLength(3);
+  });
+
+  it('skips blank lines and numbers lines from 1 in the text', () => {
+    const lines = parseDayLines('John 1\n\n  \nJohn 2\r\nJohn 3');
+    expect(lines.map((l) => l.line)).toEqual([1, 4, 5]);
+  });
+
+  it('reads several passages on one line as one day', () => {
+    const [l] = parseDayLines('Genesis 1-3; Matthew 1');
+    expect(l.ok).toBe(true);
+    expect(l.ok && l.ranges).toEqual([{ start: vid(1, 1, 1), end: vid(1, 3, 24) }, { start: vid(40, 1, 1), end: vid(40, 1, 25) }]);
+  });
+
+  it('marks a bad line with the piece that failed', () => {
+    const lines = parseDayLines('John 1\nZzzzz 3');
+    expect(lines[0].ok).toBe(true);
+    expect(lines[1].ok).toBe(false);
+    expect(!lines[1].ok && lines[1].bad).toBeTruthy();
+  });
+});
+
+describe('dayLinesToDays', () => {
+  it('drops bad lines and splits a span of books into one reading per book', () => {
+    const days = dayLinesToDays(parseDayLines('Zzzzz\nJohn-Acts\nGenesis 1'));
+    expect(days).toHaveLength(2);
+    expect(days[0].readings).toHaveLength(2);
+    expect(days[0].readings[0]).toEqual({ start: booksRange(43).start, end: booksRange(43).end });
   });
 });

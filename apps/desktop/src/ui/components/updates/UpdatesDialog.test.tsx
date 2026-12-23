@@ -85,6 +85,16 @@ describe('UpdatesDialog', () => {
     expect(screen.getByTestId('updates-finished')).toHaveTextContent('updates.finishedSomeFailed');
   });
 
+  it.each([
+    ['unavailable', 'updates.errorUnavailable'],
+    ['network', 'updates.errorNetwork'],
+    ['other', 'updates.errorDownload'],
+  ] as const)('shows a plain sentence, not the technical error, for a failed app update (%s)', (errorKind, key) => {
+    setStore({ phase: 'finished', app: appItem({ status: 'failed', error: 'HttpError: 404 Headers: {', errorKind, inRun: true }) });
+    render(<UpdatesDialog onClose={() => undefined} />);
+    expect(screen.getByTestId('updates-status-app')).toHaveTextContent(new RegExp(`^${key}$`));
+  });
+
   it('gives a download-page app row no checkbox and a download button', () => {
     setStore({ app: appItem({ mode: 'download-page' }) });
     render(<UpdatesDialog onClose={() => undefined} />);

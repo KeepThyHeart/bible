@@ -50,6 +50,19 @@ function serverDisabled(): Record<string, boolean> {
 }
 
 /**
+ * The release allowlist from `/api/config` `modules.enabledOnly` (server
+ * `releaseProfiles.ts`): every module not on it is off, including one added
+ * after the list was written. Absent (development, the `full` profile): no limit.
+ * Beats the dev override.
+ */
+function releaseDisabled(): Record<string, boolean> {
+  const modules = getClientConfig().modules as { enabledOnly?: unknown } | undefined;
+  if (!Array.isArray(modules?.enabledOnly)) return {};
+  const allowed = new Set(modules.enabledOnly.filter((id): id is string => typeof id === 'string'));
+  return Object.fromEntries([...webRecords.keys()].filter((id) => !allowed.has(id)).map((id) => [id, false]));
+}
+
+/**
  * Modules shown even when the site's config never arrived. They are the reader
  * itself and what it needs offline. Everything else is hidden in that state unless
  * this browser saw it enabled before, so a new module is hidden until it is
@@ -89,7 +102,7 @@ function rememberEnabled(): void {
 }
 
 function overrides(): Record<string, boolean> {
-  return { ...devOverrides(), ...serverDisabled(), ...unvouchedModules() };
+  return { ...devOverrides(), ...serverDisabled(), ...releaseDisabled(), ...unvouchedModules() };
 }
 
 let whenEvaluator: (expression: string) => boolean = () => true;

@@ -45,6 +45,8 @@ interface ShortcutEntry {
    * Multiple keys in a combo are joined with "+".
    */
   keys: string;
+  /** The macOS keys, where they are not just `keys` with Mod as Cmd. */
+  macKeys?: string;
 }
 
 interface ShortcutCategory {
@@ -68,6 +70,7 @@ titleKey: 'ui.keyboardShortcuts.category.navigation',
       { descriptionKey: 'ui.keyboardShortcuts.navigation.forward', keys: 'Alt+Right' },
       { descriptionKey: 'ui.keyboardShortcuts.navigation.nextChapter', keys: 'Alt+Down' },
       { descriptionKey: 'ui.keyboardShortcuts.navigation.previousChapter', keys: 'Alt+Up' },
+      { descriptionKey: 'ui.keyboardShortcuts.navigation.switchBibleTab', keys: 'Alt+1', macKeys: 'Mod+1' },
       { descriptionKey: 'ui.keyboardShortcuts.navigation.focusSearch', keys: 'Mod+L' },
       { descriptionKey: 'ui.keyboardShortcuts.navigation.nextRegion', keys: 'F6' },
       { descriptionKey: 'ui.keyboardShortcuts.navigation.previousRegion', keys: 'Shift+F6' },
@@ -316,7 +319,7 @@ const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = ({ onClo
                           {t(shortcut.descriptionKey)}
                         </span>
                         <span className="flex items-center gap-1 shrink-0 ms-md">
-                          {parseShortcutKeys(shortcut.keys, isMac).map((keyLabel, keyIdx) => (
+                          {parseShortcutKeys(isMac && shortcut.macKeys ? shortcut.macKeys : shortcut.keys, isMac).map((keyLabel, keyIdx) => (
                             <React.Fragment key={keyIdx}>
                               {keyIdx > 0 && (
                                 <span aria-hidden="true" className="text-xs text-text-secondary mx-px">+</span>

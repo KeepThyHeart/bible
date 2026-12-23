@@ -2,7 +2,7 @@
  * The reading's banner for the Bible pane's Study and Parallel views, which cannot draw one among the verses (the
  * other modes have `StartOfReadingBlock` at the start of the chapter and no bar; task 0073, reworked in task 0222
  * R3-2). A slim bar for each reading in the chapter (`readingsInChapter`: today's, those of the days near it and the
- * opened one) names it, offers to mark it read or to go on (`StartActions`) and to go to Reading plans (unless they
+ * opened one) names it, offers the way on once it is read (`StartActions`) and to go to Reading plans (unless they
  * are on show beside the Bible). Shows nothing when there are no plans, so a reader without plans pays one IPC call
  * on mount.
  */
