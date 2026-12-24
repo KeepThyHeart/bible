@@ -27,6 +27,9 @@ or installed without the user asking; "Allow web requests" governs every check.
 4. **Update all** / **Install selected (n)** installs module updates first, then downloads the app update,
    with one combined progress bar and a status per row (Updated, Failed: reason, Downloaded - restart to
    finish). A failed item never stops the others.
+   The app download is always the release the app check finds (`UpdateInstallService.pinRelease`). If it fails,
+   the row shows a plain sentence (not available yet, no connection, or could not download); the technical
+   error goes to the log.
 5. A downloaded app update waits for **Restart now**; the app restarts only then.
 
 ## Detection

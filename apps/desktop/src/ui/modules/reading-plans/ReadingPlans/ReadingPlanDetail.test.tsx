@@ -107,6 +107,8 @@ describe('ReadingPlanDetail', () => {
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(onBack).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Back to reading plans' }));
+    expect(onBack).toHaveBeenCalledTimes(2);
     expect(screen.queryByText('Settings for this plan')).not.toBeInTheDocument();
   });
 

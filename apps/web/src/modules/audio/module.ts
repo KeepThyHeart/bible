@@ -31,6 +31,7 @@ import { registerCatalogSource } from '../../assets/webAssets';
 import { audioStore } from './audioStore';
 import { getAudioConfig } from './lib/config';
 import { initAudio } from './lib/initAudio';
+import { installAudioSession } from './lib/audioSession';
 import { loadPiperManifests } from '@bible/audio';
 import { playingVerseDecorator, watchFollow } from './verseDecorator';
 import { watchVerseClicks } from './verseClicks';
@@ -99,4 +100,6 @@ export async function activate(ctx: FeatureModuleContext): Promise<void> {
   // Last, so everything above is in place when the store announces it is enabled.
   const undo = initAudio(config, bible);
   subscriptions.push({ dispose: undo });
+  // Then the saved player and places (or a marked URL), and saving from here on.
+  subscriptions.push({ dispose: installAudioSession() });
 }

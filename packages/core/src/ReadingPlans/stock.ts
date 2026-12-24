@@ -58,7 +58,7 @@ const STOCK: StockEntry[] = [
     id: 'chronological-1y',
     version: 1,
     name: 'Chronological, 1 year',
-    description: 'The whole Bible in the order the events happened (after Ussher), in 365 days.',
+    description: "The whole Bible in the order the events happened, in 365 days. The order follows James Ussher's Annals of the World (1650).",
     build: fromSpec({ name: 'Chronological, 1 year', scope: [WHOLE_BIBLE], order: 'chronological', pace: { by: 'days', days: 365 }, split: 'verse' }),
   },
   {
@@ -112,6 +112,11 @@ export function isStockPlanKey(key: string): boolean {
 /** Ids of the stock plans, in library order. */
 export function stockPlanIds(): string[] {
   return STOCK.map((s) => s.id);
+}
+
+/** The stored (English) name of a stock plan, without building its days. */
+export function stockPlanName(id: string): string | undefined {
+  return STOCK.find((s) => s.id === id)?.name;
 }
 
 /** A stock plan by key (`stock:<id>`), built on first use. */

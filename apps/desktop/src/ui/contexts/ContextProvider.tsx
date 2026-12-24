@@ -12,25 +12,16 @@
  * singletons.
  */
 
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
+import { useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { DirectionProvider } from '@bible/ui';
-import type { ICommandRegistry } from '../services/ICommandRegistry';
-import type { IWhenContextService } from '../services/IWhenContextService';
-import type { IKeybindingService } from '../services/IKeybindingService';
 import type { II18nService } from '../services/II18nService';
 import { whenContextService } from '../services/WhenContextService';
 import { i18nService } from '../services/I18nService';
 import { CommandRegistry } from '../services/CommandRegistry';
 import { KeybindingService } from '../services/KeybindingService';
+import { AppServicesContext, type AppServices } from './appServicesContext';
 
-export interface AppServices {
-  registry: ICommandRegistry;
-  whenContext: IWhenContextService;
-  keybindings: IKeybindingService;
-  i18n: II18nService;
-}
-
-const AppServicesContext = createContext<AppServices | null>(null);
+export type { AppServices };
 
 /**
  * Build the default singleton wiring. Called once at app boot. Tests can

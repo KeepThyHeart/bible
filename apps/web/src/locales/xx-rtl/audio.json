@@ -241,7 +241,9 @@
       "passage": "‏Loop this passage‏",
       "on": "‏Repeat on‏",
       "off": "‏Repeat off‏",
-      "short": "‏Repeat‏"
+      "short": "‏Repeat‏",
+      "playlist": "‏Repeat the playlist‏",
+      "shuffle": "‏Randomize the order‏"
     },
     "elsewhere": {
       "label": "‏Reading in another tab: {ref} ({module})‏",
@@ -253,12 +255,33 @@
     },
     "finished": {
       "done": "‏Finished {ref}‏",
-      "next": "‏Play {ref}‏"
+      "next": "‏Play {ref}‏",
+      "again": "‏Play {ref} again‏"
     },
     "offline": {
       "saved": "‏Audio saved on this device:‏",
       "more": "‏{names} and {count} more‏",
       "books": "‏{count, plural, one {# book offline} other {# books offline}}‏"
+    },
+    "resume": {
+      "title": "‏Where you left off‏",
+      "play": "‏Resume‏",
+      "playAt": "‏Resume at {ref}‏",
+      "stoppedAfter": "‏Stopped after {ref}‏",
+      "close": "‏Close the player‏"
+    },
+    "timer": {
+      "label": "‏Timer‏",
+      "off": "‏Off‏",
+      "stopAt": "‏Stop at‏",
+      "badge": "‏~{min} min‏",
+      "listEnds": "‏The playlist ends in about {min} min.‏",
+      "listEndsFirst": "‏The playlist ends first, in about {min} min.‏",
+      "paragraphEnd": "‏End of a paragraph‏",
+      "chapterEnd": "‏End of a chapter‏",
+      "minutesHeading": "‏Minutes‏",
+      "custom": "‏More times‏",
+      "set": "‏Set‏"
     }
   }
 }

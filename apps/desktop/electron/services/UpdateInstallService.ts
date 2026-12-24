@@ -19,6 +19,15 @@
  * touch the network, so the master "Allow web requests" toggle governs this path
  * exactly as it governs the gateway.
  *
+ * ## Which release is installed
+ *
+ * The one `UpdateCheckService` finds, by exact version ({@link pinRelease}).
+ * electron-updater's own GitHub lookup is not used: on a pre-release channel it
+ * takes the newest entry of the public `releases.atom` feed, and that feed also
+ * lists a pushed tag whose release is still a draft. Every Beta install then
+ * failed with a 404 for `latest.yml` from the tag push until the draft was
+ * published (1.0.2, December 2026). The API the check uses hides drafts.
+ *
  * ## No background behaviour
  *
  * `autoDownload` and `autoInstallOnAppQuit` are both disabled in `configure()`.
@@ -48,7 +57,8 @@ import path from 'node:path';
 import { app } from 'electron';
 import log from 'electron-log';
 import type { AppUpdater, UpdateInfo, ProgressInfo } from 'electron-updater';
-import { getUpdateChannelConfig, updateChannelForChecks, type UpdateChannel } from './UpdateChannelConfig';
+import { RELEASE_DOWNLOAD_BASE_URL } from '../config/constants';
+import { UpdateCheckService, type UpdateCheckOutcome } from './UpdateCheckService';
 import { loadAutoUpdater } from './updaterLoader';
 
 import { isNetworkAllowed } from '../ipc/networkHandlers';
@@ -64,7 +74,35 @@ export type UpdateDownloadOutcome =
   | { status: 'downloaded'; version: string }
   | { status: 'blocked' }
   | { status: 'unsupported'; reason: UnsupportedReason }
-  | { status: 'error'; message: string };
+  | { status: 'error'; reason: UpdateErrorReason; message: string };
+
+/**
+ * What the UI tells the user about a failed download. `message` is technical
+ * (it can hold response headers and a stack) and is for the log only.
+ *
+ * - `unavailable`: the release, or its files, are not there (yet).
+ * - `network`: the server could not be reached or refused to answer.
+ */
+export type UpdateErrorReason = 'unavailable' | 'network' | 'other';
+
+const UNAVAILABLE_CODES = new Set([
+  'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND',
+  'ERR_UPDATER_LATEST_VERSION_NOT_FOUND',
+  'ERR_UPDATER_NO_PUBLISHED_VERSIONS',
+  'HTTP_ERROR_404',
+]);
+const NETWORK_ERROR =
+  /net::ERR_|\b(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ECONNABORTED|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|EPIPE)\b|timed? ?out|socket hang up/i;
+
+/** Sort an electron-updater failure into an {@link UpdateErrorReason}. */
+export function classifyUpdateError(error: unknown): UpdateErrorReason {
+  const { code, statusCode, message } = (error ?? {}) as { code?: unknown; statusCode?: unknown; message?: unknown };
+  if (UNAVAILABLE_CODES.has(String(code)) || statusCode === 404) return 'unavailable';
+  if (typeof statusCode === 'number') return 'network';
+  // First line only: the rest of an electron-updater message is headers and a stack.
+  const firstLine = String(message ?? error).split('\n')[0];
+  return NETWORK_ERROR.test(`${String(code)} ${firstLine}`) ? 'network' : 'other';
+}
 
 /** Progress pushed to the renderer while a download is in flight. */
 export interface UpdateDownloadProgress {
@@ -140,28 +178,26 @@ export class UpdateInstallService {
    */
   constructor(
     private readonly load: () => AppUpdater = loadAutoUpdater,
-    /** The user's channel pick; undefined = follow the install. Injectable for tests. */
-    private readonly chosenChannel: () => UpdateChannel | undefined = () => getUpdateChannelConfig().getChannel(),
+    /** Finds the release to install, on the user's channel. Injectable for tests. */
+    private readonly findRelease: () => Promise<UpdateCheckOutcome> = () => new UpdateCheckService().check(),
   ) {}
 
   /**
-   * Point electron-updater at the release channel, the same one
-   * UpdateCheckService uses (`updateChannelForChecks`), so the check never
-   * announces a release the installer would then refuse. Re-applied on every
-   * download because the user can change the channel at any time.
+   * Point electron-updater at the files of one published release.
    *
-   * - Stable (also the default when nothing was chosen): no pre-releases, and `latest.yml` (a channel set earlier would
-   *   otherwise make it look for `beta.yml` in a stable release).
-   * - Beta / Alpha: pre-releases on, channel named explicitly.
-   *
-   * Setting `channel` also switches electron-updater's `allowDowngrade` on;
-   * it is switched straight back off, so moving from Beta to Stable waits for
-   * the next newer stable release instead of installing an older one.
+   * The channel is always `latest`: that is the only metadata file a release
+   * carries (`latest.yml`, `latest-linux.yml`), pre-releases included. Setting
+   * `channel` also switches electron-updater's `allowDowngrade` on; it is
+   * switched straight back off.
    */
-  private applyChannel(autoUpdater: AppUpdater): void {
-    const channel = updateChannelForChecks(this.chosenChannel());
-    autoUpdater.allowPrerelease = channel !== null;
-    autoUpdater.channel = channel ?? 'latest';
+  private pinRelease(autoUpdater: AppUpdater, version: string): void {
+    autoUpdater.setFeedURL({
+      provider: 'generic',
+      url: `${RELEASE_DOWNLOAD_BASE_URL}/v${version}`,
+      // GitHub's file storage does not support multi-range requests.
+      useMultipleRangeRequest: false,
+    });
+    autoUpdater.channel = 'latest';
     autoUpdater.allowDowngrade = false;
   }
 
@@ -213,11 +249,22 @@ export class UpdateInstallService {
     try {
       this.configure();
       autoUpdater = this.getAutoUpdater();
-      this.applyChannel(autoUpdater);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       log.error('[UpdateInstall] could not load electron-updater:', error);
-      return { status: 'error', message };
+      return { status: 'error', reason: 'other', message };
+    }
+
+    // The e2e feed is already a single fixed release.
+    if (!testFeedUrl()) {
+      const release = await this.findRelease();
+      if (release.status === 'offline') return { status: 'blocked' };
+      if (release.status !== 'update-available') {
+        const message = release.status === 'error' ? release.message : `No release to install (${release.status}).`;
+        log.error('[UpdateInstall] could not find the release:', message);
+        return { status: 'error', reason: release.status === 'error' ? 'network' : 'unavailable', message };
+      }
+      this.pinRelease(autoUpdater, release.latestVersion);
     }
 
     const progressHandler = (info: ProgressInfo): void => {
@@ -236,7 +283,7 @@ export class UpdateInstallService {
       // the payload itself.
       const result = await autoUpdater.checkForUpdates();
       if (!result?.updateInfo) {
-        return { status: 'error', message: 'No update information was returned.' };
+        return { status: 'error', reason: 'other', message: 'No update information was returned.' };
       }
 
       await autoUpdater.downloadUpdate(result.cancellationToken);
@@ -246,7 +293,7 @@ export class UpdateInstallService {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       log.error('[UpdateInstall] download failed:', error);
-      return { status: 'error', message };
+      return { status: 'error', reason: classifyUpdateError(error), message };
     } finally {
       autoUpdater.off('download-progress', progressHandler);
     }

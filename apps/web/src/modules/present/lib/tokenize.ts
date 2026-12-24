@@ -100,6 +100,7 @@ function flagForTag(tagName: string, attributes: string): keyof Formatting | nul
   if (tagName !== 'span') return null;
   if (/class\s*=\s*["'][^"']*\bchrist-words\b/.test(attributes)) return 'isChristWords';
   if (/class\s*=\s*["'][^"']*\bdivine-name\b/.test(attributes)) return 'isDivineName';
+  if (/class\s*=\s*["'][^"']*\bsupplied\b/.test(attributes)) return 'isItalic';
   return null;
 }
 

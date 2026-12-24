@@ -136,7 +136,7 @@ export const DesktopAppStage: React.FC = () => {
             role="menuitemcheckbox"
             aria-checked={showLabels}
             autoFocus
-            className="w-full text-left px-3 py-1 bg-transparent border-0 cursor-pointer"
+            className="w-full text-start px-3 py-1 bg-transparent border-0 cursor-pointer"
             style={{ color: 'var(--theme-text-primary)' }}
             onClick={() => { usePreferencesStore.getState().setAppRailLabels(!showLabels); closeMenu(); }} // allow-getstate: event handler
           >

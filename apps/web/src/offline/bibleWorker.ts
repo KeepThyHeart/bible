@@ -16,6 +16,7 @@
  *   -> { type: 'closeDb', module }
  *   -> { type: 'getChapter', requestId, module, book, chapter }
  *   -> { type: 'getVerse', requestId, module, verseId }
+ *   -> { type: 'searchText', requestId, module, query, maxResults }   (offline keyword search)
  *   <- { type: 'result', requestId, data }
  *   <- { type: 'error', requestId, message }
  */
@@ -30,6 +31,7 @@ import {
   parseStoredVerseFormatting,
   type VerseFormattingData,
 } from '@bible/core/browser';
+import { compileMatcher, fold, highlight, isEmptyQuery, parseLocalQuery, plainText } from './localKeywordSearch';
 
 // ── State ──────────────────────────────────────────────────────────────────
 
@@ -74,6 +76,7 @@ async function evictIfNeeded(): Promise<void> {
     if (handle !== undefined) {
       await sqlite3!.close(handle);
       dbCache.delete(oldest);
+      searchTextCache.delete(oldest);
       interlinearCache.delete(oldest);
       postClosed(oldest);
     }
@@ -156,6 +159,47 @@ async function querySingleVerse(db: number, verseId: number): Promise<RawVerseRo
     }
   }
   return result;
+}
+
+/**
+ * Every verse of a module as folded plain text, for offline keyword search. Read once per module
+ * (a whole Bible is a few MB) and kept while the module stays open.
+ */
+const searchTextCache = new Map<string, Array<{ row: RawVerseRow; plain: string; folded: string }>>();
+
+async function searchText(db: number, module: string, query: string, maxResults: number) {
+  let verses = searchTextCache.get(module);
+  if (!verses) {
+    // One pass, whole rows kept: formatting a match needs no second query, which could interleave
+    // with a chapter read on the same connection.
+    const all: Array<{ row: RawVerseRow; plain: string; folded: string }> = [];
+    await sqlite3!.exec(db, `${VERSE_SQL} ORDER BY verse_id`, (r) => {
+      const row = rowToRawVerse(r);
+      const plain = plainText(String(row.text ?? ''));
+      all.push({ row, plain, folded: fold(plain) });
+    });
+    verses = all;
+    searchTextCache.set(module, verses);
+  }
+  const q = parseLocalQuery(query);
+  if (isEmptyQuery(q)) return { results: [], totalAvailable: 0, bookCounts: {} };
+  const matches = compileMatcher(q);
+  const bookCounts: Record<number, number> = {};
+  const hits: number[] = [];
+  let total = 0;
+  for (let i = 0; i < verses.length; i++) {
+    if (!matches(verses[i].folded)) continue;
+    total++;
+    const book = Math.floor(verses[i].row.verse_id / 1000000);
+    bookCounts[book] = (bookCounts[book] ?? 0) + 1;
+    if (hits.length < maxResults) hits.push(i);
+  }
+  const results = [];
+  for (const i of hits) {
+    const f = formatRow(verses[i].row);
+    results.push({ verseId: f.verse_id, text: f.text_html, snippet: highlight(verses[i].plain, q) });
+  }
+  return { results, totalAvailable: total, bookCounts };
 }
 
 function formatRow(row: RawVerseRow) {
@@ -256,6 +300,7 @@ async function handleMessage(msg: any): Promise<void> {
         if (handle !== undefined) {
           await sqlite3!.close(handle);
           dbCache.delete(msg.module);
+          searchTextCache.delete(msg.module);
           interlinearCache.delete(msg.module);
           const idx = dbAccessOrder.indexOf(msg.module);
           if (idx !== -1) dbAccessOrder.splice(idx, 1);
@@ -284,6 +329,18 @@ async function handleMessage(msg: any): Promise<void> {
           data.coveredBooks = await getCoveredBooks(db);
         }
 
+        self.postMessage({ type: 'result', requestId: msg.requestId, data });
+        break;
+      }
+
+      case 'searchText': {
+        const db = getDb(msg.module);
+        if (db === undefined) {
+          postClosed(msg.module);
+          self.postMessage({ type: 'error', requestId: msg.requestId, message: `Module ${msg.module} not open` });
+          return;
+        }
+        const data = await searchText(db, msg.module, String(msg.query ?? ''), Number(msg.maxResults) || 500);
         self.postMessage({ type: 'result', requestId: msg.requestId, data });
         break;
       }

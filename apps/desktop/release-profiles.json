@@ -1,23 +1,15 @@
 {
-  "_comment": "Release profiles for the desktop build. Select one with BIBLE_RELEASE_PROFILE (the Release workflow sets 'base'); with none set the build is 'full' (everything on). 'disabledModules' are feature-module ids removed from both the renderer and main-process hosts; 'extensions: false' removes the extension host, marketplace and Preferences > Extensions. To re-enable a feature in a later release, delete its id here.",
+  "_comment": "Release profiles for the desktop build. Select one with BIBLE_RELEASE_PROFILE (the Release workflow sets 'base'); with none set the build is 'full' (everything on). 'enabledModules' is an allowlist of feature-module ids ('*' = all): any module not named, including one added later, is off in both the renderer and main-process hosts. A listed module still needs its own feature flag, if it has one. 'host', 'host-ui' and 'downloads' are the core reader. 'extensions: false' removes the extension host, marketplace and Preferences > Extensions. To ship a feature in a release, add its id here.",
   "full": {
-    "disabledModules": [],
+    "enabledModules": "*",
     "extensions": true
   },
   "base": {
-    "disabledModules": [
-      "timeline",
-      "genealogy",
-      "quiz",
-      "reading-plans",
-      "xref-graph",
-      "similar",
-      "word-study",
-      "keyword-marks",
-      "measures",
-      "notifications",
-      "memory",
-      "speech"
+    "enabledModules": [
+      "host",
+      "host-ui",
+      "downloads",
+      "reading-plans"
     ],
     "extensions": false
   }

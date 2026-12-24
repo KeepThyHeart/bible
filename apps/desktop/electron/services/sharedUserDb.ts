@@ -1,9 +1,9 @@
 import { app } from 'electron';
 import { dirname, join } from 'path';
-import { existsSync, mkdirSync } from 'fs';
+import { existsSync, mkdirSync, statSync } from 'fs';
 import log from 'electron-log';
 import { EncryptedSqliteProvider } from '../providers/EncryptedSqliteProvider';
-import { getOrCreateEncryptionKey } from '../utils/encryptionKeyManager';
+import { getOrCreateEncryptionKey, getKeyStatus, EncryptionKeyUnreadableError, type KeyProtection, type KeyUnreadableReason } from '../utils/encryptionKeyManager';
 import { Backup } from '@bible/core';
 import { createPreRestoreSnapshot } from './backup/nodeAdapters';
 
@@ -22,6 +22,29 @@ let userDb: EncryptedSqliteProvider | null = null;
  * main thread. Caching the PROMISE is what makes this a singleton.
  */
 let userDbOpening: Promise<EncryptedSqliteProvider> | null = null;
+
+let lockedError: EncryptionKeyUnreadableError | null = null;
+let lockedLogged = false;
+
+export interface UserDbStatus {
+  state: 'ok' | 'locked' | 'pending';
+  reason?: KeyUnreadableReason;
+  backend?: string;
+  protection?: KeyProtection;
+  upgraded?: boolean;
+}
+
+/** What the renderer needs to know: open, locked (key unreadable) or not tried yet. */
+export function getUserDbStatus(): UserDbStatus {
+  if (userDb) {
+    const k = getKeyStatus();
+    return { state: 'ok', ...(k.protection ? { protection: k.protection } : {}), ...(k.backend ? { backend: k.backend } : {}), upgraded: k.upgradedThisRun };
+  }
+  if (lockedError) {
+    return { state: 'locked', reason: lockedError.reason, ...(lockedError.backend ? { backend: lockedError.backend } : {}) };
+  }
+  return { state: 'pending' };
+}
 
 /** Absolute path of the encrypted user database file (creating its folder). */
 export function getUserDbPath(username: string = 'default'): string {
@@ -46,7 +69,11 @@ export async function getSharedUserDb(username: string = 'default'): Promise<Enc
       const dbPath = getUserDbPath(username);
       log.info('[SharedUserDb] Opening encrypted user database at:', dbPath);
 
-      const encryptionKey = await getOrCreateEncryptionKey();
+      // Only an absent or empty database may get a brand-new key.
+      const allowCreate = !existsSync(dbPath) || statSync(dbPath).size === 0;
+      const encryptionKey = await getOrCreateEncryptionKey({ allowCreate });
+      lockedError = null;
+      lockedLogged = false;
       const db = new EncryptedSqliteProvider(dbPath, encryptionKey);
       // Task 0150: the user schema moves to v3 (new tables only). Keep a copy of an
       // existing database first; a failed copy only warns.
@@ -68,6 +95,13 @@ export async function getSharedUserDb(username: string = 'default'): Promise<Enc
     })().catch((err: unknown) => {
       // A failed open must not poison every later attempt.
       userDbOpening = null;
+      if (err instanceof EncryptionKeyUnreadableError) {
+        lockedError = err;
+        if (!lockedLogged) {
+          lockedLogged = true;
+          log.error('[SharedUserDb] User database is locked:', err.message);
+        }
+      }
       throw err;
     });
   }

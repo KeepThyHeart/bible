@@ -1,4 +1,11 @@
-/** The playback speed: a button showing the rate ("1.25×"); pressing it opens a pop-up of the speeds the current source supports. */
+/**
+ * The playback speed: a button showing the rate ("1.25×"); pressing it opens a pop-up with a slider
+ * (in the current source's own steps and range: recordings 0.05, generated speech 0.1) and the usual
+ * speeds as quick picks.
+ */
+
+/** Slider step when the source names none. */
+const SLIDER_STEP = 0.05;
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
@@ -80,13 +87,32 @@ export function AudioSpeedControl({ large }: { large?: boolean }) {
         anchor={open && btnRef.current ? btnRef.current.getBoundingClientRect() : null}
         onClose={() => setOpen(false)}
         label={t('audio.speed.label')}
-        width={148}
-        estimatedHeight={options.length * 38 + 12}
+        width={232}
+        estimatedHeight={options.length * 38 + 72}
         align="center"
         autoFocus
         className="audio-popover audio-speed__menu"
         insideRefs={[btnRef]}
       >
+        <label class="audio-speed__slider">
+          <span class="audio-speed__slider-value" aria-hidden="true">{formatRate(shown)}</span>
+          <input
+            type="range"
+            min={range?.min ?? 0.5}
+            max={range?.max ?? 2}
+            step={range?.step ?? SLIDER_STEP}
+            value={shown}
+            aria-label={t('audio.speed.label')}
+            aria-valuetext={formatRate(shown)}
+            data-testid="audio-speed-slider"
+            onInput={e => {
+              const step = range?.step ?? SLIDER_STEP;
+              const v = Math.round(parseFloat((e.target as HTMLInputElement).value) / step) * step;
+              if (Number.isFinite(v)) audioStore.setPrefs({ rate: Math.round(v * 100) / 100 });
+            }}
+            onKeyDown={e => { if (e.key === 'Escape') onListKey(e); }}
+          />
+        </label>
         <ul class="audio-speed__list" role="listbox" aria-label={t('audio.speed.label')} ref={listRef} onKeyDown={onListKey}>
           {options.map(r => (
             <li key={r} role="presentation">

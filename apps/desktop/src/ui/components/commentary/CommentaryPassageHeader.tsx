@@ -4,6 +4,7 @@ import { useBibleStore } from '../../stores/useBibleStore';
 import { formatVerseReference } from '../../utils/verseReference';
 import { useI18n } from '../../contexts/useI18n';
 import { PinButton } from '../shared/icons/PinIcon';
+import PassageSettingsMenu from '../bible/PassageSettingsMenu';
 
 interface CommentaryPassageHeaderProps {
   currentVerseId: number | null;
@@ -55,16 +56,8 @@ const CommentaryPassageHeader: React.FC<CommentaryPassageHeaderProps> = ({
         />
       </div>
 
-      {/* Right: Aa settings button */}
-      <button
-        onClick={() => window.dispatchEvent(new CustomEvent('open-preferences-fonts', { detail: 'commentary' }))}
-        className="text-text-secondary hover:text-text-primary hover:bg-background-hover transition-colors font-semibold rounded"
-        style={{ padding: '2px 8px', border: '1px solid var(--theme-border-primary)', fontSize: '0.8125rem' }}
-        title={t('ui.commentaryPassageHeader.textSettings')}
-        aria-label={t('ui.commentaryPassageHeader.textSettings')}
-      >
-        <span aria-hidden="true">Aa</span>
-      </button>
+      {/* Right: text size and font */}
+      <PassageSettingsMenu paneKey="commentary" appearance="compact" />
     </div>
   );
 };

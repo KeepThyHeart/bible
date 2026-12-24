@@ -8,6 +8,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
+import { RepeatToggle, ShuffleToggle } from './PlaybackToggles';
+import { Popover } from '@bible/ui';
+import type { Ref } from 'preact';
 import { toPassages, MAX_PASSAGES } from '@bible/audio';
 import { audioStore } from '../audioStore';
 import { bibleStore } from '../../../stores/bibleStore';
@@ -21,12 +24,14 @@ const ERROR_KEY: Record<string, string> = {
 };
 
 /** The passages button (list icon) that shows and hides `AudioPlaylist`. */
-export function PassagesButton({ open, onToggle, large }: { open: boolean; onToggle(): void; large?: boolean }) {
+export function PassagesButton({ open, onToggle, large, btnRef }: { open: boolean; onToggle(): void; large?: boolean; btnRef?: Ref<HTMLButtonElement> }) {
   const { t } = useTranslation();
   const typed = useStore(audioStore, () => audioStore.queue?.kind === 'list');
   return (
     <button
       type="button"
+      ref={btnRef}
+      aria-haspopup="dialog"
       class={`audio-btn audio-toggle${large ? ' audio-tool' : ''}${typed || open ? ' audio-toggle--on' : ''}`}
       aria-expanded={open}
       title={t('audio.passages.toggle')}
@@ -37,6 +42,45 @@ export function PassagesButton({ open, onToggle, large }: { open: boolean; onTog
       <i class="fa-solid fa-list-ol" aria-hidden="true" />
       {large && <span class="audio-tool__caption">{t('audio.passages.short')}</span>}
     </button>
+  );
+}
+
+/**
+ * The Playlist tile: opens the playlist in a pop-up like Speed and Timer (the passages, editing them,
+ * Repeat and Randomize). With nothing playing and no offer, the player shows `AudioPlaylist` in place.
+ */
+export function PlaylistButton({ large }: { large?: boolean }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [, setLayoutTick] = useState(0);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  // The panel changes height (the editor, errors): the pop-up measures it again.
+  useEffect(() => {
+    if (!open) return;
+    const panel = document.querySelector('.audio-popover--playlist');
+    if (!panel || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setLayoutTick(n => n + 1));
+    ro.observe(panel.firstElementChild ?? panel);
+    return () => ro.disconnect();
+  }, [open]);
+  return (
+    <>
+      <PassagesButton large={large} open={open} onToggle={() => setOpen(o => !o)} btnRef={btnRef} />
+      <Popover
+        open={open}
+        anchor={open && btnRef.current ? btnRef.current.getBoundingClientRect() : null}
+        onClose={() => setOpen(false)}
+        label={t('audio.passages.title')}
+        width={360}
+        estimatedHeight={300}
+        align="center"
+        autoFocus
+        className="audio-popover audio-popover--playlist"
+        insideRefs={[btnRef]}
+      >
+        <AudioPlaylist open onClose={() => setOpen(false)} />
+      </Popover>
+    </>
   );
 }
 
@@ -141,6 +185,10 @@ export function AudioPlaylist({ open, onClose }: { open: boolean; onClose(): voi
           </div>
         </>
       )}
+      <div class="audio-playlist__switches">
+        <RepeatToggle />
+        <ShuffleToggle />
+      </div>
       {typed && chapterRef && (
         <button
           type="button"

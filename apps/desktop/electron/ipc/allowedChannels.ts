@@ -159,6 +159,9 @@ export const ALLOWED_IPC_CHANNELS = [
   'app:zoom-out',
   'app:actual-size',
   'app:open-external',
+  // Encrypted user database status / restart (userDataHandlers.ts)
+  'userData:get-status',
+  'userData:relaunch',
   // Diagnostics & issue reporting
   'diagnostics:get-queue',
   'diagnostics:get-report',

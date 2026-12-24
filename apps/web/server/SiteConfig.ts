@@ -335,7 +335,11 @@ export class SiteConfig {
     this.configPath = resolve(dataDir, 'site-config.json');
 
     if (existsSync(this.configPath)) {
-      this.raw = this.loadJson(this.configPath) ?? {};
+      const parsed = this.loadJson(this.configPath);
+      // Present but unreadable: what the operator switched off is unknown, so switch every
+      // optional module off rather than showing features this site had hidden.
+      this.raw = parsed ?? { featureModules: Object.fromEntries(KNOWN_FEATURE_MODULE_IDS.map((id) => [id, false])) };
+      if (!parsed) logger.error('site-config.json could not be read; all optional feature modules are off until it is fixed.');
       this.configSource = 'unified';
       logger.info('Loaded unified site-config.json');
       // A partial unified config (e.g. one holding only `auth`) must not blank out

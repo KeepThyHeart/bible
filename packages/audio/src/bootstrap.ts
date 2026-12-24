@@ -18,7 +18,7 @@ import { HtmlAudioOutput } from './HtmlAudioOutput';
 import { HttpManifestSource } from './HttpManifestSource';
 import { MediaSessionBridge } from './MediaSessionBridge';
 import { RecordedAudioProvider } from './RecordedAudioProvider';
-import { TextPreparer } from '@bible/core/browser';
+import { TextPreparer, resolveParagraphStarts } from '@bible/core/browser';
 import { createEngineRegistry, createProviderRegistry } from './registries';
 import { LazyTtsEngine } from './tts/LazyTtsEngine';
 import { TtsAudioProvider } from './tts/TtsAudioProvider';
@@ -32,7 +32,7 @@ export interface AudioBootstrapDeps {
   /** On-device engines this app can run, with its own asset environment (e.g. `createPiperFactory(env)`). */
   engineFactories: TtsEngineFactory[];
   /** The chapter's verses as the reader would get them (offline-first). */
-  getChapter(moduleAbbr: string, book: number, chapter: number): Promise<Array<{ verse: number; text: string; text_html?: string }>>;
+  getChapter(moduleAbbr: string, book: number, chapter: number): Promise<Array<{ verse: number; text: string; text_html?: string; verse_id?: number; is_paragraph_start?: boolean }>>;
   /** Verses the active tab already shows, so no second fetch is needed for the chapter on screen. */
   loadedVerses(ref: ChapterRef): VerseText[] | null;
   languageOf(moduleAbbr: string): string;
@@ -151,5 +151,13 @@ export function createAudioSystem(config: AudioSiteConfig, deps: AudioBootstrapD
     };
   });
 
-  return { player, resolver, config, engines, languageOf: deps.languageOf, recordings };
+  // The stop timer's estimate: the text ahead, with paragraph starts (the translation's, else the shared ones).
+  const chapterText: AudioSystem['chapterText'] = async (moduleAbbr, book, chapter) => {
+    const verses = await deps.getChapter(moduleAbbr, book, chapter);
+    const withIds = verses.map(v => ({ ...v, verse_id: v.verse_id ?? book * 1_000_000 + chapter * 1_000 + v.verse }));
+    const starts = resolveParagraphStarts(withIds);
+    return withIds.map(v => ({ verse: v.verse, text: v.text, paragraphStart: starts.has(v.verse_id) }));
+  };
+
+  return { player, resolver, config, engines, languageOf: deps.languageOf, recordings, chapterText, chapterCount: deps.chapterCount };
 }

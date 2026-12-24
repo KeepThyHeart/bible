@@ -11,6 +11,8 @@ export interface CheckboxProps {
   hint?: ReactNode;
   /** Colour when checked; 'success' is green. Default 'accent'. */
   tone?: 'accent' | 'success';
+  /** 'lg' is a bigger box with a heavier border, for lists where ticking is the main action. Default 'md'. */
+  size?: 'md' | 'lg';
   disabled?: boolean;
   id?: string;
   name?: string;
@@ -38,11 +40,11 @@ function rowClass(success: boolean, disabled: boolean | undefined, extra: string
 
 /** A styled native checkbox with an optional label and hint. */
 export function Checkbox(props: CheckboxProps) {
-  const { checked, onChange, label, ariaLabel, hint, tone = 'accent', disabled, id, name, className } = props;
+  const { checked, onChange, label, ariaLabel, hint, tone = 'accent', size = 'md', disabled, id, name, className } = props;
   const input = (
     <input
       type="checkbox"
-      className="kth-check__input"
+      className={size === 'lg' ? 'kth-check__input kth-check__input--lg' : 'kth-check__input'}
       id={id}
       name={name}
       checked={checked}

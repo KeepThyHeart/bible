@@ -14,6 +14,8 @@ export const studyDescriptor: AppDescriptor = {
   icon: { kind: 'builtin', name: 'book-open' },
   order: 0,
   lifecycle: { keepAlive: 'always', restore: 'reopen' },
+  // The multi-pane workspace, not a single-tab app: never offered on the New Tab page.
+  newTab: 'hidden',
 };
 
 export const studyBinding: DesktopAppBinding = {

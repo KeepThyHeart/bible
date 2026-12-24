@@ -63,6 +63,9 @@ export function getVerseTextWithRed(verse: PassageVerse): string {
   // Replace christ-words class spans with inline red style (used by the app's backend)
   let processed = html.replace(/<span\s+class="christ-words">/gi, '<span style="color: #B71C1C;">');
 
+  // Copied text carries no italics: without this the in-app preview would show them and the paste would not.
+  processed = processed.replace(/<span\s+class="supplied">/gi, '<span>');
+
   // Replace legacy font tags with red color with inline-styled spans
   processed = processed.replace(/<font color="red">(.*?)<\/font>/gi, '<span style="color: #B71C1C;">$1</span>');
   processed = processed.replace(/<font color="#[Ff]{2}0000">(.*?)<\/font>/gi, '<span style="color: #B71C1C;">$1</span>');

@@ -216,7 +216,8 @@ test.describe('Module Manager background installs', () => {
       // The UI stays usable meanwhile: switch tabs and filters, open a details panel.
       await window.click('[data-testid="module-manager-type-tab-bible"]');
       await window.click('[data-testid="module-manager-type-tab-commentary"]');
-      await window.click('[data-testid="module-row-TINYB"]', { position: { x: 20, y: 10 } });
+      // On the name, not the row's start: the first cell holds the checkbox and does not open details.
+      await window.click('[data-testid="module-row-TINYB"] td:nth-child(2)');
       await expect(window.locator('[data-testid="module-details-panel"]')).toBeVisible();
 
       // Click the large module's ring: stage, percent and bytes, with Cancel.

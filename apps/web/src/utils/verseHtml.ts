@@ -1,8 +1,9 @@
 /**
  * Display-side handling of the formatted verse HTML the server sends.
  *
- * `text_html` comes out of core's `formatVerseText`, which emits exactly two
- * styled spans — `christ-words` (red letter) and `divine-name` (small caps).
+ * `text_html` comes out of core's `formatVerseText`, which emits exactly three
+ * styled spans — `christ-words` (red letter), `supplied` (italics) and
+ * `divine-name` (small caps).
  * Everything here is about presenting those consistently wherever a verse is
  * shown, so the reading pane and the hover preview cannot drift apart.
  *
@@ -21,10 +22,10 @@
  * This is why the hover-preview sink is the one place that does not also call
  * `sanitizeHtml`. `toPreviewHtml` re-emits its output from the class name it
  * matched rather than passing the source tag through, so it is a stricter
- * filter than DOMPurify is — it admits two spans and nothing else. Loosen it
+ * filter than DOMPurify is — it admits three spans and nothing else. Loosen it
  * and that stops being true: sanitize at the sink instead.
  */
-const PREVIEW_SPAN_CLASSES = new Set(['christ-words', 'divine-name']);
+const PREVIEW_SPAN_CLASSES = new Set(['christ-words', 'divine-name', 'supplied']);
 
 /**
  * Honour the "Words of Christ in red" setting.

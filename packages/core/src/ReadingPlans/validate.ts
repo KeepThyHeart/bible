@@ -96,7 +96,7 @@ export function validateBuilderSpec(raw: unknown): BuilderSpec {
   const order = raw.order;
   if (order !== 'as-listed' && order !== 'canonical' && order !== 'chronological') fail('spec.order is invalid');
   const split = raw.split;
-  if (split !== 'chapter' && split !== 'verse') fail('spec.split is invalid');
+  if (split !== 'chapter' && split !== 'paragraph' && split !== 'verse') fail('spec.split is invalid');
   if (!Array.isArray(raw.scope) || raw.scope.length > 2000) fail('spec.scope must be an array');
   const pace = raw.pace;
   if (!isObj(pace)) fail('spec.pace is invalid');
@@ -129,6 +129,14 @@ export function validateBuilderSpec(raw: unknown): BuilderSpec {
   const description = optStr(raw.description, 'spec.description');
   if (description !== undefined) out.description = description;
   if (raw.readingDays !== undefined) out.readingDays = validateWeekdays(raw.readingDays, 'spec.readingDays');
+  if (raw.evenDays !== undefined) {
+    if (typeof raw.evenDays !== 'boolean') fail('spec.evenDays is invalid');
+    out.evenDays = raw.evenDays;
+  }
+  if (raw.trackMode !== undefined) {
+    if (raw.trackMode !== 'together' && raw.trackMode !== 'alternate') fail('spec.trackMode is invalid');
+    out.trackMode = raw.trackMode;
+  }
   if (raw.tracks !== undefined) {
     if (!Array.isArray(raw.tracks) || raw.tracks.length > 8) fail('spec.tracks must be an array (max 8)');
     out.tracks = raw.tracks.map((t, i) => {

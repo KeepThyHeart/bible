@@ -1,9 +1,8 @@
 /**
- * Repeat and "continue to the next chapter" as two on/off switches (like an "Autoplay" switch),
+ * "Continue to the next chapter" as an on/off switch on the player (like an "Autoplay" switch),
  * captioned on the phone: the switch shape says on or off, so no icon has to. Hovering shows what
- * each does (title); pressing one flashes what it now does, since a phone has no hover.
- * Repeat is loop "list": it repeats what is being read (the typed list, the chapter, or with
- * Continue on the whole book). A stored "passage" also shows as on.
+ * it does (title); pressing it flashes what it now does, since a phone has no hover.
+ * Repeat is a playlist setting: `RepeatToggle`, in the Playlist panel.
  */
 
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -25,7 +24,6 @@ export function PlaybackToggles({ large }: { large?: boolean }) {
     timer.current = setTimeout(() => setHint(''), 1800);
   };
 
-  const repeat = prefs.passageLoop !== 'once';
   const cont = prefs.continueAfterChapter === 'next-chapter';
   // A typed list decides its own chapters, so "continue" does nothing there.
   const typed = queue?.kind === 'list';
@@ -33,22 +31,6 @@ export function PlaybackToggles({ large }: { large?: boolean }) {
 
   return (
     <div class="audio-toggles">
-      <button
-        type="button"
-        class={cls}
-        role="switch"
-        aria-checked={repeat}
-        title={t('audio.loop.label')}
-        aria-label={t('audio.loop.label')}
-        data-testid="audio-repeat"
-        onClick={() => {
-          audioStore.setPassageLoop(repeat ? 'once' : 'list');
-          flash(repeat ? t('audio.loop.off') : t('audio.loop.on'));
-        }}
-      >
-        <span class={`audio-switch${repeat ? ' audio-switch--on' : ''}`} aria-hidden="true"><span class="audio-switch__thumb" /></span>
-        {large && <span class="audio-tool__caption">{t('audio.loop.short')}</span>}
-      </button>
       <button
         type="button"
         class={cls}
@@ -71,3 +53,30 @@ export function PlaybackToggles({ large }: { large?: boolean }) {
   );
 }
 
+
+/** A labelled on/off switch row (a full-width touch target), for the Playlist pop-up. */
+function SwitchRow({ on, label, onToggle, testId }: { on: boolean; label: string; onToggle(): void; testId: string }) {
+  return (
+    <button type="button" class="audio-repeat-row" role="switch" aria-checked={on} data-testid={testId} onClick={onToggle}>
+      <span class={`audio-switch${on ? ' audio-switch--on' : ''}`} aria-hidden="true"><span class="audio-switch__thumb" /></span>
+      <span>{label}</span>
+    </button>
+  );
+}
+
+/**
+ * Repeat the playlist (loop "list"): in the Playlist pop-up only, since only a playlist repeats. A
+ * stored "passage" also shows as on.
+ */
+export function RepeatToggle() {
+  const { t } = useTranslation();
+  const repeat = useStore(audioStore, () => audioStore.prefs.passageLoop) !== 'once';
+  return <SwitchRow on={repeat} label={t('audio.loop.playlist')} testId="audio-repeat" onToggle={() => audioStore.setPassageLoop(repeat ? 'once' : 'list')} />;
+}
+
+/** Randomize the playlist's order (each time round, with Repeat). */
+export function ShuffleToggle() {
+  const { t } = useTranslation();
+  const on = useStore(audioStore, () => audioStore.prefs.passageShuffle);
+  return <SwitchRow on={on} label={t('audio.loop.shuffle')} testId="audio-shuffle" onToggle={() => audioStore.setPassageShuffle(!on)} />;
+}

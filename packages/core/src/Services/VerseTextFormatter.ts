@@ -36,6 +36,12 @@ export interface VerseFormattingData {
   /** Tetragrammaton word ranges (module format v2 `divine_name` span). */
   divineName?: VerseWordRange[];
   divine_name?: VerseWordRange[];
+  /**
+   * Translator-supplied words (module format v2 `supplied` span), printed in
+   * italics. No snake_case spelling: legacy `added_words` offsets have an
+   * inconsistent base (see `BibleVerse`), so they would italicize wrong words.
+   */
+  addedWords?: VerseWordRange[];
   sectionHeading?: string;
   section_heading?: string;
   footnotes?: Array<{ position: number; marker: string; text: string }>;
@@ -113,10 +119,11 @@ function toDivineNameCase(word: string): string {
 /**
  * Formats raw verse text into display-ready HTML.
  *
- * Handles three concerns:
+ * Handles four concerns:
  * 1. Tag cleanup - strips legacy <font> tags and OSIS/SWORD XML tags
  * 2. Paragraph detection - checks both the pilcrow character (¶) and formattingData
  * 3. Words of Christ - wraps red-letter ranges in <span class="christ-words">
+ * 4. Supplied words - wraps translator-supplied ranges in <span class="supplied"> (italics)
  *
  * The word-offset system for Words of Christ works by stripping all HTML,
  * splitting into words, then rebuilding with span boundaries at the
@@ -161,14 +168,15 @@ export function formatVerseFields(
     isParagraphStart = true;
   }
 
-  // Apply the word-indexed spans: Words of Christ (red-letter editions) and the
-  // divine name (small caps). Both address words by index into the tag-free word
-  // sequence, so they share one rebuild pass - running two passes would break the
-  // second one's indices, since the first pass inserts <span> markup.
+  // Apply the word-indexed spans: Words of Christ (red-letter editions),
+  // supplied words (italics) and the divine name (small caps). All address words by index into the tag-free word
+  // sequence, so they share one rebuild pass - separate passes would break the
+  // later ones' indices, since the first pass inserts <span> markup.
   const woc = fd?.wordsOfChrist || fd?.words_of_christ;
   const divine = fd?.divineName || fd?.divine_name;
+  const supplied = fd?.addedWords;
 
-  if ((woc && woc.length > 0) || (divine && divine.length > 0)) {
+  if ((woc && woc.length > 0) || (divine && divine.length > 0) || (supplied && supplied.length > 0)) {
     const strippedText = text.replace(/<[^>]*>/g, ' ');
     const words = strippedText.split(/\s+/).filter(w => w.length > 0);
 
@@ -182,50 +190,40 @@ export function formatVerseFields(
       return flags;
     };
 
-    const isChristWord = mark(woc);
-    const isDivineWord = mark(divine);
+    // Outermost first. Overlapping ranges (Jesus quoting an OT passage that
+    // contains the Tetragrammaton, a supplied word inside red letters) still nest
+    // legally: when a layer's boundary moves, every span inside it is closed and
+    // reopened around that boundary rather than left to straddle it.
+    const layers = [
+      { className: 'christ-words', words: mark(woc) },
+      { className: 'supplied', words: mark(supplied) },
+      { className: 'divine-name', words: mark(divine) },
+    ];
+    const isDivineWord = layers[2].words;
 
-    // christ-words is the outer span and divine-name the inner one, so that
-    // overlapping ranges (Jesus quoting an OT passage containing the
-    // Tetragrammaton) still nest legally. Whenever the christ-words boundary
-    // moves while a divine-name span is open, the inner span is closed and
-    // reopened around it rather than being left to straddle the boundary.
     const parts: string[] = [];
-    let inChrist = false;
-    let inDivine = false;
+    /** Indices into `layers` of the open spans, outermost first. */
+    let open: number[] = [];
 
     // Order within each iteration is close -> separator -> open, so the space
-    // between two words always lands *outside* both spans. Emitting the
+    // between two words always lands *outside* the spans. Emitting the
     // separator right after its word instead would trap it inside a span that
     // closes on the next word, giving `Lord </span>` - a trailing space inside
     // small-caps or red-letter styling, which is visible.
     for (let i = 0; i < words.length; i++) {
-      const wantChrist = isChristWord[i];
-      const wantDivine = isDivineWord[i];
+      const wanted = layers.map((_, l) => l).filter(l => layers[l].words[i]);
+      let keep = 0;
+      while (keep < open.length && open[keep] === wanted[keep]) keep++;
 
-      if (inDivine && (!wantDivine || wantChrist !== inChrist)) {
-        parts.push('</span>');
-        inDivine = false;
-      }
-      if (inChrist && !wantChrist) {
-        parts.push('</span>');
-        inChrist = false;
-      }
+      for (let n = open.length; n > keep; n--) parts.push('</span>');
       if (i > 0) parts.push(' ');
-      if (!inChrist && wantChrist) {
-        parts.push('<span class="christ-words">');
-        inChrist = true;
-      }
-      if (!inDivine && wantDivine) {
-        parts.push('<span class="divine-name">');
-        inDivine = true;
-      }
+      for (const l of wanted.slice(keep)) parts.push(`<span class="${layers[l].className}">`);
+      open = wanted;
 
-      parts.push(wantDivine ? toDivineNameCase(words[i]) : words[i]);
+      parts.push(isDivineWord[i] ? toDivineNameCase(words[i]) : words[i]);
     }
 
-    if (inDivine) parts.push('</span>');
-    if (inChrist) parts.push('</span>');
+    for (let n = open.length; n > 0; n--) parts.push('</span>');
     text = parts.join('');
 
     // Collapse spaces before trailing punctuation. The strip-tags-with-space
@@ -344,6 +342,8 @@ export function parseStoredVerseFormatting(raw: string | null | undefined): Vers
   const divine = ranges('divine_name');
   if (woc.length > 0) fd.wordsOfChrist = woc;
   if (divine.length > 0) fd.divineName = divine;
+  const supplied = ranges('supplied');
+  if (supplied.length > 0) fd.addedWords = supplied;
   // Footnotes have no structured representation; keep any a payload carries.
   if (Array.isArray(obj['footnotes'])) fd.footnotes = obj['footnotes'] as VerseFormattingData['footnotes'];
   return Object.keys(fd).length > 0 ? fd : undefined;

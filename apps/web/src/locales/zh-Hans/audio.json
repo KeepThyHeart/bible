@@ -241,7 +241,9 @@
       "passage": "循环本段",
       "on": "重复：开",
       "off": "重复：关",
-      "short": "重复"
+      "short": "重复",
+      "playlist": "重复播放列表",
+      "shuffle": "随机顺序"
     },
     "elsewhere": {
       "label": "正在另一个标签页阅读：{ref}（{module}）",
@@ -253,12 +255,33 @@
     },
     "finished": {
       "done": "已读完 {ref}",
-      "next": "播放 {ref}"
+      "next": "播放 {ref}",
+      "again": "再播放一次{ref}"
     },
     "offline": {
       "saved": "已保存在本设备上的音频：",
       "more": "{names} 等另外 {count} 卷",
       "books": "{count, plural, other {# 卷离线可用}}"
+    },
+    "resume": {
+      "title": "上次停止的位置",
+      "play": "继续",
+      "playAt": "从{ref}继续",
+      "stoppedAfter": "已在{ref}后停止",
+      "close": "关闭播放器"
+    },
+    "timer": {
+      "label": "定时",
+      "off": "关",
+      "stopAt": "停止于",
+      "badge": "~{min} 分钟",
+      "listEnds": "播放列表约 {min} 分钟后结束。",
+      "listEndsFirst": "播放列表会先结束，约 {min} 分钟后。",
+      "paragraphEnd": "段落结束时",
+      "chapterEnd": "章节结束时",
+      "minutesHeading": "分钟",
+      "custom": "其他时间",
+      "set": "设定"
     }
   }
 }

@@ -74,6 +74,13 @@ export interface AppDescriptor {
   readonly mobile?: 'sheet' | 'hidden';
   /** The app draws its own top bar (with the app switcher and a way back); phones skip the shell's bar. */
   readonly ownChrome?: boolean;
+  /**
+   * Desktop New Tab page's Apps group: listed (default) or hidden. Hidden for an
+   * app that cannot sensibly be opened from a tab, such as Study, which is the
+   * multi-pane workspace itself rather than a single-tab app. It stays on the
+   * rail, the menu and Preferences > Apps.
+   */
+  readonly newTab?: 'listed' | 'hidden';
 }
 
 export type AppBadgeKind = 'dot' | 'count' | 'text';

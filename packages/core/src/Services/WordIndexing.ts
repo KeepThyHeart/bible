@@ -16,7 +16,7 @@
  * nodes. Core is imported by Node scripts and its tests run without a DOM, so
  * this walks the markup as a string instead. The markup it sees is what
  * `formatVerseFields()` writes - `<span class="christ-words">`,
- * `<span class="divine-name">` - which is well-formed and balanced, so the
+ * `<span class="supplied">`, `<span class="divine-name">` - which is well-formed and balanced, so the
  * string walk agrees with the parser on it. What it does not reproduce is
  * HTML's error recovery for malformed input (implied end tags, misnested
  * formatting elements): an end tag closes the nearest open element of the same
@@ -45,6 +45,8 @@ export interface WordInfo {
    * than re-emitting the source HTML.
    */
   isDivineName: boolean;
+  /** Word sits inside a `<span class="supplied">`: added by the translators, shown in italics. */
+  isSupplied: boolean;
   hasTrailingSpace: boolean;
 }
 
@@ -68,6 +70,7 @@ interface OpenElement {
   name: string;
   isChrist: boolean;
   isDivine: boolean;
+  isSupplied: boolean;
 }
 
 function classesOf(tag: string): string[] {
@@ -103,6 +106,7 @@ export function extractWordsWithFormatting(verseHTML: string): WordInfo[] {
     const current = open[open.length - 1];
     const isChristWords = current?.isChrist ?? false;
     const isDivineName = current?.isDivine ?? false;
+    const isSupplied = current?.isSupplied ?? false;
 
     const pattern = /(\S+)(\s*)/g;
     let match: RegExpExecArray | null;
@@ -120,6 +124,7 @@ export function extractWordsWithFormatting(verseHTML: string): WordInfo[] {
         displayText: rawWord,
         isChristWords,
         isDivineName,
+        isSupplied,
         hasTrailingSpace,
       });
     }
@@ -151,6 +156,7 @@ export function extractWordsWithFormatting(verseHTML: string): WordInfo[] {
         name,
         isChrist: (parent?.isChrist ?? false) || classes.includes('christ-words'),
         isDivine: (parent?.isDivine ?? false) || classes.includes('divine-name'),
+        isSupplied: (parent?.isSupplied ?? false) || classes.includes('supplied'),
       });
     }
   }

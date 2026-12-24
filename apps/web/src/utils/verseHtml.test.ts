@@ -68,3 +68,9 @@ describe('toPreviewHtml', () => {
     expect(toPreviewHtml('  For God\n  so   loved  ', true)).toBe('For God so loved');
   });
 });
+
+describe('supplied words', () => {
+  it('stay italic in the hover preview', () => {
+    expect(toPreviewHtml('old <span class="supplied">was</span> Ahaziah', true)).toBe('old <span class="supplied">was</span> Ahaziah');
+  });
+});

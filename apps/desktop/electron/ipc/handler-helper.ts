@@ -38,6 +38,7 @@ import { ipcMain } from 'electron';
 import log from 'electron-log';
 import type { IpcError, Result } from './result';
 import { IpcKnownError } from './result';
+import { EncryptionKeyUnreadableError } from '../utils/encryptionKeyManager';
 import { NetworkBlockedError } from '../services/NetworkGateway';
 
 /**
@@ -149,6 +150,11 @@ function classifyError(channel: string, err: unknown): IpcError {
   if (err instanceof NetworkBlockedError) {
     log.warn(`[${channel}] network_blocked: ${err.context}`);
     return { code: 'network_blocked', message: err.message };
+  }
+
+  if (err instanceof EncryptionKeyUnreadableError) {
+    logKnownError(channel, new IpcKnownError('user_data_locked', err.message));
+    return { code: 'user_data_locked', message: err.message };
   }
 
   const message = err instanceof Error ? err.message : String(err);

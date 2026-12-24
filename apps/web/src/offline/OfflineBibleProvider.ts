@@ -8,6 +8,8 @@
  */
 
 import type { IBibleDataProvider, BatchVerseTexts, VotdData } from '../providers/interfaces';
+import { getLocalizedBookName } from '../utils/bookNames';
+import type { SearchResultSet } from '../types';
 import type { ChapterData, VerseData, BookTopicsData } from '../types';
 import type { BibleWorkerProxy } from './BibleWorkerProxy';
 import { offlineStore } from '../stores/offlineStore';
@@ -159,6 +161,30 @@ export class OfflineBibleProvider implements IBibleDataProvider {
     return this.server.getBookTopics(book);
   }
 
+  /**
+   * Keyword search in a downloaded Bible, for when the server cannot be reached: the first of
+   * `modules` that is downloaded, else the most recently used downloaded Bible. Null when no Bible
+   * is downloaded. Plain whole-word matching; see `localKeywordSearch.ts`.
+   */
+  async localKeywordSearch(query: string, modules: string[], pageSize = 50): Promise<SearchResultSet | null> {
+    const bibles = offlineStore.downloadedModules.filter(m => m.type === 'bible');
+    const module = modules.find(m => bibles.some(b => b.abbreviation === m))
+      ?? [...bibles].sort((a, b) => (b.lastUsedAt ?? b.downloadedAt).localeCompare(a.lastUsedAt ?? a.downloadedAt))[0]?.abbreviation;
+    if (!module) return null;
+    await this.workerProxy.openDb(module);
+    const data = await this.workerProxy.searchText(module, query, LOCAL_SEARCH_MAX_RESULTS);
+    const all = data.results.map(r => ({
+      verseId: r.verseId,
+      reference: localReference(r.verseId),
+      text: r.text,
+      snippet: r.snippet,
+      module,
+      type: 'exact' as const,
+    }));
+    const results = all.slice(0, pageSize);
+    return { results, total: results.length, totalAvailable: data.totalAvailable, bookCounts: data.bookCounts };
+  }
+
   getVerseOfTheDay(): Promise<VotdData> {
     return this.server.getVerseOfTheDay();
   }
@@ -209,4 +235,15 @@ export class OfflineBibleProvider implements IBibleDataProvider {
       }
     })();
   }
+}
+
+/** Matches returned by an offline keyword search, as the server caps its own. */
+const LOCAL_SEARCH_MAX_RESULTS = 2000;
+
+/** "John 3:16" in the reader's language, from a verse id. */
+function localReference(verseId: number): string {
+  const book = Math.floor(verseId / 1000000);
+  const chapter = Math.floor((verseId % 1000000) / 1000);
+  const verse = verseId % 1000;
+  return `${getLocalizedBookName(book)} ${chapter}:${verse}`;
 }

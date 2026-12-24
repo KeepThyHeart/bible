@@ -60,11 +60,23 @@ export function useFollowScroll({ getScrollElement, getContainer, activeTabId, n
       scrollEl.scrollTo({ top: Math.max(0, target), behavior: instant || reduced ? 'auto' : 'smooth' });
     };
 
+    // Pressing Play / Resume is the reader asking for the reading: its first verse is scrolled to even
+    // right after they scrolled by hand (the pause below is for scrolling while it reads).
+    let wasIdle = audioStore.status === 'idle';
+    let justStarted = false;
+    const offStatus = audioStore.subscribe(() => {
+      const idle = audioStore.status === 'idle';
+      if (wasIdle && !idle) justStarted = true;
+      wasIdle = idle;
+    });
+
     const onFollow = () => {
       const { tabId, verseId } = audioStore.follow;
       if (verseId === null || tabId !== activeTabId) return;
       if (!audioStore.prefs.followAlong || !audioStore.prefs.autoScroll) return;
-      if (now() - lastUserScrollAt.current < USER_SCROLL_PAUSE_MS) return;
+      const first = justStarted;
+      justStarted = false;
+      if (!first && now() - lastUserScrollAt.current < USER_SCROLL_PAUSE_MS) return;
       cancel();
       scrollTo(verseId, false, RETRY_FRAMES);
     };
@@ -77,6 +89,6 @@ export function useFollowScroll({ getScrollElement, getContainer, activeTabId, n
     }
 
     const off = audioStore.follow.subscribe(onFollow);
-    return () => { off(); cancel(); };
+    return () => { off(); offStatus(); cancel(); };
   }, [activeTabId]);
 }

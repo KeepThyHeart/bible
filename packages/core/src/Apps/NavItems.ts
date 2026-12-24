@@ -13,7 +13,8 @@ export interface NavPrefs {
   hidden?: readonly AppId[];
 }
 
-export type NavSurface = 'rail' | 'tiles' | 'menu' | 'sheet';
+/** `newTab`: the desktop New Tab page's Apps group (skips `newTab: 'hidden'` apps). */
+export type NavSurface = 'rail' | 'tiles' | 'menu' | 'sheet' | 'newTab';
 
 export interface NavItem {
   id: AppId;
@@ -47,6 +48,7 @@ export function selectNavItems(
     if (item.when && opts.evalWhen && !opts.evalWhen(item.when)) return false;
     if (hidden.has(item.id)) return false;
     if (opts.surface === 'sheet' && item.mobile === 'hidden') return false;
+    if (opts.surface === 'newTab' && item.newTab === 'hidden') return false;
     return true;
   });
 

@@ -256,7 +256,8 @@ module.exports = {
       owner: branding.githubOrg || 'psrankin',
       repo: branding.githubRepo || 'bible',
       // Drafts are not offered to users: GitHub hides them from unauthenticated
-      // API calls, so neither electron-updater nor the in-app check sees them.
+      // API calls, and the app installs only the release its check found there
+      // (UpdateInstallService.pinRelease).
       // The release workflow uploads into a draft for review, and updates only
       // start flowing once it is published by hand from the Releases page.
       releaseType: 'draft',

@@ -175,12 +175,21 @@ function ensureUserDatabaseSchema(db: EncryptedSqliteProvider): void {
  * `IpcKnownError('unavailable', ...)` so the renderer gets a classified
  * envelope instead of crashing.
  */
+/**
+ * Start initialization without awaiting it. A failure (for example a locked user
+ * database, whose banner the renderer shows) is already logged by `getSharedUserDb`;
+ * left unhandled it would surface as a crash report.
+ */
+function kickOffNotesInit(): void {
+  initializeNotesDatabase().catch(() => {});
+}
+
 function getNotesController(): NotesController {
   if (!notesController) {
     // Kick off initialization; the promise is intentionally ignored - the
     // next call will find it ready. In the meantime, callers get a clean
     // "unavailable" error instead of an unhandled null dereference.
-    void initializeNotesDatabase();
+    kickOffNotesInit();
     throw new IpcKnownError('unavailable', 'Notes database not initialized yet');
   }
   return notesController;
@@ -188,7 +197,7 @@ function getNotesController(): NotesController {
 
 function getCommentaryRepository(): UserCommentaryRepository {
   if (!commentaryRepository) {
-    void initializeNotesDatabase();
+    kickOffNotesInit();
     throw new IpcKnownError('unavailable', 'Prayer list repository not initialized yet');
   }
   return commentaryRepository;

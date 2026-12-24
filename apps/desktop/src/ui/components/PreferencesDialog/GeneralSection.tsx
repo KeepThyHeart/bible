@@ -18,6 +18,7 @@ import { useI18n } from '../../contexts/useI18n';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import type { LocaleMetadata } from '../../services/II18nService';
 import { onRadioGroupKeyDown } from '../../utils/radioGroupKeys';
+import { draftLocalesAllowed, isWithheldDraft } from '../../utils/draftLocales';
 
 /**
  * True when a locale code is a real BCP-47 tag that assistive tech can act on.
@@ -31,32 +32,13 @@ function isRealLocale(code: string): boolean {
 }
 
 /**
- * Locale codes whose catalogs ship inside the app bundle
- * (`apps/desktop/locales/`).
- *
- * This exists only so `selectableLocales()` can tell an app-supplied catalog
- * apart from one a user dropped into `<userData>/locales/`: `LocaleMetadata`
- * carries no provenance field, and the IPC bridge deliberately merges both
- * sources into one list. Adding a provenance field would mean changing
- * `I18nService` and every other consumer of that list for the sake of one
- * picker, so the built-in set is named here instead.
- *
- * Keep in step with the folder listing when a catalog is added or removed. A
- * code missing from this list is simply treated as user-supplied and shown,
- * which is the safe direction to fail: it can never hide a language a user
- * installed themselves.
- */
-const BUILT_IN_LOCALES: readonly string[] = [
-  'ar', 'en', 'es', 'fa-IR', 'he-IL', 'hi', 'pt-BR', 'ru', 'xx-pseudo', 'xx-rtl', 'zh-Hans',
-];
-
-/**
  * >> TO SHIP ANOTHER BUILT-IN LANGUAGE, PROMOTE ITS `meta.json` STATUS. <<
  *
  * Whether a BUILT-IN catalog is offered as a UI language is decided entirely
  * by its own `locale.status` (see `LocaleStatus` in `II18nService.ts`):
  *
- *  - `draft`    - withheld. Machine-drafted and not yet reviewed enough to
+ *  - `draft`    - withheld (and not restored from a saved choice; see
+ *                 `utils/draftLocales.ts`). Machine-drafted and not yet reviewed enough to
  *                 offer at all; a user could switch the whole interface into
  *                 it and not be able to read it well enough to switch back.
  *  - `beta`     - offered, badged. Machine-drafted but complete and stable
@@ -77,11 +59,9 @@ export function selectableLocales(
   infos: readonly LocaleMetadata[],
   activeLocale?: string,
 ): LocaleMetadata[] {
+  const allowDrafts = draftLocalesAllowed();
   return infos.filter(
-    (info) =>
-      info.code === activeLocale ||
-      !BUILT_IN_LOCALES.includes(info.code) ||
-      info.status !== 'draft',
+    (info) => info.code === activeLocale || allowDrafts || !isWithheldDraft(info),
   );
 }
 

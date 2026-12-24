@@ -74,7 +74,7 @@ describe('loadServerModules', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('BIBLE_MODULES', '-delta');
     try {
-      await loadServerModules({ flags: flagsOn, modules: [e] });
+      await loadServerModules({ flags: flagsOn, modules: [e], enabledModules: '*' });
     } finally {
       vi.unstubAllEnvs();
     }
@@ -111,7 +111,7 @@ describe('loadServerModules', () => {
       const e = entry(manifest('zeta'));
       const other = entry(manifest('eta'));
       await inEnv({ NODE_ENV: 'production' }, async () => {
-        await loadServerModules({ flags: flagsOn, featureModules: { zeta: false }, modules: [e, other] });
+        await loadServerModules({ flags: flagsOn, featureModules: { zeta: false }, modules: [e, other], enabledModules: '*' });
       });
       expect(e.load).not.toHaveBeenCalled();
       expect(other.load).toHaveBeenCalledTimes(1);
@@ -151,6 +151,39 @@ describe('loadServerModules', () => {
         await loadServerModules({ flags: flagsOff, featureModules: { iota: false, 'keyword-marks': false, similar: true }, modules: [e] });
         expect(disabledModuleIds({ iota: false, 'keyword-marks': false, similar: true }).sort()).toEqual(['iota', 'keyword-marks']);
       });
+    });
+  });
+
+  describe('release profile allowlist', () => {
+    const inEnv = async (env: Record<string, string>, fn: () => Promise<void>) => {
+      for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+      try { await fn(); } finally { vi.unstubAllEnvs(); }
+    };
+    it('production defaults to the base profile: an unlisted module is off, a listed one loads', async () => {
+      const unlisted = entry(manifest('accounts'));
+      const listed = entry(manifest('present'));
+      await inEnv({ NODE_ENV: 'production' }, async () => {
+        await loadServerModules({ flags: flagsOn, modules: [unlisted, listed] });
+        expect(disabledModuleIds()).toContain('accounts');
+      });
+      expect(unlisted.load).not.toHaveBeenCalled();
+      expect(listed.load).toHaveBeenCalledTimes(1);
+    });
+
+    it('a future module is off unless listed, and the dev override cannot turn it on', async () => {
+      const future = entry(manifest('future-thing'));
+      await inEnv({ NODE_ENV: 'development', BIBLE_MODULES: 'future-thing' }, async () => {
+        await loadServerModules({ flags: flagsOn, modules: [future], enabledModules: ['present'] });
+      });
+      expect(future.load).not.toHaveBeenCalled();
+    });
+
+    it('development defaults to the full profile', async () => {
+      const e = entry(manifest('accounts'));
+      await inEnv({ NODE_ENV: 'development' }, async () => {
+        await loadServerModules({ flags: flagsOn, overrides: () => ({}), modules: [e] });
+      });
+      expect(e.load).toHaveBeenCalledTimes(1);
     });
   });
 });

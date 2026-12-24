@@ -123,6 +123,12 @@ export interface LayoutPanel {
   displayName: string;
 }
 
+/** An icon after a tab's title: a built-in glyph name (`AppIconGlyph`) and what it means, in words. */
+export interface TabMarker {
+  icon: string;
+  label: string;
+}
+
 interface LayoutState {
   /** Reference to dockview API (set once on mount) */
   dockviewApi: DockviewApi | null;
@@ -153,6 +159,8 @@ interface LayoutState {
   dynamicSubtitles: Map<string, string>;
   /** A panel title a module sets over the panel's own (task 0222); the title sync applies it. */
   titleOverrides: Map<string, string>;
+  /** A small icon a module shows after a panel's tab title (the plan reading tab's calendar). */
+  tabMarkers: Map<string, TabMarker>;
 
   /**
    * Groups squeezed to zero size - by a layout preset (Reading Mode collapses
@@ -182,6 +190,8 @@ interface LayoutState {
   setDynamicSubtitle: (panelId: string, subtitle: string | null) => void;
   /** Set (or, with null, clear) a panel's title override. */
   setTitleOverride: (panelId: string, title: string | null) => void;
+  /** Set (or, with null, clear) the icon after a panel's tab title. */
+  setTabMarker: (panelId: string, marker: TabMarker | null) => void;
 
   /** Serialize current layout for session persistence */
   serializeLayout: () => SerializedDockview | null;
@@ -378,6 +388,8 @@ export function leftRightTwoPaneGroupIds(grid: SerializedGridShape | undefined):
   return typeof leading === 'string' && typeof trailing === 'string' ? [leading, trailing] : null;
 }
 
+const sameMarker = (a: TabMarker | undefined, b: TabMarker | null): boolean => a?.icon === b?.icon && a?.label === b?.label;
+
 export const useLayoutStore = create<LayoutState>((set, get) => ({
   dockviewApi: null,
   panels: new Map(),
@@ -386,6 +398,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   lastActiveBiblePanelId: null,
   dynamicSubtitles: new Map(),
   titleOverrides: new Map(),
+  tabMarkers: new Map(),
   collapsedGroups: [],
 
   setDockviewApi: (api: DockviewApi) => {
@@ -458,6 +471,16 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
         titleOverrides.delete(panelId);
       }
       return { titleOverrides };
+    });
+  },
+
+  setTabMarker: (panelId: string, marker: TabMarker | null) => {
+    set((state) => {
+      if (sameMarker(state.tabMarkers.get(panelId), marker)) return state;
+      const tabMarkers = new Map(state.tabMarkers);
+      if (marker) tabMarkers.set(panelId, marker);
+      else tabMarkers.delete(panelId);
+      return { tabMarkers };
     });
   },
 

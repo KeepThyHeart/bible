@@ -14,7 +14,8 @@
 # `pnpm run dev`.
 #
 # The ui-driver unit tests drive a real headless chromium, so its shell is
-# installed before `pnpm test`.
+# installed before `pnpm test`. The audio-build tests encode with a real ffmpeg, so it is
+# installed there too.
 #
 # Not covered: the Playwright suites (desktop needs xvfb and a build, web needs
 # `pnpm exec playwright install`).
@@ -66,6 +67,7 @@ jobs:
       - run: pnpm run init:modules --select=tests --yes
       - run: pnpm run typecheck
       - run: pnpm --filter @bible/ui-driver exec playwright-core install --with-deps --only-shell chromium
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pnpm test
 
       # The built main bundle's lazy modules, loaded for real inside Electron (no

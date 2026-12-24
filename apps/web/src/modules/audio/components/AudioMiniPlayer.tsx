@@ -13,6 +13,8 @@ import { useSourceChip } from './useSourceChip';
 import { useSources } from './useSources';
 import { sourceChipText } from './sourceChip';
 import { AudioFinished } from './AudioFinished';
+import { AudioResume } from './AudioResume';
+import { AudioTimerBadge } from './AudioTimer';
 
 export function AudioMiniPlayer() {
   const { t } = useTranslation();
@@ -26,7 +28,7 @@ export function AudioMiniPlayer() {
   const chipText = useSourceChip(now.moduleAbbr);
   const sources = useSources(now.moduleAbbr);
   if (!enabled || layout !== 'phone' || open) return null;
-  if (status === 'idle') return <AudioFinished variant="phone" />;
+  if (status === 'idle') return <><AudioFinished variant="phone" /><AudioResume variant="phone" /></>;
 
   const active = sources.find(s => s.provider.id === providerId);
   const chip = chipText;
@@ -47,6 +49,7 @@ export function AudioMiniPlayer() {
         <span class="audio-mini__ref">{now.refLabel}</span>
         <span class="audio-mini__chip">{chip}</span>
       </button>
+      <AudioTimerBadge onClick={() => audioStore.openPlayer()} />
       <button type="button" class="audio-btn" onClick={() => audioStore.stop()} title={t('audio.transport.close')} aria-label={t('audio.transport.close')}>
         <i class="fa-solid fa-xmark" aria-hidden="true" />
       </button>

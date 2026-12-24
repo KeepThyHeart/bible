@@ -112,3 +112,13 @@ describe('computeVerseFindState', () => {
     expect(computeVerseFindState(2, true, matches, 0)!.currentWordIndex).toBeNull();
   });
 });
+
+describe('supplied (italic) words', () => {
+  it('survive the word-by-word rebuild the readers paint from', () => {
+    const words = extractWordsWithFormatting('old <span class="supplied">was</span> Ahaziah');
+    expect(words.map((w) => w.isSupplied)).toEqual([false, true, false]);
+    const html = renderVerseWords(14022002, words, []);
+    expect(html).toContain('<span class="word supplied" data-word-index="1">was</span>');
+    expect(html.match(/supplied/g)).toHaveLength(1);
+  });
+});

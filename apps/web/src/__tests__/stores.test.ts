@@ -313,6 +313,25 @@ describe('SettingsStore - new features', () => {
     expect(settingsStore.studyFontFamily).toBe('Georgia, serif');
   });
 
+  it('supplied words: italic by default, applied to the root element, persisted and reset', async () => {
+    const { settingsStore } = await import('../stores/settingsStore');
+    const attr = () => document.documentElement.getAttribute('data-supplied-words');
+    settingsStore.resetToDefaults();
+    expect(attr()).toBe('italic');
+    settingsStore.setSuppliedWords('plain');
+    expect(attr()).toBe('plain');
+    expect(JSON.parse(localStorage.getItem('bible-reader-settings')!).suppliedWords).toBe('plain');
+
+    localStorage.setItem('bible-reader-settings', JSON.stringify({ suppliedWords: 'plain' }));
+    settingsStore.load();
+    expect(attr()).toBe('plain');
+    localStorage.setItem('bible-reader-settings', JSON.stringify({ suppliedWords: 'loud' }));
+    settingsStore.load();
+    expect(attr()).toBe('plain'); // an unknown value changes nothing
+    settingsStore.resetToDefaults();
+    expect(attr()).toBe('italic');
+  });
+
   it('setWordsOfChristInRed updates and persists', async () => {
     const { settingsStore } = await import('../stores/settingsStore');
     const listener = vi.fn();

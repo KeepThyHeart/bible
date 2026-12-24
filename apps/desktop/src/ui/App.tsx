@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { DesktopAppSwitch } from './apps/DesktopAppSwitch';
+import { useCtrlWheelReadingPaneSize } from './hooks/useCtrlWheelBibleSize';
 import React from 'react';
 import ErrorBoundary from './components/ErrorBoundary';
 import TopSearchBar from './components/TopSearchBar';
@@ -8,6 +9,7 @@ import ExtensionUiHost from './components/extensions/ExtensionUiHost';
 import CompilePassageNotesHost from './components/notes/compile/CompilePassageNotesHost';
 import ToastContainer from './components/ToastContainer';
 import UpdateBanner from './components/UpdateBanner';
+import UserDataLockedBanner from './components/UserDataLockedBanner';
 import LiveAnnouncer from './components/LiveAnnouncer';
 import DesktopAppStage from './apps/DesktopAppStage';
 import CompanionSlot from './apps/CompanionSlot';
@@ -196,6 +198,7 @@ function App() {
   const [showDocumentation, setShowDocumentation] = useState(false);
   const [showManageBookmarks, setShowManageBookmarks] = useState(false);
   const isFindVisible = useFindStore(s => s.isVisible);
+  useCtrlWheelReadingPaneSize();
   const setFindVisible = useFindStore(s => s.setVisible);
   const isTourActive = useOnboardingStore(s => s.isTourActive);
   const startTour = useOnboardingStore(s => s.startTour);
@@ -498,6 +501,7 @@ function App() {
       <div className="flex flex-col h-screen bg-background overflow-hidden" data-testid="app-loaded">
         {/* Update notice (opt-in startup check); renders nothing otherwise */}
         <UpdateBanner />
+        <UserDataLockedBanner />
         {/* Top bar */}
         <header data-kth-region="header" className="relative z-30 border-b border-border px-lg py-sm flex-shrink-0" style={{ backgroundColor: 'var(--theme-pane-header-bg)' }}>
           <div className="flex flex-wrap items-center gap-x-lg gap-y-sm min-w-0">

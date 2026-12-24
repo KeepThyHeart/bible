@@ -232,11 +232,11 @@ describe('installSelected', () => {
     expect(s.modules[0]!.status).toBe('updated');
   });
 
-  it('an app download error carries its message', async () => {
-    updates.download.mockResolvedValue(ok({ status: 'error', message: 'disk full' }));
+  it('an app download error carries its reason and message', async () => {
+    updates.download.mockResolvedValue(ok({ status: 'error', reason: 'network', message: 'host down' }));
     useUpdatesStore.setState({ app: appItem() });
     await runWithTimers(() => useUpdatesStore.getState().installSelected());
-    expect(useUpdatesStore.getState().app).toMatchObject({ status: 'failed', errorKind: 'other', error: 'disk full' });
+    expect(useUpdatesStore.getState().app).toMatchObject({ status: 'failed', errorKind: 'network', error: 'host down' });
   });
 
   it('does not install unticked items', async () => {

@@ -1,8 +1,12 @@
 # Builds the desktop installers on Windows, macOS and Linux and uploads them to
 # a DRAFT GitHub Release for the pushed tag. Nothing reaches users until the
 # draft is published by hand from the Releases page: GitHub hides drafts from
-# unauthenticated API calls, so neither electron-updater nor the in-app update
-# check can see them.
+# unauthenticated API calls, which is what the in-app update check reads.
+#
+# The pushed TAG is public at once, though, and GitHub's releases.atom feed lists
+# it. Apps up to 1.0.2 on the Beta or Alpha channel install from that feed, so
+# their updates fail (404 for latest.yml) from the tag push until the draft is
+# published. Publish soon after the build finishes.
 #
 #   Release:  set "version" in apps/desktop/package.json, commit, then
 #               git tag v<version> && git push origin v<version>
@@ -134,8 +138,8 @@ jobs:
 
       # 'base' ships only the core reader: the optional feature modules and the
       # extension host are removed at build time. The list lives in
-      # apps/desktop/release-profiles.json; delete an id there to turn that
-      # feature back on in the next release.
+      # apps/desktop/release-profiles.json; an allowlist, so a module not named
+      # there stays off. Add an id there to ship that feature in the next release.
       BIBLE_RELEASE_PROFILE: base
 
       # --- macOS: Developer ID signing + notarization --------------------------

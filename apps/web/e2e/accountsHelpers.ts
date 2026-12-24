@@ -154,6 +154,10 @@ export async function bookmarkVerse(page: Page, n: number): Promise<void> {
 
 export async function memorizeVerse(page: Page, n: number): Promise<void> {
   await verseAction(page, n, 'memory.memorize');
+  // The "Add ... to Memory" dialog asks which list: take the default.
+  const add = page.getByRole('dialog', { name: /^Add .* to Memory$/ });
+  await add.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(add).toBeHidden();
   await sleep(1500);
   // Memorize may switch to the Memory app: come back to Study (its header holds the account badge).
   // The switch can land after a first check (slow machine), so retry until Study shows its verses.

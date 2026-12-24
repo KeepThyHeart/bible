@@ -7,6 +7,13 @@
 
 import type { ChapterData, VerseData } from '../types';
 
+/** What the worker's `searchText` answers. */
+export interface LocalSearchData {
+  results: Array<{ verseId: number; text: string; snippet: string }>;
+  totalAvailable: number;
+  bookCounts: Record<number, number>;
+}
+
 interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (reason: Error) => void;
@@ -167,6 +174,11 @@ export class BibleWorkerProxy {
 
   getChapter(module: string, book: number, chapter: number): Promise<ChapterData> {
     return this.request<ChapterData>({ type: 'getChapter', module, book, chapter });
+  }
+
+  /** Offline keyword search over a module's verse text (see `localKeywordSearch.ts`). */
+  searchText(module: string, query: string, maxResults: number): Promise<LocalSearchData> {
+    return this.request<LocalSearchData>({ type: 'searchText', module, query, maxResults });
   }
 
   getVerse(module: string, verseId: number): Promise<VerseData> {

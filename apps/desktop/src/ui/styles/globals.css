@@ -165,10 +165,18 @@
     font-variant-caps: small-caps;
   }
 
-  /* Translator-supplied words (typically in KJV and other translations) */
+  /* Translator-supplied words (typically in KJV and other translations).
+     `.supplied` is what formatVerseText emits; unscoped, so previews and the
+     parallel view get it too. */
+  .supplied,
   .bible-text i,
   .bible-text .transChange {
     @apply italic;
+  }
+
+  /* The reader's choice for supplied words, on the root element (useTextSettingsStore). */
+  [data-supplied-words="plain"] .supplied {
+    font-style: inherit;
   }
 
   /* Quill Editor List Styles (legacy) */
@@ -1002,4 +1010,12 @@ textarea:not([dir]) {
 .note-editor .tiptap .note-find-match-current {
   background-color: #facc15;
   color: #1c1917;
+}
+
+/* Reading plans: a plan card's content (its days, links) lines up with the plan's title, beside the progress ring
+   (3.5rem) and its 1rem gap, leaving the space under the ring blank. Only where the card has room; a narrow card
+   (phone, a docked pane) uses its full width. */
+.rp-card { container-type: inline-size; }
+@container (min-width: 30rem) {
+  .rp-card__body { padding-inline-start: calc(3.5rem + 1rem); }
 }

@@ -24,6 +24,7 @@
  */
 
 import type { II18nService, LocaleCode } from '../services/II18nService';
+import { draftLocalesAllowed, isWithheldDraft } from './draftLocales';
 
 /** `localStorage` key holding the user's chosen UI locale. */
 export const LOCALE_STORAGE_KEY = 'bible.ui.locale';
@@ -86,12 +87,22 @@ export function restorePersistedLocale(i18n: II18nService): void {
     reportLocaleToMain(locale);
   });
   const stored = readStoredLocale();
-  if (stored && stored !== i18n.currentLocale) {
+  if (stored && stored !== i18n.currentLocale && usableLocale(i18n, stored)) {
     void i18n.setLocale(stored);
   }
   // Report the starting locale too: the event only fires on a *change*, and
   // main builds its menus and dialogs before the user touches anything.
   reportLocaleToMain(i18n.currentLocale);
+}
+
+/**
+ * A saved built-in `draft` locale is not restored: the app stays in English
+ * (and LTR). The saved value is kept, so the choice returns once the language
+ * is promoted again. See `draftLocales.ts`.
+ */
+function usableLocale(i18n: II18nService, code: LocaleCode): boolean {
+  const info = i18n.availableLocaleInfos.find((candidate) => candidate.code === code);
+  return !info || !isWithheldDraft(info) || draftLocalesAllowed();
 }
 
 /**

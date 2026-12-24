@@ -8,7 +8,7 @@ vi.mock('react-i18next', async importOriginal => ({
 
 import { audioStore } from '../audioStore';
 import { bibleStore } from '../../../stores/bibleStore';
-import { AudioPlaylist, PassagesButton } from './AudioPlaylist';
+import { AudioPlaylist, PassagesButton, PlaylistButton } from './AudioPlaylist';
 import { PlaybackToggles } from './PlaybackToggles';
 import { AudioPassageProgress } from './AudioPassageProgress';
 import { AudioTransportButtons } from './AudioTransportButtons';
@@ -89,21 +89,43 @@ describe('AudioPlaylist', () => {
     expect(spy).toHaveBeenCalled();
   });
 
-  it('Repeat and Continue are on/off switches that write the shared prefs', () => {
+  it('Continue is a switch on the player; Repeat is a switch in the Playlist panel', () => {
     render(<PlaybackToggles />);
-    const repeat = screen.getByTestId('audio-repeat');
-    expect(repeat.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(repeat);
-    expect(audioStore.prefs.passageLoop).toBe('list');
-    expect(repeat.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('status').textContent).toBe('audio.loop.on');
-    fireEvent.click(repeat);
-    expect(audioStore.prefs.passageLoop).toBe('once');
+    expect(screen.queryByTestId('audio-repeat')).toBeNull();
     const cont = screen.getByTestId('audio-continue');
     const before = audioStore.prefs.continueAfterChapter;
     fireEvent.click(cont);
     expect(audioStore.prefs.continueAfterChapter).toBe(before === 'stop' ? 'next-chapter' : 'stop');
     expect(cont.getAttribute('aria-checked')).toBe(String(before === 'stop'));
+  });
+
+  it('Repeat in the Playlist panel writes the shared pref', () => {
+    render(<AudioPlaylist open onClose={noop} />);
+    const repeat = screen.getByTestId('audio-repeat');
+    expect(repeat.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(repeat);
+    expect(audioStore.prefs.passageLoop).toBe('list');
+    expect(repeat.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(repeat);
+    expect(audioStore.prefs.passageLoop).toBe('once');
+  });
+
+  it('Randomize in the Playlist panel writes the shared pref', () => {
+    render(<AudioPlaylist open onClose={noop} />);
+    const shuffle = screen.getByTestId('audio-shuffle');
+    expect(shuffle.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(shuffle);
+    expect(audioStore.prefs.passageShuffle).toBe(true);
+    fireEvent.click(shuffle);
+    expect(audioStore.prefs.passageShuffle).toBe(false);
+  });
+
+  it('the Playlist tile opens the playlist in a pop-up', async () => {
+    render(<PlaylistButton large />);
+    expect(screen.queryByTestId('audio-playlist')).toBeNull();
+    fireEvent.click(screen.getByTestId('audio-playlist-toggle'));
+    expect(await screen.findByTestId('audio-playlist')).toBeTruthy();
+    expect(screen.getByTestId('audio-playlist-toggle').getAttribute('aria-expanded')).toBe('true');
   });
 
   it('with a typed list: shown read-only with an edit button; editing shows Save and Cancel', () => {

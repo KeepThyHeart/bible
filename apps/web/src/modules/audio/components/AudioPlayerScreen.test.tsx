@@ -12,7 +12,7 @@ vi.mock('./AudioStatusLine', () => ({ AudioStatusLine: () => null }));
 vi.mock('./AudioProgress', () => ({ AudioProgress: () => null }));
 vi.mock('./AudioPlaylist', () => ({
   AudioPlaylist: ({ open }: { open: boolean }) => (open ? <div data-testid="playlist" /> : null),
-  PassagesButton: ({ onToggle }: { onToggle: () => void }) => <button data-testid="passages-button" onClick={onToggle} />,
+  PlaylistButton: () => <button data-testid="passages-button" />,
 }));
 vi.mock('./PlaybackToggles', () => ({ PlaybackToggles: () => <div data-testid="toggles" /> }));
 vi.mock('./AudioElsewhere', () => ({ AudioElsewhere: () => null }));
@@ -40,7 +40,7 @@ describe('AudioPlayerScreen', () => {
   });
   afterEach(() => { cleanup(); audioStore.status = 'idle'; audioStore.playerOpen = false; audioStore.quickSettingsOpen = false; });
 
-  it('has speed, Repeat/Continue and the passages button; no Stop; passages closed until asked for', () => {
+  it('has speed, Continue and the Playlist button (its own pop-up); no Stop; no playlist in place', () => {
     const { container } = render(<AudioPlayerScreen />);
     expect(screen.getByTestId('speed-control')).toBeTruthy();
     expect(screen.getByTestId('toggles')).toBeTruthy();
@@ -48,8 +48,7 @@ describe('AudioPlayerScreen', () => {
     expect(container.querySelector('.audio-chip')).toBeNull();
     expect(screen.getByTestId('verse-pane')).toBeTruthy();
     expect(screen.queryByTestId('playlist')).toBeNull();
-    fireEvent.click(screen.getByTestId('passages-button'));
-    expect(screen.getByTestId('playlist')).toBeTruthy();
+    expect(screen.getByTestId('passages-button')).toBeTruthy();
   });
 
   it('idle: opened to type a list, it shows only the playlist (no verse pane or transport)', () => {

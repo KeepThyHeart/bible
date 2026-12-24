@@ -15,6 +15,8 @@ export function watchVerseClicks(): () => void {
       const prev = seen.get(t.id);
       seen.set(t.id, t.studyVerse);
       if (prev === undefined || t.studyVerse === prev || t.studyVerse == null) continue;
+      // The player waiting to resume this tab: the picked verse is where it resumes (and what the URL names).
+      if (audioStore.status === 'idle' && audioStore.resumeOffer?.tabId === t.id) { audioStore.moveResumeTo(t.id, t.studyVerse); continue; }
       if (t.id !== audioStore.playingTabId || audioStore.status === 'idle') continue;
       const reading = audioStore.follow.verseId;
       if (reading === null || t.studyVerse === reading) continue;

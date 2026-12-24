@@ -1,4 +1,5 @@
 import React from 'react';
+import { useBibleStore } from '../stores/useBibleStore';
 import { useI18n } from '../contexts/useI18n';
 import { useBiblePaneContext } from './BiblePaneContext';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
@@ -311,7 +312,14 @@ const BibleVerseList: React.FC = () => {
             onMouseUp={handleMouseUpWithToolbar}
           >
             {isParallelViewMode ? (
-              <ParallelBibleView panelId={panelId} />
+              <ParallelBibleView
+                panelId={panelId}
+                onChangeVersions={() => {
+                  // allow-getstate: event handler - reads the versions on screen
+                  ctx.setParallelSelections([...useBibleStore.getState().getPanelState(panelId).parallelVersions]);
+                  ctx.setShowParallelPicker(true);
+                }}
+              />
             ) : openTabs.length === 0 ? (
               // Session restore hasn't resolved yet: we don't yet know whether
               // this panel will end up with a tab, so show a neutral skeleton

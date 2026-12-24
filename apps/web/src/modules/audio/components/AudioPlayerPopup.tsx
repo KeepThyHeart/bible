@@ -9,16 +9,19 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
 import { Popover } from '@bible/ui';
+import { bibleStore } from '../../../stores/bibleStore';
 import { audioStore } from '../audioStore';
 import { useStore } from '../../../hooks/useStore';
 import { useNowPlaying } from '../hooks/useNowPlaying';
 import { useSourceChip } from './useSourceChip';
 import { AudioQuickSettings } from './AudioQuickSettings';
 import { AudioSpeedControl } from './AudioSpeedControl';
+import { AudioTimerButton } from './AudioTimer';
+import { AudioOfferPanel, useOfferTitle } from './AudioOfferPanel';
 import { AudioStatusLine } from './AudioStatusLine';
 import { AudioProgress } from './AudioProgress';
 import { AudioTransportButtons } from './AudioTransportButtons';
-import { AudioPlaylist, PassagesButton } from './AudioPlaylist';
+import { AudioPlaylist, PlaylistButton } from './AudioPlaylist';
 import { PlaybackToggles } from './PlaybackToggles';
 import { AudioPassageProgress } from './AudioPassageProgress';
 import { AudioElsewhere } from './AudioElsewhere';
@@ -52,12 +55,20 @@ export function AudioPlayerPopup() {
   const gearRef = useRef<HTMLButtonElement>(null);
   const returnRef = useRef<Element | null>(null);
   const [gearOpen, setGearOpen] = useState(false);
-  const [passagesOpen, setPassagesOpen] = useState(false);
 
   const idle = status === 'idle';
+  // Nothing playing, but something to resume or the next chapter to offer (the pop-up stays open for it).
+  const offerTitle = useOfferTitle();
+  const offer = offerTitle !== null;
+  // Settings apply to a translation: the one playing, else the one the reader shows.
+  const settingsModule = now.moduleAbbr ?? bibleStore.getActiveTab()?.moduleAbbr ?? null;
   // The pop-up is the player: it shows while audio runs in pop-up style, and whenever it was opened (idle: just the playlist editor).
   const visible = enabled && layout === 'desktop' && ((style === 'popup' && !idle) || open);
-  const closeIt = () => { if (idle || style !== 'popup') audioStore.closePlayer(); else audioStore.stop(); };
+  const closeIt = () => {
+    if (idle) { audioStore.dismissResume(); audioStore.dismissFinished(); audioStore.closePlayer(); }
+    else if (style !== 'popup') audioStore.closePlayer();
+    else audioStore.stop();
+  };
 
   useEffect(() => { if (!visible) setGearOpen(false); }, [visible]);
 
@@ -99,7 +110,7 @@ export function AudioPlayerPopup() {
     >
       <div class="audio-popup__header">
         <div class="audio-popup__titles">
-          <h2 class="audio-popup__title" id="audio-popup-title" data-testid="audio-now-playing">{idle ? t('audio.passages.title') : now.refLabel}</h2>
+          <h2 class="audio-popup__title" id="audio-popup-title" data-testid="audio-now-playing">{offer ? offerTitle : idle ? t('audio.passages.title') : now.refLabel}</h2>
           {!idle && <AudioPassageProgress />}
           {sub && !idle && <div class="audio-popup__sub" data-testid="audio-popup-sub">{sub}</div>}
         </div>
@@ -118,13 +129,15 @@ export function AudioPlayerPopup() {
           <AudioTransportButtons large />
         </div>
       )}
-      <AudioPlaylist open={idle || passagesOpen} onClose={() => setPassagesOpen(false)} />
+      {offer && <AudioOfferPanel variant="desktop" />}
+      <AudioPlaylist open={idle && !offer} onClose={() => {}} />
       {/* The same bar of tiles as the phone player, along the pop-up's bottom edge. */}
-      {!idle && (
+      {(!idle || offer) && (
         <div class="audio-popup__tiles audio-tiles">
           <AudioSpeedControl large />
           <PlaybackToggles large />
-          <PassagesButton large open={passagesOpen} onToggle={() => setPassagesOpen(o => !o)} />
+          <AudioTimerButton large />
+          <PlaylistButton large />
           <button
             type="button"
             class="audio-btn audio-tool"
@@ -142,7 +155,7 @@ export function AudioPlayerPopup() {
         </div>
       )}
       <Popover
-        open={gearOpen && !!now.moduleAbbr}
+        open={gearOpen && !!settingsModule}
         anchor={gearOpen && gearRef.current ? gearRef.current.getBoundingClientRect() : null}
         onClose={() => setGearOpen(false)}
         label={t('audio.quick.title')}
@@ -153,8 +166,8 @@ export function AudioPlayerPopup() {
         className="audio-popover"
         insideRefs={[gearRef]}
       >
-        {now.moduleAbbr && (
-          <AudioQuickSettings moduleAbbr={now.moduleAbbr} variant="desktop" />
+        {settingsModule && (
+          <AudioQuickSettings moduleAbbr={settingsModule} variant="desktop" />
         )}
       </Popover>
     </div>

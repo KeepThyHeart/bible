@@ -76,6 +76,15 @@ describe('selectNavItems', () => {
     expect(ids(selectNavItems(apps, { platform: 'web', surface: 'sheet' }))).toEqual(['study']);
     expect(ids(selectNavItems(apps, { platform: 'web', surface: 'rail' }))).toEqual(['study', 'present']);
   });
+
+  it('drops newTab-hidden apps (Study) only on the newTab surface', () => {
+    const r = snapshot(app('study', 'always', 'reopen', { newTab: 'hidden' }), app('reading-plans'));
+    const apps = r.state.getSnapshot().apps;
+    expect(ids(selectNavItems(apps, { platform: 'desktop', surface: 'newTab' }))).toEqual(['reading-plans']);
+    for (const surface of ['rail', 'tiles', 'menu'] as const) {
+      expect(ids(selectNavItems(apps, { platform: 'desktop', surface }))).toEqual(['study', 'reading-plans']);
+    }
+  });
 });
 
 describe('hasMultipleApps / normalizeNavPrefs', () => {

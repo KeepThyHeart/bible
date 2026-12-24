@@ -127,7 +127,7 @@ export async function registerMainModules(
   const timeoutMs = options.activationTimeoutMs ?? DEFAULT_MAIN_MODULE_TIMEOUT_MS;
   // Release-profile removals apply to every build; KTH_MODULES layers on top in unpackaged builds only.
   const overrides = {
-    ...releaseModuleOverrides(),
+    ...releaseModuleOverrides(table.map((entry) => entry.manifest.id)),
     ...(options.packaged ? {} : parseFeatureModuleOverrides(options.overrideText ?? process.env.KTH_MODULES)),
   };
   const state: Running = { host: undefined as unknown as FeatureModuleHost, disposables: [], closers: [] };

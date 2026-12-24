@@ -48,6 +48,8 @@ export interface IReadingScopeProvider {
 }
 
 export interface StartPlanOptions {
+  /** The reader's own name for this run of the plan; default (or blank) = the plan's name. */
+  name?: string;
   startDate?: IsoDate;
   pacing?: Pacing;
   readingDays?: Weekday[];
@@ -68,7 +70,7 @@ export interface SavePlanInput {
   tracks?: PlanTrack[];
 }
 
-export type EnrollmentPatch = Partial<Pick<Enrollment, 'pacing' | 'readingDays' | 'status' | 'startDate' | 'reminder' | 'catchUp'>>;
+export type EnrollmentPatch = Partial<Pick<Enrollment, 'planName' | 'pacing' | 'readingDays' | 'status' | 'startDate' | 'reminder' | 'catchUp'>>;
 
 export interface EnrollmentDetail {
   enrollment: Enrollment;
@@ -86,6 +88,13 @@ export interface ReadingPlanServiceOptions {
   rolloverHour?: () => number;
   newId?: () => string;
   reminders?: ReadingPlanReminderPort;
+}
+
+/** Longest name a reader can give a plan. */
+export const MAX_PLAN_NAME = 200;
+
+function cleanPlanName(name: string | undefined): string {
+  return (name ?? '').trim().slice(0, MAX_PLAN_NAME);
 }
 
 function defaultId(): string {
@@ -271,7 +280,7 @@ export class ReadingPlanService implements IReadingScopeProvider {
       id: this.newId(),
       planKey: storedKey,
       planVersion: plan.version,
-      planName: plan.name,
+      planName: cleanPlanName(options.name) || plan.name,
       startDate: options.startDate ?? this.today(),
       pacing: options.pacing ?? 'flexible',
       readingDays: options.readingDays ? validateWeekdays(options.readingDays) : [...ALL_WEEKDAYS],
@@ -299,6 +308,7 @@ export class ReadingPlanService implements IReadingScopeProvider {
   async updateEnrollment(id: string, patch: EnrollmentPatch): Promise<Enrollment> {
     const e = await this.getEnrollment(id);
     const next: Enrollment = { ...e, ...patch };
+    if (patch.planName !== undefined) next.planName = cleanPlanName(patch.planName) || e.planName;
     // A catch-up quota belongs to one schedule: changing the dates, pacing or reading days ends it (unless the patch sets it).
     if (e.catchUp && patch.catchUp === undefined && !('catchUp' in patch)
       && (patch.startDate !== undefined || patch.pacing !== undefined || patch.readingDays !== undefined)) next.catchUp = null;

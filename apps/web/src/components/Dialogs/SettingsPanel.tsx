@@ -1,3 +1,4 @@
+import { parseSuppliedWordsStyle } from '@bible/core/browser';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { formatVersionLine } from '../../utils/appVersion';
 import { useSyncExternalStore } from 'preact/compat';
@@ -95,6 +96,7 @@ export function SettingsPanel({ isOpen, onClose, scrollToSection }: SettingsPane
   const uiFontSize = useStore(settingsStore, () => settingsStore.uiFontSize);
   const fontSchemeId = useStore(settingsStore, () => settingsStore.fontSchemeId);
   const wordsOfChristInRed = useStore(settingsStore, () => settingsStore.wordsOfChristInRed);
+  const suppliedWords = useStore(settingsStore, () => settingsStore.suppliedWords);
   const interlinearLayout = useStore(settingsStore, () => settingsStore.interlinearLayout);
   const excludedTopicalModules = useStore(settingsStore, () => settingsStore.excludedTopicalModules);
   const showCommentaryOverview = useStore(settingsStore, () => settingsStore.showCommentaryOverview);
@@ -310,6 +312,19 @@ export function SettingsPanel({ isOpen, onClose, scrollToSection }: SettingsPane
                     onChange={(e) => settingsStore.setWordsOfChristInRed((e.target as HTMLInputElement).checked)}
                   />
                   <span>{t('settings.textSize.christInRed')}</span>
+                </label>
+
+                <label class="settings-panel__field" title={t('settings.textSize.suppliedWordsHint')}>
+                  <span>{t('settings.textSize.suppliedWords')}</span>
+                  <select
+                    class="settings-select"
+                    data-testid="settings-supplied-words"
+                    value={suppliedWords}
+                    onChange={(e) => settingsStore.setSuppliedWords(parseSuppliedWordsStyle((e.target as HTMLSelectElement).value))}
+                  >
+                    <option value="italic">{t('settings.textSize.suppliedWordsItalic')}</option>
+                    <option value="plain">{t('settings.textSize.suppliedWordsPlain')}</option>
+                  </select>
                 </label>
 
                 <label class="settings-panel__field">

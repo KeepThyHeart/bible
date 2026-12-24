@@ -151,6 +151,33 @@
     },
     "shortcut": {
       "focusPlayer": "Ir para o player de áudio"
+    },
+    "finished": {
+      "again": "Tocar {ref} de novo"
+    },
+    "resume": {
+      "title": "Onde você parou",
+      "play": "Continuar",
+      "playAt": "Continuar em {ref}",
+      "stoppedAfter": "Parou depois de {ref}",
+      "close": "Fechar o player"
+    },
+    "timer": {
+      "label": "Timer",
+      "off": "Desligado",
+      "stopAt": "Parar no",
+      "badge": "~{min} min",
+      "listEnds": "A lista termina em cerca de {min} min.",
+      "listEndsFirst": "A lista termina antes, em cerca de {min} min.",
+      "paragraphEnd": "Fim de um parágrafo",
+      "chapterEnd": "Fim de um capítulo",
+      "minutesHeading": "Minutos",
+      "custom": "Mais tempos",
+      "set": "Definir"
+    },
+    "loop": {
+      "playlist": "Repetir a lista",
+      "shuffle": "Ordem aleatória"
     }
   }
 }

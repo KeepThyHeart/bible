@@ -25,7 +25,9 @@ const SOURCE_PATTERN = /^(auto|recorded|tts:[a-z0-9_-]+)$/;
 /** Where the desktop player lives: docked under the toolbar, or in a floating pop-up. */
 export type PlayerStyle = 'bar' | 'popup';
 /** The app's preferences: the core contract plus UI-only fields the resolver never sees. */
-export type AudioUiPrefs = AudioPrefs & { playerStyle: PlayerStyle; passageLoop: PassageLoop };
+/** Where the stop timer ends the reading: at a paragraph or a chapter boundary. */
+export type TimerUnit = 'paragraph' | 'chapter';
+export type AudioUiPrefs = AudioPrefs & { playerStyle: PlayerStyle; passageLoop: PassageLoop; passageShuffle: boolean; timerUnit: TimerUnit };
 
 /** The speeds the on-screen stepper walks through (each is clamped to what the source supports). */
 export const RATE_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
@@ -38,11 +40,13 @@ export const DEFAULT_AUDIO_PREFS: AudioUiPrefs = {
   followAlong: true,
   autoScroll: true,
   continueAfterChapter: 'next-chapter',
-  readChapterIntro: true,
+  readChapterIntro: false,
   phoneBatteryNoticeSeen: {},
   // Desktop opens the simple player (the bar); its ⤢ button opens the full player and is remembered.
   playerStyle: 'bar',
   passageLoop: 'once',
+  passageShuffle: false,
+  timerUnit: 'paragraph',
 };
 
 export function defaultAudioPrefs(): AudioUiPrefs {
@@ -94,8 +98,10 @@ export function sanitizeAudioPrefs(raw: unknown): AudioUiPrefs {
     out.continueAfterChapter = raw.continueAfterChapter;
   }
   if (typeof raw.readChapterIntro === 'boolean') out.readChapterIntro = raw.readChapterIntro;
+  if (typeof raw.passageShuffle === 'boolean') out.passageShuffle = raw.passageShuffle;
   if (raw.passageLoop === 'once' || raw.passageLoop === 'list' || raw.passageLoop === 'passage') out.passageLoop = raw.passageLoop;
   if (raw.playerStyle === 'bar' || raw.playerStyle === 'popup') out.playerStyle = raw.playerStyle;
+  if (raw.timerUnit === 'paragraph' || raw.timerUnit === 'chapter') out.timerUnit = raw.timerUnit;
 
   if (isObject(raw.phoneBatteryNoticeSeen)) {
     for (const [engine, seen] of Object.entries(raw.phoneBatteryNoticeSeen)) {

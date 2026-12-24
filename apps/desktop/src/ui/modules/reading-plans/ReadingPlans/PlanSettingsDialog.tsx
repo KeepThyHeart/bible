@@ -65,6 +65,7 @@ const PlanSettingsDialog: React.FC<PlanSettingsDialogProps> = ({
   const { t } = useI18n();
   const service = getReadingPlanService();
   const edit = mode?.kind === 'edit' ? mode.detail.enrollment : null;
+  const [planName, setPlanName] = useState('');
   const [readingDays, setReadingDays] = useState<Weekday[]>(ALL_DAYS);
   const [pacing, setPacing] = useState<Pacing>('flexible');
   const [startDate, setStartDate] = useState('');
@@ -80,6 +81,7 @@ const PlanSettingsDialog: React.FC<PlanSettingsDialogProps> = ({
   useEffect(() => {
     if (!open || !mode) return;
     if (mode.kind === 'start') {
+      setPlanName(labels.stockName(mode.plan));
       setReadingDays(ALL_DAYS);
       setPacing('flexible');
       setStartDate(service.today());
@@ -88,6 +90,7 @@ const PlanSettingsDialog: React.FC<PlanSettingsDialogProps> = ({
       setStartDayText('2');
     } else {
       const e = mode.detail.enrollment;
+      setPlanName(displayName(e.planKey, e.planName));
       setReadingDays([...e.readingDays]);
       setPacing(e.pacing);
       setStartDate(e.startDate);
@@ -103,6 +106,8 @@ const PlanSettingsDialog: React.FC<PlanSettingsDialogProps> = ({
   const name = mode.kind === 'start'
     ? labels.stockName(mode.plan)
     : displayName(mode.detail.enrollment.planKey, mode.detail.enrollment.planName);
+  /** The typed name when the reader changed it, else undefined (an unchanged ready-made name stays translatable). */
+  const newName = planName.trim() === name ? undefined : planName.trim();
   const dateValid = ReadingPlans.isIsoDate(startDate);
   const startPlanInfo = mode.kind === 'start' ? mode.plan : null;
   const dayCount = startPlanInfo?.dayCount ?? 0;
@@ -138,6 +143,7 @@ const PlanSettingsDialog: React.FC<PlanSettingsDialogProps> = ({
     const ok = await attempt(async () => {
       created = await service.startPlan(mode.plan.key, {
         pacing, readingDays,
+        ...(newName ? { name: newName } : {}),
         ...(partWay ? { startDay } : { startDate }),
       });
     });
@@ -149,6 +155,8 @@ const PlanSettingsDialog: React.FC<PlanSettingsDialogProps> = ({
     if (!edit) return;
     const ok = await attempt(async () => {
       const patch: ReadingPlans.EnrollmentPatch = {};
+      // Cleared = back to the plan's own name.
+      if (newName !== undefined && mode.kind === 'edit') patch.planName = newName || mode.detail.plan.name;
       if (!sameDays(readingDays, edit.readingDays)) patch.readingDays = readingDays;
       if (reminder !== (edit.reminder?.time ?? '')) patch.reminder = reminder ? { time: reminder } : null;
       if (switchFlexible) {
@@ -204,6 +212,10 @@ const PlanSettingsDialog: React.FC<PlanSettingsDialogProps> = ({
         )}
       >
         <div className="flex flex-col gap-md" data-testid="plan-settings">
+          <div className="kth-field">
+            <label htmlFor="rp-plan-name">{t('readingPlans.builder.name')}</label>
+            <input id="rp-plan-name" className="kth-input" value={planName} maxLength={200} placeholder={name} onChange={(ev) => setPlanName(ev.target.value)} />
+          </div>
           <WeekdayPicker
             value={readingDays}
             onChange={setReadingDays}

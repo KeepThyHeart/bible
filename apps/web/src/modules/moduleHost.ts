@@ -19,7 +19,7 @@ import type { AppId, Disposable, FeatureModuleBinding, FeatureModuleManifest, Ve
 import { addAppBinding, appHost, appRegistry, verseActions } from '../host/appHost';
 import type { WebAppBinding } from '../host/appHost';
 import { loadNamespace } from '../i18n';
-import { getClientConfig } from '../utils/clientConfig';
+import { getClientConfig, isClientConfigMissing } from '../utils/clientConfig';
 import { isEnabled } from '../utils/featureFlags';
 
 /** Every contribution point except `apps` and `verseActions` (those live in the app host). */
@@ -49,8 +49,60 @@ function serverDisabled(): Record<string, boolean> {
   return out;
 }
 
+/**
+ * The release allowlist from `/api/config` `modules.enabledOnly` (server
+ * `releaseProfiles.ts`): every module not on it is off, including one added
+ * after the list was written. Absent (development, the `full` profile): no limit.
+ * Beats the dev override.
+ */
+function releaseDisabled(): Record<string, boolean> {
+  const modules = getClientConfig().modules as { enabledOnly?: unknown } | undefined;
+  if (!Array.isArray(modules?.enabledOnly)) return {};
+  const allowed = new Set(modules.enabledOnly.filter((id): id is string => typeof id === 'string'));
+  return Object.fromEntries([...webRecords.keys()].filter((id) => !allowed.has(id)).map((id) => [id, false]));
+}
+
+/**
+ * Modules shown even when the site's config never arrived. They are the reader
+ * itself and what it needs offline. Everything else is hidden in that state unless
+ * this browser saw it enabled before, so a new module is hidden until it is
+ * deliberately listed here.
+ */
+export const CORE_MODULE_IDS: ReadonlySet<string> = new Set(['host-panes', 'host-ui', 'downloads', 'notifications', 'similar']);
+
+const LAST_ENABLED_KEY = 'kth.modules.lastEnabled';
+
+function lastEnabled(): ReadonlySet<string> {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(LAST_ENABLED_KEY) ?? '[]');
+    return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * Without a config (offline, slow or failing server) the off-list is unknown. An
+ * empty list would show every app the site has switched off, so this fails closed.
+ */
+function unvouchedModules(): Record<string, boolean> {
+  if (!isClientConfigMissing()) return {};
+  const seen = lastEnabled();
+  return Object.fromEntries([...webRecords.keys()].filter((id) => !CORE_MODULE_IDS.has(id) && !seen.has(id)).map((id) => [id, false]));
+}
+
+/** Remember what this site has on, for a later boot that gets no config. */
+function rememberEnabled(): void {
+  // `modules.disabled` present = a real answer from the server.
+  const modules = getClientConfig().modules as { disabled?: unknown } | undefined;
+  if (isClientConfigMissing() || !Array.isArray(modules?.disabled)) return;
+  try {
+    localStorage.setItem(LAST_ENABLED_KEY, JSON.stringify([...webRecords.keys()].filter((id) => featureModules.isEnabled(id))));
+  } catch { /* storage blocked: a boot without a config then shows the core modules only */ }
+}
+
 function overrides(): Record<string, boolean> {
-  return { ...devOverrides(), ...serverDisabled() };
+  return { ...devOverrides(), ...serverDisabled(), ...releaseDisabled(), ...unvouchedModules() };
 }
 
 let whenEvaluator: (expression: string) => boolean = () => true;
@@ -188,6 +240,7 @@ function syncWebPieces(): void {
 export function reconcileModules(): void {
   featureModules.reconcile();
   syncWebPieces();
+  rememberEnabled();
 }
 
 export interface BootIntents {

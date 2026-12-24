@@ -1,11 +1,12 @@
-/** Add reading plan (task 0222): make your own, or start / edit / delete one from the list. */
-import React, { useEffect, useRef, useState } from 'react';
+/** Add reading plan (task 0222): make your own, or start / edit / export one from the list (deleting is in the editor). */
+import React, { useEffect, useRef } from 'react';
 import { ReadingPlans } from '@bible/core/browser';
-import { MessageBox, ReadingPlanLibrary } from '@bible/ui';
+import { ReadingPlanLibrary } from '@bible/ui';
 import { useI18n } from '../../../contexts/useI18n';
 import { saveTextFile } from '../../../utils/saveTextFile';
 import { rpTextWith } from '../rpText';
 import { getReadingPlanService } from '../readingPlansAPI';
+import BackToPlansButton from './BackToPlansButton';
 import type { ReadingPlanLabelSet } from './useReadingPlanLabels';
 
 export interface AddPlanViewProps {
@@ -21,31 +22,11 @@ export interface AddPlanViewProps {
 const AddPlanView: React.FC<AddPlanViewProps> = ({ library, labels, onBack, onEdit, onStart, onError }) => {
   const { t } = useI18n();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const own = library.filter((p) => p.source === 'user');
   const stock = library.filter((p) => p.source !== 'user');
-  const target = library.find((p) => p.key === deleting) ?? null;
 
   useEffect(() => { headingRef.current?.focus({ preventScroll: true }); }, []);
-
-  const confirmDelete = async () => {
-    if (!target) return;
-    setBusy(true);
-    try {
-      onError(null);
-      await getReadingPlanService().deletePlan(target.key);
-      setDeleting(null);
-      // The row (and the button that opened the box) is gone: keep focus on something real.
-      requestAnimationFrame(() => headingRef.current?.focus({ preventScroll: true }));
-    } catch (err) {
-      onError(err instanceof Error ? err.message : String(err));
-      setDeleting(null);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const exportPlan = async (key: string) => {
     try {
@@ -119,7 +100,6 @@ const AddPlanView: React.FC<AddPlanViewProps> = ({ library, labels, onBack, onEd
             onStart={onStart}
             onExport={(key) => { void exportPlan(key); }}
             onEdit={(key) => onEdit(key)}
-            onDelete={(key) => setDeleting(key)}
           />
         </section>
       ) : null}
@@ -133,17 +113,7 @@ const AddPlanView: React.FC<AddPlanViewProps> = ({ library, labels, onBack, onEd
           onStart={onStart}
         />
       </section>
-      <MessageBox
-        open={target !== null}
-        tone="danger"
-        title={t('readingPlans.add.deleteTitle')}
-        message={target ? `${t('readingPlans.library.deleteConfirm', { name: labels.stockName(target) })} ${t('readingPlans.add.deleteBody')}` : null}
-        confirmLabel={t('readingPlans.action.confirmDelete')}
-        cancelLabel={labels.todayCard.cancel}
-        onConfirm={() => void confirmDelete()}
-        onCancel={() => setDeleting(null)}
-        busy={busy}
-      />
+      <BackToPlansButton onClick={onBack} />
     </div>
   );
 };

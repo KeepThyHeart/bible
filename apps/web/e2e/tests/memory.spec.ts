@@ -195,7 +195,7 @@ test.describe('Memory on the web (phone width)', () => {
     await expectTabsInView(page, mem);
     // First open: Home shows the welcome, the add form and "Browse starter sets".
     await expect(mem.getByRole('tab', { name: 'Home', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(mem.getByRole('heading', { name: 'Learn Scripture by heart', level: 2 })).toBeVisible();
+    await expect(mem.getByRole('heading', { name: 'Learn Scripture by heart', level: 2 })).toBeVisible({ timeout: 15_000 }); // first open of a fresh database can take over 5 s
     await expect(mem.getByRole('button', { name: 'Browse starter sets' })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await mem.getByRole('textbox', { name: 'Verse to memorize' }).fill('John 3:16');

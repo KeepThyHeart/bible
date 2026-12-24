@@ -6,7 +6,7 @@
 import { saveTextFile } from '../../../utils/saveTextFile';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ReadingPlans } from '@bible/core/browser';
-import { Checkbox, MessageBox, ProgressBar } from '@bible/ui';
+import { MessageBox, ProgressBar } from '@bible/ui';
 import PointerMenu from '../../../components/shared/PointerMenu';
 import { useOverlayDismissal } from '../../../hooks/useOverlayDismissal';
 import { rpTextWith } from '../rpText';
@@ -15,6 +15,8 @@ import { getReadingPlanService } from '../readingPlansAPI';
 import { openPlanReading } from '../useActiveReadingStore';
 import { usePreferencesStore } from '../../../stores/usePreferencesStore';
 import type { ReadingPlanLabelSet } from './useReadingPlanLabels';
+import BackToPlansButton from './BackToPlansButton';
+import PassageCheck from './PassageCheck';
 import { shownPercent } from './readingPlanData';
 
 interface Props {
@@ -206,10 +208,10 @@ const ReadingPlanDetail: React.FC<Props> = ({ enrollmentId, labels, displayName,
                           return (
                             <li key={j} className="flex flex-wrap items-center gap-sm rounded" data-highlight={marked ? 'true' : undefined}
                               style={marked ? { outline: '2px solid var(--theme-accent-primary, #3b82f6)', outlineOffset: 2, padding: '0.125rem 0.375rem' } : undefined}>
-                              <Checkbox tone="success" checked={checked} ariaLabel={t('readingPlans.table.markReading', { reading: text, day })}
-                                onChange={(v) => void run(() => service.setReadingDone(e.id, day, j, v))} />
-                              <button type="button" className="kth-link" style={checked ? { opacity: 0.7 } : undefined} aria-label={t('readingPlans.card.openReading', { reading: text })}
-                                onClick={() => openPlanReading({ enrollmentId: e.id, day, index: j, reading: r })}>{text}</button>
+                              <PassageCheck text={text} checked={checked} doneStyle={{ opacity: 0.7 }}
+                                checkLabel={t('readingPlans.table.markReading', { reading: text, day })}
+                                onToggle={(v) => void run(() => service.setReadingDone(e.id, day, j, v))}
+                                onOpen={() => openPlanReading({ enrollmentId: e.id, day, index: j, reading: r })} />
                               {marked && checked ? <span className="kth-badge">{t('readingPlans.detail.justRead')}</span> : null}
                             </li>
                           );
@@ -231,6 +233,7 @@ const ReadingPlanDetail: React.FC<Props> = ({ enrollmentId, labels, displayName,
         </label>
         <button type="button" className="kth-btn kth-btn--sm" onClick={() => void run(exportIcs)}>{t('readingPlans.detail.exportIcs')}</button>
       </section>
+      <BackToPlansButton onClick={onBack} />
       {rowMenu ? (
         <PointerMenu
           x={rowMenu.x}

@@ -71,7 +71,11 @@ const TILELESS_KEYWORDS: Record<string, PanelContentType> = {
 const NewTabPage: React.FC<NewTabPageProps> = ({ panelId, dockviewPanelApi }) => {
   const { t, i18n } = useI18n();
   const extensionPanels = useExtensionUiStore((s) => s.panelTypes);
-  const appItems = useNavItems('tiles');
+  // Every app (for "is there more than one?") and the ones a tab may offer:
+  // Study is the workspace itself, so it is never in the Apps group (`newTab: 'hidden'`).
+  const allAppItems = useNavItems('tiles');
+  const appItems = useNavItems('newTab');
+  const multipleApps = hasMultipleApps(allAppItems);
   const { whenContext, registry } = useAppServices();
   const contributedTiles = useRegistryItems(modulePoints.newTabTiles);
   // A tile's `when` is a cheap data predicate; a failing one hides the tile.
@@ -94,7 +98,8 @@ const NewTabPage: React.FC<NewTabPageProps> = ({ panelId, dockviewPanelApi }) =>
   // plans) is dropped too: those live under Apps only (task 0200). Their
   // keywords still open the pane from the search box.
   // Only when the Apps section is shown (more than one app); otherwise the tile stays.
-  const appIdSet = React.useMemo(() => new Set(hasMultipleApps(appItems) ? appItems.map((a) => a.id) : []), [appItems]);
+  // Study is not in `appItems`, so its pane tile stays in the grid as in 1.0.1.
+  const appIdSet = React.useMemo(() => new Set(multipleApps ? appItems.map((a) => a.id) : []), [multipleApps, appItems]);
   const keywordTiles = React.useMemo(() => tiles.filter((tile) => !('appId' in tile.target)), [tiles]);
   const tabTiles = React.useMemo(
     () => keywordTiles.filter((tile) => !('panelType' in tile.target && appIdSet.has(tile.target.panelType))),
@@ -115,7 +120,8 @@ const NewTabPage: React.FC<NewTabPageProps> = ({ panelId, dockviewPanelApi }) =>
   }, [keywordTiles, registeredPanelTypes]);
   const appEntries = React.useMemo(() => {
     const entries = toNavEntries(appItems, t, i18n);
-    const known = new Set(entries.map((e) => e.id));
+    // Every registered app counts as known, so a tile cannot bring back an app kept off this page.
+    const known = new Set([...entries.map((e) => e.id), ...allAppItems.map((a) => a.id)]);
     for (const tile of tiles) {
       if (!('appId' in tile.target) || known.has(tile.target.appId)) continue;
       known.add(tile.target.appId);
@@ -127,7 +133,7 @@ const NewTabPage: React.FC<NewTabPageProps> = ({ panelId, dockviewPanelApi }) =>
       } as (typeof entries)[number]);
     }
     return entries;
-  }, [appItems, tiles, t, i18n]);
+  }, [appItems, allAppItems, tiles, t, i18n]);
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -412,7 +418,7 @@ const NewTabPage: React.FC<NewTabPageProps> = ({ panelId, dockviewPanelApi }) =>
         {/* Apps (task 0080, moved below the tabs by task 0200): the pane kinds are
             what a new tab is usually for, so they come first; the apps section follows,
             shown only when there is more than one app to switch to. */}
-        {(hasMultipleApps(appItems) || appEntries.length > appItems.length) && (
+        {appEntries.length > 0 && (multipleApps || appEntries.length > appItems.length) && (
           <section className="mt-lg" aria-labelledby={`newtab-apps-${panelId}`}>
             <h3
               id={`newtab-apps-${panelId}`}

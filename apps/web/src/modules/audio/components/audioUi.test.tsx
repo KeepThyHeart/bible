@@ -372,8 +372,9 @@ describe('settings in the player gear', () => {
     expect(audioStore.prefs.followAlong).toBe(false);
     fireEvent.click(document.getElementById('audio-quick-phone-autoScroll')!);
     expect(audioStore.prefs.autoScroll).toBe(false);
+    expect(audioStore.prefs.readChapterIntro).toBe(false); // off by default
     fireEvent.click(document.getElementById('audio-quick-phone-readChapterIntro')!);
-    expect(audioStore.prefs.readChapterIntro).toBe(false);
+    expect(audioStore.prefs.readChapterIntro).toBe(true);
     // Continue is a toggle on the player, not here.
     expect(document.getElementById('audio-quick-phone-continueToNextChapter')).toBeNull();
     expect(JSON.parse(rig.storage.get('bible-audio-prefs')!).followAlong).toBe(false);

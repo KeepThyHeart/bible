@@ -2,13 +2,13 @@
  * The native Piper engine must feed the model exactly what the browser's Piper worker does.
  * Both are run here with the same fake phonemizer and a fake ONNX Runtime that records its inputs;
  * the recorded `input`, `input_lengths`, `scales` and `sid` tensors must be identical for the same
- * verses and voice. (This file is excluded from the tool's tsc run because it imports the web app's
+ * verses and voice. (This file is excluded from the tool's tsc run because it imports the audio package's
  * source; vitest runs it.)
  */
 
 import { describe, expect, it } from 'vitest';
-import { MemoryAssetCache } from '../../../../apps/web/src/modules/audio/lib/AssetCache';
-import { createPiperHandlers, type CreatePhonemizer } from '../../../../apps/web/src/modules/audio/lib/tts/piper/piperHandlers';
+import { MemoryAssetCache } from '../../../../packages/audio/src/AssetCache';
+import { createPiperHandlers, type CreatePhonemizer } from '../../../../packages/audio/src/tts/piper/piperHandlers';
 import { PiperNodeEngine, type PhonemizerAssets, phonemizeWith } from '../engines/piper';
 
 const BASE = 'https://site.test/audio/tts/piper';

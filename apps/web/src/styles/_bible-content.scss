@@ -534,6 +534,11 @@
     color: var(--christ-words);
   }
 
+  // Words the translators supplied: italic, as in a printed KJV.
+  .supplied {
+    font-style: italic;
+  }
+
   // Tetragrammaton ("LORD"/"GOD" from OSIS <divineName>): rendered small-caps.
   // Source text is conventionally already all-uppercase ("LORD"), so
   // text-transform: lowercase feeds font-variant-caps: small-caps true small
@@ -614,4 +619,10 @@ button.plain-btn {
 button.plain-btn--text {
   font-family: inherit;
   text-align: inherit;
+}
+
+// The reader's choice for supplied words, on the root element (settingsStore).
+[data-supplied-words="plain"] .verse :is(.supplied, .verse__follow-word--supplied),
+[data-supplied-words="plain"] .supplied.supplied.supplied {
+  font-style: inherit;
 }

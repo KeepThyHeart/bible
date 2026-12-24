@@ -641,6 +641,7 @@ const CellEnglish: React.FC<{
         {
           isChristWords: word.isChristWords,
           isDivineName: word.isDivineName,
+          isSupplied: word.isSupplied,
           hasTrailingSpace: word.hasTrailingSpace,
           nextWordIndex: isLastInCell ? null : wordIndex + 1,
           nextWordSourceKeys: isLastInCell ? undefined : resolved?.words.get(wordIndex + 1)?.sourceKeys,

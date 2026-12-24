@@ -34,9 +34,9 @@
  * never fills with a pre-release, so Stable is never offered a beta. A
  * pre-release channel asks for the newest few releases instead
  * (`releases?per_page=10`, same host) and is offered the newest one it is
- * allowed to move to - see {@link pickLatestRelease}. Those rules mirror what
- * `electron-updater` does when it installs (`UpdateInstallService`), so the
- * check never announces a release the installer would then refuse.
+ * allowed to move to - see {@link pickLatestRelease}. The installer
+ * (`UpdateInstallService`) runs this same check and downloads the release it
+ * names, so the two cannot disagree.
  *
  * ## Persecuted-user model
  *

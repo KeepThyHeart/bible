@@ -48,7 +48,7 @@ function fakeDock() {
     return id!;
   });
   const api = { getPanel: (id: string) => docked.get(id) } as never;
-  useLayoutStore.setState({ dockviewApi: api, panels: new Map(), titleOverrides: new Map(), lastActiveBiblePanelId: null, addPanel } as never);
+  useLayoutStore.setState({ dockviewApi: api, panels: new Map(), titleOverrides: new Map(), tabMarkers: new Map(), lastActiveBiblePanelId: null, addPanel } as never);
   return { docked, addPanel };
 }
 
@@ -64,7 +64,7 @@ describe('plan reading tab', () => {
   afterEach(() => { uninstallTestService(); resetActiveReadingForTests(); });
 
   it('scopes a reading to its first book and chapter range', () => {
-    const s = scopeOf(reading, 'Genesis 4-6 · plan');
+    const s = scopeOf(reading, 'Genesis 4-6');
     expect(s).toMatchObject({ book: 1, chapterFrom: 4, chapterTo: 6 });
     expect(inScope(s, 1, 5)).toBe(true);
     expect(inScope(s, 1, 7)).toBe(false);
@@ -80,42 +80,70 @@ describe('plan reading tab', () => {
 
   it('creates the tab with the fixed panel id and the plan title, then reuses it', async () => {
     const { addPanel, docked } = fakeDock();
-    expect(await openInReadingTab({ reading }, 'Genesis 4-6 · plan')).toBe(true);
+    expect(await openInReadingTab({ reading }, 'Genesis 4-6')).toBe(true);
     expect(addPanel).toHaveBeenCalledTimes(1);
     expect(addPanel.mock.calls[0][5]).toBe(PLAN_READING_PANEL_ID);
     expect(PLAN_READING_PANEL_ID).toBe('bible_plan-reading');
-    expect(useLayoutStore.getState().titleOverrides.get(PLAN_READING_PANEL_ID)).toBe('Genesis 4-6 · plan');
+    expect(useLayoutStore.getState().titleOverrides.get(PLAN_READING_PANEL_ID)).toBe('Genesis 4-6');
     expect(readingTabExists()).toBe(true);
     const next = { start: vid(2, 1, 1), end: vid(2, 3, 1) } as ReadingPlans.Reading;
-    expect(await openInReadingTab({ reading: next }, 'Exodus 1-3 · plan')).toBe(true);
+    expect(await openInReadingTab({ reading: next }, 'Exodus 1-3')).toBe(true);
     expect(addPanel).toHaveBeenCalledTimes(1);
     expect(bibleState.navigateToVerse).toHaveBeenCalledWith(PLAN_READING_PANEL_ID, next.start);
     expect(docked.get(PLAN_READING_PANEL_ID)!.api.setActive).toHaveBeenCalled();
-    expect(useLayoutStore.getState().titleOverrides.get(PLAN_READING_PANEL_ID)).toBe('Exodus 1-3 · plan');
+    expect(useLayoutStore.getState().titleOverrides.get(PLAN_READING_PANEL_ID)).toBe('Exodus 1-3');
+  });
+
+  it('opens beside an open Bible tab when none has been focused yet, not in the active group', async () => {
+    const { addPanel, docked } = fakeDock();
+    const group = { id: 'g-left' };
+    useLayoutStore.getState().registerPanel({ panelId: 'gone', contentType: 'bible', displayName: 'x' }); // not in dockview
+    useLayoutStore.getState().registerPanel({ panelId: 'b1', contentType: 'bible', displayName: 'x' });
+    docked.set('b1', { api: { setActive: vi.fn() }, group });
+    await openInReadingTab({ reading }, 'Genesis 4-6');
+    expect(addPanel.mock.calls[0][3]).toEqual({ referenceGroup: group, direction: 'within' });
+  });
+
+  it('prefers the last active Bible tab, and opens on the left when no Bible tab is open', async () => {
+    const first = fakeDock();
+    const group = { id: 'g-2' };
+    for (const [id, g] of [['b1', { id: 'g-1' }], ['b2', group]] as const) {
+      useLayoutStore.getState().registerPanel({ panelId: id, contentType: 'bible', displayName: 'x' });
+      first.docked.set(id, { api: { setActive: vi.fn() }, group: g });
+    }
+    useLayoutStore.setState({ lastActiveBiblePanelId: 'b2' });
+    await openInReadingTab({ reading }, 't');
+    expect(first.addPanel.mock.calls[0][3]).toEqual({ referenceGroup: group, direction: 'within' });
+
+    const none = fakeDock();
+    await openInReadingTab({ reading }, 't');
+    expect(none.addPanel.mock.calls[0][3]).toEqual({ direction: 'left' });
   });
 
   it('drops the title override outside the range and restores it when back inside', async () => {
     fakeDock();
-    await openInReadingTab({ reading }, 'Genesis 4-6 · plan');
+    await openInReadingTab({ reading }, 'Genesis 4-6');
     const dispose = activatePlanReadingTab();
     bibleState.panel = { ...bibleState.panel, currentBook: 1, currentChapter: 5 };
     applyReadingTabTitle();
-    expect(useLayoutStore.getState().titleOverrides.get(PLAN_READING_PANEL_ID)).toBe('Genesis 4-6 · plan');
+    expect(useLayoutStore.getState().titleOverrides.get(PLAN_READING_PANEL_ID)).toBe('Genesis 4-6');
     bibleState.panel = { ...bibleState.panel, currentChapter: 9 };
     listeners.forEach((l) => l());
     expect(useLayoutStore.getState().titleOverrides.has(PLAN_READING_PANEL_ID)).toBe(false);
+    expect(useLayoutStore.getState().tabMarkers.has(PLAN_READING_PANEL_ID)).toBe(false);
     bibleState.panel = { ...bibleState.panel, currentChapter: 6 };
     listeners.forEach((l) => l());
-    expect(useLayoutStore.getState().titleOverrides.get(PLAN_READING_PANEL_ID)).toBe('Genesis 4-6 · plan');
+    expect(useLayoutStore.getState().titleOverrides.get(PLAN_READING_PANEL_ID)).toBe('Genesis 4-6');
+    expect(useLayoutStore.getState().tabMarkers.get(PLAN_READING_PANEL_ID)?.icon).toBe('calendar-check');
     dispose.dispose();
   });
 
   it('recreates the tab when the layout store still lists it but dockview lost it (preset switch / close)', async () => {
     const { addPanel, docked } = fakeDock();
-    await openInReadingTab({ reading }, 'Genesis 4-6 · plan');
+    await openInReadingTab({ reading }, 'Genesis 4-6');
     docked.delete(PLAN_READING_PANEL_ID); // closed in dockview; the layout store entry is stale
     expect(readingTabExists()).toBe(false);
-    expect(await openInReadingTab({ reading }, 'Genesis 4-6 · plan')).toBe(true);
+    expect(await openInReadingTab({ reading }, 'Genesis 4-6')).toBe(true);
     expect(addPanel).toHaveBeenCalledTimes(2);
     expect(readingTabExists()).toBe(true);
   });

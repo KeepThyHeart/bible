@@ -42,7 +42,7 @@ const isMobile = (name: string) => name.includes('mobile');
  */
 async function openApp(page: Page, lng: Lang | RtlLang, mobile: boolean) {
   await page.addInitScript((value: string) => {
-    try { globalThis.localStorage.setItem('i18nextLng', value); } catch { /* storage blocked */ }
+    try { globalThis.localStorage.setItem('bible.allowDraftLocales', '1'); globalThis.localStorage.setItem('i18nextLng', value); } catch { /* storage blocked */ }
   }, lng);
   await page.goto('/');
   await page.waitForSelector(mobile ? '.app--mobile' : '.app', { timeout: 10000 });

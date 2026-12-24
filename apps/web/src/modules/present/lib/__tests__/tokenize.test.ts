@@ -161,3 +161,9 @@ describe('reassembling the text', () => {
     expect(rebuilt).toBe('For God so loved the world.');
   });
 });
+
+describe('supplied words', () => {
+  it('are italic when core marks them with the supplied class', () => {
+    expect(tokenizeVerse('old <span class="supplied">was</span> Ahaziah').map((t) => t.isItalic)).toEqual([false, true, false]);
+  });
+});

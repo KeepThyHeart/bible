@@ -117,6 +117,10 @@ const UpdatesDialog: React.FC<UpdatesDialogProps> = ({ onClose }) => {
         if (item.errorKind === 'blocked') return t('updateCheck.blockedByPrivacy');
         if (item.errorKind === 'unsupported') return t('updateCheck.cannotSelfUpdate');
         if (item.errorKind === 'cancelled') return t('updates.statusCancelled');
+        if (item.errorKind === 'unavailable') return t('updates.errorUnavailable');
+        if (item.errorKind === 'network') return t('updates.errorNetwork');
+        // electron-updater's own text can hold headers and a stack; it is in the log.
+        if (item.kind === 'app') return t('updates.errorDownload');
         return item.error ? t('updates.statusFailed', { message: item.error }) : t('updates.statusFailedNoMessage');
       default: return '';
     }
@@ -129,7 +133,7 @@ const UpdatesDialog: React.FC<UpdatesDialogProps> = ({ onClose }) => {
     const showBar = item.status === 'downloading';
     return (
       <div
-        className={`ms-auto ps-3 text-xs text-end max-w-[45%] ${failed ? 'text-danger' : 'text-text-secondary'}`}
+        className={`ms-auto ps-3 text-xs text-end max-w-[45%] break-words ${failed ? 'text-danger' : 'text-text-secondary'}`}
         data-testid={`updates-status-${id}`}
         data-status={item.status}
       >
