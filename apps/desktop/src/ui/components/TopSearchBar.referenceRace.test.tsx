@@ -43,7 +43,10 @@ vi.mock('../stores/useSearchStore', async () => {
     useSearchStore: Object.assign(
       (selector?: (s: Record<string, unknown>) => unknown) =>
         selector ? selector(mockSearchState) : mockSearchState,
-      { getState: () => mockSearchState },
+      {
+        getState: () => mockSearchState,
+        setState: (patch: Record<string, unknown>) => { Object.assign(mockSearchState, patch); },
+      },
     ),
   };
 });
