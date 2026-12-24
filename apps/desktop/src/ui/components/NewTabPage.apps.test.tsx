@@ -63,7 +63,7 @@ describe('NewTabPage apps row', () => {
     render(<ContextProvider services={services}><NewTabPage panelId="p" /></ContextProvider>);
     const grid = screen.getByRole('list', { name: 'Apps' });
     expect(grid.textContent).not.toContain('Study');
-    const study = screen.getAllByRole('button', { name: 'Study' });
+    const study = screen.getAllByRole('button', { name: 'Verse study' });
     expect(study).toHaveLength(1);
     expect(grid.contains(study[0]!)).toBe(false);
   });
@@ -79,7 +79,7 @@ describe('NewTabPage apps row', () => {
 
   it('keeps the Study pane tile when no Study app exists', () => {
     render(<ContextProvider services={services}><NewTabPage panelId="p" /></ContextProvider>);
-    expect(screen.getAllByRole('button', { name: 'Study' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Verse study' })).toHaveLength(1);
   });
 
   describe('tiles that only switch to an app', () => {

@@ -4,6 +4,8 @@ import type { LayoutPreset } from '../types/LayoutPreset';
 import { BUILT_IN_PRESETS, READING_MODE, STUDY_MODE } from '../presets';
 import { FIRST_RUN_LAYOUT } from '../presets/studyMode';
 import { ensureBiblePane } from './ensureBiblePane';
+import { offerLayoutUndo } from './closedPanels';
+import { i18nService } from './I18nService';
 import {
   applyPresetLayout,
   buildPresetLayout,
@@ -183,6 +185,12 @@ export class LayoutPresetService implements ILayoutPresetService {
     this._undoSnapshot = snapshot;
     this._currentPresetId = presetId;
     recenterBiblePanesSoon();
+
+    // Rearranging many panes at once is easy to regret: offer to put everything back.
+    const said = i18nService.t('ui.layoutChanged.toast');
+    offerLayoutUndo(said === 'ui.layoutChanged.toast' || said === '[ui.layoutChanged.toast]' ? 'Layout changed.' : said, () => {
+      this.undo();
+    });
   }
 
   /**

@@ -1,5 +1,5 @@
 /**
- * The view of an extension app on desktop (task 0080, M3 row 11): a host-drawn app bar (so an extension
+ * The view of an extension app on desktop (task 0080, M3 row 11): the host-drawn app header (so an extension
  * cannot impersonate host chrome) above the extension's own sandboxed iframe, hosted by the desktop
  * `ExtensionPanelHost` in app mode. `keepAlive: 'never'` means mounted == shown, so mount/unmount report
  * the app's visibility to the main process (which tells the owning extension, if it listens).
@@ -8,7 +8,7 @@ import React from 'react';
 import { useI18n } from '../contexts/useI18n';
 import { translateWithDefault } from '../utils/translateWithDefault';
 import ExtensionPanelHost from '../components/extensions/ExtensionPanelHost';
-import { AppIconGlyph } from './AppIconGlyph';
+import { AppHeaderActions, AppHeaderMeta } from './AppHeader';
 import { appRegistry } from './appHost';
 import { openBible } from '../services/ensureBiblePane';
 import { resolveLabelRef } from './navEntries';
@@ -35,9 +35,9 @@ function reportVisibility(extensionId: string, shortId: string, visible: boolean
 }
 
 const APP_BAR_BUTTON =
-  'rounded px-sm text-xs text-text-secondary hover:bg-background-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+  'rounded border border-border px-md py-xs text-sm text-text-primary hover:bg-background-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
-/** Back to Study (the host's default app). */
+/** Back to the Bible (the host's default app). */
 export function closeExtensionApp(): void {
   void openBible();
 }
@@ -45,7 +45,6 @@ export function closeExtensionApp(): void {
 export const ExtensionAppView: React.FC<Props> = ({ extensionId, info }) => {
   const { t, i18n } = useI18n();
   const [failed, setFailed] = React.useState(false);
-  const headingId = React.useId();
 
   // Visible means the app's uiEntry lookup has resolved: that lookup activates a lazily activated owner,
   // so a report sent any earlier would reach a worker that is not yet listening. Hidden is sent on unmount,
@@ -66,8 +65,7 @@ export const ExtensionAppView: React.FC<Props> = ({ extensionId, info }) => {
 
   const desc = appRegistry.get(info.id);
   const title = desc ? resolveLabelRef(desc.title, t, i18n) : resolveLabelRef({ extensionId, text: info.title }, t, i18n);
-  const icon = desc?.icon ?? (info.iconUrl ? { kind: 'image' as const, src: info.iconUrl } : { kind: 'builtin' as const, name: 'app' });
-  const backLabel = translateWithDefault(t, 'apps.extension.backToStudy', 'Back to Bible');
+  const backLabel = translateWithDefault(t, 'apps.extension.backToBible', 'Back to Bible');
 
   const openSettings = (): void => {
     window.dispatchEvent(
@@ -79,18 +77,13 @@ export const ExtensionAppView: React.FC<Props> = ({ extensionId, info }) => {
     <section
       className="flex h-full min-h-0 flex-col bg-background text-text-primary"
       data-extension-app={info.id}
-      aria-labelledby={headingId}
+      aria-label={title}
     >
-      <header className="flex h-8 shrink-0 items-center gap-sm border-b border-border bg-surface px-md text-sm">
-        <span className="flex shrink-0 items-center" aria-hidden="true">
-          <AppIconGlyph icon={icon} size={16} />
-        </span>
-        <h1 id={headingId} tabIndex={-1} className="m-0 truncate text-sm font-semibold text-text-heading">{title}</h1>
-        <span className="truncate text-xs text-text-secondary">
-          {translateWithDefault(t, 'apps.extension.by', 'by {publisher}').replace('{publisher}', info.publisher)}
-        </span>
-        <span className="flex-1" />
-        {info.hasSettings && (
+      <AppHeaderMeta>
+        {translateWithDefault(t, 'apps.extension.by', 'by {publisher}').replace('{publisher}', info.publisher)}
+      </AppHeaderMeta>
+      {info.hasSettings && (
+        <AppHeaderActions>
           <button
             type="button"
             className={APP_BAR_BUTTON}
@@ -99,16 +92,8 @@ export const ExtensionAppView: React.FC<Props> = ({ extensionId, info }) => {
           >
             {translateWithDefault(t, 'apps.extension.settings', 'Settings')}
           </button>
-        )}
-        <button
-          type="button"
-          className={APP_BAR_BUTTON}
-          aria-label={translateWithDefault(t, 'apps.extension.closeApp', 'Close {app}').replace('{app}', title)}
-          onClick={closeExtensionApp}
-        >
-          {translateWithDefault(t, 'apps.extension.close', 'Close')}
-        </button>
-      </header>
+        </AppHeaderActions>
+      )}
       <div className="relative min-h-0 flex-1">
         {failed ? (
           <div role="alert" className="flex h-full flex-col items-center justify-center gap-md p-lg text-center">

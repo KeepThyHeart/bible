@@ -84,6 +84,18 @@ describe('DesktopAppStage', () => {
     expect(fxWrapper.hasAttribute('hidden')).toBe(true);
   });
 
+  it('gives every app but the Bible the shared header with Back to Bible', async () => {
+    const { container } = mount();
+    const study = container.querySelector('[data-app="study"]')!;
+    const fx = container.querySelector('[data-app="fx"]')!;
+    expect(study.querySelector('[data-testid="app-header"]')).toBeNull();
+    const header = fx.querySelector('[data-testid="app-header"]')!;
+    expect(header.querySelector('h1[tabindex="-1"]')?.textContent).toBe('Fixture');
+    await act(async () => { await appHost.activate('fx'); });
+    fireEvent.click(header.querySelector('[data-testid="app-back-to-bible"]')!);
+    await vi.waitFor(() => expect(appHost.getSnapshot().activeId).toBe('study'));
+  });
+
   describe('rail labels and the narrow fold', () => {
     const original = window.matchMedia;
     afterEach(() => { window.matchMedia = original; usePreferencesStore.setState({ appRailLabels: true, appSwitcher: 'auto' }); });

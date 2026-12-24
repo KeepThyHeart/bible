@@ -9,6 +9,7 @@ import { enString, enT } from '../testing/enCatalog';
 
 // Mock hooks
 const mockUseDictionaryPanel = vi.fn();
+vi.mock('./shared/TextSizeChooser', () => ({ TextSizeChooser: () => null }));
 vi.mock('../stores/hooks/useDictionaryPanel', () => ({
   useDictionaryPanel: (...args: unknown[]) => mockUseDictionaryPanel(...args),
 }));

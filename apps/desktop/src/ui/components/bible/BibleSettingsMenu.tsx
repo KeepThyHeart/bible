@@ -14,6 +14,7 @@ import { AVAILABLE_FONTS, useTextSettingsStore } from '../../stores/useTextSetti
 import { FontOptions } from '../PreferencesDialog/FontOptions';
 import { TextWidthOptions } from '../PreferencesDialog/TypographySection';
 import { useBiblePaneContext } from '../BiblePaneContext';
+import { TextSizeChooser } from '../shared/TextSizeChooser';
 import { GearIcon } from './PassageSettingsMenu';
 import ToolbarPopover from './ToolbarPopover';
 
@@ -130,6 +131,7 @@ const BibleSettingsMenu: React.FC = () => {
         data-testid="passage-settings"
       >
         <GearIcon />
+        <span className="ms-1.5 text-xs font-medium whitespace-nowrap" aria-hidden="true">{t('biblePane.toolbar.textSettings')}</span>
       </button>
 
       {open && (
@@ -142,15 +144,17 @@ const BibleSettingsMenu: React.FC = () => {
           onMouseDown={(e) => e.stopPropagation()}
         >
           <div id={panelId} className="px-3 py-2 space-y-3" data-testid="bible-settings-panel">
-            {/* Text size */}
+            {/* Text size: four plain choices (the whole-app Text scale) */}
+            <TextSizeChooser firstButtonRef={firstControlRef} />
+
+            {/* Exact Bible text size */}
             <div>
               <div id={`${panelId}-size`} className={labelClass}>
-                {t('preferencesDialog.textSizeHeading')}
+                {t('biblePane.settingsPanel.exactSize')}
               </div>
               <div className="flex items-center gap-2" role="group" aria-labelledby={`${panelId}-size`}>
                 <button
-                  ref={firstControlRef}
-                  type="button"
+                    type="button"
                   className={stepButtonClass}
                   onClick={() => updateBibleText({ fontSize: Math.max(BIBLE_FONT_MIN, size - 1) })}
                   disabled={size <= BIBLE_FONT_MIN}

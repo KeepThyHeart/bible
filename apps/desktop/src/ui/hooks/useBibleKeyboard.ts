@@ -113,6 +113,8 @@ export function useBibleKeyboard({
   // Ctrl+C handler
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // This pane stays mounted behind Memory, Plans and the other apps; it must not answer their keys.
+      if (isOutsideStudy()) return;
       if (!((e.ctrlKey || e.metaKey) && e.key === 'c')) return;
       // Another widget already answered this Ctrl+C (a search result row copies itself).
       if (e.defaultPrevented) return;
@@ -185,6 +187,8 @@ export function useBibleKeyboard({
   // never also fires. With focus anywhere else, or no verse selected, the key is left alone.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // This pane stays mounted behind Memory, Plans and the other apps; it must not answer their keys.
+      if (isOutsideStudy()) return;
       if (!((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p')) return;
       if (isEditableTarget(document.activeElement)) return;
       if (useLayoutStore.getState().activePanelId !== panelId) return; // allow-getstate: event handler - reads latest focus tracking, not a render
@@ -206,6 +210,8 @@ export function useBibleKeyboard({
   // Alt+Left / Alt+Right: the toolbar's Back and Forward buttons.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // This pane stays mounted behind Memory, Plans and the other apps; it must not answer their keys.
+      if (isOutsideStudy()) return;
       if (e.altKey && e.key === 'ArrowLeft' && canGoBack()) {
         e.preventDefault();
         goBackWithScroll();
@@ -222,6 +228,8 @@ export function useBibleKeyboard({
   // Alt+Up/Down for chapter navigation, Ctrl+G, Ctrl+Shift+N
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // This pane stays mounted behind Memory, Plans and the other apps; it must not answer their keys.
+      if (isOutsideStudy() && !((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'g')) return;
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowUp') {
         e.preventDefault();
         handlePreviousChapter();
@@ -319,6 +327,8 @@ export function useBibleKeyboard({
   // Ctrl+Shift+H: highlight, Ctrl+U: underline
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // This pane stays mounted behind Memory, Plans and the other apps; it must not answer their keys.
+      if (isOutsideStudy()) return;
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'h') {
         e.preventDefault();
         e.stopPropagation();

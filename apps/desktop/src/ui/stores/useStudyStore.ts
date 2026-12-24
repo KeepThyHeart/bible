@@ -113,8 +113,8 @@ interface StudyStoreState {
    * Offer a verse without moving to it.
    *
    * Used for preview navigation - the reader followed a cross-reference or a
-   * topic's passage and is glancing at it, so this pane keeps showing what it
-   * was showing and raises the suggestion banner instead. See
+   * topic's passage and is glancing at it. A pinned pane keeps showing what it
+   * was showing and raises the suggestion banner; an unpinned pane just follows. See
    * `stores/bible/slices/previewSlice.ts`.
    */
   suggestPanelsWithVerse: (verseId: number) => void;
@@ -172,6 +172,13 @@ export const useStudyStore = create<StudyStoreState>((set, get) => ({
   suggestPanelsWithVerse: (verseId: number) => {
     const { panels } = get();
     for (const [panelId, ps] of panels.entries()) {
+      // Only a pane the user pinned is held back and offered the verse. An
+      // unpinned pane (the default) follows the Bible straight away, so a new
+      // user never sees a "See study for ... Go / Dismiss" bar.
+      if (!ps.pinned) {
+        if (ps.currentVerseId !== verseId) get().navigateToVerse(panelId, verseId);
+        continue;
+      }
       // Nothing to offer when this pane is already on that verse.
       const suggestion = ps.currentVerseId === verseId ? null : verseId;
       set({ panels: updatePanelState(get().panels, panelId, { suggestionVerseId: suggestion }, createDefaultPanelState) });

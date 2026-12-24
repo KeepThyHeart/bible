@@ -145,6 +145,7 @@
     "slashDesktopOnly": "دستورهای اسلش (مانند /note یا /plan) فقط در برنامهٔ رایانه‌ای موجودند.",
     "loadingMore": "در حال بارگذاری...",
     "showMore": "نمایش نتایج بیشتر",
+    "showMoreCount": "Show {count} more",
     "loadAll": "{count, plural, one {بارگذاری همه (# مورد دیگر)} other {بارگذاری همه (# مورد دیگر)}}",
     "wordFamily": "خانوادهٔ واژه:",
     "includeRelated": "شامل واژه‌های مرتبط",
@@ -165,8 +166,7 @@
       "captionCapped": "فقط نتایجی که تاکنون بارگذاری شده‌اند شمرده می‌شوند؛ موارد بیشتری برای بارگذاری وجود دارد.",
       "captionCeiling": "{count, plural, one {فقط نخستین # تطابق شمرده می‌شود؛ جستجو همان‌جا متوقف می‌شود.} other {فقط نخستین # تطابق شمرده می‌شود؛ جستجو همان‌جا متوقف می‌شود.}}"
     },
-    "resultsFrom": "نتایج از {modules}",
-    "showMoreCount": "Show {count} more"
+    "resultsFrom": "نتایج از {modules}"
   },
   "contextMenu": {
     "label": "کارهای آیه",
@@ -528,13 +528,13 @@
           "name": "نقل‌قول درون‌خطی",
           "description": "ارجاع و نقل‌قول در یک خط، درون جمله"
         },
-        "heading-per-verse": {
-          "name": "عنوان برای هر آیه",
-          "description": "یک عنوان برای هر آیه و متن آیه در زیر آن"
-        },
         "reference-first": {
           "name": "Reference first",
           "description": "Bold reference on the first verse, then verse numbers, one verse per line"
+        },
+        "heading-per-verse": {
+          "name": "عنوان برای هر آیه",
+          "description": "یک عنوان برای هر آیه و متن آیه در زیر آن"
         }
       },
       "formatShortcutHint": "برای انتخاب قالب {first}–{last} را فشار دهید",
@@ -991,7 +991,7 @@
   },
   "apps": {
     "study": {
-      "title": "مطالعه"
+      "title": "کتاب مقدس"
     },
     "present": {
       "title": "نمایشگر"

@@ -29,5 +29,6 @@
   "menu.help.about": "关于圣经",
   "menu.tools.title": "工具",
   "menu.view.apps": "应用",
-  "menu.help.sendFeedback": "发送反馈…"
+  "menu.help.sendFeedback": "发送反馈…",
+  "menu.file.reopenClosedTab": "重新打开已关闭的标签页"
 }

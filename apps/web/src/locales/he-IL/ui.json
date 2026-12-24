@@ -145,6 +145,7 @@
     "slashDesktopOnly": "פקודות סלאש (כמו /note או /plan) זמינות רק ביישום לשולחן העבודה.",
     "loadingMore": "טוען...",
     "showMore": "הצגת תוצאות נוספות",
+    "showMoreCount": "Show {count} more",
     "loadAll": "{count, plural, one {טעינת הכול (# נוסף)} two {טעינת הכול (# נוספים)} other {טעינת הכול (# נוספים)}}",
     "wordFamily": "משפחת מילים:",
     "includeRelated": "כולל מילים קרובות",
@@ -165,8 +166,7 @@
       "captionCapped": "נספרות רק התוצאות שנטענו עד כה; יש עוד תוצאות לטעינה.",
       "captionCeiling": "{count, plural, one {נספרת רק ההתאמה הראשונה; החיפוש נעצר שם.} two {נספרות רק # ההתאמות הראשונות; החיפוש נעצר שם.} other {נספרות רק # ההתאמות הראשונות; החיפוש נעצר שם.}}"
     },
-    "resultsFrom": "תוצאות מתוך {modules}",
-    "showMoreCount": "Show {count} more"
+    "resultsFrom": "תוצאות מתוך {modules}"
   },
   "contextMenu": {
     "label": "פעולות לפסוק",
@@ -528,13 +528,13 @@
           "name": "ציטוט בשורה",
           "description": "ההפניה והציטוט בשורה אחת, בתוך המשפט"
         },
-        "heading-per-verse": {
-          "name": "כותרות פסוקים",
-          "description": "כותרת לכל פסוק ומתחתיה הפסוק המצוטט"
-        },
         "reference-first": {
           "name": "Reference first",
           "description": "Bold reference on the first verse, then verse numbers, one verse per line"
+        },
+        "heading-per-verse": {
+          "name": "כותרות פסוקים",
+          "description": "כותרת לכל פסוק ומתחתיה הפסוק המצוטט"
         }
       },
       "formatShortcutHint": "יש ללחוץ על {first}–{last} כדי לבחור תבנית",
@@ -991,7 +991,7 @@
   },
   "apps": {
     "study": {
-      "title": "לימוד"
+      "title": "מקרא"
     },
     "present": {
       "title": "מציג"

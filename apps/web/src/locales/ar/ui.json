@@ -145,6 +145,7 @@
     "slashDesktopOnly": "أوامر الشرطة المائلة (مثل /note أو /plan) متاحة فقط في تطبيق سطح المكتب.",
     "loadingMore": "جارٍ التحميل...",
     "showMore": "عرض المزيد من النتائج",
+    "showMoreCount": "Show {count} more",
     "loadAll": "{count, plural, zero {تحميل الكل} one {تحميل الكل (# إضافي)} two {تحميل الكل (# إضافيان)} few {تحميل الكل (# إضافية)} many {تحميل الكل (# إضافية)} other {تحميل الكل (# إضافية)}}",
     "wordFamily": "عائلة الكلمة:",
     "includeRelated": "تضمين الكلمات ذات الصلة",
@@ -165,8 +166,7 @@
       "captionCapped": "لا تُحتسب إلا النتائج التي تم تحميلها حتى الآن؛ وهناك المزيد لتحميله.",
       "captionCeiling": "{count, plural, zero {لا تُحتسب أي مطابقة؛ يتوقف البحث عند هذا الحد.} one {تُحتسب أول مطابقة واحدة فقط؛ ويتوقف البحث عندها.} two {تُحتسب أول مطابقتين فقط؛ ويتوقف البحث عندهما.} few {تُحتسب أول # مطابقات فقط؛ ويتوقف البحث عندها.} many {تُحتسب أول # مطابقة فقط؛ ويتوقف البحث عندها.} other {تُحتسب أول # مطابقة فقط؛ ويتوقف البحث عندها.}}"
     },
-    "resultsFrom": "نتائج من {modules}",
-    "showMoreCount": "Show {count} more"
+    "resultsFrom": "نتائج من {modules}"
   },
   "contextMenu": {
     "label": "إجراءات الآية",
@@ -528,13 +528,13 @@
           "name": "اقتباس مضمّن",
           "description": "المرجع والاقتباس في سطر واحد، داخل الجملة"
         },
-        "heading-per-verse": {
-          "name": "عناوين الأعداد",
-          "description": "عنوان لكل عدد مع اقتباس العدد تحته"
-        },
         "reference-first": {
           "name": "Reference first",
           "description": "Bold reference on the first verse, then verse numbers, one verse per line"
+        },
+        "heading-per-verse": {
+          "name": "عناوين الأعداد",
+          "description": "عنوان لكل عدد مع اقتباس العدد تحته"
         }
       },
       "formatShortcutHint": "اضغط {first}–{last} لاختيار تنسيق",
@@ -991,7 +991,7 @@
   },
   "apps": {
     "study": {
-      "title": "الدراسة"
+      "title": "الكتاب المقدس"
     },
     "present": {
       "title": "العارض"

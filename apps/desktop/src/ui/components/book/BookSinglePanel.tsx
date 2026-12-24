@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { ModuleMissingNotice } from '../shared/ModuleMissingNotice';
 import { useI18n } from '../../contexts/useI18n';
 import { useBookStore, type BookSection, type BookSectionSummary } from '../../stores/useBookStore';
 import { useTextSettingsStore, getFontFamilyCSS } from '../../stores/useTextSettingsStore';
@@ -268,9 +269,7 @@ const BookSinglePanel: React.FC<BookSinglePanelProps> = ({
         {isLoading ? (
           <PaneLoadingSkeleton testId="book-single-loading-skeleton" />
         ) : error ? (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-danger">{error}</div>
-          </div>
+          <ModuleMissingNotice kind="book" detail={error} testId="book-single-error" />
         ) : !currentSection ? (
           <div className="flex items-center justify-center h-full text-text-secondary">
             <p>{t('bookSinglePanel.noSectionLoaded')}</p>

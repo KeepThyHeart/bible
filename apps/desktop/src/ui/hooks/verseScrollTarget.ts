@@ -38,3 +38,54 @@ export function restartArrivalFlash(verseEl: HTMLElement): void {
   void verseEl.offsetWidth;
   verseEl.classList.add('verse-flash');
 }
+
+/** One verse row's position, relative to the viewport, for {@link pickResizeAnchor}. */
+export interface RowBox {
+  id: number;
+  top: number;
+  bottom: number;
+}
+
+export interface ResizeAnchor {
+  id: number;
+  /** Distance from the top of the scroll container to the top of the row (can be negative). */
+  offset: number;
+}
+
+/**
+ * Which verse to hold still while the pane changes size: the selected verse if
+ * any part of it is on screen, otherwise the first verse that is.
+ * Rows must be in document order.
+ */
+export function pickResizeAnchor(
+  rows: readonly RowBox[],
+  containerTop: number,
+  containerBottom: number,
+  selectedId: number | null,
+): ResizeAnchor | null {
+  const visible = rows.filter((r) => r.bottom > containerTop && r.top < containerBottom);
+  const hit = (selectedId !== null && visible.find((r) => r.id === selectedId)) || visible[0];
+  return hit ? { id: hit.id, offset: hit.top - containerTop } : null;
+}
+
+/**
+ * The scrollTop that puts the anchor verse back where it was, even though the
+ * pane (and so the text) changed size. A selected verse is also kept fully
+ * inside a pane that has become shorter, when it fits.
+ */
+export function scrollTopForAnchor(args: {
+  scrollTop: number;
+  rowTop: number;
+  rowHeight: number;
+  containerTop: number;
+  containerHeight: number;
+  offset: number;
+  keepInside: boolean;
+}): number {
+  const { scrollTop, rowTop, rowHeight, containerTop, containerHeight, keepInside } = args;
+  let offset = args.offset;
+  if (keepInside && rowHeight <= containerHeight) {
+    offset = Math.min(Math.max(offset, 0), containerHeight - rowHeight);
+  }
+  return Math.max(0, scrollTop + (rowTop - containerTop) - offset);
+}

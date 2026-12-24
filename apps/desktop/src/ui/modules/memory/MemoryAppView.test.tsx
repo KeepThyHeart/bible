@@ -55,13 +55,10 @@ describe('MemoryAppView', () => {
     expect(setActiveReference).toHaveBeenCalledWith(expect.stringContaining('3:16'));
   });
 
-  it('hands the UI its title and a Back to Study action that opens Study', () => {
+  it('hands the UI its title and no Back button of its own (the shared app header has it)', () => {
     render(<MemoryAppView />);
-    const options = (mountMemoryUi.mock.calls[0] as unknown as [unknown, { title: string; actions: { label: string; onClick(): void }[] }])[1];
+    const options = (mountMemoryUi.mock.calls[0] as unknown as [unknown, { title: string; actions?: unknown[] }])[1];
     expect(options.title).toBeTruthy();
-    expect(options.actions).toHaveLength(1);
-    expect(options.actions[0]!.label).toMatch(/backToStudy|Back to Bible/);
-    options.actions[0]!.onClick();
-    expect(openApp).toHaveBeenCalledWith('study', {});
+    expect(options.actions).toBeUndefined();
   });
 });

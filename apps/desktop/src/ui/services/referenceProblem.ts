@@ -1,6 +1,6 @@
 import { ReadingPlans, displayChapterCount, displayVerseCount, stripBidiControls } from '@bible/core/browser';
 import { getReferenceNumbering } from './referenceNumbering';
-import { getLocalizedReferenceParser } from './localizedReferenceParser';
+import { getLocalizedReferenceParser, normalizeSpacedReference } from './localizedReferenceParser';
 
 /** Why typed text that names a real book is not a valid reference (B-039/B-040). */
 export type ReferenceProblem =
@@ -33,7 +33,7 @@ const SHAPE = /^(\d?\s*\p{L}[\p{L}. ]*?)\s*(?:(\d+)(?:\s*:\s*(\d+))?)?\s*(?:[-â€
 
 /** Problem with typed text such as "Gen 0:1", "Ps 151", "John 3:999" or "1 Jn"; undefined if none. */
 export function describeReferenceProblem(input: string): ReferenceProblem | undefined {
-  const text = stripBidiControls(input).trim();
+  const text = normalizeSpacedReference(stripBidiControls(input).trim());
   const m = SHAPE.exec(text);
   if (!m) return undefined;
   const bookText = m[1]!.trim();

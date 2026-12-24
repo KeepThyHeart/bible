@@ -83,6 +83,7 @@ const BookmarkMenu: React.FC = () => {
         data-testid="bookmark-toggle"
       >
         <BookmarkIcon marked={isBookmarked} className="w-4 h-4" />
+        <span className="ms-1 text-xs font-medium whitespace-nowrap">{t('biblePane.toolbar.bookmarks')}</span>
         <svg className="w-3 h-3" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>

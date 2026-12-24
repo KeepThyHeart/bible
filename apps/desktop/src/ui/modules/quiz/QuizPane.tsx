@@ -63,7 +63,7 @@ const KIND_KEYS = ['recall', 'comprehension', 'application'] as const;
  * progress kept in the user database. Renders the shared `QuizPanel` from
  * `@bible/ui` over a core `QuizEngine` that talks to the `quiz:*` IPC channels.
  */
-const QuizPane: React.FC = () => {
+const QuizPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
   const { t } = useI18n();
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -261,8 +261,8 @@ const QuizPane: React.FC = () => {
 
   return (
     <div className="h-full w-full overflow-auto" data-testid="quiz-pane" style={shell}>
-      {/* The stage focuses an app's first h1[tabindex=-1] when it opens (as Memory and Reading plans do). */}
-      <h1 tabIndex={-1} className="sr-only">{t('quizPane.title')}</h1>
+      {/* As an app, the shared app header (drawn by the stage) is the h1; as a pane there is none, so keep this one. */}
+      {asApp ? null : <h1 tabIndex={-1} className="sr-only">{t('quizPane.title')}</h1>}
       <QuizPanel
         catalog={state.status === 'ready' ? state.catalog : null}
         engine={engine}
@@ -280,5 +280,8 @@ const QuizPane: React.FC = () => {
     </div>
   );
 };
+
+/** The app form of the quiz: the same UI, headed by the shared app header. */
+export const QuizApp: React.FC = () => <QuizPane asApp />;
 
 export default QuizPane;

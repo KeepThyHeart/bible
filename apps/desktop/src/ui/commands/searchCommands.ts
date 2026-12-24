@@ -10,6 +10,7 @@
 import type { ICommandRegistry } from '../services/ICommandRegistry';
 import type { IDisposable } from '../types/Command';
 import { useSearchStore } from '../stores/useSearchStore';
+import { isOutsideStudy } from '../apps/appHost';
 
 function dispatchAppEvent(name: string): void {
   window.dispatchEvent(new CustomEvent(name));
@@ -23,6 +24,8 @@ export function registerSearchCommands(registry: ICommandRegistry): IDisposable[
       category: { key: 'search.openFindBar.category' },
       shortcut: { key: 'Ctrl+F', mac: 'Cmd+F' },
       handler: () => {
+        // The find bar searches the Bible pane, which is hidden while Memory, Plans and the other apps show.
+        if (isOutsideStudy()) return;
         // Focus inside a note: find in the note, not in the Bible text.
         const active = document.activeElement;
         if (active && active.closest('.note-editor')) {

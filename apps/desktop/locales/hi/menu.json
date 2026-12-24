@@ -29,5 +29,6 @@
   "menu.help.about": "बाइबल के बारे में",
   "menu.tools.title": "टूल",
   "menu.view.apps": "ऐप्स",
-  "menu.help.sendFeedback": "प्रतिक्रिया भेजें…"
+  "menu.help.sendFeedback": "प्रतिक्रिया भेजें…",
+  "menu.file.reopenClosedTab": "बंद किया गया टैब फिर से खोलें"
 }

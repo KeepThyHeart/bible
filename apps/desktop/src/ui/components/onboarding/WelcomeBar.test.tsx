@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, act } from '@testing-library/react';
+import { appHost, appRegistry, addAppBinding, resetAppHostForTest } from '../../apps/appHost';
 import userEvent from '@testing-library/user-event';
 import WelcomeBar from './WelcomeBar';
 import { ContextProvider, type AppServices } from '../../contexts/ContextProvider';
@@ -48,6 +49,24 @@ describe('WelcomeBar', () => {
   it('shows on a profile that has never dismissed it', () => {
     renderBar();
     expect(screen.getByTestId('onboarding-welcome-bar')).toBeInTheDocument();
+  });
+
+  it('waits while an app other than the Bible is on screen and returns on the Bible', async () => {
+    resetAppHostForTest();
+    const View = () => null;
+    for (const id of ['study', 'other']) {
+      appRegistry.register(
+        { id, title: { key: id, fallback: id }, icon: { kind: 'builtin', name: 'app' }, lifecycle: { keepAlive: 'always', restore: 'reopen' } },
+        { kind: 'builtin', moduleId: id },
+      );
+      addAppBinding({ id, load: async () => ({ View }) });
+    }
+    renderBar();
+    await act(async () => { await appHost.activate('other'); });
+    expect(screen.queryByTestId('onboarding-welcome-bar')).toBeNull();
+    await act(async () => { await appHost.activate('study'); });
+    expect(screen.getByTestId('onboarding-welcome-bar')).toBeInTheDocument();
+    resetAppHostForTest();
   });
 
   it('is a labelled region rather than a dialog, so it blocks nothing', () => {

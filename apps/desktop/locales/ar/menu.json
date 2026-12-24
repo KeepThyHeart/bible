@@ -29,5 +29,6 @@
   "menu.help.about": "حول الكتاب المقدس",
   "menu.tools.title": "أدوات",
   "menu.view.apps": "التطبيقات",
-  "menu.help.sendFeedback": "إرسال ملاحظات…"
+  "menu.help.sendFeedback": "إرسال ملاحظات…",
+  "menu.file.reopenClosedTab": "إعادة فتح علامة التبويب المغلقة"
 }

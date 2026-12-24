@@ -15,6 +15,6 @@ export const quizModule: DesktopFeatureModule = {
     views: { 'panel:quiz': () => import('./QuizPane') },
   },
   // The app form shows the same quiz UI as the panel; the stage supplies the chrome.
-  apps: [{ id: 'quiz', load: async () => import('./QuizPane').then((m) => ({ View: m.default })) }],
+  apps: [{ id: 'quiz', load: async () => import('./QuizPane').then((m) => ({ View: m.QuizApp })) }],
   commands: registerQuizCommands,
 };

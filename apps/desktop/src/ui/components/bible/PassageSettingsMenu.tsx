@@ -3,6 +3,7 @@ import { useI18n } from '../../contexts/useI18n';
 import { useOverlayDismissal } from '../../hooks/useOverlayDismissal';
 import { paneFontRange, updatePaneText } from '../../hooks/useCtrlWheelBibleSize';
 import { useTextSettingsStore } from '../../stores/useTextSettingsStore';
+import { TextSizeChooser } from '../shared/TextSizeChooser';
 import ToolbarPopover from './ToolbarPopover';
 
 interface PassageSettingsMenuProps {
@@ -121,12 +122,12 @@ const PassageSettingsMenu: React.FC<PassageSettingsMenuProps> = ({ paneKey = 'bi
           onMouseDown={(e) => e.stopPropagation()}
         >
           <div id={panelId} className="px-3 py-2" data-testid="pane-text-settings-panel">
-            <div id={`${panelId}-size`} className="block text-xs font-medium mb-1 text-text-secondary">
-              {t('preferencesDialog.textSizeHeading')}
+            <TextSizeChooser firstButtonRef={firstControlRef} />
+            <div id={`${panelId}-size`} className="block text-xs font-medium mt-3 mb-1 text-text-secondary">
+              {t('biblePane.settingsPanel.exactSize')}
             </div>
             <div className="flex items-center gap-2" role="group" aria-labelledby={`${panelId}-size`}>
               <button
-                ref={firstControlRef}
                 type="button"
                 className={stepButtonClass}
                 onClick={() => updatePaneText(paneKey, { fontSize: Math.max(min, size - 1) })}

@@ -70,3 +70,61 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
+
+/* The shared header of every app except the Bible (task 0286): title + "Back to Bible" at the end. */
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+}
+.app-frame__body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: hidden;
+}
+.app-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: 3rem;
+  padding-inline: 1rem;
+  border-block-end: 1px solid var(--theme-border-primary);
+  background-color: var(--theme-bg-secondary, var(--theme-bg-primary));
+  color: var(--theme-text-primary);
+}
+.app-header__icon { display: flex; flex: none; }
+.app-header__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-header__title:focus { outline: none; }
+.app-header__title:focus-visible { outline: 2px solid var(--theme-accent-primary); outline-offset: 2px; }
+.app-header__meta { min-inline-size: 0; font-size: 0.8125rem; color: var(--theme-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-header__actions { display: flex; align-items: center; gap: 0.5rem; margin-inline-start: auto; }
+.app-header__back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.25rem;
+  padding: 0.25rem 0.875rem;
+  border: 1px solid var(--theme-border-primary);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.app-header__back:hover { background-color: var(--theme-bg-hover, rgba(127, 127, 127, 0.15)); }
+.app-header__back:focus-visible { outline: 2px solid var(--theme-accent-primary); outline-offset: 2px; }
+/* Apps drawn with the shared page frame (Memory, Reading plans): the host header carries the title, so the
+   frame's own title is hidden; a title row with no buttons left is dropped entirely. */
+.app-frame__body .kth-app-page__title { display: none; }
+.app-frame__body .kth-app-page__header:not(:has(.kth-app-page__actions)) { display: none; }
+.app-frame__body .kth-app-page__header:has(.kth-app-page__actions:empty) { display: none; }

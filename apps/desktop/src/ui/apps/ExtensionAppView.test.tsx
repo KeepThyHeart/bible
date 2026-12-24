@@ -23,6 +23,7 @@ vi.mock('../components/extensions/ExtensionPanelHost', () => ({
 }));
 
 import { ExtensionAppView } from './ExtensionAppView';
+import { AppFrame } from './AppHeader';
 import { appHost, appRegistry, resetAppHostForTest, openApp, addAppBinding } from './appHost';
 import type { ExtensionAppInfo } from './extensionApps';
 
@@ -37,6 +38,11 @@ const info: ExtensionAppInfo = {
   extensionName: 'Words',
   hasSettings: true,
 };
+
+/** The stage wraps every app view in the shared header; mirror that. */
+const framed = (i: ExtensionAppInfo = info) => (
+  <AppFrame title="Word Count"><ExtensionAppView extensionId={EXT} info={i} /></AppFrame>
+);
 
 const appVisibility = vi.fn();
 const NullView = () => null;
@@ -70,7 +76,7 @@ afterEach(() => {
 
 describe('ExtensionAppView', () => {
   it('draws the host app bar and hosts the app iframe in app mode', () => {
-    render(<ExtensionAppView extensionId={EXT} info={info} />);
+    render(framed());
     expect(screen.getByRole('heading', { level: 1, name: 'Word Count' })).toHaveAttribute('tabindex', '-1');
     expect(screen.getByText('by Acme')).toBeInTheDocument();
     expect(screen.getByTestId('panel-host')).toHaveAttribute('data-app', 'counts');
@@ -78,7 +84,7 @@ describe('ExtensionAppView', () => {
   });
 
   it('reports visible only once the app lookup (which activates the owner) is ready, hidden on unmount', () => {
-    const { unmount } = render(<ExtensionAppView extensionId={EXT} info={info} />);
+    const { unmount } = render(framed());
     expect(appVisibility).not.toHaveBeenCalled();
     act(() => ready?.());
     expect(appVisibility).toHaveBeenCalledWith(EXT, 'counts', true);
@@ -87,56 +93,56 @@ describe('ExtensionAppView', () => {
   });
 
   it('does not report hidden for an app that never became ready', () => {
-    const { unmount } = render(<ExtensionAppView extensionId={EXT} info={info} />);
+    const { unmount } = render(framed());
     unmount();
     expect(appVisibility).not.toHaveBeenCalled();
   });
 
   it('names the region by its heading and passes the resolved title to the iframe host', () => {
-    render(<ExtensionAppView extensionId={EXT} info={info} />);
+    render(framed());
     expect(screen.getByRole('region', { name: 'Word Count' })).toBeInTheDocument();
     expect(screen.getByTestId('panel-host')).toHaveAttribute('data-title', 'Word Count');
   });
 
   it('gives the bar buttons app-specific accessible names and a visible focus ring', () => {
-    render(<ExtensionAppView extensionId={EXT} info={info} />);
-    expect(screen.getByRole('button', { name: 'Close Word Count' })).toHaveClass('focus-visible:ring-2');
+    render(framed());
     expect(screen.getByRole('button', { name: 'Word Count settings' })).toHaveClass('focus-visible:ring-2');
-    expect(screen.getByRole('button', { name: 'Close Word Count' })).toHaveTextContent('Close');
+    expect(screen.getByRole('button', { name: 'Back to Bible' })).toHaveTextContent('Back to Bible');
+    expect(screen.queryByRole('button', { name: 'Close Word Count' })).toBeNull();
   });
 
   it('works without the visibility IPC', () => {
     (window as unknown as { electron?: unknown }).electron = {};
-    expect(() => render(<ExtensionAppView extensionId={EXT} info={info} />)).not.toThrow();
+    expect(() => render(framed())).not.toThrow();
   });
 
   it('shows Settings only when the extension has settings and opens Preferences at it', () => {
     const handler = vi.fn();
     window.addEventListener('open-preferences-extension-settings', handler as EventListener);
-    const { rerender } = render(<ExtensionAppView extensionId={EXT} info={info} />);
+    const { rerender } = render(framed());
     fireEvent.click(screen.getByRole('button', { name: 'Word Count settings' }));
     expect((handler.mock.calls[0]![0] as CustomEvent).detail).toEqual({ extensionId: EXT });
-    rerender(<ExtensionAppView extensionId={EXT} info={{ ...info, hasSettings: false }} />);
+    rerender(framed({ ...info, hasSettings: false }));
     expect(screen.queryByRole('button', { name: 'Word Count settings' })).toBeNull();
     window.removeEventListener('open-preferences-extension-settings', handler as EventListener);
   });
 
-  it('Close returns to Study', async () => {
+  it('Back to Bible returns to the Bible', async () => {
     await openApp('study');
     await openApp(info.id);
-    render(<ExtensionAppView extensionId={EXT} info={info} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Close Word Count' }));
+    render(framed());
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Bible' }));
     await vi.waitFor(() => expect(appHost.getSnapshot().activeId).toBe('study'));
   });
 
   it('shows an unavailable state with Back to Bible when the app cannot load', async () => {
     await openApp('study');
     await openApp(info.id);
-    render(<ExtensionAppView extensionId={EXT} info={info} />);
+    render(framed());
     act(() => unavailable?.());
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(screen.queryByTestId('panel-host')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Bible' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Back to Bible' }).at(-1)!);
     await vi.waitFor(() => expect(appHost.getSnapshot().activeId).toBe('study'));
   });
 });

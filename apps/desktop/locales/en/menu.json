@@ -29,5 +29,6 @@
   "menu.help.about": "About Bible",
   "menu.tools.title": "Tools",
   "menu.view.apps": "Apps",
-  "menu.help.sendFeedback": "Send Feedback…"
+  "menu.help.sendFeedback": "Send Feedback…",
+  "menu.file.reopenClosedTab": "Reopen Closed Tab"
 }

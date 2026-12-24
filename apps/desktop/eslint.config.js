@@ -120,6 +120,9 @@ module.exports = [
     // network and legitimately reference these names.
     ignores: [
       'electron/services/NetworkGateway.ts',
+      // The Presenter is an INBOUND LAN server (listens, never dials out), so the
+      // egress rule does not apply; it is the only sanctioned `node:http` server.
+      'electron/modules/present/server.ts',
       'electron/**/__tests__/**',
       'electron/**/*.test.ts',
       'extension-runtime/**/__tests__/**',

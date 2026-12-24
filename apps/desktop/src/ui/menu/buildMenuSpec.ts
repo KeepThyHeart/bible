@@ -199,6 +199,8 @@ export function buildMenuSpec(deps: BuildMenuSpecDeps): MenuSpec {
     commandItem(deps, 'module.openManager', 'menu.file.moduleManager'),
     commandItem(deps, 'notes.export', 'menu.file.exportNotes'),
     { type: 'separator' },
+    commandItem(deps, 'layout.reopenClosedTab', 'menu.file.reopenClosedTab'),
+    { type: 'separator' },
   ];
   if (!isMac) {
     fileSubmenu.push(

@@ -34,6 +34,7 @@ import { useSearchStore, selectSessionView, sessionTitleQuery } from '../stores/
 
 export { SEARCH_TAB_TITLE_LENGTH, searchTabTitle } from './searchTabTitle';
 import { searchTabTitle } from './searchTabTitle';
+import { closePanelWithUndo, hasClosedPanels, reopenClosedPanel } from '../services/closedPanels';
 
 /**
  * A literal chrome size in rem (B-045). The UI size setting scales the rem
@@ -232,7 +233,7 @@ const DockviewTabRenderer: React.FC<IDockviewPanelHeaderProps> = (props) => {
    */
   const closeKeepingFocus = useCallback(() => {
     const group = api.group;
-    api.close();
+    closePanelWithUndo(containerApi, api.id, () => api.close());
     focusActiveTabOfGroup(containerApi as never, group as never);
   }, [api, containerApi]);
 
@@ -683,15 +684,17 @@ const DockviewTabRenderer: React.FC<IDockviewPanelHeaderProps> = (props) => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: controlScaled(16),
-              height: controlScaled(16),
-              marginInlineStart: controlScaled(2),
+              // A 24px hit target (the "x" itself stays small) so it is easy to hit and hard to miss.
+              width: `max(24px, ${controlScaled(16)})`,
+              height: `max(24px, ${controlScaled(16)})`,
+              flexShrink: 0,
+              marginInlineStart: 0,
               border: 'none',
               background: 'transparent',
               borderRadius: '3px',
               cursor: 'pointer',
               color: 'var(--theme-text-secondary)',
-              fontSize: controlScaled(12),
+              fontSize: controlScaled(14),
               lineHeight: 1,
             }}
             onMouseEnter={(e) => {
@@ -747,6 +750,11 @@ const DockviewTabRenderer: React.FC<IDockviewPanelHeaderProps> = (props) => {
               <ContextMenuItem label={t('ui.dockviewTab.close')} onClick={handleCloseContext} />
             </>
           )}
+          <ContextMenuItem
+            label={translateOr(t, 'ui.dockviewTab.reopenClosed', 'Reopen closed tab')}
+            onClick={() => { setContextMenu(null); reopenClosedPanel(); }}
+            disabled={!hasClosedPanels()}
+          />
         </PointerMenu>
       )}
     </>

@@ -6,7 +6,7 @@ On-device speech (Piper) and `tools/audio-build` (Kokoro, Piper) both get their 
 
 ## Data
 
-The data is kept in the **bible-scripts** repository (`pronunciation/`, with its own `README.md`, `CONVENTIONS.md` and `scripts/pronunciation/check.js`), so this repository holds only the code that reads it and does not grow with every language and translation. Three layers, all IPA in espeak-ng style (same symbol set and stress placement espeak prints, so it maps through a Piper voice's `phoneme_id_map` and Kokoro's vocabulary unchanged):
+The data is kept in the **bible-scripts** repository (`pronunciation/`, with its own `README.md`, `CONVENTIONS.md` and the script scripts/pronunciation/check.js), so this repository holds only the code that reads it and does not grow with every language and translation. Three layers, all IPA in espeak-ng style (same symbol set and stress placement espeak prints, so it maps through a Piper voice's `phoneme_id_map` and Kokoro's vocabulary unchanged):
 
 ```
 en-us/lexicon.json   kth-pron-lexicon/2   word -> IPA, and the IPA of each meaning of a homograph   every module in the locale
@@ -25,7 +25,7 @@ index.json           kth-pron-index/1     every file with its size and SHA-256
   "verses": { "GEN.1.22": { "hash": "<FNV-1a 64 of the spoken text, 16 hex>", "words": { "2": ["blessed", "verb"] } } } }
 ```
 
-- **Why the split:** which meaning a homograph has ("God blessed them" is the verb) is the same in every accent, while how a meaning sounds is not. An `en-gb` lexicon with its own `senses` reuses `en/KJV.json` unchanged; a new translation needs only its senses file.
+- **Why the split:** which meaning a homograph has ("God blessed them" is the verb) is the same in every accent, while how a meaning sounds is not. An `en-gb` lexicon with its own `senses` reuses the en/KJV.json file unchanged; a new translation needs only its senses file.
 - **Word index** is the index of the word among `\p{L}+('\p{L}+)*` tokens of the *spoken* text (`TextPreparer.verse()` output), so markup, footnotes and brackets do not shift it.
 - **Capitalised lexicon keys** (`Job`) match only capitalised words, so a name never changes a common word spelt the same way; lower-case keys match any case.
 - **Hash** (FNV-1a 64, synchronous in the browser) and the stored word tie an occurrence to the text it was decided for. If a module update changes the verse, its entries are ignored (and the build tool reports them) instead of landing on the wrong word.
@@ -48,13 +48,13 @@ index.json           kth-pron-index/1     every file with its size and SHA-256
 
 - `packages/core/src/__tests__/audioPronunciation.test.ts`: parsing the three layers, hashing, capitalisation, possessives, compounds, occurrence matching and precedence, the placeholder and split plans and their fallbacks (fake phonemizer).
 - `tools/audio-build/src/pronunciation.test.ts`: loading the layers from disk (small fixture overlay), splice parity with the real espeak build, the Kokoro probe against the real kokoro-js, and the chapter hash changing with a correction. With the real data available (`KTH_PRONUNCIATION_DIR`, or a bible-scripts checkout next to this repo) it also checks that nothing is dropped, only espeak symbols are used, every meaning is defined, and every KJV occurrence in the fixture module lands on its word; without it those checks are skipped.
-- `apps/web/src/modules/audio/lib/tts/pronunciationStore.test.ts`, the overlay block in `TtsAudioProvider.test.ts`, the route test, and `scripts/fetch-piper-assets.test.ts` (index verification, pruning, source order; installs the real data when the sibling checkout exists).
+- `packages/audio/src/tts/pronunciationStore.test.ts`, the overlay block in `packages/audio/src/tts/TtsAudioProvider.test.ts`, the route test, and `scripts/fetch-piper-assets.test.ts` (index verification, pruning, source order; installs the real data when the sibling checkout exists).
 
 ## Data tooling
 
 - `tools/audio-build/scripts/pronunciation-dump.mjs` dumps every distinct word (IPA from the shipped espeak build, counts, capitalisation, sample refs, whether espeak found it in its dictionary) and every verse's phonemes. Re-run it after an espeak or TextPreparer change to see what moved.
-- bible-scripts `scripts/pronunciation/check.js` validates the files (format, locale, espeak symbols, stress placement, every meaning defined), keeps `index.json` current, and with `--verify-dump=verses.jsonl` checks every occurrence against the module text. Still to add: listing lexicon entries now equal to espeak's output (removable).
+- bible-scripts script scripts/pronunciation/check.js validates the files (format, locale, espeak symbols, stress placement, every meaning defined), keeps `index.json` current, and with `--verify-dump=verses.jsonl` checks every occurrence against the module text. Still to add: listing lexicon entries now equal to espeak's output (removable).
 
 ## Review method used for the KJV
 
-Distinct words were reviewed once each (names, archaic forms, rare words) instead of reading the whole Bible as phonemes: espeak says a word the same way everywhere except for homographs. Homographs were judged occurrence by occurrence in their verse against a fixed table of senses (bible-scripts `pronunciation/CONVENTIONS.md`). Well-known names whose pronunciation is disputed went to the owner; obscure ones were decided by the reviewer.
+Distinct words were reviewed once each (names, archaic forms, rare words) instead of reading the whole Bible as phonemes: espeak says a word the same way everywhere except for homographs. Homographs were judged occurrence by occurrence in their verse against a fixed table of senses (bible-scripts file pronunciation/CONVENTIONS.md). Well-known names whose pronunciation is disputed went to the owner; obscure ones were decided by the reviewer.

@@ -29,5 +29,6 @@
   "menu.help.about": "אודות מקרא",
   "menu.tools.title": "כלים",
   "menu.view.apps": "אפליקציות",
-  "menu.help.sendFeedback": "שליחת משוב…"
+  "menu.help.sendFeedback": "שליחת משוב…",
+  "menu.file.reopenClosedTab": "פתיחה מחדש של הכרטיסייה שנסגרה"
 }

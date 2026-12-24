@@ -145,6 +145,7 @@
     "slashDesktopOnly": "斜杠命令（如 /note 或 /plan）仅在桌面应用中可用。",
     "loadingMore": "正在加载…",
     "showMore": "显示更多结果",
+    "showMoreCount": "Show {count} more",
     "loadAll": "全部加载（还有 {count} 条）",
     "wordFamily": "同源词：",
     "includeRelated": "包含相关词语",
@@ -165,8 +166,7 @@
       "captionCapped": "此处仅统计已加载的结果，还有更多结果未加载。",
       "captionCeiling": "仅统计前 {count} 个匹配项，搜索到此为止。"
     },
-    "resultsFrom": "结果来自 {modules}",
-    "showMoreCount": "Show {count} more"
+    "resultsFrom": "结果来自 {modules}"
   },
   "contextMenu": {
     "label": "经文操作",
@@ -528,13 +528,13 @@
           "name": "行内引用",
           "description": "经文出处与引文置于同一行，嵌入句子之中"
         },
-        "heading-per-verse": {
-          "name": "逐节标题",
-          "description": "每节经文单独设标题，正文引用列于标题之下"
-        },
         "reference-first": {
           "name": "出处在前",
           "description": "首节以粗体显示出处，其后为节号，每节一行"
+        },
+        "heading-per-verse": {
+          "name": "逐节标题",
+          "description": "每节经文单独设标题，正文引用列于标题之下"
         }
       },
       "formatShortcutHint": "按 {first}–{last} 选择格式",
@@ -991,7 +991,7 @@
   },
   "apps": {
     "study": {
-      "title": "学习"
+      "title": "圣经"
     },
     "present": {
       "title": "演示"

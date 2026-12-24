@@ -133,7 +133,7 @@ the list says so ("{reference} is already in {list}"); a soft-deleted one is res
 
 ## Speed and layout
 
-- **Data cache.** `ui/dataCache.ts` keeps the plan, passage views and analytics at module level (the app unmounts
+- **Data cache.** `packages/memory/src/ui/dataCache.ts` keeps the plan, passage views and analytics at module level (the app unmounts
   when left), keyed by an `epoch`/`version` the service stamps on each plan, so tabs paint at once from the cache
   and refresh in the background. Replies to list and verse changes are built with scope `all` so the cache applies
   them as they are.

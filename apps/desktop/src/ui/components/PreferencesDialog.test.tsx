@@ -96,7 +96,7 @@ describe('PreferencesDialog', () => {
     // Each tab should have the section label (Typography is part of Fonts now)
     expect(tabs[0]).toHaveTextContent('General');
     expect(tabs[1]).toHaveTextContent('Updates');
-    expect(tabs[2]).toHaveTextContent('Fonts');
+    expect(tabs[2]).toHaveTextContent('Text size');
     expect(tabs[3]).toHaveTextContent('Themes');
     expect(tabs[4]).toHaveTextContent('Privacy');
     expect(tabs[5]).toHaveTextContent('Notifications');
@@ -122,7 +122,7 @@ describe('PreferencesDialog', () => {
     const user = userEvent.setup();
     renderWithProviders(<PreferencesDialog onClose={onClose} />);
     // Click Fonts tab - there will be both the tab button and the header; use getAllByText and click first
-    const fontsButtons = screen.getAllByText('Fonts');
+    const fontsButtons = screen.getAllByText('Text size');
     await user.click(fontsButtons[0]);
     expect(await screen.findByTestId('fonts-section')).toBeInTheDocument();
     expect(screen.queryByTestId('general-section')).not.toBeInTheDocument();
@@ -221,7 +221,7 @@ describe('PreferencesDialog', () => {
   it('opens the old typography section id at the Fonts tab', async () => {
     renderWithProviders(<PreferencesDialog onClose={onClose} initialSection="typography" />);
     expect(await screen.findByTestId('fonts-section')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Fonts');
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Text size');
   });
 
   it('keeps a fixed dialog height when switching between short and tall sections', async () => {
@@ -238,7 +238,7 @@ describe('PreferencesDialog', () => {
     expect(dialog()).toHaveClass('h-[min(85vh,700px)]');
 
     // Switch to Fonts (tall section).
-    await user.click(screen.getByRole('tab', { name: /Fonts/ }));
+    await user.click(screen.getByRole('tab', { name: /Text size/ }));
     expect(await screen.findByTestId('fonts-section')).toBeInTheDocument();
     expect(dialog()).toHaveClass('h-[min(85vh,700px)]');
 
@@ -322,7 +322,7 @@ describe('PreferencesDialog - sections modules contribute', () => {
     renderWithProviders(<PreferencesDialog onClose={onClose} initialSection="fx-own" />);
     expect(await screen.findByTestId('fx-own-section')).toBeInTheDocument();
     expect(screen.queryByTestId('fx-child-section')).toBeNull();
-    await user.click(screen.getAllByText('Fonts')[0]);
+    await user.click(screen.getAllByText('Text size')[0]);
     expect(screen.queryByTestId('fx-child-section')).toBeNull();
   });
 

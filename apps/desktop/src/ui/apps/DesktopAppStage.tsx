@@ -9,7 +9,8 @@ import { usePreferencesStore } from '../stores/usePreferencesStore';
 import PointerMenu from '../components/shared/PointerMenu';
 import { useOverlayDismissal } from '../hooks/useOverlayDismissal';
 import { useLayoutStore } from '../stores/useLayoutStore';
-import { appHostStore, getAppView, prefetchApp } from './appHost';
+import { appHostStore, appRegistry, getAppView, prefetchApp } from './appHost';
+import { AppFrame } from './AppHeader';
 import { openChosenApp } from '../services/ensureBiblePane';
 import { useNavItems, useRailMode } from './navPrefs';
 import { useNarrowApps } from './DesktopAppSwitch';
@@ -21,9 +22,19 @@ export const APP_WILL_HIDE_EVENT = 'app:will-hide';
 /** Rail icon box in px at the default UI size; the buttons are sized in app-stage.css (task 0222). */
 const RAIL_ICON_SIZE = 24;
 
+/** Every app except the Bible gets the shared header (title + "Back to Bible"). */
 const BoundView: React.FC<{ id: string }> = ({ id }) => {
+  const { t, i18n } = useI18n();
   const View = getAppView(id);
-  return View ? <View /> : null;
+  if (!View) return null;
+  if (id === 'study') return <View />;
+  const desc = appRegistry.get(id);
+  const title = desc ? resolveLabelRef(desc.title, t, i18n) : id;
+  return (
+    <AppFrame title={title} icon={desc?.icon}>
+      <View />
+    </AppFrame>
+  );
 };
 
 /**

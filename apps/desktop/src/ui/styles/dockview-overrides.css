@@ -473,8 +473,10 @@
    reachable however many tabs there are.
    ============================================================ */
 .dockview-theme-light.dockview-theme-light .dv-tab {
-  flex-shrink: 1;
-  min-width: 5.5rem;
+  /* Round 2: short labels ("Notes", "Topics", "Dictionary") are never ellipsized. The strip scrolls
+     (and the tab-list menu lists every tab) instead; only a very long title is cut, below. */
+  flex-shrink: 0;
+  min-width: 0;
 }
 .dockview-theme-light.dockview-theme-light .dv-tab .dockview-tab-content {
   min-width: 0;
@@ -485,6 +487,7 @@
 }
 .dockview-theme-light.dockview-theme-light .dv-tab .dockview-tab-title {
   min-width: 0;
+  max-width: 16rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

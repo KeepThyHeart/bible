@@ -16,10 +16,16 @@ let lastClosed: BiblePassageSeed | null = null;
 
 /** Call before a removed pane's state is destroyed; ignores anything but a Bible pane. */
 export function rememberClosedBiblePane(panelId: string): void {
+  const seed = bibleSeedForPanel(panelId);
+  if (seed) lastClosed = seed;
+}
+
+/** Where a Bible pane is reading right now (null for anything else). Read before the pane is closed. */
+export function bibleSeedForPanel(panelId: string): BiblePassageSeed | null {
   const state = useBibleStore.getState().panels.get(panelId); // allow-getstate: dockview event callback
   const tab = state?.openTabs[state.activeTabIndex];
-  if (!tab) return;
-  lastClosed = {
+  if (!state || !tab) return null;
+  return {
     abbreviation: tab.abbreviation,
     book: state.currentBook,
     chapter: state.currentChapter,

@@ -135,7 +135,6 @@
     "keywordBanner": "{count, plural, one {También hay # coincidencia por palabra clave.} other {También hay # coincidencias por palabra clave.}}",
     "viewInstead": "¿Ver esos en su lugar?",
     "enterSearchTerm": "Escriba un término de búsqueda arriba para encontrar pasajes.",
-    "slashDesktopOnly": "Los comandos con barra (como /note o /plan) solo están disponibles en la aplicación de escritorio.",
     "noKeywordResults": "No se han encontrado resultados para esas palabras clave exactas en <strong>{module}</strong>.",
     "tryIn": "Probar en",
     "orTryIdeas": "O pruebe una",
@@ -143,8 +142,10 @@
     "findByMeaning": "para encontrar pasajes por su significado.",
     "noResults": "No se han encontrado resultados.",
     "offlineNotice": "Está sin conexión. Vuelva a conectarse para buscar.",
+    "slashDesktopOnly": "Los comandos con barra (como /note o /plan) solo están disponibles en la aplicación de escritorio.",
     "loadingMore": "Cargando...",
     "showMore": "Mostrar más resultados",
+    "showMoreCount": "Show {count} more",
     "loadAll": "{count, plural, one {Cargar todo (# más)} other {Cargar todo (# más)}}",
     "wordFamily": "Familia de palabras:",
     "includeRelated": "Incluir palabras relacionadas",
@@ -165,8 +166,7 @@
       "captionCapped": "Solo se cuentan los resultados cargados hasta ahora; hay más por cargar.",
       "captionCeiling": "{count, plural, one {Solo se cuenta la primera # coincidencia; la búsqueda se detiene ahí.} other {Solo se cuentan las primeras # coincidencias; la búsqueda se detiene ahí.}}"
     },
-    "resultsFrom": "Resultados de {modules}",
-    "showMoreCount": "Show {count} more"
+    "resultsFrom": "Resultados de {modules}"
   },
   "contextMenu": {
     "label": "Acciones del versículo",
@@ -528,13 +528,13 @@
           "name": "Cita en línea",
           "description": "Referencia y cita en una sola línea, dentro de la frase"
         },
-        "heading-per-verse": {
-          "name": "Encabezados de versículo",
-          "description": "Un encabezado por versículo, con el versículo citado debajo"
-        },
         "reference-first": {
           "name": "Referencia primero",
           "description": "Referencia en negrita en el primer versículo, luego números de versículo, un versículo por línea"
+        },
+        "heading-per-verse": {
+          "name": "Encabezados de versículo",
+          "description": "Un encabezado por versículo, con el versículo citado debajo"
         }
       },
       "formatShortcutHint": "Pulse {first}–{last} para elegir un formato",
@@ -991,7 +991,7 @@
   },
   "apps": {
     "study": {
-      "title": "Estudio"
+      "title": "Biblia"
     },
     "present": {
       "title": "Presentador"

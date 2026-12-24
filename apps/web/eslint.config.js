@@ -33,5 +33,10 @@ export default [
       }],
     },
   },
+  {
+    // Tests may reach into server code on purpose (release profiles, module lists).
+    files: ['src/**/*.test.{ts,tsx}', 'src/**/__tests__/**', 'src/**/__testing__/**'],
+    rules: { 'import/no-restricted-paths': 'off' },
+  },
   { ignores: ['dist/**', 'node_modules/**', 'e2e/**'] },
 ];

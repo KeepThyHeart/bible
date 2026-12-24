@@ -13,7 +13,7 @@ import type { ParsedReference, SearchResult } from '@bible/core';
 import { DEFAULT_PANEL_ID } from '../stores/helpers/panelStateHelpers';
 import { tElements } from '../utils/tElements';
 import { ReferenceClassifier } from '../services/ReferenceClassifier';
-import { getLocalizedReferenceParser } from '../services/localizedReferenceParser';
+import { getLocalizedReferenceParser, normalizeSpacedReference } from '../services/localizedReferenceParser';
 import type { SearchBarMode } from '../types/SearchBarMode';
 import type { CommandQueryResult } from '../types/Command';
 import TopSearchBarDropdown from './TopSearchBarDropdown';
@@ -117,7 +117,7 @@ function determineMode(input: string): SearchBarMode {
  * render memoized from. See `resolveLiveQuery` below.
  */
 function parseReference(input: string): ParsedReference | undefined {
-  const parsed = getLocalizedReferenceParser().parse(stripBidiControls(input).trim());
+  const parsed = getLocalizedReferenceParser().parse(normalizeSpacedReference(stripBidiControls(input).trim()));
   if (!parsed.isValid || !parsed.book || !parsed.chapter) return undefined;
   return parsed;
 }

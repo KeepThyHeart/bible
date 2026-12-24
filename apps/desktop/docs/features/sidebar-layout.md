@@ -100,7 +100,7 @@ Note that `'dictionary'` and `'book'` are two content types rendered by one comp
 
 ### Layout Presets
 
-Built-in presets (Study Mode, Reading Mode, Writer Mode, Study Mode Quad) are applied from `LayoutDropdown` or the command palette. Three rules govern them:
+Built-in presets (shown to users as "Bible + tools" = Study Mode, "Bible only" = Reading Mode, "Bible + notes" = Writer Mode, "Bible + 3 tools" = Study Mode Quad; the ids, keys and file names keep the old names, and the `study` pane is shown as "Verse study") are applied from `LayoutDropdown` or the command palette. Three rules govern them:
 
 **1. Rearrange, don't recreate.** Applying a preset *moves* the panes that are already open. It never disposes and re-creates them. `PresetApplier` builds a serialized grid whose panel entries are copied **verbatim** out of the live `api.toJSON()`, and hands it to `api.fromJSON(layout, { reuseExistingPanels: true })`. dockview then relocates the existing panel objects instead of rebuilding them.
 

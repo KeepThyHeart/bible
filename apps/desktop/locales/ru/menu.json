@@ -29,5 +29,6 @@
   "menu.help.about": "О программе «Библия»",
   "menu.tools.title": "Инструменты",
   "menu.view.apps": "Приложения",
-  "menu.help.sendFeedback": "Отправить отзыв…"
+  "menu.help.sendFeedback": "Отправить отзыв…",
+  "menu.file.reopenClosedTab": "Открыть закрытую вкладку снова"
 }

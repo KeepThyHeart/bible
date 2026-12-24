@@ -29,5 +29,6 @@
   "menu.help.about": "Sobre a Bíblia",
   "menu.tools.title": "Ferramentas",
   "menu.view.apps": "Aplicativos",
-  "menu.help.sendFeedback": "Enviar feedback…"
+  "menu.help.sendFeedback": "Enviar feedback…",
+  "menu.file.reopenClosedTab": "Reabrir aba fechada"
 }

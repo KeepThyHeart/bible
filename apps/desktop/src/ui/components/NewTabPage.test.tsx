@@ -68,7 +68,7 @@ const TILE_LABEL: Record<'bible' | 'commentary' | 'book' | 'dictionary' | 'notes
   dictionary: 'Dictionary',
   notes: 'Notes',
   prayer: 'Prayer',
-  study: 'Study',
+  study: 'Verse study',
   topics: 'Topics',
 };
 
@@ -150,7 +150,7 @@ describe('NewTabPage', () => {
       .filter(text => tileNames.some(name => text.endsWith(name)));
     expect(rendered.map(text => tileNames.find(name => text.endsWith(name)))).toEqual([
       'Bible', 'Notes', 'Prayer', 'Books',
-      'Study', 'Commentary', 'Dictionary', 'Topics',
+      'Verse study', 'Commentary', 'Dictionary', 'Topics',
     ]);
   });
 

@@ -127,8 +127,9 @@ describe('BibleToolbar — navigation history', () => {
     const menu = screen.getByRole('menu', { name: '[biblePane.navHistoryHeading]' });
     // The menu stays portalled even though the toolbar no longer clips: it now wraps its
     // controls onto a second row (B-105) instead of hiding the ones that do not fit.
-    expect(toolbar.className).toContain('flex-wrap');
-    expect(toolbar.className).not.toContain('overflow-hidden');
+    // Round 2: the bar never wraps; what does not fit goes into More.
+    expect(toolbar.className).not.toContain('flex-wrap');
+    expect(toolbar.className).toContain('overflow-hidden');
     expect(toolbar.contains(menu)).toBe(false);
     expect(document.body.contains(menu)).toBe(true);
   });
@@ -359,5 +360,53 @@ describe('BibleToolbar — Back and Forward', () => {
     fireEvent.click(screen.getByTestId('bible-nav-forward'));
     expect(h.ctx.value.goBackWithScroll).toHaveBeenCalledTimes(1);
     expect(h.ctx.value.goForwardWithScroll).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('BibleToolbar — never wraps; overflow goes to More', () => {
+  const widths = (item: number, bar: number) => {
+    const off = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(item);
+    const cli = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(bar);
+    return () => { off.mockRestore(); cli.mockRestore(); };
+  };
+
+  it('has no More button and no wrapping when everything fits', () => {
+    const restore = widths(40, 2000);
+    render(<BibleToolbar />);
+    expect(screen.queryByTestId('toolbar-more')).toBeNull();
+    expect(screen.getByRole('toolbar').className).not.toContain('flex-wrap');
+    restore();
+  });
+
+  it('moves the least important controls into More when the pane is narrow', () => {
+    const restore = widths(60, 500);
+    render(<BibleToolbar />);
+    expect(screen.getByTestId('toolbar-more')).toBeInTheDocument();
+    expect(screen.queryByTestId('parallel-toggle')).toBeNull();
+    // The reference and version stay visible longest.
+    expect(screen.getByTestId('toolbar-reference')).toBeInTheDocument();
+    expect(screen.getByTestId('prev-chapter')).toBeInTheDocument();
+    restore();
+  });
+
+  it('opens a keyboard-reachable menu, and Escape closes it', () => {
+    const restore = widths(60, 500);
+    render(<BibleToolbar />);
+    fireEvent.click(screen.getByTestId('toolbar-more'));
+    const menu = screen.getByRole('menu', { name: '[biblePane.toolbar.moreTitle]' });
+    expect(menu).toBeInTheDocument();
+    expect(screen.getByTestId('more-parallel')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: '[biblePane.toolbar.moreTitle]' })).toBeNull();
+    restore();
+  });
+
+  it('runs a moved control from the menu', () => {
+    const restore = widths(60, 500);
+    render(<BibleToolbar />);
+    fireEvent.click(screen.getByTestId('toolbar-more'));
+    fireEvent.click(screen.getByTestId('more-display-reading'));
+    expect(h.ctx.value.handleSetDisplayMode).toHaveBeenCalledWith('reading');
+    restore();
   });
 });

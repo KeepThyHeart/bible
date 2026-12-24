@@ -1,6 +1,6 @@
 /**
  * The Memory app (task 0114): the DOM UI from `@bible/memory/ui`, which draws the same app-page frame as
- * the other apps (title, tabs, start-aligned column). The host adds "Back to Study" to its title row.
+ * the other apps (title, tabs, start-aligned column). The shared app header (title, "Back to Bible") is drawn by the stage, which hides this frame's own title.
  * This file is a lazy chunk; it is the only place that imports the UI package.
  */
 import React from 'react';
@@ -10,7 +10,6 @@ import type { MemoryUiHandle } from '@bible/memory/ui';
 import { useI18n } from '../../contexts/useI18n';
 import { translateWithDefault } from '../../utils/translateWithDefault';
 import { appRegistry } from '../../apps/appHost';
-import { openBible } from '../../services/ensureBiblePane';
 import { resolveLabelRef } from '../../apps/navEntries';
 import { subscribeActiveVerseBroadcast } from '../../extensions/activeVerseBroadcast';
 import { formatVerseReference } from '../../utils/verseReference';
@@ -35,7 +34,6 @@ export const MemoryAppView: React.FC = () => {
       verseSelector: { mount: mountVerseSelector },
       initialView: takePendingMemoryCards() ? 'card' : 'plan',
       title,
-      actions: [{ label: translateWithDefault(t, 'apps.extension.backToStudy', 'Back to Bible'), onClick: () => void openBible() }],
       initialPractice: takePendingMemoryPractice() ?? undefined,
     });
     const offCards = onMemoryCardsRequest(() => handle.showCards());
