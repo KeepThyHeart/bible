@@ -494,9 +494,17 @@
 }
 .dockview-theme-light.dockview-theme-light .dv-tabs-container > .app-add-tab-host {
   position: sticky;
-  inset-inline-end: 0;
+  /* Sticky offsets count from inside the container's padding (the 30px
+     U-058 end padding above), so 0 parked the "+" 30px short of the edge
+     with the tab underneath showing on both sides of it. -30px puts it
+     flush against the scroll edge. */
+  inset-inline-end: -30px;
   z-index: 1;
   background-color: var(--theme-pane-header-bg);
+  /* When the tabs overflow (large text sizes) the sticky "+" sits over the
+     last visible tab; a divider keeps it from reading as part of that tab's
+     name ("Dict + ary"). */
+  border-inline-start: 1px solid var(--theme-border-primary);
 }
 
 /* The "+" host paints an opaque background (above), which covers the strip's

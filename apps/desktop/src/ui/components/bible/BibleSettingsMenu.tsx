@@ -65,7 +65,7 @@ const stepButtonClass =
  * Other reading panes keep the plain gear (`PassageSettingsMenu`), which opens
  * their font settings directly: they have nothing else to put in a panel.
  */
-const BibleSettingsMenu: React.FC = () => {
+const BibleSettingsMenu: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { t, localizer } = useI18n();
   const [open, setOpen] = React.useState(false);
   const anchorRef = React.useRef<HTMLDivElement>(null);
@@ -124,14 +124,14 @@ const BibleSettingsMenu: React.FC = () => {
         className="flex items-center px-2.5 text-text-secondary hover:bg-background-active transition-colors"
         style={{ borderInlineStart: '2px solid var(--theme-border-primary)', borderRadius: 0 }}
         title={t('biblePane.settingsPanelTitle')}
-        aria-label={t('biblePane.settingsPanelTitle')}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         data-testid="passage-settings"
       >
         <GearIcon />
-        <span className="ms-1.5 text-xs font-medium whitespace-nowrap" aria-hidden="true">{t('biblePane.toolbar.textSettings')}</span>
+        {/* The visible word is the button's name (voice control: "click Text"). */}
+        {!compact && <span className="ms-1.5 text-xs font-medium whitespace-nowrap">{t('biblePane.toolbar.textSettings')}</span>}
       </button>
 
       {open && (

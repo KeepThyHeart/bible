@@ -11,6 +11,7 @@ import { useToastStore } from '../stores/useToastStore';
 import { encodeBibleContentKey } from '../stores/bible/contentKey';
 import { bibleSeedForPanel } from './ensureBiblePane';
 import { i18nService } from './I18nService';
+import { localizePaneLabel } from '../utils/paneNames';
 
 export interface ClosedPanelEntry {
   contentType: PanelContentType;
@@ -108,13 +109,17 @@ export function hasClosedPanels(): boolean {
 /** Close a panel, remember it, and offer "Undo" in a toast. */
 export function closePanelWithUndo(api: DockviewApi, panelId: string, close?: () => void): void {
   const panel = api.getPanel?.(panelId);
-  const title = panel?.title ?? '';
+  const stored = panel?.title ?? '';
   const entry = recordClosedPanel(api, panelId);
+  // The stored title of a generic pane is the English key-word ("Study");
+  // name it the way its tab does ("Verse study").
+  const name = stored || entry?.title || '';
+  const title = entry ? localizePaneLabel((k) => tr(k, name), entry.contentType, name) ?? name : name;
   if (close) close();
   else panel?.api.close();
   if (!entry) return;
   useToastStore.getState().addToast( // allow-getstate: event handler
-    tr('ui.closedTab.toast', 'Closed "{name}".', { name: title || entry.title }),
+    tr('ui.closedTab.toast', 'Closed "{name}".', { name: title }),
     'info',
     undefined,
     {

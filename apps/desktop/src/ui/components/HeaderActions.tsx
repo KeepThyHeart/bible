@@ -55,7 +55,8 @@ const HeaderActions: React.FC = () => {
         className={iconButton}
         onClick={() => openModuleManager()}
         title={t('header.openModuleManager')}
-        aria-label={t('header.openModuleManager')}
+        // Named by its visible word (below), so "click Library" works for
+        // voice control; the title adds the longer description.
         data-testid="header-module-manager"
       >
         <svg className="w-5 h-5" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -77,7 +78,8 @@ const HeaderActions: React.FC = () => {
           dispatch('command:app:openPreferences');
         }}
         title={t('header.openPreferences')}
-        aria-label={t('header.openPreferences')}
+        // Named by its visible word (below), so "click Library" works for
+        // voice control; the title adds the longer description.
         data-testid="header-preferences"
       >
         <svg className="w-5 h-5" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">

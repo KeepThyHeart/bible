@@ -51,4 +51,15 @@ describe('closed panels', () => {
     expect(addPanel.mock.calls[1][0]).toBe('notes');
     expect(reopenClosedPanel()).toBe(false);
   });
+
+  it('names a generic pane the way its tab does, not by its stored English title', async () => {
+    const { i18nService } = await import('./I18nService');
+    const spy = vi.spyOn(i18nService, 't').mockImplementation((key: string) =>
+      key === 'paneName.study' ? 'Verse study' : key);
+    const api = fakeApi([{ id: 'a', title: 'Notes', contentType: 'notes' }, { id: 's', title: 'Study', contentType: 'study' }]);
+    useLayoutStore.setState({ dockviewApi: api as never, addPanel } as never);
+    closePanelWithUndo(api as never, 's');
+    expect(useToastStore.getState().toasts[0].message).toContain('Verse study');
+    spy.mockRestore();
+  });
 });

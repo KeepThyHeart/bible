@@ -365,7 +365,10 @@ describe('BibleToolbar — Back and Forward', () => {
 
 describe('BibleToolbar — never wraps; overflow goes to More', () => {
   const widths = (item: number, bar: number) => {
-    const off = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(item);
+    // Icon-only items are narrower than the same item with its word.
+    const off = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.tbCompact ? Math.round(item * 0.6) : item;
+    });
     const cli = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(bar);
     return () => { off.mockRestore(); cli.mockRestore(); };
   };
@@ -386,6 +389,19 @@ describe('BibleToolbar — never wraps; overflow goes to More', () => {
     // The reference and version stay visible longest.
     expect(screen.getByTestId('toolbar-reference')).toBeInTheDocument();
     expect(screen.getByTestId('prev-chapter')).toBeInTheDocument();
+    // Display mode stays in the bar at a moderately narrow width.
+    expect(screen.getByTestId('display-mode-select')).toBeInTheDocument();
+    restore();
+  });
+
+  it('drops only some word labels when a little room is missing', () => {
+    // 12 items at 60 = 720 with words; 690 needs only the least useful words gone.
+    const restore = widths(60, 690);
+    render(<BibleToolbar />);
+    expect(screen.queryByTestId('toolbar-more')).toBeNull();
+    const prev = screen.getByTestId('prev-chapter');
+    expect(prev.textContent).not.toContain('biblePane.toolbar.previous');
+    expect(screen.getByTestId('passage-settings').textContent).toContain('biblePane.toolbar.textSettings');
     restore();
   });
 
@@ -402,7 +418,8 @@ describe('BibleToolbar — never wraps; overflow goes to More', () => {
   });
 
   it('runs a moved control from the menu', () => {
-    const restore = widths(60, 500);
+    // Really narrow: display mode is among the last controls to move.
+    const restore = widths(60, 230);
     render(<BibleToolbar />);
     fireEvent.click(screen.getByTestId('toolbar-more'));
     fireEvent.click(screen.getByTestId('more-display-reading'));

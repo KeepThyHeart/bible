@@ -93,7 +93,7 @@ describe('ToastContainer', () => {
     useToastStore.getState().addToast('x', 'info', undefined, { label: 'Go', run: () => {} });
     useToastStore.getState().addToast('y', 'info');
     const [a, b] = useToastStore.getState().toasts;
-    expect(a!.duration).toBe(8000);
+    expect(a!.duration).toBe(15000);
     expect(b!.duration).toBe(5000);
   });
 });

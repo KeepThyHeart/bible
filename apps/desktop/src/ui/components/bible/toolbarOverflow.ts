@@ -14,6 +14,22 @@ export interface ToolbarItemMeasure {
   priority: number;
   /** A pinned item never moves into the menu. */
   pinned?: boolean;
+  /**
+   * Width when shown icon-only. Items with one can drop their word label.
+   */
+  compactWidth?: number;
+  /**
+   * How useful the word label is (higher = more useful). Labels are dropped
+   * lowest rank first, one rank at a time, and given back highest rank first.
+   * Items sharing a rank (Previous and Next) change together.
+   */
+  labelRank?: number;
+  /**
+   * Moves into the menu only as a later resort: after every ordinary movable
+   * item has gone and the compact widths have been tried. Late items of the
+   * same priority move together (e.g. Previous and Next).
+   */
+  late?: boolean;
 }
 
 export interface ToolbarOverflowResult {
@@ -21,9 +37,17 @@ export interface ToolbarOverflowResult {
   visible: string[];
   /** Ids that move into the "More" menu, in their original order. */
   overflow: string[];
+  /** Visible ids that show icon-only (word label hidden). */
+  compactIds: string[];
 }
 
 /**
+ * Per-item label shrinking, then overflow, then words back:
+ *  1. everything fits with words: done;
+ *  2. drop word labels one rank at a time, least useful words first, until it fits;
+ *  3. still too wide with every label gone: move items into "More" by priority;
+ *  4. after removals, give words back to the remaining items, most useful first, while they fit.
+ *
  * @param items     Every control, in display order.
  * @param available Width the bar has, in px. A value <= 0 means "unknown" and keeps everything visible.
  * @param moreWidth Width of the "More" button, reserved whenever anything overflows.
@@ -34,27 +58,62 @@ export function computeToolbarOverflow(
   moreWidth: number,
 ): ToolbarOverflowResult {
   const all = items.map(i => i.id);
-  if (!(available > 0)) return { visible: all, overflow: [] };
+  if (!(available > 0)) return { visible: all, overflow: [], compactIds: [] };
 
   const total = items.reduce((sum, i) => sum + i.width, 0);
-  if (total <= available) return { visible: all, overflow: [] };
+  if (total <= available) return { visible: all, overflow: [], compactIds: [] };
 
-  // Drop the least important movable item first (stable: earlier items go first on a tie).
-  const removable = items
-    .map((item, index) => ({ item, index }))
-    .filter(({ item }) => !item.pinned)
-    .sort((a, b) => a.item.priority - b.item.priority || a.index - b.index);
-
+  const shrinkable = items.filter(i => i.compactWidth !== undefined);
+  const ranks = [...new Set(shrinkable.map(i => i.labelRank ?? 0))].sort((a, b) => a - b);
+  const compact = new Set<string>();
   const removed = new Set<string>();
-  let used = total + moreWidth;
+  const w = (i: ToolbarItemMeasure) =>
+    compact.has(i.id) && i.compactWidth !== undefined ? Math.min(i.width, i.compactWidth) : i.width;
+  const sum = () => items.reduce((acc, i) => acc + (removed.has(i.id) ? 0 : w(i)), 0);
+  const done = () => ({
+    visible: all.filter(id => !removed.has(id)),
+    overflow: all.filter(id => removed.has(id)),
+    compactIds: all.filter(id => compact.has(id) && !removed.has(id)),
+  });
+
+  // Step 2: shrink labels one rank at a time.
+  for (const rank of ranks) {
+    for (const i of shrinkable) if ((i.labelRank ?? 0) === rank) compact.add(i.id);
+    if (sum() <= available) return done();
+  }
+
+  // Step 3: drop the least important movable item first (stable: earlier items go first on a tie),
+  // ordinary items before late ones; a late priority level goes together.
+  const byPriority = (list: Array<{ item: ToolbarItemMeasure; index: number }>) =>
+    list.sort((a, b) => a.item.priority - b.item.priority || a.index - b.index);
+  const indexed = items.map((item, index) => ({ item, index }));
+  const removable = byPriority(indexed.filter(({ item }) => !item.pinned && !item.late));
+  const lateItems = byPriority(indexed.filter(({ item }) => !item.pinned && item.late));
+
+  let used = sum() + moreWidth;
   for (const { item } of removable) {
     if (used <= available) break;
     removed.add(item.id);
-    used -= item.width;
+    used -= w(item);
+  }
+  for (let n = 0; n < lateItems.length && used > available;) {
+    const level = lateItems[n]!.item.priority;
+    for (; n < lateItems.length && lateItems[n]!.item.priority === level; n++) {
+      const { item } = lateItems[n]!;
+      removed.add(item.id);
+      used -= w(item);
+    }
   }
 
-  return {
-    visible: all.filter(id => !removed.has(id)),
-    overflow: all.filter(id => removed.has(id)),
-  };
+  // Step 4: give words back, most useful first, while they fit.
+  for (const rank of [...ranks].reverse()) {
+    const group = shrinkable.filter(i => (i.labelRank ?? 0) === rank && !removed.has(i.id) && compact.has(i.id));
+    const extra = group.reduce((acc, i) => acc + (i.width - Math.min(i.width, i.compactWidth!)), 0);
+    if (group.length > 0 && used + extra <= available) {
+      for (const i of group) compact.delete(i.id);
+      used += extra;
+    }
+  }
+
+  return done();
 }

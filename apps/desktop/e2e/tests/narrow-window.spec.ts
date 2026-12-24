@@ -169,10 +169,15 @@ test.describe('Narrow Window Layout', () => {
       const prevChapterBtn = window.locator('[data-testid="prev-chapter"]');
       const nextChapterBtn = window.locator('[data-testid="next-chapter"]');
 
-      // At least one navigation button should be visible (within viewport bounds)
+      // The arrows stay in the bar, or - when even icon-only arrows do not
+      // fit - move into the toolbar's "More" menu.
       const prevVisible = await prevChapterBtn.isVisible().catch(() => false);
       const nextVisible = await nextChapterBtn.isVisible().catch(() => false);
-      expect(prevVisible || nextVisible).toBe(true);
+      if (!prevVisible && !nextVisible) {
+        await window.locator('[data-testid="toolbar-more"]').click();
+        await expect(window.locator('[data-testid="more-next"]')).toBeVisible();
+        await window.keyboard.press('Escape');
+      }
     });
 
     test('should keep dockview tabs accessible at minimum size', async ({ electronApp, window }) => {
@@ -230,19 +235,36 @@ test.describe('Narrow Window Layout', () => {
       // The control is a single `display-mode-select`; there are no
       // `display-mode-study` / `display-mode-standard` testids to look for.
       const modeSelect = window.locator('[data-testid="display-mode-select"]');
-      await expect(modeSelect).toBeVisible({ timeout: 15000 });
 
-      // force: a minimized Electron window intermittently fails Playwright's
-      // actionability check on an element that is perfectly interactable.
-      //
-      // Switching display mode re-renders the whole chapter, which is slow
-      // enough under four parallel Electron instances to outrun the default
-      // 5s assertion timeout - hence the explicit ones here.
-      await modeSelect.selectOption('study', { force: true, timeout: 30000 });
-      await expect(modeSelect).toHaveValue('study', { timeout: 30000 });
+      // At the minimum width the toolbar never wraps or clips: controls that do
+      // not fit move into the "More" menu, display mode among the last of them.
+      // Either way the reader can still change the display mode.
+      await expect(
+        modeSelect.or(window.locator('[data-testid="toolbar-more"]')).first(),
+      ).toBeVisible({ timeout: 15000 });
 
-      await modeSelect.selectOption('standard', { force: true, timeout: 30000 });
-      await expect(modeSelect).toHaveValue('standard', { timeout: 30000 });
+      const heading = window.locator('[data-testid="bible-chapter-heading"]').first();
+      if (await modeSelect.count()) {
+        // force: a minimized Electron window intermittently fails Playwright's
+        // actionability check on an element that is perfectly interactable.
+        //
+        // Switching display mode re-renders the whole chapter, which is slow
+        // enough under four parallel Electron instances to outrun the default
+        // 5s assertion timeout - hence the explicit ones here.
+        await modeSelect.selectOption('study', { force: true, timeout: 30000 });
+        await expect(modeSelect).toHaveValue('study', { timeout: 30000 });
+
+        await modeSelect.selectOption('standard', { force: true, timeout: 30000 });
+        await expect(modeSelect).toHaveValue('standard', { timeout: 30000 });
+      } else {
+        for (const mode of ['study', 'standard']) {
+          await window.locator('[data-testid="toolbar-more"]').click({ force: true });
+          const item = window.locator(`[data-testid="more-display-${mode}"]`);
+          await item.click({ force: true, timeout: 30000 });
+          await expect(item).toHaveCount(0, { timeout: 30000 }); // the menu closed
+        }
+      }
+      await expect(heading).toBeVisible({ timeout: 30000 });
     });
 
     test('should allow clicking on elements at the bottom edge', async ({ electronApp, window }) => {

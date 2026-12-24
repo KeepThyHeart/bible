@@ -17,19 +17,23 @@ import { paneChapterLabel } from '../utils/paneNumbering';
 import { computeToolbarOverflow, type ToolbarItemMeasure } from './bible/toolbarOverflow';
 
 /** Control ids and how long each stays in the bar as the pane narrows (higher = later). `pinned` never moves. */
-const ITEMS: Array<{ id: string; priority: number; pinned?: boolean }> = [
-  { id: 'back', priority: 3 },
-  { id: 'forward', priority: 2 },
-  { id: 'history', priority: 4 },
-  { id: 'bookmarks', priority: 0, pinned: true },
-  { id: 'reference', priority: 0, pinned: true },
+const ITEMS: Array<Omit<ToolbarItemMeasure, 'width'>> = [
+  // Word labels shrink to icon-only first (compactWidth); then the least
+  // important controls move into More. Display mode and audio (extras) are
+  // the last movable controls to go.
+  // labelRank: how useful the word is; least useful words go first.
+  { id: 'back', priority: 3, compactWidth: 40, labelRank: 3 },
+  { id: 'forward', priority: 2, compactWidth: 40, labelRank: 2 },
+  { id: 'history', priority: 4, compactWidth: 40, labelRank: 4 },
+  { id: 'bookmarks', priority: 0, pinned: true, compactWidth: 56, labelRank: 5 },
+  { id: 'reference', priority: 5, late: true },
   { id: 'version', priority: 0, pinned: true },
-  { id: 'display', priority: 5 },
+  { id: 'display', priority: 6, late: true },
   { id: 'parallel', priority: 1 },
-  { id: 'extras', priority: 0, pinned: true },
-  { id: 'settings', priority: 0, pinned: true },
-  { id: 'prev', priority: 0, pinned: true },
-  { id: 'next', priority: 0, pinned: true },
+  { id: 'extras', priority: 7, late: true },
+  { id: 'settings', priority: 0, pinned: true, compactWidth: 40, labelRank: 6 },
+  { id: 'prev', priority: 4, late: true, compactWidth: 40, labelRank: 1 },
+  { id: 'next', priority: 4, late: true, compactWidth: 40, labelRank: 1 },
 ];
 const MORE_WIDTH_FALLBACK = 84;
 
@@ -113,6 +117,9 @@ const BibleToolbar: React.FC = () => {
   const moreAnchorRef = React.useRef<HTMLDivElement>(null);
   const widthsRef = React.useRef<Record<string, number>>({});
   const [overflowIds, setOverflowIds] = React.useState<string[]>([]);
+  const compactWidthsRef = React.useRef<Record<string, number>>({});
+  const [compactIds, setCompactIds] = React.useState<string[]>([]);
+  const compactIdsRef = React.useRef<string[]>([]);
   const [showMore, setShowMore] = React.useState(false);
   const closeMore = React.useCallback(() => setShowMore(false), []);
   useOverlayDismissal(showMore, closeMore);
@@ -121,16 +128,26 @@ const BibleToolbar: React.FC = () => {
     const bar = barRef.current;
     if (!bar) return;
     bar.querySelectorAll<HTMLElement>('[data-tb-id]').forEach(el => {
+      // Full and icon-only widths are remembered separately, each from
+      // whenever the item last showed that way.
       const w = el.offsetWidth;
-      if (w > 0) widthsRef.current[el.dataset.tbId as string] = w;
+      if (w <= 0) return;
+      const id = el.dataset.tbId as string;
+      if (el.dataset.tbCompact) compactWidthsRef.current[id] = w;
+      else widthsRef.current[id] = w;
     });
     const moreEl = moreAnchorRef.current;
     const moreWidth = moreEl && moreEl.offsetWidth > 0 ? moreEl.offsetWidth : MORE_WIDTH_FALLBACK;
     const measures: ToolbarItemMeasure[] = ITEMS.map(i => ({
       ...i,
       width: widthsRef.current[i.id] ?? 0,
+      compactWidth: i.compactWidth === undefined ? undefined : compactWidthsRef.current[i.id] ?? i.compactWidth,
     }));
-    const { overflow } = computeToolbarOverflow(measures, bar.clientWidth, moreWidth);
+    const { overflow, compactIds: nextCompact } = computeToolbarOverflow(measures, bar.clientWidth, moreWidth);
+    compactIdsRef.current = nextCompact;
+    setCompactIds(prev =>
+      prev.length === nextCompact.length && prev.every((id, n) => id === nextCompact[n]) ? prev : nextCompact,
+    );
     setOverflowIds(prev =>
       prev.length === overflow.length && prev.every((id, n) => id === overflow[n]) ? prev : overflow,
     );
@@ -153,6 +170,8 @@ const BibleToolbar: React.FC = () => {
 
   const inMore = (id: string) => overflowIds.includes(id);
   const showItem = (id: string) => !inMore(id);
+  const isCompact = (id: string) => compactIds.includes(id);
+  const compactAttr = (id: string) => (isCompact(id) ? '1' : undefined);
 
   /** Parallel view: same behaviour from the bar button and the More menu. */
   const handleParallel = () => {
@@ -203,13 +222,13 @@ const BibleToolbar: React.FC = () => {
       aria-label={t('biblePane.toolbarLabel')}
     >
       {/* Left: History + Display mode + Parallel */}
-      <div className="flex flex-nowrap items-stretch min-w-0 flex-shrink">
+      <div className="flex flex-nowrap items-stretch min-w-0 flex-1">
         {/* Back / Forward: browser-style, off the visit stack rather than the
             history cursor. See stores/bible/internals/visitStack.ts. Plain
             arrows (rtl-flipped), not chevrons, so they don't read as the
             previous/next chapter controls. */}
         {showItem('back') && (
-          <div className={itemClass} data-tb-id="back">
+          <div className={itemClass} data-tb-id="back" data-tb-compact={compactAttr('back')}>
             <button
               onClick={() => goBackWithScroll()}
               disabled={!canBack}
@@ -222,12 +241,12 @@ const BibleToolbar: React.FC = () => {
               <svg className="w-4 h-4 rtl-mirror" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
               </svg>
-              <WordLabel>{t('biblePane.toolbar.back')}</WordLabel>
+              {!isCompact('back') && <WordLabel>{t('biblePane.toolbar.back')}</WordLabel>}
             </button>
           </div>
         )}
         {showItem('forward') && (
-          <div className={itemClass} data-tb-id="forward">
+          <div className={itemClass} data-tb-id="forward" data-tb-compact={compactAttr('forward')}>
             <button
               onClick={() => goForwardWithScroll()}
               disabled={!canForward}
@@ -240,14 +259,14 @@ const BibleToolbar: React.FC = () => {
               <svg className="w-4 h-4 rtl-mirror" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
               </svg>
-              <WordLabel>{t('biblePane.toolbar.forward')}</WordLabel>
+              {!isCompact('forward') && <WordLabel>{t('biblePane.toolbar.forward')}</WordLabel>}
             </button>
           </div>
         )}
         {/* History dropdown (its menu is rendered once, below, so it can hang
             from either this button or the More button) */}
         {showItem('history') && (
-          <div className={`relative ${itemClass}`} ref={historyAnchorRef} data-tb-id="history">
+          <div className={`relative ${itemClass}`} ref={historyAnchorRef} data-tb-id="history" data-tb-compact={compactAttr('history')}>
             <button
               onClick={() => setShowHistoryDropdown(!showHistoryDropdown)}
               // Keep the document-level dismissal from closing the menu a beat
@@ -264,7 +283,7 @@ const BibleToolbar: React.FC = () => {
               <svg className="w-4 h-4" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <WordLabel>{t('biblePane.toolbar.history')}</WordLabel>
+              {!isCompact('history') && <WordLabel>{t('biblePane.toolbar.history')}</WordLabel>}
             </button>
           </div>
         )}
@@ -314,14 +333,15 @@ const BibleToolbar: React.FC = () => {
         )}
 
         {/* Bookmarks: the ribbon menu - jump list, with saving inside it. */}
-        <div className={itemClass} data-tb-id="bookmarks">
-          <BookmarkMenu />
+        <div className={itemClass} data-tb-id="bookmarks" data-tb-compact={compactAttr('bookmarks')}>
+          <BookmarkMenu compact={isCompact('bookmarks')} />
         </div>
 
         {/* Current reference: always visible, so the reader can jump elsewhere
             without scrolling back up to the in-content heading. Opens the same
             book/chapter picker (portalled by BiblePaneOverlays, so the toolbar's
             overflow clip does not hide it). */}
+        {showItem('reference') && (
         <div className={itemClass} data-tb-id="reference">
           <button
             onClick={() => setShowBookPicker(true)}
@@ -344,6 +364,7 @@ const BibleToolbar: React.FC = () => {
             </svg>
           </button>
         </div>
+        )}
 
         {/* Version selector button */}
         <div className={itemClass} data-tb-id="version">
@@ -429,9 +450,11 @@ const BibleToolbar: React.FC = () => {
         )}
 
         {/* Buttons feature modules add to the reader toolbar. */}
-        <div className={itemClass} data-tb-id="extras">
-          <ReaderToolbarItems tabId={activeTab.tabId} />
-        </div>
+        {showItem('extras') && (
+          <div className={itemClass} data-tb-id="extras">
+            <ReaderToolbarItems tabId={activeTab.tabId} />
+          </div>
+        )}
 
         {/* More: what did not fit. Never shown when everything fits. */}
         {overflowIds.length > 0 && (
@@ -440,7 +463,7 @@ const BibleToolbar: React.FC = () => {
               onClick={() => setShowMore(open => !open)}
               onMouseDown={(e) => e.stopPropagation()}
               className="flex items-center px-2.5 hover:bg-background-active transition-colors"
-              style={{ borderInlineEnd: '2px solid var(--theme-border-primary)', borderRadius: 0 }}
+              style={{ borderRadius: 0 }}
               title={t('biblePane.toolbar.moreTitle')}
               aria-label={t('biblePane.toolbar.moreTitle')}
               aria-expanded={showMore}
@@ -483,6 +506,31 @@ const BibleToolbar: React.FC = () => {
                     {t('biblePane.parallelLabel')}
                   </button>
                 )}
+                {inMore('reference') && (
+                  <button role="menuitem" className={moreItem} aria-haspopup="dialog"
+                    onClick={() => { setShowMore(false); setShowBookPicker(true); }} data-testid="more-reference">
+                    {t('biblePane.goToBookChapterTitle')}
+                  </button>
+                )}
+                {inMore('prev') && (
+                  <button role="menuitem" className={moreItem}
+                    disabled={isLoading || !adjacentChapter(currentBook, currentChapter, 'prev')}
+                    onClick={() => { handlePreviousChapter(); setShowMore(false); }} data-testid="more-prev">
+                    {t('biblePane.previousChapterTitle')}
+                  </button>
+                )}
+                {inMore('next') && (
+                  <button role="menuitem" className={moreItem}
+                    disabled={isLoading || !adjacentChapter(currentBook, currentChapter, 'next')}
+                    onClick={() => { handleNextChapter(); setShowMore(false); }} data-testid="more-next">
+                    {t('biblePane.nextChapterTitle')}
+                  </button>
+                )}
+                {inMore('extras') && (
+                  <div className="flex flex-wrap items-stretch border-t border-border" data-testid="more-extras">
+                    <ReaderToolbarItems tabId={activeTab.tabId} />
+                  </div>
+                )}
                 {inMore('display') && (
                   <>
                     <div className="px-3 py-1.5 text-xs font-semibold text-text-secondary border-t border-border">
@@ -516,12 +564,13 @@ const BibleToolbar: React.FC = () => {
             passage it governs, is enough. */}
 
         {/* Gear - the Bible pane's settings panel, with a link to Preferences. */}
-        <div className={itemClass} data-tb-id="settings">
-          <BibleSettingsMenu />
+        <div className={itemClass} data-tb-id="settings" data-tb-compact={compactAttr('settings')}>
+          <BibleSettingsMenu compact={isCompact('settings')} />
         </div>
 
         {/* Previous Chapter */}
-        <div className={itemClass} data-tb-id="prev">
+        {showItem('prev') && (
+        <div className={itemClass} data-tb-id="prev" data-tb-compact={compactAttr('prev')}>
           <button
             onClick={handlePreviousChapter}
             disabled={isLoading || !adjacentChapter(currentBook, currentChapter, 'prev')}
@@ -534,11 +583,13 @@ const BibleToolbar: React.FC = () => {
             <svg className="w-4 h-4 rtl-mirror" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
-            <WordLabel>{t('biblePane.toolbar.previous')}</WordLabel>
+            {!isCompact('prev') && <WordLabel>{t('biblePane.toolbar.previous')}</WordLabel>}
           </button>
         </div>
+        )}
         {/* Next Chapter */}
-        <div className={itemClass} data-tb-id="next">
+        {showItem('next') && (
+        <div className={itemClass} data-tb-id="next" data-tb-compact={compactAttr('next')}>
           <button
             onClick={handleNextChapter}
             disabled={isLoading || !adjacentChapter(currentBook, currentChapter, 'next')}
@@ -548,12 +599,13 @@ const BibleToolbar: React.FC = () => {
             aria-label={t('biblePane.nextChapterTitle')}
             data-testid="next-chapter"
           >
-            <WordLabel>{t('biblePane.toolbar.next')}</WordLabel>
-            <svg className="w-4 h-4 ms-1 rtl-mirror" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            {!isCompact('next') && <WordLabel>{t('biblePane.toolbar.next')}</WordLabel>}
+            <svg className={`w-4 h-4 rtl-mirror ${isCompact('next') ? '' : 'ms-1'}`} aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
           </button>
         </div>
+        )}
       </div>
     </div>
   );

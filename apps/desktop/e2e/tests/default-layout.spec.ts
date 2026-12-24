@@ -48,7 +48,7 @@ test.describe('Default Layout', () => {
     // generic "Bible" pane.
     expect(tabTitles.some(t => /John\s*3/.test(t))).toBe(true);
     expect(tabTitles.some(t => t.includes('KJV'))).toBe(true);
-    expect(tabTitles.some(t => t.includes('Study'))).toBe(true);
+    expect(tabTitles.some(t => t.includes('Verse study'))).toBe(true);
     expect(tabTitles.some(t => t.includes('Commentary'))).toBe(true);
     // Dictionary has its own slot: a Strong's-number click is the commonest
     // route out of the Bible text, and with no Dictionary pane that click had
