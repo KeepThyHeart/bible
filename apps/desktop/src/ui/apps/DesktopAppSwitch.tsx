@@ -3,7 +3,8 @@ import { AppSheet, AppSwitchButton, aggregateBadge } from '@bible/ui';
 import { shouldShowRail } from '@bible/core/browser';
 import { useI18n } from '../contexts/useI18n';
 import { translateWithDefault } from '../utils/translateWithDefault';
-import { appHostStore, openApp, prefetchApp } from './appHost';
+import { appHostStore, prefetchApp } from './appHost';
+import { openChosenApp } from '../services/ensureBiblePane';
 import { useNavItems, useRailMode } from './navPrefs';
 import { toNavEntries } from './navEntries';
 
@@ -57,7 +58,7 @@ export const DesktopAppSwitch: React.FC = () => {
         onClose={() => setOpen(false)}
         items={entries}
         activeId={activeId}
-        onSelect={(id) => { void openApp(id); }}
+        onSelect={(id) => openChosenApp(id)}
         title={translateWithDefault(t, 'apps.rail.label', 'Apps')}
         labels={{ close: translateWithDefault(t, 'apps.sheet.close', 'Close') }}
       />

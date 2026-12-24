@@ -63,6 +63,23 @@ export async function openApp(id: AppId, options: ActivateOptions = {}): Promise
   return result;
 }
 
+/** True while an app other than Study is on screen. False before boot and in popped-out windows (no app host). */
+export function isOutsideStudy(): boolean {
+  const { activeId } = appHost.getSnapshot();
+  return activeId !== null && activeId !== 'study';
+}
+
+/**
+ * Bring Study to the front before showing a typed reference or search there. Waits two frames after
+ * the switch: the stage restores Study's last focus in a frame, and that focus scrolls, so navigating
+ * earlier could be scrolled away again.
+ */
+export async function showStudy(): Promise<void> {
+  const { status } = await openApp('study');
+  if (status !== 'activated') return;
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+}
+
 /**
  * An app that handles its own `app:<id>/<route>` links (open the app, then act on the route).
  * Whoever receives a link (the Notifications module's click routing) hands it to the app's handler

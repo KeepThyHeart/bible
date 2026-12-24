@@ -51,7 +51,7 @@ beforeEach(() => {
   (window as unknown as { electron?: unknown }).electron = { extensions: { appVisibility } };
   appRegistry.register(
     {
-      id: 'study', title: { key: 'apps.study.title', fallback: 'Study' }, icon: { kind: 'builtin', name: 'book-open' },
+      id: 'study', title: { key: 'apps.study.title', fallback: 'Bible' }, icon: { kind: 'builtin', name: 'book-open' },
       lifecycle: { keepAlive: 'always', restore: 'reopen' },
     },
     { kind: 'builtin', moduleId: 'study' },
@@ -129,14 +129,14 @@ describe('ExtensionAppView', () => {
     await vi.waitFor(() => expect(appHost.getSnapshot().activeId).toBe('study'));
   });
 
-  it('shows an unavailable state with Back to Study when the app cannot load', async () => {
+  it('shows an unavailable state with Back to Bible when the app cannot load', async () => {
     await openApp('study');
     await openApp(info.id);
     render(<ExtensionAppView extensionId={EXT} info={info} />);
     act(() => unavailable?.());
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(screen.queryByTestId('panel-host')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Study' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Bible' }));
     await vi.waitFor(() => expect(appHost.getSnapshot().activeId).toBe('study'));
   });
 });

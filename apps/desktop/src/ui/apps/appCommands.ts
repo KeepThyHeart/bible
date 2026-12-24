@@ -8,7 +8,8 @@ import type { IDisposable } from '../types/Command';
 import type { AppServices } from '../contexts/ContextProvider';
 import { translateWithDefault } from '../utils/translateWithDefault';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
-import { appRegistry, openApp } from './appHost';
+import { appRegistry } from './appHost';
+import { openBible, openChosenApp } from '../services/ensureBiblePane';
 import { currentNavItems } from './navPrefs';
 import { resolveLabelRef } from './navEntries';
 
@@ -53,7 +54,7 @@ export function installAppCommands(services: Services): IDisposable {
           category,
           ...(shortcut ? { shortcut } : {}),
           handler: () => {
-            void openApp(item.id, { source: 'shortcut' });
+            openChosenApp(item.id, { source: 'shortcut' });
           },
         }),
       );
@@ -62,11 +63,11 @@ export function installAppCommands(services: Services): IDisposable {
     batch.push(
       registry.register({
         id: APP_GO_TO_STUDY,
-        title: translateWithDefault(t, 'apps.study.title', 'Study'),
+        title: translateWithDefault(t, 'apps.study.title', 'Bible'),
         category,
         shortcut: { key: 'Ctrl+Shift+0', mac: 'Cmd+Shift+0' },
         handler: () => {
-          void openApp('study', { source: 'shortcut' });
+          void openBible({ source: 'shortcut' });
         },
       }),
     );

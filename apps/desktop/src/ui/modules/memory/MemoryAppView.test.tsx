@@ -60,8 +60,8 @@ describe('MemoryAppView', () => {
     const options = (mountMemoryUi.mock.calls[0] as unknown as [unknown, { title: string; actions: { label: string; onClick(): void }[] }])[1];
     expect(options.title).toBeTruthy();
     expect(options.actions).toHaveLength(1);
-    expect(options.actions[0]!.label).toMatch(/backToStudy|Back to Study/);
+    expect(options.actions[0]!.label).toMatch(/backToStudy|Back to Bible/);
     options.actions[0]!.onClick();
-    expect(openApp).toHaveBeenCalledWith('study');
+    expect(openApp).toHaveBeenCalledWith('study', {});
   });
 });

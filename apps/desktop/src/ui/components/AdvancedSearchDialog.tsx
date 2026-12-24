@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchStore } from '../stores/useSearchStore';
+import { isOutsideStudy, showStudy } from '../apps/appHost';
+import { focusAfterSearch } from './TopSearchBar';
 import { SearchScope, BibleRange } from '@bible/core';
 import { useI18n } from '../contexts/useI18n';
 import { useFocusTrap } from '../hooks/useFocusTrap';
@@ -202,12 +204,18 @@ const AdvancedSearchDialog: React.FC = () => {
       autoFuzzy,
     });
 
+    // Results open in Study, so bring it forward if the dialog was opened from another app.
+    const switching = isOutsideStudy() && localQuery.trim() !== '';
+    if (switching) await showStudy();
+
     // Perform search with new query and options
     await performSearch(localQuery, { symbolOperators: true });
 
     // Close dialog and restore focus
     closeAdvancedDialog();
-    restoreFocus();
+    // After a switch the element to restore is in the hidden app: go to the results instead.
+    if (switching) focusAfterSearch('results');
+    else restoreFocus();
   };
 
   // Handle cancel

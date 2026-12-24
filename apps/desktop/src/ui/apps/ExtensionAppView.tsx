@@ -9,7 +9,8 @@ import { useI18n } from '../contexts/useI18n';
 import { translateWithDefault } from '../utils/translateWithDefault';
 import ExtensionPanelHost from '../components/extensions/ExtensionPanelHost';
 import { AppIconGlyph } from './AppIconGlyph';
-import { appRegistry, openApp } from './appHost';
+import { appRegistry } from './appHost';
+import { openBible } from '../services/ensureBiblePane';
 import { resolveLabelRef } from './navEntries';
 import type { ExtensionAppInfo } from './extensionApps';
 
@@ -38,7 +39,7 @@ const APP_BAR_BUTTON =
 
 /** Back to Study (the host's default app). */
 export function closeExtensionApp(): void {
-  void openApp('study');
+  void openBible();
 }
 
 export const ExtensionAppView: React.FC<Props> = ({ extensionId, info }) => {
@@ -66,7 +67,7 @@ export const ExtensionAppView: React.FC<Props> = ({ extensionId, info }) => {
   const desc = appRegistry.get(info.id);
   const title = desc ? resolveLabelRef(desc.title, t, i18n) : resolveLabelRef({ extensionId, text: info.title }, t, i18n);
   const icon = desc?.icon ?? (info.iconUrl ? { kind: 'image' as const, src: info.iconUrl } : { kind: 'builtin' as const, name: 'app' });
-  const backLabel = translateWithDefault(t, 'apps.extension.backToStudy', 'Back to Study');
+  const backLabel = translateWithDefault(t, 'apps.extension.backToStudy', 'Back to Bible');
 
   const openSettings = (): void => {
     window.dispatchEvent(

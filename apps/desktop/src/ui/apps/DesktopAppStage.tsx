@@ -9,7 +9,8 @@ import { usePreferencesStore } from '../stores/usePreferencesStore';
 import PointerMenu from '../components/shared/PointerMenu';
 import { useOverlayDismissal } from '../hooks/useOverlayDismissal';
 import { useLayoutStore } from '../stores/useLayoutStore';
-import { appHostStore, getAppView, openApp, prefetchApp } from './appHost';
+import { appHostStore, getAppView, prefetchApp } from './appHost';
+import { openChosenApp } from '../services/ensureBiblePane';
 import { useNavItems, useRailMode } from './navPrefs';
 import { useNarrowApps } from './DesktopAppSwitch';
 import { resolveLabelRef, toNavEntries } from './navEntries';
@@ -107,7 +108,7 @@ export const DesktopAppStage: React.FC = () => {
           orientation="vertical"
           items={entries}
           activeId={activeId}
-          onSelect={(id) => { void openApp(id); }}
+          onSelect={(id) => openChosenApp(id)}
           onPrefetch={prefetchApp}
           labels={{ railLabel: translateWithDefault(t, 'apps.rail.label', 'Apps') }}
           className="app-rail"

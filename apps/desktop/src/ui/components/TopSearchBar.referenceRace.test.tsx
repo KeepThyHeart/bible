@@ -20,6 +20,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import TopSearchBar from './TopSearchBar';
+import { addAppBinding, appHost, appRegistry } from '../apps/appHost';
 import { ContextProvider, type AppServices } from '../contexts/ContextProvider';
 
 // The real ReferenceParser / ReferenceClassifier are used deliberately: the bug
@@ -201,6 +202,67 @@ describe('TopSearchBar — Enter re-derives the mode from the live input', () =>
     fireEvent.keyDown(input, { key: 'Enter' });
 
     expect(performSearch).toHaveBeenCalledWith('love your enemies');
+    expect(navigateToVerse).not.toHaveBeenCalled();
+  });
+});
+
+describe('TopSearchBar — a reference or search typed in another app opens the Bible first', () => {
+  const lifecycle = { keepAlive: 'always', restore: 'reopen' } as const;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    for (const key of Object.keys(mockSearchState)) delete mockSearchState[key];
+    Object.assign(mockSearchState, {
+      query: '',
+      setQuery: (q: string) => { mockSearchState.query = q; },
+      performSearch,
+      clearSearch,
+      isSearching: false,
+      searchResults: [],
+      error: null,
+      clearError: vi.fn(),
+      openAdvancedDialog: vi.fn(),
+      liveSuggestions: [],
+      isLiveSearching: false,
+      liveSearchQuery: '',
+      performLiveSearch,
+    });
+    for (const id of ['study', 'other']) {
+      if (appRegistry.has(id)) continue;
+      appRegistry.register(
+        { id, title: { key: id, fallback: id }, icon: { kind: 'builtin', name: 'app' }, order: 0, lifecycle },
+        { kind: 'builtin', moduleId: id },
+      );
+      addAppBinding({ id, load: async () => ({ View: () => null }) });
+    }
+    await appHost.activate('other');
+  });
+
+  // The app host is a module singleton: the later suites expect Study on screen.
+  afterEach(async () => { await appHost.activate('study'); });
+
+  it.each([
+    ['a reference', 'john 3:16', navigateToVerse],
+    ['a search', 'love your enemies', performSearch],
+  ])('%s', async (_name, typed, action) => {
+    const activeAtCall: (string | null)[] = [];
+    action.mockImplementationOnce(async () => { activeAtCall.push(appHost.getSnapshot().activeId); });
+    const { commit, input } = setup();
+
+    commit(typed);
+    expect(appHost.getSnapshot().activeId).toBe('other'); // typing alone does not switch
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await vi.waitFor(() => expect(activeAtCall).toEqual(['study']));
+  });
+
+  it('stays put for a reference that does not exist', () => {
+    const { commit, input } = setup();
+
+    commit('john 99');
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(appHost.getSnapshot().activeId).toBe('other');
     expect(navigateToVerse).not.toHaveBeenCalled();
   });
 });

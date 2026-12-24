@@ -28,3 +28,18 @@ export const STUDY_MODE: LayoutPreset = {
   autoOpen: [...STUDY_COLUMN],
   activate: 'study',
 };
+
+/**
+ * The arrangement of a fresh profile (`createDefaultLayout` in DockviewLayout),
+ * which "Reset to default layout" rebuilds. Same id as Study Mode, so the Layout
+ * menu marks that as current, as it does on first run. Other open panes stay, as
+ * extra tabs on the right.
+ */
+export const FIRST_RUN_LAYOUT: LayoutPreset = {
+  ...STUDY_MODE,
+  groups: [
+    { accepts: ['bible'], sizeWeight: 50 },
+    { ...STUDY_MODE.groups[1]!, sizeWeight: 50, order: ['study', 'commentary', 'dictionary'] },
+  ],
+  autoOpen: ['study', 'commentary', 'dictionary'],
+};

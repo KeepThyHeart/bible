@@ -17,6 +17,7 @@ import AdvancedPaneManagerGateDialog from './AdvancedPaneManagerGateDialog';
 import { restoreSearchTabsFromLayout } from '../stores/searchTabsSync';
 import { useLayoutStore, type PanelContentType } from '../stores/useLayoutStore';
 import { destroyPanelState } from '../stores/helpers/panelDisposal';
+import { rememberClosedBiblePane } from '../services/ensureBiblePane';
 import { layoutPresetService } from '../commands/layoutCommands';
 import { useSessionStore } from '../stores/useSessionStore';
 import { useBibleStore } from '../stores/useBibleStore';
@@ -408,6 +409,7 @@ const DockviewLayout: React.FC<DockviewLayoutProps> = ({ savedLayout, layoutDeci
       // Read the content type before unregistering - unregisterPanel drops the
       // registry entry that carries it.
       const contentType = useLayoutStore.getState().getPanel(panel.id)?.contentType; // allow-getstate: dockview event callback - runs outside React render
+      if (contentType === 'bible') rememberClosedBiblePane(panel.id);
       destroyPanelState(panel.id, contentType);
       useLayoutStore.getState().unregisterPanel(panel.id); // allow-getstate: dockview event callback - runs outside React render
     });

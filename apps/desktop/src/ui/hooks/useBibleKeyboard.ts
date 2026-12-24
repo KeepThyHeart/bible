@@ -1,3 +1,4 @@
+import { isOutsideStudy, showStudy } from '../apps/appHost';
 import { announceKey } from '../services/announcer';
 import { useEffect } from 'react';
 import { useNotesStore } from '../stores/useNotesStore';
@@ -237,7 +238,9 @@ export function useBibleKeyboard({
           // Every pane installs this window listener; only the one the reader was last in answers.
           const lastActive = useLayoutStore.getState().lastActiveBiblePanelId; // allow-getstate: event handler - reads latest focus tracking, not a render
           if (lastActive && lastActive !== panelId) return;
-          setShowBookPicker(true);
+          // Study stays mounted behind other apps: show it, or the picker opens unseen.
+          if (isOutsideStudy()) void showStudy().then(() => setShowBookPicker(true));
+          else setShowBookPicker(true);
           return;
         }
         const searchInput = document.querySelector<HTMLInputElement>('[data-testid="search-input"]');

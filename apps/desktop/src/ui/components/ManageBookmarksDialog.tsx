@@ -6,6 +6,7 @@ import { bookmarkLabel } from '../utils/referenceLabels';
 import { useReferenceNumbering } from '../services/referenceNumbering';
 import { useBookmarkStore } from '../stores/useBookmarkStore';
 import { useBibleStore } from '../stores/useBibleStore';
+import { isOutsideStudy, showStudy } from '../apps/appHost';
 import type { SerializedPinnedItem } from '../services/collectionAPI';
 
 interface ManageBookmarksDialogProps {
@@ -131,7 +132,11 @@ const ManageBookmarksDialog: React.FC<ManageBookmarksDialogProps> = ({ onClose }
   const goTo = useCallback(
     (item: SerializedPinnedItem) => {
       if (item.verseIdStart === undefined) return;
-      useBibleStore.getState().navigateToVerseInPrimary(item.verseIdStart, item.verseIdEnd); // allow-getstate: event handler - imperative navigation
+      const { verseIdStart, verseIdEnd } = item;
+      const go = () => { void useBibleStore.getState().navigateToVerseInPrimary(verseIdStart, verseIdEnd); }; // allow-getstate: event handler - imperative navigation
+      // The manager opens from any app; the passage is shown in Study.
+      if (isOutsideStudy()) void showStudy().then(go);
+      else go();
       onClose();
     },
     [onClose],

@@ -10,7 +10,7 @@ import { StudyView } from './StudyView';
 
 export const studyDescriptor: AppDescriptor = {
   id: 'study',
-  title: { key: 'apps.study.title', fallback: 'Study' },
+  title: { key: 'apps.study.title', fallback: 'Bible' },
   icon: { kind: 'builtin', name: 'book-open' },
   order: 0,
   lifecycle: { keepAlive: 'always', restore: 'reopen' },
