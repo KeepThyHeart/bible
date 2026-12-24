@@ -57,14 +57,19 @@ export function ensureBiblePane(): void {
     return;
   }
   const seed = lastClosed ?? seedFromStudyPane();
+  // An empty New Tab group (what closing the Bible often leaves) is the place for it; otherwise
+  // a new column on the left, half the width.
+  const emptyGroup = api.groups?.find((g) =>
+    g.panels.every((p) => (p.params as { contentType?: string } | undefined)?.contentType === 'newtab'),
+  );
   const id = layout.addPanel(
     'bible',
     seed ? encodeBibleContentKey(seed) : undefined,
     'Bible',
-    { direction: 'left' },
+    emptyGroup ? { referenceGroup: emptyGroup, direction: 'within' } : { direction: 'left' },
     seed?.abbreviation,
     undefined,
-    api.width > 0 ? { initialWidth: Math.round(api.width / 2) } : undefined,
+    !emptyGroup && api.width > 0 ? { initialWidth: Math.round(api.width / 2) } : undefined,
   );
   if (id) api.getPanel(id)?.api.setActive();
 }
