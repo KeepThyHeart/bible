@@ -10,6 +10,7 @@
  */
 
 import { canonicalLanguage } from './language';
+import { foldDevanagari, hasDevanagari } from './devanagari';
 
 export type Stemmer = (foldedWord: string) => string;
 
@@ -133,8 +134,56 @@ function suffixStripper(suffixes: string[], minStem = 3): Stemmer {
   };
 }
 
+
+// ---- Hindi (Snowball) ----------------------------------------------------
+// Port of the Snowball Hindi stemmer (algorithms/hindi.sbl, BSD licence), which
+// implements Ramanathan & Rao, "A Lightweight Stemmer for Hindi". It removes the
+// longest listed suffix that leaves at least one character; the suffixes in
+// HINDI_SUFFIXES_AFTER_CONSONANT only count when a consonant precedes them. Input
+// is expected to be folded with foldDevanagari already; the lists are folded the
+// same way here (chandrabindu is anusvara, so the paper's "Mh" suffixes are the "M" ones).
+
+const HINDI_SUFFIXES: string[] = [
+    '्', 'अ', 'आ', 'इ', 'ई', 'उ', 'ऊ', 'ए', 'ओ', 'एं', 'ओं', 'आं', 'उआं', 'उएं', 'उओं', 'आएं', 'आओं', 'इयां',
+    'इयों', 'आइयां', 'आइयों', 'आँ', 'इयाँ', 'आइयाँ', 'अताएं', 'अताओं', 'अनाएं', 'अनाओं', 'अता', 'अती', 'ईं',
+    'अतीं', 'अते', 'आता', 'आती', 'आतीं', 'आते', 'अना', 'अनी', 'अने', 'आना', 'आने', 'ऊंगा', 'ऊंगी', 'आऊंगा',
+    'आऊंगी', 'एंगे', 'एंगी', 'आएंगे', 'आएंगी', 'ओगे', 'ओगी', 'आओगे', 'आओगी', 'एगा', 'एगी', 'आएगा', 'आएगी',
+    'आया', 'आए', 'आई', 'आईं', 'इए', 'आओ', 'आइए', 'अकर', 'आकर', 'ा', 'ि', 'ी', 'ु', 'ू', 'े', 'ो', 'ें', 'ों',
+    'ां', 'ुआं', 'ुएं', 'ुओं', 'ाएं', 'ाओं', 'ियां', 'ियों', 'ाइयां', 'ाइयों', 'ाँ', 'ियाँ', 'ाइयाँ', 'ीं',
+    'ाता', 'ाती', 'ातीं', 'ाते', 'ाना', 'ाने', 'ूंगा', 'ूंगी', 'ाऊंगा', 'ाऊंगी', 'ेंगे', 'ेंगी', 'ाएंगे',
+    'ाएंगी', 'ोगे', 'ोगी', 'ाओगे', 'ाओगी', 'ेगा', 'ेगी', 'ाएगा', 'ाएगी', 'ाया', 'ाए', 'ाई', 'ाईं', 'िए', 'ाओ',
+    'ाइए', 'ाकर',
+];
+const HINDI_SUFFIXES_AFTER_CONSONANT: string[] = [
+    'ताएं', 'ताओं', 'नाएं', 'नाओं', 'ता', 'ती', 'तीं', 'ते', 'ना', 'नी', 'ने', 'कर',
+];
+const HINDI_CONSONANT = /[\u0915-\u0939\u0958-\u095F\u0929\u0931\u0934\u093C]/;
+
+const hindiPlain = [...new Set(HINDI_SUFFIXES.map(foldDevanagari))];
+const hindiAfterConsonant = [...new Set(HINDI_SUFFIXES_AFTER_CONSONANT.map(foldDevanagari))];
+const hindiAll = [
+  ...hindiPlain.map((s) => ({ s, needsConsonant: false })),
+  ...hindiAfterConsonant.map((s) => ({ s, needsConsonant: true })),
+].sort((a, b) => b.s.length - a.s.length);
+
+/** Snowball Hindi stemmer (see above). Non-Devanagari words come back unchanged. */
+export function hindiStem(word: string): string {
+  const w = foldDevanagari(word);
+  if (w.length < 2 || !hasDevanagari(w)) return w;
+  for (const { s, needsConsonant } of hindiAll) {
+    if (w.length > s.length && w.endsWith(s)) {
+      const rest = w.slice(0, -s.length);
+      // The longest match decides: when its consonant condition fails, nothing is removed.
+      if (needsConsonant && !HINDI_CONSONANT.test(rest[rest.length - 1])) return w;
+      return rest;
+    }
+  }
+  return w;
+}
+
 const registry = new Map<string, Stemmer>([
   ['en', porterStem],
+  ['hi', hindiStem],
   ['es', suffixStripper(['aciones', 'amente', 'ando', 'iendo', 'ados', 'adas', 'idos', 'idas', 'ado', 'ada',
     'ido', 'ida', 'ar', 'er', 'ir', 'es', 'as', 'os', 's'])],
   ['pt', suffixStripper(['acoes', 'amente', 'ando', 'endo', 'ados', 'adas', 'idos', 'idas', 'ado', 'ada',

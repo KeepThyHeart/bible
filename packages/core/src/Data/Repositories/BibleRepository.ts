@@ -832,7 +832,7 @@ export class BibleRepository extends BaseModuleRepository<BibleModuleInfo> imple
       termPositions.set(term.toLowerCase(), []);
     }
 
-    const cleaned = words.map(w => normalise(w).replace(/[^\p{L}\p{N}_]/gu, ''));
+    const cleaned = words.map(w => normalise(w).replace(/[^\p{L}\p{N}\p{M}_]/gu, ''));
     // How each term matches: a CJK character sequence only for a term that contains CJK
     // (in a zh/ja module "Jesus" or "12" stay words), else exact word / prefix.
     const matchers = terms.map(term => {

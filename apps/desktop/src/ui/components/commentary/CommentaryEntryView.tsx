@@ -6,7 +6,9 @@ import type { CommentaryEntry } from '../../stores/useCommentaryStore';
 import { sanitizeHtml } from '../../utils/sanitize';
 import { useBibleStore, DEFAULT_PANEL_ID } from '../../stores/useBibleStore';
 import { previewVerseInPrimary } from '../../stores/crossStoreBridge';
-import { VerseIdHelper } from '@bible/core';
+import { VerseIdHelper, tskEntryReferenceVerseIds } from '@bible/core';
+import { ReferenceRun } from '../study/CrossReferenceDisplay';
+import { tskReferencesOnly } from '../../utils/tskPhrase';
 import { looksLikeMarkdown, markdownToHtml } from '../study/markdown';
 import { useI18n } from '../../contexts/useI18n';
 import { contentDirAttrs } from '../../utils/contentDirection';
@@ -21,6 +23,12 @@ interface CommentaryEntryViewProps {
   showLevelBadge?: boolean;
   /** The commentary module's language: the entry text follows it, not the UI. */
   language?: string | null;
+  /**
+   * TSK in a non-English UI (task 0262): show only the entry's references, with the reader's
+   * book names, instead of its English keywords and outlines. The entry's own verse is the
+   * context its bare numbers ("2; Ge 1:1") are relative to.
+   */
+  tsk?: boolean;
 }
 
 /**
@@ -29,8 +37,8 @@ interface CommentaryEntryViewProps {
  *
  * Shared between CommentaryPane (multi-tab) and CommentarySinglePanel (standalone).
  */
-const CommentaryEntryView: React.FC<CommentaryEntryViewProps> = ({ entry, showDivider, contextBookNumber, showLevelBadge = false, language }) => {
-  const { t } = useI18n();
+const CommentaryEntryView: React.FC<CommentaryEntryViewProps> = ({ entry, showDivider, contextBookNumber, showLevelBadge = false, language, tsk = false }) => {
+  const { t, locale } = useI18n();
   const contentRef = useRef<HTMLDivElement>(null);
 
   const processedContent = useMemo(() => {
@@ -47,6 +55,14 @@ const CommentaryEntryView: React.FC<CommentaryEntryViewProps> = ({ entry, showDi
       .replace(/(\s|<br\s*\/?>|<p>\s*<\/p>|&nbsp;)+$/i, '')
       .replace(/^<p>\s*/i, '<p>');
   }, [entry.content, contextBookNumber]);
+
+  const tskVerseIds = useMemo(() => {
+    if (!tsk || !tskReferencesOnly(locale, language)) return null;
+    const start = entry.verse_id_start ?? 0;
+    if (!start) return null;
+    const parsed = VerseIdHelper.parse(start);
+    return tskEntryReferenceVerseIds(entry.content, { bookNumber: parsed.bookNumber, chapter: parsed.chapter });
+  }, [tsk, locale, language, entry.content, entry.verse_id_start]);
 
   const { tooltipState, closeTooltip, tooltipMouseEnter } = useScriptureTooltip(contentRef, [processedContent]);
 
@@ -91,6 +107,16 @@ const CommentaryEntryView: React.FC<CommentaryEntryViewProps> = ({ entry, showDi
           {entry.entry_level.charAt(0).toUpperCase() + entry.entry_level.slice(1)} Level
         </div>
       )}
+      {tskVerseIds ? (
+        <div data-testid="commentary-entry-content" data-tsk-references-only="">
+          <ReferenceRun
+            verseIds={tskVerseIds}
+            contextVerseId={entry.verse_id_start ?? undefined}
+            maxRefs={null}
+            onNavigateToVerse={(verseId, endVerseId) => previewVerseInPrimary(verseId, endVerseId)}
+          />
+        </div>
+      ) : (
       <div
         ref={contentRef}
         className="prose prose-lg max-w-none"
@@ -98,6 +124,7 @@ const CommentaryEntryView: React.FC<CommentaryEntryViewProps> = ({ entry, showDi
         data-testid="commentary-entry-content"
         dangerouslySetInnerHTML={{ __html: sanitizeHtml(processedContent) }}
       />
+      )}
       {showDivider && <hr className="mt-lg border-border" />}
       {tooltipState.visible && (
         <VersePreviewTooltip

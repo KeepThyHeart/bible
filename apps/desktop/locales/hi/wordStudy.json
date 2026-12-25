@@ -9,14 +9,14 @@
   "wordStudy.label.moduleLabel": "अनुवाद",
   "wordStudy.label.searchAll": "सभी में खोजें",
   "wordStudy.label.openInDictionary": "शब्दकोश में खोलें",
-  "wordStudy.label.noticeNoModule": "इस अध्ययन के लिए कोई उपयुक्त बाइबल स्थापित नहीं है।",
+  "wordStudy.label.noticeNoModule": "इस अध्ययन के लिए कोई उपयुक्त बाइबल इंस्टॉल नहीं है (स्ट्रॉन्ग डेटा वाला अनुवाद चाहिए)।",
   "wordStudy.label.noticeNotTagged": "इस अनुवाद में स्ट्रॉन्ग टैगिंग नहीं है। कोई दूसरा अनुवाद चुनें।",
   "wordStudy.label.noticeNoOccurrences": "इस अनुवाद में कोई प्रयोग नहीं मिला।",
-  "wordStudy.label.noticeUnknownNumber": "ऐसा कोई स्ट्रॉन्ग नंबर नहीं है।",
+  "wordStudy.label.noticeUnknownNumber": "ऐसी कोई स्ट्रॉन्ग संख्या नहीं है।",
   "wordStudy.label.renderingsTitle": "इसका अनुवाद कैसे किया गया है",
   "wordStudy.label.formsTitle": "मिले हुए रूप",
   "wordStudy.label.other": "अन्य ({count})",
-  "wordStudy.label.modeGroup": "समूह के अनुसार",
+  "wordStudy.label.modeGroup": "समूहीकरण का आधार",
   "wordStudy.label.modeHead": "मुख्य शब्द",
   "wordStudy.label.modePhrase": "पूरा वाक्यांश",
   "wordStudy.label.clearFilter": "सभी दिखाएँ",
@@ -46,5 +46,5 @@
   "wordStudy.label.cancel": "रद्द करें",
   "wordStudy.label.delete": "हटाएँ",
   "wordStudy.contextMenuStudyWord": "शब्द “{word}” का अध्ययन करें",
-  "wordStudy.emptyPrompt": "स्ट्रॉन्ग नंबर या शब्द खोजें, या संबंधित शब्दों के समूह का अध्ययन करें।"
+  "wordStudy.emptyPrompt": "स्ट्रॉन्ग संख्या या शब्द खोजें, या संबंधित शब्दों के समूह का अध्ययन करें।"
 }

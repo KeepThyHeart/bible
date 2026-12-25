@@ -1,5 +1,6 @@
 import React from 'react';
 import CommentaryEntryView from './CommentaryEntryView';
+import { isTskModule } from '../../utils/tskPhrase';
 import CommentaryEmptyVerseGrid from './CommentaryEmptyVerseGrid';
 import DigestDisclaimer from './DigestDisclaimer';
 import { useModuleProvenance } from './useModuleProvenance';
@@ -221,6 +222,7 @@ const CommentaryContentArea: React.FC<CommentaryContentAreaProps> = ({
             contextBookNumber={contextBookNumber}
             showLevelBadge={entries.length > 1}
             language={moduleLanguage}
+            tsk={isTskModule(moduleAbbreviation)}
           />
         ))}
         </div>

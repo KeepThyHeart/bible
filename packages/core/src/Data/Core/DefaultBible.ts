@@ -2,7 +2,7 @@
  * UI-language-aware default Bible, shared by both apps.
  *
  * When the UI is in one of the wave-1 languages (Spanish, Brazilian
- * Portuguese, Russian, Simplified Chinese) and the reader has a Bible in that
+ * Portuguese, Russian, Simplified Chinese, and Hindi, task 0262: IRV-HI, module `bible_irv_hi`) and the reader has a Bible in that
  * content language installed, the app's *default* Bible - the one a fresh
  * session, an empty pane, the verse of the day and a copy with no Bible tab
  * behind it fall back to - is that Bible instead of KJV.
@@ -16,14 +16,14 @@
  */
 
 /** The content languages that get a UI-language default. English keeps KJV. */
-export type DefaultBibleLanguage = 'es' | 'pt' | 'ru' | 'zh-Hans';
+export type DefaultBibleLanguage = 'es' | 'hi' | 'pt' | 'ru' | 'zh-Hans';
 
 /** Traditional-script regions: a `zh-TW` UI must not be given a Simplified Bible. */
 const TRADITIONAL_CHINESE = /^zh[-_](hant|tw|hk|mo)\b/i;
 
 /**
  * The content language whose Bible suits a UI locale, or `undefined` when the
- * UI language has no default of its own (English, Hindi, Arabic, ...).
+ * UI language has no default of its own (English, Arabic, ...).
  */
 export function contentLanguageForUi(uiLocale: string | null | undefined): DefaultBibleLanguage | undefined {
   if (!uiLocale) return undefined;
@@ -31,6 +31,8 @@ export function contentLanguageForUi(uiLocale: string | null | undefined): Defau
   switch (primary) {
     case 'es':
       return 'es';
+    case 'hi':
+      return 'hi';
     case 'pt':
       return 'pt';
     case 'ru':

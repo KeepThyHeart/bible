@@ -2,14 +2,14 @@
  * Quiz commands: open the Quiz pane, or start a quiz on the chapter being read.
  */
 
-import { chapterPassage, formatVerseIdRange, getBookName } from '@bible/core/browser';
+import { chapterPassage, formatVerseIdRange } from '@bible/core/browser';
 import type { ICommandRegistry } from '../../services/ICommandRegistry';
 import type { IDisposable } from '../../types/Command';
 import { useLayoutStore } from '../../stores/useLayoutStore';
 import { useBibleStore, DEFAULT_PANEL_ID } from '../../stores/useBibleStore';
 import { useQuizLaunchStore } from './useQuizLaunchStore';
 import { genericEnglishTitle } from '../../utils/paneNames';
-import { getBookNameFromCache } from '../../utils/verseReference';
+import { getDisplayBookName } from '../../utils/verseReference';
 
 /** Focus the existing Quiz panel, or add one. */
 function openQuizPanel(): void {
@@ -55,8 +55,7 @@ export function registerQuizCommands(registry: ICommandRegistry): IDisposable[] 
         const book = panel.currentBook;
         const chapter = panel.currentChapter;
         const bookName = (n: number): string => {
-          const cached = getBookNameFromCache(n);
-          return cached && cached !== 'Unknown' ? cached : getBookName(n);
+          return getDisplayBookName(n);
         };
         useQuizLaunchStore.getState().request({ // allow-getstate: command handler
           passages: [chapterPassage(book, chapter)],

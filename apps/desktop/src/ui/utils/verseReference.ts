@@ -7,6 +7,7 @@
  */
 import { VerseIdHelper, getBookName, type DisplayVersification } from '@bible/core';
 import { labelForKjvIds } from './referenceLabels';
+import { displayBookName } from './bookDisplayName';
 
 // Cache for book names to avoid repeated API calls
 let bookNamesCache: Map<number, string> | null = null;
@@ -53,6 +54,15 @@ export async function loadBookNamesCache(bibleAPI: any): Promise<void> {
  */
 export function getBookNameFromCache(bookNumber: number): string {
   return bookNamesCache?.get(bookNumber) || 'Unknown';
+}
+
+/**
+ * Book name for a reader-facing label: the UI language's own name when its
+ * locale data is loaded, else the module's name from the cache, else English.
+ * Not for notes folders (use {@link getBookNameFromCache}).
+ */
+export function getDisplayBookName(bookNumber: number): string {
+  return displayBookName(bookNumber, bookNamesCache?.get(bookNumber));
 }
 
 /**

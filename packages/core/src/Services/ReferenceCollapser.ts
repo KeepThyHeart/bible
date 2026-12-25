@@ -31,6 +31,11 @@ export interface CollapseOptions {
    * named in full. Structured output only (`collapseReferencesStructured`).
    */
   contextVerseId?: VerseId;
+  /**
+   * Book names in another language (task 0262): given the book number and the format, returns the
+   * name to print. Default: the English names. Chapter and verse numbers stay Latin digits.
+   */
+  bookName?: (bookNumber: number, format: BookNameFormat) => string;
 }
 
 /** Parse the valid ids into refs, sorted into canon order unless `preserveOrder`, without duplicates. */
@@ -123,7 +128,7 @@ export function collapseReferences(verseIds: VerseId[], options?: CollapseOption
 
   const bookParts: string[] = [];
   for (const group of bookGroups) {
-    const bookName = getBookName(group.bookNumber, format);
+    const bookName = (options?.bookName ?? getBookName)(group.bookNumber, format);
     bookParts.push(formatBookGroup(bookName, group.refs, verseSep, group.bookNumber));
   }
 
@@ -230,7 +235,7 @@ export function collapseReferencesStructured(
     if (bi > 0) segments.push({ type: 'sep', text: bookSep });
 
     const group = bookGroups[bi];
-    const bookName = getBookName(group.bookNumber, format);
+    const bookName = (options?.bookName ?? getBookName)(group.bookNumber, format);
     // The opening run in the context verse's own book is labelled relative to it.
     const relative = bi === 0 && context !== null && group.bookNumber === context.bookNumber;
 

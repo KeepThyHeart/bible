@@ -31,7 +31,7 @@ import { loadBookNamesCache, formatVerseReference } from '../utils/verseReferenc
 import { ReferenceRun } from './study/CrossReferenceDisplay';
 import { targetVerseIdsFromGroup } from './study/useChapterStudyData';
 import type { XrefGroupWithEntries as SharedXrefGroupWithEntries } from '../services/studyOverviewProvider';
-import { tskPhraseAside, tskPhraseKeyword } from '../utils/tskPhrase';
+import { mergeGroupVerseIds, tskPhraseAside, tskPhraseKeyword, tskReferencesOnly } from '../utils/tskPhrase';
 import { DEFAULT_PANEL_ID } from '../stores/helpers/panelStateHelpers';
 import { activateWhenContentReady } from '../services/paneHandoff';
 import { prefetchTopic } from '../services/topicalContentCache';
@@ -703,7 +703,7 @@ const CrossReferencesSection: React.FC<{
   collapsed: boolean;
   onToggle: () => void;
 }> = ({ verseId, xrefGroups, sources, notInstalled, collapsed, onToggle }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // "Show connections" is a contributed verse action: the button exists only while some module supplies it.
   const connectionsAvailable = useSyncExternalStore(verseActionsStore.subscribe, verseActionsStore.getSnapshot)
     .some((e) => e.item.id === CONNECTIONS_ACTION);
@@ -796,6 +796,19 @@ const CrossReferencesSection: React.FC<{
         notInstalled
           ? <NotInstalledNote message={t('studyPane.noCrossReferencesInstalled')} moduleType="cross_reference" />
           : <EmptyNote>{t('studyPane.noCrossReferences')}</EmptyNote>
+      ) : tskReferencesOnly(locale) ? (
+        // Non-English UI: references only, no English keywords, one run in the reader's book names.
+        <div style={{ marginBottom: '6px', fontSize: studyScaled(12), color: 'var(--theme-text-secondary)' }} data-testid="xref-references-only">
+          <ReferenceRun
+            verseIds={mergeGroupVerseIds(sorted.map((g) => ({ verseIds: targetVerseIdsFromGroup(g) })))}
+            format="short"
+            contextVerseId={verseId ?? undefined}
+            maxRefs={null}
+            onNavigateToVerse={(verseId, endVerseId) => previewVerseInPrimary(verseId, endVerseId)}
+            onHoverReference={(verseId, endVerseId, ev) => showTooltip(verseId, endVerseId ?? null, ev)}
+            onLeaveReference={hideTooltip}
+          />
+        </div>
       ) : (
         sorted.map((g) => {
           // The raw TSK phrase runs the keyword together with an editorial

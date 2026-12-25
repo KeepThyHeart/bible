@@ -1,4 +1,4 @@
-/** English is the only built-in language offered for now. Promote another in its `meta.json`, then add it here. */
+/** The built-in languages offered: English, and Hindi as a preview. Promote another in its `meta.json`, then add it here. */
 import { expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,7 +6,7 @@ import type { LocaleMetadata } from './II18nService';
 import { selectableLocales } from '../components/PreferencesDialog/GeneralSection';
 
 const ROOT = path.resolve(__dirname, '../../../locales');
-const OFFERED = ['en'];
+const OFFERED = ['en', 'hi'];
 
 it('offers only these built-in languages in the pickers', () => {
   const infos = fs

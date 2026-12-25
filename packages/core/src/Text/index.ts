@@ -10,7 +10,8 @@ export {
   normalizeToken, foldWord, foldLemma, looseTranslit, trimEdgePunctuation,
   normalizeArchaic, ARCHAIC_EN,
 } from './normalize';
-export { porterStem, getStemmer, hasStemmer, registerStemmer } from './stemmers';
+export { foldDevanagari, foldDevanagariWithMap, devanagariDigitsToLatin, hasDevanagari, isDevanagariChar } from './devanagari';
+export { porterStem, hindiStem, getStemmer, hasStemmer, registerStemmer } from './stemmers';
 export type { Stemmer } from './stemmers';
 export { getStopWords, registerStopWords, isStopWord } from './stopwords';
 export {

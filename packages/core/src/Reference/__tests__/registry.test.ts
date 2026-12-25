@@ -54,7 +54,7 @@ describe('resolveReferenceLocaleTag', () => {
 describe('loading on demand', () => {
   it('only English is loaded at first', () => {
     expect(loadedReferenceLocales()).toEqual(['en']);
-    expect(availableReferenceLocales()).toEqual(expect.arrayContaining(['en', 'es', 'zh-Hans', 'ar', 'he', 'fa', 'pt-BR', 'ru']));
+    expect(availableReferenceLocales()).toEqual(expect.arrayContaining(['en', 'es', 'zh-Hans', 'ar', 'he', 'fa', 'pt-BR', 'ru', 'hi']));
     expect(loadedReferenceLocaleFor('fa')).toBeUndefined();
     expect(getMergedReferenceLocale('fa')).toBeUndefined();
   });

@@ -1,3 +1,4 @@
+import { useBookNamesVersion } from '../utils/bookDisplayName';
 import React, { useEffect, useRef } from 'react';
 import { announce } from '../services/announcer';
 import { useLayoutStore } from '../stores/useLayoutStore';
@@ -20,6 +21,7 @@ const BibleHeader: React.FC = () => {
   // arrows are mirrored while the row is not (Next ends up on the wrong side).
   const uiDir = useDirection();
   const numbering = usePaneNumbering();
+  useBookNamesVersion(); // book names follow the UI language and its data
   const {
     currentBookName,
     currentChapter,

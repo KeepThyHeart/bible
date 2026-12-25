@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { TimelinePanel } from '@bible/ui';
 import type { TimelineDataset } from '@bible/core/browser';
-import { formatVerseIdRange, getBookName } from '@bible/core/browser';
+import { formatVerseIdRange } from '@bible/core/browser';
 import { useI18n } from '../../contexts/useI18n';
 import { useBibleStore, DEFAULT_PANEL_ID } from '../../stores/useBibleStore';
 import { navigateToVerseInPrimary } from '../../stores/crossStoreBridge';
@@ -10,7 +10,7 @@ import { useModuleNamespace } from '../host/useModuleNamespace';
 import { createModuleClient } from '../../services/moduleClient';
 import type { TimelineApi } from '../../../../electron/modules/timeline/types';
 import { bibleAPI } from '../../services/electronAPI';
-import { loadBookNamesCache, getBookNameFromCache } from '../../utils/verseReference';
+import { loadBookNamesCache, getDisplayBookName } from '../../utils/verseReference';
 
 const timelineApi = createModuleClient<TimelineApi>('timeline');
 
@@ -75,8 +75,7 @@ const TimelinePaneBody: React.FC = () => {
   const formatReference = useCallback((verseId: number, endVerseId?: number): string => {
     // Core hands over a book number (not a verse id) to name.
     const name = (bookNumber: number) => {
-      const cached = getBookNameFromCache(bookNumber);
-      return cached && cached !== 'Unknown' ? cached : getBookName(bookNumber);
+      return getDisplayBookName(bookNumber);
     };
     return formatVerseIdRange(verseId, endVerseId, name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
