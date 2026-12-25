@@ -89,23 +89,23 @@
     "backToLive": "العودة إلى المباشر",
     "openScreenViewInstead": "فتح عرض الشاشة بدلًا من ذلك",
     "followEnded": "انتهت هذه الجلسة.",
-    "openPresenter": "فتح المقدِّم",
-    "openPresenterShort": "المقدِّم",
+    "openPresenter": "فتح العرض",
+    "openPresenterShort": "العرض",
     "app": {
       "notes": "الملاحظات",
       "notesPlaceholder": "محرر الملاحظات قادم. في الوقت الحالي، هذه هي خطتك.",
-      "phoneLabel": "المقدِّم",
+      "phoneLabel": "العرض",
       "control": "التحكم",
       "preview": "معاينة",
       "back": "الكتاب المقدس",
-      "backTitle": "العودة إلى الكتاب المقدس (يستمر العارض في العمل)",
+      "backTitle": "العودة إلى الكتاب المقدس (يستمر العرض في العمل)",
       "serviceName": "ملاحظات بلا عنوان",
       "live": "مباشر",
       "notLive": "غير مباشر",
       "resetLayout": "إعادة تعيين التخطيط",
       "resizeColumns": "تغيير حجم عمودَي الملاحظات والتحكم",
       "resizeRows": "تغيير حجم التحكم والمعاينة",
-      "rightTabs": "لوحات المقدِّم"
+      "rightTabs": "لوحات العرض"
     },
     "control": {
       "addToNotes": "إضافة إلى الملاحظات",

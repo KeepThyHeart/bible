@@ -89,23 +89,23 @@
     "backToLive": "Volver al directo",
     "openScreenViewInstead": "Abrir la vista de pantalla",
     "followEnded": "Esta sesión ha finalizado.",
-    "openPresenter": "Abrir el Presentador",
-    "openPresenterShort": "Presentador",
+    "openPresenter": "Abrir Presentar",
+    "openPresenterShort": "Presentar",
     "app": {
       "notes": "Notas",
       "notesPlaceholder": "El editor de notas llegará pronto. Por ahora, este es su plan.",
-      "phoneLabel": "Presentador",
+      "phoneLabel": "Presentar",
       "control": "Control",
       "preview": "Vista previa",
       "back": "Biblia",
-      "backTitle": "Volver a la Biblia (el presentador sigue funcionando)",
+      "backTitle": "Volver a la Biblia (la presentación sigue en marcha)",
       "serviceName": "Notas sin título",
       "live": "En vivo",
       "notLive": "Sin emitir",
       "resetLayout": "Restablecer el diseño",
       "resizeColumns": "Cambiar el tamaño de las columnas Notas y Control",
       "resizeRows": "Cambiar el tamaño de Control y Vista previa",
-      "rightTabs": "Paneles del presentador"
+      "rightTabs": "Paneles de la presentación"
     },
     "control": {
       "addToNotes": "Añadir a las notas",

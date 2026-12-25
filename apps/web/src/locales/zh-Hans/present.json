@@ -89,12 +89,12 @@
     "backToLive": "返回直播",
     "openScreenViewInstead": "改为打开屏幕视图",
     "followEnded": "此会话已结束。",
-    "openPresenter": "打开演示台",
-    "openPresenterShort": "演示台",
+    "openPresenter": "打开演示",
+    "openPresenterShort": "演示",
     "app": {
       "notes": "备注",
       "notesPlaceholder": "备注编辑器即将推出。目前这里显示的是您的计划。",
-      "phoneLabel": "演示台",
+      "phoneLabel": "演示",
       "control": "控制",
       "preview": "预览",
       "back": "圣经",
@@ -105,7 +105,7 @@
       "resetLayout": "重置布局",
       "resizeColumns": "调整“备注”和“控制”栏的宽度",
       "resizeRows": "调整“控制”和“预览”的高度",
-      "rightTabs": "演示台面板"
+      "rightTabs": "演示面板"
     },
     "control": {
       "addToNotes": "添加到备注",

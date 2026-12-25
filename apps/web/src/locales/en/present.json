@@ -89,23 +89,23 @@
     "backToLive": "Back to live",
     "openScreenViewInstead": "Open screen view instead",
     "followEnded": "This session has ended.",
-    "openPresenter": "Open Presenter",
-    "openPresenterShort": "Presenter",
+    "openPresenter": "Open Present",
+    "openPresenterShort": "Present",
     "app": {
       "notes": "Notes",
       "notesPlaceholder": "The notes editor is coming. For now, this is your plan.",
-      "phoneLabel": "Presenter",
+      "phoneLabel": "Present",
       "control": "Control",
       "preview": "Preview",
       "back": "Bible",
-      "backTitle": "Back to the Bible (the Presenter keeps running)",
+      "backTitle": "Back to the Bible (the presentation keeps running)",
       "serviceName": "Untitled notes",
       "live": "Live",
       "notLive": "Not live",
       "resetLayout": "Reset layout",
       "resizeColumns": "Resize the Notes and Control columns",
       "resizeRows": "Resize Control and Preview",
-      "rightTabs": "Presenter panels"
+      "rightTabs": "Presentation panels"
     },
     "control": {
       "addToNotes": "Add to notes",

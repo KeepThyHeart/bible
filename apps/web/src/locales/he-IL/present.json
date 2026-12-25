@@ -89,23 +89,23 @@
     "backToLive": "חזרה לשידור החי",
     "openScreenViewInstead": "פתיחת תצוגת המסך במקום זאת",
     "followEnded": "הסשן הסתיים.",
-    "openPresenter": "פתיחת המציג",
-    "openPresenterShort": "מציג",
+    "openPresenter": "פתיחת ההצגה",
+    "openPresenterShort": "הצגה",
     "app": {
       "notes": "הערות",
       "notesPlaceholder": "עורך ההערות בדרך. בינתיים זו התכנית שלך.",
-      "phoneLabel": "מציג",
+      "phoneLabel": "הצגה",
       "control": "שליטה",
       "preview": "תצוגה מקדימה",
       "back": "מקרא",
-      "backTitle": "חזרה למקרא (המציג ממשיך לפעול)",
+      "backTitle": "חזרה למקרא (ההצגה ממשיכה לפעול)",
       "serviceName": "הערות ללא שם",
       "live": "בשידור חי",
       "notLive": "לא בשידור חי",
       "resetLayout": "איפוס הפריסה",
       "resizeColumns": "שינוי גודל עמודות ההערות והשליטה",
       "resizeRows": "שינוי גודל השליטה והתצוגה המקדימה",
-      "rightTabs": "לוחות המציג"
+      "rightTabs": "לוחות ההצגה"
     },
     "control": {
       "addToNotes": "הוספה להערות",

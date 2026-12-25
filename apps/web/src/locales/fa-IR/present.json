@@ -89,23 +89,23 @@
     "backToLive": "بازگشت به پخش زنده",
     "openScreenViewInstead": "به جای آن نمای صفحه را باز کنید",
     "followEnded": "این جلسه پایان یافته است.",
-    "openPresenter": "باز کردن ارائه‌دهنده",
-    "openPresenterShort": "ارائه‌دهنده",
+    "openPresenter": "باز کردن ارائه",
+    "openPresenterShort": "ارائه",
     "app": {
       "notes": "یادداشت‌ها",
       "notesPlaceholder": "ویرایشگر یادداشت‌ها به‌زودی می‌آید. فعلاً این برنامهٔ شماست.",
-      "phoneLabel": "ارائه‌دهنده",
+      "phoneLabel": "ارائه",
       "control": "کنترل",
       "preview": "پیش‌نمایش",
       "back": "کتاب مقدس",
-      "backTitle": "بازگشت به کتاب مقدس (نمایشگر همچنان کار می‌کند)",
+      "backTitle": "بازگشت به کتاب مقدس (ارائه همچنان ادامه دارد)",
       "serviceName": "یادداشت بدون عنوان",
       "live": "زنده",
       "notLive": "غیرزنده",
       "resetLayout": "بازنشانی چیدمان",
       "resizeColumns": "تغییر اندازهٔ ستون‌های یادداشت‌ها و کنترل",
       "resizeRows": "تغییر اندازهٔ کنترل و پیش‌نمایش",
-      "rightTabs": "پنل‌های ارائه‌دهنده"
+      "rightTabs": "پنل‌های ارائه"
     },
     "control": {
       "addToNotes": "افزودن به یادداشت‌ها",
