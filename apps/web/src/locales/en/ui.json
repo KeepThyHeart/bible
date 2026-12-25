@@ -356,7 +356,15 @@
         },
         "remove": "Remove",
         "keepHint": "Selecting an item on this device keeps it here; it is never cleaned up automatically.",
-        "selectAllGroup": "Select all in {group}"
+        "selectAllGroup": "Select all in {group}",
+        "large": "Large download: asks first",
+        "confirm": {
+          "title": "Large downloads",
+          "intro": "These modules are large. Untick any you do not want to download now.",
+          "download": "Download ({size})",
+          "skip": "Continue without them",
+          "cancel": "Cancel"
+        }
       }
     },
     "downloads": {
@@ -1066,5 +1074,18 @@
     "note": "Add or edit note",
     "bookmark": "Bookmark",
     "memorize": "Memorize"
+  },
+  "phoneImport": {
+    "button": "Import a module file",
+    "importing": "Importing {{name}}...",
+    "packVerified": "Installed {{name}} (verified): {{modules}}.",
+    "packInstalled": "Installed {{name}} (not verified): {{modules}}.",
+    "moduleImported": "Imported {{abbr}} ({{mb}} MB, not verified). It is ready to use.",
+    "declined": "Installation cancelled.",
+    "failed": "Import failed: {{message}}",
+    "unverifiedTitle": "Pack not verified",
+    "unverifiedHint": "Install it only if you trust where it came from.",
+    "installAnyway": "Install anyway",
+    "cancel": "Cancel"
   }
 }

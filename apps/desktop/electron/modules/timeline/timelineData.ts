@@ -6,6 +6,8 @@ import {
   nodeCodecRegistry,
   wrapSqlConnection,
 } from '@bible/core';
+import { TimelineService } from '@bible/core';
+import { desktopServiceContext, registerDesktopSingle } from '../../services/coreServices';
 import type {
   ICodecRegistry,
   IModuleRepositoryFactory,
@@ -29,6 +31,8 @@ const codecs: ICodecRegistry = nodeCodecRegistry();
 /** Cached dataset. `null` is deliberately not cached: a module installed later is picked up. */
 let cachedDataset: TimelineDataset | null = null;
 let openedPath: string | null = null;
+let openedRepo: ITimelineRepository | null = null;
+const unreadable = new Set<string>();
 
 const TIMELINE_FILE = /^timeline.*\.db$/i;
 
@@ -62,24 +66,43 @@ export function findTimelineModulePaths(): string[] {
   return [...new Set(paths)];
 }
 
-export function loadDataset(): TimelineDataset | null {
-  if (cachedDataset) return cachedDataset;
-
+/** Finds, opens and returns the timeline repository (or null). Probing and path logic stay here. */
+function findTimelineRepo(): ITimelineRepository | null {
+  if (openedRepo) return openedRepo;
   for (const dbPath of findTimelineModulePaths()) {
+    if (unreadable.has(dbPath)) continue;
     const db = getModuleDatabaseRegistry().openByPath(dbPath, { readonly: true });
     if (!db) continue;
     const repo = repositoryFactory.create(wrapSqlConnection(db), 'timeline', codecs) as ITimelineRepository | null;
     if (!repo) continue;
-    try {
-      cachedDataset = repo.getDataset();
-      openedPath = dbPath;
-      log.info('Timeline module loaded:', dbPath);
-      return cachedDataset;
-    } catch (error) {
-      log.warn(`[timeline] ${dbPath} is not a readable timeline module:`, error);
-    }
+    openedRepo = repo;
+    openedPath = dbPath;
+    return repo;
   }
   return null;
+}
+
+// The core service memoises the dataset; the repository comes from the probing above.
+registerDesktopSingle('timeline', findTimelineRepo);
+let service: TimelineService | null = null;
+const timeline = (): TimelineService => (service ??= new TimelineService(desktopServiceContext()));
+
+export function loadDataset(): TimelineDataset | null {
+  if (cachedDataset) return cachedDataset;
+  for (;;) {
+    try {
+      cachedDataset = timeline().getDataset();
+      if (cachedDataset) log.info('Timeline module loaded:', openedPath);
+      return cachedDataset;
+    } catch (error) {
+      // Not a readable timeline module: skip it and try the next candidate, as before.
+      log.warn(`[timeline] ${openedPath} is not a readable timeline module:`, error);
+      if (!openedPath) return null;
+      unreadable.add(openedPath);
+      openedRepo = null;
+      openedPath = null;
+    }
+  }
 }
 
 export function closeTimelineDb(): void {
@@ -87,5 +110,8 @@ export function closeTimelineDb(): void {
   // drop only our cached copy.
   if (openedPath) getModuleDatabaseRegistry().close(openedPath);
   openedPath = null;
+  openedRepo = null;
+  unreadable.clear();
   cachedDataset = null;
+  service?.reset();
 }

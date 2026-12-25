@@ -29,7 +29,7 @@
  * interfaces together, and it ties them by name, not by a shared supertype.
  */
 
-import type { ICodecRegistry } from './Codec';
+import type { ICodecRegistry } from './Codec/IContentCodec';
 import type { ModuleCapabilities } from './Capabilities';
 import type { RuntimeEnvironment } from './IKeywordIndexProvider';
 import type { IModuleConnection } from './ModuleStore';

@@ -14,4 +14,6 @@ export * from './DeflateCodec';
 export * from './ZstdCodec';
 export * from './CodecRegistry';
 export * from './NodeCodecs';
+export * from './FflateDeflateCodec';
+export * from './defaultRegistry';
 export * from './resolveModuleCodec';

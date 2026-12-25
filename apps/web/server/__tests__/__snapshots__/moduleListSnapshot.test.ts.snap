@@ -1,0 +1,687 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`module list routes (snapshot) > /books 1`] = `
+[
+  {
+    "book_abbreviation": "Gen",
+    "book_name": "Genesis",
+    "book_number": 1,
+    "chapter_count": 50,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Exod",
+    "book_name": "Exodus",
+    "book_number": 2,
+    "chapter_count": 40,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Lev",
+    "book_name": "Leviticus",
+    "book_number": 3,
+    "chapter_count": 27,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Num",
+    "book_name": "Numbers",
+    "book_number": 4,
+    "chapter_count": 36,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Deut",
+    "book_name": "Deuteronomy",
+    "book_number": 5,
+    "chapter_count": 34,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Josh",
+    "book_name": "Joshua",
+    "book_number": 6,
+    "chapter_count": 24,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Judg",
+    "book_name": "Judges",
+    "book_number": 7,
+    "chapter_count": 21,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Ruth",
+    "book_name": "Ruth",
+    "book_number": 8,
+    "chapter_count": 4,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "1Sam",
+    "book_name": "1 Samuel",
+    "book_number": 9,
+    "chapter_count": 31,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "2Sam",
+    "book_name": "2 Samuel",
+    "book_number": 10,
+    "chapter_count": 24,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "1Kgs",
+    "book_name": "1 Kings",
+    "book_number": 11,
+    "chapter_count": 22,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "2Kgs",
+    "book_name": "2 Kings",
+    "book_number": 12,
+    "chapter_count": 25,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "1Chr",
+    "book_name": "1 Chronicles",
+    "book_number": 13,
+    "chapter_count": 29,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "2Chr",
+    "book_name": "2 Chronicles",
+    "book_number": 14,
+    "chapter_count": 36,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Ezra",
+    "book_name": "Ezra",
+    "book_number": 15,
+    "chapter_count": 10,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Neh",
+    "book_name": "Nehemiah",
+    "book_number": 16,
+    "chapter_count": 13,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Esth",
+    "book_name": "Esther",
+    "book_number": 17,
+    "chapter_count": 10,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Job",
+    "book_name": "Job",
+    "book_number": 18,
+    "chapter_count": 42,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Ps",
+    "book_name": "Psalms",
+    "book_number": 19,
+    "chapter_count": 150,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Prov",
+    "book_name": "Proverbs",
+    "book_number": 20,
+    "chapter_count": 31,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Eccl",
+    "book_name": "Ecclesiastes",
+    "book_number": 21,
+    "chapter_count": 12,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Song",
+    "book_name": "Song of Solomon",
+    "book_number": 22,
+    "chapter_count": 8,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Isa",
+    "book_name": "Isaiah",
+    "book_number": 23,
+    "chapter_count": 66,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Jer",
+    "book_name": "Jeremiah",
+    "book_number": 24,
+    "chapter_count": 52,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Lam",
+    "book_name": "Lamentations",
+    "book_number": 25,
+    "chapter_count": 5,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Ezek",
+    "book_name": "Ezekiel",
+    "book_number": 26,
+    "chapter_count": 48,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Dan",
+    "book_name": "Daniel",
+    "book_number": 27,
+    "chapter_count": 12,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Hos",
+    "book_name": "Hosea",
+    "book_number": 28,
+    "chapter_count": 14,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Joel",
+    "book_name": "Joel",
+    "book_number": 29,
+    "chapter_count": 3,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Amos",
+    "book_name": "Amos",
+    "book_number": 30,
+    "chapter_count": 9,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Obad",
+    "book_name": "Obadiah",
+    "book_number": 31,
+    "chapter_count": 1,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Jonah",
+    "book_name": "Jonah",
+    "book_number": 32,
+    "chapter_count": 4,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Mic",
+    "book_name": "Micah",
+    "book_number": 33,
+    "chapter_count": 7,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Nah",
+    "book_name": "Nahum",
+    "book_number": 34,
+    "chapter_count": 3,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Hab",
+    "book_name": "Habakkuk",
+    "book_number": 35,
+    "chapter_count": 3,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Zeph",
+    "book_name": "Zephaniah",
+    "book_number": 36,
+    "chapter_count": 3,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Hag",
+    "book_name": "Haggai",
+    "book_number": 37,
+    "chapter_count": 2,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Zech",
+    "book_name": "Zechariah",
+    "book_number": 38,
+    "chapter_count": 14,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Mal",
+    "book_name": "Malachi",
+    "book_number": 39,
+    "chapter_count": 4,
+    "testament": "OT",
+  },
+  {
+    "book_abbreviation": "Matt",
+    "book_name": "Matthew",
+    "book_number": 40,
+    "chapter_count": 28,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Mark",
+    "book_name": "Mark",
+    "book_number": 41,
+    "chapter_count": 16,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Luke",
+    "book_name": "Luke",
+    "book_number": 42,
+    "chapter_count": 24,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "John",
+    "book_name": "John",
+    "book_number": 43,
+    "chapter_count": 21,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Acts",
+    "book_name": "Acts",
+    "book_number": 44,
+    "chapter_count": 28,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Rom",
+    "book_name": "Romans",
+    "book_number": 45,
+    "chapter_count": 16,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "1Cor",
+    "book_name": "1 Corinthians",
+    "book_number": 46,
+    "chapter_count": 16,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "2Cor",
+    "book_name": "2 Corinthians",
+    "book_number": 47,
+    "chapter_count": 13,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Gal",
+    "book_name": "Galatians",
+    "book_number": 48,
+    "chapter_count": 6,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Eph",
+    "book_name": "Ephesians",
+    "book_number": 49,
+    "chapter_count": 6,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Phil",
+    "book_name": "Philippians",
+    "book_number": 50,
+    "chapter_count": 4,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Col",
+    "book_name": "Colossians",
+    "book_number": 51,
+    "chapter_count": 4,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "1Thess",
+    "book_name": "1 Thessalonians",
+    "book_number": 52,
+    "chapter_count": 5,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "2Thess",
+    "book_name": "2 Thessalonians",
+    "book_number": 53,
+    "chapter_count": 3,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "1Tim",
+    "book_name": "1 Timothy",
+    "book_number": 54,
+    "chapter_count": 6,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "2Tim",
+    "book_name": "2 Timothy",
+    "book_number": 55,
+    "chapter_count": 4,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Titus",
+    "book_name": "Titus",
+    "book_number": 56,
+    "chapter_count": 3,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Phlm",
+    "book_name": "Philemon",
+    "book_number": 57,
+    "chapter_count": 1,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Heb",
+    "book_name": "Hebrews",
+    "book_number": 58,
+    "chapter_count": 13,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Jas",
+    "book_name": "James",
+    "book_number": 59,
+    "chapter_count": 5,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "1Pet",
+    "book_name": "1 Peter",
+    "book_number": 60,
+    "chapter_count": 5,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "2Pet",
+    "book_name": "2 Peter",
+    "book_number": 61,
+    "chapter_count": 3,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "1John",
+    "book_name": "1 John",
+    "book_number": 62,
+    "chapter_count": 5,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "2John",
+    "book_name": "2 John",
+    "book_number": 63,
+    "chapter_count": 1,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "3John",
+    "book_name": "3 John",
+    "book_number": 64,
+    "chapter_count": 1,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Jude",
+    "book_name": "Jude",
+    "book_number": 65,
+    "chapter_count": 1,
+    "testament": "NT",
+  },
+  {
+    "book_abbreviation": "Rev",
+    "book_name": "Revelation",
+    "book_number": 66,
+    "chapter_count": 22,
+    "testament": "NT",
+  },
+]
+`;
+
+exports[`module list routes (snapshot) > /module-sections unconfigured and configured 1`] = `
+{
+  "configured": false,
+}
+`;
+
+exports[`module list routes (snapshot) > /module-sections unconfigured and configured 2`] = `
+{
+  "about": "About text",
+  "bibles": {
+    "descriptions": {
+      "asv": {
+        "description": "Desc",
+        "title": "Renamed",
+      },
+    },
+    "sections": [
+      {
+        "helpText": "h",
+        "modules": [
+          "asv",
+          "kjv",
+        ],
+        "title": "S",
+      },
+    ],
+    "sortOrders": {
+      "asv": 0,
+      "kjv": 1,
+    },
+  },
+  "commentaries": {
+    "descriptions": {
+      "clarke": {
+        "description": "Desc",
+        "title": "Renamed",
+      },
+    },
+    "sections": [],
+    "sortOrders": {
+      "barnes": 1,
+      "clarke": 0,
+      "mhc": 3,
+      "scofield": 4,
+      "wesley": 2,
+    },
+  },
+  "configured": true,
+  "dictionaries": {
+    "descriptions": {
+      "amtract": {
+        "description": "Desc",
+        "title": "Renamed",
+      },
+    },
+    "sections": [],
+    "sortOrders": {
+      "amtract": 0,
+      "easton": 1,
+      "strongsgreek": 2,
+      "strongshebrew": 3,
+    },
+  },
+}
+`;
+
+exports[`module list routes (snapshot) > /modules type=bible with settings 1`] = `
+[
+  {
+    "abbreviation": "Short",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 1,
+    "name": "Renamed",
+    "type": "bible",
+  },
+]
+`;
+
+exports[`module list routes (snapshot) > /modules type=commentary with settings 1`] = `
+[
+  {
+    "abbreviation": "Short",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 12,
+    "name": "Renamed",
+    "type": "commentary",
+  },
+  {
+    "abbreviation": "Wesley",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 5,
+    "name": "John Wesley's Notes on the Bible",
+    "type": "commentary",
+  },
+  {
+    "abbreviation": "Scofield",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 4,
+    "name": "Scofield Reference Notes, 1917 Edition",
+    "type": "commentary",
+  },
+]
+`;
+
+exports[`module list routes (snapshot) > /modules type=dictionary with settings 1`] = `
+[
+  {
+    "abbreviation": "Short",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 14,
+    "name": "Renamed",
+    "type": "dictionary",
+  },
+  {
+    "abbreviation": "StrongsGreek",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 7,
+    "name": "Strong's Greek Bible Dictionary",
+    "type": "dictionary",
+  },
+]
+`;
+
+exports[`module list routes (snapshot) > /modules type=topical_index with settings 1`] = `
+[
+  {
+    "abbreviation": "NaveTopics",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 9,
+    "name": "Nave’s Topical Bible",
+    "type": "topical_index",
+  },
+]
+`;
+
+exports[`module list routes (snapshot) > /modules type=undefined with settings 1`] = `
+[
+  {
+    "abbreviation": "Short",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 12,
+    "name": "Renamed",
+    "type": "commentary",
+  },
+  {
+    "abbreviation": "Short",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 1,
+    "name": "Renamed",
+    "type": "bible",
+  },
+  {
+    "abbreviation": "Short",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 14,
+    "name": "Renamed",
+    "type": "dictionary",
+  },
+  {
+    "abbreviation": "Concord",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 11,
+    "name": "Book of Concord (Triglot Concordia): The Symbolical Books of the Ev. Lutheran Church",
+    "type": "book",
+  },
+  {
+    "abbreviation": "Wesley",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 5,
+    "name": "John Wesley's Notes on the Bible",
+    "type": "commentary",
+  },
+  {
+    "abbreviation": "NaveTopics",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 9,
+    "name": "Nave’s Topical Bible",
+    "type": "topical_index",
+  },
+  {
+    "abbreviation": "Scofield",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 4,
+    "name": "Scofield Reference Notes, 1917 Edition",
+    "type": "commentary",
+  },
+  {
+    "abbreviation": "StrongsGreek",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 7,
+    "name": "Strong's Greek Bible Dictionary",
+    "type": "dictionary",
+  },
+  {
+    "abbreviation": "TSKxref",
+    "display_versification": "kjv",
+    "language_code": "en",
+    "module_id": 10,
+    "name": "Treasury of Scripture Knowledge",
+    "type": "cross_reference",
+  },
+]
+`;

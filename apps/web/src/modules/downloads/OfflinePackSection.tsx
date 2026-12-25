@@ -6,7 +6,7 @@
  * downloads; starting a new plan resumes them.
  */
 
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
 import { PackBuilder } from '@bible/ui';
 import type { PackBuilderLabels, PackBuilderRow, PackBuilderStatus } from '@bible/ui';
@@ -15,7 +15,7 @@ import type { IPackInstaller, IPackSource, PackItemKind, PackOffer, PackPreset, 
 import { useLocalizer } from '../../hooks/useLocalizer';
 import { formatBytesLocalized } from '../../offline/formatBytes';
 import { getAssetManager } from '../../assets/webAssets';
-import { pinModuleAsset } from '../../offline/moduleAssets';
+import { installModuleAsset, moduleDownloadInfo, pinModuleAsset } from '../../offline/moduleAssets';
 import { createWebPackSource } from '../../offline/webPackSource';
 import { createWebPackInstallers } from '../../offline/webPackInstallers';
 
@@ -34,6 +34,16 @@ export interface OfflinePackSectionProps {
   pinModule?: (abbreviation: string) => Promise<void>;
   /** Test seam; default the main asset manager's pinned `install` of the installed version. */
   pinAsset?: (id: string) => Promise<void>;
+  /** Test seam; default `installModuleAsset`. The pack passes `confirmLarge` for the big modules the user accepted. */
+  installModule?: typeof installModuleAsset;
+}
+
+/** A module the phone only downloads after an explicit confirmation (over 50 MB). */
+interface BigModule {
+  key: string;
+  abbreviation: string;
+  title: string;
+  sizeBytes: number;
 }
 
 const defaultRemoveModule = async (abbr: string): Promise<void> => {
@@ -51,6 +61,7 @@ const GROUPS = ['bible', 'commentary', 'dictionary', 'crossref', 'topical', 'oth
 
 function mkRows(
   offers: readonly PackOffer[],
+  largeNote: (o: PackOffer) => string,
   selected: ReadonlySet<string>,
   run: PackRunSnapshot | null,
   disabledReason: string,
@@ -76,7 +87,7 @@ function mkRows(
         selected: selected.has(o.key),
       };
       // The module version is a content hash on web: not shown.
-      const detail = o.language ?? '';
+      const detail = [o.language ?? '', largeNote(o)].filter(Boolean).join(' - ');
       if (detail) row.detail = detail;
       if (!o.offlineReadable) {
         row.disabled = true;
@@ -96,6 +107,7 @@ export function OfflinePackSection({
   removeAsset = defaultRemoveAsset,
   pinModule = pinModuleAsset,
   pinAsset = defaultPinAsset,
+  installModule = installModuleAsset,
 }: OfflinePackSectionProps) {
   const { t } = useTranslation();
   const localizer = useLocalizer();
@@ -110,6 +122,11 @@ export function OfflinePackSection({
   const [run, setRun] = useState<PackRun | null>(null);
   const [snap, setSnap] = useState<PackRunSnapshot | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  // Phone: the big modules of the plan awaiting the user's confirmation, and which of them are still ticked.
+  const [pendingBig, setPendingBig] = useState<BigModule[] | null>(null);
+  const [acceptedBig, setAcceptedBig] = useState<ReadonlySet<string>>(new Set());
+  // Abbreviations (lower case) the user confirmed for the current run.
+  const confirmedRef = useRef<ReadonlySet<string>>(new Set());
 
   const load = async (signal?: AbortSignal): Promise<void> => {
     try {
@@ -162,7 +179,18 @@ export function OfflinePackSection({
   };
   const errorText = (code: string, message: string): string => t(`assets.error.${code}`, { defaultValue: message });
 
-  const rows = mkRows(offers, selected, snap, tt('notReadable', 'No offline reader for this type in the web app yet.'), errorText);
+  const bigInfo = (o: PackOffer | undefined): BigModule | null => {
+    if (!o || o.ref.kind !== 'module') return null;
+    const info = moduleDownloadInfo(o.ref.id);
+    if (!info?.needsConfirmation) return null;
+    return { key: o.key, abbreviation: o.ref.id, title: o.title, sizeBytes: info.sizeBytes || o.downloadBytes };
+  };
+  const largeNote = (o: PackOffer): string => {
+    const big = o.status === 'installed' ? null : bigInfo(o);
+    return big ? tt('large', 'Large download: asks first') : '';
+  };
+
+  const rows = mkRows(offers, largeNote, selected, snap, tt('notReadable', 'No offline reader for this type in the web app yet.'), errorText);
 
   const labels: PackBuilderLabels = {
     title: tt('title', 'Offline packs'),
@@ -248,19 +276,84 @@ export function OfflinePackSection({
   const onStart = (): void => {
     pinPresent();
     if (plan.steps.length === 0) return;
+    const big = plan.steps
+      .filter((s) => s.offer.ref.kind === 'module')
+      .map((s) => bigInfo(s.offer))
+      .filter((b): b is BigModule => b !== null);
+    if (big.length > 0) {
+      setPendingBig(big);
+      setAcceptedBig(new Set(big.map((b) => b.key)));
+      return;
+    }
+    confirmedRef.current = new Set();
+    startRun(plan);
+  };
+
+  const onConfirmBig = (): void => {
+    const big = pendingBig ?? [];
+    setPendingBig(null);
+    const declined = big.filter((b) => !acceptedBig.has(b.key)).map((b) => b.key);
+    const nextSelected = new Set(selected);
+    for (const k of declined) nextSelected.delete(k);
+    if (declined.length > 0) setSelected(nextSelected);
+    confirmedRef.current = new Set(big.filter((b) => acceptedBig.has(b.key)).map((b) => b.abbreviation.toLowerCase()));
+    const items = offers.filter((o) => nextSelected.has(o.key) && o.offlineReadable).map((o) => o.ref);
+    const nextPlan = declined.length > 0 ? planPack({ items, offers, freeBytes }) : plan;
+    if (nextPlan.steps.length === 0) return;
+    startRun(nextPlan);
+  };
+
+  const onCancelBig = (): void => setPendingBig(null);
+
+  const startRun = (thePlan: typeof plan): void => {
     try {
       // Called from the click: persistent storage needs a user gesture in some browsers.
       void navigator.storage?.persist?.().catch(() => {});
     } catch { /* not available */ }
-    const r = new PackRun(plan, installers ?? createWebPackInstallers(), { concurrency: 2 });
+    const r = new PackRun(thePlan, installers ?? createWebPackInstallers({
+      installModule: (abbr, opts) => installModule(abbr, { ...opts, confirmLarge: confirmedRef.current.has(abbr.toLowerCase()) }),
+    }), { concurrency: 2 });
     setRun(r);
     void r.start().then(() => load());
   };
 
   const builderRun = snap ? { state: snap.state, done: snap.done, total: snap.total, loadedBytes: snap.loadedBytes, totalBytes: snap.totalBytes } : undefined;
 
+  const acceptedBytes = (pendingBig ?? []).filter((b) => acceptedBig.has(b.key)).reduce((n, b) => n + b.sizeBytes, 0);
+  const confirmDialog = pendingBig ? (
+    <div class="offline-pack-confirm" role="alertdialog" aria-label={tt('confirm.title', 'Large downloads')} data-testid="pack-confirm-large">
+      <p>{tt('confirm.intro', 'These modules are large. Untick any you do not want to download now.')}</p>
+      <ul class="offline-pack-confirm__list">
+        {pendingBig.map((b) => (
+          <li key={b.key}>
+            <label>
+              <input
+                type="checkbox"
+                checked={acceptedBig.has(b.key)}
+                onChange={(e) => {
+                  const next = new Set(acceptedBig);
+                  if ((e.target as HTMLInputElement).checked) next.add(b.key);
+                  else next.delete(b.key);
+                  setAcceptedBig(next);
+                }}
+              />
+              <span>{b.title} ({formatBytes(b.sizeBytes)})</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <button type="button" class="offline-pack-confirm__ok" onClick={onConfirmBig}>
+        {acceptedBig.size > 0
+          ? tt('confirm.download', 'Download ({size})').replace('{size}', formatBytes(acceptedBytes))
+          : tt('confirm.skip', 'Continue without them')}
+      </button>
+      <button type="button" class="offline-pack-confirm__cancel" onClick={onCancelBig}>{tt('confirm.cancel', 'Cancel')}</button>
+    </div>
+  ) : null;
+
   return (
     <div class="settings-panel__section offline-pack-section" data-section="offline-pack">
+      {confirmDialog}
       <PackBuilder
         headingLevel={4}
         notice={showShellNotice ? tt('shellNotice', 'Until the offline app shell is available, downloaded packs only help while a tab of this site is already open.') : undefined}

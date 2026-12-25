@@ -11,6 +11,7 @@ import { chooseModel, detectEnv, type SpeechEnv } from '../models/device';
 import { WHISPER_VARIANT_IDS, assetIdFor } from '../models/whisperModels';
 import { TtsEngineSpeaker } from '../tts/TtsEngineSpeaker';
 import { WebSpeechSpeaker } from '../tts/WebSpeechSpeaker';
+import { NativeTtsSpeaker, type NativeTtsPlugin } from '../tts/NativeTtsSpeaker';
 import { DEFAULT_SPEECH_PREFS, type SpeechPrefsStore, type WhisperModelId } from '../types';
 import { createSpeechPrefs } from './prefs';
 import { SpeechService } from './SpeechService';
@@ -22,12 +23,14 @@ export interface SpeechServiceOptions {
   prefs?: SpeechPrefsStore;
   /** Fallback voice engine for languages `speechSynthesis` has no voice for. */
   tts?: ITtsEngine;
+  /** Android app: the native TextToSpeech plugin. Used instead of `speechSynthesis`, which is empty in Android WebView. */
+  nativeTts?: NativeTtsPlugin;
   /** Informational: the asset catalog (see `whisperManifests`) decides the download origin. */
   modelBase?: string;
 }
 
 /** Web Speech first; the TTS engine when the browser has no voice and an installed engine voice matches. */
-function composeSpeaker(web: WebSpeechSpeaker, tts?: ITtsEngine): ISpeaker & { available(lang?: string): Promise<boolean> } {
+function composeSpeaker(web: ISpeaker & { available(lang?: string): Promise<boolean> }, tts?: ITtsEngine): ISpeaker & { available(lang?: string): Promise<boolean> } {
   const fallback = async (lang: string): Promise<TtsEngineSpeaker | null> => {
     if (!tts) return null;
     try {
@@ -72,7 +75,7 @@ export function createSpeechService(o: SpeechServiceOptions): SpeechService {
   return new SpeechService({
     engine,
     listener,
-    speaker: composeSpeaker(new WebSpeechSpeaker(), o.tts),
+    speaker: composeSpeaker(o.nativeTts ? new NativeTtsSpeaker(o.nativeTts) : new WebSpeechSpeaker(), o.tts),
     chooseModel: choose,
     removeModel: async (id) => {
       for (const v of WHISPER_VARIANT_IDS) await o.files.remove(assetIdFor(id as WhisperModelId, v));

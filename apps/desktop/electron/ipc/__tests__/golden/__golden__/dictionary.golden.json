@@ -1,0 +1,502 @@
+{
+ "dictionary:getAllEntries > all": {
+  "ok": true,
+  "value": [
+   {
+    "definition": "to love (in a social or moral sense)",
+    "entry_id": 1,
+    "entry_key": "00025",
+    "part_of_speech": "noun",
+    "transliteration": "agapaō",
+    "word": "ἀγαπάω"
+   },
+   {
+    "definition": "love, affection, good will",
+    "entry_id": 2,
+    "entry_key": "00026",
+    "part_of_speech": "noun",
+    "transliteration": "agapē",
+    "word": "ἀγάπη"
+   },
+   {
+    "definition": "in this way, so",
+    "entry_id": 3,
+    "entry_key": "03779",
+    "part_of_speech": "noun",
+    "transliteration": "houtōs",
+    "word": "οὕτως"
+   }
+  ]
+ },
+ "dictionary:getAllEntries > paged": {
+  "ok": true,
+  "value": [
+   {
+    "definition": "love, affection, good will",
+    "entry_id": 2,
+    "entry_key": "00026",
+    "part_of_speech": "noun",
+    "transliteration": "agapē",
+    "word": "ἀγάπη"
+   }
+  ]
+ },
+ "dictionary:getAllEntries > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "The dictionary “NOPE” is not installed. You can reinstall it from the Module Manager."
+  },
+  "ok": false
+ },
+ "dictionary:getAvailableDictionaries": {
+  "ok": true,
+  "value": [
+   {
+    "abbreviation": "strongsgreek",
+    "database_path": "modules/dictionary_strongsgreek.db",
+    "language_code": "grc",
+    "module_id": 5,
+    "name": "Strong's Greek",
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "strongshebrew",
+    "database_path": "modules/dictionary_strongshebrew.db",
+    "language_code": "hbo",
+    "module_id": 6,
+    "name": "Strong's Hebrew",
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "WEBSTER",
+    "database_path": "modules/dictionary_webster.db",
+    "language_code": "en",
+    "module_id": 7,
+    "name": "Webster Test Dictionary",
+    "version": "1.0"
+   }
+  ]
+ },
+ "dictionary:getDictionaryInfo > strongs greek": {
+  "ok": true,
+  "value": {
+   "abbreviation": "strongsgreek",
+   "author": "Test Author",
+   "copyright": "Public domain",
+   "description": "Strong's Greek fixture",
+   "dictionary_type": "bible_dictionary",
+   "full_name": "Strong's Greek",
+   "language_from": null,
+   "language_to": "en",
+   "version": "1.0",
+   "year_published": 1900
+  }
+ },
+ "dictionary:getDictionaryInfo > strongs hebrew": {
+  "ok": true,
+  "value": {
+   "abbreviation": "strongshebrew",
+   "author": "Test Author",
+   "copyright": "Public domain",
+   "description": "Strong's Hebrew fixture",
+   "dictionary_type": "bible_dictionary",
+   "full_name": "Strong's Hebrew",
+   "language_from": null,
+   "language_to": "en",
+   "version": "1.0",
+   "year_published": 1900
+  }
+ },
+ "dictionary:getDictionaryInfo > unknown": {
+  "error": {
+   "code": "not_found",
+   "message": "The dictionary “NOPE” is not installed. You can reinstall it from the Module Manager."
+  },
+  "ok": false
+ },
+ "dictionary:getDictionaryInfo > webster": {
+  "ok": true,
+  "value": {
+   "abbreviation": "WEBSTER",
+   "author": "Test Author",
+   "copyright": "Public domain",
+   "description": "Webster Test Dictionary fixture",
+   "dictionary_type": "bible_dictionary",
+   "full_name": "Webster Test Dictionary",
+   "language_from": null,
+   "language_to": "en",
+   "version": "1.0",
+   "year_published": 1900
+  }
+ },
+ "dictionary:getEntry > found": {
+  "ok": true,
+  "value": {
+   "content_file": null,
+   "definition": "to love (in a social or moral sense)",
+   "entry_id": 1,
+   "entry_key": "00025",
+   "etymology": "from 00025",
+   "example_verses": [],
+   "metadata": "__undefined__",
+   "newline_handling": "__undefined__",
+   "part_of_speech": "noun",
+   "pronunciation": "pron",
+   "related_words": [
+    "G26"
+   ],
+   "semantic_range": null,
+   "transliteration": "agapaō",
+   "usage_notes": null,
+   "word": "ἀγαπάω"
+  }
+ },
+ "dictionary:getEntry > invalid id": {
+  "error": {
+   "code": "internal",
+   "message": "Invalid entryId: must be a positive integer"
+  },
+  "ok": false
+ },
+ "dictionary:getEntry > missing entry": {
+  "ok": true,
+  "value": null
+ },
+ "dictionary:getEntry > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "The dictionary “NOPE” is not installed. You can reinstall it from the Module Manager."
+  },
+  "ok": false
+ },
+ "dictionary:getEntryByKey > missing key": {
+  "ok": true,
+  "value": null
+ },
+ "dictionary:getEntryByKey > strongs key": {
+  "ok": true,
+  "value": {
+   "content_file": null,
+   "definition": "to love (in a social or moral sense)",
+   "entry_id": 1,
+   "entry_key": "00025",
+   "etymology": "from 00025",
+   "example_verses": [],
+   "metadata": "__undefined__",
+   "newline_handling": "__undefined__",
+   "part_of_speech": "noun",
+   "pronunciation": "pron",
+   "related_words": [
+    "G26"
+   ],
+   "semantic_range": null,
+   "transliteration": "agapaō",
+   "usage_notes": null,
+   "word": "ἀγαπάω"
+  }
+ },
+ "dictionary:getEntryByKey > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "The dictionary “NOPE” is not installed. You can reinstall it from the Module Manager."
+  },
+  "ok": false
+ },
+ "dictionary:getEntryByKey > word key": {
+  "ok": true,
+  "value": {
+   "content_file": null,
+   "definition": "A feeling of strong affection.",
+   "entry_id": 1,
+   "entry_key": "love",
+   "etymology": "from love",
+   "example_verses": [],
+   "metadata": "__undefined__",
+   "newline_handling": "__undefined__",
+   "part_of_speech": "noun",
+   "pronunciation": "pron",
+   "related_words": [
+    "G26"
+   ],
+   "semantic_range": null,
+   "transliteration": "luv",
+   "usage_notes": null,
+   "word": "love"
+  }
+ },
+ "dictionary:getOccurrences > none": {
+  "ok": true,
+  "value": []
+ },
+ "dictionary:getOccurrences > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "The dictionary “NOPE” is not installed. You can reinstall it from the Module Manager."
+  },
+  "ok": false
+ },
+ "dictionary:getOccurrences > with hits": {
+  "ok": true,
+  "value": [
+   {
+    "bible_module": "00000000-0000-4000-8000-000000000001",
+    "entry_key": "00025",
+    "metadata": "__undefined__",
+    "occurrence_id": 1,
+    "translation_word": "loved",
+    "verse_id": 43003016
+   },
+   {
+    "bible_module": "00000000-0000-4000-8000-000000000001",
+    "entry_key": "00025",
+    "metadata": "__undefined__",
+    "occurrence_id": 3,
+    "translation_word": "love",
+    "verse_id": 45005008
+   }
+  ]
+ },
+ "dictionary:getOccurrencesForVerse > none": {
+  "ok": true,
+  "value": []
+ },
+ "dictionary:getOccurrencesForVerse > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "The dictionary “NOPE” is not installed. You can reinstall it from the Module Manager."
+  },
+  "ok": false
+ },
+ "dictionary:getOccurrencesForVerse > with hits": {
+  "ok": true,
+  "value": [
+   {
+    "bible_module": "00000000-0000-4000-8000-000000000001",
+    "entry_key": "00025",
+    "metadata": "__undefined__",
+    "occurrence_id": 1,
+    "translation_word": "loved",
+    "verse_id": 43003016
+   },
+   {
+    "bible_module": "00000000-0000-4000-8000-000000000001",
+    "entry_key": "03779",
+    "metadata": "__undefined__",
+    "occurrence_id": 2,
+    "translation_word": "so",
+    "verse_id": 43003016
+   }
+  ]
+ },
+ "dictionary:lookUp (first call in the file)": {
+  "ok": true,
+  "value": [
+   {
+    "entries": [
+     {
+      "key": "00025",
+      "snippet": "to love (in a social or moral sense)",
+      "title": "ἀγαπάω",
+      "transliteration": "agapaō"
+     },
+     {
+      "key": "00026",
+      "snippet": "love, affection, good will",
+      "title": "ἀγάπη",
+      "transliteration": "agapē"
+     }
+    ],
+    "providerId": "dictionary",
+    "sourceId": "strongsgreek",
+    "sourceName": "Strong's Greek",
+    "strongs": true
+   },
+   {
+    "entries": [
+     {
+      "key": "love",
+      "snippet": "A feeling of strong affection.",
+      "title": "love",
+      "transliteration": "luv"
+     },
+     {
+      "key": "loved",
+      "snippet": "Past tense of love.",
+      "title": "loved",
+      "transliteration": "luvd"
+     }
+    ],
+    "providerId": "dictionary",
+    "sourceId": "WEBSTER",
+    "sourceName": "Webster Test Dictionary",
+    "strongs": false
+   }
+  ]
+ },
+ "dictionary:lookUp > no hit": {
+  "ok": true,
+  "value": []
+ },
+ "dictionary:lookUp > per-dictionary limit": {
+  "ok": true,
+  "value": [
+   {
+    "entries": [
+     {
+      "key": "00026",
+      "snippet": "love, affection, good will",
+      "title": "ἀγάπη",
+      "transliteration": "agapē"
+     }
+    ],
+    "providerId": "dictionary",
+    "sourceId": "strongsgreek",
+    "sourceName": "Strong's Greek",
+    "strongs": true
+   },
+   {
+    "entries": [
+     {
+      "key": "00157",
+      "snippet": "to love",
+      "title": "אָהַב",
+      "transliteration": "ʼahab"
+     }
+    ],
+    "providerId": "dictionary",
+    "sourceId": "strongshebrew",
+    "sourceName": "Strong's Hebrew",
+    "strongs": true
+   },
+   {
+    "entries": [
+     {
+      "key": "love",
+      "snippet": "A feeling of strong affection.",
+      "title": "love",
+      "transliteration": "luv"
+     }
+    ],
+    "providerId": "dictionary",
+    "sourceId": "WEBSTER",
+    "sourceName": "Webster Test Dictionary",
+    "strongs": false
+   }
+  ]
+ },
+ "dictionary:lookUp > word and strongs": {
+  "ok": true,
+  "value": [
+   {
+    "entries": [
+     {
+      "key": "00025",
+      "snippet": "to love (in a social or moral sense)",
+      "title": "ἀγαπάω",
+      "transliteration": "agapaō"
+     },
+     {
+      "key": "00026",
+      "snippet": "love, affection, good will",
+      "title": "ἀγάπη",
+      "transliteration": "agapē"
+     }
+    ],
+    "providerId": "dictionary",
+    "sourceId": "strongsgreek",
+    "sourceName": "Strong's Greek",
+    "strongs": true
+   },
+   {
+    "entries": [
+     {
+      "key": "love",
+      "snippet": "A feeling of strong affection.",
+      "title": "love",
+      "transliteration": "luv"
+     },
+     {
+      "key": "loved",
+      "snippet": "Past tense of love.",
+      "title": "loved",
+      "transliteration": "luvd"
+     }
+    ],
+    "providerId": "dictionary",
+    "sourceId": "WEBSTER",
+    "sourceName": "Webster Test Dictionary",
+    "strongs": false
+   }
+  ]
+ },
+ "dictionary:lookUp > word only": {
+  "ok": true,
+  "value": [
+   {
+    "entries": [
+     {
+      "key": "loved",
+      "snippet": "Past tense of love.",
+      "title": "loved",
+      "transliteration": "luvd"
+     },
+     {
+      "key": "love",
+      "snippet": "A feeling of strong affection.",
+      "title": "love",
+      "transliteration": "luv"
+     }
+    ],
+    "providerId": "dictionary",
+    "sourceId": "WEBSTER",
+    "sourceName": "Webster Test Dictionary",
+    "strongs": false
+   }
+  ]
+ },
+ "dictionary:searchEntries > limit": {
+  "ok": true,
+  "value": [
+   {
+    "definition": "love, affection, good will",
+    "entry_id": 2,
+    "entry_key": "00026",
+    "part_of_speech": "noun",
+    "transliteration": "agapē",
+    "word": "ἀγάπη"
+   }
+  ]
+ },
+ "dictionary:searchEntries > no hit": {
+  "ok": true,
+  "value": []
+ },
+ "dictionary:searchEntries > prefix": {
+  "ok": true,
+  "value": [
+   {
+    "definition": "A feeling of strong affection.",
+    "entry_id": 1,
+    "entry_key": "love",
+    "part_of_speech": "noun",
+    "transliteration": "luv",
+    "word": "love"
+   },
+   {
+    "definition": "Past tense of love.",
+    "entry_id": 3,
+    "entry_key": "loved",
+    "part_of_speech": "noun",
+    "transliteration": "luvd",
+    "word": "loved"
+   }
+  ]
+ },
+ "dictionary:searchEntries > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "The dictionary “NOPE” is not installed. You can reinstall it from the Module Manager."
+  },
+  "ok": false
+ }
+}

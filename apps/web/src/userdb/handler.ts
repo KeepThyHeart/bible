@@ -39,7 +39,8 @@ export interface HandlerExtensions {
 }
 
 export interface UserDbHandlerOptions {
-  open: () => Promise<OpenedUserDb>;
+  /** Opens the database. The phone build uses `ctx.hostCall` to reach the native plugin; the OPFS open ignores it. */
+  open: (ctx: { hostCall: HostCall }) => Promise<OpenedUserDb>;
   emit: (event: UserDbEvent) => void;
   extensions?: HandlerExtensions;
   /** After a successful writing `call` (and after `import`), with the tables the repo writes. Errors are swallowed. */
@@ -88,7 +89,7 @@ export function createUserDbHandler(opts: UserDbHandlerOptions): {
     for (;;) {
       while (wiping) await wiping;
       const gen = wipes;
-      const current = (opened ??= opts.open().catch((e) => {
+      const current = (opened ??= opts.open({ hostCall }).catch((e) => {
         if (opened === current) opened = undefined; // let the next request retry
         throw e;
       }));
@@ -128,14 +129,14 @@ export function createUserDbHandler(opts: UserDbHandlerOptions): {
       if (repos) disposeRepos(repos);
       repos = undefined;
       // Open first when this leader never did: the OPFS files of an earlier session must go too.
-      const pending = opened ?? opts.open();
+      const pending = opened ?? opts.open({ hostCall });
       opened = undefined;
       const db = await pending.catch(() => undefined);
       if (db) await db.wipe();
       // The import marker lived in the deleted database. Write it into a fresh one before anything that can hang or
       // fail (the IndexedDB deletes), so a surviving `kth-user-data` can never be imported again.
       try {
-        const fresh = await opts.open();
+        const fresh = await opts.open({ hostCall });
         writeImportMarker(fresh.sql, 'wiped');
         opened = Promise.resolve(fresh);
       } catch {

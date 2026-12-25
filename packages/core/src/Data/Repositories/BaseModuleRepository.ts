@@ -4,13 +4,9 @@ import { BaseModuleInfo, BaseModuleInfoData } from '../Models/BaseModuleInfo';
 import { ModuleType } from '../Core/Types';
 import { CompressionCodec, CONTENT_MAP } from '../Format/ModuleFormat';
 import { IIndexSource, IndexDocument, IndexTarget } from '../Access/KeywordTypes';
-import {
-  ContentCodecUnavailableError,
-  ICodecRegistry,
-  ResolvedModuleCodec,
-  nodeCodecRegistry,
-  resolveModuleCodec,
-} from '../Access/Codec';
+import { ContentCodecUnavailableError, ICodecRegistry } from '../Access/Codec/IContentCodec';
+import { ResolvedModuleCodec, resolveModuleCodec } from '../Access/Codec/resolveModuleCodec';
+import { defaultCodecRegistry } from '../Access/Codec/defaultRegistry';
 import { stripHtml } from '../../Services/PassageFormat/formatHelpers';
 import { hasModuleTable, moduleKeywordIndex } from '../Access/Fts5/ModuleKeywordIndex';
 
@@ -120,14 +116,14 @@ export abstract class BaseModuleRepository<TModuleInfo extends BaseModuleInfo> {
   /**
    * @param sql    The open module database.
    * @param codecs The codec set this reader has. Defaults to the
-   *        Node/Electron composition root ({@link nodeCodecRegistry}); a
+   *        process default ({@link defaultCodecRegistry}; Node's set once NodeCodecs has loaded); a
    *        different runtime, or a test pinning a deliberately incomplete
    *        set, passes its own. Nothing here names a codec: see
    *        `Data/Access/Codec/NodeCodecs.ts`.
    */
   constructor(
     protected sql: ISql,
-    private readonly codecs: ICodecRegistry = nodeCodecRegistry()
+    private readonly codecs: ICodecRegistry = defaultCodecRegistry()
   ) {}
 
   /**

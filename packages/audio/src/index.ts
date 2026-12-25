@@ -42,3 +42,5 @@ export type { PiperStorage } from './tts/piper/piperHandlers';
 export * from './downloads/audioDownloads';
 export * from './downloads/cacheDownloadStore';
 export { AUDIO_CACHE_NAMES, AUDIO_DOWNLOADS_CACHE } from './cacheNames';
+export { NativeTtsEngine, createNativeTtsFactory, decodeWav16 } from './tts/native';
+export type { NativeVoice, TtsFilePlugin, NativeTtsOptions } from './tts/native';

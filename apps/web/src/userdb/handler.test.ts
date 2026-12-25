@@ -54,7 +54,7 @@ describe('user-DB handler', () => {
   it('answers unknown repos / methods / unimplemented ops with coded errors', async () => {
     const { handler } = setup();
     const code = async (p: Promise<unknown>) => handler.fail(await p.then(() => null, (e) => e)).code;
-    expect(await code(handler.handle({ op: 'call', repo: 'prayer', method: 'x', args: [] }))).toBe('unknown_repo');
+    expect(await code(handler.handle({ op: 'call', repo: 'nope' as never, method: 'x', args: [] }))).toBe('unknown_repo');
     expect(await code(handler.handle({ op: 'call', repo: 'notes', method: 'nope', args: [] }))).toBe('unknown_method');
     expect(await code(handler.handle({ op: 'call', repo: 'notes', method: '_private', args: [] }))).toBe('unknown_method');
     expect(await code(handler.handle({ op: 'sync', action: 'syncNow' }))).toBe('not_implemented');

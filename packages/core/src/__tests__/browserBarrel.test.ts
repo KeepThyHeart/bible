@@ -110,7 +110,8 @@ describe('@bible/core/browser barrel', { timeout: 60_000 }, () => {
     // The allow-list is the deliberate part: each entry is a browser-safe
     // library that the Crypto and Backup modules need (Argon2id in WebAssembly;
     // a pure-JS ZIP codec). Anything else fails.
-    const ALLOWED_EXTERNAL = ['hash-wasm', 'fflate', '@zxcvbn-ts/core', '@zxcvbn-ts/language-common'];
+    // fzstd: pure-JS zstd decoder for the phone (FzstdCodec, task 0279 B1).
+    const ALLOWED_EXTERNAL = ['hash-wasm', 'fflate', 'fzstd', '@zxcvbn-ts/core', '@zxcvbn-ts/language-common'];
     const external = [...bare.keys()].filter(s => !s.startsWith('.') && !ALLOWED_EXTERNAL.includes(s));
     expect(external, `Unexpected external imports: ${external.join(', ')}`).toEqual([]);
   });
@@ -140,7 +141,11 @@ describe('@bible/core/browser barrel', { timeout: 60_000 }, () => {
     // Raised by 10: language wave 1 (Synodal display numbering, UI-language default Bible,
     // English-only Ideas heuristic; task 0244).
     // Raised by 5: shared paragraph breaks (`Services/Paragraphs`, 3 files).
-    expect(files.size).toBeLessThan(390);
+    // Raised by 50: the shared service API files (`Services/Api`, 4 files) and the type-only edges
+    // they take into the repository, factory and VerseOfTheDay modules, plus the generated SQL
+    // modules and the pure-JS codec files (task 0279). The graph reached 429 files then.
+    // Raised by 70 (B1): all Services/Api groups, registry and their type edges (the graph reached ~495 files).
+    expect(files.size).toBeLessThan(510);
   });
 
   it('exports the highlight palette helpers the shared UI needs', async () => {

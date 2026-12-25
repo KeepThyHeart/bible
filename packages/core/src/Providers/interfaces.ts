@@ -63,6 +63,13 @@ import type {
   TagGraphVerseData,
   TagGraphSearchResultData,
   TagGraphTopicLinkData,
+  DictionaryModuleData,
+  DictionaryEntryData,
+  DictionaryHomeSuggestionData,
+  DictionaryTabSuggestionData,
+  DictionaryLetterData,
+  DictionaryBrowseData,
+  DictionaryAdjacentData,
 } from './dto';
 
 export interface VotdData {
@@ -97,6 +104,12 @@ export interface IBibleDataProvider {
    * await an answer would be better off just making the request.
    */
   isServedLocally?(module: string): boolean;
+  /**
+   * Warm the HTTP cache for a chapter the reader may open next. Fire-and-forget: it never
+   * rejects and never reports. Only the server provider implements it; a provider that is
+   * already local leaves it undefined, and callers then skip the warm-up.
+   */
+  prefetchChapter?(module: string, book: number, chapter: number): void;
 }
 
 export interface CommentaryAvailability {
@@ -112,6 +125,8 @@ export interface ICommentaryDataProvider {
   getHomeData(book: number, chapter: number, verse?: number): Promise<CommentaryHomeData>;
   getModuleInfo(module: string): Promise<CommentaryModuleInfoData | null>;
   getChapterOverview(book: number, chapter: number): Promise<ChapterOverviewData>;
+  /** Entries of one module that touch one verse (the per-verse fast path before the chapter is loaded). */
+  getVerseEntries?(module: string, verseId: number): Promise<CommentaryData>;
 }
 
 export interface ISearchProvider {
@@ -206,6 +221,24 @@ export interface IStudyOverviewProvider {
   isCacheAvailable(): boolean;
 }
 
+/**
+ * Dictionary lookups (the `/api/dictionary/*` routes on web). The dictionary
+ * store and the mobile dictionary read through this seam, so the phone build
+ * can answer from the on-device modules. Methods reject on a failed request;
+ * the rejection carries a numeric `status` when the failure was an HTTP one.
+ */
+export interface IDictionaryDataProvider {
+  getAvailable(): Promise<DictionaryModuleData[]>;
+  /** Search every dictionary at once (Home tab). */
+  searchAll(query: string): Promise<DictionaryHomeSuggestionData[]>;
+  /** Search within one dictionary. */
+  search(module: string, query: string): Promise<DictionaryTabSuggestionData[]>;
+  getEntry(module: string, entryKey: string): Promise<DictionaryEntryData>;
+  getLetters(module: string): Promise<DictionaryLetterData[]>;
+  browse(module: string, letter: string, limit: number, offset?: number): Promise<DictionaryBrowseData>;
+  getAdjacent(module: string, entryKey: string): Promise<DictionaryAdjacentData>;
+}
+
 export interface IDataProviders {
   bible: IBibleDataProvider;
   commentary: ICommentaryDataProvider;
@@ -219,4 +252,6 @@ export interface IDataProviders {
   studyOverview: IStudyOverviewProvider;
   /** Genealogy explorer dataset (task 0067). Optional so existing implementers and mocks stay valid. */
   genealogy?: IGenealogyDataProvider;
+  /** Dictionary lookups. Optional so existing implementers and mocks stay valid; consumers fall back to the server provider. */
+  dictionary?: IDictionaryDataProvider;
 }

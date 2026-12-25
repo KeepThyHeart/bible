@@ -6,6 +6,7 @@
 import './downloads.scss';
 import { useEffect, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
+import { PhoneImportButton } from '../../phone/PhoneImportButton';
 import type { Localizer } from '@bible/core/browser';
 import { offlineStore } from '../../stores/offlineStore';
 import { moduleStore } from '../../stores/moduleStore';
@@ -147,6 +148,8 @@ export function OfflineSettingsView() {
           </span>
         )}
       </div>
+
+      {import.meta.env.MODE === 'android' && <PhoneImportButton />}
 
       <label class="settings-panel__field settings-panel__field--checkbox">
         <input

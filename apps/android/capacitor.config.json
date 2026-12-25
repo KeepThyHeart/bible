@@ -1,0 +1,7 @@
+{
+  "appId": "org.keepthyheart.bible",
+  "appName": "Keep Thy Heart",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}

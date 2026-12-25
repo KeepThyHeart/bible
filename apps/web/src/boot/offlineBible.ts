@@ -11,6 +11,8 @@ let pending: Promise<IBibleDataProvider> | null = null;
 export function getOfflineBible(ctx: Pick<ShellContext, 'providers'>): Promise<IBibleDataProvider> {
   if (!pending) {
     pending = (async () => {
+      // Phone: the on-device pool is the store; there is no server copy to fall back from.
+      if (import.meta.env.MODE === 'android') return ctx.providers.bible;
       const [{ BibleWorkerProxy }, { createOfflineBibleProvider }] = await Promise.all([
         import('../offline/BibleWorkerProxy'),
         import('../offline/sharedInstances'),

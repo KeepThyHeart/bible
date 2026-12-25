@@ -1,0 +1,570 @@
+{
+ "book:getAllSectionSummaries": {
+  "ok": true,
+  "value": [
+   {
+    "has_children": true,
+    "parent_section_id": "__undefined__",
+    "section_id": 1,
+    "section_number": "1",
+    "title": "Chapter One",
+    "word_count": 1
+   },
+   {
+    "has_children": false,
+    "parent_section_id": 1,
+    "section_id": 2,
+    "section_number": "1.1",
+    "title": "Section One",
+    "word_count": 1
+   },
+   {
+    "has_children": false,
+    "parent_section_id": "__undefined__",
+    "section_id": 3,
+    "section_number": "2",
+    "title": "Chapter Two",
+    "word_count": 3
+   }
+  ]
+ },
+ "book:getAvailableBooks": {
+  "ok": true,
+  "value": [
+   {
+    "abbreviation": "BOOK1",
+    "database_path": "modules/book_test.db",
+    "language_code": "en",
+    "module_id": 10,
+    "name": "Test Book",
+    "version": "1.0"
+   }
+  ]
+ },
+ "book:getBookInfo > installed": {
+  "ok": true,
+  "value": {
+   "abbreviation": "BOOK1",
+   "author": "Test Author",
+   "copyright": "Public domain",
+   "description": "Test Book fixture",
+   "full_name": "Test Book",
+   "language_code": "en",
+   "publisher": null,
+   "version": "1.0",
+   "year_published": 1900
+  }
+ },
+ "book:getBookInfo > unknown": {
+  "error": {
+   "code": "not_found",
+   "message": "Book not found: NOPE"
+  },
+  "ok": false
+ },
+ "book:getNextSection > from a parent": {
+  "ok": true,
+  "value": {
+   "content": "<p>Details.</p>",
+   "parent_section_id": 1,
+   "section_id": 2,
+   "section_number": "1.1",
+   "title": "Section One",
+   "word_count": 1
+  }
+ },
+ "book:getNextSection > last": {
+  "ok": true,
+  "value": null
+ },
+ "book:getParentSection > has parent": {
+  "ok": true,
+  "value": {
+   "content": "<p>Opening.</p>",
+   "parent_section_id": null,
+   "section_id": 1,
+   "section_number": "1",
+   "title": "Chapter One",
+   "word_count": 1
+  }
+ },
+ "book:getParentSection > top level": {
+  "ok": true,
+  "value": null
+ },
+ "book:getPreviousSection > first": {
+  "ok": true,
+  "value": null
+ },
+ "book:getPreviousSection > has previous": {
+  "ok": true,
+  "value": {
+   "content": "<p>Details.</p>",
+   "parent_section_id": 1,
+   "section_id": 2,
+   "section_number": "1.1",
+   "title": "Section One",
+   "word_count": 1
+  }
+ },
+ "book:getScriptureReferences > none": {
+  "ok": true,
+  "value": []
+ },
+ "book:getScriptureReferences > with references": {
+  "ok": true,
+  "value": [
+   {
+    "content_id": 2,
+    "context": "see John 3:16",
+    "reference_id": 1,
+    "verse_id_end": 43003016,
+    "verse_id_start": 43003016
+   }
+  ]
+ },
+ "book:getSection > found": {
+  "ok": true,
+  "value": {
+   "content": "<p>Details.</p>",
+   "content_file": null,
+   "parent_section_id": 1,
+   "section_id": 2,
+   "section_number": "1.1",
+   "title": "Section One",
+   "word_count": 1
+  }
+ },
+ "book:getSection > missing section": {
+  "ok": true,
+  "value": null
+ },
+ "book:getSection > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Book not found: NOPE"
+  },
+  "ok": false
+ },
+ "book:getSectionsByParent > children": {
+  "ok": true,
+  "value": [
+   {
+    "content": "<p>Details.</p>",
+    "parent_section_id": 1,
+    "section_id": 2,
+    "section_number": "1.1",
+    "title": "Section One",
+    "word_count": 1
+   }
+  ]
+ },
+ "book:getSectionsByParent > none": {
+  "ok": true,
+  "value": []
+ },
+ "book:getSectionsReferencingVerse > cited": {
+  "ok": true,
+  "value": [
+   {
+    "parent_section_id": 1,
+    "section_id": 2,
+    "section_number": "1.1",
+    "title": "Section One",
+    "word_count": 1
+   }
+  ]
+ },
+ "book:getSectionsReferencingVerse > not cited": {
+  "ok": true,
+  "value": []
+ },
+ "book:getTopLevelSections > installed": {
+  "ok": true,
+  "value": [
+   {
+    "content": "<p>Opening.</p>",
+    "parent_section_id": null,
+    "section_id": 1,
+    "section_number": "1",
+    "title": "Chapter One",
+    "word_count": 1
+   },
+   {
+    "content": "<p>More on love.</p>",
+    "parent_section_id": null,
+    "section_id": 3,
+    "section_number": "2",
+    "title": "Chapter Two",
+    "word_count": 3
+   }
+  ]
+ },
+ "book:getTopLevelSections > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Book not found: NOPE"
+  },
+  "ok": false
+ },
+ "book:searchSections > hit": {
+  "ok": true,
+  "value": [
+   {
+    "content": "<p>More on love.</p>",
+    "parent_section_id": null,
+    "section_id": 3,
+    "section_number": "2",
+    "title": "Chapter Two",
+    "word_count": 3
+   }
+  ]
+ },
+ "book:searchSections > limit": {
+  "ok": true,
+  "value": [
+   {
+    "content": "<p>Opening.</p>",
+    "parent_section_id": null,
+    "section_id": 1,
+    "section_number": "1",
+    "title": "Chapter One",
+    "word_count": 1
+   }
+  ]
+ },
+ "book:searchSections > no hit": {
+  "ok": true,
+  "value": []
+ },
+ "module:get-available > filter by type": {
+  "ok": true,
+  "value": []
+ },
+ "module:get-available > no filter": {
+  "ok": true,
+  "value": []
+ },
+ "module:get-details > bible": {
+  "ok": true,
+  "value": {
+   "abbreviation": "KJV",
+   "database_path": "modules/bible_kjv.db",
+   "description": "__undefined__",
+   "features": [],
+   "installed_date": "2026-01-01T00:00:00Z",
+   "is_indexed": false,
+   "language_code": "en",
+   "last_indexed_date": null,
+   "last_updated": null,
+   "last_used_date": "__undefined__",
+   "metadata": "__undefined__",
+   "module_id": 1,
+   "module_type": "bible",
+   "module_uuid": "00000000-0000-4000-8000-000000000001",
+   "name": "King James Version",
+   "repository_id": "__undefined__",
+   "size_bytes": 1000,
+   "sword_metadata": "__undefined__",
+   "update_available": false,
+   "usage_count": 0,
+   "user_hidden": false,
+   "version": "1.0"
+  }
+ },
+ "module:get-details > invalid id": {
+  "error": {
+   "code": "internal",
+   "message": "Invalid moduleId: must be a positive integer"
+  },
+  "ok": false
+ },
+ "module:get-details > unknown id": {
+  "error": {
+   "code": "not_found",
+   "message": "Module not found: 999"
+  },
+  "ok": false
+ },
+ "module:get-installed": {
+  "ok": true,
+  "value": [
+   {
+    "abbreviation": "ASV",
+    "database_path": "modules/bible_asv.db",
+    "description": "__undefined__",
+    "features": [],
+    "installed_date": "2026-01-01T00:00:00Z",
+    "is_indexed": false,
+    "language_code": "en",
+    "last_indexed_date": null,
+    "last_updated": null,
+    "last_used_date": "__undefined__",
+    "metadata": "__undefined__",
+    "module_id": 2,
+    "module_type": "bible",
+    "module_uuid": "00000000-0000-4000-8000-000000000002",
+    "name": "American Standard Version",
+    "repository_id": "__undefined__",
+    "size_bytes": 1000,
+    "sword_metadata": "__undefined__",
+    "update_available": false,
+    "usage_count": 0,
+    "user_hidden": false,
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "KJV",
+    "database_path": "modules/bible_kjv.db",
+    "description": "__undefined__",
+    "features": [],
+    "installed_date": "2026-01-01T00:00:00Z",
+    "is_indexed": false,
+    "language_code": "en",
+    "last_indexed_date": null,
+    "last_updated": null,
+    "last_used_date": "__undefined__",
+    "metadata": "__undefined__",
+    "module_id": 1,
+    "module_type": "bible",
+    "module_uuid": "00000000-0000-4000-8000-000000000001",
+    "name": "King James Version",
+    "repository_id": "__undefined__",
+    "size_bytes": 1000,
+    "sword_metadata": "__undefined__",
+    "update_available": false,
+    "usage_count": 0,
+    "user_hidden": false,
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "MHC",
+    "database_path": "modules/commentary_mhc.db",
+    "description": "__undefined__",
+    "features": [],
+    "installed_date": "2026-01-01T00:00:00Z",
+    "is_indexed": false,
+    "language_code": "en",
+    "last_indexed_date": null,
+    "last_updated": null,
+    "last_used_date": "__undefined__",
+    "metadata": "__undefined__",
+    "module_id": 3,
+    "module_type": "commentary",
+    "module_uuid": "00000000-0000-4000-8000-000000000003",
+    "name": "Matthew Henry Concise",
+    "repository_id": "__undefined__",
+    "size_bytes": 1000,
+    "sword_metadata": "__undefined__",
+    "update_available": false,
+    "usage_count": 0,
+    "user_hidden": false,
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "GONE",
+    "database_path": "modules/gone_missing.db",
+    "description": "__undefined__",
+    "features": [],
+    "installed_date": "2026-01-01T00:00:00Z",
+    "is_indexed": false,
+    "language_code": "en",
+    "last_indexed_date": null,
+    "last_updated": null,
+    "last_used_date": "__undefined__",
+    "metadata": "__undefined__",
+    "module_id": 4,
+    "module_type": "commentary",
+    "module_uuid": "00000000-0000-4000-8000-000000000004",
+    "name": "Missing Commentary",
+    "repository_id": "__undefined__",
+    "size_bytes": 1000,
+    "sword_metadata": "__undefined__",
+    "update_available": false,
+    "usage_count": 0,
+    "user_hidden": false,
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "NAVE",
+    "database_path": "modules/topical_nave.db",
+    "description": "__undefined__",
+    "features": [],
+    "installed_date": "2026-01-01T00:00:00Z",
+    "is_indexed": false,
+    "language_code": "en",
+    "last_indexed_date": null,
+    "last_updated": null,
+    "last_used_date": "__undefined__",
+    "metadata": "__undefined__",
+    "module_id": 8,
+    "module_type": "topical_index",
+    "module_uuid": "00000000-0000-4000-8000-000000000008",
+    "name": "Nave's Topical Bible",
+    "repository_id": "__undefined__",
+    "size_bytes": 1000,
+    "sword_metadata": "__undefined__",
+    "update_available": false,
+    "usage_count": 0,
+    "user_hidden": false,
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "strongsgreek",
+    "database_path": "modules/dictionary_strongsgreek.db",
+    "description": "__undefined__",
+    "features": [],
+    "installed_date": "2026-01-01T00:00:00Z",
+    "is_indexed": false,
+    "language_code": "grc",
+    "last_indexed_date": null,
+    "last_updated": null,
+    "last_used_date": "__undefined__",
+    "metadata": "__undefined__",
+    "module_id": 5,
+    "module_type": "dictionary",
+    "module_uuid": "00000000-0000-4000-8000-000000000005",
+    "name": "Strong's Greek",
+    "repository_id": "__undefined__",
+    "size_bytes": 1000,
+    "sword_metadata": "__undefined__",
+    "update_available": false,
+    "usage_count": 0,
+    "user_hidden": false,
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "strongshebrew",
+    "database_path": "modules/dictionary_strongshebrew.db",
+    "description": "__undefined__",
+    "features": [],
+    "installed_date": "2026-01-01T00:00:00Z",
+    "is_indexed": false,
+    "language_code": "hbo",
+    "last_indexed_date": null,
+    "last_updated": null,
+    "last_used_date": "__undefined__",
+    "metadata": "__undefined__",
+    "module_id": 6,
+    "module_type": "dictionary",
+    "module_uuid": "00000000-0000-4000-8000-000000000006",
+    "name": "Strong's Hebrew",
+    "repository_id": "__undefined__",
+    "size_bytes": 1000,
+    "sword_metadata": "__undefined__",
+    "update_available": false,
+    "usage_count": 0,
+    "user_hidden": false,
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "BOOK1",
+    "database_path": "modules/book_test.db",
+    "description": "__undefined__",
+    "features": [],
+    "installed_date": "2026-01-01T00:00:00Z",
+    "is_indexed": false,
+    "language_code": "en",
+    "last_indexed_date": null,
+    "last_updated": null,
+    "last_used_date": "__undefined__",
+    "metadata": "__undefined__",
+    "module_id": 10,
+    "module_type": "book",
+    "module_uuid": "00000000-0000-4000-8000-000000000010",
+    "name": "Test Book",
+    "repository_id": "__undefined__",
+    "size_bytes": 1000,
+    "sword_metadata": "__undefined__",
+    "update_available": false,
+    "usage_count": 0,
+    "user_hidden": false,
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "TSK",
+    "database_path": "modules/xref_tsk.db",
+    "description": "__undefined__",
+    "features": [],
+    "installed_date": "2026-01-01T00:00:00Z",
+    "is_indexed": false,
+    "language_code": "en",
+    "last_indexed_date": null,
+    "last_updated": null,
+    "last_used_date": "__undefined__",
+    "metadata": "__undefined__",
+    "module_id": 9,
+    "module_type": "cross_reference",
+    "module_uuid": "00000000-0000-4000-8000-000000000009",
+    "name": "Treasury of Scripture Knowledge",
+    "repository_id": "__undefined__",
+    "size_bytes": 1000,
+    "sword_metadata": "__undefined__",
+    "update_available": false,
+    "usage_count": 0,
+    "user_hidden": false,
+    "version": "1.0"
+   },
+   {
+    "abbreviation": "WEBSTER",
+    "database_path": "modules/dictionary_webster.db",
+    "description": "__undefined__",
+    "features": [],
+    "installed_date": "2026-01-01T00:00:00Z",
+    "is_indexed": false,
+    "language_code": "en",
+    "last_indexed_date": null,
+    "last_updated": null,
+    "last_used_date": "__undefined__",
+    "metadata": "__undefined__",
+    "module_id": 7,
+    "module_type": "dictionary",
+    "module_uuid": "00000000-0000-4000-8000-000000000007",
+    "name": "Webster Test Dictionary",
+    "repository_id": "__undefined__",
+    "size_bytes": 1000,
+    "sword_metadata": "__undefined__",
+    "update_available": false,
+    "usage_count": 0,
+    "user_hidden": false,
+    "version": "1.0"
+   }
+  ]
+ },
+ "module:get-provenance > bible": {
+  "ok": true,
+  "value": {
+   "attribution": null,
+   "license_spdx": "CC0-1.0",
+   "license_url": "https://example.org/license",
+   "source_url": "https://example.org/src"
+  }
+ },
+ "module:get-provenance > commentary": {
+  "ok": true,
+  "value": {
+   "attribution": null,
+   "license_spdx": "CC0-1.0",
+   "license_url": "https://example.org/license",
+   "source_url": "https://example.org/src"
+  }
+ },
+ "module:get-provenance > file missing": {
+  "ok": true,
+  "value": {
+   "attribution": null,
+   "license_spdx": null,
+   "license_url": null,
+   "source_url": null
+  }
+ },
+ "module:get-provenance > unknown id": {
+  "ok": true,
+  "value": {
+   "attribution": null,
+   "license_spdx": null,
+   "license_url": null,
+   "source_url": null
+  }
+ }
+}

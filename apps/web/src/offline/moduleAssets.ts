@@ -17,6 +17,8 @@ import { offlineStore } from '../stores/offlineStore';
 import { API_BASE } from '../utils/apiUrl';
 import { OpfsModuleStore } from './OpfsModuleStore';
 import { OpfsRegistryStore } from './OpfsRegistryStore';
+import { PoolAssetStore, type LocalCall } from '../local/PoolAssetStore';
+import { getPhoneModuleCall, storePhoneModuleCall } from '../phone/phoneBackend';
 
 export const MODULE_ASSET_KIND = 'module';
 
@@ -25,6 +27,57 @@ let ready: Promise<void> | null = null;
 let transport: FetchTransport | null = null;
 let catalog: readonly AssetManifest[] = [];
 let closeDb: ((abbreviation: string) => void) | null = null;
+
+/** Phone build: nothing larger than this (the download size) installs without an explicit `confirmLarge`. */
+export const PHONE_AUTO_INSTALL_LIMIT_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Phone only: route module installs through the on-device backend worker (`call` is `LocalBackendClient.call`).
+ * Modules then land in the worker's sahpool (`PoolAssetStore`) and the catalog is the FULL variant. Never called on
+ * the website, which keeps `OpfsModuleStore` + the lite catalog. `null` switches back (tests).
+ */
+export function setPhoneModuleBackend(call: LocalCall | null): void {
+  storePhoneModuleCall(call);
+  manager = null;
+  ready = null;
+  catalog = [];
+}
+
+export { getPhoneModuleCall };
+
+/** Thrown on the phone when a module above the auto-install limit is asked for without `confirmLarge`. */
+export class ModuleConfirmRequiredError extends Error {
+  readonly code = 'confirm-required';
+  constructor(readonly abbreviation: string, readonly sizeBytes: number, readonly storedBytes: number) {
+    super(`${abbreviation} is ${Math.round(sizeBytes / 1024 / 1024)} MB; it needs an explicit confirmation to download`);
+    this.name = 'ModuleConfirmRequiredError';
+  }
+}
+
+export interface ModuleDownloadInfo {
+  abbreviation: string;
+  name: string;
+  /** Bytes to download. */
+  sizeBytes: number;
+  /** Bytes on disk after install (0 when unknown). */
+  storedBytes: number;
+  /** True when the UI must show the size and get a confirmation (phone, above 50 MB). */
+  needsConfirmation: boolean;
+}
+
+/** What the UI shows before a download: size and whether it needs confirmation. `undefined` if not in the catalog. */
+export function moduleDownloadInfo(abbr: string): ModuleDownloadInfo | undefined {
+  const manifest = findModuleManifest(abbr);
+  if (!manifest) return undefined;
+  const stored = manifest.meta?.storedSize;
+  return {
+    abbreviation: typeof manifest.meta?.abbreviation === 'string' && manifest.meta.abbreviation ? manifest.meta.abbreviation : abbr,
+    name: typeof manifest.meta?.name === 'string' && manifest.meta.name ? manifest.meta.name : manifest.title,
+    sizeBytes: manifest.size,
+    storedBytes: typeof stored === 'number' ? stored : 0,
+    needsConfirmation: getPhoneModuleCall() !== null && manifest.size > PHONE_AUTO_INSTALL_LIMIT_BYTES,
+  };
+}
 
 const getTransport = (): FetchTransport => (transport ??= new FetchTransport());
 
@@ -48,9 +101,10 @@ export function moduleAssetId(abbr: string): string {
  */
 export function getModuleAssetManager(): AssetManager {
   if (!manager) {
+    const phone = getPhoneModuleCall();
     const m = new AssetManager({
       transport: getTransport(),
-      store: new OpfsModuleStore(),
+      store: phone ? new PoolAssetStore(phone) : new OpfsModuleStore(),
       registry: new OpfsRegistryStore(),
     });
     m.setCatalog(catalog);
@@ -66,7 +120,13 @@ async function readyManager(): Promise<AssetManager> {
   return m;
 }
 
-export const moduleManifestUrl = (): string => `${API_BASE}/api/offline/manifest`;
+/** The phone installs FULL modules (`?variant=full`); the website's URL is unchanged. */
+/** Resolves once the asset manager has loaded its registry (creating the manager when needed). */
+export async function whenModuleAssetsReady(): Promise<void> {
+  await readyManager();
+}
+
+export const moduleManifestUrl = (): string => `${API_BASE}/api/offline/manifest${getPhoneModuleCall() ? '?variant=full' : ''}`;
 
 /**
  * Fetch the manifest and hand the module assets to the manager.
@@ -111,6 +171,8 @@ export function findModuleManifest(abbr: string): AssetManifest | undefined {
 export interface InstallModuleOptions {
   /** Explicit user install: never auto-evicted. Default false. */
   pinned?: boolean;
+  /** Phone: the user saw the size and agreed to a download above 50 MB. */
+  confirmLarge?: boolean;
   signal?: AbortSignal;
   onProgress?: (loaded: number, total: number) => void;
 }
@@ -126,6 +188,10 @@ export async function installModuleAsset(abbr: string, opts: InstallModuleOption
   // whatever casing the caller used.
   const canonical = manifest.meta?.abbreviation;
   if (typeof canonical === 'string' && canonical) abbr = canonical;
+  if (getPhoneModuleCall() && !opts.confirmLarge && manifest.size > PHONE_AUTO_INSTALL_LIMIT_BYTES) {
+    const stored = manifest.meta?.storedSize;
+    throw new ModuleConfirmRequiredError(abbr, manifest.size, typeof stored === 'number' ? stored : 0);
+  }
   const m = await readyManager();
   const current = m.installed(manifest.id);
   // An update replaces the file the worker may hold open.
@@ -190,6 +256,74 @@ export async function removeModuleAsset(abbr: string): Promise<void> {
   }
 }
 
+/** The worker's `local.status()` row, as far as registration needs it. */
+export interface PoolModuleInfo {
+  file: string;
+  state?: string;
+  abbreviation?: string;
+  name?: string;
+  type?: string;
+  uuid?: string;
+  language?: string;
+  version?: string;
+  sizeBytes: number;
+}
+
+/**
+ * Phone: record a module that is already in the pool (imported from a file, or left by round 1) as installed:
+ * an asset registry entry (pinned, unverified: no catalog hash exists) and the `offlineStore` entry. The registry
+ * lives in OPFS, so the module is still listed after a reload. Returns false when the pool file cannot be read back.
+ */
+export async function adoptPoolModule(info: PoolModuleInfo): Promise<boolean> {
+  const abbr = info.abbreviation || info.file.replace(/\.db$/i, '');
+  const m = await readyManager();
+  const manifest: AssetManifest = {
+    id: moduleAssetId(abbr),
+    kind: MODULE_ASSET_KIND,
+    version: info.version ? `i${info.version}` : 'imported',
+    title: info.name || abbr,
+    license: 'unspecified',
+    size: info.sizeBytes,
+    allowUnverified: true,
+    files: [{ path: info.file, url: `imported:${info.file}`, size: info.sizeBytes, sha256: '' }],
+    meta: { moduleType: info.type ?? 'bible', abbreviation: abbr, name: info.name || abbr, languageCode: info.language, storedSize: info.sizeBytes, imported: true },
+  } as AssetManifest;
+  if (!(await m.adopt(manifest))) return false;
+  const now = new Date().toISOString();
+  offlineStore.addDownloadedModule({
+    abbreviation: abbr,
+    name: info.name || abbr,
+    type: info.type ?? 'bible',
+    sizeBytes: info.sizeBytes,
+    downloadedAt: now,
+    lastUsedAt: now,
+    autoDownloaded: false,
+  });
+  return true;
+}
+
+/**
+ * Phone, once per start: every usable module in the pool that the asset registry does not know (round 1's imports,
+ * which were never registered) is adopted, so it is listed as installed. Never throws; returns the abbreviations added.
+ */
+export async function reconcilePoolModules(): Promise<string[]> {
+  const call = getPhoneModuleCall();
+  if (!call) return [];
+  const added: string[] = [];
+  try {
+    const status = (await call('local', 'status', [])) as PoolModuleInfo[];
+    const m = await readyManager();
+    for (const info of status) {
+      if (info.state !== 'ok' || !info.abbreviation) continue;
+      if (m.installed(moduleAssetId(info.abbreviation))) continue;
+      try {
+        if (await adoptPoolModule(info)) added.push(info.abbreviation);
+      } catch { /* one bad file must not stop the rest */ }
+    }
+  } catch { /* backend not up */ }
+  return added;
+}
+
 /** Test seam. */
 export function resetModuleAssetsForTests(): void {
   manager = null;
@@ -197,4 +331,5 @@ export function resetModuleAssetsForTests(): void {
   transport = null;
   catalog = [];
   closeDb = null;
+  storePhoneModuleCall(null);
 }

@@ -42,3 +42,8 @@ export function getTimelineProvider(): ITimelineDataProvider {
   if (!shared) shared = new TimelineDataProvider(API_BASE);
   return shared;
 }
+
+/** Replace the app-wide provider (pass null to go back to the server-backed default). */
+export function setTimelineProvider(provider: ITimelineDataProvider | null): void {
+  shared = provider;
+}

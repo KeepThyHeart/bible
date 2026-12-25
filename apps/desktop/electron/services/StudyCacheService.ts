@@ -2,10 +2,7 @@ import { join, dirname } from 'path';
 import { closeSync, existsSync, mkdirSync, openSync, readSync, rmSync, statSync } from 'fs';
 import log from 'electron-log';
 import {
-  CommentaryAggregationService,
-  CrossRefAggregationService,
   TopicAggregationService,
-  EntityAggregationService,
   SqliteModuleRepositoryFactory,
   nodeCodecRegistry,
   wrapSqlConnection,
@@ -24,6 +21,7 @@ import type {
   ICodecRegistry,
   IModuleRepositoryFactory,
 } from '@bible/core';
+import { StudyOverviewService } from '@bible/core';
 import { SqliteProvider } from '../providers/SqliteProvider';
 import { getDataPath, getUserDataPath, resolveModulePath } from '../utils/appPaths';
 import { getSharedModuleMetadataRepo } from './sharedMainDb';
@@ -213,9 +211,8 @@ export class StudyCacheService {
   private contextFailed = false;
   private purged = false;
 
-  private readonly commentaryService = new CommentaryAggregationService();
-  private readonly crossRefService = new CrossRefAggregationService();
-  private readonly entityService = new EntityAggregationService();
+  /** The aggregation itself lives in core; the cache file, fingerprint and fs stay here. */
+  private readonly studyOverview = new StudyOverviewService();
 
   constructor(private readonly options: StudyCacheOptions = {}) {}
 
@@ -578,16 +575,7 @@ export class StudyCacheService {
       return {
         available: true,
         sections: [...wanted],
-        commentary: wanted.has('commentary')
-          ? this.commentaryService.getChapterOverview(book, chapter, context.commentaryModules)
-          : [],
-        topics: wanted.has('topics') ? context.topicService.getChapterTopics(book, chapter) : {},
-        crossrefs: wanted.has('crossrefs')
-          ? this.crossRefService.getChapterCrossRefs(book, chapter, context.crossRefModules)
-          : {},
-        entities: wanted.has('entities')
-          ? this.entityService.getChapterEntities(book, chapter, context.tagGraph)
-          : {},
+        ...this.studyOverview.compute(context, book, chapter, sections),
       };
     } catch (error) {
       log.error(`[StudyCache] Aggregation failed for ${book}/${chapter}:`, error);

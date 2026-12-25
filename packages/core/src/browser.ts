@@ -372,6 +372,7 @@ export * as Recite from './recite';
 export * as ReadingPlans from './ReadingPlans';
 /** Direct export (not through the namespace) so a bundle that only needs verse counts stays small (ui kit budget). */
 export { versesInChapter } from './ReadingPlans/versification';
+export type { ReadingPlanReminderPort, PlanReminderRule } from './ReadingPlans/reminders';
 
 // --- Notifications and reminders engine (task 0083) -------------------------------
 // Rule model (fixed times, windows, one-offs, quiet hours), DST-safe expansion,
@@ -419,3 +420,48 @@ export { createUserSchema, migrateUserSchema, USER_SCHEMA_DDL, MEMORY_DDL, MEMOR
 export type { MemoryTable } from './Data/UserSchema';
 // Browser-safe user repositories (notes, highlights, collections, ...), for the web user-DB worker.
 export * as UserRepositories from './Data/Repositories/userRepositories';
+
+// Shared API services (task 0279)
+export * from './Services/Api/ServiceError';
+export * from './Services/Api/ServiceContext';
+export * from './Services/Api/types';
+export * from './Services/Api/rpc';
+export * from './Services/Api/modules/siteSettingsModel';
+export * from './Services/Api/modules/types';
+export * from './Services/Api/modules/ModuleListService';
+export * from './Services/Api/commentary/CommentaryService';
+export * from './Services/Api/commentary/types';
+// highlightSearchTerms stays internal: it clashes with Services/VerseFormatter's export.
+export { cleanContent, levelCode, expandChapterOverview, stripTags, formatVerseReference, createSnippet, extractSearchMatches } from './Services/Api/commentary/text';
+export * from './Services/Api/bible/BibleService';
+export * from './Services/Api/dictionary/DictionaryService';
+export * from './Services/Api/dictionary/strongs';
+export * from './Services/Api/interlinear/InterlinearReadService';
+export * from './Services/Api/interlinear/StrongsService';
+export * from './Services/Api/interlinear/briefMeaning';
+export * from './Services/Api/xref/CrossRefService';
+export * from './Services/Api/xref/types';
+export * from './Services/Api/topical/TopicalService';
+export * from './Services/Api/topical/types';
+export * from './Services/Api/taggraph';
+export * from './Services/Api/study';
+export * from './Services/Api/wordstudy';
+export * from './Services/Api/quiz';
+export * from './Services/Api/timeline/TimelineService';
+export * from './Services/Api/xrefgraph/XrefGraphFacade';
+export * from './Services/Api/registry';
+
+// Browser (phone worker) codecs, generated SQL and migrations (task 0279 N1/N2).
+// BrowserCodecs is deliberately not in Codec/index.ts (it would pull fzstd into Node).
+export * from './Data/Access/Codec/BrowserCodecs';
+export * from './Data/Access/Codec/defaultRegistry';
+export * from './Data/Access/Codec/FflateDeflateCodec';
+export * from './Data/Access/Codec/FzstdCodec';
+export { getSchemaSql, getSchemaNames } from './Data/Schema/getSchemaSql';
+export { getMigrations } from './Data/Migration/getMigrations';
+
+// Signed portable packs (task 0279 round 3, K1)
+export * from './Data/Packs';
+// Keyword and Strong's search shaping shared by the web route and the phone worker (task 0279 round 3, S2)
+export * from './Services/Api/search/SearchApiService';
+

@@ -17,6 +17,7 @@ import type {
   NotificationsViewState,
   PresentedNotification,
   ReadableStore,
+  RuleSource,
   ReminderCapabilities,
   ReminderPermission,
   ReminderTarget,
@@ -62,7 +63,48 @@ export function webCapabilities(): ReminderCapabilities {
   return { permission, whenClosed: 'background-only', actions: false };
 }
 
+/**
+ * Delivery seam (task 0279, phone build): the phone replaces the tab timer + browser Notifications with OS-scheduled
+ * local notifications (`phone/nativeReminders.ts`). Unset on the web and desktop, so their behaviour is unchanged.
+ */
+export interface ReminderDelivery {
+  /** Rule sources to schedule ahead of time, and the live settings. Called once from `host.start()`. */
+  start(ctx: { sources: RuleSource[]; settings: () => NotificationSettings; timeZone: () => string }): Promise<void> | void;
+  stop(): void;
+  /** Settings changed: reschedule. */
+  refresh(): Promise<void> | void;
+  /** Latest known capabilities (cached; never prompts). */
+  capabilities(): ReminderCapabilities;
+  /** From a user gesture (the settings toggle). */
+  requestPermission(): Promise<ReminderPermission>;
+  /** Shows a test notification now. */
+  sendTest(content: { title: string; body: string }): Promise<void>;
+}
+
+let delivery: ReminderDelivery | null = null;
+
+/** The phone installs its native delivery before boot starts the host; `null` restores the web behaviour. */
+export function setReminderDelivery(native: ReminderDelivery | null): void {
+  const changed = delivery !== native;
+  delivery = native;
+  // The phone wires its native delivery asynchronously, possibly after boot already started (or skipped, as the WebView
+  // has no Notifications API) the host: a host that was asked to start restarts on the new delivery.
+  if (changed && native && startRequested) {
+    const h = singleton;
+    if (h) {
+      h.stop();
+      void h.start();
+    } else {
+      void getWebReminders().start();
+    }
+  }
+}
+
+/** True once the boot hook has asked for the host (whether or not the browser could show notifications then). */
+let startRequested = false;
+
 export function isWebNotificationsSupported(): boolean {
+  if (delivery) return delivery.capabilities().permission !== 'unsupported';
   return webCapabilities().permission !== 'unsupported';
 }
 
@@ -134,7 +176,7 @@ export function createWebReminderHost(opts: WebReminderHostOptions = {}): WebRem
     return {
       settings,
       sources: scheduler.listSources(),
-      capabilities: webCapabilities(),
+      capabilities: delivery ? delivery.capabilities() : webCapabilities(),
       timeZone: scheduler.timeZone(),
     };
   }
@@ -187,13 +229,22 @@ export function createWebReminderHost(opts: WebReminderHostOptions = {}): WebRem
     scheduler,
     start() {
       started ??= (async () => {
-        scheduler.registerSource(
-          createVotdSource({
+        const votd = createVotdSource({
             getVerseOfTheDay: opts.getVerseOfTheDay ?? (() => votdFetcher()),
             bookName: (book) => String(i18n.t(String(book), { ns: 'books' })),
             t: (key, params) => t(key, params),
-          }),
-        );
+          });
+        scheduler.registerSource(votd);
+        if (delivery) {
+          // Phone: the OS fires the notifications; no tab timer, no Web Lock.
+          const d = delivery;
+          const onLocale = (): void => publish();
+          i18n.on?.('languageChanged', onLocale);
+          removeListeners = () => i18n.off?.('languageChanged', onLocale);
+          await d.start({ sources: [votd], settings: () => settings, timeZone: () => scheduler.timeZone() });
+          publish();
+          return;
+        }
         removeListeners = install();
         // W-049: a source's label/description are read into the published state when it is built, which
         // can be before this language's catalog arrives (or before a language switch); republish when
@@ -239,6 +290,7 @@ export function createWebReminderHost(opts: WebReminderHostOptions = {}): WebRem
       releaseLock = null;
       leader = false;
       scheduler.stop();
+      delivery?.stop();
       removeListeners?.();
       removeListeners = null;
       started = null;
@@ -247,10 +299,16 @@ export function createWebReminderHost(opts: WebReminderHostOptions = {}): WebRem
       settings = normalizeNotificationSettings(next);
       saveNotificationSettings(settings);
       publish();
-      if (leader) await scheduler.refresh(); // other tabs pick the change up through the `storage` event
+      if (delivery) await delivery.refresh();
+      else if (leader) await scheduler.refresh(); // other tabs pick the change up through the `storage` event
       publish();
     },
     async requestPermission() {
+      if (delivery) {
+        const p = await delivery.requestPermission();
+        publish();
+        return p;
+      }
       if (!isWebNotificationsSupported()) return 'unsupported';
       try {
         await Notification.requestPermission();
@@ -263,6 +321,10 @@ export function createWebReminderHost(opts: WebReminderHostOptions = {}): WebRem
       return caps.permission;
     },
     async sendTest() {
+      if (delivery) {
+        await delivery.sendTest({ title: t('notifications.test.title'), body: t('notifications.test.body') });
+        return;
+      }
       await scheduler.presentNow(VOTD_SOURCE_ID, {
         title: t('notifications.test.title'),
         body: t('notifications.test.body'),
@@ -281,6 +343,7 @@ export function getWebReminders(opts?: WebReminderHostOptions): WebReminderHost 
 
 /** Boot hook: starts the host only when the browser can show notifications. */
 export async function startWebReminders(opts?: WebReminderHostOptions): Promise<void> {
+  startRequested = true;
   if (!isWebNotificationsSupported()) return;
   await getWebReminders(opts).start();
 }

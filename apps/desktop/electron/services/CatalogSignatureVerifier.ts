@@ -52,19 +52,13 @@
 import { createHash, createPublicKey, verify, type KeyObject } from 'crypto';
 
 import type { CatalogSignatureEntry, CatalogVerificationResult } from '@bible/core';
+import { MAX_CATALOG_SIGNATURES, readSignatureEntries } from '@bible/core/Data/Packs/packManifest';
 
 /** DER prefix for a 32-byte Ed25519 SPKI public key. */
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 
-/**
- * Most signatures one catalog may carry. A rotation needs two; the cap bounds
- * the verification work a hostile `.sig` can demand.
- */
-export const MAX_CATALOG_SIGNATURES = 8;
-
-const SHAPE_ERROR =
-  'Catalog signature has an invalid shape (expected publicKey, signature, ' +
-  'algorithm: "ed25519-sha256").';
+// `MAX_CATALOG_SIGNATURES` and `readSignatureEntries` live in @bible/core (shared with the phone).
+export { MAX_CATALOG_SIGNATURES, readSignatureEntries };
 
 export interface CatalogTrustOptions {
   /**
@@ -248,58 +242,6 @@ export function verifyDigestAgainstEntries(
     signers.push(entry.publicKey);
   }
   return { valid: true, signers };
-}
-
-/**
- * The primary signature followed by any in `signatures`, or a message saying
- * why the document is malformed. One malformed entry fails the whole file:
- * publishing tooling never writes one, so it is either a bug to surface or an
- * attack.
- *
- * Exported so `ModulePackSignature.ts` can parse a `pack.json.sig` with the
- * exact same shape rules as a `catalog.json.sig` (both use
- * `CatalogSignatureEntry`/`signatures[]`) without duplicating them.
- */
-export function readSignatureEntries(doc: unknown): CatalogSignatureEntry[] | string {
-  if (!isRecord(doc)) return SHAPE_ERROR;
-
-  const { signatures } = doc;
-  if (signatures !== undefined && !Array.isArray(signatures)) {
-    return 'Catalog signature "signatures" must be an array.';
-  }
-
-  const entries: unknown[] = [doc, ...((signatures as unknown[] | undefined) ?? [])];
-  if (entries.length > MAX_CATALOG_SIGNATURES) {
-    return `Catalog carries ${entries.length} signatures; at most ${MAX_CATALOG_SIGNATURES} are accepted.`;
-  }
-
-  for (const entry of entries) {
-    const problem = entryProblem(entry);
-    if (problem) return problem;
-  }
-  return entries as CatalogSignatureEntry[];
-}
-
-function entryProblem(entry: unknown): string | undefined {
-  if (
-    !isRecord(entry) ||
-    typeof entry.publicKey !== 'string' ||
-    typeof entry.signature !== 'string' ||
-    entry.algorithm !== 'ed25519-sha256'
-  ) {
-    return SHAPE_ERROR;
-  }
-  if (!/^[0-9a-f]{64}$/i.test(entry.publicKey)) {
-    return 'Catalog signature publicKey must be 64 hex characters (32-byte Ed25519 key).';
-  }
-  if (!/^[0-9a-f]{128}$/i.test(entry.signature)) {
-    return 'Catalog signature must be 128 hex characters (64-byte Ed25519 signature).';
-  }
-  return undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function equalsIgnoreCase(a: string, b: string): boolean {

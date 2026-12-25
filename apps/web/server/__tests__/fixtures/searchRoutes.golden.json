@@ -1,0 +1,124 @@
+{
+  "/api/search/keyword?q=love&pageSize=5": {
+    "status": 200,
+    "sha256": "2dd79660d9c3a5e85a03c6dd51367ce5121dafde8d770f7a9a4ad4bf2a836d81",
+    "total": 5,
+    "totalAvailable": 395,
+    "first": "Genesis 24:67"
+  },
+  "/api/search/keyword?q=love": {
+    "status": 200,
+    "sha256": "0bb6f0dec14eaf48d4882db0669d55b88a92f1ba5eb1e9bfb9582dbb67b388a6",
+    "total": 50,
+    "totalAvailable": 395,
+    "first": "Genesis 24:67"
+  },
+  "/api/search/keyword?q=faith%20hope&pageSize=20": {
+    "status": 200,
+    "sha256": "87ec62d2dd3fe4c91f803d5bc46af6ee04930e9ad9d5287ae3430bd1f8103845",
+    "total": 10,
+    "totalAvailable": 10,
+    "first": "Romans 5:2"
+  },
+  "/api/search/keyword?q=%22in%20the%20beginning%22&pageSize=10": {
+    "status": 200,
+    "sha256": "1ed5327735942584370470773e6d4d93141b04edc104c27fb5820314fce0bbc1",
+    "total": 10,
+    "totalAvailable": 19,
+    "first": "Genesis 1:1"
+  },
+  "/api/search/keyword?q=lovve&pageSize=10": {
+    "status": 200,
+    "sha256": "5bdd3cbc632e249b80bfdd6ed50f406d2b0f1540db890e9a8c7815323441f504",
+    "total": 10,
+    "totalAvailable": 395,
+    "first": "Genesis 24:67"
+  },
+  "/api/search/keyword?q=grace&modules=KJV&pageSize=7": {
+    "status": 200,
+    "sha256": "37983b82475a10a495bdcfa4d35abaf67cc3377373a34aacf034476f76beb7d1",
+    "total": 7,
+    "totalAvailable": 159,
+    "first": "Genesis 6:8"
+  },
+  "/api/search/keyword?q=grace&modules=nosuch%20bible": {
+    "status": 200,
+    "sha256": "207faa8d5c525980f99c5448e11c70b26fe91852c006bceb4c96f8729a168875",
+    "total": 0,
+    "totalAvailable": 0
+  },
+  "/api/search/keyword?q=%2Fa%2B%2F": {
+    "status": 400,
+    "sha256": "6b413002629d0717d28b576220441da4fa9fdeac7de13431b84df8af7013cc32",
+    "first": "Pattern (regular expression) search is not available here"
+  },
+  "/api/search/keyword?q=lord&pageSize=abc": {
+    "status": 200,
+    "sha256": "9f86b75a97e26cb221cf9db08442b69dd7d4b931a4c05f224c19a4ca2cd26fe8",
+    "total": 50,
+    "totalAvailable": 5000,
+    "first": "Genesis 2:4"
+  },
+  "/api/search/keyword?q=lord&pageSize=99999": {
+    "status": 200,
+    "sha256": "ca29c20f9bed31ff6c737be3c33b2dfdfb4a38f0e5d94d05402ce2196e149a78",
+    "total": 5000,
+    "totalAvailable": 5000,
+    "first": "Genesis 2:4"
+  },
+  "/api/search/keyword": {
+    "status": 400,
+    "sha256": "98c3d4623e46eebc16e5e9fd9f3aae399e133a376dd868be5e4eceeb0180f5b0",
+    "first": "Query parameter \"q\" is required and must be 512 characters or fewer"
+  },
+  "/api/search/strongs?number=G25&maxResults=10": {
+    "status": 200,
+    "sha256": "a86f994f4c9cb9d637867bd0ae12ce2d4d517d8b915481cac031f3f89c017093",
+    "total": 10,
+    "totalAvailable": 109,
+    "first": "Matthew 5:43"
+  },
+  "/api/search/strongs?number=G25&maxResults=10&includeRelated=true": {
+    "status": 200,
+    "sha256": "3beb76857ff74193a13e68e2f8adeccb266358efc9ad4ce2ff4466521a26c875",
+    "total": 10,
+    "totalAvailable": 297,
+    "first": "Matthew 3:17"
+  },
+  "/api/search/strongs?number=H7225&scope=1&maxResults=20": {
+    "status": 200,
+    "sha256": "f9afcdd7d8625f03f00891609a70dc6daeb99df5639905f7d49cd3e345d4ff3f",
+    "total": 3,
+    "totalAvailable": 3,
+    "first": "Genesis 1:1"
+  },
+  "/api/search/strongs?number=H3068": {
+    "status": 200,
+    "sha256": "ef5d13b678fc6ba99a9aca2c8fd786e71c3cfe508b94270f30a11d9d5f860557",
+    "total": 100,
+    "totalAvailable": 5520,
+    "first": "Genesis 2:4"
+  },
+  "/api/search/strongs?number=H3068&maxResults=garbage": {
+    "status": 200,
+    "sha256": "ef5d13b678fc6ba99a9aca2c8fd786e71c3cfe508b94270f30a11d9d5f860557",
+    "total": 100,
+    "totalAvailable": 5520,
+    "first": "Genesis 2:4"
+  },
+  "/api/search/strongs?number=zzz": {
+    "status": 400,
+    "sha256": "87447b827c0d5d15b87fe0ab763faf4413bdf4640ba01994c3d340d8f9466af8",
+    "first": "Invalid Strong's number: zzz"
+  },
+  "/api/search/strongs?number=G25&scope=1.5": {
+    "status": 400,
+    "sha256": "befb203a5eedef51d4fba7a52c6d32513586cf012a96636d3aded578c03eee5d",
+    "first": "Query parameter \"scope\" must be a book number from 1 to 66"
+  },
+  "/api/search/strongs": {
+    "status": 400,
+    "sha256": "f5e7d547494736b613dcb840429b72ae63bd579a7c9b63aae5a4c466a1c23309",
+    "first": "Query parameter \"number\" is required (e.g., G25, H7225)"
+  }
+}

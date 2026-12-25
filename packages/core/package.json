@@ -29,6 +29,8 @@
   },
   "scripts": {
     "build": "tsc && node scripts/copy-assets.js",
+    "gen:sql": "node scripts/gen-sql-modules.mjs",
+    "gen:sql:check": "node scripts/gen-sql-modules.mjs --check",
     "watch": "tsc --watch",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
@@ -62,9 +64,11 @@
     "vitest": "^4.1.11"
   },
   "dependencies": {
+    "@noble/ed25519": "^3.3.0",
     "@zxcvbn-ts/core": "^3.0.4",
     "@zxcvbn-ts/language-common": "^3.0.4",
     "fflate": "^0.8.3",
+    "fzstd": "^0.1.1",
     "hash-wasm": "^4.12.0"
   }
 }

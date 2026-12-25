@@ -9,7 +9,7 @@ import type { AudioSystem } from '../audioStore';
 import { moduleStore } from '../../../stores/moduleStore';
 import { offlineStore } from '../../../stores/offlineStore';
 import { trackDownloads } from './offlineAudio';
-import { findModuleManifest, installModuleAsset, refreshModuleCatalog } from '../../../offline/moduleAssets';
+import { ModuleConfirmRequiredError, findModuleManifest, installModuleAsset, refreshModuleCatalog } from '../../../offline/moduleAssets';
 
 export interface AudioDownloadsHandle {
   recordings: NonNullable<AudioSystem['recordings']>;
@@ -36,6 +36,11 @@ export async function ensureModuleText(module: string, signal: AbortSignal): Pro
     await installModuleAsset(module, { pinned: true, signal });
   } catch (e) {
     if (e instanceof AssetError && e.code === 'not-found') return;
+    // Phone: a large module needs an explicit confirmation; read it online instead of failing the audio download.
+    if (e instanceof ModuleConfirmRequiredError) {
+      console.info(`[audio] ${module} text not downloaded: needs confirmation`);
+      return;
+    }
     throw e;
   }
 }

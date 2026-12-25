@@ -1,5 +1,6 @@
 import { Store } from './Store';
-import type { NewlineHandling } from '@bible/core/browser';
+import type { NewlineHandling, Providers } from '@bible/core/browser';
+import { getDictionaryProvider, setDictionaryProvider } from '../providers/dictionarySeam';
 
 /** Entries each dictionary browse "Load more" fetches (server caps at 1,000). */
 export const BROWSE_LOAD_MORE_LIMIT = 1000;
@@ -132,7 +133,6 @@ function otherLexiconNumber(moduleAbbr: string, query: string): string | null {
 }
 
 class DictionaryStore extends Store {
-  private baseUrl = '';
   /** True when the module list fetch failed (offline/server error), so the UI can offer Retry. */
   modulesLoadFailed = false;
   private onlineListenerAdded = false;
@@ -174,8 +174,13 @@ class DictionaryStore extends Store {
     return this.reqSeq.get(key) === n;
   }
 
-  init(baseUrl: string): void {
-    this.baseUrl = baseUrl;
+  private get provider(): Providers.IDictionaryDataProvider {
+    return getDictionaryProvider();
+  }
+
+  /** `provider`: the boot's dictionary provider (server-backed on web, on-device on the phone). */
+  init(_baseUrl: string, provider?: Providers.IDictionaryDataProvider): void {
+    if (provider) setDictionaryProvider(provider);
     this.restoreSession();
     // Ensure home tab exists at index 0
     if (!this.tabs.find(t => t.id === DICT_HOME_TAB_ID)) {
@@ -197,13 +202,10 @@ class DictionaryStore extends Store {
     if (this.modulesLoaded) return;
     let failed = true;
     try {
-      const res = await fetch(`${this.baseUrl}/api/dictionary/available`);
-      if (res.ok) {
-        const list = (await res.json()) as DictionaryModule[];
-        this.modules = list.map(m => ({ ...m, name: friendlyDictionaryName(m.abbreviation, m.name) }));
-        this.modulesLoaded = true;
-        failed = false;
-      }
+      const list = await this.provider.getAvailable();
+      this.modules = list.map(m => ({ ...m, name: friendlyDictionaryName(m.abbreviation, m.name) }));
+      this.modulesLoaded = true;
+      failed = false;
     } catch { /* ignore */ }
     this.modulesLoadFailed = failed;
     this.notify();
@@ -380,14 +382,9 @@ class DictionaryStore extends Store {
 
     this.homeSearchTimer = setTimeout(async () => {
       try {
-        const res = await fetch(
-          `${this.baseUrl}/api/dictionary/search?q=${encodeURIComponent(query.trim())}`
-        );
-        if (res.ok) {
-          const data = await res.json();
-          if (!this.isCurrentReq('home', homeReq)) return;
-          this.homeSuggestions = data;
-        }
+        const data = await this.provider.searchAll(query.trim());
+        if (!this.isCurrentReq('home', homeReq)) return;
+        this.homeSuggestions = data;
       } catch {
         if (!this.isCurrentReq('home', homeReq)) return;
         this.homeSuggestions = [];
@@ -465,26 +462,20 @@ class DictionaryStore extends Store {
         return;
       }
       try {
-        const res = await fetch(
-          `${this.baseUrl}/api/dictionary/${tab.moduleAbbr}/search?q=${encodeURIComponent(query.trim())}`
-        );
-        if (res.ok) {
-          const data = await res.json();
-          if (!this.isCurrentReq(`search:${tabId}`, searchReq)) return;
-          state.suggestions = data;
-          state.searchError = null;
-        } else {
-          if (!this.isCurrentReq(`search:${tabId}`, searchReq)) return;
-          // A failed request used to leave the previous suggestions on screen
-          // and say nothing, which is indistinguishable from "no matches" —
-          // the reason a search that errored looked like it did nothing.
-          state.suggestions = [];
-          state.searchError = `Search failed (${res.status}).`;
-        }
-      } catch {
+        const data = await this.provider.search(tab.moduleAbbr, query.trim());
+        if (!this.isCurrentReq(`search:${tabId}`, searchReq)) return;
+        state.suggestions = data;
+        state.searchError = null;
+      } catch (err) {
         if (!this.isCurrentReq(`search:${tabId}`, searchReq)) return;
         state.suggestions = [];
-        state.searchError = 'Search failed. Check your connection and try again.';
+        // A failed request used to leave the previous suggestions on screen
+        // and say nothing, which is indistinguishable from "no matches" —
+        // the reason a search that errored looked like it did nothing.
+        const status = (err as { status?: unknown } | null)?.status;
+        state.searchError = typeof status === 'number'
+          ? `Search failed (${status}).`
+          : 'Search failed. Check your connection and try again.';
       }
       state.searchLoading = false;
       state.searchCompleted = true;
@@ -529,17 +520,9 @@ class DictionaryStore extends Store {
     this.notify();
 
     try {
-      const res = await fetch(
-        `${this.baseUrl}/api/dictionary/${tab.moduleAbbr}/entry/${encodeURIComponent(entryKey)}`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (!this.isCurrentReq(`entry:${tabId}`, entryReq)) return;
-        state.entry = data;
-      } else {
-        if (!this.isCurrentReq(`entry:${tabId}`, entryReq)) return;
-        state.entry = null;
-      }
+      const data = await this.provider.getEntry(tab.moduleAbbr, entryKey);
+      if (!this.isCurrentReq(`entry:${tabId}`, entryReq)) return;
+      state.entry = data;
     } catch {
       if (!this.isCurrentReq(`entry:${tabId}`, entryReq)) return;
       state.entry = null;
@@ -574,16 +557,14 @@ class DictionaryStore extends Store {
     if (!tab || tab.id === DICT_HOME_TAB_ID) return;
 
     try {
-      const res = await fetch(`${this.baseUrl}/api/dictionary/${tab.moduleAbbr}/letters`);
-      if (res.ok) {
-        const state = this.getTabState(tabId);
-        state.browseLetters = await res.json();
-        // Auto-select first letter and load entries
-        if (state.browseLetters && state.browseLetters.length > 0 && !state.browseLetter) {
-          this.loadBrowseEntries(tabId, state.browseLetters[0].letter);
-        }
-        this.notify();
+      const letters = await this.provider.getLetters(tab.moduleAbbr);
+      const state = this.getTabState(tabId);
+      state.browseLetters = letters;
+      // Auto-select first letter and load entries
+      if (state.browseLetters && state.browseLetters.length > 0 && !state.browseLetter) {
+        this.loadBrowseEntries(tabId, state.browseLetters[0].letter);
       }
+      this.notify();
     } catch { /* ignore */ }
   }
 
@@ -598,15 +579,10 @@ class DictionaryStore extends Store {
     this.notify();
 
     try {
-      const res = await fetch(
-        `${this.baseUrl}/api/dictionary/${tab.moduleAbbr}/browse?letter=${encodeURIComponent(letter)}&limit=50`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        state.browseEntries = data.entries;
-        state.browseTotal = data.total;
-        state.browseOffset = data.entries.length;
-      }
+      const data = await this.provider.browse(tab.moduleAbbr, letter, 50);
+      state.browseEntries = data.entries;
+      state.browseTotal = data.total;
+      state.browseOffset = data.entries.length;
     } catch {
       state.browseEntries = [];
     }
@@ -626,14 +602,9 @@ class DictionaryStore extends Store {
     this.notify();
 
     try {
-      const res = await fetch(
-        `${this.baseUrl}/api/dictionary/${tab.moduleAbbr}/browse?letter=${encodeURIComponent(state.browseLetter)}&limit=${BROWSE_LOAD_MORE_LIMIT}&offset=${state.browseOffset}`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        state.browseEntries = [...state.browseEntries, ...data.entries];
-        state.browseOffset = state.browseEntries.length;
-      }
+      const data = await this.provider.browse(tab.moduleAbbr, state.browseLetter, BROWSE_LOAD_MORE_LIMIT, state.browseOffset);
+      state.browseEntries = [...state.browseEntries, ...data.entries];
+      state.browseOffset = state.browseEntries.length;
     } catch { /* ignore */ }
 
     state.browseLoading = false;
@@ -652,17 +623,12 @@ class DictionaryStore extends Store {
     const adjReq = this.bumpReq(`adj:${tabId}`);
 
     try {
-      const res = await fetch(
-        `${this.baseUrl}/api/dictionary/${tab.moduleAbbr}/adjacent/${encodeURIComponent(entryKey)}`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        // W-026: a newer entry's neighbours must not be overwritten by this one's.
-        if (!this.isCurrentReq(`adj:${tabId}`, adjReq)) return;
-        state.adjacentPrev = data.prev;
-        state.adjacentNext = data.next;
-        this.notify();
-      }
+      const data = await this.provider.getAdjacent(tab.moduleAbbr, entryKey);
+      // W-026: a newer entry's neighbours must not be overwritten by this one's.
+      if (!this.isCurrentReq(`adj:${tabId}`, adjReq)) return;
+      state.adjacentPrev = data.prev;
+      state.adjacentNext = data.next;
+      this.notify();
     } catch { /* ignore */ }
   }
 

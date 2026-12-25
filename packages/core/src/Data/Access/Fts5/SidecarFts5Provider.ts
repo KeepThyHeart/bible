@@ -71,14 +71,14 @@
  * `PRAGMA`, or `VACUUM`.
  */
 
-// Namespace imports, not named ones - same reason `Data/Schema/loadSchemaSql`
-// documents: this module is reachable from the core index barrel, which the
-// desktop renderer bundles, and Vite stubs Node builtins there with a module
-// that has no named exports.
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+// No `fs`/`path` import: filesystem access goes through an injected
+// `IIndexFileSystem` (default: `nodeIndexFs()`, which resolves Node's modules
+// lazily), so this file is bundle-safe for the browser/phone build.
+import { IIndexFileSystem, IndexFileStat } from './IIndexFileSystem';
+import { nodeIndexFs } from './nodeIndexFs';
 
 import { ISql } from '../../Core/ISql';
+import { yieldToHost } from '../../Core/yieldToHost';
 import { PassageRange } from '../../../Api/ApiTypes';
 import { VerseId } from '../../Core/Types';
 import { KeywordCapability, KeywordFeatures } from '../Capabilities';
@@ -152,6 +152,8 @@ export interface SidecarFts5Config {
    * that was going to succeed.
    */
   stalePartAgeMs?: number;
+  /** Filesystem the index directory lives on. Defaults to the Node one. */
+  fs?: IIndexFileSystem;
 }
 
 // ---------------------------------------------------------------------------
@@ -291,6 +293,7 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
   private readonly indexDir: string;
   private readonly openDatabase: SidecarDatabaseOpener;
   private readonly stalePartAgeMs: number;
+  private readonly fs: IIndexFileSystem;
 
   /**
    * Targets whose last `build()` failed, and why. In-memory and
@@ -308,6 +311,7 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
     this.indexDir = config.indexDir;
     this.openDatabase = config.openDatabase;
     this.stalePartAgeMs = config.stalePartAgeMs ?? DEFAULT_STALE_PART_AGE_MS;
+    this.fs = config.fs ?? nodeIndexFs();
   }
 
   // -------------------------------------------------------------------------
@@ -435,7 +439,7 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
     const key = indexTargetKey(target);
     const { finalPath, partPath } = this.paths(target);
 
-    if (!fileExists(finalPath)) {
+    if (!this.fileExists(finalPath)) {
       // A `.kwi.part` and no `.kwi` means a build was interrupted. It is never
       // opened and never mistaken for an index; it is swept once it is old
       // enough to be certainly nobody's work in progress.
@@ -449,7 +453,7 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
       // Design doc §4.4: delete the file and allow a rebuild. Keeping it would
       // mean every future status check pays the same failed open and the user
       // never gets a working index back.
-      removeFile(finalPath);
+      this.removeFile(finalPath);
       this.sweepStalePart(partPath, key);
       return this.unbuiltOrFailed(key);
     }
@@ -556,7 +560,7 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
    *    measured optimize-then-vacuum shrinking a real index by ~20% versus
    *    optimize alone: `optimize` merges the FTS5 b-tree segments, and only
    *    then does `VACUUM` have dead pages worth reclaiming.
-   * 5. Write `kwi_meta`, close, and `fs.renameSync` the `.part` onto the final
+   * 5. Write `kwi_meta`, close, and `IIndexFileSystem.rename` the `.part` onto the final
    *    name. A rename within one directory is atomic on every filesystem this
    *    app runs on, which is what makes "a `.kwi` exists" mean "a COMPLETE
    *    `.kwi` exists" - the invariant the whole state machine rests on. Copy
@@ -591,14 +595,14 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
     this.building.add(key);
     try {
       this.assertIndexDirWritable(target);
-      removeFile(partPath);
+      this.removeFile(partPath);
 
       await this.writeIndexFile(src, partPath, onProgress, signal);
-      fs.renameSync(partPath, finalPath);
+      this.fs.rename(partPath, finalPath);
 
       this.failures.delete(key);
     } catch (error) {
-      removeFile(partPath);
+      this.removeFile(partPath);
 
       if (error instanceof SidecarIndexBuildAbortedError) {
         // Aborted is not failed: leave the target `unbuilt` and retryable.
@@ -673,7 +677,7 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
           flush();
           // Let the host serve other work (IPC, UI) between batches instead of
           // holding the event loop for the whole build of a large module.
-          await new Promise<void>((resolve) => setImmediate(resolve));
+          await yieldToHost();
         }
       }
       flush();
@@ -736,8 +740,8 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
   async prune(target: IndexTarget): Promise<void> {
     if (this.unsupportedReason(target) !== null) return;
     const { finalPath, partPath } = this.paths(target);
-    removeFile(finalPath);
-    removeFile(partPath);
+    this.removeFile(finalPath);
+    this.removeFile(partPath);
     this.failures.delete(indexTargetKey(target));
   }
 
@@ -768,7 +772,7 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
 
     let names: string[];
     try {
-      names = fs.readdirSync(this.indexDir);
+      names = this.fs.list(this.indexDir);
     } catch {
       // No index directory means no orphans. Nothing to do, and nothing worth
       // failing a boot scan over.
@@ -781,17 +785,17 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
     }
 
     for (const name of names) {
-      const full = path.join(this.indexDir, name);
+      const full = this.fs.join(this.indexDir, name);
 
       // `.kwi.part` also ends with `.part`, never with `.kwi` - test it first.
       if (name.endsWith(PART_EXTENSION)) {
         if (this.isBuildingPart(name, protectedParts)) continue;
-        if (!keepFiles.has(name) || this.partIsStale(full)) removeFile(full);
+        if (!keepFiles.has(name) || this.partIsStale(full)) this.removeFile(full);
         continue;
       }
 
       if (!name.endsWith(KWI_EXTENSION)) continue;
-      if (!keepFiles.has(name)) removeFile(full);
+      if (!keepFiles.has(name)) this.removeFile(full);
     }
 
     for (const key of [...this.failures.keys()]) {
@@ -836,7 +840,7 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
   }
 
   private paths(target: IndexTarget): { finalPath: string; partPath: string } {
-    const stem = path.join(this.indexDir, this.fileStem(target));
+    const stem = this.fs.join(this.indexDir, this.fileStem(target));
     return { finalPath: stem + KWI_EXTENSION, partPath: stem + PART_EXTENSION };
   }
 
@@ -846,18 +850,14 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
     // location, which this provider knows nothing about). A missing one is a
     // wiring bug that should surface as a clear error on the first build, not
     // as a directory quietly appearing somewhere unexpected.
-    let stat: fs.Stats;
-    try {
-      stat = fs.statSync(this.indexDir);
-    } catch {
+    const stat = this.fs.stat(this.indexDir);
+    if (stat === null) {
       throw new SidecarIndexBuildError(target, `index directory does not exist: ${this.indexDir}`);
     }
-    if (!stat.isDirectory()) {
+    if (!stat.isDirectory) {
       throw new SidecarIndexBuildError(target, `index directory is not a directory: ${this.indexDir}`);
     }
-    try {
-      fs.accessSync(this.indexDir, fs.constants.W_OK);
-    } catch {
+    if (!this.fs.canWrite(this.indexDir)) {
       throw new SidecarIndexBuildError(target, `index directory is not writable: ${this.indexDir}`);
     }
   }
@@ -906,12 +906,28 @@ export class SidecarFts5Provider implements IKeywordIndexProvider {
   private sweepStalePart(partPath: string, key: string): void {
     if (this.building.has(key)) return;
     if (!this.partIsStale(partPath)) return;
-    removeFile(partPath);
+    this.removeFile(partPath);
+  }
+
+  private fileExists(filePath: string): boolean {
+    return this.fs.stat(filePath)?.isFile === true;
+  }
+
+  /** Delete if present; never throw. A file that is already gone is a success. */
+  private removeFile(filePath: string): void {
+    try {
+      this.fs.remove(filePath);
+    } catch {
+      // Locked on Windows, or removed by someone else between the check and the
+      // call. Either way there is nothing better to do here than carry on - the
+      // caller's own error (if any) is the interesting one.
+    }
   }
 
   private partIsStale(partPath: string): boolean {
     try {
-      const stat = fs.statSync(partPath);
+      const stat: IndexFileStat | null = this.fs.stat(partPath);
+      if (stat === null) return false;
       // `mtimeMs` carries sub-millisecond precision on Linux while `Date.now()`
       // is whole milliseconds, so a file written microseconds ago can report a
       // NEGATIVE age. Flooring the timestamp keeps "age >= 0" true for a
@@ -1104,25 +1120,6 @@ function toVerseId(value: number | null): VerseId | undefined {
 
 function throwIfAborted(signal: AbortSignal | undefined, target: IndexTarget): void {
   if (signal?.aborted) throw new SidecarIndexBuildAbortedError(target);
-}
-
-function fileExists(filePath: string): boolean {
-  try {
-    return fs.statSync(filePath).isFile();
-  } catch {
-    return false;
-  }
-}
-
-/** Delete if present; never throw. A file that is already gone is a success. */
-function removeFile(filePath: string): void {
-  try {
-    fs.rmSync(filePath, { force: true });
-  } catch {
-    // Locked on Windows, or removed by someone else between the check and the
-    // call. Either way there is nothing better to do here than carry on - the
-    // caller's own error (if any) is the interesting one.
-  }
 }
 
 function describeError(error: unknown): string {

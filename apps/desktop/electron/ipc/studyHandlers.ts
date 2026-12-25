@@ -20,10 +20,11 @@ import {
   SqliteModuleRepositoryFactory,
   nodeCodecRegistry,
   wrapSqlConnection,
-  stripOsisTags,
 } from '@bible/core';
 import type { ISql, ICodecRegistry, IModuleRepositoryFactory } from '@bible/core';
 import { ensureBibleRepository } from './bibleHandlers';
+import { toDesktopInterlinearWord } from './dto/bible';
+import { plainVerseTexts } from '@bible/core';
 import { getDataPath } from '../utils/appPaths';
 import { ipcHandler, IpcKnownError } from './handler-helper';
 import { getSharedMainDb } from '../services/sharedMainDb';
@@ -310,20 +311,7 @@ ipcHandler<[string, number], any[]>('bible:getInterlinearWords', async (abbrevia
       return [];
     }
 
-    const words = repo.getInterlinearWords(verseId);
-
-    return words.map(word => ({
-      wordPositionStart: word.wordPositionStart,
-      wordPositionEnd: word.wordPositionEnd,
-      // Some interlinear sources carry raw OSIS/SWORD XML markup (e.g. <divineName>)
-      // in original_word/gloss. Strip it here so it never reaches the renderer.
-      originalWord: word.originalWord ? stripOsisTags(word.originalWord) : '',
-      transliteration: word.transliteration,
-      strongsNumber: word.strongsNumber,
-      morphology: word.morphology,
-      lemma: word.lemma,
-      gloss: word.gloss ? stripOsisTags(word.gloss) : word.gloss
-    }));
+    return repo.getInterlinearWords(verseId).map(toDesktopInterlinearWord);
   } catch (error) {
     log.error('[studyHandlers] Error getting interlinear words:', error);
     return [];
@@ -336,38 +324,17 @@ ipcHandler<[string, number], any[]>('bible:getInterlinearWords', async (abbrevia
 ipcHandler<[string, number, number], Record<number, any[]>>(
   'bible:getInterlinearWordsForChapter',
   async (abbreviation, bookNumber, chapter) => {
-    const startTime = Date.now();
     try {
       const repo = await getCachedBibleRepo(abbreviation);
       if (!repo) {
         log.warn(`[studyHandlers] No Bible repository available for ${abbreviation}`);
         return {};
       }
-
-      const wordsMap = repo.getInterlinearWordsForChapter(bookNumber, chapter);
-      const queryTime = Date.now() - startTime;
-
-      // Convert Map to plain object for IPC transfer
+      // Map to plain object for IPC transfer
       const result: Record<number, any[]> = {};
-      let totalWords = 0;
-      wordsMap.forEach((words, verseId) => {
-        totalWords += words.length;
-        result[verseId] = words.map(word => ({
-          wordPositionStart: word.wordPositionStart,
-          wordPositionEnd: word.wordPositionEnd,
-          // See getInterlinearWords above: strip raw OSIS/SWORD XML markup.
-          originalWord: word.originalWord ? stripOsisTags(word.originalWord) : '',
-          transliteration: word.transliteration,
-          strongsNumber: word.strongsNumber,
-          morphology: word.morphology,
-          lemma: word.lemma,
-          gloss: word.gloss ? stripOsisTags(word.gloss) : word.gloss
-        }));
+      repo.getInterlinearWordsForChapter(bookNumber, chapter).forEach((words, verseId) => {
+        result[verseId] = words.map(toDesktopInterlinearWord);
       });
-
-      const totalTime = Date.now() - startTime;
-      log.info(`[studyHandlers] getInterlinearWordsForChapter(${abbreviation}, book=${bookNumber}, ch=${chapter}): ${totalWords} words across ${wordsMap.size} verses in ${queryTime}ms query / ${totalTime}ms total`);
-
       return result;
     } catch (error) {
       log.error('[studyHandlers] Error getting interlinear words for chapter:', error);
@@ -380,26 +347,13 @@ ipcHandler<[string, number, number], Record<number, any[]>>(
  * Check if a Bible module has interlinear data (returns fallback on error)
  */
 ipcHandler<[string], boolean>('bible:hasInterlinearData', async (abbreviation) => {
-  const handlerStart = Date.now();
-  log.info(`[studyHandlers] hasInterlinearData(${abbreviation}): handler entered`);
   try {
-    const repoStart = Date.now();
     const repo = await getCachedBibleRepo(abbreviation);
-    const repoTime = Date.now() - repoStart;
-
     if (!repo) {
-      log.warn(`[studyHandlers] hasInterlinearData: No Bible repository available for ${abbreviation} (repo lookup: ${repoTime}ms)`);
+      log.warn(`[studyHandlers] hasInterlinearData: No Bible repository available for ${abbreviation}`);
       return false;
     }
-
-    const queryStart = Date.now();
-    const hasData = repo.hasInterlinearData();
-    const queryTime = Date.now() - queryStart;
-    const totalTime = Date.now() - handlerStart;
-
-    log.info(`[studyHandlers] hasInterlinearData(${abbreviation}): ${hasData} (repo: ${repoTime}ms, query: ${queryTime}ms, total: ${totalTime}ms)`);
-
-    return hasData;
+    return repo.hasInterlinearData();
   } catch (error) {
     log.error('[studyHandlers] Error checking interlinear data:', error);
     return false;
@@ -498,16 +452,7 @@ ipcHandler<[string, number[]], { [key: number]: string }>(
         return {};
       }
 
-      const result: { [key: number]: string } = {};
-
-      for (const verseId of verseIds) {
-        const verse = repo.getVerse(verseId);
-        if (verse) {
-          result[verseId] = verse.textPlain || verse.text;
-        }
-      }
-
-      return result;
+      return plainVerseTexts(repo, verseIds);
     } catch (error) {
       log.error('[studyHandlers] Error getting verse texts:', error);
       return {};

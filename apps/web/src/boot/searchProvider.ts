@@ -19,7 +19,9 @@ export function getSearchProvider(
   ctx: Pick<ShellContext, 'baseUrl' | 'providers' | 'semanticMode' | 'remoteSearch'>,
 ): Promise<ISearchProvider> {
   if (!pending) {
-    pending = buildSearchProvider(ctx).then(provider => withOfflineKeywordSearch(
+    // The phone already searches on the device: there is no server to fall back from, and the wrapper's
+    // timeout would cut off a search that is waiting for its index to be built.
+    pending = buildSearchProvider(ctx).then(provider => import.meta.env.MODE === 'android' ? provider : withOfflineKeywordSearch(
       provider,
       async () => (await getOfflineBible(ctx)) as unknown as LocalKeywordSearcher,
     ));
@@ -46,6 +48,9 @@ function buildSearchProvider(
           remote: remote.via === 'browser' ? { url: remote.url, apiKey: remote.apiKey } : undefined,
         });
       }
+      // The phone answers keyword and Strong's search on the device (its providers' LocalSearchProvider) and has no
+      // browser meaning-search index, so it never takes the browser provider, whose keyword search calls /api.
+      if (import.meta.env.MODE === 'android') return ctx.providers.search;
       const browserSearchEnabled = ctx.semanticMode === 'browser' || settingsStore.browserSemanticSearch;
       if (!browserSearchEnabled) return ctx.providers.search;
       const { BrowserSearchProvider } = await import('../search/BrowserSearchProvider');

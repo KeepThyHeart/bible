@@ -1,0 +1,989 @@
+{
+ "bible:createUserCrossReference > created": {
+  "error": {
+   "code": "internal",
+   "message": "Execute failed: NOT NULL constraint failed: user_cross_reference.from_verse_id_start\nSQL: INSERT INTO user_cross_reference (\n         from_verse_id_start, from_verse_id_end, to_verse_id_start, to_verse_id_end, notes, metadata\n       ) VALUES (?, ?, ?, ?, ?, ?)"
+  },
+  "ok": false
+ },
+ "bible:createUserCrossReference > no user database": {
+  "error": {
+   "code": "not_found",
+   "message": "User database not found for nobody"
+  },
+  "ok": false
+ },
+ "bible:createUserCrossReference > read back": {
+  "ok": true,
+  "value": [
+   {
+    "createdDate": "2026-01-01T00:00:00Z",
+    "fromVerseId": 43003016,
+    "notes": "seeded note",
+    "toVerseId": 45005008,
+    "userXrefId": 1
+   }
+  ]
+ },
+ "bible:deleteUserCrossReference > already gone": {
+  "ok": true,
+  "value": {
+   "success": false
+  }
+ },
+ "bible:deleteUserCrossReference > deleted": {
+  "ok": true,
+  "value": {
+   "success": true
+  }
+ },
+ "bible:deleteUserCrossReference > no user database": {
+  "error": {
+   "code": "not_found",
+   "message": "User database not found for nobody"
+  },
+  "ok": false
+ },
+ "bible:deleteUserCrossReference > read back": {
+  "ok": true,
+  "value": []
+ },
+ "bible:getUserCrossReferences > no user database": {
+  "ok": true,
+  "value": []
+ },
+ "bible:getUserCrossReferences > seeded row": {
+  "ok": true,
+  "value": [
+   {
+    "createdDate": "2026-01-01T00:00:00Z",
+    "fromVerseId": 43003016,
+    "notes": "seeded note",
+    "toVerseId": 45005008,
+    "userXrefId": 1
+   }
+  ]
+ },
+ "study:getBatchVerseLinks > empty": {
+  "ok": true,
+  "value": {}
+ },
+ "study:getBatchVerseLinks > only the open xref module": {
+  "ok": true,
+  "value": {
+   "43003016": {
+    "books": [
+     {
+      "abbreviation": "BOOK1",
+      "moduleId": 10,
+      "moduleName": "Test Book",
+      "sections": [
+       {
+        "context": "see John 3:16",
+        "referenceId": 1,
+        "sectionId": 2,
+        "sectionTitle": "Section One"
+       }
+      ]
+     }
+    ],
+    "commentaries": {
+     "direct": [
+      {
+       "abbreviation": "MHC",
+       "entryId": 3,
+       "entryLevel": "verse",
+       "isOpen": false,
+       "moduleId": 3,
+       "moduleName": "Matthew Henry Concise",
+       "verseIdEnd": 43003016,
+       "verseIdStart": 43003016
+      }
+     ],
+     "mentions": []
+    },
+    "crossReferences": {
+     "modules": [
+      {
+       "abbreviation": "TSK",
+       "isOpen": true,
+       "moduleId": 9,
+       "moduleName": "Treasury of Scripture Knowledge",
+       "references": [
+        {
+         "notes": "love shown",
+         "toVerseId": 45005008,
+         "toVerseReference": "Rom 5:8",
+         "xrefId": 1
+        },
+        {
+         "notes": "__undefined__",
+         "toVerseId": 62004009,
+         "toVerseReference": "1 John 4:9",
+         "xrefId": 2
+        }
+       ]
+      }
+     ]
+    },
+    "userContent": {
+     "journals": [],
+     "notes": []
+    },
+    "userRefCount": 0,
+    "verseId": 43003016
+   }
+  }
+ },
+ "study:getBatchVerseLinks > three verses": {
+  "ok": true,
+  "value": {
+   "1001001": {
+    "books": [],
+    "commentaries": {
+     "direct": [
+      {
+       "abbreviation": "MHC",
+       "entryId": 1,
+       "entryLevel": "passage",
+       "isOpen": false,
+       "moduleId": 3,
+       "moduleName": "Matthew Henry Concise",
+       "verseIdEnd": 1001002,
+       "verseIdStart": 1001001
+      }
+     ],
+     "mentions": []
+    },
+    "crossReferences": {
+     "modules": [
+      {
+       "abbreviation": "TSK",
+       "isOpen": false,
+       "moduleId": 9,
+       "moduleName": "Treasury of Scripture Knowledge",
+       "references": [
+        {
+         "notes": "the Word",
+         "toVerseId": 43001001,
+         "toVerseReference": "John 1:1",
+         "xrefId": 3
+        }
+       ]
+      }
+     ]
+    },
+    "userContent": {
+     "journals": [],
+     "notes": []
+    },
+    "userRefCount": 0,
+    "verseId": 1001001
+   },
+   "19023001": {
+    "books": [],
+    "commentaries": {
+     "direct": [],
+     "mentions": []
+    },
+    "crossReferences": {
+     "modules": []
+    },
+    "userContent": {
+     "journals": [],
+     "notes": []
+    },
+    "userRefCount": 0,
+    "verseId": 19023001
+   },
+   "43003016": {
+    "books": [
+     {
+      "abbreviation": "BOOK1",
+      "moduleId": 10,
+      "moduleName": "Test Book",
+      "sections": [
+       {
+        "context": "see John 3:16",
+        "referenceId": 1,
+        "sectionId": 2,
+        "sectionTitle": "Section One"
+       }
+      ]
+     }
+    ],
+    "commentaries": {
+     "direct": [
+      {
+       "abbreviation": "MHC",
+       "entryId": 3,
+       "entryLevel": "verse",
+       "isOpen": false,
+       "moduleId": 3,
+       "moduleName": "Matthew Henry Concise",
+       "verseIdEnd": 43003016,
+       "verseIdStart": 43003016
+      }
+     ],
+     "mentions": []
+    },
+    "crossReferences": {
+     "modules": [
+      {
+       "abbreviation": "TSK",
+       "isOpen": false,
+       "moduleId": 9,
+       "moduleName": "Treasury of Scripture Knowledge",
+       "references": [
+        {
+         "notes": "love shown",
+         "toVerseId": 45005008,
+         "toVerseReference": "Rom 5:8",
+         "xrefId": 1
+        },
+        {
+         "notes": "__undefined__",
+         "toVerseId": 62004009,
+         "toVerseReference": "1 John 4:9",
+         "xrefId": 2
+        }
+       ]
+      }
+     ]
+    },
+    "userContent": {
+     "journals": [],
+     "notes": []
+    },
+    "userRefCount": 0,
+    "verseId": 43003016
+   }
+  }
+ },
+ "study:getCommentaryMentions > fixture without verse_reference table": {
+  "error": {
+   "code": "internal",
+   "message": "Query failed: no such table: verse_reference\nSQL: SELECT vr.reference_id, vr.entry_id, vr.context, vr.position, ce.verse_id_start\n       FROM verse_reference vr\n       JOIN commentary_entry ce ON vr.entry_id = ce.entry_id\n       WHERE vr.verse_id_start <= ? AND (vr.verse_id_end IS NULL OR vr.verse_id_end >= ?)\n       ORDER BY ce.verse_id_start"
+  },
+  "ok": false
+ },
+ "study:getCommentaryMentions > unknown module id": {
+  "error": {
+   "code": "not_found",
+   "message": "Module 999 not found"
+  },
+  "ok": false
+ },
+ "study:getOverview > chapter without data": {
+  "ok": true,
+  "value": {
+   "available": true,
+   "commentary": [],
+   "crossrefs": {},
+   "entities": {},
+   "sections": [
+    "crossrefs"
+   ],
+   "source": "computed",
+   "topics": {}
+  }
+ },
+ "study:getOverview > genesis 1": {
+  "ok": true,
+  "value": {
+   "available": true,
+   "commentary": [],
+   "crossrefs": {
+    "1001001": [
+     {
+      "e": [
+       {
+        "n": "the Word",
+        "so": 1,
+        "tv": 43001001,
+        "tve": 43001003
+       }
+      ],
+      "g": {
+       "id": 2,
+       "ph": "In the beginning",
+       "so": 1
+      },
+      "src": "TSK"
+     }
+    ]
+   },
+   "entities": {},
+   "sections": [
+    "crossrefs"
+   ],
+   "source": "computed",
+   "topics": {}
+  }
+ },
+ "study:getOverview > john 3 again (served from the cache)": {
+  "ok": true,
+  "value": {
+   "available": true,
+   "commentary": [],
+   "crossrefs": {
+    "43003016": [
+     {
+      "e": [
+       {
+        "n": "love shown",
+        "so": 1,
+        "tv": 45005008,
+        "tve": 45005008
+       },
+       {
+        "so": 2,
+        "tv": 62004009,
+        "tve": 62004010
+       }
+      ],
+      "g": {
+       "id": 1,
+       "ph": "God so loved",
+       "so": 1
+      },
+      "src": "TSK"
+     }
+    ]
+   },
+   "entities": {},
+   "sections": [
+    "crossrefs"
+   ],
+   "source": "cache",
+   "topics": {}
+  }
+ },
+ "study:getOverview > john 3 computed": {
+  "ok": true,
+  "value": {
+   "available": true,
+   "commentary": [],
+   "crossrefs": {
+    "43003016": [
+     {
+      "e": [
+       {
+        "n": "love shown",
+        "so": 1,
+        "tv": 45005008,
+        "tve": 45005008
+       },
+       {
+        "so": 2,
+        "tv": 62004009,
+        "tve": 62004010
+       }
+      ],
+      "g": {
+       "id": 1,
+       "ph": "God so loved",
+       "so": 1
+      },
+      "src": "TSK"
+     }
+    ]
+   },
+   "entities": {},
+   "sections": [
+    "crossrefs"
+   ],
+   "source": "computed",
+   "topics": {}
+  }
+ },
+ "study:getVerseLinks > all modules": {
+  "ok": true,
+  "value": {
+   "books": [
+    {
+     "abbreviation": "BOOK1",
+     "moduleId": 10,
+     "moduleName": "Test Book",
+     "sections": [
+      {
+       "context": "see John 3:16",
+       "referenceId": 1,
+       "sectionId": 2,
+       "sectionTitle": "Section One"
+      }
+     ]
+    }
+   ],
+   "commentaries": {
+    "direct": [
+     {
+      "abbreviation": "MHC",
+      "entryId": 3,
+      "entryLevel": "verse",
+      "isOpen": false,
+      "moduleId": 3,
+      "moduleName": "Matthew Henry Concise",
+      "verseIdEnd": 43003016,
+      "verseIdStart": 43003016
+     }
+    ],
+    "mentions": []
+   },
+   "crossReferences": {
+    "modules": [
+     {
+      "abbreviation": "TSK",
+      "isOpen": false,
+      "moduleId": 9,
+      "moduleName": "Treasury of Scripture Knowledge",
+      "references": [
+       {
+        "notes": "love shown",
+        "toVerseId": 45005008,
+        "toVerseReference": "Rom 5:8",
+        "xrefId": 1
+       },
+       {
+        "notes": "__undefined__",
+        "toVerseId": 62004009,
+        "toVerseReference": "1 John 4:9",
+        "xrefId": 2
+       }
+      ]
+     }
+    ]
+   },
+   "userContent": {
+    "journals": [],
+    "notes": []
+   },
+   "userRefCount": 0,
+   "verseId": 43003016
+  }
+ },
+ "study:getVerseLinks > no links": {
+  "ok": true,
+  "value": {
+   "books": [],
+   "commentaries": {
+    "direct": [],
+    "mentions": []
+   },
+   "crossReferences": {
+    "modules": []
+   },
+   "userContent": {
+    "journals": [],
+    "notes": []
+   },
+   "userRefCount": 0,
+   "verseId": 19023001
+  }
+ },
+ "study:getVerseLinks > only the open commentary": {
+  "ok": true,
+  "value": {
+   "books": [
+    {
+     "abbreviation": "BOOK1",
+     "moduleId": 10,
+     "moduleName": "Test Book",
+     "sections": [
+      {
+       "context": "see John 3:16",
+       "referenceId": 1,
+       "sectionId": 2,
+       "sectionTitle": "Section One"
+      }
+     ]
+    }
+   ],
+   "commentaries": {
+    "direct": [
+     {
+      "abbreviation": "MHC",
+      "entryId": 3,
+      "entryLevel": "verse",
+      "isOpen": true,
+      "moduleId": 3,
+      "moduleName": "Matthew Henry Concise",
+      "verseIdEnd": 43003016,
+      "verseIdStart": 43003016
+     }
+    ],
+    "mentions": []
+   },
+   "crossReferences": {
+    "modules": [
+     {
+      "abbreviation": "TSK",
+      "isOpen": false,
+      "moduleId": 9,
+      "moduleName": "Treasury of Scripture Knowledge",
+      "references": [
+       {
+        "notes": "love shown",
+        "toVerseId": 45005008,
+        "toVerseReference": "Rom 5:8",
+        "xrefId": 1
+       },
+       {
+        "notes": "__undefined__",
+        "toVerseId": 62004009,
+        "toVerseReference": "1 John 4:9",
+        "xrefId": 2
+       }
+      ]
+     }
+    ]
+   },
+   "userContent": {
+    "journals": [],
+    "notes": []
+   },
+   "userRefCount": 0,
+   "verseId": 43003016
+  }
+ },
+ "tagGraph:getAssociationsForEntity > invalid category": {
+  "error": {
+   "code": "invalid_input",
+   "message": "Invalid category: must be one of people, places, objects, themes"
+  },
+  "ok": false
+ },
+ "tagGraph:getAssociationsForEntity > none": {
+  "ok": true,
+  "value": []
+ },
+ "tagGraph:getAssociationsForEntity > reverse side": {
+  "ok": true,
+  "value": [
+   {
+    "associationTypeId": "dwelt",
+    "confidence": "high",
+    "entity1Category": "places",
+    "entity1Id": "canaan",
+    "entity1Name": "Canaan",
+    "entity2Category": "people",
+    "entity2Id": "abraham",
+    "entity2Name": "Abraham",
+    "id": "a1",
+    "notes": "__undefined__",
+    "reciprocalName": "dwelt in",
+    "relationshipName": "home of",
+    "strength": 0.9
+   }
+  ]
+ },
+ "tagGraph:getAssociationsForEntity > with associations": {
+  "ok": true,
+  "value": [
+   {
+    "associationTypeId": "dwelt",
+    "confidence": "high",
+    "entity1Category": "people",
+    "entity1Id": "abraham",
+    "entity1Name": "Abraham",
+    "entity2Category": "places",
+    "entity2Id": "canaan",
+    "entity2Name": "Canaan",
+    "id": "a1",
+    "notes": "__undefined__",
+    "reciprocalName": "home of",
+    "relationshipName": "dwelt in",
+    "strength": 0.9
+   }
+  ]
+ },
+ "tagGraph:getEntity > invalid category": {
+  "error": {
+   "code": "invalid_input",
+   "message": "Invalid category: must be one of people, places, objects, themes"
+  },
+  "ok": false
+ },
+ "tagGraph:getEntity > missing": {
+  "ok": true,
+  "value": null
+ },
+ "tagGraph:getEntity > person": {
+  "ok": true,
+  "value": {
+   "category": "people",
+   "id": "abraham",
+   "name": "Abraham",
+   "nation": "Hebrew",
+   "notes": "Father of many",
+   "roles": [
+    "Patriarch"
+   ],
+   "tribe": "__undefined__"
+  }
+ },
+ "tagGraph:getEntity > place": {
+  "ok": true,
+  "value": {
+   "attributes": "__undefined__",
+   "category": "places",
+   "id": "canaan",
+   "modernName": "Israel",
+   "name": "Canaan",
+   "notes": "Promised land",
+   "parentId": "__undefined__"
+  }
+ },
+ "tagGraph:getEntity > theme": {
+  "ok": true,
+  "value": {
+   "attributes": "__undefined__",
+   "category": "themes",
+   "id": "covenant",
+   "name": "Covenant",
+   "notes": "Agreements with God",
+   "parentId": "__undefined__",
+   "traditions": "__undefined__"
+  }
+ },
+ "tagGraph:getEntityAliases > none": {
+  "ok": true,
+  "value": []
+ },
+ "tagGraph:getEntityAliases > person": {
+  "ok": true,
+  "value": [
+   "Abram"
+  ]
+ },
+ "tagGraph:getEntityAliases > place": {
+  "ok": true,
+  "value": [
+   "Land of Promise"
+  ]
+ },
+ "tagGraph:getEntityByName > alias": {
+  "ok": true,
+  "value": {
+   "category": "people",
+   "id": "abraham",
+   "name": "Abraham",
+   "notes": "Father of many"
+  }
+ },
+ "tagGraph:getEntityByName > exact": {
+  "ok": true,
+  "value": {
+   "category": "people",
+   "id": "abraham",
+   "name": "Abraham",
+   "notes": "Father of many"
+  }
+ },
+ "tagGraph:getEntityByName > missing": {
+  "ok": true,
+  "value": null
+ },
+ "tagGraph:getEntityByName > place": {
+  "ok": true,
+  "value": {
+   "category": "places",
+   "id": "canaan",
+   "name": "Canaan",
+   "notes": "Promised land"
+  }
+ },
+ "tagGraph:getEntityForTopic > invalid id": {
+  "error": {
+   "code": "internal",
+   "message": "Invalid topicId: must be a positive integer"
+  },
+  "ok": false
+ },
+ "tagGraph:getEntityForTopic > linked": {
+  "ok": true,
+  "value": {
+   "category": "people",
+   "id": "abraham",
+   "name": "Abraham",
+   "notes": "Father of many"
+  }
+ },
+ "tagGraph:getEntityForTopic > unlinked": {
+  "ok": true,
+  "value": null
+ },
+ "tagGraph:getFacetsForEntity > none": {
+  "ok": true,
+  "value": []
+ },
+ "tagGraph:getFacetsForEntity > with facet": {
+  "ok": true,
+  "value": [
+   {
+    "facetDisplayLabel": "Faith",
+    "facetId": 1,
+    "facetLabel": "faith",
+    "members": [
+     {
+      "facetId": 1,
+      "memberEntityCategory": "people",
+      "memberEntityId": "isaac",
+      "memberName": "Isaac",
+      "sortOrder": 1,
+      "sourceTopicId": 2
+     }
+    ],
+    "parentEntityCategory": "people",
+    "parentEntityId": "abraham",
+    "sourceModule": "NAVE",
+    "sourceTopicId": 2
+   }
+  ]
+ },
+ "tagGraph:getGenealogyDataset": {
+  "ok": true,
+  "value": {
+   "cases": [
+    {
+     "id": "case1",
+     "personIds": [
+      "abraham"
+     ],
+     "readings": [],
+     "text": "Some reading",
+     "title": "A case",
+     "verses": []
+    }
+   ],
+   "edges": [
+    {
+     "confidence": "high",
+     "from": "abraham",
+     "id": "r1",
+     "sortOrder": 1,
+     "to": "isaac",
+     "type": "father",
+     "verses": []
+    },
+    {
+     "confidence": "high",
+     "from": "sarah",
+     "id": "r2",
+     "sortOrder": 2,
+     "to": "isaac",
+     "type": "mother",
+     "verses": []
+    }
+   ],
+   "externalIds": {},
+   "lineages": [
+    {
+     "direction": "descending",
+     "id": "l1",
+     "kind": "genealogy",
+     "name": "Abraham to Isaac",
+     "range": {
+      "end": 1021003,
+      "start": 1021001
+     },
+     "steps": [
+      {
+       "personId": "abraham",
+       "verseId": 1021001
+      },
+      {
+       "personId": "isaac",
+       "verseId": 1021003
+      }
+     ]
+    }
+   ],
+   "module": "genealogy",
+   "persons": [
+    {
+     "aliases": [
+      "Abram"
+     ],
+     "firstRef": 1012001,
+     "id": "abraham",
+     "kind": "individual",
+     "name": "Abraham",
+     "nation": "Hebrew",
+     "notes": "Father of many",
+     "roles": [
+      "Patriarch"
+     ],
+     "sex": "male"
+    },
+    {
+     "firstRef": 1021001,
+     "id": "isaac",
+     "kind": "individual",
+     "name": "Isaac",
+     "nation": "Hebrew",
+     "notes": "Son of promise",
+     "sex": "male"
+    },
+    {
+     "id": "sarah",
+     "kind": "individual",
+     "name": "Sarah",
+     "nation": "Hebrew",
+     "sex": "female"
+    }
+   ],
+   "sources": [
+    {
+     "id": "src1",
+     "licence": "CC0",
+     "name": "Test Source"
+    }
+   ]
+  }
+ },
+ "tagGraph:getPeopleRelationships > none": {
+  "ok": true,
+  "value": []
+ },
+ "tagGraph:getPeopleRelationships > two parents": {
+  "ok": true,
+  "value": [
+   {
+    "confidence": "high",
+    "id": "r1",
+    "notes": "__undefined__",
+    "person1Id": "isaac",
+    "person1Name": "Isaac",
+    "person2Id": "abraham",
+    "person2Name": "Abraham",
+    "relationshipType": "son",
+    "relationshipTypeReciprocal": "father"
+   },
+   {
+    "confidence": "high",
+    "id": "r2",
+    "notes": "__undefined__",
+    "person1Id": "isaac",
+    "person1Name": "Isaac",
+    "person2Id": "sarah",
+    "person2Name": "Sarah",
+    "relationshipType": "son",
+    "relationshipTypeReciprocal": "mother"
+   }
+  ]
+ },
+ "tagGraph:getTopicLinksForEntity > all modules": {
+  "ok": true,
+  "value": [
+   {
+    "entityCategory": "people",
+    "entityId": "abraham",
+    "matchType": "exact",
+    "sourceModule": "NAVE",
+    "topicId": 2
+   }
+  ]
+ },
+ "tagGraph:getTopicLinksForEntity > invalid category": {
+  "error": {
+   "code": "invalid_input",
+   "message": "Invalid category: must be one of people, places, objects, themes"
+  },
+  "ok": false
+ },
+ "tagGraph:getTopicLinksForEntity > one module": {
+  "ok": true,
+  "value": [
+   {
+    "entityCategory": "people",
+    "entityId": "abraham",
+    "matchType": "exact",
+    "sourceModule": "NAVE",
+    "topicId": 2
+   }
+  ]
+ },
+ "tagGraph:getTopicLinksForEntity > other module": {
+  "ok": true,
+  "value": []
+ },
+ "tagGraph:getVersesForEntity > none": {
+  "ok": true,
+  "value": []
+ },
+ "tagGraph:getVersesForEntity > person": {
+  "ok": true,
+  "value": [
+   {
+    "endVerseId": 1012003,
+    "entityCategory": "people",
+    "entityId": "abraham",
+    "source": "reference",
+    "startVerseId": 1012001
+   }
+  ]
+ },
+ "tagGraph:getVersesForEntity > place": {
+  "ok": true,
+  "value": [
+   {
+    "endVerseId": 1012005,
+    "entityCategory": "places",
+    "entityId": "canaan",
+    "source": "reference",
+    "startVerseId": 1012005
+   }
+  ]
+ },
+ "tagGraph:searchEntities > all categories": {
+  "ok": true,
+  "value": [
+   {
+    "category": "people",
+    "id": "abraham",
+    "name": "Abraham",
+    "notes": "Father of many"
+   }
+  ]
+ },
+ "tagGraph:searchEntities > by alias": {
+  "ok": true,
+  "value": [
+   {
+    "category": "people",
+    "id": "abraham",
+    "name": "Abraham",
+    "notes": "Father of many"
+   }
+  ]
+ },
+ "tagGraph:searchEntities > invalid category": {
+  "error": {
+   "code": "invalid_input",
+   "message": "Invalid category: must be one of people, places, objects, themes"
+  },
+  "ok": false
+ },
+ "tagGraph:searchEntities > no hit": {
+  "ok": true,
+  "value": []
+ },
+ "tagGraph:searchEntities > two categories": {
+  "ok": true,
+  "value": [
+   {
+    "category": "places",
+    "id": "canaan",
+    "name": "Canaan",
+    "notes": "Promised land"
+   },
+   {
+    "category": "themes",
+    "id": "covenant",
+    "name": "Covenant",
+    "notes": "Agreements with God"
+   }
+  ]
+ }
+}

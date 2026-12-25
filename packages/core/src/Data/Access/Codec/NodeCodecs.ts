@@ -9,6 +9,7 @@
  */
 
 import { CodecRegistry } from './CodecRegistry';
+import { configureDefaultCodecRegistry } from './defaultRegistry';
 import { DeflateCodec } from './DeflateCodec';
 import { IContentCodec } from './IContentCodec';
 import { NoneCodec } from './NoneCodec';
@@ -58,3 +59,9 @@ export function nodeCodecRegistry(): CodecRegistry {
   }
   return shared;
 }
+
+// Loading the Node composition root makes it the process default, unless a
+// runtime (e.g. the phone worker) has already configured its own. The registry
+// is built lazily on first use, so merely importing this module never touches
+// `node:zlib` (the Electron renderer bundles it with built-ins stubbed to {}).
+configureDefaultCodecRegistry(() => nodeCodecRegistry(), false);

@@ -30,13 +30,22 @@
  * Files are sent as application/gzip with `no-transform` and no Content-Encoding, so the
  * compression middleware leaves them alone and the bytes match the declared sha256.
  *
+ * `?variant=full` (the Android app's packs) lists the FULL module instead of the lite one: a Bible is its
+ * source database (interlinear included) gzipped, every other type is already full. File URLs then carry the
+ * same query and versions start with `f` so a lite and a full copy never share a cache entry. Without the
+ * parameter the responses are exactly as before.
+ *
  * 404 unless the `offlineDownloads` or `offlineAutoDownload` site feature is on; the
  * server entry passes that as `extra.offlineEnabled` (boolean or `() => boolean`).
  */
 
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { existsSync, mkdirSync } from 'fs';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, statSync } from 'fs';
+import { readFile, rename, rm, writeFile } from 'fs/promises';
+import { createGzip } from 'zlib';
+import { createHash } from 'crypto';
+import { pipeline } from 'stream/promises';
 import { join } from 'path';
 import type { DatabaseManager } from '../DatabaseManager.js';
 import type { SiteSettings } from '../siteSettings.js';
@@ -83,6 +92,44 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return out;
 }
 
+/**
+ * The gzip of a module's source database as is (no lite copy), cached beside the lite packs under
+ * `<lite-cache>/offline-full/`, keyed on the source's mtime like `ensureOfflineFile`. Single-flight per file.
+ */
+const fullInflight = new Map<string, Promise<OfflineFile>>();
+
+function ensureFullFile(dbAbbr: string, dbPath: string, liteCacheDir: string): Promise<OfflineFile> {
+  const dir = join(liteCacheDir, 'offline-full');
+  const gz = join(dir, `${safeAbbr(dbAbbr)}.db.gz`);
+  const existing = fullInflight.get(gz);
+  if (existing) return existing;
+  const run = async (): Promise<OfflineFile> => {
+    mkdirSync(dir, { recursive: true });
+    const src = statSync(dbPath);
+    const sidecar = `${gz}.sha256`;
+    if (existsSync(gz) && existsSync(sidecar) && statSync(gz).mtimeMs >= src.mtimeMs && statSync(sidecar).mtimeMs >= src.mtimeMs) {
+      const sha = (await readFile(sidecar, 'utf8')).trim().split(/\s+/)[0] ?? '';
+      if (/^[0-9a-f]{64}$/.test(sha)) return { file: gz, size: statSync(gz).size, sha256: sha, storedSize: src.size };
+    }
+    const tmp = `${gz}.tmp-${process.pid}`;
+    try {
+      await pipeline(createReadStream(dbPath), createGzip({ level: 9 }), createWriteStream(tmp));
+      const hash = createHash('sha256');
+      await pipeline(createReadStream(tmp), hash);
+      const sha256 = hash.digest('hex');
+      await rename(tmp, gz);
+      await writeFile(sidecar, `${sha256}  ${safeAbbr(dbAbbr)}.db.gz\n`);
+      return { file: gz, size: statSync(gz).size, sha256, storedSize: src.size };
+    } catch (error) {
+      await rm(tmp, { force: true });
+      throw error;
+    }
+  };
+  const p = run().finally(() => fullInflight.delete(gz));
+  fullInflight.set(gz, p);
+  return p;
+}
+
 export function createOfflineRoutes(
   db: DatabaseManager,
   siteSettings: SiteSettings | null,
@@ -123,18 +170,24 @@ export function createOfflineRoutes(
     return out;
   }
 
-  const fileFor = (c: Candidate): Promise<OfflineFile> =>
-    ensureOfflineFile({ moduleType: c.mod.moduleType, abbreviation: c.dbAbbr }, { dbPath: c.dbPath, liteCacheDir });
+  const isFull = (req: Request): boolean => req.query.variant === 'full';
 
-  const versionOf = (f: OfflineFile): string => `s${f.sha256.slice(0, 16)}`;
+  /** Lite by default; the full source database of a Bible with `?variant=full` (other types are identical). */
+  const fileFor = (c: Candidate, full = false): Promise<OfflineFile> =>
+    full && c.mod.moduleType === 'bible'
+      ? ensureFullFile(c.dbAbbr, c.dbPath, liteCacheDir)
+      : ensureOfflineFile({ moduleType: c.mod.moduleType, abbreviation: c.dbAbbr }, { dbPath: c.dbPath, liteCacheDir });
+
+  const versionOf = (f: OfflineFile, full = false): string => `${full ? 'f' : 's'}${f.sha256.slice(0, 16)}`;
   const fileName = (c: Candidate): string => `${c.clientAbbr}.db.gz`;
 
-  router.get('/manifest', async (_req: Request, res: Response): Promise<void> => {
+  router.get('/manifest', async (req: Request, res: Response): Promise<void> => {
     try {
+      const full = isFull(req);
       const cands = candidates();
       const results = await mapLimit(cands, HASH_CONCURRENCY, async (c) => {
         try {
-          return await fileFor(c);
+          return await fileFor(c, full);
         } catch (error) {
           console.warn(`[Offline] Skipping ${c.dbAbbr}:`, error);
           return null;
@@ -146,7 +199,7 @@ export function createOfflineRoutes(
         const c = cands[i];
         const f = results[i];
         if (!f) continue;
-        const version = versionOf(f);
+        const version = versionOf(f, full);
         const name = fileName(c);
         assets.push({
           id: c.id,
@@ -157,7 +210,7 @@ export function createOfflineRoutes(
           size: f.size,
           files: [{
             path: name,
-            url: `files/${c.id}/${version}/${encodeURIComponent(name)}`,
+            url: `files/${c.id}/${version}/${encodeURIComponent(name)}${full ? '?variant=full' : ''}`,
             size: f.size,
             sha256: f.sha256,
             contentType: 'application/gzip',
@@ -186,8 +239,9 @@ export function createOfflineRoutes(
       const { id, version, name } = req.params;
       const c = candidates().find((x) => x.id === id);
       if (!c) { sendError(res, 404, ErrorCodes.NOT_FOUND, 'Not found'); return; }
-      const f = await fileFor(c);
-      if (version !== versionOf(f) || name !== fileName(c)) {
+      const full = isFull(req);
+      const f = await fileFor(c, full);
+      if (version !== versionOf(f, full) || name !== fileName(c)) {
         sendError(res, 404, ErrorCodes.NOT_FOUND, 'Not found');
         return;
       }

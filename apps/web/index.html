@@ -42,6 +42,8 @@
   -->
   <script>
     (function prefetchBoot() {
+      // The Android build answers from its on-device backend; there is no /api to prefetch.
+      if ('%MODE%' === 'android') return;
       // Must match `API_BASE` in src/utils/apiUrl.ts exactly, or the app will
       // ask for a URL that is not the one sitting in this map.
       var base = window.location.origin + '%BASE_PATH%'.replace(/\/$/, '');

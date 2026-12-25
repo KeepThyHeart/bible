@@ -319,6 +319,7 @@ export function SearchResultsPanel({ onNavigate, onOpenStrongsEntry }: SearchRes
             autoCorrect="off"
             class="search-panel-inline__mobile-input"
             placeholder={t('search.placeholder')}
+            aria-label={t('search.placeholder')}
             value={mobileQuery}
             onInput={(e) => setMobileQuery((e.target as HTMLInputElement).value)}
           />

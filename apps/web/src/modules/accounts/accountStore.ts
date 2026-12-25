@@ -110,6 +110,9 @@ const SIGNED_OUT: Sync.SyncStatus = { state: 'signed-out', pending: 0, opaque: 0
 
 /** The sync server's base: this origin plus the deployment's base path (`import.meta.env.BASE_URL`, no trailing slash). */
 export function defaultBaseUrl(basePath: string = import.meta.env?.BASE_URL ?? '/'): string {
+  // The phone app is served from its own origin, so its sync server comes from the build (task 0279).
+  const phoneServer = import.meta.env?.MODE === 'android' ? import.meta.env?.VITE_SERVER_URL : undefined;
+  if (phoneServer) return String(phoneServer).replace(/\/+$/, '');
   return location.origin + basePath.replace(/\/+$/, '');
 }
 

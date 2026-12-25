@@ -17,7 +17,6 @@ import {
   SqliteModuleRepositoryFactory,
   UserDataQuizProgressStore,
   UserDataRepository,
-  mergeCatalogs,
   nodeCodecRegistry,
   wrapSqlConnection,
 } from '@bible/core';
@@ -31,6 +30,7 @@ import type {
   QuizQuestion,
   QuizSessionSummary,
 } from '@bible/core/browser';
+import { QuizContentService } from '@bible/core';
 import { getDataPath, getUserModulesPath, resolveModulePath } from '../../utils/appPaths';
 import { IpcKnownError } from '../../ipc/result';
 import type { FeatureMainModule, ModuleIpc } from '../FeatureMainModule';
@@ -132,13 +132,14 @@ function loadModules(refresh = false): OpenQuiz[] {
   return found;
 }
 
+/** Desktop: no question cap, and no installed module answers empty instead of an error. */
+const content = new QuizContentService(() => loadModules().map((m) => m.repo), { maxQuestions: Infinity, emptyOk: true });
+
 function getCatalog(): QuizCatalog {
   const modules = loadModules(true);
   if (modules.length === 0) return { modules: [], coverage: [] };
   if (cachedCatalog) return cachedCatalog;
-  cachedCatalog = mergeCatalogs(
-    modules.map((m) => ({ modules: [m.repo.getInfo()], coverage: m.repo.getCoverage() })),
-  );
+  cachedCatalog = content.getCatalog();
   return cachedCatalog;
 }
 
@@ -240,13 +241,8 @@ function registerQuizIpc(ipc: ModuleIpc): void {
   ipc.handle('getQuestions', (rawPassages: unknown, rawFilter?: unknown): QuizQuestion[] => {
     const passages = parsePassages(rawPassages);
     const filter = parseFilter(rawFilter);
-    const byKey = new Map<string, QuizQuestion>();
-    for (const m of loadModules(true)) {
-      for (const q of m.repo.getQuestions(passages, filter)) {
-        if (!byKey.has(q.key)) byKey.set(q.key, q);
-      }
-    }
-    return [...byKey.values()];
+    loadModules(true); // re-probe so an install or removal shows up
+    return content.getQuestions(passages, filter);
   });
 
   ipc.handle('getStats', async (rawKeys: unknown): Promise<Record<string, QuizItemStat>> => {

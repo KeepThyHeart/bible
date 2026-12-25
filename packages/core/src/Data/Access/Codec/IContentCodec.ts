@@ -75,6 +75,13 @@ export interface IContentCodec {
   readonly needsDictionary: boolean;
 
   /**
+   * `false` when this codec cannot use a dictionary at all (fzstd). A module
+   * that carries a dictionary for such a codec is reported unsupported on this
+   * device. Absent means supported.
+   */
+  readonly dictionarySupported?: boolean;
+
+  /**
    * A new codec of the same kind bound to `dict`, or - for `null` - an
    * unbound one. Never mutates the receiver.
    *

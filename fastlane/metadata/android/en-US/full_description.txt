@@ -1,0 +1,9 @@
+Keep Thy Heart Bible is a Bible reader and study app. It is open source (GPL-3.0-or-later).
+
+- Read Bible translations and other modules stored in SQLite files, offline once they are on the device.
+- Keep your notes, highlights and reading plans in a database on the device. It is encrypted, and the key is held by the Android Keystore.
+- Reading plans and study tools are kept on your device. The app does not need an account to read.
+
+The app is a Capacitor wrapper around the same web client that runs in a browser, plus a few native pieces for storage, file import and notifications.
+
+Source code, issues and the full changelog: https://github.com/KeepThyHeart/bible

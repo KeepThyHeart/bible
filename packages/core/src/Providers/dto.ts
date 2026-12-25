@@ -457,3 +457,73 @@ export interface TagGraphTopicLinkData {
   source_name?: string;
   verse_count?: number;
 }
+
+// ---------------------------------------------------------------------------
+// Dictionary (task 0279 round 2, C1): the web `/api/dictionary/*` wire shapes.
+// ---------------------------------------------------------------------------
+
+/** How a dictionary module's entry text treats newlines (module_info.metadata). */
+export type DictionaryNewlineHandling = 'significant' | 'insignificant';
+
+export interface DictionaryModuleData {
+  abbreviation: string;
+  name: string;
+  language_code: string;
+}
+
+export interface DictionaryEntryData {
+  entry_key: string;
+  word: string;
+  transliteration?: string;
+  pronunciation?: string;
+  part_of_speech?: string;
+  definition?: string;
+  etymology?: string;
+  usage_notes?: string;
+  semantic_range?: string;
+  related_words?: string[];
+  example_verses?: string[];
+  /** The module's declared `newline_handling`; absent when it declares none. */
+  newline_handling?: DictionaryNewlineHandling;
+}
+
+/** A cross-dictionary (Home) search hit. */
+export interface DictionaryHomeSuggestionData {
+  entry_key: string;
+  word: string;
+  transliteration?: string;
+  definition?: string;
+  part_of_speech?: string;
+  module_abbr: string;
+  module_name: string;
+}
+
+/** A search hit within one dictionary. */
+export interface DictionaryTabSuggestionData {
+  entry_key: string;
+  word: string;
+  transliteration?: string;
+  definition?: string;
+  part_of_speech?: string;
+}
+
+export interface DictionaryLetterData {
+  letter: string;
+  count: number;
+}
+
+export interface DictionaryBrowseEntryData {
+  entry_key: string;
+  word: string;
+}
+
+export interface DictionaryBrowseData {
+  entries: DictionaryBrowseEntryData[];
+  total: number;
+  letter?: string | null;
+}
+
+export interface DictionaryAdjacentData {
+  prev: DictionaryBrowseEntryData | null;
+  next: DictionaryBrowseEntryData | null;
+}

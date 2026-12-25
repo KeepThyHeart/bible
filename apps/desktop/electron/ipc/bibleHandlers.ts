@@ -1,11 +1,13 @@
 import { IpcMain } from 'electron';
 import { missingModuleError } from './moduleErrors';
 import log from 'electron-log/main';
-import { VerseIdHelper, formatVerseText, displayVersificationOf } from '@bible/core';
+import { displayVersificationOf } from '@bible/core';
 import type { BibleRepository } from '@bible/core';
 import { getSharedModuleMetadataRepo, getSharedBookRepo } from '../services/sharedMainDb';
 import { ModuleLoader } from '../services/ModuleLoader';
 import { ipcHandler } from './handler-helper';
+import { toDesktopVerse } from './dto/bible';
+import { registerDesktopLoader } from '../services/coreServices';
 import { validateAbbreviation, validateBookNumber, validateChapter, validateVerseId, validateString } from '../utils/validation';
 import { pickDefaultBible } from './defaultBible';
 import { getMainLocale } from '../services/MainI18n';
@@ -22,6 +24,7 @@ import { setExtraReferenceLocales } from '../services/localizedReferenceParser';
 const bibleLoader = new ModuleLoader('bible', 'bible', (repo) => {
   repo.ensureSearchTablesExist();
 }, false);
+registerDesktopLoader('bible', bibleLoader);
 
 /**
  * Get a Bible repository for a specific module IF it is already cached.
@@ -137,26 +140,7 @@ export function registerBibleHandlers(_ipcMain: IpcMain): void {
     const bibleRepo = requireBibleRepository(abbreviation);
 
     const verse = bibleRepo.getVerse(verseId);
-    if (!verse) return null;
-
-    // Parse verseId to get book_number, chapter, verse
-    const parsed = VerseIdHelper.parse(verse.verseId);
-
-    // Format verse text with HTML
-    const { textHtml, isParagraphStart } = formatVerseText(verse);
-
-    return {
-      verse_id: verse.verseId,
-      book_number: parsed.bookNumber,
-      chapter: parsed.chapter,
-      verse: parsed.verse,
-      text: verse.text,
-      text_html: textHtml,
-      is_paragraph_start: isParagraphStart,
-      words_of_christ: verse.hasWordsOfChrist(),
-      formatting: verse.formattingData,
-      metadata: verse.metadata
-    };
+    return verse ? toDesktopVerse(verse) : null;
   });
 
   // Handler: Get multiple verses
@@ -166,24 +150,7 @@ export function registerBibleHandlers(_ipcMain: IpcMain): void {
     validateVerseId(endId);
     const bibleRepo = requireBibleRepository(abbreviation);
 
-    const verses = bibleRepo.getVerseRange(startId, endId);
-
-    return verses.map(verse => {
-      const parsed = VerseIdHelper.parse(verse.verseId);
-      const { textHtml, isParagraphStart } = formatVerseText(verse);
-      return {
-        verse_id: verse.verseId,
-        book_number: parsed.bookNumber,
-        chapter: parsed.chapter,
-        verse: parsed.verse,
-        text: verse.text,
-        text_html: textHtml,
-        is_paragraph_start: isParagraphStart,
-        words_of_christ: verse.hasWordsOfChrist(),
-        formatting: verse.formattingData,
-        metadata: verse.metadata
-      };
-    });
+    return bibleRepo.getVerseRange(startId, endId).map(toDesktopVerse);
   });
 
   // Handler: Get chapter
@@ -205,25 +172,8 @@ export function registerBibleHandlers(_ipcMain: IpcMain): void {
         interlinearCache.set(abbreviation, bibleRepo.hasInterlinearData());
       }
 
-      const result = verses.map(verse => {
-        const parsed = VerseIdHelper.parse(verse.verseId);
-        const { textHtml, isParagraphStart } = formatVerseText(verse);
-        return {
-          verse_id: verse.verseId,
-          book_number: parsed.bookNumber,
-          chapter: parsed.chapter,
-          verse: parsed.verse,
-          text: verse.text,
-          text_html: textHtml,
-          is_paragraph_start: isParagraphStart,
-          words_of_christ: verse.hasWordsOfChrist(),
-          formatting: verse.formattingData,
-          metadata: verse.metadata
-        };
-      });
-
       return {
-        verses: result,
+        verses: verses.map(toDesktopVerse),
         hasInterlinearData: interlinearCache.get(abbreviation) || false
       };
     }
@@ -274,22 +224,7 @@ export function registerBibleHandlers(_ipcMain: IpcMain): void {
         const bibleRepo = await ensureBibleRepository(targetAbbr);
         if (bibleRepo) {
           const verses = bibleRepo.getChapter(defaultBook, defaultChapter);
-          defaultVerses = verses.map(verse => {
-            const parsed = VerseIdHelper.parse(verse.verseId);
-            const { textHtml, isParagraphStart } = formatVerseText(verse);
-            return {
-              verse_id: verse.verseId,
-              book_number: parsed.bookNumber,
-              chapter: parsed.chapter,
-              verse: parsed.verse,
-              text: verse.text,
-              text_html: textHtml,
-              is_paragraph_start: isParagraphStart,
-              words_of_christ: verse.hasWordsOfChrist(),
-              formatting: verse.formattingData,
-              metadata: verse.metadata
-            };
-          });
+          defaultVerses = verses.map(toDesktopVerse);
 
           // Check interlinear data availability (piggybacked, avoids separate IPC)
           if (!interlinearCache.has(targetAbbr)) {
@@ -324,24 +259,7 @@ export function registerBibleHandlers(_ipcMain: IpcMain): void {
     validateString(query, 'search query', 1000);
     const bibleRepo = requireBibleRepository(abbreviation);
 
-    const results = bibleRepo.searchVerses(query);
-
-    return results.map(verse => {
-      const parsed = VerseIdHelper.parse(verse.verseId);
-      const { textHtml, isParagraphStart } = formatVerseText(verse);
-      return {
-        verse_id: verse.verseId,
-        book_number: parsed.bookNumber,
-        chapter: parsed.chapter,
-        verse: parsed.verse,
-        text: verse.text,
-        text_html: textHtml,
-        is_paragraph_start: isParagraphStart,
-        words_of_christ: verse.hasWordsOfChrist(),
-        formatting: verse.formattingData,
-        metadata: verse.metadata
-      };
-    });
+    return bibleRepo.searchVerses(query).map(toDesktopVerse);
   });
 }
 

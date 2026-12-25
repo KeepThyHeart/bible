@@ -34,6 +34,8 @@ describe('commentaryStore.fetchModuleEntries on a verse with no notes', () => {
     (commentaryStore as unknown as { provider: ICommentaryDataProvider }).provider = {
       getCommentary: getCommentary as unknown as ICommentaryDataProvider['getCommentary'],
       getAllCommentary: vi.fn(async () => ({ modules: {} })) as never,
+      // The per-verse fast path goes through the provider; these tests stub the wire.
+      getVerseEntries: (async (m: string, id: number) => (await fetch(`/api/commentary/${m}/verse/${id}`)).json()) as unknown as ICommentaryDataProvider['getVerseEntries'],
     } as unknown as ICommentaryDataProvider;
     commentaryStore.tabs = [{ id: HOME_TAB_ID, moduleAbbr: '__home__', moduleName: 'Overview' }];
     commentaryStore.activeTabId = HOME_TAB_ID;

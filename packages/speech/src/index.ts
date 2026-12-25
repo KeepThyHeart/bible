@@ -10,6 +10,8 @@ export { PcmListener } from './listen/PcmListener';
 export { WebMicrophone } from './audio/WebMicrophone';
 export { EnergyVad } from './audio/EnergyVad';
 export { WebSpeechSpeaker } from './tts/WebSpeechSpeaker';
+export { NativeTtsSpeaker } from './tts/NativeTtsSpeaker';
+export type { NativeTtsPlugin } from './tts/NativeTtsSpeaker';
 export { TtsEngineSpeaker } from './tts/TtsEngineSpeaker';
 export { playEarcon } from './tts/earcons';
 export { whisperManifests, assetIdFor, WHISPER_MODELS } from './models/whisperModels';

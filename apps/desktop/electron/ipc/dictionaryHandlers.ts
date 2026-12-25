@@ -4,9 +4,12 @@ import { DictionaryRepository, readNewlineHandling, searchDictionariesForWord, t
 import { listInstalledModules } from '../services/installedModules';
 import { ModuleLoader } from '../services/ModuleLoader';
 import { ipcHandler, IpcKnownError } from './handler-helper';
+import { toEntryDto, toSummaryDto, toOccurrenceDto } from './dto/dictionary';
+import { registerDesktopLoader } from '../services/coreServices';
 import { validateAbbreviation, validatePositiveInt, validateString, validateVerseId } from '../utils/validation';
 
 const loader = new ModuleLoader('dictionary', 'dictionary');
+registerDesktopLoader('dictionary', loader);
 
 export function getDictionaryRepository(abbreviation: string): DictionaryRepository | null {
   return loader.get(abbreviation);
@@ -80,43 +83,6 @@ interface DictionaryInfoDto {
   version: string | undefined;
 }
 
-interface DictionaryEntryDto {
-  entry_id: number | undefined;
-  entry_key: string;
-  word: string | undefined;
-  transliteration: string | undefined;
-  pronunciation: string | undefined;
-  part_of_speech: string | undefined;
-  definition: string;
-  etymology: string | undefined;
-  usage_notes: string | undefined;
-  semantic_range: string | undefined;
-  related_words: string[] | undefined;
-  example_verses: Array<{ verseId: number; text?: string }> | undefined;
-  content_file: string | undefined;
-  metadata: unknown;
-  /** The module's declared newline handling; absent when it declares none. */
-  newline_handling: NewlineHandling | undefined;
-}
-
-interface DictionaryEntrySummaryDto {
-  entry_id: number | undefined;
-  entry_key: string;
-  word: string | undefined;
-  definition: string;
-  transliteration: string | undefined;
-  part_of_speech: string | undefined;
-}
-
-interface DictionaryOccurrenceDto {
-  occurrence_id: number | undefined;
-  entry_key: string;
-  verse_id: number;
-  bible_module: string | undefined;
-  translation_word: string | undefined;
-  metadata: unknown;
-}
-
 export function registerDictionaryHandlers(_ipcMain: IpcMain): void {
 
   // Handler: Get list of available dictionary modules
@@ -171,7 +137,7 @@ export function registerDictionaryHandlers(_ipcMain: IpcMain): void {
   );
 
   // Handler: Get dictionary entry by ID
-  ipcHandler<[string, number], DictionaryEntryDto | null>(
+  ipcHandler<[string, number], ReturnType<typeof toEntryDto> | null>(
     'dictionary:getEntry',
     (abbreviation, entryId) => {
       validateAbbreviation(abbreviation);
@@ -183,28 +149,12 @@ export function registerDictionaryHandlers(_ipcMain: IpcMain): void {
         return null;
       }
 
-      return {
-        entry_id: entry.entryId,
-        entry_key: entry.entryKey,
-        word: entry.word,
-        transliteration: entry.transliteration,
-        pronunciation: entry.pronunciation,
-        part_of_speech: entry.partOfSpeech,
-        definition: entry.definition,
-        etymology: entry.etymology,
-        usage_notes: entry.usageNotes,
-        semantic_range: entry.semanticRange,
-        related_words: entry.relatedWords,
-        example_verses: entry.exampleVerses,
-        content_file: entry.contentFile,
-        metadata: entry.metadata,
-        newline_handling: moduleNewlineHandling(abbreviation, repo)
-      };
+      return toEntryDto(entry, moduleNewlineHandling(abbreviation, repo));
     }
   );
 
   // Handler: Get dictionary entry by key
-  ipcHandler<[string, string], DictionaryEntryDto | null>(
+  ipcHandler<[string, string], ReturnType<typeof toEntryDto> | null>(
     'dictionary:getEntryByKey',
     (abbreviation, entryKey) => {
       validateAbbreviation(abbreviation);
@@ -216,28 +166,12 @@ export function registerDictionaryHandlers(_ipcMain: IpcMain): void {
         return null;
       }
 
-      return {
-        entry_id: entry.entryId,
-        entry_key: entry.entryKey,
-        word: entry.word,
-        transliteration: entry.transliteration,
-        pronunciation: entry.pronunciation,
-        part_of_speech: entry.partOfSpeech,
-        definition: entry.definition,
-        etymology: entry.etymology,
-        usage_notes: entry.usageNotes,
-        semantic_range: entry.semanticRange,
-        related_words: entry.relatedWords,
-        example_verses: entry.exampleVerses,
-        content_file: entry.contentFile,
-        metadata: entry.metadata,
-        newline_handling: moduleNewlineHandling(abbreviation, repo)
-      };
+      return toEntryDto(entry, moduleNewlineHandling(abbreviation, repo));
     }
   );
 
   // Handler: Search dictionary entries
-  ipcHandler<[string, string, number | undefined], DictionaryEntrySummaryDto[]>(
+  ipcHandler<[string, string, number | undefined], ReturnType<typeof toSummaryDto>[]>(
     'dictionary:searchEntries',
     (abbreviation, query, limit) => {
       validateAbbreviation(abbreviation);
@@ -246,14 +180,7 @@ export function registerDictionaryHandlers(_ipcMain: IpcMain): void {
 
       const entries = repo.searchEntries(query, { limit });
 
-      return entries.map(entry => ({
-        entry_id: entry.entryId,
-        entry_key: entry.entryKey,
-        word: entry.word,
-        definition: entry.definition,
-        transliteration: entry.transliteration,
-        part_of_speech: entry.partOfSpeech
-      }));
+      return entries.map(toSummaryDto);
     }
   );
 
@@ -278,7 +205,7 @@ export function registerDictionaryHandlers(_ipcMain: IpcMain): void {
   );
 
   // Handler: Get all dictionary entries (paginated)
-  ipcHandler<[string, number | undefined, number | undefined], DictionaryEntrySummaryDto[]>(
+  ipcHandler<[string, number | undefined, number | undefined], ReturnType<typeof toSummaryDto>[]>(
     'dictionary:getAllEntries',
     (abbreviation, limit, offset) => {
       validateAbbreviation(abbreviation);
@@ -286,19 +213,12 @@ export function registerDictionaryHandlers(_ipcMain: IpcMain): void {
 
       const entries = repo.getAllEntries({ limit, offset });
 
-      return entries.map(entry => ({
-        entry_id: entry.entryId,
-        entry_key: entry.entryKey,
-        word: entry.word,
-        definition: entry.definition,
-        transliteration: entry.transliteration,
-        part_of_speech: entry.partOfSpeech
-      }));
+      return entries.map(toSummaryDto);
     }
   );
 
   // Handler: Get word occurrences for a Strong's number
-  ipcHandler<[string, string], DictionaryOccurrenceDto[]>(
+  ipcHandler<[string, string], ReturnType<typeof toOccurrenceDto>[]>(
     'dictionary:getOccurrences',
     (abbreviation, entryKey) => {
       validateAbbreviation(abbreviation);
@@ -307,19 +227,12 @@ export function registerDictionaryHandlers(_ipcMain: IpcMain): void {
 
       const occurrences = repo.getOccurrences(entryKey);
 
-      return occurrences.map(occ => ({
-        occurrence_id: occ.occurrenceId,
-        entry_key: occ.entryKey,
-        verse_id: occ.verseId,
-        bible_module: occ.bibleModule,
-        translation_word: occ.translationWord,
-        metadata: occ.metadata
-      }));
+      return occurrences.map(toOccurrenceDto);
     }
   );
 
   // Handler: Get occurrences for a specific verse
-  ipcHandler<[string, number], DictionaryOccurrenceDto[]>(
+  ipcHandler<[string, number], ReturnType<typeof toOccurrenceDto>[]>(
     'dictionary:getOccurrencesForVerse',
     (abbreviation, verseId) => {
       validateAbbreviation(abbreviation);
@@ -328,14 +241,7 @@ export function registerDictionaryHandlers(_ipcMain: IpcMain): void {
 
       const occurrences = repo.getOccurrencesForVerse(verseId);
 
-      return occurrences.map(occ => ({
-        occurrence_id: occ.occurrenceId,
-        entry_key: occ.entryKey,
-        verse_id: occ.verseId,
-        bible_module: occ.bibleModule,
-        translation_word: occ.translationWord,
-        metadata: occ.metadata
-      }));
+      return occurrences.map(toOccurrenceDto);
     }
   );
 }

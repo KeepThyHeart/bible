@@ -7,3 +7,4 @@
  */
 
 export { loadSchemaSql, SchemaLoadError } from './loadSchemaSql';
+export { getSchemaSql, getSchemaNames } from './getSchemaSql';

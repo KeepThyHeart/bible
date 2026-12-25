@@ -1,4 +1,5 @@
 import { createServerProviders } from '../providers/ServerDataProvider';
+import { setAppProviders } from '../providers/appProviders';
 import { moduleStore } from '../stores/moduleStore';
 import { settingsStore } from '../stores/settingsStore';
 import { API_BASE } from '../utils/apiUrl';
@@ -9,6 +10,7 @@ import { pwaFlag, pwaUpdateMode, setClientConfig, type RemoteSearchConfig } from
 import { applyUpdateIfStale, registerServiceWorker, unregisterServiceWorkers } from '../utils/appUpdate';
 import i18n, { ensureLocaleLoaded } from '../i18n';
 import { installBidiCopy } from '../utils/bidiCopy';
+import type { IDataProviders } from '../providers/interfaces';
 import type { ShellContext } from './shellContext';
 
 /**
@@ -50,13 +52,16 @@ export async function bootShell(): Promise<ShellContext | null> {
   // Cache a lite copy of each translation the reader opens. The server can turn
   // this off for a deployment that would rather not push several MB per
   // translation to every visitor.
-  let offlineAutoDownload = true;
+  let offlineAutoDownload = import.meta.env.MODE !== 'android';
   // Where semantic search runs. Server advertises this via /api/config; default
   // to 'browser' so the app works even if the server declares nothing.
   let semanticMode: 'server' | 'browser' | 'off' | 'remote' = 'browser';
   let remoteSearch: RemoteSearchConfig | undefined;
 
-  const healthPromise = timeoutAfter(bootFetch(`${baseUrl}/api/health`)
+  // The phone has no server to ask: health, config and version are not fetched (its config is built in).
+  const phone = import.meta.env.MODE === 'android';
+
+  const healthPromise = phone ? Promise.resolve('offline' as const) : timeoutAfter(bootFetch(`${baseUrl}/api/health`)
     .then(async (res) => {
       const body = await res.text();
       if (res.status === 401 || res.status === 403 ||
@@ -74,7 +79,7 @@ export async function bootShell(): Promise<ShellContext | null> {
       return 'offline' as const;
     });
 
-  const configPromise = timeoutAfter(
+  const configPromise: Promise<any> = phone ? Promise.resolve(null) : timeoutAfter(
     bootFetch(`${baseUrl}/api/config`).then(async (res) => (res.ok ? res.json() : null)),
     BOOT_SERVER_TIMEOUT_MS,
   )
@@ -82,12 +87,13 @@ export async function bootShell(): Promise<ShellContext | null> {
 
   // `no-store` so this one answer can never come from a cache -- it is the check
   // that decides whether everything else in this bundle is stale.
-  const versionPromise = timeoutAfter(
+  const versionPromise: Promise<any> = phone ? Promise.resolve(null) : timeoutAfter(
     bootFetch(`${baseUrl}/api/version`, { cache: 'no-store' }).then(async (res) => (res.ok ? res.json() : null)),
     BOOT_SERVER_TIMEOUT_MS,
   )
     .catch(() => null);
 
+  if (phone) serverOnline = false;
   const [healthResult, cfg, versionInfo] = await Promise.all([
     healthPromise,
     configPromise,
@@ -104,7 +110,8 @@ export async function bootShell(): Promise<ShellContext | null> {
   }
 
   // Publish it before anything reads it. See utils/clientConfig.ts.
-  setClientConfig(cfg);
+  // The Android app has no server to ask: it ships its own answer (phone/phoneConfig.ts).
+  setClientConfig(import.meta.env.MODE === 'android' ? (await import('../phone/phoneConfig')).phoneClientConfig(cfg) : cfg);
 
   if (cfg) {
     if (typeof cfg.staleDays === 'number') serverStaleDays = cfg.staleDays;
@@ -144,7 +151,8 @@ export async function bootShell(): Promise<ShellContext | null> {
   // may 404 after a deploy. Skipped when offline -- nothing to compare against.
   if (serverOnline && await applyUpdateIfStale(versionInfo?.buildId)) return null;
 
-  const providers = createServerProviders(baseUrl);
+  const providers = import.meta.env.MODE === 'android' ? await createPhoneProviders(baseUrl) : createServerProviders(baseUrl);
+  setAppProviders(providers);
   moduleStore.init(providers.modules);
 
   const ctx: ShellContext = {
@@ -163,12 +171,45 @@ export async function bootShell(): Promise<ShellContext | null> {
   // Load module manifest -- in offline mode this may fail, but the app can
   // still render with locally-cached Bible data from OPFS.
   // Capped too when offline: a hung request here would hold the loading screen just the same.
+  // Not on the phone: its manifest comes from the on-device worker, which has its own timeout.
   try {
-    await (serverOnline ? moduleStore.loadManifest() : timeoutAfter(moduleStore.loadManifest(), BOOT_SERVER_TIMEOUT_MS));
+    await (serverOnline || phone ? moduleStore.loadManifest() : timeoutAfter(moduleStore.loadManifest(), BOOT_SERVER_TIMEOUT_MS));
   } catch (err) {
     if (serverOnline) throw err; // unexpected failure when server is up
     console.warn('[PWA] Module manifest unavailable offline — using cached data');
   }
 
   return ctx;
+}
+
+/**
+ * The Android app answers from its on-device backend (a worker running the core services over the
+ * installed modules) and installs the same-shaped providers for the feature modules and the dictionary.
+ * Online search goes to the configured server when the build has one, else it rejects as offline.
+ */
+async function createPhoneProviders(baseUrl: string): Promise<IDataProviders> {
+  const [{ createWorkerClient }, { createLocalProviders }, { setDictionaryProvider }, ws, tl, qz, xg] = await Promise.all([
+    import('../local/LocalBackendClient'),
+    import('../local/createLocalProviders'),
+    import('../providers/dictionarySeam'),
+    import('../modules/word-study/WordStudyProvider'),
+    import('../modules/timeline/TimelineDataProvider'),
+    import('../modules/quiz/QuizDataProvider'),
+    import('../modules/xref-graph/XrefGraphProvider'),
+  ]);
+  const hasServer = Boolean(import.meta.env.VITE_SERVER_URL);
+  const client = createWorkerClient();
+  // Module installs and file imports go into the worker's module pool (task 0279 round 2).
+  const assets = await import('../offline/moduleAssets');
+  assets.setPhoneModuleBackend(client.call);
+  void assets.reconcilePoolModules();
+  const local = createLocalProviders(client.call, {
+    search: hasServer ? createServerProviders(baseUrl).search : undefined,
+  });
+  setDictionaryProvider(local.dictionary);
+  ws.setWordStudyProvider(local.wordStudy);
+  tl.setTimelineProvider(local.timeline);
+  qz.setQuizProvider(local.quiz);
+  xg.setXrefGraphProvider(local.xrefGraph);
+  return local;
 }

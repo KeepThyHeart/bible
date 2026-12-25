@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { DatabaseManager } from '../DatabaseManager.js';
 import type { ISearchPipeline, ScoringConfig } from '@bible/core';
 import { sendError, ErrorCodes } from '../utils/errorResponse.js';
-import { VerseIdHelper, StrongsNumberHelper, EnrichmentRepository, SearchOrchestrationService } from '../core.js';
+import { StrongsNumberHelper, EnrichmentRepository, SearchOrchestrationService } from '../core.js';
 import type { TopicEntry } from '../search/SqliteVectorSearch.js';
 import { isQuerySyntaxError, clampInt } from '../utils/requestHygiene.js';
 import { registerRoute } from './routeRegistry.js';
@@ -15,6 +15,9 @@ import type { SiteSettings } from '../siteSettings.js';
 import { RemoteSemantic } from '@bible/core';
 import { RemoteSemanticService, hasRemoteConsent, CONSENT_HEADER } from '../search/RemoteSemanticService.js';
 import type { RemoteSemanticResponse } from '../search/RemoteSemanticService.js';
+import type { SearchHost } from '@bible/core';
+// Keyword and Strong's shaping lives in core (shared with the phone worker).
+import { SearchApiService } from '../core.js';
 
 /**
  * Concurrency gate for semantic search.
@@ -87,40 +90,14 @@ const MAX_SEMANTIC_RESULTS = 500;
  */
 const REMOTE_FETCH_K = 100;
 
-/**
- * Verse-proximity (`a b ~Nv`) limits (W-003). Each term is a separate lookup
- * of up to 10,000 verses, and the window grows with the distance, so both are
- * capped here; the desktop app, which shares the search service, is not.
- */
-const MAX_VERSE_PROXIMITY_TERMS = 6;
-const MAX_VERSE_PROXIMITY_DISTANCE = 100;
-
 /** Error code core's `SearchQueryRejectedError` carries (W-001). */
 const SEARCH_QUERY_REJECTED = 'SEARCH_QUERY_REJECTED';
 const PATTERN_SEARCH_UNAVAILABLE = 'Pattern (regular expression) search is not available here';
 
-/**
- * Why this server will not run a well-formed keyword query, or null when it
- * will.
- *
- * W-001: `/pattern/` is a regular-expression search, tested against every
- * verse synchronously; a pattern like `/^(\w+\s?)*$/` backtracks for ever and
- * takes the whole server with it. The search call also passes
- * `allowRegex: false`, which core enforces; checking the parsed query here as
- * well answers with a clear 400 before any work starts.
- * W-003: verse proximity beyond the caps above.
- */
-function rejectedQueryReason(parsed: { searchType: string; verseProximity?: { terms: string[]; distance: number } }): string | null {
-  if (parsed.searchType === 'regex') return PATTERN_SEARCH_UNAVAILABLE;
-  if (parsed.searchType === 'verse-proximity' && parsed.verseProximity) {
-    if (parsed.verseProximity.terms.length > MAX_VERSE_PROXIMITY_TERMS) {
-      return `Verse proximity search takes at most ${MAX_VERSE_PROXIMITY_TERMS} terms`;
-    }
-    if (parsed.verseProximity.distance > MAX_VERSE_PROXIMITY_DISTANCE) {
-      return `Verse proximity search reaches at most ${MAX_VERSE_PROXIMITY_DISTANCE} verses`;
-    }
-  }
-  return null;
+/** A core `ServiceError` ('invalid_input' / 'unavailable'), recognised by shape so a second module copy still matches. */
+function asServiceError(err: unknown): { code: string; message: string } | null {
+  const e = err as { name?: unknown; code?: unknown; message?: unknown } | null;
+  return e && e.name === 'ServiceError' && typeof e.code === 'string' ? { code: e.code, message: String(e.message) } : null;
 }
 
 export interface SearchRouteOptions {
@@ -164,6 +141,22 @@ function requestedModules(
 export function createSearchRoutes(db: DatabaseManager, routeOptions: SearchRouteOptions = {}, hybridDefault = false, minScoreDefault = 0.15, hooks?: ServerHookRegistry): Router {
   const router = Router();
   const canonicalModule = (name: string): string => db.resolveAbbreviation(name);
+
+  const searchApi = new SearchApiService({
+    searchService: (modules) => {
+      const service = db.getSearchService();
+      if (service && modules) {
+        for (const mod of modules) {
+          const repo = db.getBibleRepo(mod);
+          if (repo) service.addBibleModule(mod, repo);
+        }
+      }
+      return service ?? null;
+    },
+    wordFamily: () => db.getWordFamilyService() ?? null,
+    countingBible: () => db.getDefaultInterlinearBibleAbbreviation('KJV') ?? null,
+    bibleRepo: (abbr) => db.getBibleRepo(abbr) ?? null,
+  } as SearchHost, { maxKeyword: MAX_KEYWORD_RESULTS, maxStrongs: MAX_STRONGS_RESULTS });
 
   // Gates the expensive semantic path only; keyword/Strong's search is SQLite work.
   const semanticGate = createSemaphore({
@@ -243,43 +236,28 @@ export function createSearchRoutes(db: DatabaseManager, routeOptions: SearchRout
         res.json({ results: [], total: 0, totalAvailable: 0, bookCounts: {} });
         return;
       }
-      // Cap the page to prevent resource exhaustion. Garbage or negative input
-      // falls back to the first-page default rather than propagating NaN.
-      const requestedSize = Number(req.query.pageSize ?? DEFAULT_KEYWORD_PAGE_SIZE);
-      const pageSize = Number.isFinite(requestedSize) && requestedSize > 0
-        ? Math.min(Math.floor(requestedSize), MAX_KEYWORD_RESULTS)
-        : DEFAULT_KEYWORD_PAGE_SIZE;
+      // The service clamps the page: garbage or negative input falls back to the first-page default.
+      const pageSize = Number(req.query.pageSize ?? DEFAULT_KEYWORD_PAGE_SIZE);
 
-      const searchService = db.getSearchService();
-      if (!searchService) { sendError(res, 500, ErrorCodes.INTERNAL_ERROR, 'Search not available'); return; }
-
-      const rejected = rejectedQueryReason(searchService.parseQuery(query));
+      // Searched to the ceiling regardless of the page asked for: `bookCounts` has to describe every match,
+      // not the handful the caller wants to render.
+      // A query that will be refused (a regex, an over-wide proximity) answers 400 now, without queueing behind running searches.
+      const rejected = searchApi.rejectedReason(query);
       if (rejected) {
         sendError(res, 400, ErrorCodes.INVALID_PARAM, rejected);
         return;
       }
-
-      // Ensure requested modules are loaded
-      if (modules) {
-        for (const mod of modules) {
-          const repo = db.getBibleRepo(mod);
-          if (repo) searchService.addBibleModule(mod, repo);
-        }
-      }
-
-      // Searched to the ceiling regardless of the page asked for: `bookCounts`
-      // below has to describe every match, not the handful the caller wants to
-      // render. The extra rows cost one bounded SQLite scan and never leave the
-      // server unless the caller paged out this far.
-      let results;
+      let result;
       try {
-        results = await keywordGate.run(async () => {
+        result = await keywordGate.run(async () => {
           if (req.timedout) return null;
-          return searchService.search(query, {
-            modules,
-            maxResults: MAX_KEYWORD_RESULTS,
-            // W-001: never run a user-supplied regular expression on the server.
-            allowRegex: false,
+          return searchApi.keywordSearch(query, modules ?? [], {
+            pageSize,
+            filter: async (rows) => {
+              if (!hooks?.hasFilters('search:results')) return rows;
+              const filtered = await hooks.applyFilters('search:results', { results: rows, query });
+              return filtered.results as typeof rows;
+            },
           });
         });
       } catch (err) {
@@ -290,59 +268,29 @@ export function createSearchRoutes(db: DatabaseManager, routeOptions: SearchRout
         }
         throw err;
       }
-      if (results === null || req.timedout) return;
-
-      // `r.type` is the core MatchType — 'exact', 'stem' or 'fuzzy'. It used to
-      // be flattened to a constant 'bible' here, which left the browser unable
-      // to tell an approximate spelling from a real occurrence: the results
-      // list could not badge them and the distribution chart could not exclude
-      // them. Pass the real type through.
-      let mappedResults = results.map((r) => ({
-        verseId: r.verseId,
-        reference: r.reference,
-        text: r.text,
-        snippet: r.snippet ?? '',
-        score: r.score,
-        module: r.module,
-        type: r.type,
-      }));
-
-      if (hooks?.hasFilters('search:results')) {
-        const filtered = await hooks.applyFilters('search:results', { results: mappedResults, query });
-        mappedResults = filtered.results as typeof mappedResults;
-      }
-
-      // Counted after the hook filter, so a plugin that drops results drops them
-      // from the chart too. Approximate spellings are left out on purpose: they
-      // are not occurrences of the term the reader searched for, and the chart
-      // excludes them from its bars for the same reason.
-      const bookCounts: Record<number, number> = {};
-      for (const r of mappedResults) {
-        if (r.type === 'fuzzy') continue;
-        const { bookNumber } = VerseIdHelper.parse(r.verseId);
-        bookCounts[bookNumber] = (bookCounts[bookNumber] ?? 0) + 1;
-      }
-
-      const page = mappedResults.slice(0, pageSize);
-
-      // connect-timeout has already sent a 503 if this fired; writing again
-      // would throw ERR_HTTP_HEADERS_SENT into the catch below.
-      if (req.timedout) return;
+      if (result === null || req.timedout) return;
 
       res.json({
-        results: page,
-        // `total` stays the length of the page, as it always has. The size of
-        // the match set is `totalAvailable`; a client that reads neither is
-        // unaffected by the paging above.
-        total: page.length,
-        totalAvailable: mappedResults.length,
-        bookCounts,
+        results: result.results,
+        // `total` stays the length of the page, as it always has. The size of the match set is `totalAvailable`.
+        total: result.total,
+        totalAvailable: result.totalAvailable,
+        bookCounts: result.bookCounts,
       });
 
-      hooks?.fireActions('search:performed', { query, resultCount: mappedResults.length });
+      hooks?.fireActions('search:performed', { query, resultCount: result.totalAvailable ?? result.total });
     } catch (error) {
       if ((error as { code?: unknown } | null)?.code === SEARCH_QUERY_REJECTED) {
         if (!res.headersSent) sendError(res, 400, ErrorCodes.INVALID_PARAM, PATTERN_SEARCH_UNAVAILABLE);
+        return;
+      }
+      const serviceError = asServiceError(error);
+      if (serviceError?.code === 'invalid_input') {
+        if (!res.headersSent) sendError(res, 400, ErrorCodes.INVALID_PARAM, serviceError.message);
+        return;
+      }
+      if (serviceError?.code === 'unavailable') {
+        if (!res.headersSent) sendError(res, 500, ErrorCodes.INTERNAL_ERROR, serviceError.message);
         return;
       }
       if (isQuerySyntaxError(error)) {
@@ -584,137 +532,36 @@ export function createSearchRoutes(db: DatabaseManager, routeOptions: SearchRout
         sendError(res, 400, ErrorCodes.INVALID_PARAM, 'Query parameter "scope" must be a book number from 1 to 66');
         return;
       }
-      const scopeBook = scope;
 
-      const wordFamilyService = db.getWordFamilyService();
-      const searchService = db.getSearchService();
-      if (!searchService) {
-        sendError(res, 500, ErrorCodes.INTERNAL_ERROR, 'Search not available');
-        return;
-      }
-
-      if (wordFamilyService) {
-        searchService.setWordFamilyService(wordFamilyService);
-      }
-
-      if (modules) {
-        for (const mod of modules) {
-          const repo = db.getBibleRepo(mod);
-          if (repo) searchService.addBibleModule(mod, repo);
-        }
-      }
-
-      // Item #4: Cap Strong's search maxResults to prevent resource exhaustion.
-      // Garbage or negative input falls back to the first-page default rather
-      // than propagating NaN into the query.
-      const requestedMax = Number(req.query.maxResults ?? DEFAULT_STRONGS_PAGE_SIZE);
-      const maxResults = Number.isFinite(requestedMax) && requestedMax > 0
-        ? Math.min(Math.floor(requestedMax), MAX_STRONGS_RESULTS)
-        : DEFAULT_STRONGS_PAGE_SIZE;
-
-      const searchOptions: Record<string, unknown> = {
+      // The service clamps maxResults: garbage or negative input falls back to the first-page default.
+      const result = await searchApi.strongsSearch(number, {
+        includeRelated,
         modules,
-        maxResults,
-        includeRelatedWords: includeRelated,
-      };
-
-      if (scopeBook) {
-        searchOptions.range = { startBook: scopeBook, endBook: scopeBook };
-      }
-
-      const displayNum = StrongsNumberHelper.toDisplayFormat(number)!;
-      const results = await searchService.search(displayNum, searchOptions as any);
-
-      let wordFamily: Array<Record<string, unknown>> = [];
-      let entry: Record<string, unknown> | null = null;
-      const groupedCounts: Record<string, number> = {};
-
-      // Occurrences are counted in a Strong's-tagged Bible: KJV when installed,
-      // otherwise whichever tagged Bible is. Naming KJV outright counted zero
-      // for every word on an install without it.
-      const countingModule = db.getDefaultInterlinearBibleAbbreviation('KJV');
-      const countingRepo = countingModule ? db.getBibleRepo(countingModule) : null;
-
-      if (wordFamilyService) {
-        const family = wordFamilyService.getWordFamily(displayNum);
-        if (family) {
-          entry = {
-            strongsNumber: family.primary.strongsNumber,
-            word: family.primary.word ?? '',
-            transliteration: family.primary.transliteration ?? '',
-            gloss: family.primary.gloss,
-          };
-
-          wordFamily = family.members
-            .filter(m => m.strongsNumber !== displayNum)
-            .map(m => ({
-              strongsNumber: m.strongsNumber,
-              word: m.word ?? '',
-              transliteration: m.transliteration ?? '',
-              gloss: m.gloss,
-              relationship: m.relationship,
-            }));
-
-          if (countingRepo) {
-            for (const member of family.members) {
-              const variants = StrongsNumberHelper.toInterlinearVariants(member.strongsNumber);
-              const verseIds = countingRepo.searchByStrongsNumber(variants);
-              groupedCounts[member.strongsNumber] = verseIds.length;
-            }
-          }
-        }
-      }
-
-      // `total` only ever reports the capped page, so the client cannot tell from
-      // it whether more occurrences exist. Count them straight from the
-      // interlinear index — the same lookup groupedCounts uses, minus the cap.
-      const numbersToCount = [displayNum];
-      if (includeRelated && wordFamilyService) {
-        numbersToCount.push(...wordFamilyService.getRelatedNumbers(displayNum));
-      }
-      // Summed per module per number without de-duplication, exactly the way
-      // BibleSearchService assembles its result list, so that
-      // `results.length < totalAvailable` means "the cap truncated something".
-      let occurrences = 0;
-      const countedModules = modules && modules.length > 0
-        ? modules
-        : (countingModule ? [countingModule] : []);
-      for (const abbr of countedModules) {
-        const repo = db.getBibleRepo(abbr);
-        if (!repo) continue;
-        for (const num of numbersToCount) {
-          const variants = StrongsNumberHelper.toInterlinearVariants(num);
-          if (variants.length === 0) continue;
-          const verseIds = repo.searchByStrongsNumber(variants);
-          occurrences += scopeBook
-            ? verseIds.filter(id => VerseIdHelper.parse(id).bookNumber === scopeBook).length
-            : verseIds.length;
-        }
-      }
-      // A search with no explicit modules spans every loaded Bible, which the
-      // count above cannot see; never claim fewer occurrences than we returned.
-      const totalAvailable = Math.max(occurrences, results.length);
+        scope,
+        maxResults: Number(req.query.maxResults ?? DEFAULT_STRONGS_PAGE_SIZE),
+      });
 
       if (req.timedout) return;
 
       res.json({
-        entry,
-        wordFamily,
+        entry: result.entry,
+        wordFamily: result.wordFamily,
         // Same as /keyword: the real MatchType, not a constant 'bible'.
-        results: results.map(r => ({
-          verseId: r.verseId,
-          reference: r.reference,
-          text: r.text,
-          snippet: r.snippet ?? '',
-          score: r.score,
-          module: r.module,
-          type: r.type,
-        })),
-        total: results.length,
-        totalAvailable,
-        groupedCounts,
+        results: result.results,
+        total: result.total,
+        totalAvailable: result.totalAvailable,
+        groupedCounts: result.groupedCounts,
       });
     } catch (error: any) {
+      const serviceError = asServiceError(error);
+      if (serviceError?.code === 'invalid_input') {
+        if (!res.headersSent) sendError(res, 400, ErrorCodes.INVALID_PARAM, serviceError.message);
+        return;
+      }
+      if (serviceError?.code === 'unavailable') {
+        if (!res.headersSent) sendError(res, 500, ErrorCodes.INTERNAL_ERROR, serviceError.message);
+        return;
+      }
       console.error('Error performing Strong\'s search:', error?.message || error);
       if (!res.headersSent) sendError(res, 500, ErrorCodes.INTERNAL_ERROR, 'Strong\'s search failed');
     }

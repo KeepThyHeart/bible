@@ -1,0 +1,597 @@
+{
+ "topical:browseTopics > everything": {
+  "ok": true,
+  "value": [
+   {
+    "child_count": 0,
+    "description": "Light and darkness",
+    "name": "Light",
+    "parent_topic_id": "__undefined__",
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 4,
+    "verse_count": 2
+   },
+   {
+    "child_count": 2,
+    "description": "Affection and devotion",
+    "name": "Love",
+    "parent_topic_id": "__undefined__",
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 1,
+    "verse_count": 4
+   },
+   {
+    "child_count": 0,
+    "description": "God loves the world",
+    "name": "Love of God",
+    "parent_topic_id": 1,
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 2,
+    "verse_count": 2
+   },
+   {
+    "child_count": 0,
+    "description": "Love thy neighbour",
+    "name": "Love of neighbour",
+    "parent_topic_id": 1,
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 3,
+    "verse_count": 2
+   }
+  ]
+ },
+ "topical:browseTopics > filtered": {
+  "ok": true,
+  "value": []
+ },
+ "topical:browseTopics > roots only, limited": {
+  "ok": true,
+  "value": [
+   {
+    "child_count": 0,
+    "description": "Light and darkness",
+    "name": "Light",
+    "parent_topic_id": "__undefined__",
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 4,
+    "verse_count": 2
+   },
+   {
+    "child_count": 2,
+    "description": "Affection and devotion",
+    "name": "Love",
+    "parent_topic_id": "__undefined__",
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 1,
+    "verse_count": 4
+   }
+  ]
+ },
+ "topical:getAlsoIn > excluding its own module": {
+  "ok": true,
+  "value": []
+ },
+ "topical:getAlsoIn > name in the module": {
+  "ok": true,
+  "value": [
+   {
+    "name": "Love",
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 1,
+    "verse_count": 4
+   }
+  ]
+ },
+ "topical:getAlsoIn > no match": {
+  "ok": true,
+  "value": []
+ },
+ "topical:getAvailable": {
+  "ok": true,
+  "value": [
+   {
+    "abbreviation": "NAVE",
+    "database_path": "modules/topical_nave.db",
+    "language_code": "en",
+    "module_id": 8,
+    "name": "Nave's Topical Bible",
+    "version": "1.0"
+   }
+  ]
+ },
+ "topical:getChildren > children": {
+  "ok": true,
+  "value": [
+   {
+    "description": "God loves the world",
+    "name": "Love of God",
+    "topic_id": 2,
+    "verse_count": 2
+   },
+   {
+    "description": "Love thy neighbour",
+    "name": "Love of neighbour",
+    "topic_id": 3,
+    "verse_count": 2
+   }
+  ]
+ },
+ "topical:getChildren > leaf": {
+  "ok": true,
+  "value": []
+ },
+ "topical:getChildren > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Topical index not found: NOPE"
+  },
+  "ok": false
+ },
+ "topical:getParentChain > chain": {
+  "ok": true,
+  "value": [
+   {
+    "name": "Love",
+    "topic_id": 1
+   }
+  ]
+ },
+ "topical:getParentChain > root": {
+  "ok": true,
+  "value": []
+ },
+ "topical:getParentChain > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Topical index not found: NOPE"
+  },
+  "ok": false
+ },
+ "topical:getTopic > child topic": {
+  "ok": true,
+  "value": {
+   "children": [],
+   "direct_reference_count": 2,
+   "parent_chain": [
+    {
+     "name": "Love",
+     "topic_id": 1
+    }
+   ],
+   "reference_count": 2,
+   "source_abbreviation": "NAVE",
+   "source_name": "Nave's Topical Bible",
+   "topic": {
+    "description": "God loves the world",
+    "metadata": "__undefined__",
+    "name": "Love of God",
+    "parent_topic_id": 1,
+    "sort_order": 1,
+    "topic_id": 2
+   },
+   "verse_count": 2
+  }
+ },
+ "topical:getTopic > invalid id": {
+  "error": {
+   "code": "internal",
+   "message": "Invalid topicId: must be a positive integer"
+  },
+  "ok": false
+ },
+ "topical:getTopic > missing topic": {
+  "ok": true,
+  "value": null
+ },
+ "topical:getTopic > root topic": {
+  "ok": true,
+  "value": {
+   "children": [
+    {
+     "child_count": 0,
+     "description": "God loves the world",
+     "name": "Love of God",
+     "topic_id": 2,
+     "verse_count": 2
+    },
+    {
+     "child_count": 0,
+     "description": "Love thy neighbour",
+     "name": "Love of neighbour",
+     "topic_id": 3,
+     "verse_count": 2
+    }
+   ],
+   "direct_reference_count": 0,
+   "parent_chain": [],
+   "reference_count": 3,
+   "source_abbreviation": "NAVE",
+   "source_name": "Nave's Topical Bible",
+   "topic": {
+    "description": "Affection and devotion",
+    "metadata": "__undefined__",
+    "name": "Love",
+    "parent_topic_id": "__undefined__",
+    "sort_order": 1,
+    "topic_id": 1
+   },
+   "verse_count": 4
+  }
+ },
+ "topical:getTopic > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Topical index not found: NOPE"
+  },
+  "ok": false
+ },
+ "topical:getTopicsForVerse (first call in the file)": {
+  "ok": true,
+  "value": [
+   {
+    "ancestors": [
+     {
+      "name": "Love",
+      "topic_id": 1,
+      "verse_count": 4
+     }
+    ],
+    "description": "God loves the world",
+    "name": "Love of God",
+    "parent_name": "Love",
+    "parent_topic_id": 1,
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 2,
+    "verse_count": 2
+   }
+  ]
+ },
+ "topical:getTopicsForVerse > none": {
+  "ok": true,
+  "value": []
+ },
+ "topical:getTopicsForVerse > with ancestors": {
+  "ok": true,
+  "value": [
+   {
+    "ancestors": [
+     {
+      "name": "Love",
+      "topic_id": 1,
+      "verse_count": 4
+     }
+    ],
+    "description": "God loves the world",
+    "name": "Love of God",
+    "parent_name": "Love",
+    "parent_topic_id": 1,
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 2,
+    "verse_count": 2
+   }
+  ]
+ },
+ "topical:getVersesForTopic > missing topic": {
+  "ok": true,
+  "value": []
+ },
+ "topical:getVersesForTopic > paged": {
+  "ok": true,
+  "value": [
+   {
+    "context": "while we were sinners",
+    "end_verse_id": 45005008,
+    "sort_order": 2,
+    "start_verse_id": 45005008,
+    "topic_id": 2
+   }
+  ]
+ },
+ "topical:getVersesForTopic > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Topical index not found: NOPE"
+  },
+  "ok": false
+ },
+ "topical:getVersesForTopic > verses": {
+  "ok": true,
+  "value": [
+   {
+    "context": "God so loved",
+    "end_verse_id": 43003016,
+    "sort_order": 1,
+    "start_verse_id": 43003016,
+    "topic_id": 2
+   },
+   {
+    "context": "while we were sinners",
+    "end_verse_id": 45005008,
+    "sort_order": 2,
+    "start_verse_id": 45005008,
+    "topic_id": 2
+   }
+  ]
+ },
+ "topical:searchTopics > all sources": {
+  "ok": true,
+  "value": [
+   {
+    "child_count": 0,
+    "description": "Love thy neighbour",
+    "name": "Love of neighbour",
+    "parent_path": "Love",
+    "parent_topic_id": 1,
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 3,
+    "verse_count": 2
+   },
+   {
+    "child_count": 0,
+    "description": "God loves the world",
+    "name": "Love of God",
+    "parent_path": "Love",
+    "parent_topic_id": 1,
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 2,
+    "verse_count": 2
+   },
+   {
+    "child_count": 2,
+    "description": "Affection and devotion",
+    "name": "Love",
+    "parent_path": "__undefined__",
+    "parent_topic_id": "__undefined__",
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 1,
+    "verse_count": 4
+   }
+  ]
+ },
+ "topical:searchTopics > no hit": {
+  "ok": true,
+  "value": []
+ },
+ "topical:searchTopics > one source, limited": {
+  "ok": true,
+  "value": [
+   {
+    "child_count": 0,
+    "description": "Love thy neighbour",
+    "name": "Love of neighbour",
+    "parent_path": "Love",
+    "parent_topic_id": 1,
+    "source_abbreviation": "NAVE",
+    "source_name": "Nave's Topical Bible",
+    "topic_id": 3,
+    "verse_count": 2
+   }
+  ]
+ },
+ "xref:getAvailable": {
+  "ok": true,
+  "value": [
+   {
+    "abbreviation": "TSK",
+    "database_path": "modules/xref_tsk.db",
+    "language_code": "en",
+    "module_id": 9,
+    "name": "Treasury of Scripture Knowledge",
+    "version": "1.0"
+   }
+  ]
+ },
+ "xref:getEntryCount (first call in the file)": {
+  "ok": true,
+  "value": 2
+ },
+ "xref:getEntryCount > count": {
+  "ok": true,
+  "value": 2
+ },
+ "xref:getEntryCount > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Cross-reference module not found: NOPE"
+  },
+  "ok": false
+ },
+ "xref:getEntryCount > zero": {
+  "ok": true,
+  "value": 0
+ },
+ "xref:getGroupsForRange > range": {
+  "ok": true,
+  "value": [
+   {
+    "entries": [
+     {
+      "entry_id": 3,
+      "group_id": 2,
+      "metadata": "__undefined__",
+      "note": "the Word",
+      "sort_order": 1,
+      "target_verse_end_id": 43001003,
+      "target_verse_id": 43001001
+     }
+    ],
+    "group": {
+     "group_id": 2,
+     "metadata": "__undefined__",
+     "phrase": "In the beginning",
+     "sort_order": 1,
+     "verse_id": 1001001,
+     "verse_id_end": 1001002
+    }
+   },
+   {
+    "entries": [
+     {
+      "entry_id": 1,
+      "group_id": 1,
+      "metadata": "__undefined__",
+      "note": "love shown",
+      "sort_order": 1,
+      "target_verse_end_id": 45005008,
+      "target_verse_id": 45005008
+     },
+     {
+      "entry_id": 2,
+      "group_id": 1,
+      "metadata": "__undefined__",
+      "note": "__undefined__",
+      "sort_order": 2,
+      "target_verse_end_id": 62004010,
+      "target_verse_id": 62004009
+     }
+    ],
+    "group": {
+     "group_id": 1,
+     "metadata": "__undefined__",
+     "phrase": "God so loved",
+     "sort_order": 1,
+     "verse_id": 43003016,
+     "verse_id_end": 43003016
+    }
+   }
+  ]
+ },
+ "xref:getGroupsForRange > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Cross-reference module not found: NOPE"
+  },
+  "ok": false
+ },
+ "xref:getGroupsForVerse > inside a group range": {
+  "ok": true,
+  "value": [
+   {
+    "entries": [
+     {
+      "entry_id": 3,
+      "group_id": 2,
+      "metadata": "__undefined__",
+      "note": "the Word",
+      "sort_order": 1,
+      "target_verse_end_id": 43001003,
+      "target_verse_id": 43001001
+     }
+    ],
+    "group": {
+     "group_id": 2,
+     "metadata": "__undefined__",
+     "phrase": "In the beginning",
+     "sort_order": 1,
+     "verse_id": 1001001,
+     "verse_id_end": 1001002
+    }
+   }
+  ]
+ },
+ "xref:getGroupsForVerse > none": {
+  "ok": true,
+  "value": []
+ },
+ "xref:getGroupsForVerse > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Cross-reference module not found: NOPE"
+  },
+  "ok": false
+ },
+ "xref:getGroupsForVerse > with entries": {
+  "ok": true,
+  "value": [
+   {
+    "entries": [
+     {
+      "entry_id": 1,
+      "group_id": 1,
+      "metadata": "__undefined__",
+      "note": "love shown",
+      "sort_order": 1,
+      "target_verse_end_id": 45005008,
+      "target_verse_id": 45005008
+     },
+     {
+      "entry_id": 2,
+      "group_id": 1,
+      "metadata": "__undefined__",
+      "note": "__undefined__",
+      "sort_order": 2,
+      "target_verse_end_id": 62004010,
+      "target_verse_id": 62004009
+     }
+    ],
+    "group": {
+     "group_id": 1,
+     "metadata": "__undefined__",
+     "phrase": "God so loved",
+     "sort_order": 1,
+     "verse_id": 43003016,
+     "verse_id_end": 43003016
+    }
+   }
+  ]
+ },
+ "xref:getReverseReferences > cited": {
+  "ok": true,
+  "value": [
+   {
+    "note": "love shown",
+    "phrase": "God so loved",
+    "source_verse_id": 43003016
+   }
+  ]
+ },
+ "xref:getReverseReferences > not cited": {
+  "ok": true,
+  "value": []
+ },
+ "xref:getReverseReferences > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Cross-reference module not found: NOPE"
+  },
+  "ok": false
+ },
+ "xref:getReverseReferencesForRange > range": {
+  "ok": true,
+  "value": [
+   {
+    "note": "the Word",
+    "phrase": "In the beginning",
+    "source_verse_id": 1001001,
+    "target_verse_id_end": 43001003,
+    "target_verse_id_start": 43001001
+   },
+   {
+    "note": "__undefined__",
+    "phrase": "commendeth his love",
+    "source_verse_id": 45005008,
+    "target_verse_id_end": 43003016,
+    "target_verse_id_start": 43003016
+   }
+  ]
+ },
+ "xref:getReverseReferencesForRange > unknown module": {
+  "error": {
+   "code": "not_found",
+   "message": "Cross-reference module not found: NOPE"
+  },
+  "ok": false
+ }
+}

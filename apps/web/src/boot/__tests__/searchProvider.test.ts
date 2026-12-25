@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getSearchProvider, resetSearchProviderForTests } from '../searchProvider';
 import { RemoteSearchProvider } from '../../search/remote/RemoteSearchProvider';
 import { BrowserSearchProvider } from '../../search/BrowserSearchProvider';
@@ -30,5 +30,14 @@ describe('getSearchProvider', () => {
   it('browser mode keeps the browser provider', async () => {
     const p = await getSearchProvider({ baseUrl: 'http://x', providers, semanticMode: 'browser' });
     expect(p).toBeInstanceOf(BrowserSearchProvider);
+  });
+
+  describe('phone build', () => {
+    beforeEach(() => vi.stubEnv('MODE', 'android'));
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('keeps the on-device provider even in browser mode (no /api keyword calls)', async () => {
+      expect(await getSearchProvider({ baseUrl: 'http://x', providers, semanticMode: 'browser' })).toBe(search);
+    });
   });
 });

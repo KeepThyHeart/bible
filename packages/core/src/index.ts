@@ -251,3 +251,35 @@ export * as Sync from './Sync';
 // Core user schema (one DDL for desktop and web) and the Memory tables it owns.
 export { createUserSchema, migrateUserSchema, USER_SCHEMA_DDL, MEMORY_DDL, MEMORY_TABLES, MEMORY_IMPORT_TABLE, installMemorySchema, ensureMemoryPassagePosition } from './Data/UserSchema';
 export type { MemoryTable } from './Data/UserSchema';
+
+// Shared API services (task 0279)
+export * from './Services/Api/ServiceError';
+export * from './Services/Api/ServiceContext';
+export * from './Services/Api/types';
+export * from './Services/Api/rpc';
+export * from './Services/Api/modules/siteSettingsModel';
+export * from './Services/Api/modules/types';
+export * from './Services/Api/modules/ModuleListService';
+export * from './Services/Api/commentary/CommentaryService';
+export * from './Services/Api/commentary/types';
+// highlightSearchTerms stays internal: it clashes with Services/VerseFormatter's export.
+export { cleanContent, levelCode, expandChapterOverview, stripTags, formatVerseReference, createSnippet, extractSearchMatches } from './Services/Api/commentary/text';
+export * from './Services/Api/bible/BibleService';
+export * from './Services/Api/dictionary/DictionaryService';
+export * from './Services/Api/dictionary/strongs';
+export * from './Services/Api/interlinear/InterlinearReadService';
+export * from './Services/Api/interlinear/StrongsService';
+export * from './Services/Api/interlinear/briefMeaning';
+export * from './Services/Api/xref/CrossRefService';
+export * from './Services/Api/xref/types';
+export * from './Services/Api/topical/TopicalService';
+export * from './Services/Api/topical/types';
+export * from './Services/Api/taggraph';
+export * from './Services/Api/study';
+export * from './Services/Api/wordstudy';
+export * from './Services/Api/quiz';
+export * from './Services/Api/timeline/TimelineService';
+export * from './Services/Api/xrefgraph/XrefGraphFacade';
+export * from './Services/Api/registry';
+// Keyword and Strong's search shaping shared by the web route and the phone worker (task 0279 round 3, S2)
+export * from './Services/Api/search/SearchApiService';

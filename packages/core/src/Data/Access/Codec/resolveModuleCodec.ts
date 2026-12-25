@@ -90,9 +90,18 @@ export function resolveModuleCodec(sql: ISql, registry: ICodecRegistry): Resolve
   }
 
   const dictionary = readDictionary(sql, compression);
-  return dictionary
-    ? { compression, codec: codec.withDictionary(dictionary), supported: true, dictionaryBound: true }
-    : { compression, codec, supported: true, dictionaryBound: false };
+  if (!dictionary) {
+    return { compression, codec, supported: true, dictionaryBound: false };
+  }
+  // A codec that cannot use dictionaries (fzstd) still gets the bound
+  // instance, so reading content throws its typed "unsupported on this
+  // device" error; the capability says unsupported up front.
+  return {
+    compression,
+    codec: codec.withDictionary(dictionary),
+    supported: codec.dictionarySupported !== false,
+    dictionaryBound: true,
+  };
 }
 
 /** Columns actually present in `table`; empty when the table does not exist. */

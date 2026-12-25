@@ -107,6 +107,7 @@ async function onNewVersionActive(): Promise<void> {
  * as stale, which keeps the earlier behaviour: reload when in doubt.
  */
 async function runningStaleBuild(): Promise<boolean> {
+  if (import.meta.env.MODE === 'android') return false; // no server to compare against
   try {
     const res = await fetch(`${API_BASE}/api/version`, { cache: 'no-store' });
     if (!res.ok) return true;
@@ -229,6 +230,7 @@ function waitForController(): Promise<void> {
  * Returns true when the page is being replaced, so the caller must stop.
  */
 export async function applyUpdateIfStale(serverBuildId: string | undefined): Promise<boolean> {
+  if (import.meta.env.MODE === 'android') return false;
   if (!serverBuildId || serverBuildId === CLIENT_BUILD_ID) return false;
   console.log(`[PWA] Build mismatch (client ${CLIENT_BUILD_ID}, server ${serverBuildId}) — updating`);
   await applyUpdate();
