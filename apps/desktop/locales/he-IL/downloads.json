@@ -11,5 +11,5 @@
   "downloads.total": "במכשיר זה: {size}",
   "downloads.empty": "עדיין לא הורד דבר.",
   "downloads.unverified": "לא מאומת",
-  "downloads.managedInModuleManager": "מנוהל במנהל המודולים"
+  "downloads.managedInModuleManager": "מנוהל בספרייה"
 }

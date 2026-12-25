@@ -3,7 +3,7 @@
   "timeline.open.category": "‏Timeline‏",
   "timelinePane.emptyTitle": "‏No timeline module installed‏",
   "timelinePane.emptyBody": "‏The Timeline shows the people, kings and events of the Bible on a zoomable timeline. Install a timeline module to use it.‏",
-  "timelinePane.openModuleManager": "‏Open the Module Manager‏",
+  "timelinePane.openModuleManager": "‏Open the Library‏",
   "timelinePane.loadError": "‏The timeline could not be loaded: {message}‏",
   "timelinePane.followReading": "‏Follow my reading‏",
   "timelinePane.chronology": "‏Chronology‏",

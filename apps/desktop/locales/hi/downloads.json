@@ -11,5 +11,5 @@
   "downloads.total": "इस डिवाइस पर: {size}",
   "downloads.empty": "अभी तक कुछ भी डाउनलोड नहीं हुआ है।",
   "downloads.unverified": "असत्यापित",
-  "downloads.managedInModuleManager": "मॉड्यूल प्रबंधक में प्रबंधित"
+  "downloads.managedInModuleManager": "लाइब्रेरी में प्रबंधित"
 }

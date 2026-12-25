@@ -1,5 +1,5 @@
 {
-  "quizPane.openModuleManager": "Открыть менеджер модулей",
+  "quizPane.openModuleManager": "Открыть библиотеку",
   "quizPane.loadError": "Не удалось загрузить викторину: {message}",
   "quizPane.title": "Викторина",
   "quizPane.intro": "Проверьте, что вы помните и понимаете из отрывка.",

@@ -3,7 +3,7 @@
   "timeline.open.category": "Cronología",
   "timelinePane.emptyTitle": "No hay ningún módulo de cronología instalado",
   "timelinePane.emptyBody": "La cronología muestra a los personajes, reyes y acontecimientos de la Biblia en una línea de tiempo con zoom. Instale un módulo de cronología para usarla.",
-  "timelinePane.openModuleManager": "Abrir el Administrador de módulos",
+  "timelinePane.openModuleManager": "Abrir la Biblioteca",
   "timelinePane.loadError": "No se pudo cargar la cronología: {message}",
   "timelinePane.followReading": "Seguir mi lectura",
   "timelinePane.chronology": "Cronología",

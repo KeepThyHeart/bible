@@ -31,7 +31,7 @@ function requireDictionaryRepository(abbreviation: string): DictionaryRepository
     throw missingModuleError(
       loader,
       abbreviation,
-      `The dictionary “${abbreviation}” is not installed. You can reinstall it from the Module Manager.`
+      `The dictionary “${abbreviation}” is not installed. You can reinstall it from the Library.`
     );
   }
   return repo;

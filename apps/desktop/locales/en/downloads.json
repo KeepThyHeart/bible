@@ -11,5 +11,5 @@
   "downloads.total": "On this device: {size}",
   "downloads.empty": "Nothing has been downloaded yet.",
   "downloads.unverified": "unverified",
-  "downloads.managedInModuleManager": "Managed in Module Manager"
+  "downloads.managedInModuleManager": "Managed in Library"
 }

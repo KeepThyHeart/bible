@@ -19,7 +19,7 @@ describe('ModuleMissingNotice', () => {
     expect(details.textContent).toContain('ENOENT');
     // The visible message (outside Details) must not contain the raw path.
     expect(screen.getByRole('alert').firstElementChild!.textContent).not.toContain('ENOENT');
-    fireEvent.click(screen.getByRole('button', { name: /Open Module Manager/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Open Library/i }));
     expect(seen).toEqual([{ moduleType: 'book' }]);
     fireEvent.click(screen.getByRole('button', { name: /Try again/i }));
     expect(onRetry).toHaveBeenCalled();

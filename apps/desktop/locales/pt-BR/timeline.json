@@ -3,7 +3,7 @@
   "timeline.open.category": "Linha do tempo",
   "timelinePane.emptyTitle": "Nenhum módulo de linha do tempo instalado",
   "timelinePane.emptyBody": "A linha do tempo mostra as pessoas, os reis e os acontecimentos da Bíblia em uma linha do tempo com zoom. Instale um módulo de linha do tempo para usá-la.",
-  "timelinePane.openModuleManager": "Abrir o Gerenciador de módulos",
+  "timelinePane.openModuleManager": "Abrir a Biblioteca",
   "timelinePane.loadError": "Não foi possível carregar a linha do tempo: {message}",
   "timelinePane.followReading": "Acompanhar minha leitura",
   "timelinePane.chronology": "Cronologia",

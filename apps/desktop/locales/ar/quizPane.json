@@ -1,5 +1,5 @@
 {
-  "quizPane.openModuleManager": "افتح مدير الوحدات",
+  "quizPane.openModuleManager": "افتح المكتبة",
   "quizPane.loadError": "تعذّر تحميل الاختبار: {message}",
   "quizPane.title": "اختبار",
   "quizPane.intro": "اختبر ما تتذكره وما تفهمه من مقطع.",

@@ -49,7 +49,7 @@ test.describe('Module Manager', () => {
     await expect(dialog).toBeVisible({ timeout: 10000 });
 
     // Verify dialog header
-    await expect(dialog.locator('text=Module Manager')).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
     await expect(dialog.locator('text=Browse, install, and manage Bible study resources')).toBeVisible();
 
     // Verify the tab strip: a Bibles type tab, then the Feature packs and
