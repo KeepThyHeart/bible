@@ -121,3 +121,41 @@ describe('computeToolbarOverflow', () => {
     expect(computeToolbarOverflow(items, 50, MORE).compactIds).toEqual([]);
   });
 });
+
+describe('computeToolbarOverflow with keepLabel (Bookmarks and Text keep their words)', () => {
+  const item = (id: string, width: number, extra: Partial<ToolbarItemMeasure> = {}): ToolbarItemMeasure =>
+    ({ id, width, priority: 0, ...extra });
+  // The default layout at 1366 px: a Bible pane about 645 px wide.
+  const bar = [
+    item('back', 80, { priority: 3, compactWidth: 40, labelRank: 3 }),
+    item('forward', 95, { priority: 2, compactWidth: 40, labelRank: 2 }),
+    item('history', 90, { priority: 4, compactWidth: 40, labelRank: 4 }),
+    item('bookmarks', 120, { pinned: true, compactWidth: 56, labelRank: 5, keepLabel: true }),
+    item('reference', 80, { priority: 5, late: true }),
+    item('version', 60, { pinned: true }),
+    item('display', 100, { priority: 6, late: true }),
+    item('parallel', 80, { priority: 1 }),
+    item('marks', 90, { priority: 4 }),
+    item('settings', 70, { pinned: true, compactWidth: 40, labelRank: 6, keepLabel: true }),
+    item('prev', 100, { priority: 4, late: true, compactWidth: 40, labelRank: 1 }),
+    item('next', 80, { priority: 4, late: true, compactWidth: 40, labelRank: 1 }),
+  ];
+
+  it('moves History and Keywords under More and keeps the words', () => {
+    const r = computeToolbarOverflow(bar, 645, 84);
+    expect(r.visible).toEqual(['bookmarks', 'reference', 'version', 'display', 'settings', 'prev', 'next']);
+    expect(r.overflow).toEqual(['back', 'forward', 'history', 'parallel', 'marks']);
+    expect(r.compactIds).toEqual(['prev', 'next']);
+  });
+
+  it('keeps History and Keywords out when the window is wide enough', () => {
+    expect(computeToolbarOverflow(bar, 1100, 84).overflow).toEqual([]);
+  });
+
+  it('drops the words rather than a late item when they cannot fit', () => {
+    const r = computeToolbarOverflow(bar, 520, 84);
+    expect(r.visible).toContain('display');
+    expect(r.visible).toContain('reference');
+    expect(r.compactIds).toContain('bookmarks');
+  });
+});

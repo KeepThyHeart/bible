@@ -25,13 +25,16 @@ const ITEMS: Array<Omit<ToolbarItemMeasure, 'width'>> = [
   { id: 'back', priority: 3, compactWidth: 40, labelRank: 3 },
   { id: 'forward', priority: 2, compactWidth: 40, labelRank: 2 },
   { id: 'history', priority: 4, compactWidth: 40, labelRank: 4 },
-  { id: 'bookmarks', priority: 0, pinned: true, compactWidth: 56, labelRank: 5 },
+  { id: 'bookmarks', priority: 0, pinned: true, compactWidth: 56, labelRank: 5, keepLabel: true },
   { id: 'reference', priority: 5, late: true },
   { id: 'version', priority: 0, pinned: true },
   { id: 'display', priority: 6, late: true },
   { id: 'parallel', priority: 1 },
+  // Feature modules' buttons: the ones marked `overflowEarly` (Keywords) make
+  // room as early as History; the rest (Listen) are among the last to go.
+  { id: 'marks', priority: 4 },
   { id: 'extras', priority: 7, late: true },
-  { id: 'settings', priority: 0, pinned: true, compactWidth: 40, labelRank: 6 },
+  { id: 'settings', priority: 0, pinned: true, compactWidth: 40, labelRank: 6, keepLabel: true },
   { id: 'prev', priority: 4, late: true, compactWidth: 40, labelRank: 1 },
   { id: 'next', priority: 4, late: true, compactWidth: 40, labelRank: 1 },
 ];
@@ -153,18 +156,23 @@ const BibleToolbar: React.FC = () => {
     );
   }, []);
 
-  // Re-measure after every render (labels and the current reference change width)...
+  // Re-measure after every render (labels and the current reference change width),
+  // and whenever the pane or a control is resized: a module's button (Listen,
+  // Keywords) can appear or grow without the toolbar rendering again.
+  const observerRef = React.useRef<ResizeObserver | null>(null);
   React.useLayoutEffect(() => {
     recomputeOverflow();
-  });
-  // ...and whenever the pane is resized.
-  React.useEffect(() => {
     const bar = barRef.current;
     if (!bar || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => recomputeOverflow());
-    ro.observe(bar);
-    return () => ro.disconnect();
-  }, [recomputeOverflow, activeTab, openTabs.length]);
+    observerRef.current ??= new ResizeObserver(() => recomputeOverflow());
+    // Observing an element already observed does nothing.
+    observerRef.current.observe(bar);
+    bar.querySelectorAll('[data-tb-id]').forEach(el => observerRef.current?.observe(el));
+  });
+  React.useEffect(() => () => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
+  }, []);
 
   if (!activeTab || openTabs.length === 0) return null;
 
@@ -450,9 +458,14 @@ const BibleToolbar: React.FC = () => {
         )}
 
         {/* Buttons feature modules add to the reader toolbar. */}
+        {showItem('marks') && (
+          <div className={itemClass} data-tb-id="marks">
+            <ReaderToolbarItems tabId={activeTab.tabId} early />
+          </div>
+        )}
         {showItem('extras') && (
           <div className={itemClass} data-tb-id="extras">
-            <ReaderToolbarItems tabId={activeTab.tabId} />
+            <ReaderToolbarItems tabId={activeTab.tabId} early={false} />
           </div>
         )}
 
@@ -526,9 +539,14 @@ const BibleToolbar: React.FC = () => {
                     {t('biblePane.nextChapterTitle')}
                   </button>
                 )}
+                {inMore('marks') && (
+                  <div className="flex flex-wrap items-stretch border-t border-border" data-testid="more-marks">
+                    <ReaderToolbarItems tabId={activeTab.tabId} early />
+                  </div>
+                )}
                 {inMore('extras') && (
                   <div className="flex flex-wrap items-stretch border-t border-border" data-testid="more-extras">
-                    <ReaderToolbarItems tabId={activeTab.tabId} />
+                    <ReaderToolbarItems tabId={activeTab.tabId} early={false} />
                   </div>
                 )}
                 {inMore('display') && (

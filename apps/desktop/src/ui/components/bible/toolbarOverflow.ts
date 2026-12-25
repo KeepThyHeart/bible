@@ -30,6 +30,11 @@ export interface ToolbarItemMeasure {
    * same priority move together (e.g. Previous and Next).
    */
   late?: boolean;
+  /**
+   * The word label stays while ordinary items can still make room by moving into
+   * the menu. It is dropped only when that would not be enough.
+   */
+  keepLabel?: boolean;
 }
 
 export interface ToolbarOverflowResult {
@@ -53,6 +58,29 @@ export interface ToolbarOverflowResult {
  * @param moreWidth Width of the "More" button, reserved whenever anything overflows.
  */
 export function computeToolbarOverflow(
+  items: ToolbarItemMeasure[],
+  available: number,
+  moreWidth: number,
+): ToolbarOverflowResult {
+  // First try with the `keepLabel` words held on. That counts only if it fits
+  // without sending a late item (passage, display mode, ...) into the menu.
+  if (available > 0 && items.some(i => i.keepLabel)) {
+    const held = fitToolbar(
+      items.map(i => (i.keepLabel ? { ...i, compactWidth: undefined } : i)),
+      available,
+      moreWidth,
+    );
+    const compact = new Set(held.compactIds);
+    const used = items
+      .filter(i => held.visible.includes(i.id))
+      .reduce((sum, i) => sum + (compact.has(i.id) ? Math.min(i.width, i.compactWidth!) : i.width), 0);
+    const lateKept = !items.some(i => i.late && held.overflow.includes(i.id));
+    if (lateKept && used + (held.overflow.length > 0 ? moreWidth : 0) <= available) return held;
+  }
+  return fitToolbar(items, available, moreWidth);
+}
+
+function fitToolbar(
   items: ToolbarItemMeasure[],
   available: number,
   moreWidth: number,

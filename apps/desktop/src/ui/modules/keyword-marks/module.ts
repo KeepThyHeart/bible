@@ -21,7 +21,7 @@ export async function activate(ctx: FeatureModuleContext): Promise<void> {
   ctx.subscriptions.push(
     startKeywordLayerPublishing(),
     readerPaintControllers.register(KeywordReaderController),
-    readerToolbarItems.register(KeywordsButton),
+    readerToolbarItems.register(Object.assign(KeywordsButton, { overflowEarly: true })),
     wordMenuItems.register(KeywordWordMenuItems),
     strongsTooltipActions.register(KeywordStrongsTooltipAction),
   );
