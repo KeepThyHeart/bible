@@ -15,9 +15,12 @@ export const VERSE_LABEL_WIDTH_VAR = '--verse-label-width';
  * labels' font, size and the locale's abbreviations all change the width, so it is measured rather
  * than estimated from the character count.
  *
- * Runs after every render (cheap: one layout read for a chapter's labels, and the variable is only
- * written when it changes), plus once when web fonts finish loading. Number mode keeps its fixed,
- * right-aligned gutter and is not measured.
+ * Measured after every render, and again whenever a label changes size without one. A pane restored
+ * behind another tab or app has nothing to measure until it is shown, and showing it renders
+ * nothing; the same goes for a text size changed while it was hidden, or a font that arrives late.
+ * A `ResizeObserver` reports all of these, so a labelled element must have a box of its own
+ * (`inline-block`): an inline element is never reported. Number mode keeps its fixed, right-aligned
+ * gutter and is not measured.
  */
 export function useVerseLabelWidth(
   containerRef: React.RefObject<HTMLElement | null>,
@@ -26,9 +29,10 @@ export function useVerseLabelWidth(
   useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el || mode === 'number') return undefined;
+    const labels = el.querySelectorAll<HTMLElement>('[data-verse-label]');
     const measure = () => {
       let widest = 0;
-      el.querySelectorAll<HTMLElement>('[data-verse-label]').forEach((label) => {
+      labels.forEach((label) => {
         widest = Math.max(widest, label.getBoundingClientRect().width);
       });
       if (widest === 0) return;
@@ -38,13 +42,9 @@ export function useVerseLabelWidth(
       }
     };
     measure();
-    let cancelled = false;
-    // A web font that finishes loading after the first paint changes every label's width.
-    document.fonts?.ready.then(() => {
-      if (!cancelled) measure();
-    }).catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    labels.forEach((label) => observer.observe(label));
+    return () => observer.disconnect();
   });
 }

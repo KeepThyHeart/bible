@@ -471,7 +471,7 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId, onChange
                             {/* <bdi> rather than a bare <span>: a bare numeral is
                                 weak-directional and would otherwise be reordered
                                 out of its column in RTL scripture. */}
-                            <bdi aria-hidden="true" data-verse-label="" className="font-bold text-accent">
+                            <bdi aria-hidden="true" data-verse-label="" className="font-bold text-accent inline-block">
                               {paneVerseLabel(verseLabelMode, verse, numbering, localizer)}
                             </bdi>
                           </button>

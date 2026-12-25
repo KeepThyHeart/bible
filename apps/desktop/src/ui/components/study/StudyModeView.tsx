@@ -459,7 +459,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
                       onMouseDown={handleVerseMouseDown}
                       onClick={(e) => onVerseClick(verse.verse_id, e.shiftKey)}
                     >
-                      <span data-verse-label="">
+                      <span data-verse-label="" className="inline-block">
                         {paneVerseLabel(verseLabelMode, verse, numbering, localizer)}
                       </span>
                     </span>
