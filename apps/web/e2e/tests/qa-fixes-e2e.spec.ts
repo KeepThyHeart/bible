@@ -11,7 +11,15 @@
  * it passed against the bug. The version below picks its chapters so the offset
  * survives the navigation unless something deliberately resets it.
  */
-import { test, expect } from '../fixtures';
+import { test, expect, tolerateSlowPreloadWarning } from '../fixtures';
+
+// Every test boots the study page, which modulepreloads the feature modules' lazy chunks (measures, keyword marks,
+// audio downloads, pronunciation...). They are all used, but WebKit warns when one is not *executed* within ~3 s of
+// the load event, and on a loaded machine (the full suite, several workers) that graph can take that long: which
+// chunk gets named varies run to run (layer-*, audioDownloads-*, pronunciation-*...). Not reproducible alone.
+test.beforeEach(() => {
+  tolerateSlowPreloadWarning('WebKit reports lazily activated feature-module chunks as unused when the machine is slow; the page itself works');
+});
 
 test.describe('Typed passage ranges', () => {
   test.beforeEach(async ({ page }, testInfo) => {

@@ -11,6 +11,7 @@ import type {
   QuizQuestionPassage,
 } from '../../Quiz/types';
 import type { IQuizRepository } from './IQuizRepository';
+import type { PackDef, PracticePart, PracticePassage, VerseRange } from '../../Quiz/Practice/types';
 
 interface QuestionRow {
   question_id: number;
@@ -225,5 +226,104 @@ export class QuizRepository implements IQuizRepository {
     return out
       .sort((a, b) => (a.q.passages[0].start - b.q.passages[0].start) || (a.order - b.order) || (a.id - b.id))
       .map((o) => o.q);
+  }
+
+  getPracticePacks(lang: string): PackDef[] {
+    let packs: Array<{ pack_key: string; books: string; review_status: string | null; prefer: string | null; exclude: string | null }>;
+    try {
+      packs = this.sql.queryAll('SELECT pack_key, books, review_status, prefer, exclude FROM practice_pack ORDER BY pack_key');
+    } catch {
+      return []; // a 0.1.0 module: no practice tables
+    }
+    const numbers = (raw: string | null): number[] => {
+      try {
+        const v = JSON.parse(raw ?? '[]') as unknown;
+        return Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n)) : [];
+      } catch { return []; }
+    };
+    /** Optional tables (absent in early 0.2.0 drafts): [] when missing. */
+    const optional = <T,>(sql: string, params: string[]): T[] => {
+      try { return this.sql.queryAll<T>(sql, params); } catch { return []; }
+    };
+    const want = (lang || 'en').toLowerCase();
+    const base = want.split('-')[0]!;
+    // A title shows only in the user's language or its base language: otherwise verses stand in for it.
+    const rank = (l: string) => {
+      const x = l.toLowerCase();
+      return x === want ? 2 : x.split('-')[0] === base ? 1 : 0;
+    };
+    const out: PackDef[] = [];
+    for (const p of packs) {
+      try {
+        const strings = new Map<string, string>();
+        const best = new Map<string, number>();
+        // Packs are text first: strings (titles) are an optional luxury per language, and a pack without any, or
+        // without the table, plays on the user's Bible text and references alone.
+        for (const r of optional<{ lang: string; scope: string; key: string; text: string }>(
+          'SELECT lang, scope, key, text FROM practice_string WHERE pack_key = ?', [p.pack_key])) {
+          const score = rank(r.lang);
+          if (score === 0) continue;
+          const k = `${r.scope}\n${r.key}`;
+          if (score > (best.get(k) ?? 0)) { best.set(k, score); strings.set(k, r.text); }
+        }
+        const str = (scope: string, key: string): string | undefined => strings.get(`${scope}\n${key}`) || undefined;
+        const books = numbers(p.books).filter((b) => b >= 1 && b <= 66);
+        if (books.length === 0) continue;
+        const parts = optional<{ section_key: string; part_key: string; verse_start: number; verse_end: number }>(
+          'SELECT section_key, part_key, verse_start, verse_end FROM practice_part WHERE pack_key = ? ORDER BY sort_order, verse_start', [p.pack_key]);
+        const verses = optional<{ section_key: string; part_key: string | null; role: string; verse_start: number; verse_end: number }>(
+          'SELECT section_key, part_key, role, verse_start, verse_end FROM practice_verse WHERE pack_key = ? ORDER BY sort_order, verse_start', [p.pack_key]);
+        const range = (v: { verse_start: number; verse_end: number }): VerseRange => ({ start: v.verse_start, end: v.verse_end });
+        const summaryOf = (section: string, part: string): VerseRange | undefined => {
+          const v = verses.find((x) => x.section_key === section && (x.part_key ?? '') === part && x.role === 'summary');
+          return v ? range(v) : undefined;
+        };
+        // A pack may carry only ratings (no passages): the app then plays the book's chapters.
+        const passages: PracticePassage[] = optional<{ section_key: string; verse_start: number; verse_end: number }>(
+          'SELECT section_key, verse_start, verse_end FROM practice_section WHERE pack_key = ? ORDER BY sort_order, verse_start',
+          [p.pack_key]).map((r) => {
+          const title = str('section', r.section_key);
+          const summary = summaryOf(r.section_key, '');
+          const own: PracticePart[] = parts.filter((x) => x.section_key === r.section_key).map((x) => {
+            const pt = str('part', `${r.section_key}/${x.part_key}`);
+            const ps = summaryOf(r.section_key, x.part_key);
+            return { key: x.part_key, start: x.verse_start, end: x.verse_end, ...(pt ? { title: pt } : {}), ...(ps ? { summary: ps } : {}) };
+          });
+          return {
+            key: r.section_key,
+            start: r.verse_start,
+            end: r.verse_end,
+            ...(title ? { title } : {}),
+            ...(summary ? { summary } : {}),
+            keyVerses: verses.filter((x) => x.section_key === r.section_key && x.role === 'key').map(range),
+            parts: own,
+          };
+        });
+        // Ratings (round 4, optional tables): well-known verses (fame 1-5) and ranges never blanked unless rated.
+        const wellKnown = optional<{ verse_id: number; fame: number }>(
+          'SELECT verse_id, fame FROM practice_well_known WHERE pack_key = ? ORDER BY verse_id', [p.pack_key])
+          .filter((r) => Number.isInteger(r.verse_id) && Number.isInteger(r.fame) && r.fame >= 1 && r.fame <= 5)
+          .map((r) => ({ verse: r.verse_id, fame: r.fame }));
+        const noBlanks = optional<{ verse_start: number; verse_end: number }>(
+          'SELECT verse_start, verse_end FROM practice_no_blanks WHERE pack_key = ? ORDER BY verse_start', [p.pack_key])
+          .filter((r) => Number.isInteger(r.verse_start) && Number.isInteger(r.verse_end) && r.verse_end >= r.verse_start)
+          .map(range);
+        const title = str('pack', 'title');
+        out.push({
+          id: p.pack_key,
+          ...(title ? { title } : {}),
+          books,
+          reviewStatus: p.review_status === 'approved' ? 'approved' : 'unreviewed',
+          passages,
+          prefer: numbers(p.prefer),
+          exclude: numbers(p.exclude),
+          ...(wellKnown.length ? { wellKnown } : {}),
+          ...(noBlanks.length ? { noBlanks } : {}),
+        });
+      } catch {
+        /* a malformed pack is skipped; the others still load */
+      }
+    }
+    return out;
   }
 }

@@ -195,7 +195,9 @@ test.describe('Memory on the web (phone width)', () => {
     await expectTabsInView(page, mem);
     // First open: Home shows the welcome, the add form and "Browse starter sets".
     await expect(mem.getByRole('tab', { name: 'Home', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(mem.getByRole('heading', { name: 'Learn Scripture by heart', level: 2 })).toBeVisible({ timeout: 15_000 }); // first open of a fresh database can take over 5 s
+    // Nothing seeded the user database before this, so Home waits for its cold start (SQLite wasm + OPFS open +
+    // migrations: ~4.5 s on this machine, measured), longer than the default 5 s expect.
+    await expect(mem.getByRole('heading', { name: 'Learn Scripture by heart', level: 2 })).toBeVisible({ timeout: 30_000 });
     await expect(mem.getByRole('button', { name: 'Browse starter sets' })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await mem.getByRole('textbox', { name: 'Verse to memorize' }).fill('John 3:16');
@@ -300,7 +302,8 @@ test.describe('Memory on the web (phone width)', () => {
     await menu.locator('[data-action-id="memory.memorize"]').click();
 
     const dialog = page.getByRole('dialog', { name: /^Add .* to Memory$/ });
-    await expect(dialog).toBeVisible();
+    // The dialog lists the user database's lists, so on a cold page it waits for the database to start (~4.5 s).
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
     const box = (await dialog.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width + 0.5);

@@ -1,0 +1,47 @@
+{
+  "$schema": "../schemas/annotations.schema.json",
+  "annotations": {
+    "close": "Fechar",
+    "error": "Algo deu errado. Tente novamente.",
+    "bookmarkAdded": "{reference} adicionado aos favoritos",
+    "bookmarkRemoved": "Favorito removido de {reference}",
+    "colors": {
+      "yellow": "Amarelo",
+      "green": "Verde",
+      "blue": "Azul",
+      "red": "Vermelho",
+      "purple": "Roxo",
+      "orange": "Laranja"
+    },
+    "highlight": {
+      "title": "Destaque",
+      "colour": "Cor do destaque",
+      "remove": "Remover destaque"
+    },
+    "note": {
+      "heading": "Nota em {reference}",
+      "titleLabel": "Título (opcional)",
+      "titlePlaceholder": "Adicione um título",
+      "textLabel": "Nota",
+      "textPlaceholder": "Escreva sua nota",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "delete": "Excluir nota",
+      "history": "Histórico",
+      "deleteConfirm": "Excluir",
+      "confirmDelete": "Excluir esta nota? Isto não pode ser desfeito.",
+      "confirmDeleteRestorable": "Excluir esta nota? Você poderá restaurá-la em Excluídos recentemente por {days} dias.",
+      "previous": "Nota anterior",
+      "next": "Próxima nota",
+      "position": "Nota {n} de {total}",
+      "conflict": "Cópia em conflito de outro dispositivo",
+      "unsavedSwitch": "Salve ou cancele suas alterações antes de trocar de nota."
+    },
+    "mark": {
+      "editNote": "Editar nota",
+      "editNoteTitled": "Editar nota: {title}",
+      "bookmarked": "Nos favoritos",
+      "editNotes": "Editar notas ({count})"
+    }
+  }
+}

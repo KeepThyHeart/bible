@@ -30,7 +30,17 @@ vi.mock('@bible/ui', () => ({
     panelProps.current = props;
     return <div data-testid="quiz-panel" />;
   },
+  QuizModeTabs: (props: { mode: string; onMode: (m: 'quiz' | 'practice') => void }) => (
+    <div data-testid="mode-tabs" data-mode={props.mode}>
+      <button type="button" onClick={() => props.onMode('practice')}>go-practice</button>
+      <button type="button" onClick={() => props.onMode('quiz')}>go-quiz</button>
+    </div>
+  ),
 }));
+
+const flag = vi.hoisted(() => ({ on: false }));
+vi.mock('../../settings/featureFlags', () => ({ isEnabled: () => flag.on }));
+vi.mock('./PracticeTab', () => ({ default: () => <div data-testid="practice-tab" /> }));
 
 const ok = (value: unknown) => Promise.resolve({ ok: true, value });
 const catalog = { modules: [], coverage: [{ book: 41, chapter: 4, count: 3 }] };
@@ -136,5 +146,30 @@ describe('QuizPane', () => {
     await userEvent.click(screen.getByText('<quizPane.retry>'));
     await waitFor(() => expect(screen.getByTestId('quiz-pane')).toBeInTheDocument());
     expect(getCatalog).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows no mode tabs when the quizPractice flag is off', async () => {
+    flag.on = false;
+    stubElectron(() => ok(catalog));
+    render(<QuizPane />);
+    await waitFor(() => expect(screen.getByTestId('quiz-panel')).toBeTruthy());
+    expect(screen.queryByTestId('mode-tabs')).toBeNull();
+  });
+
+  it('shows mode tabs when the flag is on and switches between quiz and practice', async () => {
+    flag.on = true;
+    try {
+      stubElectron(() => ok(catalog));
+      render(<QuizPane />);
+      await waitFor(() => expect(screen.getByTestId('mode-tabs')).toBeTruthy());
+      expect(screen.getByTestId('quiz-panel')).toBeTruthy();
+      await userEvent.click(screen.getByText('go-practice'));
+      expect(screen.getByTestId('practice-tab')).toBeTruthy();
+      expect(screen.queryByTestId('quiz-panel')).toBeNull();
+      await userEvent.click(screen.getByText('go-quiz'));
+      expect(screen.getByTestId('quiz-panel')).toBeTruthy();
+    } finally {
+      flag.on = false;
+    }
   });
 });

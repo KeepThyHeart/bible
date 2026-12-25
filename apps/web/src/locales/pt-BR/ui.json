@@ -34,6 +34,7 @@
     "offlineTooltip": "Você está offline",
     "shortcutHint": "Pressione / ou Ctrl+K para pesquisar",
     "feedback": "Enviar comentários",
+    "syncStatus": "Sincronização",
     "clearSearch": "Limpar a pesquisa",
     "searchTypeCurrent": "Tipo de pesquisa: {type}"
   },
@@ -70,12 +71,14 @@
     "noMatches": "Nenhuma correspondência",
     "popular": "Populares",
     "allTranslations": "Todas as traduções",
+    "recent": "Recentes",
     "other": "Outros",
     "modeStandard": "Padrão",
     "modeReading": "Leitura",
     "modeStudy": "Estudo",
     "modeHint": "A visualização de Estudo mostra números Strong e palavras interlineares nas traduções que os incluem, como a KJV.",
     "modeLabel": "Modo de exibição",
+    "more": "Mais",
     "recentPassages": "Passagens recentes",
     "noHistory": "Nenhuma passagem visitada ainda",
     "translationButton": "Tradução: {abbr}",
@@ -221,7 +224,9 @@
       "audio": "Áudio",
       "offline": "Offline",
       "about": "Sobre",
-      "notifications": "Notificações"
+      "notifications": "Notificações",
+      "account": "Conta",
+      "privacy": "Privacidade"
     },
     "textSize": {
       "decreaseAll": "Diminuir a escala do texto (Bíblia, Estudo e interface)",
@@ -346,7 +351,8 @@
           "overQuota": "São necessários cerca de {size} de espaço adicional."
         },
         "remove": "Remover",
-        "keepHint": "Selecionar um item deste dispositivo o mantém aqui; ele nunca é limpo automaticamente."
+        "keepHint": "Selecionar um item deste dispositivo o mantém aqui; ele nunca é limpo automaticamente.",
+        "selectAllGroup": "Selecionar tudo em {group}"
       }
     },
     "downloads": {
@@ -379,6 +385,7 @@
       "desktopOnly": "Notas, destaques, marcadores, memorização de Escritura, planos de leitura e listas de oração estão disponíveis no aplicativo para computador.",
       "license": "Licenciado sob a <strong>GNU General Public License v3.0</strong> (GPL-3.0).",
       "licenseDetails": "Este software é livre para usar, modificar e distribuir nos termos da GPL v3. Código-fonte e contribuições são bem-vindos.",
+      "geoipCredit": "Geolocalização por IP fornecida por DB-IP",
       "viewOnGithub": "Ver no GitHub",
       "credits": "A maioria das Bíblias, comentários e dicionários foi convertida de módulos do The SWORD Project, distribuídos pela CrossWire Bible Society (crosswire.org). Aplicam-se os direitos autorais e a licença de cada módulo."
     },
@@ -951,7 +958,8 @@
     "passwordPlaceholder": "Senha",
     "submit": "Entrar",
     "incorrectPassword": "Senha incorreta.",
-    "tooManyAttempts": "Tentativas demais. Tente novamente mais tarde."
+    "tooManyAttempts": "Tentativas demais. Tente novamente mais tarde.",
+    "rememberDevice": "Lembrar este dispositivo"
   },
   "wordStudy": {
     "open": "Estudo de palavras"
@@ -1008,6 +1016,9 @@
     },
     "quiz": {
       "title": "Questionário"
+    },
+    "memory": {
+      "title": "Memorização"
     }
   },
   "remoteSemantic": {
@@ -1045,5 +1056,11 @@
     "studyPane": "Painel de estudo",
     "mobileNav": "Navegação principal",
     "chapterLoaded": "{ref} carregado"
+  },
+  "verseActions": {
+    "highlight": "Destacar",
+    "note": "Adicionar ou editar nota",
+    "bookmark": "Favoritar",
+    "memorize": "Memorizar"
   }
 }

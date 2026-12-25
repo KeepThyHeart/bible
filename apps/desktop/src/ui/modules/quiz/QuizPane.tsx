@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { QuizPanel } from '@bible/ui';
+import { QuizPanel, QuizModeTabs } from '@bible/ui';
 import type { QuizLabels } from '@bible/ui';
 import { QuizEngine, ReadingPlans, formatVerseIdRange } from '@bible/core/browser';
 import type { QuizCatalog, QuizRequest, QuizScope, QuizSessionSummary } from '@bible/core/browser';
@@ -11,6 +11,8 @@ import { navigateToVerseInPrimary } from '../../stores/crossStoreBridge';
 import { openModuleManager } from '../../utils/openModuleManager';
 import { bibleAPI } from '../../services/electronAPI';
 import { IpcQuizSource, IpcQuizProgressStore } from './quizAPI';
+import { isEnabled } from '../../settings/featureFlags';
+import PracticeTab from './PracticeTab';
 import { getReadingPlanService } from '../reading-plans/readingPlansAPI';
 import { loadBookNamesCache, getDisplayBookName } from '../../utils/verseReference';
 
@@ -67,6 +69,8 @@ const QuizPane: React.FC = () => {
   const { t } = useI18n();
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [mode, setMode] = useState<'quiz' | 'practice'>('quiz');
+  const practiceOn = isEnabled('quizPractice');
   const [bookNamesReady, setBookNamesReady] = useState(false);
   const [history, setHistory] = useState<QuizSessionSummary[]>([]);
   const [startRequest, setStartRequest] = useState<QuizRequest | null>(null);
@@ -241,6 +245,24 @@ const QuizPane: React.FC = () => {
   const currentChapter = book > 0 && chapter > 0 ? { book, chapter } : null;
   const shell = { backgroundColor: 'var(--theme-bg-primary)', color: 'var(--theme-text-primary)' } as const;
 
+  const modeTabs = practiceOn ? (
+    <QuizModeTabs
+      mode={mode}
+      onMode={setMode}
+      labels={{ quiz: t('quizPane.practice.tabQuiz'), practice: t('quizPane.practice.tabPractice') }}
+    />
+  ) : null;
+
+  if (practiceOn && mode === 'practice') {
+    return (
+      <div className="h-full w-full overflow-auto" data-testid="quiz-pane" style={shell}>
+        <h1 tabIndex={-1} className="sr-only">{t('quizPane.title')}</h1>
+        {modeTabs}
+        <PracticeTab />
+      </div>
+    );
+  }
+
   if (state.status === 'error') {
     return (
       <div className="h-full w-full flex items-center justify-center p-lg" data-testid="quiz-pane-error" style={shell} role="alert">
@@ -262,6 +284,7 @@ const QuizPane: React.FC = () => {
     <div className="h-full w-full overflow-auto" data-testid="quiz-pane" style={shell}>
       {/* The stage focuses an app's first h1[tabindex=-1] when it opens (as Memory and Reading plans do). */}
       <h1 tabIndex={-1} className="sr-only">{t('quizPane.title')}</h1>
+      {modeTabs}
       <QuizPanel
         catalog={state.status === 'ready' ? state.catalog : null}
         engine={engine}

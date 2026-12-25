@@ -16,6 +16,8 @@ interface QuizSpec {
   uuid: string;
   /** [question_id, key, passage start, passage end, kind] */
   questions: Array<[number, string, number, number, string]>;
+  /** Extra SQL run on the module (practice pack rows). */
+  extraSql?: string;
 }
 
 /** A data dir holding a real (empty) main.db and any number of installed quiz modules. */
@@ -38,6 +40,7 @@ function buildDataDir(specs: QuizSpec[]): string {
         INSERT INTO verse_link (source_type, source_id, verse_id_start, verse_id_end, link_type, sort_order)
         VALUES ('quiz_question', ${id}, ${start}, ${end}, 'primary_passage', 0);`);
     }
+    if (spec.extraSql) q.exec(spec.extraSql);
     q.close();
     main.execute(
       `INSERT INTO module_metadata (module_uuid, module_type, module_name, abbreviation, database_path) VALUES (?, 'quiz', ?, ?, ?)`,
@@ -64,6 +67,13 @@ const B: QuizSpec = {
     [1, 'a:1', 41001001, 41001001, 'recall'], // duplicate key: the first module wins
     [2, 'b:2', 41001020, 41001020, 'recall'],
   ],
+};
+
+const WITH_PACK: QuizSpec = {
+  ...A,
+  extraSql: `INSERT INTO practice_pack (pack_key, books, review_status) VALUES ('kth.mark', '[41]', 'approved');
+    INSERT INTO practice_string (pack_key, lang, scope, key, text) VALUES
+      ('kth.mark', 'en', 'pack', 'title', 'Mark'), ('kth.mark', 'es', 'pack', 'title', 'Marcos');`,
 };
 
 describe('Quiz routes', () => {
@@ -118,6 +128,22 @@ describe('Quiz routes', () => {
     const res = await request(app).get('/api/quiz/questions?range=41001001-41001999');
     const keys = res.body.questions.map((q: { key: string }) => q.key).sort();
     expect(keys).toEqual(['a:1', 'a:2', 'b:2']);
+  });
+
+  it('serves practice packs per language, merged over modules, empty without a module', async () => {
+    const app = appFor([WITH_PACK, B]);
+    const en = await request(app).get('/api/quiz/practice-packs?lang=en');
+    expect(en.status).toBe(200);
+    expect(en.body.packs.map((p: { id: string; title: string }) => [p.id, p.title])).toEqual([['kth.mark', 'Mark']]);
+    expect(en.headers['cache-control']).toContain('max-age');
+    const es = await request(app).get('/api/quiz/practice-packs?lang=es-MX');
+    expect(es.body.packs[0].title).toBe('Marcos');
+    // A bad language falls back to English; a module without practice tables adds nothing.
+    expect((await request(app).get('/api/quiz/practice-packs?lang=%27x')).body.packs[0].title).toBe('Mark');
+    expect((await request(appFor([B])).get('/api/quiz/practice-packs')).body).toEqual({ packs: [] });
+    const none = await request(appFor([])).get('/api/quiz/practice-packs?lang=en');
+    expect(none.status).toBe(200);
+    expect(none.body).toEqual({ packs: [] });
   });
 
   it('rejects bad ranges with 400', async () => {

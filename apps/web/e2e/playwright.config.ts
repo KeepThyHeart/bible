@@ -122,7 +122,10 @@ export default defineConfig({
       cwd: packageRoot,
       env: { ...serverEnv(String(E2E_ACCOUNTS_PORT), '0'), BIBLE_DATA_DIR: accountsDataDir, BIBLE_APP_STATE_DIR: join(accountsDataDir, 'state'),
         // A developer's BIBLE_FEATURE_FLAGS must not switch the accounts flags off here (R3 L-9).
-        BIBLE_FEATURE_FLAGS: '' },
+        BIBLE_FEATURE_FLAGS: '',
+        // Accounts refuse to start without a master key (0235). A fixed throwaway key (32 bytes, base64) for this
+        // disposable e2e server only; it protects nothing real.
+        KTH_ACCOUNTS_MASTER_KEY: Buffer.alloc(32, 'bible-e2e-accounts-master-key').toString('base64') },
       url: `${ACCOUNTS_URL}/api/health`,
       reuseExistingServer: process.env.PW_REUSE_SERVER === '1',
       timeout: 300000,

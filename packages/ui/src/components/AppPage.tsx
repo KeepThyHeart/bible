@@ -37,7 +37,7 @@ export function AppPage(props: AppPageProps) {
   } = props;
   const hasTabs = !!tabs && tabs.length > 0;
   const selected = hasTabs ? (tabs.some((t) => t.id === tab) ? tab! : tabs[0].id) : null;
-  const root = ['kth-app-page', fullWidth ? 'kth-app-page--full' : '', hasTabs && stickyTabs ? 'kth-app-page--sticky-tabs' : '']
+  const root = ['kth-app-page', fullWidth ? 'kth-app-page--full' : '']
     .filter(Boolean).join(' ');
 
   return (
@@ -55,7 +55,7 @@ export function AppPage(props: AppPageProps) {
               onChange={(id) => onTabChange?.(id)}
               label={tabsLabel ?? title}
               idPrefix={idPrefix}
-              className="kth-app-page__tabs"
+              className={hasTabs && stickyTabs ? 'kth-app-page__tabs kth-app-page__tabs--sticky' : 'kth-app-page__tabs'}
               dir={dir}
             />
             <div className="kth-app-page__body" {...tabPanelProps(idPrefix, selected)}>{children}</div>

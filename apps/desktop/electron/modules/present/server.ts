@@ -16,6 +16,7 @@
  *  - The page renders verse text with `textContent`, never as HTML.
  *  - Bounded: a cap on open streams, and sockets are closed on stop.
  */
+// eslint-disable-next-line no-restricted-imports -- this is the Presenter's local INBOUND screen server (127.0.0.1 by default, token-guarded), not egress; NetworkGateway only governs outbound requests.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AddressInfo, Socket } from 'node:net';

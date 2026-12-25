@@ -21,6 +21,7 @@ import {
   wrapSqlConnection,
 } from '@bible/core';
 import type { ICodecRegistry, IModuleRepositoryFactory, IQuizRepository } from '@bible/core';
+import { QuizPractice } from '@bible/core/browser';
 import type {
   QuizAttempt,
   QuizCatalog,
@@ -218,6 +219,54 @@ function parseSession(raw: unknown): QuizSessionSummary {
   };
 }
 
+// Practice progress (task 0284): `passed` = one row per book and device, `settings` = the current choices.
+const PRACTICE_COLLECTIONS = new Set(['passed', 'settings']);
+const MAX_PRACTICE_ROWS = 500;
+// A `passed` row lists every passage of a book with its passed activities: Psalms as chapters is ~5 KB.
+const MAX_PRACTICE_VALUE = 16384;
+
+function parsePracticeCollection(raw: unknown): string {
+  if (typeof raw !== 'string' || !PRACTICE_COLLECTIONS.has(raw)) {
+    throw new IpcKnownError('invalid_input', "collection must be 'passed' or 'settings'.");
+  }
+  return raw;
+}
+
+function parsePracticeRows(raw: unknown): Array<{ collection: string; key: string; value: unknown }> {
+  if (!Array.isArray(raw) || raw.length > MAX_PRACTICE_ROWS) {
+    throw new IpcKnownError('invalid_input', `rows must be an array of at most ${MAX_PRACTICE_ROWS} entries.`);
+  }
+  return raw.map((r) => {
+    const row = r as { collection?: unknown; key?: unknown; value?: unknown } | null;
+    if (!row || typeof row !== 'object' || !isShortString(row.key)) {
+      throw new IpcKnownError('invalid_input', 'Each practice row needs a collection, a short key and a value.');
+    }
+    const collection = parsePracticeCollection(row.collection);
+    let json: string | undefined;
+    try { json = JSON.stringify(row.value); } catch { json = undefined; }
+    if (json === undefined || json.length > MAX_PRACTICE_VALUE) {
+      throw new IpcKnownError('invalid_input', `Practice values must be JSON of at most ${MAX_PRACTICE_VALUE} characters.`);
+    }
+    return { collection, key: row.key, value: row.value };
+  });
+}
+
+let practicePort: Promise<QuizPractice.PracticeRecordPort> | null = null;
+
+async function getPracticePort(): Promise<QuizPractice.PracticeRecordPort> {
+  if (!practicePort) {
+    practicePort = (async () => {
+      const db = await getSharedUserDb();
+      initializeUserSchema(db);
+      return QuizPractice.userDataRecordPort(new UserDataRepository(db));
+    })().catch((err: unknown) => {
+      practicePort = null;
+      throw err;
+    });
+  }
+  return practicePort;
+}
+
 let storeInit: Promise<UserDataQuizProgressStore> | null = null;
 
 /** The progress store over the shared user DB, opened once (a failed open is retried). */
@@ -268,6 +317,26 @@ function registerQuizIpc(ipc: ModuleIpc): void {
     }
     return (await getProgressStore()).listSessions((rawLimit as number | undefined) ?? undefined);
   });
+
+  ipc.handle('practiceList', async (rawCollection: unknown) => {
+    const collection = parsePracticeCollection(rawCollection);
+    return (await getPracticePort()).list(collection);
+  });
+
+  ipc.handle('practicePacks', (rawLang: unknown): QuizPractice.PackDef[] => {
+    const lang = typeof rawLang === 'string' && rawLang.length > 0 && rawLang.length <= 20 && /^[A-Za-z0-9-]+$/.test(rawLang) ? rawLang : 'en';
+    const out: QuizPractice.PackDef[] = [];
+    for (const m of loadModules(true)) {
+      try { out.push(...(m.repo.getPracticePacks?.(lang) ?? [])); } catch (error) { log.warn(`[quiz] practice packs of ${m.path} unreadable:`, error); }
+    }
+    return out;
+  });
+
+  ipc.handle('practicePut', async (rawRows: unknown): Promise<void> => {
+    const rows = parsePracticeRows(rawRows);
+    if (rows.length === 0) return;
+    await (await getPracticePort()).put(rows);
+  });
 }
 
 function closeQuizDbs(): void {
@@ -278,6 +347,7 @@ function closeQuizDbs(): void {
   cachedCatalog = null;
   openedFor = null;
   storeInit = null;
+  practicePort = null;
 }
 
 const quizMainModule: FeatureMainModule = {

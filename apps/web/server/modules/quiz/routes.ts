@@ -1,6 +1,8 @@
 import { Router } from 'express';
-import type { QuizCatalog, QuizFilter } from '@bible/core/browser';
+import type { QuizCatalog, QuizFilter, QuizPractice } from '@bible/core/browser';
 import { QuizContentService, parseRanges, listParam, MAX_QUIZ_RANGES } from '../../core.js';
+
+type PackDef = QuizPractice.PackDef;
 import type { DatabaseManager } from '../../DatabaseManager.js';
 import { sendError, ErrorCodes } from '../../utils/errorResponse.js';
 import { registerRoute } from '../../routes/routeRegistry.js';
@@ -22,6 +24,26 @@ export function createQuizRoutes(db: DatabaseManager): Router {
       cachedCatalog ??= svc.getCatalog(); // not cached while no module is installed (it throws)
       return cachedCatalog;
     }, { cache: CATALOG_CACHE_CONTROL, log: 'Error getting quiz catalog:', failMessage: 'Failed to get quiz catalog' });
+  });
+
+  // Practice packs of every installed quiz module, strings in `lang`. No module: an empty list.
+  const packCache = new Map<string, PackDef[]>();
+  router.get('/practice-packs', (req, res): void => {
+    try {
+      const raw = req.query.lang;
+      const lang = typeof raw === 'string' && raw.length > 0 && raw.length <= 20 && /^[A-Za-z0-9-]+$/.test(raw) ? raw : 'en';
+      let packs = packCache.get(lang);
+      if (!packs) {
+        packs = [];
+        for (const repo of db.getQuizRepos()) packs.push(...(repo.getPracticePacks?.(lang) ?? []));
+        if (packs.length > 0) packCache.set(lang, packs);
+      }
+      res.set('Cache-Control', CATALOG_CACHE_CONTROL);
+      res.json({ packs });
+    } catch (error) {
+      console.error('Error getting practice packs:', error);
+      sendError(res, 500, ErrorCodes.INTERNAL_ERROR, 'Failed to get practice packs');
+    }
   });
 
   // Questions overlapping the given verse-id ranges, merged over every module.

@@ -11,8 +11,12 @@ import { licenseAllowed } from '../scripts/build-static.mjs';
 const root = resolve(__dirname, '..');
 const PHP_SCRIPT = join(root, 'php/verse-hover.php');
 const NODE_SCRIPT = join(root, 'scripts/build-static.mjs');
-const MINI = join(root, 'test/fixtures/mini.db');
-const NC = join(root, 'test/fixtures/mini-nc.db');
+// mini.db / mini-nc.db are cut from the committed repo fixture (fixtures/bible-data) into a temp dir on each run,
+// so the test never depends on a gitignored *.db file being present in the checkout.
+const FIXTURE_DIR = mkdtempSync(join(tmpdir(), 'vh-fixtures-'));
+execFileSync(process.execPath, [join(root, 'test/fixtures/make-mini-db.mjs'), join(root, '../../fixtures/bible-data/modules/bible_kjv.db'), FIXTURE_DIR], { stdio: 'pipe' });
+const MINI = join(FIXTURE_DIR, 'mini.db');
+const NC = join(FIXTURE_DIR, 'mini-nc.db');
 
 function phpDrivers(): string[] {
   const r = spawnSync('php', ['-r', 'echo (extension_loaded("pdo_sqlite")?"pdo,":"").(class_exists("SQLite3")?"sqlite3":"");'], { encoding: 'utf8' });

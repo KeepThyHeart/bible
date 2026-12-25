@@ -1,0 +1,47 @@
+{
+  "$schema": "../schemas/annotations.schema.json",
+  "annotations": {
+    "close": "Закрыть",
+    "error": "Что-то пошло не так. Повторите попытку.",
+    "bookmarkAdded": "Закладка добавлена: {reference}",
+    "bookmarkRemoved": "Закладка удалена: {reference}",
+    "colors": {
+      "yellow": "Жёлтый",
+      "green": "Зелёный",
+      "blue": "Синий",
+      "red": "Красный",
+      "purple": "Фиолетовый",
+      "orange": "Оранжевый"
+    },
+    "highlight": {
+      "title": "Выделение",
+      "colour": "Цвет выделения",
+      "remove": "Убрать выделение"
+    },
+    "note": {
+      "heading": "Заметка к {reference}",
+      "titleLabel": "Заголовок (необязательно)",
+      "titlePlaceholder": "Добавьте заголовок",
+      "textLabel": "Заметка",
+      "textPlaceholder": "Напишите заметку",
+      "save": "Сохранить",
+      "cancel": "Отмена",
+      "delete": "Удалить заметку",
+      "history": "История",
+      "deleteConfirm": "Удалить",
+      "confirmDelete": "Удалить эту заметку? Это действие нельзя отменить.",
+      "confirmDeleteRestorable": "Удалить эту заметку? Её можно будет восстановить из раздела «Недавно удалённые» в течение {days} дн.",
+      "previous": "Предыдущая заметка",
+      "next": "Следующая заметка",
+      "position": "Заметка {n} из {total}",
+      "conflict": "Конфликтующая копия с другого устройства",
+      "unsavedSwitch": "Сохраните или отмените изменения, прежде чем переключаться на другую заметку."
+    },
+    "mark": {
+      "editNote": "Изменить заметку",
+      "editNoteTitled": "Изменить заметку: {title}",
+      "bookmarked": "В закладках",
+      "editNotes": "Изменить заметки ({count})"
+    }
+  }
+}

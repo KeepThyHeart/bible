@@ -57,13 +57,12 @@ describe('AppPage', () => {
 
   it('keeps the tab bar sticky by default, unless stickyTabs is false or there are no tabs', () => {
     const tabs = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
-    const { container, rerender } = render(<AppPage title="Memory" tabs={tabs}>x</AppPage>);
-    const root = container.firstElementChild!;
-    expect(root).toHaveClass('kth-app-page--sticky-tabs');
+    const { rerender } = render(<AppPage title="Memory" tabs={tabs}>x</AppPage>);
+    expect(screen.getByRole('tablist')).toHaveClass('kth-app-page__tabs--sticky');
     rerender(<AppPage title="Memory" tabs={tabs} stickyTabs={false}>x</AppPage>);
-    expect(root).not.toHaveClass('kth-app-page--sticky-tabs');
+    expect(screen.getByRole('tablist')).not.toHaveClass('kth-app-page__tabs--sticky');
     rerender(<AppPage title="Memory">x</AppPage>);
-    expect(root).not.toHaveClass('kth-app-page--sticky-tabs');
+    expect(screen.queryByRole('tablist')).toBeNull();
   });
 
   it('takes fullWidth, className and dir on the root', () => {

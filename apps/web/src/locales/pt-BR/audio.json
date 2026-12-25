@@ -54,7 +54,8 @@
     "notice": {
       "noAudio": "Ainda não há gravação nem voz de fala disponível para esta tradução.",
       "preferredUnavailable": "Sua fonte de áudio preferida não está disponível para esta tradução, então outra fonte está sendo reproduzida.",
-      "voiceUnavailable": "A voz escolhida não está mais disponível, então outra voz está sendo usada."
+      "voiceUnavailable": "A voz escolhida não está mais disponível, então outra voz está sendo usada.",
+      "passageSkipped": "Uma passagem que esta tradução não possui foi ignorada."
     },
     "error": {
       "network": "Não foi possível baixar {ref}. Verifique sua conexão e tente novamente.",
@@ -75,10 +76,13 @@
       "noVoice": "{engine} não tem voz para {language}.",
       "generated": "Gerado",
       "engine": "Mecanismo de fala",
-      "noGenerated": "Não há voz gerada para {language} neste dispositivo."
+      "noGenerated": "Não há voz gerada para {language} neste dispositivo.",
+      "recordingOption": "Gravação (recomendado)",
+      "generatedOption": "Gerado · {engine}"
     },
     "voice": {
-      "label": "Voz"
+      "label": "Voz",
+      "which": "Narrador"
     },
     "speed": {
       "label": "Velocidade",
@@ -129,11 +133,14 @@
       "intro": "Anunciar “Livro, capítulo N” no início",
       "storage": "Armazenamento",
       "storageVoices": "Vozes de fala e mecanismo · {size}",
-      "storageChapters": "Capítulos reproduzidos recentemente · {size} · {count, plural, one {# capítulo} other {# capítulos}}"
+      "storageChapters": "Capítulos reproduzidos recentemente · {size} · {count, plural, one {# capítulo} other {# capítulos}}",
+      "onDevice": "neste dispositivo",
+      "downloadsOnPlay": "é baixado na primeira reprodução"
     },
     "quick": {
       "title": "Configurações de áudio",
-      "all": "Todas as configurações de áudio…"
+      "all": "Todas as configurações de áudio…",
+      "short": "Configurações"
     },
     "style": {
       "label": "Player",
@@ -152,8 +159,109 @@
     "shortcut": {
       "focusPlayer": "Ir para o player de áudio"
     },
+    "downloads": {
+      "title": "Baixar áudio para ouvir offline",
+      "heading": "Audição offline",
+      "settingsHint": "Mantenha livros gravados neste dispositivo para ouvir sem conexão.",
+      "open": "Baixar áudio…",
+      "hint": "Escolha os livros a manter neste dispositivo. O texto da tradução também é salvo, caso ainda não esteja aqui.",
+      "translation": "Tradução",
+      "narrator": "Narrador",
+      "loading": "Carregando gravações…",
+      "none": "Não há gravações disponíveis para {module}.",
+      "ot": "Antigo Testamento",
+      "nt": "Novo Testamento",
+      "selectAll": "Selecionar tudo",
+      "clear": "Limpar",
+      "selectGroup": "Selecionar todos os livros do {testament}",
+      "clearGroup": "Limpar a seleção do {testament}",
+      "wholeBible": "Bíblia inteira",
+      "sizeLoading": "carregando tamanho…",
+      "state": {
+        "downloaded": "Baixado",
+        "partial": "Parcialmente baixado"
+      },
+      "chapters": "{count} de {total} capítulos",
+      "removeBook": "Remover {book} deste dispositivo",
+      "selected": "{count, plural, one {# livro selecionado} other {# livros selecionados}} · {size}",
+      "free": "{size} livres",
+      "noFit": "Esta seleção é maior que o espaço livre neste dispositivo.",
+      "download": "Baixar",
+      "confirmTitle": "Download grande",
+      "confirmBody": "Este download tem {size}. Verifique a conexão e o espaço neste dispositivo antes de começar.",
+      "confirmNoFit": "Este download tem {size}, mas só há {free} livres neste dispositivo. Talvez não caiba.",
+      "confirmGo": "Baixar mesmo assim",
+      "back": "Voltar",
+      "progress": "Baixando {book} · {done} de {total} livros · {loaded} de {size}",
+      "done": "O download foi concluído.",
+      "cancelled": "O download foi interrompido. O progresso é mantido, então o próximo download continua daqui.",
+      "failed": "O download não foi concluído. {message}",
+      "close": "Fechar",
+      "otherBooks": "Outros livros"
+    },
+    "passages": {
+      "open": "Reproduzir passagens…",
+      "title": "Reproduzir passagens",
+      "input": "Passagens a ler",
+      "placeholder": "ex.: Sl 23; Rm 8:28-39; Gn 1-2",
+      "play": "Reproduzir lista",
+      "remove": "Remover {ref}",
+      "progress": "{index} de {count} · {ref}",
+      "prev": "Passagem anterior",
+      "next": "Próxima passagem",
+      "error": {
+        "empty": "Digite uma ou mais referências.",
+        "noBook": "“{text}” não nomeia um livro da Bíblia.",
+        "badNumbers": "Não foi possível ler os números de capítulo ou versículo em “{text}”.",
+        "outOfRange": "“{text}” passa do fim de {book}.",
+        "tooMany": "Até {max} passagens por vez."
+      },
+      "toggle": "Lista de reprodução: escolha as passagens a ler",
+      "useChapter": "Somente {ref}",
+      "short": "Lista",
+      "save": "Salvar",
+      "edit": "Editar a lista de reprodução"
+    },
+    "playlist": {
+      "label": "Lista de reprodução",
+      "edit": "Alterar",
+      "chapter": "Capítulo atual"
+    },
+    "continue": {
+      "label": "Continuar para o próximo capítulo",
+      "listHint": "Vale para a leitura por capítulo; uma lista digitada termina no último versículo.",
+      "on": "Continua para o próximo capítulo",
+      "off": "Para no fim do capítulo",
+      "short": "Continuar"
+    },
+    "loop": {
+      "label": "Repetir",
+      "once": "Reproduzir uma vez",
+      "list": "Repetir a lista",
+      "passage": "Repetir esta passagem",
+      "on": "Repetição ativada",
+      "off": "Repetição desativada",
+      "short": "Repetir",
+      "playlist": "Repetir a lista",
+      "shuffle": "Ordem aleatória"
+    },
+    "elsewhere": {
+      "label": "Lendo em outra aba: {ref} ({module})",
+      "goto": "Ir para lá"
+    },
+    "live": {
+      "passage": "Lendo agora {ref}, {index} de {count}",
+      "retarget": "Agora lendo nesta aba. A outra aba mantém o seu ponto."
+    },
     "finished": {
+      "done": "{ref} concluído",
+      "next": "Reproduzir {ref}",
       "again": "Tocar {ref} de novo"
+    },
+    "offline": {
+      "saved": "Áudio salvo neste dispositivo:",
+      "more": "{names} e mais {count}",
+      "books": "{count, plural, one {# livro offline} other {# livros offline}}"
     },
     "resume": {
       "title": "Onde você parou",
@@ -174,10 +282,6 @@
       "minutesHeading": "Minutos",
       "custom": "Mais tempos",
       "set": "Definir"
-    },
-    "loop": {
-      "playlist": "Repetir a lista",
-      "shuffle": "Ordem aleatória"
     }
   }
 }

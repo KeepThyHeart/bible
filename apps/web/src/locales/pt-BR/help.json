@@ -67,13 +67,11 @@
   "present": {
     "title": "Ajuda do Apresentador",
     "close": "Fechar",
-    "joining": {
-      "title": "Participação",
-      "share": "Depois de entrar ao vivo, compartilhe o código, o link ou o QR code de acesso para que uma televisão ou um celular possa acompanhar.",
-      "handoff": "<strong>Passar o controle para outro dispositivo</strong> transfere o papel de apresentador para um celular. É um caminho sem volta até o fim da sessão, então use apenas com pessoas de confiança.",
-      "lock": "<strong>Bloquear entradas</strong> impede que novas telas entrem, sem incomodar as que já estão assistindo."
-    },
     "tab": {
+      "start": "Primeiros passos",
+      "prepare": "Preparar",
+      "present": "Apresentar",
+      "screens": "Telas",
       "notes": "Notas",
       "control": "Controle",
       "preview": "Pré-visualizar",
@@ -81,6 +79,42 @@
       "simple": "Visualizador simples",
       "joining": "Participação",
       "study": "A partir do Estudo"
+    },
+    "start": {
+      "title": "Primeiros passos",
+      "role": "Na primeira vez, escolha o que este dispositivo é: <strong>Controle</strong> (seu notebook ou celular) ou <strong>Visualizador</strong> (o projetor ou a tela). Você pode mudar depois em <strong>Configurações</strong>.",
+      "screen": "No controle, abra a aba <strong>Telas</strong>. <strong>Abrir uma janela de tela</strong> exibe a tela em um segundo monitor deste computador.",
+      "otherDevice": "Para outro dispositivo, leia o código QR na aba Telas ou abra o endereço mostrado ali e digite o código.",
+      "phone": "Para controlar pelo celular: abra a página da tela no monitor e, no celular, escolha <strong>Controle</strong> e digite o código que a tela mostra (<strong>Vincular uma tela</strong>), ou leia o código QR dela."
+    },
+    "prepare": {
+      "title": "Preparar o culto",
+      "plan": "<strong>Roteiro</strong> lista seus itens como cartões. Arraste para reordenar; toque em um cartão para editá-lo, ou no botão de reproduzir para exibi-lo.",
+      "notes": "<strong>Notas brutas</strong> é um editor de texto. Referências e nomes de hinos viram links que abrem o item.",
+      "add": "<strong>+ Adicionar</strong> coloca no roteiro uma passagem bíblica, um hino ou uma citação. Escolha os versículos ou as estrofes do hino na caixa de diálogo antes de adicionar.",
+      "edit": "Na caixa de diálogo do item, <strong>Salvar</strong> mantém suas alterações e <strong>Exibir agora</strong> mostra o item imediatamente."
+    },
+    "present": {
+      "title": "Apresentar",
+      "display": "<strong>+ Exibir</strong> mostra algo uma vez, sem adicioná-lo ao roteiro. O que você exibe aparece nas telas na hora.",
+      "transport": "<strong>Voltar</strong> e <strong>Avançar</strong> percorrem versículos ou slides; <strong>Ocultar tela</strong> escurece a tela e a traz de volta.",
+      "command": "A caixa no topo de Controle aceita uma referência (<kbd>João 3:16</kbd>), o nome de um hino ou uma palavra a pesquisar.",
+      "history": "<strong>Histórico</strong> lista o que você exibiu. Toque em uma entrada para exibi-la novamente.",
+      "keys": "Teclas: <kbd>N</kbd> / <kbd>Shift</kbd>+<kbd>N</kbd> próximo e anterior item do roteiro, <kbd>H</kbd> revelar um destaque, <kbd>X</kbd> limpar destaques, <kbd>?</kbd> esta ajuda. As setas de um passador de slides também funcionam."
+    },
+    "screens": {
+      "title": "Telas",
+      "settings": "Na tela, mova o mouse para mostrar o menu: tamanho do texto e tema. As mesmas opções estão em <strong>Configurações</strong> no controle.",
+      "hide": "<strong>Ocultar configurações</strong> no menu da tela o tira do caminho. Mova o mouse e pressione <strong>Configurações</strong>, ou pressione <kbd>S</kbd>, para trazê-lo de volta.",
+      "unlink": "<strong>Desvincular esta tela</strong> libera a tela para que ela possa seguir outro apresentador.",
+      "end": "<strong>Encerrar apresentação</strong> (aba Telas) fecha todas as telas. <strong>Sair</strong> apenas para de controlar a partir deste dispositivo.",
+      "simple": "O <strong>visualizador simples</strong> (Configurações) é um apresentador de um só dispositivo, sem sessão e sem telas para conectar."
+    },
+    "joining": {
+      "title": "Participação",
+      "share": "Depois de entrar ao vivo, compartilhe o código, o link ou o QR code de acesso para que uma televisão ou um celular possa acompanhar.",
+      "handoff": "<strong>Passar o controle para outro dispositivo</strong> transfere o papel de apresentador para um celular. É um caminho sem volta até o fim da sessão, então use apenas com pessoas de confiança.",
+      "lock": "<strong>Bloquear entradas</strong> impede que novas telas entrem, sem incomodar as que já estão assistindo."
     },
     "notes": {
       "title": "Notas",

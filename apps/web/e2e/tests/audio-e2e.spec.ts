@@ -114,6 +114,7 @@ test.describe('Audio Bible: desktop', () => {
     await expect(page.getByTestId('audio-play-pause')).toHaveAttribute('aria-label', 'Play');
     await page.locator('.bible-content .verse[data-verse-id="43003020"]').click();
     await expect(page.locator('.bible-content .verse--playing')).toHaveAttribute('data-verse-id', '43003020', { timeout: 10000 });
+    await expect(page.locator('.verse--playing')).toHaveCount(1);
     // The clicked verse is also the selected one: one verse, one highlight.
     await expect(page.locator('.verse--study')).toHaveCount(1);
     await expect(page.locator('.verse--study')).toHaveAttribute('data-verse-id', '43003020');
@@ -126,7 +127,8 @@ test.describe('Audio Bible: desktop', () => {
     const bar = page.getByTestId('audio-transport');
     await expect(bar).toBeVisible({ timeout: 10000 });
     await expect(page.getByTestId('audio-popup')).toHaveCount(0);
-    // The settings are behind the icon on the bar; speed is in the full player.
+    // The settings are behind the gear; speed, Repeat, Continue and Playlist are in the full player.
+    await expect(bar.getByTestId('audio-speed')).toHaveCount(0);
     await bar.getByTestId('audio-gear').click();
     await expect(page.getByTestId('audio-quick-settings')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -158,7 +160,7 @@ test.describe('Audio Bible: desktop', () => {
     await expect(listen).toHaveAttribute('title', NO_AUDIO);
   });
 
-  test('downloading John for offline listening: it plays and seeks with the network off', async ({ page, context }) => {
+  test('downloading John for offline listening: it plays and seeks with the network off', async ({ page, context }, testInfo) => {
     // This test site publishes no offline module catalog (404), so the text step finds nothing to add.
     expectConsoleProblems('the offline module catalog is not published on the e2e site (404)');
     await open(page, '#/KJV/43/3/1');
@@ -173,7 +175,8 @@ test.describe('Audio Bible: desktop', () => {
 
     const dialog = page.getByTestId('audio-downloads-dialog');
     await expect(dialog).toBeVisible();
-    // John is the one recorded book, and only chapter 3 of it is recorded. It is the book being read, so it is shown first.
+    // John is the one recorded book, and only chapter 3 of it is recorded.
+    // The book being read is listed first and selected already; the same row is also under its testament.
     const current = dialog.getByTestId('audio-dl-current');
     const john = current.getByRole('checkbox', { name: 'John' });
     await expect(john).toBeVisible({ timeout: 15000 });
@@ -191,7 +194,11 @@ test.describe('Audio Bible: desktop', () => {
     await expect(page.getByTestId('audio-quick-settings')).toHaveCount(0);
     await page.getByTestId('audio-close').click(); // stop, so Listen starts afresh
     await expect(page.getByTestId('audio-transport')).toHaveCount(0);
-    await context.setOffline(true);
+    // Playwright's WebKit makes every load fail while the context is offline, blob: media URLs included
+    // ("WebKit encountered an internal error": measured; the same blob plays when online), so there the
+    // chapter is still played from the device copy (the player prefers it) but the network stays on.
+    const offlineEmulation = !testInfo.project.name.includes('safari');
+    if (offlineEmulation) await context.setOffline(true);
     await expect(listen).toBeEnabled({ timeout: 15000 });
     await listen.click();
     await expect(page.getByTestId('audio-transport')).toBeVisible({ timeout: 10000 });
@@ -207,7 +214,7 @@ test.describe('Audio Bible: desktop', () => {
     // Still playing after the jump (the position keeps moving).
     const first = await verseIdOf(page, '.verse--playing');
     await expect.poll(async () => verseIdOf(page, '.verse--playing'), { timeout: 10000 }).toBeGreaterThan(first);
-    await context.setOffline(false);
+    if (offlineEmulation) await context.setOffline(false);
   });
 
   test('the settings are in the player gear (no Audio tab in Settings); a switch is remembered', async ({ page }) => {

@@ -163,6 +163,9 @@ test.describe.serial('Audio passage lists (desktop)', () => {
       // ...and the gear's checkbox, once playing, is the very same setting.
       await window.getByTestId('audio-passages-play').click();
       await expect(window.getByTestId('audio-now-playing')).toBeVisible({ timeout: 20_000 });
+      // Playing shows the simple bar; the Continue switch is on the full player (the pop-up), behind its pop-out button.
+      await window.getByTestId('audio-popout').click();
+      await expect(window.getByTestId('audio-popup')).toBeVisible();
       await window.getByTestId('audio-gear').click();
       const quick = window.getByTestId('audio-quick-continue');
       await expect(quick).toBeVisible();
@@ -295,14 +298,15 @@ test.describe.serial('Audio passage lists (desktop)', () => {
     });
   });
 
+  // The simple bar is the default player, so these wait for it rather than the pop-up.
   test('(e) Stop keeps the verse selected across an app restart, and Listen resumes there', async () => {
     let { app, window } = await launch('profile-resume');
     await expect(window.getByTestId('audio-listen').first()).toBeEnabled({ timeout: 30_000 });
     await window.getByTestId('audio-listen').first().click();
-    await expect(window.getByTestId('audio-popup')).toBeVisible({ timeout: 20_000 });
+    await expect(window.getByTestId('audio-transport')).toBeVisible({ timeout: 20_000 });
     await expect.poll(async () => Math.max(0, ...(await playingIds(window))), { timeout: 20_000 }).toBeGreaterThanOrEqual(43003018);
     await window.getByTestId('audio-close').click();
-    await expect(window.getByTestId('audio-popup')).toHaveCount(0);
+    await expect(window.getByTestId('audio-transport')).toHaveCount(0);
 
     const stopped = await selectedIds(window);
     expect(stopped).toHaveLength(1);
@@ -318,7 +322,7 @@ test.describe.serial('Audio passage lists (desktop)', () => {
 
     await watchPlaying(window);
     await listen.click();
-    await expect(window.getByTestId('audio-popup')).toBeVisible({ timeout: 20_000 });
+    await expect(window.getByTestId('audio-transport')).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => seenPlaying(window), { timeout: 20_000 }).not.toHaveLength(0);
     const seen = await seenPlaying(window);
     expect(seen[0]).toBe(stopped[0]);
@@ -328,7 +332,7 @@ test.describe.serial('Audio passage lists (desktop)', () => {
     let { app, window } = await launch('profile-quit-mid-play');
     await expect(window.getByTestId('audio-listen').first()).toBeEnabled({ timeout: 30_000 });
     await window.getByTestId('audio-listen').first().click();
-    await expect(window.getByTestId('audio-popup')).toBeVisible({ timeout: 20_000 });
+    await expect(window.getByTestId('audio-transport')).toBeVisible({ timeout: 20_000 });
     await expect.poll(async () => Math.max(0, ...(await playingIds(window))), { timeout: 20_000 }).toBeGreaterThanOrEqual(43003018);
     // Let the live selection settle for a moment, then quit while still playing (no Stop, no close).
     await window.waitForTimeout(1_000);
@@ -345,7 +349,7 @@ test.describe.serial('Audio passage lists (desktop)', () => {
 
     await watchPlaying(window);
     await listen.click();
-    await expect(window.getByTestId('audio-popup')).toBeVisible({ timeout: 20_000 });
+    await expect(window.getByTestId('audio-transport')).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => seenPlaying(window), { timeout: 20_000 }).not.toHaveLength(0);
     const seen = await seenPlaying(window);
     expect(seen[0]).toBeGreaterThanOrEqual(sel);

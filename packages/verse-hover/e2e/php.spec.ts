@@ -11,7 +11,7 @@ test.beforeAll(async () => {
   if (!hasPhp) return;
   const dir = mkdtempSync(join(tmpdir(), 'vh-'));
   const conf = join(dir, 'c.php');
-  writeFileSync(conf, `<?php return ['translations' => ['KJV' => ${JSON.stringify(resolve('test/fixtures/mini.db'))}]];`);
+  writeFileSync(conf, `<?php return ['translations' => ['KJV' => ${JSON.stringify(resolve('e2e/.fixtures/mini.db'))}]];`);
   srv = spawn('php', ['-S', '127.0.0.1:4174', '-t', 'php'], { env: { ...process.env, VH_CONFIG: conf }, stdio: 'ignore' });
   await new Promise((r) => setTimeout(r, 800));
 });

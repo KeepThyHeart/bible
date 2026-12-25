@@ -112,7 +112,7 @@ export function ViewerApp(props: ViewerAppProps = {}): preact.JSX.Element {
   const onClosed = props.onClosed;
   useEffect(() => {
     if (closed) onClosed?.();
-  }, [closed]); // eslint-disable-line react-hooks/exhaustive-deps -- fire on the transition only
+  }, [closed]); // fire on the transition only (onClosed is deliberately not a dependency)
 
   // Decided once: a sink that changed identity on every render would
   // re-register the pointer layer's key handler each time.

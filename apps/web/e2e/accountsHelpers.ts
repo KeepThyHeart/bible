@@ -2,7 +2,7 @@
  * Flows for accounts-sync-e2e.spec.ts, proven against the real build: sign up/in, verse annotations, sync.
  * Each "device" is its own `browser.newContext()` (separate OPFS and locks).
  */
-import { readFileSync } from 'fs';
+import { mkdirSync, readFileSync, rmSync, statSync } from 'fs';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { ACCOUNTS_SERVER_LOG, ACCOUNTS_URL } from './ports';
 import { navigateTo } from './helpers';
@@ -17,6 +17,38 @@ export function verificationLink(): string | null {
   const re = new RegExp(`${ACCOUNTS_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/account/verify-email#token=[A-Za-z0-9_-]+`, 'g');
   const all = log.match(re);
   return all ? all[all.length - 1] : null;
+}
+
+/** Size of the mailer log now: a sign-up's link is the one that appears after this offset. */
+export function mailerLogOffset(): number {
+  try { return statSync(ACCOUNTS_SERVER_LOG).size; } catch { return 0; }
+}
+
+/** The first verification link printed after `offset` in the mailer log, or null. */
+export function verificationLinkSince(offset: number): string | null {
+  let log = '';
+  try { log = readFileSync(ACCOUNTS_SERVER_LOG).subarray(offset).toString('utf8'); } catch { return null; }
+  const re = new RegExp(`${ACCOUNTS_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/account/verify-email#token=[A-Za-z0-9_-]+`);
+  return log.match(re)?.[0] ?? null;
+}
+
+/**
+ * The console mailer never prints the recipient, so a link can only be attributed to a sign-up by timing. Parallel
+ * workers (e.g. --repeat-each) share one server and one log: serialize "sign up + read my link" across processes
+ * with an atomic mkdir lock, so the link after the offset is always this account's.
+ */
+export async function withMailerLock<T>(fn: () => Promise<T>): Promise<T> {
+  const lock = `${ACCOUNTS_SERVER_LOG}.signup.lock`;
+  const t0 = Date.now();
+  for (;;) {
+    try { mkdirSync(lock); break; } catch {
+      // A crashed worker's lock goes stale after 3 minutes.
+      try { if (Date.now() - statSync(lock).mtimeMs > 180000) rmSync(lock, { recursive: true, force: true }); } catch { /* raced */ }
+      if (Date.now() - t0 > 240000) throw new Error('timed out waiting for the sign-up mailer lock');
+      await sleep(300);
+    }
+  }
+  try { return await fn(); } finally { rmSync(lock, { recursive: true, force: true }); }
 }
 
 /** Load the app (lands on the last app: switch to Study if there are no verses). */
@@ -61,6 +93,8 @@ export async function signUp(page: Page, email: string): Promise<string> {
   await d.getByLabel(/Confirm/i).fill(PASSWORD);
   await d.locator('input[type=checkbox]').nth(0).check();
   await d.locator('input[type=checkbox]').nth(1).check();
+  // Notes, journal and prayers stay on the device unless this is on; these flows sync notes between devices.
+  await d.getByLabel(/Sync my writing/).check();
   await d.getByRole('button', { name: /Create account|Sign up/i }).click();
   await d.locator('.kth-account__code-group').first().waitFor({ timeout: 90000 });
   const code = (await d.locator('.kth-account__code-group').allInnerTexts()).join('');
@@ -79,7 +113,8 @@ export async function signUp(page: Page, email: string): Promise<string> {
 /** Sign in from the dialog ("Keep me signed in" by default). */
 export async function signIn(page: Page, email: string, remember = true): Promise<void> {
   const d = await openAccount(page);
-  await d.getByLabel('Email address').fill(email);
+  // The sign-in field takes an email address or a username ("Email or username").
+  await d.getByLabel(/Email or username/).fill(email);
   await d.getByLabel('Password', { exact: true }).fill(PASSWORD);
   if (remember) await d.getByLabel(/Keep me signed in/).check();
   await d.getByRole('button', { name: 'Sign in', exact: true }).click();

@@ -105,7 +105,8 @@ test.describe.serial('Audio Bible (desktop)', () => {
     await expect(listen).toBeEnabled({ timeout: 30_000 });
     await listen.click();
 
-    await expect(window.getByTestId('audio-popup')).toBeVisible({ timeout: 20_000 });
+    // The simple bar is the default player; the pop-up is the full player behind its pop-out button.
+    await expect(window.getByTestId('audio-transport')).toBeVisible({ timeout: 20_000 });
     await expect(window.getByTestId('audio-speaker-badge')).toBeVisible();
     await expect(listen).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 });
 
@@ -157,7 +158,7 @@ test.describe.serial('Audio Bible (desktop)', () => {
     const listen = window.getByTestId('audio-listen').first();
     await expect(listen).toBeEnabled({ timeout: 20_000 });
     await listen.click();
-    await expect(window.getByTestId('audio-popup')).toBeVisible({ timeout: 20_000 });
+    await expect(window.getByTestId('audio-transport')).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => highestPlaying(window), { timeout: 20_000 }).toBeGreaterThan(0);
 
     // Play starts at the selected verse (16). Go back to the first verse (Home on the range), then click the middle

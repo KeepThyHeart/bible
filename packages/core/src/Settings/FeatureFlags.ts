@@ -41,6 +41,7 @@ export const FEATURE_FLAGS = {
   timeline: { default: false, description: 'Timeline view.' },
   genealogy: { default: false, description: 'Genealogy view.', requires: ['tagGraph'] },
   quiz: { default: false, description: 'Quiz on a passage (questions from installed quiz modules).' },
+  quizPractice: { default: false, description: 'Practice tab in Quiz: endless adaptive book practice. Signed-out web keeps practice progress (counters only) in this browser.', requires: ['quiz'] },
   recite: { default: true, description: 'Recite aloud and hands-free mode in Memory (on-device speech engine). On in 1.0 on desktop; the web hosts turn it off (read-only for personal content).' },
   localUserDb: { default: false, description: 'Web: keep personal content (notes, highlights, bookmarks) in a local browser database.' },
   accounts: { default: false, description: 'Accounts with end-to-end encrypted sync. Needs the web local user database.', requires: ['localUserDb'] },

@@ -13,7 +13,7 @@ import { ACCOUNTS_URL } from '../ports';
 import {
   badgeText, bookmarkVerse, closeDialog, dialog, highlightColor, highlightVerse, memorizeVerse, noteVerse,
   openAccount, openApp, openNoteDialog, openPassage, signIn, signUp, sleep, syncNow, unlockIfLocked,
-  verificationLink,
+  mailerLogOffset, verificationLinkSince, withMailerLock,
 } from '../accountsHelpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -52,15 +52,20 @@ async function reloadGenesis(page: Page): Promise<void> {
 test('sign up on A, annotate, sync, sign in on B and see everything', async () => {
   test.setTimeout(180000);
   await openPassage(a, 'Genesis 1');
-  await signUp(a, EMAIL);
+  // The mailer log is shared by every worker on this server and never names the recipient: take the sign-up lock so
+  // the first link printed after our offset is ours.
+  await withMailerLock(async () => {
+    const offset = mailerLogOffset();
+    await signUp(a, EMAIL);
 
-  // Verify the address from the console mailer's link, in a second tab of A.
-  await expect.poll(() => verificationLink(), { timeout: 30000 }).not.toBeNull();
-  const tab = await ctxA.newPage();
-  await tab.goto(verificationLink()!);
-  await tab.waitForSelector('.verse', { timeout: 60000 });
-  await sleep(2000);
-  await tab.close();
+    // Verify the address from the console mailer's link, in a second tab of A.
+    await expect.poll(() => verificationLinkSince(offset), { timeout: 30000 }).not.toBeNull();
+    const tab = await ctxA.newPage();
+    await tab.goto(verificationLinkSince(offset)!);
+    await tab.waitForSelector('.verse', { timeout: 60000 });
+    await sleep(2000);
+    await tab.close();
+  });
 
   await a.bringToFront();
   await closeDialog(a).catch(() => {});
@@ -82,8 +87,8 @@ test('sign up on A, annotate, sync, sign in on B and see everything', async () =
 
   await openApp(b, '#/@memory');
   await unlockIfLocked(b);
-  // Home lists the lists, not the references: the synced verse is named under My verses.
-  await b.getByRole('tab', { name: 'My verses', exact: true }).click({ timeout: 60000 });
+  // Memory opens on Home (counts only); the synced verse is listed under "My verses".
+  await b.locator('section[data-app="memory"]').getByRole('tab', { name: 'My verses', exact: true }).click({ timeout: 60000 });
   await expect(b.locator('section[data-app="memory"]')).toContainText(/John\s*3:16/, { timeout: 60000 });
 });
 

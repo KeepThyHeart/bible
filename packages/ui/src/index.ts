@@ -137,6 +137,16 @@ export { QuizSources } from './components/Quiz/QuizSources';
 export type { QuizSourcesProps } from './components/Quiz/QuizSources';
 export { DEFAULT_QUIZ_LABELS, fillLabel } from './components/Quiz/labels';
 export type { QuizPanelProps, QuizLabels } from './components/Quiz/types';
+// Quiz Practice (task 0284)
+export {
+  PracticePanel, PracticeTopBar, LocationDialog, TypesDialog, StudyDialog, OrderQuestion, OddQuestion, BlanksQuestion,
+  PersistNotice, QuizModeTabs, DEFAULT_PRACTICE_LABELS, PRACTICE_STRING_KEYS, mergePracticeLabels,
+} from './components/Quiz/Practice';
+export type {
+  PracticePanelProps, PracticeTopBarProps, LocationDialogProps, LocationValue, TypesDialogProps, TypesValue,
+  StudyDialogProps, OrderQuestionProps, OddQuestionProps, BlanksQuestionProps, PersistNoticeProps, QuizModeTabsProps,
+  PracticeLabels,
+} from './components/Quiz/Practice';
 
 export { ReadingPlanTodayCard, DEFAULT_READING_PLAN_TODAY_CARD_LABELS } from './components/ReadingPlans/ReadingPlanTodayCard';
 export type { ReadingPlanTodayCardProps, ReadingPlanTodayCardLabels } from './components/ReadingPlans/ReadingPlanTodayCard';

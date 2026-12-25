@@ -1,3 +1,4 @@
+import type { PackDef } from '../../Quiz/Practice/types';
 import type { QuizChapterCoverage, QuizFilter, QuizModuleInfo, QuizPassage, QuizQuestion } from '../../Quiz/types';
 
 /** Read access to one quiz module (`quiz_*.db`). */
@@ -10,4 +11,9 @@ export interface IQuizRepository {
   getQuestions(passages: QuizPassage[], filter?: QuizFilter): QuizQuestion[];
   /** The questions with these keys (unknown keys are skipped). */
   getQuestionsByKeys(keys: string[]): QuizQuestion[];
+  /**
+   * Practice packs carried by this module (schema 0.2.0 `practice_*` tables), with shown strings in `lang`
+   * (falling back to 'en', then to the keys). [] when the module has none. Optional for older implementers.
+   */
+  getPracticePacks?(lang: string): PackDef[];
 }

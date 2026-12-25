@@ -110,6 +110,9 @@ test.describe('PWA on (features.pwa = true)', () => {
   });
 
   test('Reset app cache (Settings > About) clears caches, re-registers and reloads', async ({ page }) => {
+    // Two full service-worker installs back to back (the first boot, then the fresh worker after the
+    // reset), each precaching the whole build: ~10 s apiece on this machine, so the 30 s default is too tight.
+    test.slow();
     await bootWithWorker(page);
     await page.evaluate(async () => {
       await caches.open('stale-thing');

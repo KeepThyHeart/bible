@@ -141,3 +141,45 @@ CC BY-SA 4.0 because of the latter.
 
 The web route caps one response at 2000 questions; a scope that large (a whole long book
 once a whole-Bible module ships) is truncated.
+
+## Practice (task 0284)
+
+A second tab of the Quiz app, behind the flag `quizPractice` (requires `quiz`): endless practice to get to know a
+whole book. Code: `src/Quiz/Practice/` (exported as the `QuizPractice` namespace from `@bible/core/browser`) and
+`@bible/ui`'s `components/Quiz/Practice/` (`PracticePanel`). The engine runs in the renderer on both platforms; each
+app supplies three ports (`PracticeTextPort`, `PracticeRecordPort`, `DeviceIdPort`).
+
+- **Activities** (`activities.ts`): `order` (put in order: an easier gap step with a slot of 3-4 cards out of order,
+  or "order from the start" with a few choices), `odd` (different passage: three verses from one passage, one from
+  another at least `max(ODD_FLOOR[level], 2 x the three's largest nearest-neighbour gap)` verses away) and `blanks`
+  (fill in the blanks from a word bank). Each runs at three **detail levels**: whole book, inside a passage, inside a
+  verse. Constants in `rules.ts`.
+- **Settings**: Auto (every activity at every level) or Manual (chosen activities and levels, at least one of each),
+  plus the location (book and selected passages). `PracticeSession` cycles level x activity, broad first; there is no
+  automatic stepping.
+- **Progress**: a passage is complete when every activity that applies to it (`passageActivities`: "Different
+  passage" needs two passages in the book and three verses in the passage) has been passed in it at any level (first
+  try, without "Study this first"). The gap step passes only when the whole slot is right on the first Submit (a
+  whole-book ordering then passes each slot card's passage); "order from the start" at book level passes each card
+  picked right first time. Skips do not count. Stored in `user_data_item`, owner
+  `app:practice`: collection `passed` (one row per book and device, unioned on read, so LWW sync never loses a pass)
+  and `settings`. The device id is kept outside the synced store (desktop: local setting; web: `localStorage`
+  `kth.practice.deviceId`).
+- **Packs** are installable: a quiz module (schema 0.2.0) may carry `practice_pack`, `practice_section` (passages),
+  `practice_part`, `practice_verse` (summary and key verses), `practice_well_known`, `practice_no_blanks` and `practice_string` (titles per language; a title shows
+  only in the UI language or its base language). Packs are **text first**: strings are optional (the table may even be
+  absent); a pack without any plays from its structure and verse references, the user's Bible supplying all text and
+  the localized book names the titles. `IQuizRepository.getPracticePacks(lang)` reads them, desktop serves
+  them over the quiz IPC (`practicePacks`) and web over `/api/quiz/practice-packs`. Pack sources and their builder
+  live outside this repo (bible-scripts `quiz-packs/`, task 0285). Books without a pack use their chapters as
+  passages (a one-chapter book: groups of about six verses) and paragraphs as parts.
+- **Difficulty** (Easy / Medium / Hard, in the Question types pop-up, kept per practice book, default Medium) applies
+  to Fill in the blanks. Packs may rate well-known verses (`practice_well_known`, fame 1-5) and mark ranges that make
+  poor blanks (`practice_no_blanks`, e.g. genealogies). Easy blanks verses of fame 4-5, Medium fame 2+ and the
+  curated verses (key verses; inside a passage also the parts' summary verses), Hard any verse, always within the
+  question's passage. An empty set steps to the next wider one. Higher fame is weighted up, and recently blanked
+  verses down. A no-blank verse is never blanked unless it is rated. The lists stand alone: a pack with only them
+  attaches its ratings to the book (its chapters stay the passages, and progress keeps the book's own id).
+- **Web, signed out**: an explicit exception to "web read-only until accounts", for practice progress only (passes,
+  no answers): it is kept in the browser's user-data store with a notice that it can be lost. The notice asks the
+  user to sign up only when the sign-up dialog can be opened (accounts on).

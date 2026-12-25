@@ -129,7 +129,7 @@ describe.skipIf(!nativeSqliteAvailable)('module:quiz:* channels', () => {
   });
 
   it('registers every channel', () => {
-    for (const c of ['getCatalog', 'getQuestions', 'getStats', 'recordAttempt', 'recordSession', 'listSessions']) {
+    for (const c of ['getCatalog', 'getQuestions', 'getStats', 'recordAttempt', 'recordSession', 'listSessions', 'practiceList', 'practicePut', 'practicePacks']) {
       expect(handlers.has(`module:quiz:${c}`)).toBe(true);
     }
   });
@@ -155,6 +155,22 @@ describe.skipIf(!nativeSqliteAvailable)('module:quiz:* channels', () => {
     getModuleDatabaseRegistry().close(join(tmpDir, 'quiz_b.db'));
     rmSync(join(tmpDir, 'quiz_b.db'));
     expect((await call('quiz:getCatalog')).value.modules).toHaveLength(1);
+  });
+
+  it('merges practice packs of installed modules, validating the language', async () => {
+    expect(await call('quiz:practicePacks', 'en')).toEqual({ ok: true, value: [] });
+    buildModule(join(tmpDir, 'quiz_a.db'), '00000000-0000-4000-8000-0000000000a1', [{ id: 1, key: 'a:1', start: 41004001, end: 41004002 }]);
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const Database = require('better-sqlite3-multiple-ciphers');
+    const db = new Database(join(tmpDir, 'quiz_a.db'));
+    db.exec(`INSERT INTO practice_pack (pack_key, books) VALUES ('kth.mark', '[41]');
+      INSERT INTO practice_string (pack_key, lang, scope, key, text) VALUES ('kth.mark', 'en', 'pack', 'title', 'Mark'), ('kth.mark', 'es', 'pack', 'title', 'Marcos');`);
+    db.close();
+    const es = await call('quiz:practicePacks', 'es-MX');
+    expect(es.value.map((p: { id: string; title: string }) => [p.id, p.title])).toEqual([['kth.mark', 'Marcos']]);
+    // An invalid language falls back to English.
+    expect((await call('quiz:practicePacks', "x'; DROP")).value[0].title).toBe('Mark');
+    expect((await call('quiz:practicePacks', 42)).value[0].title).toBe('Mark');
   });
 
   it('returns questions overlapping the passages', async () => {
@@ -218,5 +234,36 @@ describe.skipIf(!nativeSqliteAvailable)('module:quiz:* channels', () => {
     expect(await call('quiz:recordSession', { ...session, label: 'x'.repeat(201) })).toMatchObject({ ok: false, error: { code: 'invalid_input' } });
     expect(await call('quiz:recordSession', { ...session, passages: Array.from({ length: 51 }, () => ({ start: 1, end: 2 })) })).toMatchObject({ ok: false, error: { code: 'invalid_input' } });
     expect(await call('quiz:listSessions', 0)).toMatchObject({ ok: false, error: { code: 'invalid_input' } });
+  });
+
+  it('stores practice records per collection and reads them back', async () => {
+    expect(await call('quiz:practiceList', 'passed')).toEqual({ ok: true, value: [] });
+    const rows = [
+      { collection: 'settings', key: 'current', value: { book: 41, auto: true } },
+      { collection: 'passed', key: 'kth.mark|1', value: { passages: { a: ['order'] } } },
+    ];
+    expect((await call('quiz:practicePut', rows)).ok).toBe(true);
+    expect((await call('quiz:practicePut', [])).ok).toBe(true);
+    expect((await call('quiz:practiceList', 'settings')).value).toEqual([{ key: 'current', value: { book: 41, auto: true } }]);
+    expect((await call('quiz:practiceList', 'passed')).value).toEqual([{ key: 'kth.mark|1', value: { passages: { a: ['order'] } } }]);
+    expect((await call('quiz:practiceList', 'bucket')).ok).toBe(false);
+  });
+
+  it('validates practice input', async () => {
+    const row = { collection: 'passed', key: 'k', value: 1 };
+    const bad = { ok: false, error: { code: 'invalid_input' } };
+    expect(await call('quiz:practiceList', 'other')).toMatchObject(bad);
+    expect(await call('quiz:practiceList', 5)).toMatchObject(bad);
+    expect(await call('quiz:practicePut', 'x')).toMatchObject(bad);
+    expect(await call('quiz:practicePut', Array.from({ length: 501 }, () => row))).toMatchObject(bad);
+    expect(await call('quiz:practicePut', [{ ...row, collection: 'nope' }])).toMatchObject(bad);
+    expect(await call('quiz:practicePut', [{ ...row, key: '' }])).toMatchObject(bad);
+    expect(await call('quiz:practicePut', [{ ...row, key: 'k'.repeat(201) }])).toMatchObject(bad);
+    expect(await call('quiz:practicePut', [{ ...row, value: 'x'.repeat(17000) }])).toMatchObject(bad);
+    expect(await call('quiz:practicePut', [{ ...row, value: 'x'.repeat(5000) }])).toEqual({ ok: true, value: undefined });
+    expect(await call('quiz:practicePut', [{ ...row, value: undefined }])).toMatchObject(bad);
+    const cyclic: Record<string, unknown> = {}; cyclic.self = cyclic;
+    expect(await call('quiz:practicePut', [{ ...row, value: cyclic }])).toMatchObject(bad);
+    expect(await call('quiz:practicePut', [row, null])).toMatchObject(bad);
   });
 });

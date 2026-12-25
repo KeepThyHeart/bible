@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'preact/hooks';
 import './quiz.scss';
 import { useTranslation } from 'react-i18next';
-import { QuizPanel } from '@bible/ui';
+import { QuizPanel, QuizModeTabs } from '@bible/ui';
 import type { QuizLabels } from '@bible/ui';
 import { chapterPassage } from '@bible/core/browser';
 import type { IQuizCatalogSource, QuizCatalog, QuizEngine, QuizRequest } from '@bible/core/browser';
@@ -10,6 +10,34 @@ import { useStore } from '../../hooks/useStore';
 import { parseVerseId, formatVerseRange } from '../../utils/verseId';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { getQuizEngine, getQuizProvider } from './QuizDataProvider';
+import { isEnabled } from '../../utils/featureFlags';
+import { lazy, Suspense } from 'preact/compat';
+
+const PracticeTab = lazy(() => import('./PracticeTab').then((m) => ({ default: m.PracticeTab })));
+const MODE_KEY = 'kth.quiz.mode';
+
+function readMode(): 'quiz' | 'practice' {
+  try { return sessionStorage.getItem(MODE_KEY) === 'practice' ? 'practice' : 'quiz'; } catch { return 'quiz'; }
+}
+
+/** Quiz / Practice tabs (task 0284), only with the `quizPractice` flag; otherwise the plain quiz. */
+export function QuizPane(props: QuizPaneProps) {
+  const { t } = useTranslation();
+  const [mode, setMode] = useState<'quiz' | 'practice'>(readMode);
+  if (!isEnabled('quizPractice')) return <QuizOnly {...props} />;
+  const choose = (m: 'quiz' | 'practice') => {
+    setMode(m);
+    try { sessionStorage.setItem(MODE_KEY, m); } catch { /* ignore */ }
+  };
+  return (
+    <div class="quiz-pane-modes">
+      <QuizModeTabs mode={mode} onMode={choose} labels={{ quiz: t('quiz.practice.tabQuiz'), practice: t('quiz.practice.tabPractice') }} />
+      {mode === 'practice'
+        ? <div class="quiz-pane"><Suspense fallback={<div role="status">{t('quiz.loading')}</div>}><PracticeTab onPassageOpened={props.onPassageOpened} /></Suspense></div>
+        : <QuizOnly {...props} />}
+    </div>
+  );
+}
 
 interface QuizPaneProps {
   /** Defaults to the app-wide catalog source; tests inject their own. */
@@ -33,7 +61,7 @@ type LoadState =
  * history prop and nothing saved in the browser; progress lives in memory for
  * the page session only.
  */
-export function QuizPane({ provider, engine, startOnCurrentChapter, onPassageOpened }: QuizPaneProps) {
+function QuizOnly({ provider, engine, startOnCurrentChapter, onPassageOpened }: QuizPaneProps) {
   const { t } = useTranslation();
   const book = useStore(bibleStore, () => bibleStore.getActiveTab()?.book ?? null);
   const chapter = useStore(bibleStore, () => bibleStore.getActiveTab()?.chapter ?? null);

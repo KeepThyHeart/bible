@@ -17,6 +17,18 @@
   }
 }
 
+// Quiz / Practice tabs (flag quizPractice): the tabs stay put and the active tab's pane scrolls inside the page,
+// as the plain quiz does, instead of the whole document scrolling away from the shell.
+.quiz-pane-modes {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+
+  > .quiz-pane { flex: 1; min-height: 0; }
+  > .kth-practice__tabs { align-self: flex-start; }
+}
+
 // The phone sheet gives the quiz the full width.
 .mobile-topics-overlay__body .quiz-pane { padding: 0; }
 

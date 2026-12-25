@@ -337,6 +337,8 @@ export * from './Timeline';
 
 // --- Quiz (types, pure engine, grading, progress stores; no DOM, no database) ---
 export * from './Quiz';
+// --- Quiz Practice (task 0284): endless adaptive practice; pure engine, ports for text and storage ---
+export * as QuizPractice from './Quiz/Practice';
 
 // --- Cross-reference graph (task 0068) -----------------------------------------
 // Types, the edge-weight formula, canon geometry, chapter-pair packing and the

@@ -641,7 +641,7 @@
 /* --- App page (AppPage) -------------------------------------------------------------------------------------
    div.kth-app-page[--full] > div.kth-app-page__column > div.kth-app-page__header (h1.kth-app-page__title[tabindex=-1]
    + div.kth-app-page__actions) + [div.kth-tabs.kth-app-page__tabs] + div.kth-app-page__body[role=tabpanel].
-   --sticky-tabs keeps the tab bar at the top while the page scrolls.
+   __tabs--sticky keeps the tab bar at the top while the page scrolls.
    Fills its container's height and scrolls. The column sits at the inline-start edge (never centred) with a
    reading-width cap; --full drops the cap. */
 .kth-app-page {
@@ -686,10 +686,10 @@
 .kth-app-page__title:where(:focus-visible) { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
 .kth-app-page__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kth-space-2); margin-inline-start: auto; }
 .kth-app-page__tabs { margin-block-end: calc(-1 * var(--kth-space-2)); }
-/* Sticky tab bar (opt-in class on the root; AppPage sets it by default): the title scrolls away, the tabs stay at the
+/* Sticky tab bar (opt-in modifier on the tab bar; AppPage sets it by default): the title scrolls away, the tabs stay at the
    top of the scroller. The negative inset cancels the scroller's block-start padding so the bar meets the top edge,
    and the opaque background keeps scrolled content from showing through. */
-.kth-app-page--sticky-tabs > * > [role="tablist"] {
+.kth-app-page__tabs--sticky {
   position: sticky;
   inset-block-start: calc(-1 * var(--kth-space-4));
   z-index: 2;
@@ -1654,17 +1654,6 @@
   box-sizing: border-box;
 }
 .kth-progress-tile__body { display: flex; flex-direction: column; align-items: flex-start; min-inline-size: 0; }
-/* The element names make this outweigh .kth-link. */
-button.kth-progress-tile__title,
-span.kth-progress-tile__title {
-  display: block;
-  max-inline-size: 100%;
-  overflow: hidden;
-  font-weight: 500;
-  text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .kth-progress-tile__status { color: var(--kth-text-muted); font-size: 0.875em; }
 .kth-progress-tile__status[data-tone="warning"] { color: var(--kth-warning); }
 .kth-progress-tile__status[data-tone="success"] { color: var(--kth-success); }
@@ -1733,6 +1722,16 @@ span.kth-progress-tile__title {
 }
 .kth-link:where(:hover) { color: var(--kth-accent-hover); text-decoration: underline; }
 .kth-link:where(:focus-visible) { outline: 2px solid var(--kth-focus); outline-offset: 2px; border-radius: 2px; }
+/* Progress-tile title: after .kth-link so it wins at equal specificity when the title is a link button. */
+.kth-progress-tile__title {
+  display: block;
+  max-inline-size: 100%;
+  overflow: hidden;
+  font-weight: 500;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .kth-link:where(:disabled) { opacity: 0.5; cursor: not-allowed; text-decoration: none; }
 /* --muted: a quiet secondary action (light grey until hovered or focused): the muted text colour taken a step
    towards the background, so it is fainter in light and dark themes alike. */
