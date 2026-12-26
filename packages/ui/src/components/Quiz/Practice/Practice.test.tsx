@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { QuizPractice } from '@bible/core/browser';
 import { DEFAULT_PRACTICE_LABELS as L } from './labels';
+import { OrderQuestion } from './OrderQuestion';
 import { PersistNotice } from './PersistNotice';
 import { PracticePanel } from './PracticePanel';
 import { QuizModeTabs } from './QuizModeTabs';
@@ -110,18 +111,29 @@ describe('PracticePanel', () => {
     expect(screen.getByRole('heading', { level: 3 }).textContent).toMatch(/Which one is from a different passage/);
   });
 
-  it('order from the start: a wrong pick says so; titles or verses', async () => {
+  it('orderings use the arrows only; titles or verses', async () => {
     await renderPanel();
-    await userEvent.click(screen.getByRole('button', { name: 'Order from the start' }));
+    expect(screen.queryByRole('button', { name: 'Order from the start' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Use verses' }));
+    expect(screen.queryByRole('button', { name: /^Move up: (Alpha|Beta|Gamma|Delta|Epsilon|Zeta)$/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Move up: / }).length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByRole('button', { name: 'Use titles' })).toBeTruthy();
+  });
+
+  it('order from the start (switched off in sessions): a wrong pick says so', async () => {
+    const item: QuizPractice.OrderItem = {
+      activity: 'order', level: 0, key: 'k', passageKey: null, prompt: { key: 'order.book', args: {} }, verseIds: [], unit: 'passage', scope: 'Hebrews', learnedBy: [],
+      cards: PACK.passages.map((p) => ({ text: `verse ${p.key}`, title: p.title!, ref: '', passageKey: p.key })),
+    };
+    const run = new QuizPractice.OrderRun(item, 'full', () => 0.5, () => false, () => {});
+    const el = () => <OrderQuestion run={run} useTitles labels={L} onChange={() => rerender(el())} onNext={() => {}} />;
+    const { rerender } = render(el());
     expect(screen.getByText('Which passage comes first?')).toBeTruthy();
     const wrong = screen.getAllByRole('button').find((b) => ['Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta'].includes(b.textContent ?? ''))!;
     await userEvent.click(wrong);
     expect(screen.getByText('Not that one.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Alpha' }));
     expect(screen.getByText('Which passage comes next?')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Use verses' }));
-    expect(screen.queryByRole('button', { name: 'Beta' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Use titles' })).toBeTruthy();
   });
 
   it('Different passage: references and the explanation after answering', async () => {

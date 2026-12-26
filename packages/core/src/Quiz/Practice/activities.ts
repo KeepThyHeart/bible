@@ -216,9 +216,10 @@ export class OrderRun {
     private readonly onPass: (passageKeys: string[]) => void,
   ) {
     const n = item.cards.length;
-    this.mode = n > GAP_ABOVE ? mode : 'full';
+    this.mode = mode;
     if (this.mode === 'gap') {
-      const size = Math.min(n, 3 + (rng() < 0.5 ? 1 : 0));
+      // A short list is arranged whole.
+      const size = n <= GAP_ABOVE ? n : 3 + (rng() < 0.5 ? 1 : 0);
       this.start = Math.floor(rng() * (n - size + 1));
       this.end = this.start + size;
       const ids = Array.from({ length: size }, (_, k) => this.start + k);

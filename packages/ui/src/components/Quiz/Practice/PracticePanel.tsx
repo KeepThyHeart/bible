@@ -183,7 +183,6 @@ export function PracticePanel({ service, translation, currentBook, seed, notice,
   } else {
     const order = run.activity === 'order' ? run : null;
     const done = run.done;
-    const canGap = !!order && order.item.cards.length > QuizPractice.GAP_ABOVE;
     const hasClues = !!order && session!.hasTitles && order.item.level < 2 && order.item.cards.some((c) => c.title);
     body = (
       <section className="kth-practice__question" key={itemNo} aria-labelledby="kth-practice-prompt">
@@ -194,9 +193,9 @@ export function PracticePanel({ service, translation, currentBook, seed, notice,
         <div className="kth-practice__bar">
           <button type="button" className="kth-link" onClick={() => setDialog({ kind: 'study', rows: session!.study() })}>{l.study}</button>
           <div className="kth-practice__bar-end">
-            {canGap && (
-              <button type="button" className="kth-btn" onClick={() => { session!.setOrderMode(order!.mode === 'gap' ? 'full' : 'gap'); bump(); }}>
-                {order!.mode === 'gap' ? l.orderFromStart : l.fillGap}
+            {order && session!.canSwitchOrderMode && (
+              <button type="button" className="kth-btn" onClick={() => { session!.setOrderMode(order.mode === 'gap' ? 'full' : 'gap'); bump(); }}>
+                {order.mode === 'gap' ? l.orderFromStart : l.fillGap}
               </button>
             )}
             {hasClues && (

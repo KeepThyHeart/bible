@@ -149,8 +149,9 @@ whole book. Code: `src/Quiz/Practice/` (exported as the `QuizPractice` namespace
 `@bible/ui`'s `components/Quiz/Practice/` (`PracticePanel`). The engine runs in the renderer on both platforms; each
 app supplies three ports (`PracticeTextPort`, `PracticeRecordPort`, `DeviceIdPort`).
 
-- **Activities** (`activities.ts`): `order` (put in order: an easier gap step with a slot of 3-4 cards out of order,
-  or "order from the start" with a few choices), `odd` (different passage: three verses from one passage, one from
+- **Activities** (`activities.ts`): `order` (put in order: a slot of 3-4 cards out of order, or the whole of a
+  short list, arranged with arrows or by dragging; a second mode, "order from the start" with a few next choices, is
+  switched off by `ORDER_FROM_START_ENABLED` in `rules.ts`), `odd` (different passage: three verses from one passage, one from
   another at least `max(ODD_FLOOR[level], 2 x the three's largest nearest-neighbour gap)` verses away) and `blanks`
   (fill in the blanks from a word bank). Each runs at three **detail levels**: whole book, inside a passage, inside a
   verse. Constants in `rules.ts`.

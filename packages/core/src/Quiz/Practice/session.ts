@@ -9,10 +9,10 @@ import type { Rng } from '../../Exercises/rng';
 import {
   BlanksRun, OddRun, OrderRun, blankCandidates, defaultOrderMode, makeBlanks, makeOdd, makeOrder, studyRows,
 } from './activities';
-import type { GenContext, OrderMode, PracticeItem, PracticeRun } from './activities';
+import type { GenContext, OrderItem, OrderMode, PracticeItem, PracticeRun } from './activities';
 import type { PackText } from './packText';
 import type { PassMap, PracticeProgressStore } from './progressStore';
-import { DIFFICULTY_FIT_BOOST, MIN_ORDER_ITEMS, RECENT_KEYS, WRITE_EVERY } from './rules';
+import { DIFFICULTY_FIT_BOOST, GAP_ABOVE, MIN_ORDER_ITEMS, ORDER_FROM_START_ENABLED, RECENT_KEYS, WRITE_EVERY } from './rules';
 import { ACTIVITY_IDS, DEFAULT_DIFFICULTY, DETAIL_LEVELS } from './types';
 import { versesInChapter } from '../../ReadingPlans/versification';
 import type { ActivityId, DetailLevel, Difficulty, PracticeBook, PracticePassage, StudyRow, VerseRange } from './types';
@@ -30,6 +30,8 @@ export interface SessionOptions {
   /** Selected passage keys; empty = the whole book. */
   selection: readonly string[];
   seed: number;
+  /** Allow "Order from the start" (default {@link ORDER_FROM_START_ENABLED}). */
+  orderFromStart?: boolean;
   bookName(book: number): string;
   now?: () => string;
 }
@@ -77,6 +79,7 @@ export class PracticeSession {
   private readonly combos: Array<{ activity: ActivityId; level: DetailLevel }>;
   private readonly pool: PracticePassage[];
   readonly difficulty: Difficulty;
+  private readonly orderFromStart: boolean;
   private step = 0;
   private recent: string[] = [];
   private lastPassage: string | null = null;
@@ -96,6 +99,7 @@ export class PracticeSession {
     this.now = opts.now ?? (() => new Date().toISOString());
     this.bookName = opts.bookName;
     this.difficulty = opts.difficulty ?? DEFAULT_DIFFICULTY;
+    this.orderFromStart = opts.orderFromStart ?? ORDER_FROM_START_ENABLED;
     this.passedMap = new Map([...opts.passed].map(([k, v]) => [k, new Set(v)]));
     const acts = ACTIVITY_IDS.filter((a) => opts.activities.includes(a));
     const levels = DETAIL_LEVELS.filter((l) => opts.levels.includes(l));
@@ -135,8 +139,14 @@ export class PracticeSession {
     return this.run instanceof OrderRun ? this.run.mode : null;
   }
 
+  /** The current question is an ordering that can switch between its two modes. */
+  get canSwitchOrderMode(): boolean {
+    return this.orderFromStart && this.run instanceof OrderRun && this.run.item.cards.length > GAP_ABOVE;
+  }
+
   /** Switch the current ordering between "fill a gap" and "order from the start" (starts that question over). */
   setOrderMode(mode: OrderMode): void {
+    if (!this.canSwitchOrderMode) return;
     this.orderOverride = mode;
     if (this.run instanceof OrderRun) this.run = this.makeRun(this.run.item);
   }
@@ -197,11 +207,17 @@ export class PracticeSession {
     const studied = () => this.studiedCurrent;
     const onPass = (keys: string[]) => this.recordPass(keys, item.activity);
     if (item.activity === 'order') {
-      const learned = item.learnedBy.every((k) => this.passedIn(k).has('order'));
-      return new OrderRun(item, this.orderOverride ?? defaultOrderMode(item, learned), this.rng, studied, onPass);
+      return new OrderRun(item, this.orderModeFor(item), this.rng, studied, onPass);
     }
     if (item.activity === 'odd') return new OddRun(item, studied, onPass);
     return new BlanksRun(item, studied, onPass);
+  }
+
+  private orderModeFor(item: OrderItem): OrderMode {
+    if (!this.orderFromStart) return 'gap';
+    const learned = item.learnedBy.every((k) => this.passedIn(k).has('order'));
+    const byDefault = defaultOrderMode(item, learned);
+    return item.cards.length > GAP_ABOVE ? this.orderOverride ?? byDefault : byDefault;
   }
 
   private recordPass(keys: string[], activity: ActivityId): void {
