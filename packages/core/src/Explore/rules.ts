@@ -162,7 +162,7 @@ export function readyLevel(def: BadgeDef, progress: ExploreProgress): LevelDef |
 // ---------- locks and "next" ----------
 
 /** Locked: an unmet `locked` after-row and nothing started yet (a started section is never locked out). */
-export function isLocked(def: BadgeDef, section: SectionDef, sum: BadgeSummary): boolean {
+export function isLocked(_def: BadgeDef, section: SectionDef, sum: BadgeSummary): boolean {
   const st = sum.sections.get(section.key);
   if (st && st.state !== 'notStarted') return false;
   return section.after.some((a) => a.locked && sum.sections.get(a.section)?.state !== 'done' && sum.sections.has(a.section));
