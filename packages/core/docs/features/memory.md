@@ -53,7 +53,10 @@ card, and deleting or losing the list returns Home too. System Back (browser or 
 ### Start practicing card
 
 "{n} verses to review, {m} new" (Auto adds "today" to the new count, because Auto caps new verses at three passages a
-day over all lists). **Start** runs a timed practice; two indicators beside it open menus:
+day over all lists). When nothing is due and the day's new verses are used up but verses still being learned or not
+started remain, the card reads "{n} verses to practice" and Start (and Practice more) stay enabled; "Nothing to
+practice right now" and "That is everything for now" appear only when only learned, not-due verses are left. The
+card's counts and the run queue come from the same code, so they cannot disagree. **Start** runs a timed practice; two indicators beside it open menus:
 
 - **How long**: 5, 10, 15, 20 or 30 minutes (default 10). The clock counts time with a practice screen open and
   pauses while the window is hidden. When it runs out the verse in progress is finished. Afterwards the card shows

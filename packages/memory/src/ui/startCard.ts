@@ -163,7 +163,7 @@ export function renderStartCard(host: PanelHost, plan: PlanView, opts: StartCard
       if (auto) return { text: tr('memory.ui.card.countsNewToday', '{fresh, plural, one {# new verse} other {# new verses}} today', { fresh }), empty: false };
       return { text: tr('memory.ui.card.countsNew', '{fresh, plural, one {# new verse} other {# new verses}}', { fresh }), empty: false };
     }
-    if (c.more > 0 && s.mode === 'custom' && review === 0 && fresh === 0) {
+    if (c.more > 0 && review === 0 && fresh === 0) {
       return { text: tr('memory.ui.card.countsMore', '{more, plural, one {# verse} other {# verses}} to practice', { more: c.more }), empty: false };
     }
     return { text: '', empty: true };

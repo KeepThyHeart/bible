@@ -501,7 +501,7 @@ function customRunQueue(pool: readonly PassageView[], now: number, opts: RunOpti
  * The numbers on the Start practicing card, by verse count. `review` is verses that are due: a started verse
  * with a review due now and nothing practised yet today (the one definition shared with the list cards and the
  * badge); a partly learned passage counts. `more` is verses the run serves that are not due (still learning, or
- * already done today); `new` is new verses.
+ * already done today; in Auto, the verses served after the day's queue); `new` is new verses.
  */
 export function runCounts(
   passages: readonly PassageView[],
@@ -513,7 +513,11 @@ export function runCounts(
       mix: opts.listId !== undefined,
       ...(opts.startedToday !== undefined ? { startedToday: opts.startedToday } : {}),
     });
-    return { review: q.reviewCount, new: q.newCount, more: 0 };
+    // `more`: whatever else the run serves (verses still being learned, more new verses), so the counts
+    // and `runQueue` always agree on whether there is anything to practice.
+    const total = runQueue(passages, now, { ...opts, visited: new Set() }).reduce((n, i) => n + i.verseCount, 0);
+    const more = Math.max(0, total - q.reviewCount - q.newCount);
+    return { review: q.reviewCount, new: q.newCount, more };
   }
   const items = runQueue(passages, now, { ...opts, visited: new Set() });
   const dayStart = startOfLocalDay(now);

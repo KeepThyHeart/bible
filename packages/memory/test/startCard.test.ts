@@ -11,6 +11,7 @@ import type { Flow, NavAction } from '../src/ui/state';
 import { WordMeasurer } from '../src/ui/measure';
 import { PracticeClock } from '../src/ui/practiceClock';
 import { addChunk, resetRunState, runScope } from '../src/ui/runState';
+import { runCounts, runQueue } from '../src/core/today';
 import { modeLabel, renderStartCard } from '../src/ui/startCard';
 import { DAY, HOUR, makePassageView, makePlan, makeRung, NOW } from './helpers/planFactory';
 
@@ -306,5 +307,67 @@ describe('minutes done', () => {
 
   it('shows no Done for today button before any chunk', () => {
     expect(mount(plan()).querySelector<HTMLButtonElement>('.sm-start-done')!.hidden).toBe(true);
+  });
+});
+
+describe('Auto never dead-ends while something is left to practice', () => {
+  const learning = (id: number, c = 1, firstAgo = 3 * DAY) =>
+    makePassageView({
+      id, collectionId: c, reference: `Learning ${id}`,
+      rungs: [makeRung('blanks', { attempts: 1, level: 1, dueAt: NOW + 2 * DAY, lastPractisedAt: NOW - firstAgo, firstPractisedAt: NOW - firstAgo })],
+    });
+  const known = (id: number, c = 1) =>
+    makePassageView({
+      id, collectionId: c, reference: `Known ${id}`, wellLearned: true,
+      rungs: [makeRung('blanks', { attempts: 9, level: 6, dueAt: NOW + 20 * DAY, lastPractisedAt: NOW - 5 * DAY, firstPractisedAt: NOW - 90 * DAY })],
+    });
+  const startedToday = (id: number, c = 1) => learning(id, c, 60_000);
+  // The day's three new verses used up, one unstarted verse and one learning verse left.
+  const capped = () => [startedToday(1), startedToday(2), startedToday(3), learning(4), fresh(5), known(6)];
+
+  it('Home: nothing due and the cap used, Start stays enabled and reads "N verses to practice"', () => {
+    const root = mount(plan(undefined, capped()));
+    expect(line(root)).toBe('5 verses to practice');
+    expect(startBtn(root).disabled).toBe(false);
+  });
+
+  it('a list page: same, for that list only', () => {
+    const root = mount(plan(undefined, [...capped(), learning(7, 2)]), LISTS[0]);
+    expect(line(root)).toBe('5 verses to practice');
+    expect(startBtn(root).disabled).toBe(false);
+  });
+
+  it('only learned verses that are not due: "Nothing to practice right now", Start disabled', () => {
+    const root = mount(plan(undefined, [known(1), known(2)]));
+    expect(line(root)).toBe('Nothing to practice right now.');
+    expect(startBtn(root).disabled).toBe(true);
+  });
+
+  it('Practice more after a chunk stays enabled while learning or unstarted verses remain', () => {
+    const clock = new PracticeClock(10 * 60_000);
+    clock.resume(0);
+    addChunk(runScope(), clock, 4 * 60_000);
+    const root = mount(plan(undefined, capped()));
+    expect(line(root)).toBe('Keep going, or stop here for today.');
+    expect(text(startBtn(root))).toBe('Practice more');
+    expect(startBtn(root).disabled).toBe(false);
+  });
+
+  it('after a chunk with only learned verses left, "That is everything for now" and Practice more is disabled', () => {
+    const clock = new PracticeClock(10 * 60_000);
+    clock.resume(0);
+    addChunk(runScope(), clock, 4 * 60_000);
+    const root = mount(plan(undefined, [known(1)]));
+    expect(line(root)).toBe('That is everything for now. Nothing more is due.');
+    expect(startBtn(root).disabled).toBe(true);
+  });
+
+  it('runCounts and runQueue agree: the queue is the due and new verses plus `more`', () => {
+    const p = plan(undefined, capped());
+    const opts = { settings: custom({ mode: 'auto' }), startedToday: 3 };
+    const c = runCounts(p.passages, NOW, opts);
+    const q = runQueue(p.passages, NOW, opts);
+    expect(c).toEqual({ review: 0, new: 0, more: 5 });
+    expect(q.reduce((n, i) => n + i.verseCount, 0)).toBe(c.review + c.new + c.more);
   });
 });

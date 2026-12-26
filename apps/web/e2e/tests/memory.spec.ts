@@ -329,8 +329,9 @@ test.describe('Memory on the web (phone width)', () => {
     await menu.waitFor({ timeout: 10_000 });
     await menu.locator('[data-action-id="memory.memorize"]').click();
 
+    // The first Memory call starts the user database, which can take several seconds on a cold start.
     const dialog = page.getByRole('dialog', { name: /^Add .* to Memory$/ });
-    await expect(dialog).toBeVisible();
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
     const box = (await dialog.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width + 0.5);
