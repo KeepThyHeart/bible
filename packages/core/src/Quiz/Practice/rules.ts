@@ -3,6 +3,11 @@ import type { DetailLevel } from './types';
 
 /** Lists longer than this get the easier "fill a gap" step until they are learned. */
 export const GAP_ABOVE = 4;
+/**
+ * Whether orderings may use "Order from the start" (pick which card comes next). Off: every ordering is arranged
+ * with the arrows. When on, it is the default for short and learned lists, and a button switches to it on long ones.
+ */
+export const ORDER_FROM_START_ENABLED: boolean = false;
 /** "Order from the start" offers the right next item plus up to this many later ones. */
 export const NEXT_CHOICES = 4;
 /** An ordering needs at least this many items. */

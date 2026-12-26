@@ -159,10 +159,15 @@ describe('Put in order', () => {
     expect(run.done).toBe(true);
     expect(passed).toEqual(['b', 'c', 'd', 'e', 'f']);
   });
-  it('short lists (four or fewer) always order from the start', () => {
+  it('short lists (four or fewer) are arranged whole', () => {
     const c = ctx();
     const item = makeOrder(c, 1, c.book.passages[0]!, c.book.passages, none)!;
-    expect(new OrderRun(item, 'gap', mulberry32(1), () => false, () => {}).mode).toBe('full');
+    expect(item.cards.length).toBeLessThanOrEqual(4);
+    for (let seed = 1; seed <= 10; seed++) {
+      const run = new OrderRun(item, 'gap', mulberry32(seed), () => false, () => {});
+      expect([run.start, run.end]).toEqual([0, item.cards.length]);
+      expect(run.submit()).toBe(false); // never starts sorted
+    }
   });
 });
 
@@ -310,8 +315,21 @@ describe('PracticeSession', () => {
     expect(union.get('a')?.has('blanks')).toBe(true);
     expect(union.get(r2.item.passageKey!)?.has('odd')).toBe(true);
   });
-  it('switching the ordering mode starts the same question over', async () => {
-    const s = await open({ activities: ['order'], levels: [0] });
+  it('every ordering is arranged with the arrows: long, short and learned lists', async () => {
+    const s = await open({ activities: ['order'], passed: new Map(book().passages.map((p) => [p.key, new Set(['order' as const])])) });
+    const sizes = new Set<boolean>();
+    for (let i = 0; i < 30; i++) {
+      const r = s.next() as OrderRun;
+      sizes.add(r.item.cards.length > 4);
+      expect(r.mode).toBe('gap');
+      expect(s.canSwitchOrderMode).toBe(false);
+      s.setOrderMode('full');
+      expect(s.current).toBe(r);
+    }
+    expect(sizes.size).toBe(2);
+  });
+  it('with "order from the start" on, switching the ordering mode starts the same question over', async () => {
+    const s = await open({ activities: ['order'], levels: [0], orderFromStart: true });
     const r = s.next() as OrderRun;
     expect(r.mode).toBe('gap');
     s.setOrderMode('full');
