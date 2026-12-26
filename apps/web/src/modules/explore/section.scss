@@ -83,6 +83,7 @@
     background: var(--kth-surface);
     border-block-start: 1px solid var(--kth-border);
   }
+  .kth-practice__box-foot { background: inherit; }
   &__actions { display: flex; flex-wrap: wrap; gap: var(--kth-space-2); justify-content: flex-end; }
 
   .kth-btn,

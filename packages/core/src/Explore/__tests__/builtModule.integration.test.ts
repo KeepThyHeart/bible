@@ -29,13 +29,13 @@ function textPort(abbr: string): ExploreTextPort {
 }
 
 run('built Explore module', () => {
-  const repo = new ExploreRepository(new TestSqliteProvider(DB!));
-  const badges = repo.getBadges('en');
+  const loadBadges = () => new ExploreRepository(new TestSqliteProvider(DB!)).getBadges('en');
   it('has the four draft badges', () => {
-    expect(badges.map((b) => b.def.key).sort()).toEqual(['kth.amos', 'kth.ecclesiastes', 'kth.genesis', 'kth.philippians']);
+    expect(loadBadges().map((b) => b.def.key).sort()).toEqual(['kth.amos', 'kth.ecclesiastes', 'kth.genesis', 'kth.philippians']);
   });
   for (const abbr of ['kjv', 'asv']) {
     it(`gives playable items for every section and activity in ${abbr}`, async () => {
+      const badges = loadBadges();
       const text = textPort(abbr);
       const problems: string[] = [];
       for (const badge of badges) {
