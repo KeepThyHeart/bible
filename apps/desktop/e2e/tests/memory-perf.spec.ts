@@ -68,7 +68,7 @@ function references(count: number): string[] {
 }
 
 async function practiceByApi(window: Page, passageId: number): Promise<void> {
-  let session = await memoryCall(window, 'startSession', { passageId });
+  let session = await memoryCall(window, 'startSession', { passageId, rung: 'blanks', tier: 0 });
   for (let i = 0; i < 20; i++) {
     const step = session.step;
     if (!step) return;
@@ -153,6 +153,8 @@ test.describe('Memory performance', () => {
     }
     for (const id of ids.slice(0, PRACTICED)) await practiceByApi(window, id);
 
+    // Auto has nothing to offer once the day's three new verses are started, so the Start card runs Custom (no daily cap).
+    await memoryCall(window, 'setPracticeSettings', { settings: { minutes: 10, mode: 'custom', verses: 'both', activities: ['ordering', 'refmatch', 'blanks', 'firstletters', 'refprovide'], lists: null } });
     const samples: Sample[] = [];
     let mem = await openMemory(window);
     await expect(mem.locator('.sm-listcard').first()).toBeVisible();
@@ -189,7 +191,8 @@ test.describe('Memory performance', () => {
 
     const filter = mem.getByRole('combobox', { name: 'List' });
     if ((await filter.count()) > 0) {
-      const options = await filter.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+      // All lists, then the two lists that hold verses (the empty Default list would show no rows).
+      const options = await filter.locator('option').evaluateAll((os) => os.filter((o) => /^(All lists|Perf )/.test(o.textContent ?? '')).map((o) => (o as HTMLOptionElement).value));
       for (let i = 0; i < 5; i++) {
         const value = options[(i + 1) % options.length]!; // starts on a change from All lists
         const before = await read(window, 'home');

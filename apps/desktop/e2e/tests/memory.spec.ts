@@ -67,7 +67,7 @@ async function addVerse(window: Page, reference: string, collectionId?: number):
  * Returns the summary's next review time.
  */
 async function practiceByApi(window: Page, passageId: number): Promise<number> {
-  let session = await memoryCall(window, 'startSession', { passageId });
+  let session = await memoryCall(window, 'startSession', { passageId, rung: 'blanks', tier: 0 });
   for (let i = 0; i < 20; i++) {
     const step = session.step;
     if (!step) throw new Error(`practiceByApi: no step for passage ${passageId}`);
@@ -535,7 +535,7 @@ test.describe('Memory (0287)', () => {
     // Back on Home, where it was started.
     await expect(title).toHaveCount(0);
     await expect(mem.locator('.sm-start-title')).toBeVisible();
-    await expect(mem.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+    await expect(mem.locator('.sm-start-btn')).toBeVisible();
   });
 
   test('closing a practice returns to where it was started', async ({ window }) => {
