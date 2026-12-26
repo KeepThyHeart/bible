@@ -118,6 +118,25 @@ export class ExploreController {
   }
 
   // ---- Sections ----
+  /** Verse text of a section's points in the version in use (point key -> text); a missing verse is left out. For About. */
+  async pointTexts(badgeKey: string, sectionKeyName: string): Promise<Record<string, string>> {
+    const b = this.badge(badgeKey);
+    const section = b?.def.sections.find((s) => s.key === sectionKeyName);
+    if (!b || !section) return {};
+    const out: Record<string, string> = {};
+    const chapters = new Map<number, Promise<Array<{ id: number; text: string }>>>();
+    for (const p of section.points) {
+      const book = Math.floor(p.range.start / 1_000_000);
+      const chapter = Math.floor((p.range.start % 1_000_000) / 1000);
+      const k = book * 1000 + chapter;
+      let c = chapters.get(k);
+      if (!c) { c = this.deps.text.getChapter(this.translation(), book, chapter).catch(() => []); chapters.set(k, c); }
+      const v = (await c).find((x) => x.id === p.range.start);
+      if (v) out[p.key] = v.text;
+    }
+    return out;
+  }
+
   sectionFlow(badgeKey: string, sectionKeyName: string): SectionFlow | null {
     const b = this.badge(badgeKey);
     const section = b?.def.sections.find((s) => s.key === sectionKeyName);

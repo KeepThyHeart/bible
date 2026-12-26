@@ -9,3 +9,4 @@ export * from './content';
 export * from './service';
 export * from './generators';
 export * from './controller';
+export * from './texts';
