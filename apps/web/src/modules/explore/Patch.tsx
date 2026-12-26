@@ -53,7 +53,7 @@ export function Patch({ badge, level, size, art, name, eager, class: cls }: Patc
       {stars.map((e) => (
         <img
           key={e.level} class="explore-patch__star" src={artUrl(e.artKey, 160)} alt="" loading={eager ? 'eager' : 'lazy'}
-          style={{ insetInlineStart: `${e.x}%`, insetBlockStart: `${e.y}%` }}
+          style={{ left: `${e.x}%`, top: `${e.y}%` }}
         />
       ))}
     </span>

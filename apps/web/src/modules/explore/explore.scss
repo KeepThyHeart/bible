@@ -1,0 +1,52 @@
+// Explore (web): loaded with the app's chunk, never from main.scss. The pages' own styles are partials.
+@use './home';
+@use './section';
+
+.explore-app {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--kth-space-3, 12px) max(var(--kth-space-3, 12px), env(safe-area-inset-inline-start, 0px));
+  padding-block-end: calc(var(--kth-space-6, 32px) + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  max-inline-size: 62rem;
+  inline-size: 100%;
+
+  &--message {
+    align-items: flex-start;
+    gap: var(--kth-space-3, 12px);
+    color: var(--kth-text-muted);
+  }
+}
+
+.explore-btn {
+  min-block-size: 44px;
+  padding-inline: var(--kth-space-3, 12px);
+  border: 1px solid var(--kth-border);
+  border-radius: var(--kth-radius, 6px);
+  background: var(--kth-bg, transparent);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
+}
+
+.explore-patch {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  line-height: 0;
+
+  &__img, &__flat { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
+  &--unearned &__img, &--unearned &__flat { filter: grayscale(1); opacity: 0.55; }
+  &__star {
+    position: absolute;
+    inline-size: 24%;
+    block-size: auto;
+    // The picture is not mirrored in right-to-left: the star's centre is measured from the picture's left and top.
+    transform: translate(-50%, -50%);
+  }
+}

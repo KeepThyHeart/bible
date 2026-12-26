@@ -10,3 +10,5 @@ export * from './service';
 export * from './generators';
 export * from './controller';
 export * from './texts';
+export { mulberry32, shuffled } from '../Exercises/rng';
+export type { Rng } from '../Exercises/rng';

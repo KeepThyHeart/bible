@@ -12,6 +12,7 @@ import { presentModule } from './present/binding';
 import { genealogyModule } from './genealogy/binding';
 import { timelineModule } from './timeline/binding';
 import { quizModule } from './quiz/binding';
+import { exploreModule } from './explore/binding';
 import { xrefGraphModule } from './xref-graph/binding';
 import { wordStudyModule } from './word-study/binding';
 import { similarModule } from './similar/binding';
@@ -35,6 +36,7 @@ export const BUILTIN_MODULES: readonly WebFeatureModule[] = [
   genealogyModule,
   timelineModule,
   quizModule,
+  exploreModule,
   xrefGraphModule,
   wordStudyModule,
   similarModule,
