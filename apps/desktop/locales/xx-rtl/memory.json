@@ -739,5 +739,7 @@
   "memory.ui.blocks.wordBlanks": "‏Blanks‏",
   "memory.ui.blocks.wordFirstLetters": "‏Letters‏",
   "memory.ui.blocks.wordRefprovide": "‏Name‏",
-  "memory.ui.blocks.wordRecite": "‏Recite‏"
+  "memory.ui.blocks.wordRecite": "‏Recite‏",
+  "memory.ui.card.countsMore": "‏{more, plural, one {# verse} other {# verses}} to practice‏",
+  "memory.ui.common.nextLaterToday": "‏Later today‏"
 }

@@ -25,8 +25,8 @@
     --sm-sq-border: #9ca3af;
     --sm-sq-gray: #4b5563;
     --sm-sq-gray-fg: #e5e7eb;
-    --sm-sq-white: #f9fafb;
-    --sm-sq-white-fg: #4b5563;
+    --sm-sq-white: transparent;
+    --sm-sq-white-fg: #9ca3af;
     --sm-sq-yellow: #facc15;
     --sm-sq-yellow-border: #fde68a;
     --sm-sq-yellow-fg: #422006;
@@ -45,8 +45,8 @@
   --sm-sq-border: #9ca3af;
   --sm-sq-gray: #4b5563;
   --sm-sq-gray-fg: #e5e7eb;
-  --sm-sq-white: #f9fafb;
-  --sm-sq-white-fg: #4b5563;
+  --sm-sq-white: transparent;
+  --sm-sq-white-fg: #9ca3af;
   --sm-sq-yellow: #facc15;
   --sm-sq-yellow-border: #fde68a;
   --sm-sq-yellow-fg: #422006;

@@ -89,7 +89,7 @@ describe('Auto', () => {
   });
   it('counts verses, not passages', () => {
     const p = [makePassageView({ id: 1, verseCount: 5, rungs: fresh(1).rungs }), learned(6, -1000)];
-    expect(runCounts(p, NOW, { settings: auto })).toEqual({ review: 1, new: 5 });
+    expect(runCounts(p, NOW, { settings: auto })).toEqual({ review: 1, new: 5, more: 0 });
   });
 });
 

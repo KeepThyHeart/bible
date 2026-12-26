@@ -11,6 +11,9 @@ import {
   verseStatus,
 } from '../src/core/today';
 import { startOfLocalDay as fmtStart } from '../src/ui/format';
+import { runCounts, runQueue } from '../src/core/today';
+import { listStatus } from '../src/core/listStatus';
+import { nextReviewText } from '../src/ui/verseStatusUi';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -299,5 +302,38 @@ describe('todayQueue new-verse order across lists (design 4e)', () => {
     const ps = [inList(1, 1, 10, 2), inList(2, 2, 20, 1), inList(3, 1, 30, 1)];
     // heads: 3 (30) vs 2 (20) -> 2 first, then 3 (30) vs nothing -> 3, then 1
     expect(ids(todayQueue(ps, NOW))).toEqual([2, 3, 1]);
+  });
+});
+
+describe('one definition of due (partly learned, multi-verse passage)', () => {
+  const partly = (dueAt: number) =>
+    pv(1, [
+      rung('ordering', { attempts: 3, level: 5, dueAt, lastPractisedAt: NOW - 3 * DAY, firstPractisedAt: NOW - 4 * DAY }),
+      rung('refmatch', { attempts: 2, level: 4, dueAt, lastPractisedAt: NOW - 3 * DAY, firstPractisedAt: NOW - 4 * DAY }),
+      rung('blanks'),
+      rung('firstletters'),
+    ], { verseCount: 6 });
+  const settings = (mode: 'auto' | 'custom') =>
+    ({ minutes: 10, mode, verses: 'both', activities: ['ordering', 'refmatch', 'blanks', 'firstletters', 'refprovide'], lists: null }) as never;
+
+  it('a due one counts the same on the Start card (Auto and Custom), the list card, the table and the queue', () => {
+    const p = partly(NOW - HOUR);
+    expect(verseStatus(p, NOW).dueNow).toBe(true);
+    expect(nextReviewText(verseStatus(p, NOW), NOW)).toBe('Due today');
+    expect(todayQueue([p], NOW).reviewCount).toBe(6);
+    expect(todayQueue([p], NOW).items.map((i) => i.passageId)).toEqual([1]);
+    expect(runCounts([p], NOW, { settings: settings('auto') } as never)).toEqual({ review: 6, new: 0, more: 0 });
+    expect(runCounts([p], NOW, { settings: settings('custom') } as never)).toEqual({ review: 6, new: 0, more: 0 });
+    expect(listStatus([p], NOW).dueCount).toBe(6);
+    expect(runQueue([p], NOW, { settings: settings('custom') } as never)[0]!.kind).toBe('review');
+  });
+
+  it('one due later today is not due: the table says so, Custom serves it as "more"', () => {
+    const p = partly(NOW + HOUR);
+    expect(verseStatus(p, NOW).dueNow).toBe(false);
+    expect(nextReviewText(verseStatus(p, NOW), NOW)).toBe('Later today');
+    expect(runCounts([p], NOW, { settings: settings('auto') } as never).review).toBe(0);
+    expect(runCounts([p], NOW, { settings: settings('custom') } as never)).toEqual({ review: 0, new: 0, more: 6 });
+    expect(listStatus([p], NOW).dueCount).toBe(0);
   });
 });

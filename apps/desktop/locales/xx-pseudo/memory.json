@@ -739,5 +739,7 @@
   "memory.ui.blocks.wordBlanks": "⟦Ɓļåñķš ··⟧",
   "memory.ui.blocks.wordFirstLetters": "⟦Ļéţţéŕš ··⟧",
   "memory.ui.blocks.wordRefprovide": "⟦Ñåɱé ··⟧",
-  "memory.ui.blocks.wordRecite": "⟦Ŕéçîţé ··⟧"
+  "memory.ui.blocks.wordRecite": "⟦Ŕéçîţé ··⟧",
+  "memory.ui.card.countsMore": "⟦{more, plural, one {# verse} other {# verses}} ţø þŕåçţîçé ······⟧",
+  "memory.ui.common.nextLaterToday": "⟦Ļåţéŕ ţøðåý ···⟧"
 }

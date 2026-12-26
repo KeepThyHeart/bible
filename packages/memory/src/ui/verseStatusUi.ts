@@ -37,7 +37,8 @@ export function nextReviewText(
   if (info.nextReviewAt === null) return tr('memory.ui.common.nextNotScheduled', 'Not scheduled');
   const at = info.nextReviewAt;
   const days = calendarDaysBetween(now, at);
-  if (at <= now || days <= 0) {
+  if (at > now && days <= 0) return tr('memory.ui.common.nextLaterToday', 'Later today');
+  if (at <= now) {
     return info.doneToday
       ? tr('memory.ui.common.nextDoneToday', 'Done today')
       : tr('memory.ui.common.nextToday', 'Due today');

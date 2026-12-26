@@ -178,6 +178,16 @@
    Base
    ========================================================================== */
 
+/* The host's dark themes (set on the root element): a warning colour that reads on a dark surface (above 4.5:1). */
+.sm-app:not([data-theme='light']):is(:root[data-theme='dark'] *),
+.sm-app:not([data-theme='light']):is(:root[data-theme='midnight'] *),
+.sm-app:not([data-theme='light']):is(:root[data-theme='high-contrast'] *),
+.sm-app:not([data-theme='light']):is(:root[data-theme='slate'] *),
+.sm-app:not([data-theme='light']):is(:root[data-theme='sunset'] *),
+.sm-app[data-theme='dark'] {
+  --sm-warning-text: #fcd34d;
+}
+
 .sm-app *,
 .sm-app *::before,
 .sm-app *::after {

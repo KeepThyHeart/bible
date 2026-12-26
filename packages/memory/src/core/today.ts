@@ -497,26 +497,38 @@ function customRunQueue(pool: readonly PassageView[], now: number, opts: RunOpti
   return out;
 }
 
-/** The two numbers on the Start practicing card: verses to review and new verses, by verse count. */
+/**
+ * The numbers on the Start practicing card, by verse count. `review` is verses that are due: a started verse
+ * with a review due now and nothing practised yet today (the one definition shared with the list cards and the
+ * badge); a partly learned passage counts. `more` is verses the run serves that are not due (still learning, or
+ * already done today); `new` is new verses.
+ */
 export function runCounts(
   passages: readonly PassageView[],
   now: number,
   opts: RunOptions,
-): { review: number; new: number } {
+): { review: number; new: number; more: number } {
   if (opts.settings.mode === 'auto') {
     const q = todayQueue(runPool(passages, opts), now, {
       mix: opts.listId !== undefined,
       ...(opts.startedToday !== undefined ? { startedToday: opts.startedToday } : {}),
     });
-    return { review: q.reviewCount, new: q.newCount };
+    return { review: q.reviewCount, new: q.newCount, more: 0 };
   }
   const items = runQueue(passages, now, { ...opts, visited: new Set() });
+  const dayStart = startOfLocalDay(now);
+  const byId = new Map(passages.map((pv) => [pv.passage.id, pv] as const));
   const seen = new Set<number>();
-  const out = { review: 0, new: 0 };
+  const out = { review: 0, new: 0, more: 0 };
   for (const i of items) {
     if (seen.has(i.passageId)) continue;
     seen.add(i.passageId);
-    out[i.kind === 'new' ? 'new' : 'review'] += i.verseCount;
+    if (i.kind === 'new') {
+      out.new += i.verseCount;
+      continue;
+    }
+    const info = byId.get(i.passageId) ? verseStatus(byId.get(i.passageId)!, now, dayStart) : null;
+    out[info && info.dueNow && !info.doneToday ? 'review' : 'more'] += i.verseCount;
   }
   return out;
 }
