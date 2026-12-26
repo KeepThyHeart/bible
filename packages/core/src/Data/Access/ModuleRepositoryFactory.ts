@@ -43,6 +43,7 @@ import type { ICrossReferenceRepository } from '../Repositories/ICrossReferenceR
 import type { ITagGraphRepository } from '../Repositories/ITagGraphRepository';
 import type { ITimelineRepository } from '../Repositories/ITimelineRepository';
 import type { IQuizRepository } from '../Repositories/IQuizRepository';
+import type { IExploreRepository } from '../Repositories/IExploreRepository';
 
 /**
  * Every module type that has both a real content repository AND a public
@@ -66,6 +67,7 @@ export interface ModuleRepositoryByType {
   tagGraph: ITagGraphRepository;
   timeline: ITimelineRepository;
   quiz: IQuizRepository;
+  explore: IExploreRepository;
 }
 
 /**
@@ -125,6 +127,8 @@ export function moduleRepositoryTypeFor(moduleType: ModuleType): keyof ModuleRep
       return 'timeline';
     case 'quiz':
       return 'quiz';
+    case 'explore':
+      return 'explore';
     case 'devotional':
     default:
       return null;

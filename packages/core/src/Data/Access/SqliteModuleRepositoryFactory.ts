@@ -42,6 +42,7 @@ import { CrossReferenceRepository } from '../Repositories/CrossReferenceReposito
 import { TagGraphRepository } from '../Repositories/TagGraphRepository';
 import { TimelineRepository } from '../Repositories/TimelineRepository';
 import { QuizRepository } from '../Repositories/QuizRepository';
+import { ExploreRepository } from '../Repositories/ExploreRepository';
 
 type RepoBuilder<K extends keyof ModuleRepositoryByType> = (
   sql: ISql,
@@ -58,6 +59,7 @@ const BUILDERS: { [K in keyof ModuleRepositoryByType]: RepoBuilder<K> } = {
   tagGraph: (sql) => new TagGraphRepository(sql),
   timeline: (sql) => new TimelineRepository(sql),
   quiz: (sql) => new QuizRepository(sql),
+  explore: (sql) => new ExploreRepository(sql),
 };
 
 export class SqliteModuleRepositoryFactory implements IModuleRepositoryFactory {

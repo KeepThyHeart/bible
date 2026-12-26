@@ -148,7 +148,7 @@ CREATE INDEX idx_chapter_info_book ON chapter_info(book_id, chapter);
 --
 -- `module_type` is an OPEN set -- no CHECK. Recognised values:
 --     bible, commentary, dictionary, book, devotional, lexicon,
---     topical_index, cross_reference, tag_graph
+--     topical_index, cross_reference, tag_graph, timeline, quiz, explore
 -- NOT module types: semantic_*.db and enrichments_*.db are app-private caches
 -- outside the module contract. They have no module_info and are never
 -- registered here.

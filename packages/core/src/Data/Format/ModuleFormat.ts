@@ -147,4 +147,6 @@ export const CONTENT_MAP: Record<ModuleType, readonly ContentShape[]> = {
   timeline: [],
   // Quiz questions are short structured rows read whole; nothing is indexed or compressed.
   quiz: [],
+  // Explore: short structured rows and pictures, read whole; nothing is indexed or compressed.
+  explore: [],
 };

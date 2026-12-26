@@ -5,3 +5,5 @@ export * from './store';
 export * from './rules';
 export * from './workingOn';
 export * from './review';
+export * from './content';
+export * from './service';

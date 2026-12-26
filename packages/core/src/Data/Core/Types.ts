@@ -173,7 +173,8 @@ export const MODULE_TYPES = [
   'cross_reference',
   'tag_graph',
   'timeline',
-  'quiz'
+  'quiz',
+  'explore'
 ] as const;
 
 /** Module types supported by the application. */
