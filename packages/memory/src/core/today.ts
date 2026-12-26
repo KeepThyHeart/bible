@@ -480,7 +480,7 @@ function customRunQueue(pool: readonly PassageView[], now: number, opts: RunOpti
     }
     default: {
       const dueIds = new Set(due.map((e) => e.pv.passage.id));
-      order = [...rev(due), ...rev(learning(false).filter((e) => !dueIds.has(e.pv.passage.id))), ...nw(fresh.slice(0, room)), ...rev(known), ...nw(fresh.slice(room))];
+      order = [...rev(due), ...rev(learning(false).filter((e) => !dueIds.has(e.pv.passage.id))), ...nw(fresh), ...rev(known)];
     }
   }
 

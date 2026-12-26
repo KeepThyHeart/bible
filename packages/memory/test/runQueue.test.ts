@@ -97,7 +97,7 @@ describe('Custom', () => {
   const pool = [fresh(1), fresh(2), fresh(3), fresh(4), learning(5), learned(6, -1000), learned(7, 10 * DAY)];
   const ids = (settings, extra = {}) => [...new Set(runQueue(pool, NOW, { settings, ...extra }).map((i) => i.passageId))];
   it('Review and new: due, learning, new, then learned', () => {
-    expect(ids(custom())).toEqual([6, 5, 1, 2, 3, 7, 4]);
+    expect(ids(custom())).toEqual([6, 5, 1, 2, 3, 4, 7]); // no daily cap on new verses here
   });
   it('Review only: due, then other learned verses', () => {
     expect(ids(custom({ verses: 'review' }))).toEqual([6, 7]);
