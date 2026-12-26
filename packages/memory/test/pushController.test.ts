@@ -417,8 +417,9 @@ describe('grading', () => {
   });
 
   async function masterWell(s: Awaited<ReturnType<typeof setup>>, passageId: number) {
-    for (const rung of ['ordering', 'blanks', 'firstletters'] as Rung[]) {
+    for (const rung of ['ordering', 'refmatch', 'blanks', 'firstletters', 'refprovide'] as Rung[]) {
       const card = await s.store.getCard(passageId, rung);
+      if (!card) continue;
       for (let tier = 0; tier < TIERS[rung]; tier += 1) {
         await s.store.recordAttempt({
           cardId: card!.id, at: T0 - DAY + tier, score: 1, correctFirst: 19, totalSteps: 20, durationMs: 1000, tier,
@@ -435,6 +436,8 @@ describe('grading', () => {
     const hardest = (await s.store.getCard(id, 'firstletters'))!;
     expect(hardest.dueAt).toBe(T0);
     expect((await s.store.getCard(id, 'blanks'))!.dueAt).toBeNull();
+    // The reminder asked for the words, not the reference.
+    expect((await s.store.getCard(id, 'refprovide'))!.dueAt).toBeNull();
   });
 
   it('partly on a well-learned passage leaves the ladder alone', async () => {

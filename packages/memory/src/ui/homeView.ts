@@ -1,6 +1,7 @@
 /**
- * Home: the landing tab. One progress tile per list (ring, learned / review status, and a
- * Practice button for just that list), then a compact practice card for the Practice focus.
+ * Home: the landing tab. Three verse totals (to learn, to review, learned) for the Practice focus,
+ * a compact practice card for the same focus, then, with more than one list, a progress tile per
+ * list: ring, learned / review status, and practice for just that list.
  * First open shows the add form and the starter sets instead.
  *
  * Returns the screen content only: the app shell draws the page h1 and the tab
@@ -10,11 +11,11 @@
 import type { AddVersesOutcome } from '../core/api';
 import type { ListSummary, PassageView, PlanView } from '../core/types';
 import { listStatus } from '../core/listStatus';
-import { anywayOrder, todayQueue } from '../core/today';
+import { anywayOrder, todayQueue, verseTotals } from '../core/today';
 import type { TodayQueue } from '../core/today';
 import { renderAddAndStart } from './addAndStart';
 import { button, el } from './dom';
-import { calendarDaysBetween, formatShortDate } from './format';
+import { calendarDaysBetween, formatNumber, formatShortDate } from './format';
 import type { PanelHost } from './host';
 import { tr } from './i18n';
 import { progressTile, progressTiles } from './progressTile';
@@ -33,7 +34,7 @@ export interface HomeExtras {
 
 /**
  * @param all     the plan scoped to all lists (the list tiles)
- * @param focused the plan scoped to the Practice focus (the practice card)
+ * @param focused the plan scoped to the Practice focus (the totals and the practice card)
  */
 export function renderHome(host: PanelHost, all: PlanView, focused: PlanView, extras: HomeExtras = {}): HTMLElement {
   const root = el('section', { class: 'sm-screen sm-home' });
@@ -52,9 +53,10 @@ export function renderHome(host: PanelHost, all: PlanView, focused: PlanView, ex
   root.appendChild(
     el('h2', { class: 'sm-screen-title sm-sr-only', text: tr('memory.ui.home.title', 'Home'), attrs: { tabindex: '-1' } }),
   );
+  root.appendChild(renderTotals(focused.passages, host.now()));
+  root.appendChild(renderPracticeCard(host, all, focused, extras));
   const tiles = renderListTiles(host, all, extras);
   if (tiles) root.appendChild(tiles);
-  root.appendChild(renderPracticeCard(host, all, focused, extras));
   return root;
 }
 
@@ -105,6 +107,31 @@ function renderRemindersRow(host: PanelHost, waiting: number): HTMLElement | nul
         attrs: { 'aria-label': tr('memory.ui.today.reviewRemindersAria', '{label}. Review them.', { label }) },
       },
     ),
+  ]);
+}
+
+// ---------------------------------------------------------------------------
+// Totals
+// ---------------------------------------------------------------------------
+
+function renderTotals(passages: readonly PassageView[], now: number): HTMLElement {
+  const t = verseTotals(passages, now);
+  const card = (kind: string, label: string, count: number): HTMLElement =>
+    el('li', { class: `kth-card sm-home-total sm-home-total-${kind}` }, [
+      el('span', { class: 'sm-home-total-label', text: label }),
+      el('span', { class: 'sm-home-total-value' }, [
+        el('span', { class: 'sm-home-total-count', text: formatNumber(count) }),
+        ' ',
+        el('span', {
+          class: 'sm-home-total-unit',
+          text: tr('memory.ui.home.totalUnit', '{count, plural, one {verse} other {verses}}', { count }),
+        }),
+      ]),
+    ]);
+  return el('ul', { class: 'sm-home-totals', attrs: { 'aria-label': tr('memory.ui.home.listVerses', 'Verses') } }, [
+    card('learn', tr('memory.ui.home.totalLearn', 'To learn'), t.toLearn),
+    card('review', tr('memory.ui.home.totalReview', 'To review'), t.toReview),
+    card('learned', tr('memory.ui.home.totalLearned', 'Learned'), t.learned),
   ]);
 }
 
@@ -202,7 +229,8 @@ function renderPracticeCard(host: PanelHost, all: PlanView, focused: PlanView, e
 // ---------------------------------------------------------------------------
 
 function renderListTiles(host: PanelHost, all: PlanView, extras: HomeExtras): HTMLElement | null {
-  if (all.lists.length === 0) return null;
+  // One list: the totals and the practice card already say it all.
+  if (all.lists.length <= 1) return null;
   const tiles = all.lists.map((list) =>
     renderListTile(host, list, all.passages.filter((pv) => pv.passage.collectionId === list.id), all.focus === list.id, extras),
   );
@@ -242,9 +270,9 @@ function renderListTile(host: PanelHost, list: ListSummary, passages: readonly P
       : progress;
   }
 
-  // Practice just this list (the Practice focus is left alone): today's items first, else the
+  // Practice just this list (the Practice focus is left alone): reviews mixed with learning, else the
   // "Practice more" order, which never offers a learned verse before its review is due.
-  const queueOpts = extras.startedToday !== undefined ? { startedToday: extras.startedToday } : {};
+  const queueOpts = { mix: true, ...(extras.startedToday !== undefined ? { startedToday: extras.startedToday } : {}) };
   const flow: Flow | null = todayQueue(passages, now, queueOpts).items.length > 0
     ? { kind: 'today', skipped: [], list: list.id }
     : anywayOrder(passages, now, new Set()).length > 0

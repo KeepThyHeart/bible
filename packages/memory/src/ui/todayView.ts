@@ -8,9 +8,7 @@
  *   --  empty focus: the focused list has no verses yet
  *
  * Returns the screen content only (no tab bar); the h2 is the focus target.
- * Nothing locked is displayed: the Match/Name the reference activities appear
- * in "Practice something else" only once some verse can use them
- * (`flows.ts#pickerFlows`), and an item for one of them hides its reference.
+ * An item for Match the reference or Name the reference hides its reference.
  */
 
 import type { PlanView, Rung } from '../core/types';

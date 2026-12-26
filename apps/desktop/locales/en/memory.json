@@ -700,5 +700,9 @@
   "memory.ui.home.listVersesAria": "Show the verses in {name}",
   "memory.ui.verses.practiceAnyway": "Practice anyway",
   "memory.ui.verses.practiceAnywayAria": "Practice {name} now, even if nothing is due",
-  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing"
+  "memory.ui.home.listOpenPracticeAria": "{name}: start practicing",
+  "memory.ui.home.totalLearn": "To learn",
+  "memory.ui.home.totalReview": "To review",
+  "memory.ui.home.totalLearned": "Learned",
+  "memory.ui.home.totalUnit": "{count, plural, one {verse} other {verses}}"
 }

@@ -46,7 +46,7 @@ function coveringRung(rungs: readonly RungView[], rung: Rung): Rung | null {
 
 /**
  * One block per ladder rung that is worth showing. Walks `BLOCK_RUNGS`, not `pv.rungs`: a passage of fewer than
- * three verses has no applicable `ordering` card, which shows as not applicable. Reference rungs are omitted while gated
+ * three verses has no applicable `ordering` card, which shows as not applicable. Reference rungs are omitted when not applicable
  * and recite only appears when `reciteShown`.
  */
 export function activityBlocks(pv: PassageView, opts: { reciteShown: boolean }): ActivityBlock[] {
@@ -133,7 +133,10 @@ export function sortByNeed(ps: readonly PassageView[], now: number): PassageView
   return keyed.map((k) => k.pv);
 }
 
-/** Progress over the shown passages: units are applicable non-optional rungs, done the satisfied ones. */
+/**
+ * Progress over the shown passages: units are applicable non-optional rungs, done the satisfied ones.
+ * `verses` and `versesLearned` count verses, not passages (Psalm 23:1-6 is six).
+ */
 export function overallProgress(ps: readonly PassageView[]): {
   done: number;
   units: number;
@@ -144,19 +147,21 @@ export function overallProgress(ps: readonly PassageView[]): {
   let done = 0;
   let units = 0;
   let versesLearned = 0;
+  let verses = 0;
   for (const pv of ps) {
     for (const r of pv.rungs) {
       if (!r.applicable || isOptionalRung(r.rung)) continue;
       units += 1;
       if (isActivitySatisfied(pv.rungs, r.rung)) done += 1;
     }
-    if (pv.wellLearned) versesLearned += 1;
+    verses += pv.passage.verseCount;
+    if (pv.wellLearned) versesLearned += pv.passage.verseCount;
   }
   return {
     done,
     units,
     percent: units === 0 ? 0 : Math.floor((100 * done) / units),
     versesLearned,
-    verses: ps.length,
+    verses,
   };
 }

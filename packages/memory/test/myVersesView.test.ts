@@ -42,8 +42,8 @@ const PASSAGES = [learning(1, 1, 'Psalm 23'), fresh(2, 1, 'John 3:16'), fresh(3,
 
 function plan(over: Partial<PlanView> = {}, passages = PASSAGES, lists = LISTS): PlanView {
   return {
-    collectionId: 1, collectionName: 'Default', lists, scope: 'all', scopeVerseCount: passages.length,
-    referenceActivitiesUnlocked: false, sortOrder: 'bible', passages, totalDue: 0,
+    collectionId: 1, collectionName: 'Default', lists, scope: 'all',
+    sortOrder: 'bible', passages, totalDue: 0,
     speech: { state: 'unavailable', missingPermissions: [], engineLabel: '', onDevice: false, handsFree: false },
     reciteDueCount: 0, cardsWaiting: 0, defaultAnswerMode: 'firstLetter', ...over,
   } as PlanView;

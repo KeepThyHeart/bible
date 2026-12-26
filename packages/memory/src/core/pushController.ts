@@ -19,7 +19,7 @@
  */
 
 import { tc } from './messages';
-import { applicableRungs, passageWellLearned } from './ladder';
+import { applicableRungs, passageWellLearned, TEXT_RECALL_CHAIN } from './ladder';
 import {
   buildReminderItems,
   cueFor,
@@ -44,7 +44,7 @@ import type {
 import { expandPlan, nextAllowed, reconcileMissed } from './reminderPlan';
 import type { Calendar } from './reminderPlan';
 import { schedule, makeRng } from './scheduler';
-import { activityLevels, byCard, scopeOf } from './store';
+import { activityLevels, byCard } from './store';
 import type { MemoryStore } from './store';
 import { RUNG_ORDER } from './types';
 import type { Passage, VerseText, WorkerPush } from './types';
@@ -608,18 +608,17 @@ export class PushController {
     return { nextDueAt: result.dueAt, stack: await this.getStack() };
   }
 
-  /** A miss on a well-learned passage makes its hardest activity due now. */
+  /**
+   * A miss on a well-learned passage makes its hardest text activity due now. A reminder asks for the
+   * words, so the reference activities are left alone.
+   */
   private async reopenHardestRung(passage: Passage, now: number): Promise<void> {
     const { store } = this.deps;
-    const siblings = await store.listPassages(passage.collectionId);
-    const scope = scopeOf(siblings);
     const cards = await store.listCards(passage.id);
     const tierRows = byCard(await store.listTierProgress([passage.id]));
-    if (!passageWellLearned(activityLevels(passage, cards, tierRows, scope))) return;
-    const applicable = new Set(
-      applicableRungs(passage.verseCount, scope.siblingCount, scope.scopeVerseCount),
-    );
-    const candidates = cards.filter((c) => applicable.has(c.rung));
+    if (!passageWellLearned(activityLevels(passage, cards, tierRows))) return;
+    const applicable = new Set(applicableRungs(passage.verseCount));
+    const candidates = cards.filter((c) => applicable.has(c.rung) && TEXT_RECALL_CHAIN.includes(c.rung));
     candidates.sort((a, b) => RUNG_ORDER.indexOf(a.rung) - RUNG_ORDER.indexOf(b.rung));
     const hardest = candidates[candidates.length - 1];
     if (hardest) await store.setCardDueAt(hardest.id, now);
@@ -660,20 +659,11 @@ export class PushController {
   private async wellLearnedIds(): Promise<Set<number>> {
     const { store } = this.deps;
     const passages = await store.listPassagesInScope({ kind: 'all' });
-    const byCollection = new Map<number, Passage[]>();
-    for (const p of passages) {
-      const list = byCollection.get(p.collectionId);
-      if (list) list.push(p);
-      else byCollection.set(p.collectionId, [p]);
-    }
     const tierRows = byCard(await store.listTierProgress(passages.map((p) => p.id)));
     const out = new Set<number>();
-    for (const group of byCollection.values()) {
-      const scope = scopeOf(group);
-      for (const p of group) {
-        const cards = await store.listCards(p.id);
-        if (passageWellLearned(activityLevels(p, cards, tierRows, scope))) out.add(p.id);
-      }
+    for (const p of passages) {
+      const cards = await store.listCards(p.id);
+      if (passageWellLearned(activityLevels(p, cards, tierRows))) out.add(p.id);
     }
     return out;
   }

@@ -700,5 +700,9 @@
   "memory.ui.home.listVersesAria": "הצג את הפסוקים של {name}",
   "memory.ui.verses.practiceAnyway": "להתאמן בכל זאת",
   "memory.ui.verses.practiceAnywayAria": "להתאמן על {name} עכשיו, גם אם אין דבר שמועדו הגיע",
-  "memory.ui.home.listOpenPracticeAria": "{name}: התחל להתאמן"
+  "memory.ui.home.listOpenPracticeAria": "{name}: התחל להתאמן",
+  "memory.ui.home.totalLearn": "ללימוד",
+  "memory.ui.home.totalReview": "לחזרה",
+  "memory.ui.home.totalLearned": "נלמדו",
+  "memory.ui.home.totalUnit": "{count, plural, one {פסוק} other {פסוקים}}"
 }

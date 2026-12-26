@@ -249,7 +249,7 @@ describe('scopedView', () => {
     expect(scopedView(all, 'all', NOW + 2).reciteDueCount).toBe(3);
   });
 
-  it('filters to a list and recomputes counts, unlock, id and name', () => {
+  it('filters to a list and recomputes counts, id and name', () => {
     const all = makePlan({
       lists: [
         { id: 1, name: 'Default', passageCount: 1, verseCount: 3 },
@@ -261,17 +261,12 @@ describe('scopedView', () => {
         makePassageView({ id: 3, collectionId: 2, verseCount: 15 }),
       ],
     });
-    expect(scopedView(all, 'all', NOW).referenceActivitiesUnlocked).toBe(true);
     const one = scopedView(all, 1, NOW);
     expect(one.passages).toHaveLength(1);
-    expect(one.scopeVerseCount).toBe(3);
-    expect(one.referenceActivitiesUnlocked).toBe(false);
     expect(one.collectionId).toBe(1);
     expect(one.collectionName).toBe('Default');
     expect(one.scope).toBe(1);
     const two = scopedView(all, 2, NOW);
-    expect(two.scopeVerseCount).toBe(30);
-    expect(two.referenceActivitiesUnlocked).toBe(true);
     expect(two.collectionName).toBe('Psalms');
   });
 });

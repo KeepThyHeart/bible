@@ -700,5 +700,9 @@
   "memory.ui.home.listVersesAria": "Mostrar los versículos de {name}",
   "memory.ui.verses.practiceAnyway": "Practicar de todos modos",
   "memory.ui.verses.practiceAnywayAria": "Practicar {name} ahora, aunque no haya nada pendiente",
-  "memory.ui.home.listOpenPracticeAria": "{name}: empezar a practicar"
+  "memory.ui.home.listOpenPracticeAria": "{name}: empezar a practicar",
+  "memory.ui.home.totalLearn": "Por aprender",
+  "memory.ui.home.totalReview": "Por repasar",
+  "memory.ui.home.totalLearned": "Aprendidos",
+  "memory.ui.home.totalUnit": "{count, plural, one {versículo} other {versículos}}"
 }

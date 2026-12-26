@@ -700,5 +700,9 @@
   "memory.ui.home.listVersesAria": "{name} के पद दिखाएँ",
   "memory.ui.verses.practiceAnyway": "फिर भी अभ्यास करें",
   "memory.ui.verses.practiceAnywayAria": "अभी {name} का अभ्यास करें, भले ही कुछ देय न हो",
-  "memory.ui.home.listOpenPracticeAria": "{name}: अभ्यास शुरू करें"
+  "memory.ui.home.listOpenPracticeAria": "{name}: अभ्यास शुरू करें",
+  "memory.ui.home.totalLearn": "सीखने हैं",
+  "memory.ui.home.totalReview": "दोहराने हैं",
+  "memory.ui.home.totalLearned": "सीखे हुए",
+  "memory.ui.home.totalUnit": "{count, plural, one {पद} other {पद}}"
 }

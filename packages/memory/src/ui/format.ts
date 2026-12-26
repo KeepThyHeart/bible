@@ -232,3 +232,8 @@ export function calendarWeeks(analytics: AnalyticsView): AnalyticsView['calendar
 export function weekdayLabel(dateMs: number): string {
   return new Date(dateMs).toLocaleDateString(uiLocale(), { weekday: 'short' });
 }
+
+/** A whole number in the UI language's digits and grouping. */
+export function formatNumber(n: number): string {
+  return n.toLocaleString(uiLocale());
+}

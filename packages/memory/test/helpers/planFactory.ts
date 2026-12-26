@@ -91,8 +91,6 @@ export function makePlan(o: PlanOptions = {}): PlanView {
     collectionName: 'All lists',
     lists,
     scope: 'all',
-    scopeVerseCount: verses,
-    referenceActivitiesUnlocked: verses >= 5,
     passages,
     totalDue: passages.reduce((n, p) => n + p.dueCount, 0),
     defaultAnswerMode: 'firstLetter',

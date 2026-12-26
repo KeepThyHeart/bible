@@ -16,12 +16,28 @@ Words: a **verse** is one memorized item (a range such as John 3:16-18 is still 
 where a range must be told apart from a single verse), verses live in **lists**, each exercise type is an
 **activity**, doing one is to **practice**, and coming back to a verse later is a **review**.
 
-The app is four tabs plus a settings gear: **Today**, **My verses**, **Lists** and **Progress**. Practice, the verse page,
-reminders and recite are focused screens with a close button and no tabs.
+The app has four tabs: **Home**, **Practice**, **My verses** and **Settings** (lists are its first section).
 
-### Today
+Counts shown to the user are **verses**, not items: Psalm 23:1-6 counts as six. The daily limit on new verses and the
+"3 of 8 done" queue bar still count items.
 
-The default screen. It shows the queue for the day with a count ("3 to review, 2 new"), a time estimate and one
+### Home
+
+The default screen, top to bottom:
+
+- **Three totals** for the practice focus (all lists by default): **To learn** (new or still learning), **To review**
+  (due and not practiced today) and **Learned**. To learn plus Learned is every verse; To review overlaps both, so a
+  learned verse that comes due stays in Learned (`today.ts#verseTotals`).
+- **The practice card**: today's counts, a time estimate and Start practicing, or "Done for today".
+- **List tiles**, only with more than one list: progress ring, status, Practice and Verses. Clicking anywhere on a tile
+  practices just that list. Such a run mixes reviews with learning in turn, including started verses that are not due
+  yet (`todayQueue` with `mix`), then falls back to the "Practice more" order.
+
+With no verses at all, Home is the welcome screen.
+
+### Practice
+
+It shows the queue for the day with a count ("3 to review, 2 new"), a time estimate and one
 **Start** button (**Continue** once started). Start walks the queue one verse at a time and the user never picks
 an activity.
 
@@ -45,7 +61,7 @@ an activity.
 ### One status per verse
 
 Every verse is **New** (nothing practiced yet), **Learning** or **Known** (every activity that applies to it is
-learned), always shown as text plus a chip, never by color alone. Next to it the review date reads "Due today",
+learned, the reference activities included), always shown as text plus a chip, never by color alone. Next to it the review date reads "Due today",
 "Tomorrow", "In 3 days", a date, or "Not started". Level numbers, tiers and per-activity squares are not shown on
 these screens. Scheduling, intervals and thresholds underneath are unchanged.
 
@@ -94,11 +110,11 @@ single result ("Perfect." or "Finished.") rather than per-step noise. After the 
 the verse is next due and its status. Buttons: **Continue (n left)** moves to the next verse in the queue, **Again**
 repeats the verse, **Stop for today** returns to Today; a single verse started from a menu offers **Done**.
 
-### Locked activities are hidden
+### Reference activities
 
-Match the reference and Name the reference need 25 or more verses in the verse's list, so they do not appear in
-any menu, picker or verse page until then (no greyed-out entries). Applicability is decided per verse from its own
-list, so a menu entry always starts.
+Match the reference and Name the reference apply to every verse, even the only one. The wrong answers come from the
+whole Bible, not from the user's other verses. Both are needed before a verse counts as learned; knowing the words does
+not cover them. A verse of fewer than three verses starts with Match the reference.
 
 ### Reminders
 

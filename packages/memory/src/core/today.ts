@@ -18,7 +18,7 @@ export const SECONDS_PER_VERSE = 30;
 /** Midnight local time for the day containing `ms` (one function, shared with `status.ts`). */
 export const startOfLocalDay = localDayStart;
 
-function startOfNextLocalDay(ms: number): number {
+export function startOfNextLocalDay(ms: number): number {
   const d = new Date(ms);
   d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() + 1);
@@ -136,7 +136,9 @@ export interface TodayItem {
 export interface TodayQueue {
   /** Remaining today, in order. */
   items: TodayItem[];
+  /** Verses (not passages) due for review and still to do today. */
   reviewCount: number;
+  /** Verses (not passages) in today's new items. */
   newCount: number;
   /** Verses in scope done today. */
   doneToday: number;
@@ -144,7 +146,7 @@ export interface TodayQueue {
   totalVerses: number;
   /** First new verse not in `items` ("Learn a new verse"). */
   nextNewAvailable: TodayItem | null;
-  /** Earliest future local day with reviews, and how many verses share it. */
+  /** Earliest future local day with reviews, and how many verses (not passages) share it. */
   upcoming: { day: number; count: number } | null;
   /** Rough estimate; 0 when items is empty. */
   minutes: number;
@@ -215,10 +217,49 @@ function mergeNewByList(news: readonly Entry[]): Entry[] {
   }
 }
 
+const verseSum = (entries: readonly Entry[]): number => entries.reduce((n, e) => n + e.pv.passage.verseCount, 0);
+
+/** Takes from `a` and `b` in turn (`a` first); when one runs out, the rest of the other follows. */
+function alternate<T>(a: readonly T[], b: readonly T[]): T[] {
+  const out: T[] = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    if (i < a.length) out.push(a[i]!);
+    if (i < b.length) out.push(b[i]!);
+  }
+  return out;
+}
+
+/** Verse counts (not passages) for Home's three cards. `review` overlaps the other two. */
+export interface VerseTotals {
+  /** New or still being learned. */
+  toLearn: number;
+  /** Due for review and not practised yet today (the Today queue's reviews). */
+  toReview: number;
+  learned: number;
+}
+
+export function verseTotals(passages: readonly PassageView[], now: number): VerseTotals {
+  const dayStart = startOfLocalDay(now);
+  const totals: VerseTotals = { toLearn: 0, toReview: 0, learned: 0 };
+  for (const pv of passages) {
+    const info = verseStatus(pv, now, dayStart);
+    const n = pv.passage.verseCount;
+    if (info.status === 'known') totals.learned += n;
+    else totals.toLearn += n;
+    if (info.status !== 'new' && info.dueNow && !info.doneToday) totals.toReview += n;
+  }
+  return totals;
+}
+
+/**
+ * Today's queue. With `mix` (a run inside one list) verses still being learned but not due join it,
+ * and reviews alternate with learning. The queue is recomputed after every verse, so which side
+ * leads follows how many verses the run has already finished or skipped (`skipped` holds both).
+ */
 export function todayQueue(
   passages: readonly PassageView[],
   now: number,
-  opts: { dayStart?: number; skipped?: ReadonlySet<number>; startedToday?: number } = {},
+  opts: { dayStart?: number; skipped?: ReadonlySet<number>; startedToday?: number; mix?: boolean } = {},
 ): TodayQueue {
   const dayStart = opts.dayStart ?? startOfLocalDay(now);
   const skipped = opts.skipped;
@@ -237,10 +278,14 @@ export function todayQueue(
   const startedToday = opts.startedToday ?? entries.filter((e) => e.info.startedToday).length;
   const room = Math.max(0, MAX_NEW_PER_DAY - startedToday);
 
-  const items = [
-    ...reviews.map((e) => toItem(e, 'review')),
-    ...news.slice(0, room).map((e) => toItem(e, 'new')),
-  ];
+  const reviewItems = reviews.map((e) => toItem(e, 'review'));
+  const newItems = news.slice(0, room).map((e) => toItem(e, 'new'));
+  let items = [...reviewItems, ...newItems];
+  if (opts.mix) {
+    const learning = learningEntries(open).map((e) => toItem(e, 'review'));
+    const learn = [...learning, ...newItems];
+    items = (skipped?.size ?? 0) % 2 === 0 ? alternate(reviewItems, learn) : alternate(learn, reviewItems);
+  }
   const nextNew = news[room];
 
   // Upcoming: earliest future day with reviews among non-new verses.
@@ -252,7 +297,7 @@ export function todayQueue(
     else if (e.info.nextReviewAt !== null && e.info.nextReviewAt > now) {
       day = startOfLocalDay(e.info.nextReviewAt);
     }
-    if (day !== null) days.set(day, (days.get(day) ?? 0) + 1);
+    if (day !== null) days.set(day, (days.get(day) ?? 0) + e.pv.passage.verseCount);
   }
   let upcoming: TodayQueue['upcoming'] = null;
   for (const [day, count] of days) {
@@ -268,8 +313,8 @@ export function todayQueue(
 
   return {
     items,
-    reviewCount: reviews.length,
-    newCount: Math.min(room, news.length),
+    reviewCount: verseSum(reviews),
+    newCount: verseSum(news.slice(0, room)),
     doneToday: entries.filter((e) => e.info.doneToday).length,
     totalVerses: passages.length,
     nextNewAvailable: nextNew ? toItem(nextNew, 'new') : null,
@@ -300,6 +345,15 @@ function finishedFraction(rungs: readonly RungView[]): number {
   return core.filter((r) => isActivitySatisfied(rungs, r.rung)).length / core.length;
 }
 
+/** Started, not learned and not due: closest to finished first, each at its next unfinished activity. */
+function learningEntries(entries: readonly Entry[]): Entry[] {
+  return entries
+    .filter((e) => e.info.status === 'learning' && !e.info.dueNow)
+    .map((e) => ({ e: { ...e, rung: nextUnfinishedRung(e.pv.rungs) ?? e.rung }, done: finishedFraction(e.pv.rungs) }))
+    .sort((a, b) => b.done - a.done || byPosition(a.e, b.e))
+    .map((x) => x.e);
+}
+
 /**
  * The "Practice more" order (once today is done, or any time the user wants to keep going), minus
  * `visited`. It clears as much as possible without breaking the spacing:
@@ -327,11 +381,7 @@ export function anywayOrder(
     .map((pv) => ({ pv, info: verseStatus(pv, now, dayStart), rung: suggestedRung(pv.rungs, now) }))
     .filter((e) => e.rung !== null);
   const due = entries.filter((e) => e.info.status !== 'new' && e.info.dueNow).sort(byDueThenAdded);
-  const learning = entries
-    .filter((e) => e.info.status === 'learning' && !e.info.dueNow)
-    .map((e) => ({ e: { ...e, rung: nextUnfinishedRung(e.pv.rungs) ?? e.rung }, done: finishedFraction(e.pv.rungs) }))
-    .sort((a, b) => b.done - a.done || byPosition(a.e, b.e))
-    .map((x) => x.e);
+  const learning = learningEntries(entries);
   const fresh = mergeNewByList(entries.filter((e) => e.info.status === 'new'));
   // "Practice anyway" (a list's own button): learned verses not yet due come last, soonest review first.
   const rest = includeLearned

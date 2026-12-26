@@ -41,7 +41,7 @@ const pv = (rungs: RungView[], p: Partial<Passage> = {}): PassageView => ({
 
 const plan = (over: Partial<PlanView> = {}, passages: PassageView[] = []): PlanView => ({
   collectionId: 1, collectionName: 'P', lists: [{ id: 1, name: 'D', passageCount: 1, verseCount: 3 }],
-  scope: 'all', scopeVerseCount: 3, referenceActivitiesUnlocked: false, sortOrder: 'bible', passages,
+  scope: 'all', sortOrder: 'bible', passages,
   totalDue: 0, defaultAnswerMode: 'firstLetter', speech: speech(), reciteDueCount: 0, ...over,
 });
 

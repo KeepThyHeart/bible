@@ -25,8 +25,7 @@ export function localDayStart(ms: number): number {
  * The badge: verses to review today = passages with a due text-activity card
  * and no attempt since `dayStart`, in the persisted focus (`practiceScope`; a
  * missing or deleted list means all). Same SQL as `MemoryStore.todayReviewCount`.
- * Known approximation: ignores read-time applicability (e.g. a due `refmatch`
- * card in a list that has since fallen below 25 verses).
+ * Known approximation: ignores read-time applicability.
  */
 export function readMemoryStatus(db: ISql, now: number, dayStart: number = localDayStart(now)): MemoryStatus {
   let listId: number | null = null;

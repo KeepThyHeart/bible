@@ -44,23 +44,20 @@ import type {
  * first rung applies is a property of the *material*, not of the user:
  *
  *   - `ordering`  - a multi-verse passage. "Which verse comes next?"
- *   - `refmatch`  - given the words, choose the reference. Needs a big enough
- *                   scope to draw plausible distractors from.
+ *   - `refmatch`  - given the words, choose the reference. The wrong answers
+ *                   come from the whole Bible.
  *   - `blanks`    - shared second rung. Type the missing words.
  *   - `firstletters` - shared third rung. Every word is a blank.
  *   - `refprovide` - given the words, *supply* the reference from memory. The
  *                    hardest reference activity, and the only single-tier one.
  *
- * Reordering a single verse is meaningless and the two reference activities
- * need enough material in scope to be more than a formality, so a lone single
- * verse in a collection can do none of them and starts at `blanks`. That edge
- * case is why `firstRungFor` exists rather than a constant.
+ * Reordering a single verse is meaningless, so a short passage starts at
+ * `refmatch`. That is why `firstRungFor` exists rather than a constant.
  *
  * Which rungs a passage has *cards* for is a property of the material alone
  * (`ladder.ts#materialRungs`); which of those *apply* right now is recomputed
- * on every read (`ladder.ts#applicableRungs`), because it depends on facts -
- * how many verses are in scope, how many sibling passages exist - that change
- * under a card without the card itself changing.
+ * on every read (`ladder.ts#applicableRungs`), because speech availability
+ * changes under a card without the card itself changing.
  */
 export type Rung = 'ordering' | 'refmatch' | 'blanks' | 'firstletters' | 'refprovide' | 'recite';
 
@@ -282,8 +279,7 @@ export interface PassageView {
    * This is stricter than the old "`bestLevel >= 4`" rule, which let one
    * mastered activity speak for a passage whose other activities had never
    * been opened. It is also never vacuously true: a passage with zero
-   * applicable activities - every reference activity gated out by the
-   * 25-verse scope rule, say - is not well learned, it is untested.
+   * applicable activities is not well learned, it is untested.
    */
   wellLearned: boolean;
 }
@@ -313,15 +309,6 @@ export interface PlanView {
   lists: ListSummary[];
   /** The scope this view was built from - `'all'`, or one list's id. */
   scope: 'all' | number;
-  /**
-   * Verses across the current scope: every list when `scope` is `'all'`,
-   * otherwise just the scoped list. Drives `referenceActivitiesUnlocked` and
-   * is exposed separately because a "N verses to go" message needs the raw
-   * number, not just the boolean.
-   */
-  scopeVerseCount: number;
-  /** `scopeVerseCount >= ladder.ts#MIN_VERSES_FOR_REFERENCE_ACTIVITIES`. */
-  referenceActivitiesUnlocked: boolean;
   passages: PassageView[];
   totalDue: number;
   /** The panel's current answer-mode default, so "Start practicing" etc. need no second fetch. */

@@ -61,7 +61,7 @@ describe('a pre-redesign database', () => {
     expect(status(P.learningDue).dueNow).toBe(true);
     const psalm = all.passages.find((p) => p.passage.id === P.carryDown)!;
     expect(psalm.rungs.find((r) => r.rung === 'firstletters')!.resume).toMatchObject({ stepsDone: 3, totalSteps: 6 });
-    expect(status(P.carryDown).status).toBe('known'); // carried down from first letters
+    expect(status(P.carryDown).status).toBe('learning'); // the words are learned, the reference is not
     expect(status(P.carryDown).dueNow).toBe(false);
     expect(status(P.fresh).status).toBe('new');
     expect(status(P.reset).status).toBe('new'); // reset hides the older attempts
@@ -84,11 +84,12 @@ describe('a pre-redesign database', () => {
     ]);
     expect(q.items[0]!.rung).toBe('blanks');
     expect(q.items[2]!.rung).toBe('ordering');
-    expect([q.reviewCount, q.newCount, q.doneToday, q.totalVerses]).toEqual([1, 2, 0, 4]);
+    // Counts are verses: Romans 8:28 is one, Proverbs 3:5-10 six.
+    expect([q.reviewCount, q.newCount, q.doneToday, q.totalVerses]).toEqual([1, 7, 0, 4]);
     expect(q.nextNewAvailable).toBeNull();
-    // Psalm 23 is known and next due in ten days.
+    // Psalm 23:1-6 is next due in ten days.
     expect(q.upcoming).not.toBeNull();
-    expect(q.upcoming!.count).toBe(1);
+    expect(q.upcoming!.count).toBe(6);
     expect(q.upcoming!.day).toBe(new Date(FIXTURE_NOW + 10 * 86_400_000).setHours(0, 0, 0, 0));
   });
 
@@ -99,7 +100,7 @@ describe('a pre-redesign database', () => {
     expect(q.items.map((i) => i.reference)).toEqual([
       'John 3:16', 'Genesis 1:1', 'Romans 8:28', 'Proverbs 3:5-10', 'Isaiah 41:10',
     ]);
-    expect(q.newCount).toBe(3);
+    expect(q.newCount).toBe(8);
     expect(q.nextNewAvailable).toBeNull();
   });
 
@@ -144,7 +145,7 @@ describe('a pre-redesign database', () => {
     const root = renderToday(host, plan, {});
     const text = (root.textContent ?? '').replace(/\s+/g, ' ');
     expect(root.querySelector('h2')?.textContent).toBe('Practice');
-    expect(text).toContain('1 to review, 2 new');
+    expect(text).toContain('1 to review, 7 new');
     expect(text).toContain('John 3:16');
     expect(text).not.toContain('Genesis 1:1');
     expect(root.querySelectorAll('.sm-today-item').length).toBe(3);

@@ -9,7 +9,6 @@ import {
   TEXT_RECALL_CHAIN,
   TIERS,
   TIER_LABEL,
-  MIN_VERSES_FOR_REFERENCE_ACTIVITIES,
   type ActivityLevel,
 } from '../src/core/ladder';
 import type { Rung } from '../src/core/types';
@@ -37,18 +36,10 @@ describe('recite rung: which rungs exist and apply', () => {
   });
 
   it('applicableRungs is unchanged by default and appends recite with speech', () => {
-    expect(applicableRungs(3, 1)).toEqual(['ordering', 'blanks', 'firstletters']);
-    expect(applicableRungs(3, 1, 0, {})).toEqual(['ordering', 'blanks', 'firstletters']);
-    expect(applicableRungs(3, 1, 0, { speech: false })).not.toContain('recite');
-    expect(applicableRungs(3, 1, 0, { speech: true })).toEqual(['ordering', 'blanks', 'firstletters', 'recite']);
-    const big = MIN_VERSES_FOR_REFERENCE_ACTIVITIES;
-    expect(applicableRungs(1, 2, big, { speech: true })).toEqual([
-      'refmatch',
-      'blanks',
-      'firstletters',
-      'refprovide',
-      'recite',
-    ]);
+    const base = ['ordering', 'refmatch', 'blanks', 'firstletters', 'refprovide'];
+    expect(applicableRungs(3)).toEqual(base);
+    expect(applicableRungs(3, { speech: false })).toEqual(base);
+    expect(applicableRungs(3, { speech: true })).toEqual([...base, 'recite']);
   });
 });
 

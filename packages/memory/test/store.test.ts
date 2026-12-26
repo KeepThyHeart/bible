@@ -25,11 +25,9 @@ import { createMemoryTestDb } from './helpers/sqlite';
 import { ensureDefaultCollection, MemoryStore } from '../src/core/store';
 import { schedule, makeRng } from '../src/core/scheduler';
 import {
-  applicableRungs,
   levelForActivity,
   summarizeActivity,
   TIERS,
-  MIN_VERSES_FOR_REFERENCE_ACTIVITIES,
 } from '../src/core/ladder';
 import type { Passage, Rung } from '../src/core/types';
 
@@ -72,6 +70,11 @@ const rungsOf = (cards: { rung: Rung }[]) => cards.map((c) => c.rung).sort();
  * takes: a level of 4 or better needs completeness AND accuracy, so a single
  * strong attempt on the easy tier is not enough on its own (it is level 3).
  */
+/** Everything a passage needs to count as learned: the words and the reference. */
+async function masterAll(store: MemoryStore, passageId: number, score: number): Promise<void> {
+  for (const rung of ['firstletters', 'refmatch', 'refprovide'] as const) await masterActivity(store, passageId, rung, score);
+}
+
 async function masterActivity(
   store: MemoryStore,
   passageId: number,
@@ -316,36 +319,11 @@ describe('addPassage', () => {
 // ---------------------------------------------------------------------------
 
 describe('syncLadders - the ladder re-syncs when the collection changes', () => {
-  it('gives a lone verse the reference activities once the plan grows past the gate', async () => {
-    // The reason applicability is derived on read rather than frozen into
-    // rows. The card exists from day one, but the activity is not offered
-    // until there is enough material in scope for it to be a real question -
-    // and the day that becomes true, nothing has to be migrated. Nothing else
-    // in the system would notice if this stopped happening; the activity
-    // would just quietly never appear.
+  it('gives a lone verse a card for both reference activities from the start', async () => {
     const { store, collectionId } = await freshStore();
     const { passage: first } = await store.addPassage(
       passageInput(collectionId, 43003016, 1, 'John 3:16'),
     );
-    // The card is there immediately...
-    expect(rungsOf(await store.listCards(first.id))).toContain('refmatch');
-
-    const small = await store.listPassages(collectionId);
-    const smallScope = small.reduce((n, p) => n + p.verseCount, 0);
-    expect(smallScope).toBeLessThan(MIN_VERSES_FOR_REFERENCE_ACTIVITIES);
-    expect(applicableRungs(first.verseCount, small.length, smallScope)).not.toContain('refmatch');
-
-    // ...and one big passage later, the same rows mean something different.
-    await store.addPassage(
-      passageInput(collectionId, 19119001, MIN_VERSES_FOR_REFERENCE_ACTIVITIES, 'Psalm 119:1-25'),
-    );
-    const grown = await store.listPassages(collectionId);
-    const grownScope = grown.reduce((n, p) => n + p.verseCount, 0);
-    expect(applicableRungs(first.verseCount, grown.length, grownScope)).toContain('refmatch');
-    expect(applicableRungs(first.verseCount, grown.length, grownScope)).toContain('refprovide');
-
-    // No new cards were created to make that happen - the rows were already
-    // there, and only the read-time answer changed.
     expect(rungsOf(await store.listCards(first.id))).toEqual([
       'blanks',
       'firstletters',
@@ -864,7 +842,7 @@ describe('resetPassageProgress', () => {
     const { passage } = await store.addPassage(
       passageInput(collectionId, 19023001, 3, 'Psalm 23:1-3'),
     );
-    await masterActivity(store, passage.id, 'firstletters', 1);
+    await masterAll(store, passage.id, 1);
     expect(await levelOf(store, passage.id, 'firstletters')).toBe(5);
     expect((await store.analytics({ kind: 'list', id: collectionId }, NOW)).passagesWellLearned).toBe(1);
 
@@ -1008,19 +986,21 @@ describe('analytics', () => {
     expect(view.calendar).toHaveLength(35);
   });
 
-  it('counts a passage as well learned, and its verses, once the HARDEST activity is mastered', async () => {
+  it('counts a passage as well learned, and its verses, once the words and the reference are mastered', async () => {
     // "Harder carries down", now as the whole rule rather than as a headline:
     // mastering `firstletters` satisfies `blanks` and `ordering` too, because
     // reciting a passage from first letters demonstrates both as a
-    // by-product. Every applicable activity is therefore satisfied, and the
-    // passage counts.
+    // by-product. The reference activities have to be earned on their own.
     const { store, collectionId } = await freshStore();
     const { passage } = await store.addPassage(
       passageInput(collectionId, 19023001, 3, 'Psalm 23:1-3'),
     );
+    const scope = { kind: 'list', id: collectionId } as const;
     await masterActivity(store, passage.id, 'firstletters', 0.95);
+    expect((await store.analytics(scope, NOW)).passagesWellLearned).toBe(0);
 
-    const view = await store.analytics({ kind: 'list', id: collectionId }, NOW);
+    await masterAll(store, passage.id, 0.95);
+    const view = await store.analytics(scope, NOW);
     expect(view.passagesWellLearned).toBe(1);
     expect(view.versesLearned).toBe(3);
   });
@@ -1120,7 +1100,7 @@ describe('analytics', () => {
     const { passage } = await store.addPassage(
       passageInput(collectionId, 19023001, 3, 'Psalm 23:1-3'),
     );
-    await masterActivity(store, passage.id, 'firstletters', 1);
+    await masterAll(store, passage.id, 1);
 
     const view = await store.analytics({ kind: 'list', id: collectionId }, NOW);
     expect(view.versesLearned).toBe(3);

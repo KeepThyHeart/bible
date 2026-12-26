@@ -154,9 +154,11 @@ export interface FlowOpts {
   startedToday?: number;
 }
 
-function queueOpts(skipped: readonly number[], opts: FlowOpts) {
+function queueOpts(flow: Extract<Flow, { kind: 'today' }>, opts: FlowOpts) {
   return {
-    skipped: new Set(skipped),
+    skipped: new Set(flow.skipped),
+    // A run inside one list mixes reviews with learning.
+    mix: flow.list !== undefined,
     ...(opts.startedToday !== undefined ? { startedToday: opts.startedToday } : {}),
   };
 }
@@ -174,7 +176,7 @@ export function nextFlowTarget(
 ): { passageId: number; rung: Rung } | null {
   switch (flow.kind) {
     case 'today': {
-      const q = todayQueue(plan.passages, now, queueOpts(flow.skipped, opts));
+      const q = todayQueue(plan.passages, now, queueOpts(flow, opts));
       const first = q.items[0];
       return first ? { passageId: first.passageId, rung: first.rung } : null;
     }
@@ -240,7 +242,7 @@ export function planNextTarget(
 export function flowRemaining(plan: PlanView, flow: Flow, now: number, opts: FlowOpts = {}): number | null {
   switch (flow.kind) {
     case 'today':
-      return todayQueue(plan.passages, now, queueOpts(flow.skipped, opts)).items.length;
+      return todayQueue(plan.passages, now, queueOpts(flow, opts)).items.length;
     case 'anyway':
       return anywayOrder(plan.passages, now, new Set(flow.visited), flow.all === true).length;
     default:

@@ -92,7 +92,7 @@ function plan(passages: PassageView[]): PlanView {
   return {
     collectionId: 1, collectionName: 'Default',
     lists: [{ id: 1, name: 'Default', passageCount: passages.length, verseCount: 0 }],
-    scope: 'all', scopeVerseCount: 0, referenceActivitiesUnlocked: true,
+    scope: 'all', 
     passages, totalDue: 0, defaultAnswerMode: 'firstLetter', sortOrder: 'bible',
   };
 }

@@ -700,5 +700,9 @@
   "memory.ui.home.listVersesAria": "显示 {name} 中的经文",
   "memory.ui.verses.practiceAnyway": "仍然练习",
   "memory.ui.verses.practiceAnywayAria": "现在就练习 {name},即使没有到期的内容",
-  "memory.ui.home.listOpenPracticeAria": "{name}:开始练习"
+  "memory.ui.home.listOpenPracticeAria": "{name}:开始练习",
+  "memory.ui.home.totalLearn": "待学习",
+  "memory.ui.home.totalReview": "待复习",
+  "memory.ui.home.totalLearned": "已熟记",
+  "memory.ui.home.totalUnit": "{count, plural, other {节经文}}"
 }

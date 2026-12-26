@@ -13,7 +13,7 @@
 import type { PassageView } from './types';
 import { overallProgress } from './progress';
 import { localDayStart } from './status';
-import { verseStatus } from './today';
+import { startOfNextLocalDay, verseStatus } from './today';
 
 export type ListLearnState = 'empty' | 'learning' | 'learned';
 
@@ -23,7 +23,7 @@ export interface ListStatus {
   percent: number;
   verses: number;
   versesLearned: number;
-  /** Started verses with a review due now. */
+  /** Verses (not passages) with a review due now and not practised yet today, as in today's queue. */
   dueCount: number;
   /** Earliest review still ahead (ms), when nothing is due; null when nothing is scheduled. */
   nextReviewAt: number | null;
@@ -37,10 +37,15 @@ export function listStatus(passages: readonly PassageView[], now: number): ListS
   for (const pv of passages) {
     const info = verseStatus(pv, now, dayStart);
     if (info.status === 'new') continue;
-    if (info.dueNow) dueCount += 1;
-    else if (info.nextReviewAt !== null && (next === null || info.nextReviewAt < next)) next = info.nextReviewAt;
+    if (info.dueNow && !info.doneToday) {
+      dueCount += pv.passage.verseCount;
+      continue;
+    }
+    // Practised today with another activity still due: it comes back tomorrow.
+    const at = info.dueNow ? startOfNextLocalDay(now) : info.nextReviewAt;
+    if (at !== null && (next === null || at < next)) next = at;
   }
-  const verses = passages.length;
+  const verses = p.verses;
   const learned = verses > 0 && p.versesLearned === verses;
   return {
     state: verses === 0 ? 'empty' : learned ? 'learned' : 'learning',

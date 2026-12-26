@@ -64,11 +64,9 @@ const PICKER_CHOICES = 4;
 /**
  * How many questions one `refmatch` or `refprovide` session asks.
  *
- * One per verse of the passage, capped at 5 - a 25-verse passage (the
- * smallest that unlocks these activities, `ladder.ts#MIN_VERSES_FOR_REFERENCE_ACTIVITIES`)
- * asking 25 reference questions in a row would be a slog with no extra
- * benefit over a handful of them, so this is a session length, not a scan of
- * the whole passage.
+ * One per verse of the passage, capped at 5: asking 25 reference questions in
+ * a row for a long passage would be a slog with no extra benefit over a
+ * handful of them, so this is a session length, not a scan of the passage.
  */
 export const MAX_REFERENCE_STEPS = 5;
 

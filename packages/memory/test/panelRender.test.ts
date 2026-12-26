@@ -481,8 +481,6 @@ function emptyPlan(): PlanView {
     collectionName: 'My plan',
     lists: [{ id: 1, name: 'Default', passageCount: 0, verseCount: 0 }],
     scope: 'all',
-    scopeVerseCount: 0,
-    referenceActivitiesUnlocked: false,
     sortOrder: 'bible',
     passages: [],
     totalDue: 0,

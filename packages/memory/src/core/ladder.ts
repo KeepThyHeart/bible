@@ -4,19 +4,17 @@
  *
  * `DesignSpec.md` originally described one ladder for everything. That was
  * wrong for a reason worth stating plainly: **reordering does not make sense
- * for a single verse**. There is nothing to put in order. Equally, matching a
- * reference to its text needs other references to choose between, so it is
- * meaningless for a passage that is the only thing in the collection.
+ * for a single verse**. There is nothing to put in order.
  *
  * So there are two first rungs, chosen by the shape of the material, and the
  * ladders converge afterwards:
  *
- *     multi-verse passage:   ordering  -> blanks -> firstletters
- *     single verse, siblings: refmatch -> blanks -> firstletters
- *     single verse, alone:               blanks -> firstletters
+ *     three or more verses: ordering -> refmatch -> blanks -> firstletters -> refprovide
+ *     one or two verses:                refmatch -> blanks -> firstletters -> refprovide
  *
- * The third case is not a rounding error - it is the state of every plan on
- * the day it is created, because the first thing added is always alone.
+ * The reference activities apply to every passage, however few the user has:
+ * the wrong answers `refmatch` offers come from the whole Bible
+ * (`exercises/references.ts`), not from the user's other verses.
  *
  * ## v1: no locks, no promotion
  *
@@ -31,7 +29,7 @@
  * ## v2: tiers, and a level that cannot fall
  *
  * Two activities were added (`refprovide` joins `refmatch` as a reference
- * activity, both gated on `MIN_VERSES_FOR_REFERENCE_ACTIVITIES`), and every
+ * activity), and every
  * activity gained *tiers* - harder renderings of the same exercise.
  *
  * With tiers, "what level is this activity" stopped being a function of one
@@ -51,26 +49,6 @@
 import { tc } from './messages';
 import type { Rung } from './types';
 import { RUNG_ORDER } from './types';
-
-/**
- * How many other passages must exist before `refmatch` is worth offering.
- *
- * Two total: the passage itself and at least one other to be confused with. A
- * picker with one option is not an exercise. `refprovide` has no such floor -
- * supplying a reference from memory needs nothing to choose between.
- */
-const MIN_PASSAGES_FOR_REFMATCH = 2;
-
-/**
- * How many verses must be in scope before the reference activities apply.
- *
- * "Which reference is this?" and "what reference is this?" are only worth
- * asking once the plan holds enough material that the answer is not obvious
- * from the shape of the plan. T8 builds the activities themselves; this
- * constant is the read-time gate they are already held behind, so a plan that
- * grows past the bar gains them without anything being migrated.
- */
-export const MIN_VERSES_FOR_REFERENCE_ACTIVITIES = 25;
 
 /**
  * The fewest verses a passage needs for `ordering` to be offered. The first verse is given, and the
@@ -104,43 +82,22 @@ export function materialRungs(verseCount: number): Rung[] {
 /**
  * Which rungs apply to this passage right now, in ladder order.
  *
- * Three read-time facts, none of them frozen into a row:
- *
- *   - `verseCount`      - this passage's own length. Gates `ordering`.
- *   - `siblingCount`    - passages in the same collection, including this one.
- *                         Gates `refmatch`, which needs something to be
- *                         confused with.
- *   - `scopeVerseCount` - passages (items) across the whole collection. Gates both
- *                         reference activities at
- *                         `MIN_VERSES_FOR_REFERENCE_ACTIVITIES`.
- *
- * All three can change under a card without the card changing, which is why
- * this is derived on read rather than written at add time.
+ * Only the passage's own length (for `ordering`) and whether speech is usable
+ * (for `recite`) matter; the reference activities always apply. Derived on
+ * read rather than written at add time, because speech can come and go.
  */
-export function applicableRungs(
-  verseCount: number,
-  siblingCount: number,
-  scopeVerseCount = 0,
-  opts: { speech?: boolean } = {},
-): Rung[] {
-  const referenceActivities = scopeVerseCount >= MIN_VERSES_FOR_REFERENCE_ACTIVITIES;
+export function applicableRungs(verseCount: number, opts: { speech?: boolean } = {}): Rung[] {
   const rungs: Rung[] = [];
   if (verseCount >= MIN_VERSES_FOR_ORDERING) rungs.push('ordering');
-  if (referenceActivities && siblingCount >= MIN_PASSAGES_FOR_REFMATCH) rungs.push('refmatch');
-  rungs.push('blanks', 'firstletters');
-  if (referenceActivities) rungs.push('refprovide');
+  rungs.push('refmatch', 'blanks', 'firstletters', 'refprovide');
   // Recite aloud is offered only when listening is usable for the module language.
   if (opts.speech) rungs.push('recite');
   return rungs;
 }
 
 /** The rung a newly added passage is suggested to start on. Never null. */
-export function firstRungFor(
-  verseCount: number,
-  siblingCount: number,
-  scopeVerseCount = 0,
-): Rung {
-  return applicableRungs(verseCount, siblingCount, scopeVerseCount)[0] as Rung;
+export function firstRungFor(verseCount: number): Rung {
+  return applicableRungs(verseCount)[0] as Rung;
 }
 
 // ---------------------------------------------------------------------------
@@ -492,8 +449,7 @@ export function isActivitySatisfied(rungs: readonly ActivityLevel[], rung: Rung)
  * satisfied, over a non-empty set.
  *
  * The emptiness guard is the point. `every` on an empty array is `true`, so a
- * passage whose activities are all gated out - a short plan whose only
- * remaining activities are the reference ones, under the 25-verse rule - would
+ * passage with no applicable activity would
  * otherwise be reported as mastered without the user ever having answered a
  * question about it.
  */

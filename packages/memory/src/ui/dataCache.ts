@@ -5,7 +5,6 @@
  */
 
 import type { MemoryApi } from '../core/api';
-import { MIN_VERSES_FOR_REFERENCE_ACTIVITIES } from '../core/ladder';
 import { isDue } from '../core/scheduler';
 import type { AnalyticsView, PassageView, PlanView, VerseText } from '../core/types';
 import type { MemoryData } from './host';
@@ -259,8 +258,8 @@ function sumDue(passages: readonly PassageView[]): number {
 
 /**
  * The cached all-lists plan, filtered to `scope` and recomputed against the client's `now`, so a day
- * rollover is right without a refetch. Recomputed: per-passage `dueCount`, `totalDue`, `scopeVerseCount`,
- * `referenceActivitiesUnlocked`, `collectionId`/`collectionName`, `reciteDueCount`.
+ * rollover is right without a refetch. Recomputed: per-passage `dueCount`, `totalDue`,
+ * `collectionId`/`collectionName`, `reciteDueCount`.
  */
 export function scopedView(all: PlanView, scope: 'all' | number, now: number): PlanView {
   const inScope = scope === 'all' ? all.passages : all.passages.filter((p) => p.passage.collectionId === scope);
@@ -272,13 +271,8 @@ export function scopedView(all: PlanView, scope: 'all' | number, now: number): P
     return dueCount === pv.dueCount ? pv : { ...pv, dueCount };
   });
 
-  const perList = new Map<number, number>();
-  let scopeVerseCount = 0;
   let reciteDueCount = 0;
   for (const pv of passages) {
-    const v = pv.passage.verseCount;
-    scopeVerseCount += v;
-    perList.set(pv.passage.collectionId, (perList.get(pv.passage.collectionId) ?? 0) + v);
     // The store's rule: the recite rung is due, or untried (`dueAt` null) on a passage switched on.
     const recite = pv.rungs.find((r) => r.rung === 'recite');
     if (recite && ((recite.dueAt !== null && recite.dueAt <= now) || (recite.dueAt === null && pv.passage.reciteOn))) {
@@ -294,8 +288,6 @@ export function scopedView(all: PlanView, scope: 'all' | number, now: number): P
     collectionName: scope === 'all' ? all.collectionName : (list?.name ?? all.collectionName),
     passages,
     totalDue: sumDue(passages),
-    scopeVerseCount,
-    referenceActivitiesUnlocked: [...perList.values()].some((n) => n >= MIN_VERSES_FOR_REFERENCE_ACTIVITIES),
     reciteDueCount,
   };
 }

@@ -49,8 +49,8 @@ const learnedLater = (id: number, reference: string, collectionId = 1, dueAt = N
 function plan(passages: PassageView[], over: Partial<PlanView> = {}): PlanView {
   const lists: ListSummary[] = [{ id: 1, name: 'Default', passageCount: passages.length, verseCount: passages.length }];
   return {
-    collectionId: 1, collectionName: 'Default', lists, scope: 'all', scopeVerseCount: passages.length,
-    referenceActivitiesUnlocked: false, sortOrder: 'bible', passages, totalDue: 0,
+    collectionId: 1, collectionName: 'Default', lists, scope: 'all',
+    sortOrder: 'bible', passages, totalDue: 0,
     speech: { state: 'unavailable', missingPermissions: [], engineLabel: '', onDevice: false, handsFree: false },
     reciteDueCount: 0, cardsWaiting: 0, defaultAnswerMode: 'firstLetter', ...over,
   } as PlanView;
@@ -174,19 +174,50 @@ describe('Home: practice card', () => {
   });
 });
 
+describe('Home: totals', () => {
+  const cards = (root: Element) => Array.from(root.querySelectorAll('ul.sm-home-totals > li')).map(text);
+  const long = (p: PassageView, verseCount: number): PassageView => ({ ...p, passage: { ...p.passage, verseCount } });
+
+  it('counts verses, not passages; a learned verse that is due stays learned', () => {
+    const root = mount(plan([
+      long(fresh(1), 6),
+      due(2, 'John 3:16'),
+      doneToday(3, 'Romans 8:28'),
+      long(learnedLater(4, 'Psalm 1', 1, NOW - HOUR), 4),
+      learnedLater(5, 'Acts 2:1'),
+    ]));
+    expect(cards(root)).toEqual(['To learn8 verses', 'To review5 verses', 'Learned5 verses']);
+  });
+
+  it('uses the singular, and follows the practice focus', () => {
+    const all = twoLists({ focus: 2 });
+    expect(cards(mount(all, scoped(all, 2)))).toEqual(['To learn1 verse', 'To review0 verses', 'Learned0 verses']);
+  });
+});
+
 describe('Home: list tiles', () => {
   const tiles = (root: Element) => Array.from(root.querySelectorAll<HTMLLIElement>('ul.kth-progress-tiles > li.kth-card.kth-progress-tile'));
+  const pair: ListSummary[] = [
+    { id: 1, name: 'Default', passageCount: 1, verseCount: 1 },
+    { id: 2, name: 'Other', passageCount: 0, verseCount: 0 },
+  ];
   const title = (tile: Element) => text(tile.querySelector('.kth-progress-tile__title')!);
   const status = (tile: Element) => tile.querySelector('.kth-progress-tile__status')!;
 
-  it('has an h2 focus target, no overall progress, and the tiles above the practice card', () => {
+  it('has an h2 focus target, no overall progress, with totals, practice card, then tiles', () => {
     const root = mount(twoLists());
     const h2 = root.querySelector('h2.sm-screen-title')!;
     expect(h2.getAttribute('tabindex')).toBe('-1');
     expect(root.querySelector('.sm-home-overall')).toBeNull();
     const ul = root.querySelector('ul.kth-progress-tiles')!;
     expect(ul.getAttribute('aria-label')).toBe('Lists');
-    expect(ul.compareDocumentPosition(root.querySelector('.sm-home-practice')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ul.compareDocumentPosition(root.querySelector('.sm-home-practice')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    const totals = root.querySelector('.sm-home-totals')!;
+    expect(totals.compareDocumentPosition(root.querySelector('.sm-home-practice')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows no tiles with a single list', () => {
+    expect(tiles(mount(plan([due(1, 'Psalm 23')])))).toEqual([]);
   });
 
   it('draws one tile per list with a ring and a status', () => {
@@ -251,7 +282,7 @@ describe('Home: list tiles', () => {
   });
 
   it('a learned list shows a full success ring and when its next review is', () => {
-    const root = mount(plan([learnedLater(1, 'Psalm 23')]));
+    const root = mount(plan([learnedLater(1, 'Psalm 23')], { lists: pair }));
     const tile = tiles(root)[0]!;
     const ring = tile.querySelector('.kth-progress-ring')!;
     expect(ring.getAttribute('aria-valuenow')).toBe('100');
@@ -263,7 +294,7 @@ describe('Home: list tiles', () => {
   });
 
   it('a learned list with reviews due offers Review', () => {
-    const root = mount(plan([learnedLater(1, 'Psalm 23', 1, NOW - HOUR), learnedLater(2, 'John 3:16')]));
+    const root = mount(plan([learnedLater(1, 'Psalm 23', 1, NOW - HOUR), learnedLater(2, 'John 3:16')], { lists: pair }));
     const tile = tiles(root)[0]!;
     expect(text(status(tile))).toBe('⚠ Learned · 1 due for review');
     expect(status(tile).querySelector('span[aria-hidden="true"]')!.textContent).toBe('⚠ ');

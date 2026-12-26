@@ -387,9 +387,7 @@ export class MemoryStore {
    * Every list, with the totals the "switch list" UI needs.
    *
    * `verseCount` is `SUM(passage.verse_count)`, not `COUNT(passage.id)` - a
-   * list holding one 30-verse passage has 30 verses, not 1, and the scope
-   * gate for the reference activities (`ladder.ts#MIN_VERSES_FOR_REFERENCE_ACTIVITIES`)
-   * is a verse count. `LEFT JOIN` plus `COALESCE` so an empty list reads as
+   * list holding one 30-verse passage has 30 verses, not 1. `LEFT JOIN` plus `COALESCE` so an empty list reads as
    * zero rather than dropping out of the result.
    */
   async listCollections(): Promise<ListSummary[]> {
@@ -768,12 +766,9 @@ export class MemoryStore {
     for (const passage of passages) {
       // `materialRungs`, NOT `applicableRungs`. A card is where a history
       // hangs, so one exists for every activity the material could ever be
-      // asked - including the two reference activities, whose 25-verse gate
-      // is a fact about the plan today and will stop being true the moment
-      // the user adds more. Freezing that gate into rows is exactly the
-      // mistake this method's header warns about: the card would have to be
-      // retro-inserted later, and the day it was inserted would silently
-      // become the day the user's history with it began.
+      // asked, whether or not it is offered today. Otherwise the card would
+      // have to be retro-inserted later, and the day it was inserted would
+      // silently become the day the user's history with it began.
       const wanted = materialRungs(passage.verseCount);
       const existing = await this.listCards(passage.id);
       const have = new Set(existing.map((c) => c.rung));
@@ -1317,7 +1312,6 @@ export class MemoryStore {
    */
   async analytics(scope: Scope, now: number): Promise<AnalyticsView> {
     const passages = await this.listPassagesInScope(scope);
-    const facts = scopeOf(passages);
     const tierRows = byCard(await this.listTierProgress(passages.map((p) => p.id)));
 
     let versesLearned = 0;
@@ -1328,7 +1322,7 @@ export class MemoryStore {
       // be satisfied, so a passage whose `firstletters` was aced once but
       // whose ordering has never been opened no longer counts itself learned.
       const cards = cardsFor.get(p.id) ?? [];
-      const levels = activityLevels(p, cards, tierRows, facts);
+      const levels = activityLevels(p, cards, tierRows);
       if (passageWellLearned(levels)) {
         versesLearned += p.verseCount;
         passagesWellLearned += 1;
@@ -1499,28 +1493,6 @@ export function byCard(rows: readonly TierProgressRow[]): Map<number, TierProgre
   return grouped;
 }
 
-/** The collection-wide facts `applicableRungs` reads. */
-export interface ScopeFacts {
-  siblingCount: number;
-  /**
-   * How many items the scope holds for the reference activities' minimum
-   * (`MIN_VERSES_FOR_REFERENCE_ACTIVITIES`). Each passage is ONE item, however
-   * many verses it spans: a passage is memorised as a whole, so a 30-verse
-   * chapter must not satisfy the 25-item minimum alone. Verses added one by
-   * one as their own references are separate passages and count one each.
-   * (Name kept for the wire format.)
-   */
-  scopeVerseCount: number;
-}
-
-/** The scope one collection's passages add up to. */
-export function scopeOf(passages: readonly Passage[]): ScopeFacts {
-  return {
-    siblingCount: passages.length,
-    scopeVerseCount: passages.length,
-  };
-}
-
 /**
  * One passage's activities, each with its derived level and whether it applies
  * - the input `ladder.ts#passageWellLearned` wants.
@@ -1529,10 +1501,9 @@ export function activityLevels(
   passage: Passage,
   cards: readonly Card[],
   tierRows: Map<number, TierProgressRow[]>,
-  scope: ScopeFacts,
 ): ActivityLevel[] {
   const applicable = new Set(
-    applicableRungs(passage.verseCount, scope.siblingCount, scope.scopeVerseCount),
+    applicableRungs(passage.verseCount),
   );
   return cards.map((card) => ({
     rung: card.rung,

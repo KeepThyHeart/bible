@@ -385,10 +385,7 @@ describe('derived mastery through the panel protocol', () => {
     expect(rungOf(plan, 'blanks').attempts).toBe(0);
   });
 
-  it('holds the reference activities inapplicable while the plan is small', async () => {
-    // The 25-verse scope gate, read at plan-build time. The cards exist - a
-    // history has to have somewhere to live - but neither activity is
-    // offered, and neither is counted towards the passage being learned.
+  it('needs the reference activities of a lone passage before it is learned', async () => {
     const { db, svc } = await activateWithStore();
     const passageId = await seedPassage(db, {
       verseCount: 3,
@@ -399,53 +396,10 @@ describe('derived mastery through the panel protocol', () => {
     await master(db, passageId, 'firstletters');
 
     const plan = await getPlan(svc);
-    expect(rungOf(plan, 'refmatch').applicable).toBe(false);
-    expect(rungOf(plan, 'refprovide').applicable).toBe(false);
-    // Inapplicable activities do not hold the passage back...
-    expect(plan.passages[0]!.wellLearned).toBe(true);
-    // ...and `refprovide` is single-tier, which the panel needs to know.
-    expect(rungOf(plan, 'refprovide').tiers).toBe(1);
-  });
-
-  it('does not let one long passage satisfy the reference-activity minimum (a passage is one item)', async () => {
-    const { db, svc } = await activateWithStore();
-    await seedPassage(db, {
-      verseCount: 3,
-      reference: 'Psalm 23:1-3',
-      startVerseId: 19023001,
-      rungs: [...TEXT_RUNGS, 'refmatch', 'refprovide'],
-    });
-    // 30 verses in one passage: still ONE item toward the 25-item minimum.
-    await seedPassage(db, {
-      verseCount: 30,
-      reference: 'Psalm 119:1-30',
-      startVerseId: 19119001,
-      rungs: [...TEXT_RUNGS, 'refmatch', 'refprovide'],
-    });
-
-    const plan = await getPlan(svc);
-    expect(plan.scopeVerseCount).toBe(2);
-    expect(plan.referenceActivitiesUnlocked).toBe(false);
-    expect(rungOf(plan, 'refmatch').applicable).toBe(false);
-    expect(rungOf(plan, 'refprovide').applicable).toBe(false);
-  });
-
-  it('applies the reference activities once 25 passages are in the plan (verses added one by one count each)', async () => {
-    const { db, svc } = await activateWithStore();
-    for (let i = 1; i <= 25; i += 1) {
-      await seedPassage(db, {
-        verseCount: 1,
-        reference: `Psalm 119:${i}`,
-        startVerseId: 19119000 + i,
-        rungs: [...TEXT_RUNGS, 'refmatch', 'refprovide'],
-      });
-    }
-
-    const plan = await getPlan(svc);
-    expect(plan.scopeVerseCount).toBe(25);
-    expect(plan.referenceActivitiesUnlocked).toBe(true);
     expect(rungOf(plan, 'refmatch').applicable).toBe(true);
     expect(rungOf(plan, 'refprovide').applicable).toBe(true);
+    // `refprovide` is single-tier, which the panel needs to know.
+    expect(rungOf(plan, 'refprovide').tiers).toBe(1);
     // And they now have to be earned on their own merits - nothing in the
     // text-recall chain carries into them.
     expect(plan.passages[0]!.wellLearned).toBe(false);
@@ -723,7 +677,7 @@ describe('multiple lists through the panel protocol', () => {
     );
   });
 
-  it('counts passages (not verses) in scopeVerseCount, while lists[].verseCount still sums verses', async () => {
+  it('sums verses, not passages, in lists[].verseCount', async () => {
     const { db, svc } = await activateWithStore();
     const plan = await deliver<PlanView>(svc, { type: 'getPlan' });
     const defaultListId = plan.collectionId;
@@ -740,7 +694,6 @@ describe('multiple lists through the panel protocol', () => {
     });
 
     const after = await deliver<PlanView>(svc, { type: 'getPlan' });
-    expect(after.scopeVerseCount).toBe(2);
     expect(after.lists.find((l) => l.id === defaultListId)?.verseCount).toBe(4);
   });
 
@@ -1110,21 +1063,6 @@ describe('0219 queue support', () => {
     (await db.queryOne<{ id: number }>('SELECT id FROM memory_card WHERE passage_id = ? AND rung = ?', [passageId, rung]))!.id;
   const attempt = (db: MemorySql, card: number, at: number) =>
     db.run('INSERT INTO memory_attempt (card_id, at, score, correct_first, total_steps, tier) VALUES (?, ?, 1, 1, 1, 0)', [card, at]);
-
-  it('judges applicability per passage own list under scope all', async () => {
-    const { svc, sql } = await startTestService();
-    const big = (await svc.getPlan()).lists[0]!.id;
-    const small = (await svc.createList({ name: 'Small' })).lists.find((l) => l.name === 'Small')!.id;
-    for (let i = 1; i <= 25; i += 1) await seed(sql, big, `Psalm 119:${i}`, 19119000 + i);
-    const lone = await seed(sql, small, 'John 3:16', 43003016);
-    const plan = await svc.getPlan();
-    expect(plan.scope).toBe('all');
-    expect(plan.referenceActivitiesUnlocked).toBe(true);
-    const loneView = plan.passages.find((p) => p.passage.id === lone)!;
-    expect(loneView.rungs.find((r) => r.rung === 'refmatch')!.applicable).toBe(false);
-    const bigView = plan.passages.find((p) => p.passage.reference === 'Psalm 119:1')!;
-    expect(bigView.rungs.find((r) => r.rung === 'refmatch')!.applicable).toBe(true);
-  });
 
   it('getPlan({ scope }) overrides for one call and is not persisted', async () => {
     const { svc, sql } = await startTestService();

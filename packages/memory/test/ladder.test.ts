@@ -8,14 +8,8 @@
  * them to put it in order, which is not a question. So the shape is asserted
  * directly rather than inferred from anything downstream.
  *
- * The case that gets the most attention below is the third one - a single
- * verse ALONE in the collection, which starts at `blanks` because neither
- * first rung is possible. That is not an exotic edge case: it is the state of
- * every plan on the day it is created, because the first passage a user adds
- * is necessarily the only passage. A `firstRungFor` that returned `refmatch`
- * unconditionally for single verses would break the very first thing every
- * user of this extension ever does, and would do it silently, by handing them
- * a picker with one option.
+ * A single verse, even the only one the user has, starts at `refmatch`: its
+ * wrong answers come from the whole Bible, so it is never a one-option picker.
  *
  * The `levelFromScore` block replaced what used to be `shouldPromote` /
  * `cardStateFor` - task 0004 dropped locks and promotion entirely in favour of
@@ -31,7 +25,6 @@ import {
   levelForActivity,
   levelFromScore,
   materialRungs,
-  MIN_VERSES_FOR_REFERENCE_ACTIVITIES,
   passageWellLearned,
   PASS_THRESHOLD,
   summarizeActivity,
@@ -44,117 +37,39 @@ import type { ActivityLevel, TierBest } from '../src/core/ladder';
 import { RUNG_ORDER } from '../src/core/types';
 import type { Rung } from '../src/core/types';
 
-/** A scope big enough that the two reference activities are in play. */
-const BIG_SCOPE = MIN_VERSES_FOR_REFERENCE_ACTIVITIES;
-/** One verse short of it - the boundary the gate is actually written at. */
-const SMALL_SCOPE = MIN_VERSES_FOR_REFERENCE_ACTIVITIES - 1;
-
 /** A `listTierProgress`-shaped row, as `summarizeActivity` consumes them. */
 function tier(tierNumber: number, bestScore: number, attempts = 1): TierBest {
   return { tier: tierNumber, bestScore, attempts };
 }
 
 describe('applicableRungs - which ladder this material is on', () => {
-  it('puts a multi-verse passage on the ordering ladder', () => {
-    // "Which verse comes next" is the cheapest test of the thing that breaks
-    // first in a half-learned passage: not the words, the ORDER. Any passage
-    // of three or more verses gets that rung regardless of how many siblings it has.
-    expect(applicableRungs(3, 1)).toEqual(['ordering', 'blanks', 'firstletters']);
-    expect(applicableRungs(3, 5)).toEqual(['ordering', 'blanks', 'firstletters']);
+  it('gives three or more verses the ordering activity first', () => {
+    expect(applicableRungs(3)).toEqual(['ordering', 'refmatch', 'blanks', 'firstletters', 'refprovide']);
   });
 
   it('keeps a two-verse passage off ordering (verse 1 is given, verse 2 is placed: no question)', () => {
     expect(MIN_VERSES_FOR_ORDERING).toBe(3);
-    expect(applicableRungs(2, 1)).toEqual(['blanks', 'firstletters']);
-    expect(applicableRungs(2, 5)).not.toContain('ordering');
-    expect(firstRungFor(2, 1)).toBe('blanks');
+    expect(applicableRungs(2)).toEqual(['refmatch', 'blanks', 'firstletters', 'refprovide']);
     // The card still exists (history hangs on it), it is just not offered.
     expect(materialRungs(2)).toContain('ordering');
-    expect(applicableRungs(3, 1)[0]).toBe('ordering');
   });
 
-  it('offers the reference activities only once the scope is big enough', () => {
-    // The two reference activities are gated on how much material is in the
-    // plan, not on this passage's own length: "which reference is this?" is a
-    // formality in a plan of three verses and a real question in a plan of
-    // fifty. `refmatch` additionally needs a sibling to be confused with - a
-    // picker with one option is not an exercise - while `refprovide`, which
-    // asks the user to supply the reference, needs nothing to choose between.
-    expect(applicableRungs(1, 2, BIG_SCOPE)).toEqual([
-      'refmatch',
-      'blanks',
-      'firstletters',
-      'refprovide',
-    ]);
-    expect(applicableRungs(1, 1, BIG_SCOPE)).toEqual(['blanks', 'firstletters', 'refprovide']);
-  });
-
-  it('treats the verse-count gate as inclusive, at the exact boundary', () => {
-    // An off-by-one here is invisible: the activities simply never appear, or
-    // appear one verse early, and nothing throws either way.
-    expect(applicableRungs(1, 2, SMALL_SCOPE)).toEqual(['blanks', 'firstletters']);
-    expect(applicableRungs(1, 2, BIG_SCOPE)).toContain('refmatch');
-    expect(applicableRungs(1, 2, BIG_SCOPE)).toContain('refprovide');
-  });
-
-  it('gives a single verse ALONE in a small plan neither first rung', () => {
-    // The state of every plan on day one. Reordering one verse is meaningless
-    // and the reference activities have nothing to work with yet, so the
-    // ladder starts at `blanks`. A regression that emitted `refmatch` here
-    // would hand the very first user of the very first passage a one-option
-    // picker.
-    expect(applicableRungs(1, 1)).toEqual(['blanks', 'firstletters']);
-    // A collection that somehow reports zero siblings (a passage read back
-    // mid-delete, say) must degrade the same way rather than throwing.
-    expect(applicableRungs(1, 0)).toEqual(['blanks', 'firstletters']);
+  it('offers the reference activities to a single verse, however few verses the user has', () => {
+    expect(applicableRungs(1)).toEqual(['refmatch', 'blanks', 'firstletters', 'refprovide']);
   });
 
   it('never emits a rung out of canonical order, on any ladder', () => {
-    // `RUNG_ORDER` is what the passage screen and `nextDueCard`'s CASE
-    // expression both key off. If `applicableRungs` ever returned its rungs in
-    // a different relative order the two would silently disagree about which
-    // rung comes next, so the invariant is pinned here rather than trusted.
-    const shapes: [number, number, number][] = [
-      [1, 1, 0],
-      [1, 2, 0],
-      [2, 1, 0],
-      [7, 4, 0],
-      [1, 2, BIG_SCOPE],
-      [7, 4, BIG_SCOPE],
-      [1, 1, BIG_SCOPE],
-    ];
-    for (const [verses, siblings, scope] of shapes) {
-      const rungs = applicableRungs(verses, siblings, scope);
-      const positions = rungs.map((r) => RUNG_ORDER.indexOf(r));
-      const sorted = [...positions].sort((a, b) => a - b);
-      expect(positions).toEqual(sorted);
-    }
-  });
-
-  it('always includes the two shared rungs, so a ladder is never empty', () => {
-    // `firstRungFor` is documented as "never null" and its callers rely on
-    // that - `syncLadders` indexes `wanted[0]` without a guard. The guarantee
-    // comes from `blanks` and `firstletters` applying unconditionally.
-    for (const verses of [1, 2, 50]) {
-      for (const siblings of [0, 1, 2, 20]) {
-        for (const scope of [0, SMALL_SCOPE, BIG_SCOPE, 500]) {
-          const rungs = applicableRungs(verses, siblings, scope);
-          expect(rungs).toContain('blanks');
-          expect(rungs).toContain('firstletters');
-        }
-      }
+    for (const verses of [1, 2, 3, 7]) {
+      const positions = applicableRungs(verses, { speech: true }).map((r) => RUNG_ORDER.indexOf(r));
+      expect(positions).toEqual([...positions].sort((a, b) => a - b));
     }
   });
 });
 
 describe('materialRungs - which CARDS exist, as opposed to what applies', () => {
-  it('gives every passage a card for both reference activities, whatever the scope', () => {
-    // The distinction the whole design rests on. Applicability is a read-time
-    // computation over facts that move (`scopeVerseCount`, `siblingCount`); a
-    // card is where a history hangs and must exist from the start. If cards
-    // were created only when an activity became applicable, the day the plan
-    // crossed 25 verses would silently become the day the user's history with
-    // reference activities began.
+  it('gives every passage a card for both reference activities', () => {
+    // A card is where a history hangs, so it exists from the start, whether or not
+    // the activity is offered right now (recite comes and goes with speech).
     expect(materialRungs(1)).toEqual(['refmatch', 'blanks', 'firstletters', 'refprovide', 'recite']);
     expect(materialRungs(3)).toEqual([
       'ordering',
@@ -173,41 +88,19 @@ describe('materialRungs - which CARDS exist, as opposed to what applies', () => 
     expect(materialRungs(2)).toContain('ordering');
   });
 
-  it('is a superset of everything applicable, at every scope', () => {
+  it('is a superset of everything applicable', () => {
     // If applicability could ever name a rung with no card, `syncLadders`
     // would have built a ladder the plan view asks for and cannot find.
-    for (const verses of [1, 2, 9]) {
-      for (const siblings of [0, 1, 5]) {
-        for (const scope of [0, SMALL_SCOPE, BIG_SCOPE, 400]) {
-          const material = new Set(materialRungs(verses));
-          for (const rung of applicableRungs(verses, siblings, scope)) {
-            expect(material.has(rung)).toBe(true);
-          }
-        }
-      }
+    for (const verses of [1, 2, 3, 9]) {
+      const material = new Set(materialRungs(verses));
+      for (const rung of applicableRungs(verses, { speech: true })) expect(material.has(rung)).toBe(true);
     }
   });
 });
 
 describe('firstRungFor', () => {
-  it('agrees with the head of applicableRungs for every shape', () => {
-    // These are two entry points onto the same fact, and `store.syncLadders`
-    // uses the array form while `main.ts` uses the scalar one. Letting them
-    // drift would mean a card inserted at one rung while the plan view showed
-    // the ladder starting at another.
-    const shapes: [number, number][] = [
-      [1, 1],
-      [1, 2],
-      [4, 1],
-      [4, 6],
-    ];
-    for (const [verses, siblings] of shapes) {
-      expect(firstRungFor(verses, siblings)).toBe(applicableRungs(verses, siblings)[0]);
-    }
-  });
-
-  it('starts a brand new plan on blanks', () => {
-    expect(firstRungFor(1, 1)).toBe('blanks');
+  it('is ordering for three or more verses, else match the reference', () => {
+    expect([1, 2, 3, 9].map((n) => firstRungFor(n))).toEqual(['refmatch', 'refmatch', 'ordering', 'ordering']);
   });
 });
 
@@ -575,16 +468,7 @@ describe('the two ladders converge', () => {
     // module is organised around: the first rung differs, everything after it
     // does not. An exercise added to only one ladder would break this.
     const tails = new Set<string>();
-    const shapes: [number, number][] = [
-      [1, 1],
-      [1, 3],
-      [5, 1],
-      [5, 3],
-    ];
-    for (const [verses, siblings] of shapes) {
-      const rungs: Rung[] = applicableRungs(verses, siblings);
-      tails.add(rungs.slice(-2).join('>'));
-    }
-    expect([...tails]).toEqual(['blanks>firstletters']);
+    for (const verses of [1, 2, 3, 5]) tails.add(applicableRungs(verses).slice(-3).join('>'));
+    expect([...tails]).toEqual(['blanks>firstletters>refprovide']);
   });
 });

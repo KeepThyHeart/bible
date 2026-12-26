@@ -700,5 +700,9 @@
   "memory.ui.home.listVersesAria": "عرض آيات {name}",
   "memory.ui.verses.practiceAnyway": "تدرّب على أي حال",
   "memory.ui.verses.practiceAnywayAria": "تدرّب على {name} الآن حتى لو لم يحن موعد شيء",
-  "memory.ui.home.listOpenPracticeAria": "{name}: ابدأ التدرّب"
+  "memory.ui.home.listOpenPracticeAria": "{name}: ابدأ التدرّب",
+  "memory.ui.home.totalLearn": "للحفظ",
+  "memory.ui.home.totalReview": "للمراجعة",
+  "memory.ui.home.totalLearned": "محفوظة",
+  "memory.ui.home.totalUnit": "{count, plural, zero {آية} one {آية} two {آيتان} few {آيات} many {آيةً} other {آية}}"
 }

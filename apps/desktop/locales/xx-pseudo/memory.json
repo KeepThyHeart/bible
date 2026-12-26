@@ -700,5 +700,9 @@
   "memory.ui.home.listVersesAria": "⟦Šĥøŵ ţĥé ṽéŕšéš îñ {name} ·····⟧",
   "memory.ui.verses.practiceAnyway": "⟦Þŕåçţîçé åñýŵåý ····⟧",
   "memory.ui.verses.practiceAnywayAria": "⟦Þŕåçţîçé {name} ñøŵ, éṽéñ îƒ ñøţĥîñĝ îš ðüé ···········⟧",
-  "memory.ui.home.listOpenPracticeAria": "⟦{name}: šţåŕţ þŕåçţîçîñĝ ·····⟧"
+  "memory.ui.home.listOpenPracticeAria": "⟦{name}: šţåŕţ þŕåçţîçîñĝ ·····⟧",
+  "memory.ui.home.totalLearn": "⟦Ţø ļéåŕñ ··⟧",
+  "memory.ui.home.totalReview": "⟦Ţø ŕéṽîéŵ ··⟧",
+  "memory.ui.home.totalLearned": "⟦Ļéåŕñéð ··⟧",
+  "memory.ui.home.totalUnit": "⟦{count, plural, one {verse} other {verses}} ··⟧"
 }

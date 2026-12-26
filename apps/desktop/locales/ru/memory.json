@@ -700,5 +700,9 @@
   "memory.ui.home.listVersesAria": "Показать стихи списка {name}",
   "memory.ui.verses.practiceAnyway": "Всё равно тренировать",
   "memory.ui.verses.practiceAnywayAria": "Тренировать {name} сейчас, даже если ничего не назначено",
-  "memory.ui.home.listOpenPracticeAria": "{name}: начать тренировку"
+  "memory.ui.home.listOpenPracticeAria": "{name}: начать тренировку",
+  "memory.ui.home.totalLearn": "К заучиванию",
+  "memory.ui.home.totalReview": "К повторению",
+  "memory.ui.home.totalLearned": "Выучено",
+  "memory.ui.home.totalUnit": "{count, plural, one {стих} few {стиха} many {стихов} other {стиха}}"
 }

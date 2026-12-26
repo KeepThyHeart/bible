@@ -55,14 +55,13 @@ import type {
   Scope,
 } from './types';
 import { localDayStart } from './status';
-import { MemoryStore, activityLevels, byCard, scopeOf, ensureDefaultCollection } from './store';
-import type { ResumeRow, ScopeFacts, TierProgressRow } from './store';
+import { MemoryStore, activityLevels, byCard, ensureDefaultCollection } from './store';
+import type { ResumeRow, TierProgressRow } from './store';
 import {
   applicableRungs,
   inRungOrder,
   isOptionalRung,
   levelForActivity,
-  MIN_VERSES_FOR_REFERENCE_ACTIVITIES,
   passageWellLearned,
   summarizeActivity,
   TIERS,
@@ -1194,12 +1193,11 @@ export class MemoryService implements MemoryApi {
     cards: Card[],
     tierRows: Map<number, TierProgressRow[]>,
     resumes: Map<number, ResumeRow>,
-    scope: ScopeFacts,
     now: number,
     availability: SpeechAvailability,
   ): Promise<PassageView> {
     const applicable = new Set(
-      applicableRungs(passage.verseCount, scope.siblingCount, scope.scopeVerseCount, {
+      applicableRungs(passage.verseCount, {
         speech: await this.speechOnFor(availability, passage.moduleId),
       }),
     );
@@ -1287,20 +1285,6 @@ export class MemoryService implements MemoryApi {
     const focusScope = await this.store.getScope();
     const scope = scopeOverride ?? focusScope;
     const passages = await this.store.listPassagesInScope(scope);
-    const scopeFacts = scopeOf(passages);
-    // Applicability is per passage's OWN list (as startSession and
-    // getPassageView do), not the browsing scope: under scope 'all' a lone verse
-    // in a small list must not look eligible for reference activities.
-    const byList = new Map<number, Passage[]>();
-    for (const p of passages) {
-      const g = byList.get(p.collectionId);
-      if (g) g.push(p);
-      else byList.set(p.collectionId, [p]);
-    }
-    const factsByList = new Map<number, ScopeFacts>();
-    for (const [id, group] of byList) {
-      factsByList.set(id, scope.kind === 'list' ? scopeFacts : scopeOf(group));
-    }
     // One query for the whole plan's attempt history, reduced in SQL. A plan of
     // thirty passages is ~150 cards, and every one of their levels is needed to
     // draw the list.
@@ -1321,7 +1305,6 @@ export class MemoryService implements MemoryApi {
         cards,
         tierRows,
         resumes,
-        factsByList.get(passage.collectionId) ?? scopeFacts,
         now,
         speech,
       );
@@ -1341,10 +1324,6 @@ export class MemoryService implements MemoryApi {
       collectionName: scopedList ? scopedList.name : tc('memory.core.allLists', 'All lists'),
       lists,
       scope: scope.kind === 'all' ? 'all' : scope.id,
-      scopeVerseCount: scopeFacts.scopeVerseCount,
-      referenceActivitiesUnlocked: [...factsByList.values()].some(
-        (f) => f.scopeVerseCount >= MIN_VERSES_FOR_REFERENCE_ACTIVITIES,
-      ),
       passages: views,
       totalDue,
       defaultAnswerMode: await this.store.getDefaultAnswerMode(),
@@ -1363,18 +1342,11 @@ export class MemoryService implements MemoryApi {
    * One passage's view on its own, for `getPassageView` - without rebuilding
    * the whole plan just to find one row in it, the inefficiency the request
    * was added to avoid.
-   *
-   * Scoped to the passage's OWN list, not the UI's current browsing scope:
-   * a passage's applicable activities are a property of the list it actually
-   * belongs to (D2(i) - a passage lives in exactly one list), not of whatever
-   * the plan list happens to be filtered to when this is requested.
    */
   private async buildPassageView(passageId: number): Promise<PassageView> {
     const passage = await this.store.getPassage(passageId);
     if (!passage) throw new Error(tc('memory.core.verseGone', 'That verse is no longer in Memory.'));
 
-    const siblings = await this.store.listPassages(passage.collectionId);
-    const scopeFacts = scopeOf(siblings);
     const cards = (await this.store.listCardsFor([passage.id])).get(passage.id) ?? [];
     const tierRows = byCard(await this.store.listTierProgress([passage.id]));
     const resumes = await this.store.listResumes(cards.map((c) => c.id));
@@ -1384,7 +1356,6 @@ export class MemoryService implements MemoryApi {
       cards,
       tierRows,
       resumes,
-      scopeFacts,
       this.now(),
       this.getRecite().availabilityNow(),
     );
@@ -1612,16 +1583,7 @@ export class MemoryService implements MemoryApi {
     const passage = await this.store.getPassage(passageId);
     if (!passage) throw new Error(tc('memory.core.verseGone', 'That verse is no longer in Memory.'));
 
-    // The passage's own list, not the UI's current browsing scope - see
-    // `buildPassageView`'s doc comment for why applicability is anchored to a
-    // passage's actual list (D2(i)) rather than to whatever is being viewed.
-    const all = await this.store.listPassages(passage.collectionId);
-    const scope = scopeOf(all);
-    const applicable = applicableRungs(
-      passage.verseCount,
-      scope.siblingCount,
-      scope.scopeVerseCount,
-    );
+    const applicable = applicableRungs(passage.verseCount);
     if (rung === 'recite') {
       throw new Error('Recite aloud is not a practice session; use startRecite.');
     }
@@ -1700,9 +1662,8 @@ export class MemoryService implements MemoryApi {
         makeRng(now ^ passageId ^ 0x5eed),
       );
       // Item 4 of the task: `applicableRungs` cannot know how many distinct
-      // references its own pool can generate (it has no host access), so the
-      // floor it is gated on there is only a cheap proxy. This is the real
-      // check, against the actual fetched pool, right before a session that
+      // references its own pool can generate (it has no host access). This is
+      // the check, against the actual fetched pool, right before a session that
       // could not be answered meaningfully would otherwise be served.
       const sample = buildReferenceDistractors({
         correct: referencePoints[0] as ReferencePoint,
@@ -1929,10 +1890,9 @@ export class MemoryService implements MemoryApi {
   private async isPassageWellLearned(passageId: number): Promise<boolean> {
     const passage = await this.store.getPassage(passageId);
     if (!passage) return false;
-    const scope = scopeOf(await this.store.listPassages(passage.collectionId));
     const cards = await this.store.listCards(passageId);
     const tierRows = byCard(await this.store.listTierProgress([passageId]));
-    return passageWellLearned(activityLevels(passage, cards, tierRows, scope));
+    return passageWellLearned(activityLevels(passage, cards, tierRows));
   }
 }
 

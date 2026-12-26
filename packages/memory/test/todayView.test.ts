@@ -40,8 +40,8 @@ const doneToday = (id: number, reference: string) =>
 function plan(passages: PassageView[], over: Partial<PlanView> = {}): PlanView {
   const lists: ListSummary[] = [{ id: 1, name: 'Default', passageCount: passages.length, verseCount: passages.length }];
   return {
-    collectionId: 1, collectionName: 'Default', lists, scope: 'all', scopeVerseCount: passages.length,
-    referenceActivitiesUnlocked: false, sortOrder: 'bible', passages, totalDue: 0,
+    collectionId: 1, collectionName: 'Default', lists, scope: 'all',
+    sortOrder: 'bible', passages, totalDue: 0,
     speech: { state: 'unavailable', missingPermissions: [], engineLabel: '', onDevice: false, handsFree: false },
     reciteDueCount: 0, cardsWaiting: 0, defaultAnswerMode: 'firstLetter', ...over,
   } as PlanView;

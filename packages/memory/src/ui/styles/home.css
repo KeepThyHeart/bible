@@ -154,3 +154,65 @@
   overflow-wrap: anywhere;
   text-overflow: clip;
 }
+
+/* The whole tile is the title button's target; the small buttons sit above it. */
+.sm-app .sm-home-tile {
+  position: relative;
+}
+.sm-app .sm-home-tile button.kth-progress-tile__title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.sm-app .sm-home-tile:hover {
+  border-color: var(--sm-accent);
+}
+.sm-app .sm-home-tile .kth-progress-tile__actions {
+  position: relative;
+  z-index: 1;
+}
+
+/* Totals: to learn, to review, learned */
+.sm-app .sm-home-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sm-s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sm-app .sm-home-total {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sm-s1);
+  min-inline-size: 0;
+  padding-block: var(--sm-s3);
+  padding-inline: var(--sm-s4);
+}
+.sm-app .sm-home-total-label {
+  color: var(--sm-text-dim);
+  font-weight: 500;
+}
+.sm-app .sm-home-total-count {
+  color: var(--sm-heading);
+  font-size: 2em;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.sm-app .sm-home-total-learned .sm-home-total-count {
+  color: var(--sm-success);
+}
+.sm-app .sm-home-total-unit {
+  color: var(--sm-text-dim);
+}
+@container sm-home (max-width: 26rem) {
+  .sm-app .sm-home-totals {
+    gap: var(--sm-s2);
+  }
+  .sm-app .sm-home-total {
+    padding-inline: var(--sm-s2);
+  }
+  .sm-app .sm-home-total-unit {
+    display: block;
+  }
+}

@@ -11,8 +11,8 @@ import { SUGGESTED_LISTS, starterRange } from '../src/core/suggestedLists';
 
 function plan(lists: ListSummary[] = [{ id: 1, name: 'Default', passageCount: 0, verseCount: 0 }]): PlanView {
   return {
-    collectionId: 1, collectionName: 'Default', lists, scope: 'all', scopeVerseCount: 0,
-    referenceActivitiesUnlocked: false, sortOrder: 'bible', passages: [], totalDue: 0,
+    collectionId: 1, collectionName: 'Default', lists, scope: 'all',
+    sortOrder: 'bible', passages: [], totalDue: 0,
     speech: { state: 'unavailable', missingPermissions: [], engineLabel: '', onDevice: false, handsFree: false },
     reciteDueCount: 0, cardsWaiting: 0, defaultAnswerMode: 'firstLetter',
   } as PlanView;

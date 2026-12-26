@@ -700,5 +700,9 @@
   "memory.ui.home.listVersesAria": "نمایش آیه‌های {name}",
   "memory.ui.verses.practiceAnyway": "به‌هرحال تمرین کن",
   "memory.ui.verses.practiceAnywayAria": "همین حالا {name} را تمرین کن، حتی اگر چیزی موعدش نرسیده باشد",
-  "memory.ui.home.listOpenPracticeAria": "{name}: شروع تمرین"
+  "memory.ui.home.listOpenPracticeAria": "{name}: شروع تمرین",
+  "memory.ui.home.totalLearn": "برای یادگیری",
+  "memory.ui.home.totalReview": "برای مرور",
+  "memory.ui.home.totalLearned": "آموخته‌شده",
+  "memory.ui.home.totalUnit": "{count, plural, one {آیه} other {آیه}}"
 }
