@@ -305,7 +305,7 @@ function moduleInfoMetadata(info) {
 /** `module_metadata.module_type` values, mirroring core's MODULE_TYPES. */
 const MODULE_TYPES = new Set([
   'bible', 'commentary', 'dictionary', 'book', 'devotional',
-  'lexicon', 'topical_index', 'cross_reference', 'tag_graph', 'timeline', 'quiz',
+  'lexicon', 'topical_index', 'cross_reference', 'tag_graph', 'timeline', 'quiz', 'explore',
 ]);
 
 /** Which `site-config.json` section a module type is listed under, if any. */

@@ -1021,6 +1021,9 @@
     "quiz": {
       "title": "آزمون"
     },
+    "explore": {
+      "title": "کاوش"
+    },
     "memory": {
       "title": "حفظ"
     }

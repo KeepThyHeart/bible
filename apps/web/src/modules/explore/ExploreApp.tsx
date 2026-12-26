@@ -98,7 +98,7 @@ export function ExploreApp() {
       {parsed.page === 'section' && <SectionPage ctl={ctl} nav={nav} badgeKey={parsed.badge} sectionKey={parsed.section} />}
       {parsed.page === 'review' && <ReviewPage ctl={ctl} nav={nav} badgeKey={parsed.badge} level={parsed.level} />}
       {about && parsed.page !== 'home' && parsed.page !== 'review' && (
-        <AboutSection ctl={ctl} nav={nav} badgeKey={parsed.badge} sectionKey={about} onClose={closeAbout} />
+        <AboutSection ctl={ctl} nav={nav} badgeKey={parsed.badge} sectionKey={about} fromBadge={parsed.page === 'badge'} onClose={closeAbout} />
       )}
     </div>
   );

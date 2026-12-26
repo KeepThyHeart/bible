@@ -19,6 +19,7 @@ const MODULE_TYPES_FOR: Record<RepoType, ModuleType[]> = {
   tagGraph: ['tag_graph'],
   timeline: ['timeline'],
   quiz: ['quiz'],
+  explore: ['explore'],
 };
 
 export class LocalModuleSource implements ModuleSource {

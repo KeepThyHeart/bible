@@ -1029,6 +1029,9 @@
     "quiz": {
       "title": "Quiz"
     },
+    "explore": {
+      "title": "Explore"
+    },
     "memory": {
       "title": "Memory"
     }

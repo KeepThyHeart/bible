@@ -1021,6 +1021,9 @@
     "quiz": {
       "title": "Cuestionario"
     },
+    "explore": {
+      "title": "Explorar"
+    },
     "memory": {
       "title": "Memoria"
     }

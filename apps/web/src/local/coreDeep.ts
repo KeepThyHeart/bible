@@ -16,6 +16,7 @@ export { CrossReferenceRepository } from '../../../../packages/core/src/Data/Rep
 export { TagGraphRepository } from '../../../../packages/core/src/Data/Repositories/TagGraphRepository';
 export { TimelineRepository } from '../../../../packages/core/src/Data/Repositories/TimelineRepository';
 export { QuizRepository } from '../../../../packages/core/src/Data/Repositories/QuizRepository';
+export { ExploreRepository } from '../../../../packages/core/src/Data/Repositories/ExploreRepository';
 export { ModuleMetadataRepository } from '../../../../packages/core/src/Data/Repositories/ModuleMetadataRepository';
 export { BibleBookRepository } from '../../../../packages/core/src/Data/Repositories/BibleBookRepository';
 export { ModuleMetadata } from '../../../../packages/core/src/Data/Models/Main/ModuleMetadata';

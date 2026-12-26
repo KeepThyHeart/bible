@@ -1021,6 +1021,9 @@
     "quiz": {
       "title": "اختبار"
     },
+    "explore": {
+      "title": "استكشف"
+    },
     "memory": {
       "title": "الحفظ"
     }

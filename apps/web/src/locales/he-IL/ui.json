@@ -1021,6 +1021,9 @@
     "quiz": {
       "title": "חידון"
     },
+    "explore": {
+      "title": "גלה"
+    },
     "memory": {
       "title": "שינון"
     }

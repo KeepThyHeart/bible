@@ -1021,6 +1021,9 @@
     "quiz": {
       "title": "测验"
     },
+    "explore": {
+      "title": "探索"
+    },
     "memory": {
       "title": "背诵"
     }

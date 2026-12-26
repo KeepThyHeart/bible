@@ -1,0 +1,133 @@
+// Explore: the section page, the question player, the final review and the award (task 0288).
+// Phone first. Logical properties only; colors and spacing from the --kth-* tokens (light and dark).
+// Sticky action bars sit at the bottom of the scrolling page. The phone's own bottom bar is a flex sibling of the
+// page (not an overlay), so `inset-block-end: 0` is already above it; shells that overlay set --explore-bottom-offset.
+
+.explore-section {
+  display: grid;
+  gap: var(--kth-space-3);
+  align-content: start;
+  max-inline-size: 46rem;
+  min-inline-size: 0;
+  padding: var(--kth-space-3);
+  padding-block-end: var(--kth-space-4);
+  color: var(--kth-text);
+
+  > * { min-inline-size: 0; }
+
+  .kth-btn { min-block-size: 44px; }
+
+  &--message { gap: var(--kth-space-2); justify-items: start; }
+
+  &__row { display: flex; flex-wrap: wrap; gap: var(--kth-space-2); align-items: center; }
+  &__label { margin: 0; color: var(--kth-text-muted); font-size: 0.9em; }
+  &__note { margin: 0; color: var(--kth-text-muted); }
+  &__error { margin: 0; color: var(--kth-danger); font-weight: 600; }
+  &__card {
+    display: grid;
+    gap: var(--kth-space-3);
+    padding: var(--kth-space-3);
+    border: 1px solid var(--kth-border);
+    border-radius: var(--kth-radius);
+    background: var(--kth-surface);
+  }
+  &__question { display: grid; gap: var(--kth-space-2); }
+  &__missing { display: grid; gap: var(--kth-space-2); justify-items: start; p { margin: 0; } }
+  &__done { display: grid; gap: var(--kth-space-2); p { margin: 0; } }
+  &__done-title { margin: 0; font-size: 1.3em; line-height: 1.25; &:focus { outline: none; } }
+}
+
+// Step bar: one segment per activity (or review question).
+.explore-steps {
+  display: flex;
+  gap: 6px;
+  &__seg {
+    flex: 1;
+    block-size: 6px;
+    border-radius: 3px;
+    background: var(--kth-border-strong);
+    transition: background-color 0.2s;
+    &--done { background: var(--kth-success); }
+    &--current { background: var(--kth-accent); }
+  }
+}
+
+// "Suggested reading" line with its two buttons.
+.explore-advice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kth-space-2);
+  align-items: center;
+  padding: var(--kth-space-2) var(--kth-space-3);
+  border: 1px dashed var(--kth-border-strong);
+  border-radius: var(--kth-radius);
+  &__text { flex: 1 1 14rem; overflow-wrap: anywhere; }
+}
+
+// The question player. Practice's own Submit / Done+Next bars and this wrapper's bar stay reachable.
+.explore-player {
+  display: grid;
+  gap: var(--kth-space-3);
+  min-inline-size: 0;
+
+  &__prompt { margin: 0; font-size: 1.1em; font-weight: 600; line-height: 1.35; color: var(--kth-text-heading, var(--kth-text)); &:focus { outline: none; } }
+
+  &__actions,
+  .kth-practice__box-foot,
+  .kth-practice__done-here {
+    position: sticky;
+    inset-block-end: var(--explore-bottom-offset, 0px);
+    z-index: 2;
+    padding-block: var(--kth-space-2);
+    padding-block-end: calc(var(--kth-space-2) + env(safe-area-inset-bottom, 0px));
+    background: var(--kth-surface);
+    border-block-start: 1px solid var(--kth-border);
+  }
+  &__actions { display: flex; flex-wrap: wrap; gap: var(--kth-space-2); justify-content: flex-end; }
+
+  .kth-btn,
+  .kth-practice__word,
+  .kth-practice__arrow { min-block-size: 44px; }
+  .kth-practice__arrow,
+  .kth-practice__word { min-inline-size: 44px; }
+  .kth-practice__blank--filled { min-block-size: 44px; }
+}
+
+// Review: sections to look at again.
+.explore-missed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kth-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  &__link { text-align: start; }
+}
+
+// Award.
+.explore-award {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  gap: var(--kth-space-4);
+  align-items: center;
+  padding: var(--kth-space-3);
+  border: 1px solid var(--kth-border);
+  border-radius: var(--kth-radius);
+  background: var(--kth-bg-subtle);
+
+  &__patch { max-inline-size: 100%; justify-self: center; }
+  &__text { display: grid; gap: var(--kth-space-2); justify-items: start; p { margin: 0; } }
+  &__title { margin: 0; font-size: 1.5em; line-height: 1.2; &:focus { outline: none; } }
+  &__badge { font-weight: 600; }
+  &__signin { margin: 0; }
+
+  @media (max-width: 600px) {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    &__text { justify-items: start; inline-size: 100%; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explore-steps__seg { transition: none; }
+}

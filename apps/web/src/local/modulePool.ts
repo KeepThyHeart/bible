@@ -15,6 +15,7 @@ import {
   CommentaryRepository,
   CrossReferenceRepository,
   DictionaryRepository,
+  ExploreRepository,
   QuizRepository,
   TagGraphRepository,
   TimelineRepository,
@@ -52,6 +53,7 @@ const BUILDERS: Record<RepoType, Builder> = {
   tagGraph: (sql) => new TagGraphRepository(sql),
   timeline: (sql) => new TimelineRepository(sql),
   quiz: (sql) => new QuizRepository(sql),
+  explore: (sql) => new ExploreRepository(sql),
 };
 
 interface OpenEntry {
