@@ -1,0 +1,329 @@
+{
+ "badges": [
+  {
+   "key": "kth.e2e",
+   "version": 1,
+   "books": [
+    43
+   ],
+   "title": {
+    "en": "John tour (test)"
+   },
+   "art": "e2e",
+   "review": {
+    "questions": 4,
+    "pass": 3
+   },
+   "groups": [
+    {
+     "key": "overview",
+     "title": {
+      "en": "Overview"
+     }
+    },
+    {
+     "key": "early",
+     "title": {
+      "en": "Early chapters"
+     }
+    },
+    {
+     "key": "later",
+     "title": {
+      "en": "Later chapters"
+     }
+    }
+   ],
+   "levels": [
+    {
+     "level": 1,
+     "electives": 2,
+     "groupMinimums": {
+      "early": 1,
+      "later": 1
+     }
+    },
+    {
+     "level": 2,
+     "electives": 4
+    }
+   ],
+   "sections": [
+    {
+     "key": "overview",
+     "group": "overview",
+     "required": true,
+     "title": {
+      "en": "Overview of John"
+     },
+     "passages": [
+      [
+       43001001,
+       43004999
+      ]
+     ],
+     "keyVerses": [
+      [
+       43003016,
+       43003016
+      ]
+     ],
+     "points": [
+      {
+       "key": "p1",
+       "range": [
+        43001001,
+        43001001
+       ]
+      },
+      {
+       "key": "p2",
+       "range": [
+        43002001,
+        43002001
+       ]
+      },
+      {
+       "key": "p3",
+       "range": [
+        43003016,
+        43003016
+       ]
+      },
+      {
+       "key": "p4",
+       "range": [
+        43004024,
+        43004024
+       ]
+      }
+     ],
+     "activities": [
+      "order",
+      "blanks"
+     ]
+    },
+    {
+     "key": "word",
+     "group": "early",
+     "required": false,
+     "title": {
+      "en": "The Word"
+     },
+     "passages": [
+      [
+       43001001,
+       43001018
+      ]
+     ],
+     "keyVerses": [
+      [
+       43001014,
+       43001014
+      ]
+     ],
+     "points": [
+      {
+       "key": "p1",
+       "range": [
+        43001001,
+        43001001
+       ]
+      },
+      {
+       "key": "p2",
+       "range": [
+        43001004,
+        43001004
+       ]
+      },
+      {
+       "key": "p3",
+       "range": [
+        43001012,
+        43001012
+       ]
+      },
+      {
+       "key": "p4",
+       "range": [
+        43001014,
+        43001014
+       ]
+      }
+     ],
+     "activities": [
+      "order",
+      "blanks",
+      "odd"
+     ]
+    },
+    {
+     "key": "disciples",
+     "group": "early",
+     "required": false,
+     "title": {
+      "en": "First disciples"
+     },
+     "passages": [
+      [
+       43001035,
+       43001051
+      ]
+     ],
+     "keyVerses": [
+      [
+       43001049,
+       43001049
+      ]
+     ],
+     "points": [
+      {
+       "key": "p1",
+       "range": [
+        43001035,
+        43001035
+       ]
+      },
+      {
+       "key": "p2",
+       "range": [
+        43001040,
+        43001040
+       ]
+      },
+      {
+       "key": "p3",
+       "range": [
+        43001043,
+        43001043
+       ]
+      },
+      {
+       "key": "p4",
+       "range": [
+        43001049,
+        43001049
+       ]
+      }
+     ],
+     "activities": [
+      "order",
+      "blanks",
+      "odd"
+     ]
+    },
+    {
+     "key": "born-again",
+     "group": "later",
+     "required": false,
+     "title": {
+      "en": "Born again"
+     },
+     "passages": [
+      [
+       43003001,
+       43003021
+      ]
+     ],
+     "keyVerses": [
+      [
+       43003016,
+       43003016
+      ]
+     ],
+     "points": [
+      {
+       "key": "p1",
+       "range": [
+        43003003,
+        43003003
+       ]
+      },
+      {
+       "key": "p2",
+       "range": [
+        43003005,
+        43003005
+       ]
+      },
+      {
+       "key": "p3",
+       "range": [
+        43003016,
+        43003016
+       ]
+      },
+      {
+       "key": "p4",
+       "range": [
+        43003017,
+        43003017
+       ]
+      }
+     ],
+     "activities": [
+      "order",
+      "blanks",
+      "odd"
+     ]
+    },
+    {
+     "key": "well",
+     "group": "later",
+     "required": false,
+     "title": {
+      "en": "The woman at the well"
+     },
+     "passages": [
+      [
+       43004001,
+       43004026
+      ]
+     ],
+     "keyVerses": [
+      [
+       43004024,
+       43004024
+      ]
+     ],
+     "points": [
+      {
+       "key": "p1",
+       "range": [
+        43004007,
+        43004007
+       ]
+      },
+      {
+       "key": "p2",
+       "range": [
+        43004010,
+        43004010
+       ]
+      },
+      {
+       "key": "p3",
+       "range": [
+        43004014,
+        43004014
+       ]
+      },
+      {
+       "key": "p4",
+       "range": [
+        43004024,
+        43004024
+       ]
+      }
+     ],
+     "activities": [
+      "order",
+      "blanks",
+      "odd"
+     ]
+    }
+   ]
+  }
+ ]
+}

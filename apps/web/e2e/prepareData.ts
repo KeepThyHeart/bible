@@ -33,6 +33,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, wr
 import { join, resolve } from 'path';
 import Database from 'better-sqlite3-web';
 import { writeAudioFixture } from './audioFixture';
+import { addExploreFixture } from './exploreFixture';
 import { copyFixture } from '../../../fixtures/bible-data/copy.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
@@ -166,6 +167,7 @@ export function prepareE2eData(): E2eDataPaths {
     if (!process.env.TEST_WORKER_INDEX || !existsSync(join(fixtureDir, 'main.db'))) {
       rmSync(fixtureDir, { recursive: true, force: true });
       copyFixture(fixtureDir);
+      addExploreFixture(fixtureDir);
     }
     mkdirSync(dataDir, { recursive: true });
     writeFileSync(join(fixtureDir, 'site-config.json'), readFileSync(join(packageRoot, 'e2e', 'fixtures', 'site-config.json'), 'utf-8'));
