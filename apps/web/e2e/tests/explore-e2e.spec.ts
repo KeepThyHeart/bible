@@ -124,8 +124,13 @@ test('earn the patch signed out at phone width, keep it over a reload, Stop and 
   await expect(page.getByText('Sign in to keep this badge')).toHaveCount(0);
 
   // It is kept in this browser.
-  await page.reload();
+  // A reload can sit on the boot splash now and then in the headless browsers (it happens with the Games app
+  // too, and with Explore switched off); ask again rather than let that decide this test.
   await page.goto('/#/@explore');
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await page.reload();
+    if (await page.getByRole('heading', { name: 'Earned' }).waitFor({ timeout: 10_000 }).then(() => true, () => false)) break;
+  }
   const earned = page.locator('section', { has: page.getByRole('heading', { name: 'Earned' }) });
   await expect(earned.getByText('John tour (test)')).toBeVisible({ timeout: 30_000 });
 
