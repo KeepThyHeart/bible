@@ -161,6 +161,8 @@ const METHODS = {
   getPassageView: true,
   createList: true,
   renameList: true,
+  setPassageStarred: true,
+  setListPaused: true,
   deleteList: true,
   getListPracticeStats: true,
   movePassage: true,

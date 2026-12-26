@@ -198,10 +198,10 @@ export function populate(db: Db, rng: () => number): { notes: number[]; unknownM
   plans.forEach((p, i) => ins(db, 'user_reading_progress', { plan_id: p, start_date: '2026-02-0' + (i + 1), current_day: 2, completed_days: '[1]', status: 'active' }));
 
   // memory
-  const mc = ins(db, 'memory_collection', { name: word(), created_at: 1000 });
+  const mc = ins(db, 'memory_collection', { name: word(), created_at: 1000, paused_at: rng() < 0.5 ? 2000 : null });
   for (let i = 1 + int(3); i > 0; i--) {
     const [s, e] = range();
-    const passage = ins(db, 'memory_passage', { collection_id: mc, module_id: pick(['KJV', 'ESV']), start_verse_id: s + i * 100000, end_verse_id: e + i * 100000, reference: word(), verse_count: 1, added_at: 5, recite_on: int(2) });
+    const passage = ins(db, 'memory_passage', { collection_id: mc, module_id: pick(['KJV', 'ESV']), start_verse_id: s + i * 100000, end_verse_id: e + i * 100000, reference: word(), verse_count: 1, added_at: 5, recite_on: int(2), starred_at: rng() < 0.5 ? 3000 : null });
     for (const rung of ['a', 'b']) {
       const card = ins(db, 'memory_card', { passage_id: passage, rung, state: 'learning', interval_step: int(4), due_at: int(1e6), last_score: rng() });
       let lastAttempt = 0;

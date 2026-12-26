@@ -1206,6 +1206,58 @@ describe('persistence across a restart', () => {
 // T5: multiple lists and scope
 // ---------------------------------------------------------------------------
 
+describe('stars and paused lists (schema v5)', () => {
+  it('stars and unstars a passage, and listCollections carries the pause', async () => {
+    const { store, collectionId } = await freshStore();
+    const { passage } = await store.addPassage(passageInput(collectionId, 43003016, 1, 'John 3:16'));
+    expect(passage.starredAt ?? null).toBeNull();
+    await store.setPassageStarred(passage.id, true, NOW);
+    expect((await store.getPassage(passage.id))!.starredAt).toBe(NOW);
+    await store.setPassageStarred(passage.id, false, NOW);
+    expect((await store.getPassage(passage.id))!.starredAt).toBeNull();
+    await store.setListPaused(collectionId, true, NOW);
+    expect((await store.listCollections())[0].pausedAt).toBe(NOW);
+    await store.setListPaused(collectionId, false, NOW);
+    expect((await store.listCollections())[0].pausedAt).toBeNull();
+  });
+
+  it('a star survives removing and re-adding the verse, and moving it to another list', async () => {
+    const { store, collectionId } = await freshStore();
+    const other = await store.createCollection('Other', NOW);
+    const input = passageInput(collectionId, 43003016, 1, 'John 3:16');
+    const { passage } = await store.addPassage(input);
+    await store.setPassageStarred(passage.id, true, NOW);
+    await store.removePassage(passage.id, NOW + 1);
+    const again = await store.addPassage(input);
+    expect(again.revived).toBe(true);
+    expect(again.passage.starredAt).toBe(NOW);
+    const moved = await store.movePassage(again.passage.id, other.id);
+    expect(moved.passage.starredAt).toBe(NOW);
+    expect((await store.getPassage(passage.id))!.starredAt).toBe(NOW);
+  });
+
+  it('a paused list is left out of the all-lists due counts and next card, but not of its own', async () => {
+    const { store, collectionId, harness } = await freshStore();
+    const other = await store.createCollection('Other', NOW);
+    const a = (await store.addPassage(passageInput(collectionId, 43003016, 1, 'John 3:16'))).passage;
+    const b = (await store.addPassage(passageInput(other.id, 19023001, 1, 'Psalm 23:1'))).passage;
+    for (const p of [a, b]) {
+      const card = (await store.listCards(p.id))[0];
+      await store.setCardDueAt(card.id, NOW - 1000);
+    }
+    const all = { kind: 'all' as const };
+    expect(await store.dueCount(all, NOW)).toBe(2);
+    expect(await store.todayReviewCount(all, NOW, NOW - DAY_MS)).toBe(2);
+    await store.setListPaused(other.id, true, NOW);
+    expect(await store.dueCount(all, NOW)).toBe(1);
+    expect(await store.todayReviewCount(all, NOW, NOW - DAY_MS)).toBe(1);
+    expect((await store.nextDueCard(all, NOW))!.passage.id).toBe(a.id);
+    expect(await store.dueCount({ kind: 'list', id: other.id }, NOW)).toBe(1);
+    expect((await store.nextDueCard({ kind: 'list', id: other.id }, NOW))!.passage.id).toBe(b.id);
+    expect(harness).toBeDefined();
+  });
+});
+
 describe('lists (collections)', () => {
   it('sums VERSES, not passage rows, in listCollections', async () => {
     // The plan's own worked example: one three-verse passage must read as 3,
@@ -1443,7 +1495,7 @@ describe('soft delete', () => {
     const { passage } = await store.addPassage(passageInput(collectionId, 43003016, 1, 'John 3:16'));
     await store.removePassage(passage.id, NOW);
     expect(await store.listCollections()).toEqual([
-      { id: collectionId, name: 'My plan', passageCount: 0, verseCount: 0 },
+      { id: collectionId, name: 'My plan', passageCount: 0, verseCount: 0, pausedAt: null },
     ]);
   });
 

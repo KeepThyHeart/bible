@@ -100,7 +100,7 @@ describe('status', () => {
     expect(openApp).toHaveBeenCalledTimes(1);
   });
 
-  it('setScope refreshes the badge, which counts only the focus', async () => {
+  it('the badge ignores the old Practice focus, and pausing a list refreshes it', async () => {
     const { svc, db, pushes } = await startTestService();
     const statuses = () => pushes.filter((p) => p.type === 'status');
     await svc.addVerses({ verseIds: [43003016] });
@@ -110,10 +110,12 @@ describe('status', () => {
     expect(statuses().pop()).toEqual({ type: 'status', status: { due: 1, waiting: 0 } });
 
     await svc.setScope({ scope: { kind: 'list', id: other.id } });
-    expect(statuses().pop()).toEqual({ type: 'status', status: { due: 0, waiting: 0 } });
-    expect(await svc.getStatus()).toEqual({ due: 0, waiting: 0 });
+    expect(await svc.getStatus()).toEqual({ due: 1, waiting: 0 });
 
-    await svc.setScope({ scope: { kind: 'all' } });
+    const first = (await svc.getPlan()).lists.find((l) => l.name !== 'Other')!;
+    await svc.setListPaused({ id: first.id, paused: true });
+    expect(statuses().pop()).toEqual({ type: 'status', status: { due: 0, waiting: 0 } });
+    await svc.setListPaused({ id: first.id, paused: false });
     expect(statuses().pop()).toEqual({ type: 'status', status: { due: 1, waiting: 0 } });
   });
 
@@ -1113,7 +1115,7 @@ describe('0219 queue support', () => {
     expect(await rung()).toMatchObject({ firstPractisedAt: 900, lastPractisedAt: 900 });
   });
 
-  it('the badge drops after practice today, returns the next day, and follows the focus', async () => {
+  it('the badge drops after practice today, returns the next day, and leaves out a paused list', async () => {
     const t0 = new Date(2026, 5, 10, 12, 0, 0).getTime();
     let now = t0;
     const { svc, sql } = await startTestService({ now: () => now });
@@ -1130,11 +1132,11 @@ describe('0219 queue support', () => {
     now = t0 + DAY;
     expect(await svc.getStatus()).toEqual({ due: 3, waiting: 0 });
     now = t0;
-    await svc.setScope({ scope: { kind: 'list', id: second } });
+    await svc.setListPaused({ id: first, paused: true });
     expect(await svc.getStatus()).toEqual({ due: 1, waiting: 0 });
     // recite attempts do not count as practice
     await sql.run(`INSERT INTO memory_card (passage_id, rung, state, due_at) VALUES (?, 'recite', 'new', NULL)`, [p1]);
-    await svc.setScope({ scope: { kind: 'all' } });
+    await svc.setListPaused({ id: first, paused: false });
     await attempt(sql, await cardId(sql, p1, 'recite'), t0 - 100);
     expect(await svc.getStatus()).toEqual({ due: 2, waiting: 0 });
   });

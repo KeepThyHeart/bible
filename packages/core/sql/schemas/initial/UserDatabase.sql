@@ -795,7 +795,8 @@ CREATE INDEX idx_extension_storage_ext ON extension_storage(extension_id);
 CREATE TABLE memory_collection (
      id         INTEGER PRIMARY KEY,
      name       TEXT    NOT NULL,
-     created_at INTEGER NOT NULL
+     created_at INTEGER NOT NULL,
+     paused_at  INTEGER
    );
 
 CREATE TABLE memory_passage (
@@ -810,7 +811,8 @@ CREATE TABLE memory_passage (
      answer_mode    TEXT,
      deleted_at     INTEGER,
      recite_on      INTEGER NOT NULL DEFAULT 0,
-     position       INTEGER
+     position       INTEGER,
+     starred_at     INTEGER
    );
 
 CREATE UNIQUE INDEX memory_passage_range_unique

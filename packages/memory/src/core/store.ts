@@ -14,6 +14,7 @@
 
 import { tc } from './messages';
 import type { MemorySql } from './ports';
+import { NOT_PAUSED } from './notPaused';
 import type {
   AnalyticsView,
   AnswerMode,
@@ -102,6 +103,7 @@ interface PassageRow {
   deleted_at: number | null;
   recite_on?: number | null;
   position?: number | null;
+  starred_at?: number | null;
 }
 
 interface CardRow {
@@ -177,6 +179,7 @@ function toPassage(r: PassageRow): Passage {
     answerMode: r.answer_mode === 'firstLetter' || r.answer_mode === 'fullWord' ? r.answer_mode : null,
     reciteOn: r.recite_on === 1,
     position: r.position ?? null,
+    starredAt: r.starred_at ?? null,
   };
 }
 
@@ -359,6 +362,22 @@ export class MemoryStore {
     await this.db.run(`UPDATE memory_passage SET recite_on = ? WHERE id = ?`, [on ? 1 : 0, passageId]);
   }
 
+  /** Star or unstar a passage (`starred_at` = when, or NULL). Stars only order the verse table. */
+  async setPassageStarred(passageId: number, starred: boolean, now: number): Promise<void> {
+    await this.db.run(`UPDATE memory_passage SET starred_at = ? WHERE id = ?`, [starred ? now : null, passageId]);
+  }
+
+  /** Pause or resume a list (`paused_at` = when, or NULL). */
+  async setListPaused(collectionId: number, paused: boolean, now: number): Promise<void> {
+    await this.db.run(`UPDATE memory_collection SET paused_at = ? WHERE id = ?`, [paused ? now : null, collectionId]);
+  }
+
+  /** Ids of paused lists. */
+  async pausedListIds(): Promise<Set<number>> {
+    const rows = await this.db.query<{ id: number }>(`SELECT id FROM memory_collection WHERE paused_at IS NOT NULL`);
+    return new Set(rows.map((r) => r.id));
+  }
+
   async setPassageAnswerMode(passageId: number, mode: AnswerMode | null): Promise<void> {
     await this.db.run(`UPDATE memory_passage SET answer_mode = ? WHERE id = ?`, [mode, passageId]);
   }
@@ -396,11 +415,13 @@ export class MemoryStore {
       name: string;
       passageCount: number;
       verseCount: number;
+      pausedAt: number | null;
     }>(
       `SELECT c.id                        AS id,
               c.name                      AS name,
               COUNT(p.id)                 AS passageCount,
-              COALESCE(SUM(p.verse_count), 0) AS verseCount
+              COALESCE(SUM(p.verse_count), 0) AS verseCount,
+              c.paused_at                 AS pausedAt
          FROM memory_collection c
          LEFT JOIN memory_passage p ON p.collection_id = c.id AND p.deleted_at IS NULL
         GROUP BY c.id
@@ -411,6 +432,7 @@ export class MemoryStore {
       name: r.name,
       passageCount: Number(r.passageCount),
       verseCount: Number(r.verseCount),
+      pausedAt: r.pausedAt === null || r.pausedAt === undefined ? null : Number(r.pausedAt),
     }));
   }
 
@@ -965,7 +987,7 @@ export class MemoryStore {
    * for recite. Kept apart from `dueCount`, which never counts recite.
    */
   async reciteDueCount(scope: Scope, now: number): Promise<number> {
-    const scopeFilter = scope.kind === 'list' ? `AND p.collection_id = ?` : '';
+    const scopeFilter = scope.kind === 'list' ? `AND p.collection_id = ?` : `AND ${NOT_PAUSED}`;
     const row = await this.db.queryOne<{ n: number }>(
       `SELECT COUNT(*) AS n
          FROM memory_card c
@@ -983,7 +1005,7 @@ export class MemoryStore {
     now: number,
     exclude: number[],
   ): Promise<{ card: Card; passage: Passage } | undefined> {
-    const scopeFilter = scope.kind === 'list' ? `AND p.collection_id = ?` : '';
+    const scopeFilter = scope.kind === 'list' ? `AND p.collection_id = ?` : `AND ${NOT_PAUSED}`;
     const excludeFilter =
       exclude.length > 0 ? `AND p.id NOT IN (${exclude.map(() => '?').join(', ')})` : '';
     const params: number[] = [];
@@ -1063,7 +1085,8 @@ export class MemoryStore {
         `SELECT COUNT(*) AS n
            FROM memory_card c
            JOIN memory_passage p ON p.id = c.passage_id
-          WHERE c.due_at IS NOT NULL AND c.due_at <= ? AND c.rung NOT IN ('recite', 'recall') AND p.deleted_at IS NULL`,
+          WHERE c.due_at IS NOT NULL AND c.due_at <= ? AND c.rung NOT IN ('recite', 'recall') AND p.deleted_at IS NULL
+            AND ${NOT_PAUSED}`,
         [now],
       );
       return row ? row.n : 0;
@@ -1086,7 +1109,8 @@ export class MemoryStore {
    * Approximation: ignores read-time applicability.
    */
   async todayReviewCount(scope: Scope, now: number, dayStart: number): Promise<number> {
-    const listFilter = scope.kind === 'list' ? ' AND p.collection_id = ?' : '';
+    // A paused list is skipped from the all-lists count; opened by itself, it counts.
+    const listFilter = scope.kind === 'list' ? ' AND p.collection_id = ?' : ` AND ${NOT_PAUSED}`;
     const params: number[] = scope.kind === 'list' ? [now, scope.id, dayStart] : [now, dayStart];
     const row = await this.db.queryOne<{ n: number }>(
       `SELECT COUNT(DISTINCT c.passage_id) AS n
@@ -1114,7 +1138,7 @@ export class MemoryStore {
    * would be backwards.
    */
   async nextDueCard(scope: Scope, now: number): Promise<{ card: Card; passage: Passage } | undefined> {
-    const scopeFilter = scope.kind === 'list' ? `AND p.collection_id = ?` : '';
+    const scopeFilter = scope.kind === 'list' ? `AND p.collection_id = ?` : `AND ${NOT_PAUSED}`;
     const params = scope.kind === 'list' ? [now, scope.id] : [now];
     const row = await this.db.queryOne<CardRow>(
       `SELECT c.* FROM memory_card c
@@ -1177,7 +1201,7 @@ export class MemoryStore {
               (SELECT c.due_at FROM memory_card c
                 WHERE c.passage_id = p.id AND c.rung = ?) AS recallDueAt
          FROM memory_passage p
-        WHERE p.deleted_at IS NULL
+        WHERE p.deleted_at IS NULL AND ${NOT_PAUSED}
         ORDER BY p.id`,
       [RECALL_RUNG],
     );
@@ -1286,7 +1310,7 @@ export class MemoryStore {
   async waitingCount(): Promise<number> {
     const row = await this.db.queryOne<{ n: number }>(
       `SELECT COUNT(*) AS n FROM memory_push_card pc JOIN memory_passage p ON p.id = pc.passage_id
-        WHERE pc.state = 'waiting' AND p.deleted_at IS NULL`,
+        WHERE pc.state = 'waiting' AND p.deleted_at IS NULL AND ${NOT_PAUSED}`,
     );
     return row ? row.n : 0;
   }

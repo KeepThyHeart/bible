@@ -116,6 +116,8 @@ export interface ListSummary {
   name: string;
   passageCount: number;
   verseCount: number;
+  /** When the list was paused (schema v5), or `null`/absent when active. */
+  pausedAt?: number | null;
 }
 
 /**
@@ -152,6 +154,8 @@ export interface Passage {
   reciteOn: boolean;
   /** Stored order within its list (schema v4); `null`/absent: not numbered yet (sorted by `addedAt`). */
   position?: number | null;
+  /** When the passage was starred (schema v5), or `null`. Stars only put it first in the verse table. */
+  starredAt?: number | null;
 }
 
 /** A schedulable unit: one passage at one rung. Never locked; always practisable. */
@@ -840,6 +844,8 @@ export type PanelRequest =
   | { type: 'getPassageView'; passageId: number }
   | { type: 'createList'; name: string }
   | { type: 'renameList'; id: number; name: string }
+  | { type: 'setPassageStarred'; passageId: number; starred: boolean }
+  | { type: 'setListPaused'; id: number; paused: boolean }
   /**
    * Delete a list. Refused (a readable error, not a silent no-op) if `id` is
    * the only list left - see `store.ts#deleteCollection`. `movePassagesTo`
@@ -940,6 +946,8 @@ export interface RequestMap {
    */
   createList: PlanView;
   renameList: PlanView;
+  setPassageStarred: PlanView;
+  setListPaused: PlanView;
   deleteList: PlanView;
   /** `total` non-deleted passages in the list; `practiced` have at least one attempt. */
   getListPracticeStats: { total: number; practiced: number };

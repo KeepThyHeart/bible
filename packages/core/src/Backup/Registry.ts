@@ -24,8 +24,10 @@ import type { ISql } from '../Data/Core/ISql';
  *   New tables only, no upgrader.
  * - 4: `memory_passage.position` (stored order of a list, task 0219). Nullable; the v3 upgrader supplies NULL and
  *   `ensureMemoryPassagePosition` numbers the rows after a restore.
+ * - 5: `memory_passage.starred_at` and `memory_collection.paused_at` (task 0287). Nullable (NULL: not starred / not
+ *   paused); the v4 upgraders supply NULL.
  */
-export const USER_SCHEMA_VERSION = 4;
+export const USER_SCHEMA_VERSION = 5;
 
 /**
  * - `content`: what the user wrote or collected; losing it is data loss. Always backed up.
@@ -238,15 +240,16 @@ export const USER_TABLES: readonly TableSpec[] = [
   // foreign keys below. `memory_push_card` is excluded (see EXCLUDED_TABLES).
   {
     name: 'memory_collection', pk: ['id'], autoId: true, cls: 'content', origin: 'both',
-    columns: ['id', 'name', 'created_at'],
+    columns: ['id', 'name', 'created_at', 'paused_at'],
+    upgraders: { 4: (r) => ({ ...r, paused_at: null }) },
     // Lists are matched by name, so merging a backup puts its "Default" passages into the local "Default".
     fks: [], identity: { kind: 'unique', columns: ['name'], conflict: 'keepLocal' },
   },
   {
     name: 'memory_passage', pk: ['id'], autoId: true, cls: 'content', origin: 'both',
     columns: ['id', 'collection_id', 'module_id', 'start_verse_id', 'end_verse_id', 'reference', 'verse_count', 'added_at',
-      'answer_mode', 'deleted_at', 'recite_on', 'position'],
-    upgraders: { 3: (r) => ({ ...r, position: null }) },
+      'answer_mode', 'deleted_at', 'recite_on', 'position', 'starred_at'],
+    upgraders: { 3: (r) => ({ ...r, position: null }), 4: (r) => ({ ...r, starred_at: null }) },
     fks: [{ column: 'collection_id', table: 'memory_collection', sql: true, onMissing: 'drop' }],
     // The DDL's unique index: one range per translation per list.
     identity: { kind: 'unique', columns: ['collection_id', 'module_id', 'start_verse_id', 'end_verse_id'], conflict: 'keepLocal' },

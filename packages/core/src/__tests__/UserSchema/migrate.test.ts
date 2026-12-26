@@ -211,7 +211,7 @@ describe('memory_passage.position (schema version 4, task 0219)', () => {
       { id: 13, collection_id: 2, position: 1 },
       { id: 14, collection_id: 2, position: 0 },
     ]);
-    expect(readUserSchemaVersion(db)).toBe(4);
+    expect(readUserSchemaVersion(db)).toBe(5);
   });
 
   it('breaks added_at ties by id', () => {

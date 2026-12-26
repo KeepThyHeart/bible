@@ -36,7 +36,8 @@ export const MEMORY_DDL: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS memory_collection (
      id         INTEGER PRIMARY KEY,
      name       TEXT    NOT NULL,
-     created_at INTEGER NOT NULL
+     created_at INTEGER NOT NULL,
+     paused_at  INTEGER
    )`,
 
   `CREATE TABLE IF NOT EXISTS memory_passage (
@@ -51,7 +52,8 @@ export const MEMORY_DDL: readonly string[] = [
      answer_mode    TEXT,
      deleted_at     INTEGER,
      recite_on      INTEGER NOT NULL DEFAULT 0,
-     position       INTEGER
+     position       INTEGER,
+     starred_at     INTEGER
    )`,
   // The same range in two translations is two different tasks, so the module is part of the key.
   `CREATE UNIQUE INDEX IF NOT EXISTS memory_passage_range_unique
@@ -143,6 +145,22 @@ export const MEMORY_DDL: readonly string[] = [
 export function installMemorySchema(db: ISql): void {
   for (const statement of MEMORY_DDL) db.execute(statement);
   ensureMemoryPassagePosition(db);
+  ensureMemoryStarAndPause(db);
+}
+
+/**
+ * Add `memory_passage.starred_at` and `memory_collection.paused_at` (schema version 5, task 0287) to a database
+ * that predates them. Both are nullable: NULL means not starred / not paused, so nothing needs backfilling.
+ * Idempotent and safe on every open; does nothing for a table that does not exist.
+ */
+export function ensureMemoryStarAndPause(db: ISql): void {
+  const add = (table: string, column: string): void => {
+    if (!db.queryOne("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", [table])) return;
+    const cols = db.queryAll<{ name: string }>(`PRAGMA table_info(${table})`).map((c) => c.name);
+    if (!cols.includes(column)) db.execute(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER`);
+  };
+  add('memory_passage', 'starred_at');
+  add('memory_collection', 'paused_at');
 }
 
 /**

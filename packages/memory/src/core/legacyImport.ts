@@ -59,7 +59,7 @@ export interface TableMap {
 
 /** Parents before children. Defaults are what each migration's `ADD COLUMN` gave existing rows. */
 export const LEGACY_TABLES: readonly TableMap[] = [
-  { from: 'collection', to: 'memory_collection', columns: { id: undefined, name: undefined, created_at: undefined } },
+  { from: 'collection', to: 'memory_collection', columns: { id: undefined, name: undefined, created_at: undefined, paused_at: null } },
   {
     from: 'passage',
     to: 'memory_passage',
@@ -76,6 +76,7 @@ export const LEGACY_TABLES: readonly TableMap[] = [
       deleted_at: null, // v5
       recite_on: 0, // v6
       position: null, // v4 (filled in by ensureMemoryPassagePosition after the import)
+      starred_at: null, // core schema v5; the extension never had it
     },
   },
   {

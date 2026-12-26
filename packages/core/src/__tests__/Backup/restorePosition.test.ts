@@ -31,8 +31,8 @@ async function v3Archive() {
 describe('restoring a v3 archive', () => {
   it('the registry upgrader supplies a NULL position for a v3 row', () => {
     const spec = tableSpec('memory_passage')!;
-    expect(upgradeRow(spec, { id: 1 }, 3)).toEqual({ id: 1, position: null });
-    expect(upgradeRow(spec, { id: 1, position: 4 }, 4)).toEqual({ id: 1, position: 4 });
+    expect(upgradeRow(spec, { id: 1 }, 3)).toEqual({ id: 1, position: null, starred_at: null });
+    expect(upgradeRow(spec, { id: 1, position: 4 }, 5)).toEqual({ id: 1, position: 4 });
   });
 
   it('replace: rows arrive with NULL positions, then the backfill orders them by added_at', async () => {

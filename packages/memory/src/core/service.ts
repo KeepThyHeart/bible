@@ -600,10 +600,10 @@ export class MemoryService implements MemoryApi {
   }
 
   private async computeStatus(): Promise<MemoryStatus> {
-    // The badge follows the persisted focus and the queue: verses due and not
-    // yet practised today (`status.ts#readMemoryStatus` is the same count).
+    // The badge counts verses due and not yet practised today across every list that is not paused
+    // (`status.ts#readMemoryStatus` is the same count).
     const now = this.now();
-    const due = await this.store.todayReviewCount(await this.store.getScope(), now, localDayStart(now));
+    const due = await this.store.todayReviewCount({ kind: 'all' }, now, localDayStart(now));
     const waiting = this.push ? await this.push.waitingCount() : 0;
     return { due, waiting };
   }
@@ -831,6 +831,23 @@ export class MemoryService implements MemoryApi {
       await this.getRecite().setSettings(args.patch);
       this.planChanged();
       return {};
+    });
+  }
+
+  setPassageStarred(args: Req<'setPassageStarred'>): Promise<PlanView> {
+    return this.guard('setPassageStarred', async () => {
+      await this.store.setPassageStarred(args.passageId, args.starred, this.now());
+      this.planChanged();
+      return this.buildPlanView({ kind: 'all' });
+    });
+  }
+
+  setListPaused(args: Req<'setListPaused'>): Promise<PlanView> {
+    return this.guard('setListPaused', async () => {
+      await this.store.setListPaused(args.id, args.paused, this.now());
+      await this.refreshStatus();
+      this.planChanged();
+      return this.buildPlanView({ kind: 'all' });
     });
   }
 

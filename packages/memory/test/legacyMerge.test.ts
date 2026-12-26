@@ -197,17 +197,23 @@ describe('light status and maintenance', () => {
     const store = new MemoryStore(createSqlPort(t));
     t.db.exec(`INSERT INTO memory_card (passage_id, rung, state, due_at) VALUES (1, 'ordering', 'new', 10)`);
     t.db.exec(`INSERT INTO memory_attempt (card_id, at, score, correct_first, total_steps) VALUES (2, 40, 1, 1, 1)`);
-    const scopes = [{ kind: 'all' as const }, { kind: 'list' as const, id: 5 }, { kind: 'list' as const, id: 1 }];
-    for (const scope of scopes) {
-      t.db.exec(`DELETE FROM memory_setting WHERE key = 'practiceScope'`);
-      t.db.exec(`INSERT INTO memory_setting (key, value) VALUES ('practiceScope', '${JSON.stringify(scope)}')`);
+    // The old Practice focus is no longer read: the badge counts every list that is not paused.
+    t.db.exec(`INSERT INTO memory_setting (key, value) VALUES ('practiceScope', '{"kind":"list","id":5}')`);
+    for (const paused of [false, true]) {
+      t.db.exec(`UPDATE memory_collection SET paused_at = ${paused ? 99 : 'NULL'} WHERE id = 1`);
       for (const [now, dayStart] of [[5, 0], [50, 0], [50, 45], [5000, 45], [5000, 6000]] as const) {
         expect(readMemoryStatus(t, now, dayStart)).toEqual({
-          due: await store.todayReviewCount(scope, now, dayStart),
+          due: await store.todayReviewCount({ kind: 'all' }, now, dayStart),
           waiting: await store.waitingCount(),
         });
       }
     }
+    // With list 1 paused, its passages no longer count.
+    t.db.exec(`UPDATE memory_collection SET paused_at = NULL`);
+    const none = readMemoryStatus(t, 5000, 0);
+    expect(none.due + none.waiting).toBeGreaterThan(0);
+    t.db.exec(`UPDATE memory_collection SET paused_at = 99`);
+    expect(readMemoryStatus(t, 5000, 0)).toEqual({ due: 0, waiting: 0 });
   });
 
   it('reviveMergedPassages brings back only passages that GAINED history newer than their removal', () => {

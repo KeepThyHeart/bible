@@ -527,9 +527,10 @@ export class PushController {
     }
 
     const cards: RecallCardView[] = [];
+    const paused = await store.pausedListIds();
     for (const { row, passageId } of picks) {
       const passage = await store.getPassage(passageId);
-      if (!passage) continue;
+      if (!passage || paused.has(passage.collectionId)) continue;
       let verses: VerseText[] = [];
       try {
         verses = await this.deps.fetchVerses(passage);
@@ -658,7 +659,8 @@ export class PushController {
   /** Ids of live passages that are well learned, from the existing ladder rules. */
   private async wellLearnedIds(): Promise<Set<number>> {
     const { store } = this.deps;
-    const passages = await store.listPassagesInScope({ kind: 'all' });
+    const paused = await store.pausedListIds();
+    const passages = (await store.listPassagesInScope({ kind: 'all' })).filter((p) => !paused.has(p.collectionId));
     const tierRows = byCard(await store.listTierProgress(passages.map((p) => p.id)));
     const out = new Set<number>();
     for (const p of passages) {
