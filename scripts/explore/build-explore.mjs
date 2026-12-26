@@ -1,0 +1,535 @@
+#!/usr/bin/env node
+// Builds an Explore module database (explore_core.db) from a content JSON file and a folder of art.
+//
+//   node scripts/explore/build-explore.mjs --content <json> --art <dir> --out <db>
+//        [--modules-dir <dir>] [--bible-uuid ABBR=uuid ...] [--abbreviation EXPLORE] [--uuid <uuid>]
+//        [--content-version 1] [--license SPDX]
+//
+// Also importable: `buildExplore(options)` and `checkContent(content, options)`.
+// The schema comment block at the end of packages/core/sql/schemas/initial/Explore.sql lists the checks this
+// builder enforces. Every failure names the badge, the section (when there is one) and the reason; nothing is
+// written unless every check passes (the database is built beside the target and renamed into place).
+import { createRequire } from 'node:module';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, renameSync, rmSync, mkdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SCHEMA_PATH = join(repoRoot, 'packages', 'core', 'sql', 'schemas', 'initial', 'Explore.sql');
+const PLAYABLE_WITHOUT_WHO_SAID = new Set(['order', 'blanks', 'odd']);
+const BADGE_SIZES = [720, 160];
+const EMBLEM_SIZE = 160;
+const MAX_ENUMERATED_ELECTIVES = 20;
+
+/** Thrown when any check fails. `errors` holds `{code, badge, section, message}` records. */
+export class ExploreBuildError extends Error {
+  constructor(errors) {
+    super(errors.map((e) => e.message).join('\n'));
+    this.name = 'ExploreBuildError';
+    this.errors = errors;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Art
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Reads `<art_key>-<size>[.local].(png|webp)` files. Returns Map("key|size" -> {artKey,size,mime,data,file}). */
+export function readArtDir(dir) {
+  const art = new Map();
+  if (!dir) return art;
+  for (const file of readdirSync(dir).sort()) {
+    const m = /^(.+)-(\d+)(?:\.local)?\.(png|webp)$/i.exec(file);
+    if (!m) continue;
+    const id = `${m[1]}|${Number(m[2])}`;
+    if (art.has(id)) throw new ExploreBuildError([{ code: 'art-duplicate', badge: null, section: null, message: `art: ${file} duplicates ${art.get(id).file} (same key and size)` }]);
+    art.set(id, { artKey: m[1], size: Number(m[2]), mime: m[3].toLowerCase() === 'png' ? 'image/png' : 'image/webp', data: readFileSync(join(dir, file)), file });
+  }
+  return art;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Bible modules (uuid + verse text)
+// ---------------------------------------------------------------------------------------------------------------
+
+function openDb(file, options) {
+  const Database = createRequire(join(repoRoot, 'package.json'))('better-sqlite3');
+  return new Database(file, options);
+}
+
+/** Scans `dir` for Bible module dbs. Returns Map(ABBR upper -> {uuid, file}). */
+export function scanBibleModules(dir) {
+  const found = new Map();
+  if (!dir) return found;
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith('.db')) continue;
+    let db;
+    try {
+      db = openDb(join(dir, f), { readonly: true });
+      const row = db.prepare('SELECT module_uuid, abbreviation, module_type FROM module_info WHERE info_id = 1').get();
+      if (row && row.module_type === 'bible' && row.abbreviation) found.set(String(row.abbreviation).toUpperCase(), { uuid: row.module_uuid, file: join(dir, f) });
+    } catch { /* not a module db */ } finally { db?.close(); }
+  }
+  return found;
+}
+
+/** A verseText(abbr, verseId) provider reading bible_verse from the scanned Bible dbs. Returns {verseText, close}. */
+export function bibleDirVerseText(bibles) {
+  const open = new Map();
+  const verseText = (abbr, verseId) => {
+    const b = bibles.get(String(abbr).toUpperCase());
+    if (!b) return undefined;
+    let st = open.get(b.file);
+    if (!st) { const db = openDb(b.file, { readonly: true }); st = { db, q: db.prepare('SELECT text FROM bible_verse WHERE verse_id = ?') }; open.set(b.file, st); }
+    return st.q.get(verseId)?.text;
+  };
+  return { verseText, close: () => { for (const s of open.values()) s.db.close(); open.clear(); } };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Checks
+// ---------------------------------------------------------------------------------------------------------------
+
+const isStr = (v) => typeof v === 'string';
+const isInt = (v) => Number.isInteger(v);
+const bookOf = (id) => Math.floor(id / 1_000_000);
+
+function validVerseId(id) {
+  if (!isInt(id) || id <= 0) return false;
+  const book = bookOf(id), chapter = Math.floor(id / 1000) % 1000, verse = id % 1000;
+  return book >= 1 && book <= 66 && chapter >= 1 && verse >= 1;
+}
+
+function normWords(s) {
+  return ` ${String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ')} `;
+}
+
+/**
+ * Runs every check. Returns `{errors, warnings}` (arrays of `{code,badge,section,message}`); never throws on bad content.
+ * options: `art` (Map from readArtDir), `verseText(abbr, verseId)` (optional), `bibleUuids` (ABBR -> uuid, optional).
+ */
+export function checkContent(content, options = {}) {
+  const errors = [];
+  const warnings = [];
+  const art = options.art ?? new Map();
+  const uuids = new Map(Object.entries(options.bibleUuids ?? {}).map(([k, v]) => [k.toUpperCase(), v]));
+  const label = (badge, section) => `badge "${badge ?? '?'}"${section != null ? `, section "${section}"` : ''}`;
+  const err = (code, badge, section, reason) => errors.push({ code, badge, section: section ?? null, message: `${label(badge, section)}: ${reason}` });
+  const warn = (code, badge, section, reason) => warnings.push({ code, badge, section: section ?? null, message: `${label(badge, section)}: ${reason}` });
+
+  if (!content || !Array.isArray(content.badges) || content.badges.length === 0) {
+    err('content-shape', null, null, 'content has no badges array');
+    return { errors, warnings };
+  }
+  let quoteChecked = false, quoteSkipWarned = false;
+  const badgeKeys = new Set();
+  const requiresGraph = new Map();
+
+  for (const b of content.badges) {
+    const bk = b?.key;
+    if (!isStr(bk) || bk.trim() === '') { err('key-empty', bk, null, 'badge key is empty'); continue; }
+    if (badgeKeys.has(bk)) err('key-duplicate', bk, null, 'duplicate badge key');
+    badgeKeys.add(bk);
+    if (!isInt(b.version) || b.version < 1) err('version', bk, null, 'version must be a positive integer');
+    if (!Array.isArray(b.books) || b.books.length === 0 || !b.books.every((x) => isInt(x) && x >= 1 && x <= 66)) err('books', bk, null, 'books must be a non-empty array of book numbers 1-66');
+    const rq = b.review?.questions ?? 10, rp = b.review?.pass ?? 8;
+    if (!isInt(rq) || rq < 1 || !isInt(rp) || rp < 1 || rp > rq) err('review', bk, null, `review pass (${rp}) must be between 1 and questions (${rq})`);
+
+    // Art.
+    if (!isStr(b.art) || b.art === '') err('art-missing', bk, null, 'badge has no art key');
+    else for (const size of BADGE_SIZES) if (!art.has(`${b.art}|${size}`)) err('art-size', bk, null, `art "${b.art}" has no ${size}px picture (a badge's picture needs both 720 and 160)`);
+
+    // Groups.
+    const groups = Array.isArray(b.groups) ? b.groups : [];
+    const groupKeys = new Set();
+    for (const g of groups) {
+      if (!isStr(g?.key) || g.key.trim() === '') { err('key-empty', bk, null, 'a group key is empty'); continue; }
+      if (groupKeys.has(g.key)) err('key-duplicate', bk, null, `duplicate group key "${g.key}"`);
+      groupKeys.add(g.key);
+    }
+
+    // Sections.
+    const sections = Array.isArray(b.sections) ? b.sections : [];
+    if (sections.length === 0) err('no-sections', bk, null, 'badge has no sections');
+    const sectionKeys = new Set();
+    const byKey = new Map();
+    const speakerNames = new Map(); // speaker -> Set(normalized names)
+    for (const [lang, m] of Object.entries(b.people ?? {})) for (const [spk, name] of Object.entries(m ?? {})) {
+      if (!speakerNames.has(spk)) speakerNames.set(spk, new Set());
+      speakerNames.get(spk).add(String(name));
+      void lang;
+    }
+    const usedSpeakers = new Set();
+
+    const checkRange = (r, sk, what) => {
+      if (!Array.isArray(r) || r.length !== 2 || !validVerseId(r[0]) || !validVerseId(r[1])) { err('range-invalid', bk, sk, `${what} range ${JSON.stringify(r)} is not [start, end] of valid verse ids`); return false; }
+      if (r[1] < r[0]) { err('range-order', bk, sk, `${what} range ${r[0]}-${r[1]} ends before it starts`); return false; }
+      if (bookOf(r[0]) !== bookOf(r[1])) { err('range-book', bk, sk, `${what} range ${r[0]}-${r[1]} crosses into another book`); return false; }
+      if (Array.isArray(b.books) && !b.books.includes(bookOf(r[0]))) warn('range-outside-books', bk, sk, `${what} range ${r[0]}-${r[1]} is outside the badge's books ${JSON.stringify(b.books)}`);
+      return true;
+    };
+
+    for (const s of sections) {
+      const sk = s?.key;
+      if (!isStr(sk) || sk.trim() === '') { err('key-empty', bk, null, 'a section key is empty'); continue; }
+      if (sectionKeys.has(sk)) err('key-duplicate', bk, sk, 'duplicate section key');
+      sectionKeys.add(sk); byKey.set(sk, s);
+      if (!groupKeys.has(s.group)) err('group-unknown', bk, sk, `group "${s.group}" does not exist`);
+      if (!Array.isArray(s.passages) || s.passages.length === 0) err('no-passage', bk, sk, 'section has no passage range');
+      for (const [role, list] of [['passage', s.passages], ['reading', s.reading], ['key verse', s.keyVerses], ['no_blank', s.noBlank]]) {
+        if (list != null && !Array.isArray(list)) { err('range-invalid', bk, sk, `${role} ranges must be an array`); continue; }
+        for (const r of list ?? []) checkRange(r, sk, role);
+      }
+      const acts = Array.isArray(s.activities) ? s.activities : [];
+      const kinds = acts.map((a) => (isStr(a) ? a : a?.kind));
+      if (acts.length === 0) err('no-activity', bk, sk, 'section has no activity');
+      for (const k of kinds) if (!isStr(k) || k.trim() === '') err('kind-invalid', bk, sk, `activity kind ${JSON.stringify(k)} must be a non-empty string`);
+      const points = Array.isArray(s.points) ? s.points : [];
+      const pointKeys = new Set();
+      for (const p of points) {
+        if (!isStr(p?.key) || p.key.trim() === '') { err('key-empty', bk, sk, 'a point key is empty'); continue; }
+        if (pointKeys.has(p.key)) err('key-duplicate', bk, sk, `duplicate point key "${p.key}"`);
+        pointKeys.add(p.key);
+        checkRange(p.range, sk, `point "${p.key}"`);
+      }
+      if (kinds.includes('order') && points.length < 3) err('order-points', bk, sk, `activity "order" needs three or more points but the section has ${points.length}`);
+      if (acts.length > 0 && !kinds.some((k) => PLAYABLE_WITHOUT_WHO_SAID.has(k))) err('no-playable-fallback', bk, sk, 'section has no order, blanks or odd activity, so it is unplayable when who_said is unavailable');
+      if (s.review != null) {
+        const q = s.review.questions, p = s.review.pass;
+        if (!isInt(q) || q < 1 || !isInt(p) || p < 0 || p > q) err('section-review', bk, sk, `section review pass (${p}) must be between 0 and questions (${q})`);
+      }
+
+      // Quotes.
+      const quoteKeys = new Set();
+      for (const q of s.quotes ?? []) {
+        if (!isStr(q?.key) || q.key.trim() === '') { err('key-empty', bk, sk, 'a quote key is empty'); continue; }
+        if (quoteKeys.has(q.key)) err('key-duplicate', bk, sk, `duplicate quote key "${q.key}"`);
+        quoteKeys.add(q.key);
+        if (!validVerseId(q.verse)) { err('range-invalid', bk, sk, `quote "${q.key}" verse ${q.verse} is not a valid verse id`); continue; }
+        if (!isStr(q.speaker) || q.speaker === '') { err('key-empty', bk, sk, `quote "${q.key}" has no speaker`); continue; }
+        usedSpeakers.add(q.speaker);
+        for (const [abbr, text] of Object.entries(q.text ?? {})) {
+          if (!isStr(text) || text.trim() === '') { err('quote-text-empty', bk, sk, `quote "${q.key}" text for ${abbr} is empty`); continue; }
+          if (!uuids.has(abbr.toUpperCase())) err('bible-uuid', bk, sk, `quote "${q.key}": no module_uuid for Bible "${abbr}" (give --bible-uuid ${abbr}=<uuid> or --modules-dir with its module)`);
+          const names = [q.speaker, ...(speakerNames.get(q.speaker) ?? [])];
+          const nt = normWords(text);
+          for (const n of names) if (normWords(n).trim() && nt.includes(normWords(n))) { err('quote-names-speaker', bk, sk, `quote "${q.key}" (${abbr}) names its speaker "${n}"`); break; }
+          if (typeof options.verseText === 'function') {
+            quoteChecked = true;
+            const verse = options.verseText(abbr, q.verse);
+            if (verse == null) err('quote-verse-missing', bk, sk, `quote "${q.key}": ${abbr} has no text for verse ${q.verse}`);
+            else if (!normWords(verse).includes(nt)) err('quote-not-in-verse', bk, sk, `quote "${q.key}" (${abbr}) is not word for word in verse ${q.verse}`);
+          } else if (!quoteSkipWarned) {
+            quoteSkipWarned = true;
+            warn('quote-check-skipped', bk, sk, 'no Bible text available: quote word-for-word check skipped');
+          }
+        }
+      }
+    }
+    void quoteChecked;
+
+    // People strings that name nobody who speaks.
+    for (const spk of speakerNames.keys()) if (!usedSpeakers.has(spk)) warn('person-unused', bk, null, `person "${spk}" is named but has no quote`);
+    for (const s of sections) for (const q of s?.quotes ?? []) if (isStr(q?.speaker) && !speakerNames.has(q.speaker)) warn('speaker-unnamed', bk, s.key, `quote "${q.key}" speaker "${q.speaker}" has no name in any language, so it is never used`);
+
+    // After / requires.
+    const locked = new Map(); // section -> Set(locked afters)
+    for (const s of sections) {
+      if (!isStr(s?.key)) continue;
+      for (const a of s.after ?? []) {
+        const ak = isStr(a) ? a : (a?.section ?? a?.key);
+        const isLocked = isStr(a) ? false : !!a?.locked;
+        if (!sectionKeys.has(ak)) { err('after-unknown', bk, s.key, `after "${ak}" is not a section of this badge`); continue; }
+        if (ak === s.key) { err('after-self', bk, s.key, 'a section cannot come after itself'); continue; }
+        if (isLocked) { if (!locked.has(s.key)) locked.set(s.key, new Set()); locked.get(s.key).add(ak); }
+      }
+    }
+    // Cycle among locked rows.
+    const cycleAt = findCycle(sections.map((s) => s?.key).filter(isStr), (k) => [...(locked.get(k) ?? [])]);
+    if (cycleAt) err('after-cycle', bk, cycleAt.start, `locked "after" rows form a cycle: ${cycleAt.path.join(' -> ')}`);
+    const reqs = Array.isArray(b.requires) ? b.requires : [];
+    for (const r of reqs) if (!isStr(r) || r === '') err('key-empty', bk, null, 'a requires key is empty'); else if (r === bk) err('requires-self', bk, null, 'a badge cannot require itself');
+    requiresGraph.set(bk, reqs.filter(isStr));
+
+    // Levels.
+    const levels = Array.isArray(b.levels) ? b.levels : [];
+    const electiveSections = sections.filter((s) => isStr(s?.key) && !s.required);
+    const requiredSections = sections.filter((s) => isStr(s?.key) && s.required);
+    if (levels.length === 0) err('no-levels', bk, null, 'badge has no levels');
+    let prev = 0;
+    levels.forEach((l, i) => {
+      if (l?.level !== i + 1) err('level-number', bk, null, `levels must run 1, 2, 3...; level at position ${i + 1} is ${JSON.stringify(l?.level)}`);
+      if (!isInt(l?.electives) || l.electives < 0) { err('level-electives', bk, null, `level ${l?.level} electives must be a non-negative integer`); return; }
+      if (l.electives < prev) err('level-decrease', bk, null, `level ${l.level} asks for ${l.electives} electives, fewer than level ${l.level - 1} (${prev})`);
+      prev = Math.max(prev, l.electives);
+      if (l.electives > electiveSections.length) err('level-too-many', bk, null, `level ${l.level} asks for ${l.electives} electives but the badge has only ${electiveSections.length} elective sections`);
+      if (l.level === 1 && l.emblem) err('level1-emblem', bk, null, 'level 1 is the patch itself and cannot have an emblem');
+      if (l.emblem) {
+        const e = l.emblem;
+        if (!isStr(e.art) || e.art === '' || typeof e.x !== 'number' || typeof e.y !== 'number') err('emblem-shape', bk, null, `level ${l.level} emblem needs art, x and y`);
+        else if (!art.has(`${e.art}|${EMBLEM_SIZE}`)) err('art-size', bk, null, `level ${l.level} emblem art "${e.art}" has no ${EMBLEM_SIZE}px picture`);
+      }
+      if (l.review != null) {
+        const { questions: q, pass: p } = l.review;
+        if (!isInt(q) || q < 1 || !isInt(p) || p < 1 || p > q) err('review', bk, null, `level ${l.level} review pass (${p}) must be between 1 and questions (${q})`);
+      }
+      // Group minimums.
+      const mins = l.groupMinimums ?? {};
+      let sum = 0;
+      for (const [g, m] of Object.entries(mins)) {
+        if (!groupKeys.has(g)) { err('group-unknown', bk, null, `level ${l.level} group minimum names unknown group "${g}"`); continue; }
+        if (!isInt(m) || m < 1) { err('group-minimum', bk, null, `level ${l.level} minimum for group "${g}" must be a positive integer`); continue; }
+        sum += m;
+        const have = electiveSections.filter((s) => s.group === g).length;
+        if (have < m) err('group-too-few', bk, null, `level ${l.level} needs ${m} electives from group "${g}" but it has only ${have}`);
+      }
+      if (sum > l.electives) err('group-sum', bk, null, `level ${l.level} group minimums add up to ${sum}, more than its ${l.electives} electives`);
+
+      // Review capacity.
+      const lq = l.review?.questions ?? rq;
+      if (requiredSections.length > lq) err('review-cover', bk, requiredSections[lq]?.key, `level ${l.level} review of ${lq} questions cannot cover each of the ${requiredSections.length} required sections once`);
+      const reqQ = requiredSections.reduce((n, s) => n + (s.review?.questions ?? 0), 0);
+      const topElect = electiveSections.map((s) => s.review?.questions ?? 0).sort((a, c) => c - a).slice(0, l.electives);
+      const worst = reqQ + topElect.reduce((n, x) => n + x, 0);
+      if (worst > lq) {
+        const culprit = [...sections].filter((s) => s?.review).sort((a, c) => c.review.questions - a.review.questions)[0];
+        err('review-fit', bk, culprit?.key, `level ${l.level}: section review minimums of the largest sections that could be drawn together add up to ${worst} questions, more than the review's ${lq}`);
+      }
+    });
+    for (const s of sections) if (s?.review && isStr(s.key) && isInt(s.review.questions) && s.review.questions > rq) err('section-review-too-big', bk, s.key, `section review of ${s.review.questions} questions exceeds the badge review of ${rq}`);
+
+    // Reachability under locked order.
+    if (!cycleAt && locked.size > 0) checkReachability(b, sections, levels, locked, err, warn);
+
+    // Emblem art key existence is covered above; verify every string-bearing item exists is implied by construction
+    // (strings are generated from the structure), except people, handled as warnings.
+  }
+
+  // requires cycle across badges in this content (keys outside the content are fine: any installed module's badge).
+  const reqCycle = findCycle([...requiresGraph.keys()], (k) => (requiresGraph.get(k) ?? []).filter((x) => requiresGraph.has(x)));
+  if (reqCycle) err('requires-cycle', reqCycle.start, null, `requires form a cycle: ${reqCycle.path.join(' -> ')}`);
+
+  return { errors, warnings };
+}
+
+function findCycle(nodes, next) {
+  const state = new Map();
+  const stack = [];
+  const visit = (n) => {
+    state.set(n, 1); stack.push(n);
+    for (const m of next(n)) {
+      if (state.get(m) === 1) return { start: m, path: [...stack.slice(stack.indexOf(m)), m] };
+      if (!state.has(m)) { const r = visit(m); if (r) return r; }
+    }
+    state.set(n, 2); stack.pop();
+    return null;
+  };
+  for (const n of nodes) if (!state.has(n)) { const r = visit(n); if (r) return r; }
+  return null;
+}
+
+function checkReachability(b, sections, levels, locked, err, warn) {
+  const bk = b.key;
+  const keyed = sections.filter((s) => isStr(s?.key));
+  const closure = new Map();
+  const closureOf = (k) => {
+    if (closure.has(k)) return closure.get(k);
+    const out = new Set();
+    closure.set(k, out);
+    for (const a of locked.get(k) ?? []) { out.add(a); for (const x of closureOf(a)) out.add(x); }
+    return out;
+  };
+  const required = keyed.filter((s) => s.required);
+  const electives = keyed.filter((s) => !s.required);
+  const forced = new Set();
+  let forcedBy = null;
+  for (const r of required) for (const a of closureOf(r.key)) { if (!forced.has(a)) forced.add(a); }
+  const forcedElectives = electives.filter((s) => forced.has(s.key));
+  for (const r of required) if ([...closureOf(r.key)].some((a) => electives.some((e) => e.key === a))) { forcedBy = r.key; break; }
+  const free = electives.filter((s) => !forced.has(s.key));
+  for (const l of levels) {
+    if (!isInt(l?.electives) || l.electives > electives.length) continue;
+    const need = l.electives - forcedElectives.length;
+    if (need < 0) { err('locked-unreachable', bk, forcedBy, `level ${l.level} is unreachable: required sections wait (locked) on ${forcedElectives.length} electives, more than the level's ${l.electives}`); continue; }
+    if (free.length > MAX_ENUMERATED_ELECTIVES) { warn('reachability-skipped', bk, null, 'too many electives to enumerate; locked reachability only partly checked'); continue; }
+    const mins = Object.entries(l.groupMinimums ?? {}).filter(([, m]) => isInt(m));
+    const freeDeps = free.map((s) => [...closureOf(s.key)].map((k) => free.findIndex((f) => f.key === k)).filter((i) => i >= 0));
+    let ok = false;
+    const n = free.length;
+    for (let mask = 0; mask < (1 << n) && !ok; mask++) {
+      let count = 0;
+      for (let i = 0; i < n; i++) if (mask & (1 << i)) count++;
+      if (count !== need) continue;
+      let closed = true;
+      for (let i = 0; i < n && closed; i++) if (mask & (1 << i)) for (const d of freeDeps[i]) if (!(mask & (1 << d))) { closed = false; break; }
+      if (!closed) continue;
+      if (mins.every(([g, m]) => forcedElectives.filter((s) => s.group === g).length + free.filter((s, i) => (mask & (1 << i)) && s.group === g).length >= m)) ok = true;
+    }
+    if (!ok) {
+      const lockedKeys = [...locked.keys()];
+      err('locked-unreachable', bk, lockedKeys[0] ?? null, `level ${l.level} is unreachable: locked "after" order leaves no valid choice of ${l.electives} electives (sections waiting on others: ${lockedKeys.join(', ')})`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Writing
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Expands `-- @include <path>` lines the same way packages/core/src/Data/Schema/loadSchemaSql.ts does. */
+export function loadSchemaSql(file = SCHEMA_PATH, depth = 0) {
+  if (depth > 8) throw new Error(`schema include depth exceeded at ${file}`);
+  const dir = dirname(file);
+  return readFileSync(file, 'utf8').replace(/^[ \t]*--[ \t]*@include[ \t]+(\S+)[ \t]*$/gmu, (_m, p) => loadSchemaSql(resolve(dir, p), depth + 1));
+}
+
+function writeDb(content, art, tmpPath, info, bibleUuids) {
+  const db = openDb(tmpPath);
+  try {
+    db.pragma('journal_mode = DELETE');
+    db.exec(loadSchemaSql());
+    const sha = createHash('sha256').digest('hex'); // the explore content map has no shapes: the digest of nothing
+    db.prepare(`INSERT INTO module_info (info_id, module_uuid, module_type, abbreviation, full_name, format, content_version, content_sha256, language_code, license_spdx)
+                VALUES (1, ?, 'explore', ?, ?, 'explore-module', ?, ?, 'en', ?)`)
+      .run(info.uuid, info.abbreviation, info.fullName, info.contentVersion, sha, info.license ?? null);
+    const uuids = new Map(Object.entries(bibleUuids).map(([k, v]) => [k.toUpperCase(), v]));
+    const usedArt = new Set();
+    const insArt = db.prepare('INSERT INTO explore_art (art_key, size, mime, data) VALUES (?, ?, ?, ?)');
+    const addArt = (key, size) => {
+      const id = `${key}|${size}`;
+      if (usedArt.has(id)) return;
+      usedArt.add(id);
+      const a = art.get(id);
+      insArt.run(a.artKey, a.size, a.mime, a.data);
+    };
+    const insBadge = db.prepare('INSERT INTO explore_badge (badge_key, version, sort_order, books, difficulty, art_key, review_questions, review_pass, review_status, reviewed_by) VALUES (?,?,?,?,?,?,?,?,?,?)');
+    const insReq = db.prepare('INSERT INTO explore_requires (badge_key, requires_key) VALUES (?,?)');
+    const insGroup = db.prepare('INSERT INTO explore_group (badge_key, group_key, sort_order) VALUES (?,?,?)');
+    const insSection = db.prepare('INSERT INTO explore_section (badge_key, section_key, group_key, sort_order, required, review_questions, review_pass) VALUES (?,?,?,?,?,?,?)');
+    const insAfter = db.prepare('INSERT INTO explore_after (badge_key, section_key, after_key, locked) VALUES (?,?,?,?)');
+    const insRange = db.prepare('INSERT INTO explore_range (badge_key, section_key, role, sort_order, verse_start, verse_end) VALUES (?,?,?,?,?,?)');
+    const insPoint = db.prepare('INSERT INTO explore_point (badge_key, section_key, point_key, sort_order, verse_start, verse_end) VALUES (?,?,?,?,?,?)');
+    const insQuote = db.prepare('INSERT INTO explore_quote (badge_key, section_key, quote_key, verse_id, speaker_key) VALUES (?,?,?,?,?)');
+    const insQuoteText = db.prepare('INSERT INTO explore_quote_text (badge_key, section_key, quote_key, bible_uuid, text) VALUES (?,?,?,?,?)');
+    const insAct = db.prepare('INSERT INTO explore_activity (badge_key, section_key, activity_key, kind, sort_order, options) VALUES (?,?,?,?,?,?)');
+    const insLevel = db.prepare('INSERT INTO explore_level (badge_key, level, electives, review_questions, review_pass, emblem_art_key, emblem_x, emblem_y) VALUES (?,?,?,?,?,?,?,?)');
+    const insLevelGroup = db.prepare('INSERT INTO explore_level_group (badge_key, level, group_key, minimum) VALUES (?,?,?,?)');
+    const insString = db.prepare('INSERT INTO explore_string (badge_key, lang, scope, item, field, text) VALUES (?,?,?,?,?,?)');
+    const str = (bk, scope, item, field, map) => { for (const [lang, text] of Object.entries(map ?? {})) if (isStr(text) && text !== '') insString.run(bk, lang, scope, item, field, text); };
+
+    db.transaction(() => {
+      content.badges.forEach((b, bi) => {
+        const bk = b.key;
+        addArt(b.art, 720); addArt(b.art, 160);
+        insBadge.run(bk, b.version, bi, JSON.stringify(b.books), b.difficulty ?? null, b.art, b.review?.questions ?? 10, b.review?.pass ?? 8, b.reviewStatus ?? 'unreviewed', b.reviewedBy ?? null);
+        for (const r of b.requires ?? []) insReq.run(bk, r);
+        str(bk, 'badge', '', 'title', b.title); str(bk, 'badge', '', 'summary', b.summary);
+        (b.groups ?? []).forEach((g, gi) => { insGroup.run(bk, g.key, gi); str(bk, 'group', g.key, 'title', g.title); str(bk, 'group', g.key, 'summary', g.summary); });
+        for (const [lang, m] of Object.entries(b.people ?? {})) for (const [spk, name] of Object.entries(m)) insString.run(bk, lang, 'person', spk, 'title', name);
+        b.sections.forEach((s, si) => {
+          insSection.run(bk, s.key, s.group, si, s.required ? 1 : 0, s.review?.questions ?? null, s.review?.pass ?? null);
+          str(bk, 'section', s.key, 'title', s.title); str(bk, 'section', s.key, 'summary', s.summary);
+        });
+        for (const s of b.sections) {
+          for (const [role, list] of [['passage', s.passages], ['reading', s.reading], ['key', s.keyVerses], ['no_blank', s.noBlank]])
+            (list ?? []).forEach((r, i) => insRange.run(bk, s.key, role, i, r[0], r[1]));
+          (s.points ?? []).forEach((p, i) => { insPoint.run(bk, s.key, p.key, i, p.range[0], p.range[1]); str(bk, 'point', `${s.key}/${p.key}`, 'title', p.title); });
+          const seen = new Map();
+          (s.activities ?? []).forEach((a, i) => {
+            const kind = isStr(a) ? a : a.kind;
+            const n = (seen.get(kind) ?? 0) + 1; seen.set(kind, n);
+            const options = !isStr(a) && a.options ? JSON.stringify(a.options) : null;
+            insAct.run(bk, s.key, n === 1 ? kind : `${kind}-${n}`, kind, i, options);
+          });
+          for (const a of s.after ?? []) insAfter.run(bk, s.key, isStr(a) ? a : (a.section ?? a.key), isStr(a) ? 0 : (a.locked ? 1 : 0));
+          for (const q of s.quotes ?? []) {
+            insQuote.run(bk, s.key, q.key, q.verse, q.speaker);
+            for (const [abbr, text] of Object.entries(q.text ?? {})) insQuoteText.run(bk, s.key, q.key, uuids.get(abbr.toUpperCase()), text);
+          }
+        }
+        for (const l of b.levels) {
+          if (l.emblem) addArt(l.emblem.art, EMBLEM_SIZE);
+          insLevel.run(bk, l.level, l.electives, l.review?.questions ?? null, l.review?.pass ?? null, l.emblem?.art ?? null, l.emblem?.x ?? null, l.emblem?.y ?? null);
+          for (const [g, m] of Object.entries(l.groupMinimums ?? {})) insLevelGroup.run(bk, l.level, g, m);
+          str(bk, 'level', String(l.level), 'title', l.title); str(bk, 'level', String(l.level), 'summary', l.summary);
+        }
+      });
+    })();
+    const fk = db.pragma('foreign_key_check');
+    if (fk.length) throw new Error(`foreign key check failed: ${JSON.stringify(fk)}`);
+    db.exec('VACUUM');
+  } finally { db.close(); }
+}
+
+/**
+ * Builds the module. options:
+ *   content (object) | contentPath, artDir | art (Map), out, modulesDir, bibleUuids {ABBR: uuid},
+ *   verseText(abbr, verseId) (optional; defaults to reading Bible dbs in modulesDir), abbreviation, uuid, fullName,
+ *   contentVersion, license.
+ * Returns `{out, warnings, counts}`. Throws ExploreBuildError (and writes nothing) if any check fails.
+ */
+export function buildExplore(options) {
+  const content = options.content ?? JSON.parse(readFileSync(options.contentPath, 'utf8'));
+  const art = options.art ?? readArtDir(options.artDir);
+  const scanned = scanBibleModules(options.modulesDir);
+  const bibleUuids = { ...Object.fromEntries([...scanned].map(([k, v]) => [k, v.uuid])), ...(options.bibleUuids ?? {}) };
+  let verseText = options.verseText;
+  let closer = null;
+  if (!verseText && scanned.size > 0) { const p = bibleDirVerseText(scanned); verseText = p.verseText; closer = p.close; }
+  let result;
+  try { result = checkContent(content, { art, verseText, bibleUuids }); } finally { closer?.(); }
+  if (result.errors.length) throw new ExploreBuildError(result.errors);
+
+  const out = resolve(options.out);
+  mkdirSync(dirname(out), { recursive: true });
+  const tmp = `${out}.tmp-${process.pid}`;
+  rmSync(tmp, { force: true });
+  try {
+    writeDb(content, art, tmp, {
+      uuid: options.uuid ?? randomUUID(), abbreviation: options.abbreviation ?? 'EXPLORE', fullName: options.fullName ?? 'Explore',
+      contentVersion: String(options.contentVersion ?? content.contentVersion ?? '1'), license: options.license,
+    }, bibleUuids);
+    rmSync(out, { force: true });
+    renameSync(tmp, out);
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    throw e;
+  }
+  const db = openDb(out, { readonly: true });
+  const count = (t) => db.prepare(`SELECT count(*) FROM ${t}`).pluck().get();
+  const counts = Object.fromEntries(['explore_badge', 'explore_section', 'explore_activity', 'explore_range', 'explore_point', 'explore_quote', 'explore_quote_text', 'explore_string', 'explore_art'].map((t) => [t, count(t)]));
+  db.close();
+  return { out, warnings: result.warnings, counts };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// CLI
+// ---------------------------------------------------------------------------------------------------------------
+
+function parseArgs(argv) {
+  const o = { bibleUuids: {} };
+  const flags = { '--content': 'contentPath', '--art': 'artDir', '--out': 'out', '--modules-dir': 'modulesDir', '--abbreviation': 'abbreviation', '--uuid': 'uuid', '--content-version': 'contentVersion', '--license': 'license', '--full-name': 'fullName' };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--bible-uuid') { const [abbr, uuid] = String(argv[++i] ?? '').split('='); if (!abbr || !uuid) throw new Error('--bible-uuid expects ABBR=uuid'); o.bibleUuids[abbr] = uuid; }
+    else if (flags[a]) o[flags[a]] = argv[++i];
+    else throw new Error(`unknown argument ${a}`);
+  }
+  for (const r of ['contentPath', 'out']) if (!o[r]) throw new Error(`missing --${r === 'contentPath' ? 'content' : r}`);
+  return o;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const opts = parseArgs(process.argv.slice(2));
+    if (!existsSync(opts.contentPath)) throw new Error(`content file not found: ${opts.contentPath}`);
+    const res = buildExplore(opts);
+    for (const w of res.warnings) console.warn(`warning: ${w.message}`);
+    console.log(`built ${res.out}: ${JSON.stringify(res.counts)}`);
+  } catch (e) {
+    if (e instanceof ExploreBuildError) { console.error(`${e.errors.length} problem(s), nothing written:`); for (const x of e.errors) console.error(`  error: ${x.message}`); }
+    else console.error(`error: ${e.message}`);
+    process.exit(1);
+  }
+}
