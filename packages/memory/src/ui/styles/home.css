@@ -85,7 +85,7 @@
 /* List cards */
 .sm-app .sm-listgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
   gap: var(--sm-s3);
   margin: 0;
   padding: 0;

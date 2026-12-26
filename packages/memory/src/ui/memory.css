@@ -83,12 +83,12 @@
 
   --sm-input-bg: var(--kth-input-bg, var(--theme-input-bg, #ffffff));
   --sm-input-border: var(--kth-input-border, var(--theme-input-border, #d1d5db));
-  --sm-input-text: var(--theme-input-text, #2c2c2c);
+  --sm-input-text: var(--kth-text, var(--theme-input-text, #2c2c2c));
   --sm-input-placeholder: var(--theme-input-placeholder, #9ca3af);
 
   --sm-control-bg: var(--kth-bg-active, var(--theme-control-bg, #e5e7eb));
   --sm-control-hover: var(--theme-control-hover, #d1d5db);
-  --sm-control-text: var(--theme-control-text, #374151);
+  --sm-control-text: var(--kth-text, var(--theme-control-text, #374151));
 
   /* --- Typography ------------------------------------------------------ */
   /* `--global-font-scale` is the host's accessibility zoom. Folding it in
@@ -165,12 +165,12 @@
 
     --sm-input-bg: var(--kth-input-bg, var(--theme-input-bg, #232347));
     --sm-input-border: var(--kth-input-border, var(--theme-input-border, #4a4a70));
-    --sm-input-text: var(--theme-input-text, #e0e0e0);
+    --sm-input-text: var(--kth-text, var(--theme-input-text, #e0e0e0));
     --sm-input-placeholder: var(--theme-input-placeholder, #8282a0);
 
     --sm-control-bg: var(--kth-bg-active, var(--theme-control-bg, #2d2d55));
     --sm-control-hover: var(--theme-control-hover, #3a3a6b);
-    --sm-control-text: var(--theme-control-text, #d5d5e8);
+    --sm-control-text: var(--kth-text, var(--theme-control-text, #d5d5e8));
   }
 }
 

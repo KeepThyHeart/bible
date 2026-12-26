@@ -15,7 +15,7 @@ import { reciteEnabled } from '../core/features';
 import { verseStatus } from '../core/today';
 import type { ListSummary, PassageView, PlanView, Rung } from '../core/types';
 import type { ActivityBlock } from '../core/progress';
-import { blocksFocusin, blocksKeydown, blockTag, notNeededBlock, renderBlockLegend, renderBlockSquare, startBlock } from './activityBlocks';
+import { blocksFocusin, blocksKeydown, blockTag, blockWord, notNeededBlock, renderBlockLegend, renderBlockSquare, startBlock } from './activityBlocks';
 import { openAddVerseDialog } from './addVerseDialog';
 import { button, el } from './dom';
 import { menu, translationTag } from './components';
@@ -161,9 +161,10 @@ export function renderVersesSection(host: PanelHost, plan: PlanView, opts: Verse
     }
     legend.hidden = false;
     const ctx: RowCtx = { host, lists, listName, now, showList, derived: { ...derived, sorted: rows }, byId: new Map(), plan };
+    const reciteReady = plan.speech?.state === 'ready';
     const table = el('table', {
       class: 'kth-table sm-verses-table',
-      attrs: { 'aria-label': tr('memory.ui.verses.rowsLabel', 'Your verses'), 'aria-rowcount': String(rows.length + 1) },
+      attrs: { 'aria-label': tr('memory.ui.verses.rowsLabel', 'Your verses'), 'aria-rowcount': String(rows.length + 1), ...(reciteReady ? {} : { 'data-recite-na': '' }) },
     });
     table.appendChild(renderHead(ctx));
     const body = el('tbody');
@@ -251,7 +252,7 @@ function renderHead(ctx: RowCtx): HTMLElement {
   for (const rung of ctx.derived.columns) {
     const name = RUNG_LABEL[rung];
     cells.push(
-      th('sm-verses-col-block', [el('span', { text: blockTag(rung), attrs: { 'aria-hidden': 'true' } }), el('span', { class: 'sm-sr-only', text: name })], {
+      th('sm-verses-col-block', [el('span', { class: 'sm-col-short', text: blockTag(rung), attrs: { 'aria-hidden': 'true' } }), el('span', { class: 'sm-col-long', text: blockWord(rung), attrs: { 'aria-hidden': 'true' } }), el('span', { class: 'sm-sr-only', text: name })], {
         title: name,
         'data-rung': rung,
       }),
@@ -390,7 +391,7 @@ function renderRow(ctx: RowCtx, pv: PassageView, highlighted: boolean): HTMLElem
     const block = blockOf(ctx, pv, rung);
     const tabStop = !tabStopGiven && block.startable;
     if (tabStop) tabStopGiven = true;
-    cells.push(el('td', { class: 'kth-table__cell sm-verses-col-block' }, [renderBlockSquare(block, { tabStop })]));
+    cells.push(el('td', { class: 'kth-table__cell sm-verses-col-block', attrs: { 'data-rung': rung } }, [renderBlockSquare(block, { tabStop })]));
   }
   cells.push(
     el('td', {

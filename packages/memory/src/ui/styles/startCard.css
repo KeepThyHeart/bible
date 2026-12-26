@@ -158,13 +158,6 @@
   color: var(--sm-accent);
 }
 
-.sm-app .sm-dd-radio,
-.sm-app .sm-dd-check {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--sm-s2);
-  cursor: pointer;
-}
 
 .sm-app .sm-dd-group {
   display: flex;

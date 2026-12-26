@@ -36,6 +36,11 @@
   }
 }
 
+.sm-app:is(:root[data-theme='dark'] *) .sm-verses,
+.sm-app:is(:root[data-theme='midnight'] *) .sm-verses,
+.sm-app:is(:root[data-theme='high-contrast'] *) .sm-verses,
+.sm-app:is(:root[data-theme='slate'] *) .sm-verses,
+.sm-app:is(:root[data-theme='sunset'] *) .sm-verses,
 .sm-app[data-theme='dark'] .sm-verses {
   --sm-sq-border: #9ca3af;
   --sm-sq-gray: #4b5563;
@@ -354,11 +359,48 @@
   }
 
   .sm-app .sm-verses-table .sm-act-sq {
-    inline-size: 1.35rem;
-    block-size: 1.35rem;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
   }
 
   .sm-app .sm-verses-table .sm-verses-col-acts {
     inline-size: 1.75rem;
+  }
+}
+
+/* Table headings: the activity's word on a wide table, its short tag on a narrow one. */
+.sm-app .sm-verses-table .sm-col-long {
+  display: none;
+}
+
+@container sm-verses (min-width: 46rem) {
+  .sm-app .sm-verses-table .sm-col-long {
+    display: inline;
+  }
+
+  .sm-app .sm-verses-table .sm-col-short {
+    display: none;
+  }
+}
+
+/* Phone width: the reference wraps instead of being cut, and a Recite column that cannot be used goes first. */
+@container sm-verses (max-width: 30rem) {
+  .sm-app .sm-verses-table .sm-verses-col-ref {
+    max-inline-size: none;
+    white-space: normal;
+    overflow-wrap: break-word;
+    inline-size: auto;
+    min-inline-size: 6.5rem;
+  }
+
+  .sm-app .sm-verses-table .sm-verse-ref {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    text-align: start;
+  }
+
+  .sm-app .sm-verses-table[data-recite-na] [data-rung='recite'] {
+    display: none;
   }
 }

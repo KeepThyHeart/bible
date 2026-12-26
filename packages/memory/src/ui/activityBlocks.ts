@@ -35,6 +35,24 @@ export function blockTag(rung: ActivityBlock['rung']): string {
   }
 }
 
+/** The word for an activity in a wide table heading (the short tag is for narrow ones). */
+export function blockWord(rung: ActivityBlock['rung']): string {
+  switch (rung) {
+    case 'ordering':
+      return tr('memory.ui.blocks.wordOrdering', 'Order');
+    case 'refmatch':
+      return tr('memory.ui.blocks.wordRefmatch', 'Match');
+    case 'blanks':
+      return tr('memory.ui.blocks.wordBlanks', 'Blanks');
+    case 'firstletters':
+      return tr('memory.ui.blocks.wordFirstLetters', 'Letters');
+    case 'refprovide':
+      return tr('memory.ui.blocks.wordRefprovide', 'Name');
+    default:
+      return tr('memory.ui.blocks.wordRecite', 'Recite');
+  }
+}
+
 /** The one-line accessible summary of a block, also used for the square's title. */
 export function blockSummary(block: ActivityBlock): string {
   const name = RUNG_LABEL[block.rung];

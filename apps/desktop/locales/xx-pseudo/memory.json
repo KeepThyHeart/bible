@@ -733,5 +733,11 @@
   "memory.ui.home.pausedLists": "⟦Þåüšéð ļîšţš ···⟧",
   "memory.ui.home.pausedHint": "⟦Þåüšéð ļîšţš åŕé ļéƒţ øüţ øƒ þŕåçţîçé åñð ŕéɱîñðéŕš. ···············⟧",
   "memory.ui.shell.backToLists": "⟦Ɓåçķ ţø åļļ ļîšţš ·····⟧",
-  "memory.ui.shell.breadcrumb": "⟦Ɓŕéåðçŕüɱƀ ···⟧"
+  "memory.ui.shell.breadcrumb": "⟦Ɓŕéåðçŕüɱƀ ···⟧",
+  "memory.ui.blocks.wordOrdering": "⟦Øŕðéŕ ··⟧",
+  "memory.ui.blocks.wordRefmatch": "⟦Ṁåţçĥ ··⟧",
+  "memory.ui.blocks.wordBlanks": "⟦Ɓļåñķš ··⟧",
+  "memory.ui.blocks.wordFirstLetters": "⟦Ļéţţéŕš ··⟧",
+  "memory.ui.blocks.wordRefprovide": "⟦Ñåɱé ··⟧",
+  "memory.ui.blocks.wordRecite": "⟦Ŕéçîţé ··⟧"
 }

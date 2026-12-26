@@ -269,13 +269,16 @@ export function renderStartCard(host: PanelHost, plan: PlanView, opts: StartCard
         ['custom', tr('memory.ui.card.modeCustom', 'Custom'), tr('memory.ui.card.modeCustomHint', 'Choose the verses, activities and lists.')],
       ] as const
     ).map(([value, name, hint]) => {
-      const input = el('input', { type: 'radio', attrs: { name: 'sm-mode', 'data-mode': value } });
+      const input = el('input', { type: 'radio', class: 'kth-check__input', attrs: { name: 'sm-mode', 'data-mode': value } });
       input.checked = settings.mode === value;
       input.addEventListener('change', () => {
         save({ ...settings, mode: value });
         reopen();
       });
-      return el('label', { class: 'sm-dd-radio' }, [input, el('span', {}, [el('b', { text: name }), el('br'), el('span', { class: 'sm-hint', text: hint })])]);
+      return el('label', { class: 'kth-check sm-dd-radio' }, [
+        input,
+        el('span', { class: 'kth-check__label' }, [el('b', { text: name }), el('br'), el('span', { class: 'kth-check__hint', text: hint })]),
+      ]);
     });
     panel.append(...radios);
 
@@ -283,16 +286,16 @@ export function renderStartCard(host: PanelHost, plan: PlanView, opts: StartCard
       const group = (legend: string, children: HTMLElement[]): HTMLElement =>
         el('fieldset', { class: 'sm-dd-group' }, [el('legend', { text: legend }), ...children]);
       const check = (text: string, on: boolean, change: (v: boolean) => void, extra?: string): HTMLElement => {
-        const input = el('input', { type: 'checkbox' });
+        const input = el('input', { type: 'checkbox', class: 'kth-check__input' });
         input.checked = on;
         input.addEventListener('change', () => change(input.checked));
-        return el('label', { class: 'sm-dd-check' }, [input, el('span', { text: extra ? `${text} (${extra})` : text })]);
+        return el('label', { class: 'kth-check sm-dd-check' }, [input, el('span', { class: 'kth-check__label', text: extra ? `${text} (${extra})` : text })]);
       };
       const radio = (text: string, value: VerseMix): HTMLElement => {
-        const input = el('input', { type: 'radio', attrs: { name: 'sm-verses' } });
+        const input = el('input', { type: 'radio', class: 'kth-check__input', attrs: { name: 'sm-verses' } });
         input.checked = settings.verses === value;
         input.addEventListener('change', () => save({ ...settings, verses: value }));
-        return el('label', { class: 'sm-dd-check' }, [input, el('span', { text })]);
+        return el('label', { class: 'kth-check sm-dd-check' }, [input, el('span', { class: 'kth-check__label', text })]);
       };
       panel.appendChild(
         group(tr('memory.ui.card.groupVerses', 'Verses'), [

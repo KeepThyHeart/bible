@@ -58,6 +58,8 @@ export function MemoryApp() {
             return createReferenceFilter(text, engine);
           },
           title: t('apps.memory.title', 'Memory'),
+          // A list page has its own "Back to all lists": hide the phone bar's Back to Study meanwhile.
+          onSubpage: (on) => { if (on) container.parentElement?.setAttribute('data-subpage', ''); else container.parentElement?.removeAttribute('data-subpage'); },
         });
       } catch (e) {
         console.warn('[memory] could not start:', e);

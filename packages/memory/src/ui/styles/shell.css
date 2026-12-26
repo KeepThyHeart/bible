@@ -4,6 +4,8 @@
 
 /* The page is the scroller (the sticky practice dock is offset by its padding). */
 .sm-app .sm-shell {
+  /* The content column is 60rem (the shared reading cap is 46rem), so three list cards fit across. */
+  --_kth-app-page-max: 60rem;
   --sm-main-pad: var(--kth-space-4, 16px);
   scrollbar-gutter: stable;
   container-type: inline-size;

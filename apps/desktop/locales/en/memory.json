@@ -733,5 +733,11 @@
   "memory.ui.home.pausedLists": "Paused lists",
   "memory.ui.home.pausedHint": "Paused lists are left out of practice and reminders.",
   "memory.ui.shell.backToLists": "Back to all lists",
-  "memory.ui.shell.breadcrumb": "Breadcrumb"
+  "memory.ui.shell.breadcrumb": "Breadcrumb",
+  "memory.ui.blocks.wordOrdering": "Order",
+  "memory.ui.blocks.wordRefmatch": "Match",
+  "memory.ui.blocks.wordBlanks": "Blanks",
+  "memory.ui.blocks.wordFirstLetters": "Letters",
+  "memory.ui.blocks.wordRefprovide": "Name",
+  "memory.ui.blocks.wordRecite": "Recite"
 }

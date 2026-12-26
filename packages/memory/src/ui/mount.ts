@@ -77,6 +77,8 @@ export interface MemoryUiOptions {
   locale?: string;
   /** The reusable verse selector (`@bible/ui` `mountVerseSelector`); absent: a plain text field. */
   verseSelector?: VerseSelectorPort;
+  /** Told when the screen is a list page (true) or Home (false), so a host can hide its own Back button meanwhile. */
+  onSubpage?: (on: boolean) => void;
   /** Matches a typed reference such as "1co 12" against verse ranges (`createReferenceFilter`); absent: plain text match. */
   referenceFilter?: ReferenceFilterPort;
   /** The page heading; default "Memory". */
@@ -495,6 +497,7 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
     if (key === headerKey) return;
     headerKey = key;
     shell.setHeader(header);
+    options.onSubpage?.(header.kind === 'list');
   }
   let headerKey = '';
 
@@ -1083,6 +1086,7 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
     dispose(): void {
       if (disposed) return;
       stopLongTasks();
+      options.onSubpage?.(false);
       unsubscribe();
       unsubscribeData();
       win.clearTimeout(loadingTimer);

@@ -17,3 +17,8 @@
   // The UI's app page is the scroller.
   overflow: hidden;
 }
+
+// A list page has its own "Back to all lists": one Back at a time, so the phone bar's Back to Study hides.
+.app-topbar:has(+ .memory-app[data-subpage]) .app-topbar__back {
+  visibility: hidden;
+}
