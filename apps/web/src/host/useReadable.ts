@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
 interface Readable<T> {
   getSnapshot(): T;
@@ -8,17 +8,18 @@ interface Readable<T> {
 /** Subscribe a component to a core `ReadableStore`. */
 export function useReadable<T>(store: Readable<T>): T {
   const [, force] = useState(0);
+  const snapshot = store.getSnapshot();
+  // What this render showed. Compared on subscribing too: a store that changed between the render and the
+  // effect (a cached app activating in the same tick as the shell's first render) must still re-render, or the
+  // stage stays empty until something else changes.
+  const shown = useRef(snapshot);
+  shown.current = snapshot;
   useEffect(() => {
-    let last = store.getSnapshot();
     const check = () => {
-      const next = store.getSnapshot();
-      if (next !== last) {
-        last = next;
-        force((n) => n + 1);
-      }
+      if (store.getSnapshot() !== shown.current) force((n) => n + 1);
     };
     check();
     return store.subscribe(check);
   }, [store]);
-  return store.getSnapshot();
+  return snapshot;
 }
