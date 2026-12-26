@@ -39,9 +39,19 @@ export interface ExploreGenContext {
 
 export type GenResult =
   | { ok: true; item: ExploreItem; kind: ExploreItemKind }
-  | { ok: false; reason: 'missing-text' | 'too-few' | 'unsupported' };
+  /**
+   * `missing-text`: the version lacks the passage; `too-few`/`unsupported`: it cannot be made from this content.
+   * Those three mean "not playable in this version". `error`: the text could not be fetched (a network error):
+   * temporary, never counted as unplayable.
+   */
+  | { ok: false; reason: GenFailure };
 
-const fail = (reason: 'missing-text' | 'too-few' | 'unsupported'): GenResult => ({ ok: false, reason });
+export type GenFailure = 'missing-text' | 'too-few' | 'unsupported' | 'error';
+
+/** True for the reasons that mean this activity cannot be played in the version in use. */
+export const isUnplayable = (r: GenFailure): boolean => r !== 'error';
+
+const fail = (reason: GenFailure): GenResult => ({ ok: false, reason });
 
 /** The kind actually played: `who_said` stands in as `odd` until it is built (phase 4). */
 export function playedKind(kind: string): ExploreItemKind | null {
@@ -133,13 +143,13 @@ export async function makeExploreOrder(ctx: ExploreGenContext): Promise<GenResul
 // ---------------------------------------------------------------------------------------------------------------
 // blanks
 
-/** Key verses first, then the other verses of the passages; never inside a `no_blank` range. */
-function blankOrder(ctx: ExploreGenContext, index: VerseIndex): VerseId[] {
+/** The section's key verses, and (only for a version where none can be used) its other verses; never inside a `no_blank` range. */
+function blankOrder(ctx: ExploreGenContext, index: VerseIndex): { keys: VerseId[]; rest: VerseId[] } {
   const noBlank = ctx.section.noBlank ?? [];
   const keys = index.versesIn(ctx.section.keyVerses);
   const rest = index.versesIn(ctx.section.ranges).filter((id) => !keys.includes(id));
   const ok = (id: VerseId) => !rangesContain(noBlank, id);
-  return [...shuffled(keys.filter(ok), ctx.rng), ...shuffled(rest.filter(ok), ctx.rng)];
+  return { keys: shuffled(keys.filter(ok), ctx.rng), rest: shuffled(rest.filter(ok), ctx.rng) };
 }
 
 export async function makeExploreBlanks(ctx: ExploreGenContext): Promise<GenResult> {
@@ -147,11 +157,15 @@ export async function makeExploreBlanks(ctx: ExploreGenContext): Promise<GenResu
   const chapters = new Chapters(ctx.text, ctx.translation);
   const wanted = typeof ctx.section.activities.find((a) => a.kind === 'blanks')?.options?.count === 'number'
     ? Math.max(1, Math.min(5, Math.trunc(ctx.section.activities.find((a) => a.kind === 'blanks')!.options!.count as number))) : 2;
-  const order = blankOrder(ctx, index);
-  if (order.length === 0) return fail('too-few');
-  const fresh = order.filter((id) => !ctx.recent?.has(`blanks:${ctx.section.key}:${id}`));
-  const candidates = fresh.length ? fresh : order;
+  const { keys: keyIds, rest: restIds } = blankOrder(ctx, index);
+  if (keyIds.length + restIds.length === 0) return fail('too-few');
+  // Fresh verses first; a verse asked before is asked again rather than leaving the key verses.
+  const freshFirst = (ids: VerseId[]) => [
+    ...ids.filter((id) => !ctx.recent?.has(`blanks:${ctx.section.key}:${id}`)),
+    ...ids.filter((id) => ctx.recent?.has(`blanks:${ctx.section.key}:${id}`)),
+  ];
   let sawText = false;
+  const attempt = async (candidates: VerseId[]): Promise<GenResult | null> => {
   for (const id of candidates.slice(0, 12)) {
     const v = await chapters.verse(id);
     if (!v) continue;
@@ -185,7 +199,10 @@ export async function makeExploreBlanks(ctx: ExploreGenContext): Promise<GenResu
       },
     };
   }
-  return fail(sawText ? 'too-few' : 'missing-text');
+  return null;
+  };
+  // The other verses only when no key verse can be used in this version.
+  return (await attempt(freshFirst(keyIds))) ?? (await attempt(freshFirst(restIds))) ?? fail(sawText ? 'too-few' : 'missing-text');
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -245,8 +262,7 @@ export async function makeExploreOdd(ctx: ExploreGenContext): Promise<GenResult>
 /** Make one item for an activity of the section. Unknown kinds give `unsupported`. */
 export function makeExploreItem(ctx: ExploreGenContext, activity: ActivityDef | string): Promise<GenResult> {
   const kind = playedKind(typeof activity === 'string' ? activity : activity.kind);
-  if (kind === 'order') return makeExploreOrder(ctx);
-  if (kind === 'blanks') return makeExploreBlanks(ctx);
-  if (kind === 'odd') return makeExploreOdd(ctx);
-  return Promise.resolve(fail('unsupported'));
+  const made = kind === 'order' ? makeExploreOrder(ctx) : kind === 'blanks' ? makeExploreBlanks(ctx) : kind === 'odd' ? makeExploreOdd(ctx) : null;
+  if (!made) return Promise.resolve(fail('unsupported'));
+  return made.catch(() => fail('error')); // the text port threw: a failed fetch, not a missing passage
 }

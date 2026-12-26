@@ -131,6 +131,14 @@ export class ExploreProgressStore {
     await this.port.put([{ collection: COLLECTION_BADGES, key: badge, value: { on, at } satisfies BadgeFlagRow }]);
   }
 
+  /** Writes the section row (unless one exists): a section finished by the activities playable in the version in use. */
+  async finishSection(badge: string, section: string, version: number, at: string = this.now()): Promise<boolean> {
+    const sKey = sectionKey(badge, section);
+    if ((await this.port.list(COLLECTION_SECTIONS)).some((r) => r.key === sKey && parseFinishRow(r.value))) return false;
+    await this.port.put([{ collection: COLLECTION_SECTIONS, key: sKey, value: { at, version } satisfies FinishRow }]);
+    return true;
+  }
+
   /**
    * An activity was finished. Writes the activity row unless one exists, and when this was the
    * last playable activity of the section, the section row unless one exists. Written at once.

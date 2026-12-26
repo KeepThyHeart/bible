@@ -194,6 +194,28 @@ export class ExploreController {
     return { sectionDone: done && !wasDone };
   }
 
+  /**
+   * Finishes a section whose other activities cannot be made in the Bible version in use: call it once the
+   * activities that could be played are all finished. The skipped ones are not stored as finished.
+   */
+  async completeSection(badgeKey: string, sectionKeyName: string): Promise<void> {
+    const b = this.badge(badgeKey);
+    const section = b?.def.sections.find((s) => s.key === sectionKeyName);
+    if (!b || !section) return;
+    const sKey = sectionKey(badgeKey, section.key);
+    if (this.progress.sections.has(sKey)) return;
+    const at = this.now();
+    this.progress.sections.set(sKey, { at, version: b.def.version });
+    this.changed();
+    try {
+      await this.deps.store.finishSection(badgeKey, section.key, b.def.version, at);
+    } catch (e) {
+      this.progress.sections.delete(sKey);
+      this.changed();
+      throw e;
+    }
+  }
+
   /** One warm-up question about another finished elective of the badge: not counted, not stored. Null when none. */
   async warmUp(badgeKey: string, sectionKeyName: string): Promise<{ section: SectionDef; item: ExploreItem } | null> {
     const b = this.badge(badgeKey);

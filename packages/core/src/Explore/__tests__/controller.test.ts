@@ -130,5 +130,24 @@ describe('ExploreController', () => {
     await ctl.finishActivity('kth.test', 's1', 'order');
     expect(ctl.home().lists.workingOn).toHaveLength(1);
   });
+  it('completeSection finishes a section without storing the skipped activity', async () => {
+    const { ctl, port } = await make();
+    await ctl.finishActivity('kth.test', 's2', 'order');
+    await ctl.finishActivity('kth.test', 's2', 'blanks');
+    expect(ctl.sectionState('kth.test', def().def.sections[1]!).state).toBe('inProgress');
+    await ctl.completeSection('kth.test', 's2');
+    expect(ctl.sectionState('kth.test', def().def.sections[1]!).state).toBe('done');
+    expect(port.rows.has('sections\nkth.test/s2')).toBe(true);
+    expect(port.rows.has('activities\nkth.test/s2/odd')).toBe(false);
+  });
+  it('a failed fetch is reported as a temporary error, not as a missing passage', async () => {
+    const ctl = new ExploreController({
+      loadBadges: async () => [def()], store: new ExploreProgressStore(memoryPort()), bookName: String, readerBible: () => 'KJV',
+      text: { getChapter: async () => { throw new Error('network'); } },
+    });
+    await ctl.load('en');
+    const r = await ctl.makeItem('kth.test', 's1', 'order');
+    expect(r).toEqual({ ok: false, reason: 'error' });
+  });
 });
 void seq;

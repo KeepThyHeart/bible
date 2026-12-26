@@ -147,10 +147,12 @@ export function OrderQuestion({ run, useTitles, labels, onChange, onNext }: Orde
       )}
       {!run.done && (
         <div className="kth-practice__box" ref={boxRef}>
-          <div className="kth-practice__box-head">
-            <strong>{pickPrompt}</strong>
-            {gap && run.end - run.start < cards.length && <span className="kth-practice__muted">{fillLabel(labels.gapNote, { n: run.end - run.start })}</span>}
-          </div>
+          {(pickPrompt || (gap && run.end - run.start < cards.length)) && (
+            <div className="kth-practice__box-head">
+              {pickPrompt && <strong>{pickPrompt}</strong>}
+              {gap && run.end - run.start < cards.length && <span className="kth-practice__muted">{fillLabel(labels.gapNote, { n: run.end - run.start })}</span>}
+            </div>
+          )}
           {!gap && choices.map((i) => (
             <button
               key={i}

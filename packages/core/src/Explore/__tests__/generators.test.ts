@@ -94,7 +94,7 @@ describe('blanks', () => {
     it.answers.forEach((a) => run.use(it.bank.indexOf(a)));
     expect(run.done).toBe(true);
   });
-  it('never blanks inside a no_blank range; moves on to other verses when key verses are used or excluded', async () => {
+  it('never blanks inside a no_blank range; stays on the key verses even when they were asked before', async () => {
     const noBlank = { ...joseph, noBlank: [{ start: vid(1, 50, 15), end: vid(1, 50, 21) }] };
     for (let seed = 1; seed < 12; seed++) {
       const r = await makeExploreBlanks(ctx({ section: noBlank, rng: seq(seed) }));
@@ -105,7 +105,7 @@ describe('blanks', () => {
     const recent = new Set([`blanks:joseph:${vid(1, 50, 20)}`]);
     const r = await makeExploreBlanks(ctx({ recent }));
     if (!r.ok) throw new Error();
-    expect(r.item.verseIds[0]).not.toBe(vid(1, 50, 20));
+    expect(r.item.verseIds[0]).toBe(vid(1, 50, 20)); // a repeat, not another verse
   });
   it('fetches only the chapters it needs, and reports missing text', async () => {
     const p = port();
@@ -115,7 +115,8 @@ describe('blanks', () => {
   });
   it('a version with other numbering (verses missing) still works from what exists', async () => {
     const r = await makeExploreBlanks(ctx({ text: port({ drop: (id) => id === vid(1, 50, 20) }) }));
-    expect(r.ok).toBe(true);
+    if (!r.ok) throw new Error('not ok');
+    expect(r.item.verseIds[0]).not.toBe(vid(1, 50, 20)); // no usable key verse in this version: another verse of the section
   });
 });
 
