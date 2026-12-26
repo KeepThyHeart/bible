@@ -717,5 +717,6 @@
   "memory.ui.card.countsMore": "{more, plural, other {# 节经文}}可练习",
   "memory.ui.common.nextLaterToday": "今天稍后",
   "memory.ui.card.countsBothToday": "{review, plural, other {# 节经文}}待复习，今天有 {fresh} 节新经文",
-  "memory.ui.card.countsNewToday": "今天有{fresh, plural, other {# 节新经文}}"
+  "memory.ui.card.countsNewToday": "今天有{fresh, plural, other {# 节新经文}}",
+  "memory.ui.card.ranOut": "目前就这些，没有更多待复习的内容。"
 }

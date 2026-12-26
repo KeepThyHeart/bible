@@ -717,5 +717,6 @@
   "memory.ui.card.countsMore": "{more, plural, one {# آیه} other {# آیه}} برای تمرین",
   "memory.ui.common.nextLaterToday": "بعداً امروز",
   "memory.ui.card.countsBothToday": "{review, plural, one {# آیه} other {# آیه}} برای مرور، {fresh} تازه امروز",
-  "memory.ui.card.countsNewToday": "{fresh, plural, one {# آیهٔ تازه} other {# آیهٔ تازه}} امروز"
+  "memory.ui.card.countsNewToday": "{fresh, plural, one {# آیهٔ تازه} other {# آیهٔ تازه}} امروز",
+  "memory.ui.card.ranOut": "فعلاً همین بود. چیز دیگری موعدش نرسیده است."
 }

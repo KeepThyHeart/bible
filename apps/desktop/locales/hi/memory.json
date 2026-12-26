@@ -717,5 +717,6 @@
   "memory.ui.card.countsMore": "{more, plural, one {# पद} other {# पद}} अभ्यास के लिए",
   "memory.ui.common.nextLaterToday": "आज बाद में",
   "memory.ui.card.countsBothToday": "{review, plural, one {# पद} other {# पद}} दोहराने के लिए, आज {fresh} नए",
-  "memory.ui.card.countsNewToday": "आज {fresh, plural, one {# नया पद} other {# नए पद}}"
+  "memory.ui.card.countsNewToday": "आज {fresh, plural, one {# नया पद} other {# नए पद}}",
+  "memory.ui.card.ranOut": "अभी के लिए बस इतना ही। और कुछ दोहराने का समय नहीं आया है।"
 }

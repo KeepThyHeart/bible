@@ -1,16 +1,16 @@
 /**
- * Memory performance E2E (task 0219, design-r2 section 1c, subtask P0). Skipped unless `MEMORY_PERF=1`.
+ * Memory performance E2E (task 0219, rewritten in 0287 for the one-Home layout). Skipped unless `MEMORY_PERF=1`.
  *
- * Seeds 300 verses over the module bridge (ranges of John 3 and Psalm 23 from the committed fixture),
- * practices 40 of them through the API, then cycles the tabs Home > Practice > My verses > Settings (whose
- * first section is Lists) > My verses five times, opens three verse pages, starts practice from the Practice
- * tab twice, changes the List filter five times and leaves and reopens Memory (which opens on Home) twice.
- * The UI's own marks (`packages/memory/src/ui/perf.ts`) do the timing: `memory:screen:<view name>` measures
- * (home, queue, verses, settings, verse, practice), and `window.__memoryPerf` (requests, long tasks).
+ * Seeds 300 verses over the module bridge (ranges of John 3 and Psalm 23 from the committed fixture) into two
+ * lists, practices 40 of them through the API, then opens a list page and goes back to Home five times, opens
+ * three verse pages from Home, starts a practice from the Start card twice, changes the list picker of All verses
+ * five times and leaves and reopens Memory twice. The UI's own marks (`packages/memory/src/ui/perf.ts`) do the
+ * timing: `memory:screen:<view name>` measures (home, list, verse, practice), and `window.__memoryPerf`
+ * (requests, long tasks).
  *
  * It prints one table (median and p95 per screen, requests per switch, long tasks). Set `MEMORY_PERF_OUT`
  * to also write the numbers as JSON. With `MEMORY_PERF_AFTER=1` it asserts p95 under 100 ms and 0 requests
- * per tab switch after the first load (Settings excepted).
+ * per switch after the first load.
  */
 
 import { writeFileSync } from 'node:fs';
@@ -31,7 +31,7 @@ function memory(window: Page) {
 async function openMemory(window: Page) {
   await window.locator('[data-app-id="memory"]').first().click();
   const mem = memory(window);
-  await expect(mem.getByRole('tablist', { name: 'Memory' })).toBeVisible();
+  await expect(mem.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
   return mem;
 }
 
@@ -142,53 +142,42 @@ test.describe('Memory performance', () => {
   test.skip(!ENABLED, 'set MEMORY_PERF=1 to run');
   test.setTimeout(20 * 60_000);
 
-  test('tab cycle, verse pages, practice start, List filter, reopen', async ({ window }) => {
-    // --- seed ---------------------------------------------------------------------------------
+  test('home and list page cycle, verse pages, practice start, list picker, reopen', async ({ window }) => {
+    const refs = references(TOTAL_VERSES);
+    const listA = (await memoryCall<{ lists: Array<{ id: number; name: string }> }>(window, 'createList', { name: 'Perf A' })).lists.find((l) => l.name === 'Perf A')!.id;
+    const listB = (await memoryCall<{ lists: Array<{ id: number; name: string }> }>(window, 'createList', { name: 'Perf B' })).lists.find((l) => l.name === 'Perf B')!.id;
     const ids: number[] = [];
-    for (const reference of references(TOTAL_VERSES)) {
-      const reply = await memoryCall<{ passage: { id: number } }>(window, 'addPassage', { reference });
+    for (const [i, reference] of refs.entries()) {
+      const reply = await memoryCall<{ passage: { id: number } }>(window, 'addPassage', { reference, collectionId: i % 2 === 0 ? listA : listB });
       ids.push(reply.passage.id);
     }
     for (const id of ids.slice(0, PRACTICED)) await practiceByApi(window, id);
 
-    // --- measure ------------------------------------------------------------------------------
     const samples: Sample[] = [];
     let mem = await openMemory(window);
-    // The screen's h2 (visually hidden on Home); the page h1 is drawn before the data lands.
-    await expect(mem.locator('h2.sm-screen-title').first()).toBeAttached();
+    await expect(mem.locator('.sm-listcard').first()).toBeVisible();
     await window.evaluate(() => performance.clearMeasures());
 
-    const tab = (name: string) => mem.getByRole('tab', { name, exact: true });
-    // [tab label, `memory:screen:` view name, action]; the Practice tab's view is `queue`.
-    const steps: Array<[string, string, () => Promise<void>]> = [
-      ['Home', 'home', () => tab('Home').click()],
-      ['Practice', 'queue', () => tab('Practice').click()],
-      ['My verses', 'verses', () => tab('My verses').click()],
-      ['Settings', 'settings', () => tab('Settings').click()],
-      ['My verses', 'verses', () => tab('My verses').click()],
-    ];
-    // Leave the tab we start on (Home), so the first click of the cycle is a real switch.
-    await tab('Settings').click();
+    const card = (name: string) => mem.locator('.sm-listcard', { has: window.locator('.sm-listcard-name', { hasText: new RegExp(`^${name}$`) }) }).locator('.sm-listcard-name');
+    const back = mem.getByRole('button', { name: 'Back to all lists' });
     for (let cycle = 0; cycle < CYCLES; cycle++) {
-      for (const [label, screen, action] of steps) {
-        const s = await timed(window, `cycle ${label}`, screen, action);
-        samples.push({ ...s, step: cycle === 0 ? `first ${label}` : `cycle ${label}` });
+      for (const name of ['Perf A', 'Perf B']) {
+        const open = await timed(window, 'open list page', 'list', () => card(name).click());
+        samples.push({ ...open, step: cycle === 0 ? 'first open list page' : 'open list page' });
+        const home = await timed(window, 'back to Home', 'home', () => back.click());
+        samples.push({ ...home, step: cycle === 0 ? 'first back to Home' : 'back to Home' });
       }
     }
 
-    // Verse pages: open three from My verses, close each.
-    await tab('My verses').click();
     for (let i = 0; i < 3; i++) {
       const open = mem.locator('tbody tr.sm-verse-row').nth(i * 7).locator('button.sm-verse-ref');
       samples.push(await timed(window, 'verse page', 'verse', () => open.click()));
-      const back = mem.locator('button.kth-back');
-      await timed(window, 'back to My verses', 'verses', () => back.click());
+      const backBtn = mem.locator('button.kth-back');
+      await timed(window, 'back from verse page', 'home', () => backBtn.click());
     }
 
-    // Practice from the Practice tab, twice (Escape ends it).
     for (let i = 0; i < 2; i++) {
-      await tab('Practice').click();
-      const start = mem.getByRole('button', { name: /^(Start|Continue)$/ }).first();
+      const start = mem.getByRole('button', { name: 'Start', exact: true });
       if ((await start.count()) === 0) break;
       const before = await read(window, 'practice');
       await start.click();
@@ -198,18 +187,20 @@ test.describe('Memory performance', () => {
       await window.keyboard.press('Escape');
     }
 
-    // List filter, five changes.
-    await tab('My verses').click();
-    const filter = mem.locator('select#sm-verses-list');
+    const filter = mem.getByRole('combobox', { name: 'List' });
     if ((await filter.count()) > 0) {
       const options = await filter.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
       for (let i = 0; i < 5; i++) {
-        const value = options[(i + 1) % options.length]!; // starts on a change from (All)
-        samples.push(await timed(window, 'List filter', 'verses', () => filter.selectOption(value).then(() => undefined)));
+        const value = options[(i + 1) % options.length]!; // starts on a change from All lists
+        const before = await read(window, 'home');
+        const t0 = Date.now();
+        await filter.selectOption(value);
+        await expect(mem.locator('.sm-verse-row').first()).toBeVisible();
+        const after = await read(window, 'home');
+        samples.push({ step: 'list picker', screen: 'home', ms: Date.now() - t0, requests: after.requests - before.requests, longTasks: after.longTasks - before.longTasks, longTaskMaxMs: after.longTaskMaxMs });
       }
     }
 
-    // Leave and reopen Memory twice (it opens on Home).
     for (let i = 0; i < 2; i++) {
       await closeMemory(window);
       const before = await read(window, 'home');
@@ -239,10 +230,10 @@ test.describe('Memory performance', () => {
     if (OUT) writeFileSync(OUT, JSON.stringify({ verses: TOTAL_VERSES, practiced: PRACTICED, rows, samples }, null, 2));
 
     if (AFTER) {
-      for (const r of rows.filter((x) => x.name.startsWith('cycle '))) {
+      for (const r of rows.filter((x) => x.name.startsWith('open list page') || x.name.startsWith('back to Home'))) {
         expect(r.p95Ms, `${r.name} p95`).toBeLessThan(100);
-        // Settings reads fresh settings on purpose. The speech probe is counted separately as background work.
-        if (!r.name.startsWith('cycle Settings')) expect(r.requestsPerSwitch, `${r.name} requests per switch`).toBe(0);
+        // The speech probe is counted separately as background work.
+        expect(r.requestsPerSwitch, `${r.name} requests per switch`).toBe(0);
       }
     }
   });

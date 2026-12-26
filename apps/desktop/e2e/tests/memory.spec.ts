@@ -1,6 +1,6 @@
 /**
- * Memory E2E (task 0219: the tabs Home / Practice / My verses / Settings; Lists is the first section of
- * Settings). The shared app page frame holds the one h1 ("Memory"); screen headings are h2, some visually hidden.
+ * Memory E2E (tasks 0219, 0287): one Home (Start practicing card, list cards, All verses), a page per list and a
+ * Settings dialog; there are no tabs. The shell's title row holds the one h1 ("Memory").
  *
  * Runs on the committed fixture (John 3 and Psalm 23 are in it). Verses are seeded through the module
  * bridge (`electron.modules.invoke('memory', ...)`, the same calls the app's own client makes) before
@@ -15,8 +15,6 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/electron.fixture';
 
-const TABS = ['Home', 'Practice', 'My verses', 'Settings'] as const;
-
 function memory(window: Page) {
   return window.locator('section[data-app="memory"]');
 }
@@ -24,7 +22,7 @@ function memory(window: Page) {
 async function openMemory(window: Page) {
   await window.locator('[data-app-id="memory"]').first().click();
   const mem = memory(window);
-  await expect(mem.getByRole('tablist', { name: 'Memory' })).toBeVisible();
+  await expect(mem.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
   return mem;
 }
 
@@ -131,12 +129,19 @@ async function fillBlanks(window: Page): Promise<void> {
   }
 }
 
-/** Practices the verse on screen until the single result message shows. */
-async function practiceInUi(window: Page): Promise<void> {
+/** Practices the verse on screen until the single result message shows (right answers for "Match the reference"). */
+async function practiceInUi(window: Page, reference: string): Promise<void> {
   const mem = memory(window);
   const result = mem.locator('.sm-result');
+  const choices = mem.getByRole('list', { name: 'Choose the reference' });
   for (let step = 0; step < 20; step++) {
     if (await result.isVisible()) break;
+    await skipFirstLook(window);
+    if (await choices.isVisible()) {
+      await choices.getByRole('button', { name: reference, exact: true }).click();
+      await result.waitFor({ timeout: 5000 }).catch(() => undefined);
+      continue;
+    }
     await fillBlanks(window);
     if (await result.isVisible()) break;
     const advance = mem.getByRole('button', { name: /^Next$/ });
@@ -149,10 +154,17 @@ async function practiceInUi(window: Page): Promise<void> {
   await expect(mem.getByRole('button', { name: 'Finish' })).toHaveCount(0);
 }
 
-/** Opens the Settings tab, whose first section is Lists. */
-async function openListsSection(mem: Locator) {
-  await mem.getByRole('tab', { name: 'Settings', exact: true }).click();
-  await expect(mem.locator('section.sm-lists').getByRole('heading', { name: 'Lists', level: 2 })).toBeVisible();
+/** A list card by list name. */
+function listCard(mem: Locator, name: string): Locator {
+  return mem.locator('.sm-listcard', { has: mem.page().locator('.sm-listcard-name', { hasText: new RegExp(`^${name}$`) }) });
+}
+
+/** Picks an item of a list card's Options menu (retries once if the first click lands during a re-render). */
+async function listOption(window: Page, mem: Locator, list: string, item: string): Promise<void> {
+  await expect(async () => {
+    await mem.getByRole('button', { name: `Options for ${list}` }).click();
+    await window.getByRole('menuitem', { name: item }).click({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 /** Creates a list and returns its id. */
@@ -161,7 +173,7 @@ async function createListApi(window: Page, name: string): Promise<number> {
   return plan.lists.find((l) => l.name === name)!.id;
 }
 
-/** The verse references of the selected list in Settings' Lists section, in stored order. */
+/** The verse references in the Change verse order dialog, in stored order. */
 async function listOrder(window: Page): Promise<string[]> {
   const rows = memory(window).locator('.sm-order-row .sm-order-ref');
   return (await rows.allTextContents()).map((t) => t.trim());
@@ -172,17 +184,12 @@ async function listOrder(window: Page): Promise<string[]> {
 // with a reason in fixtures/consoleGuard.ts.
 test.use({ failOnConsoleProblems: false });
 
-test.describe('Memory (R2)', () => {
-  test('four tabs; first open adds a verse, practices it with the queue bar and one result message', async ({ window }) => {
+test.describe('Memory (0287)', () => {
+  test('no tabs; first open adds a verse and practices it with one result message', async ({ window }) => {
     const mem = await openMemory(window);
-    await expect(mem.getByRole('tab')).toHaveCount(TABS.length);
-    for (const name of TABS) {
-      await expect(mem.getByRole('tab', { name, exact: true })).toBeVisible();
-    }
-    // The one page h1; screen headings are h2.
+    await expect(mem.getByRole('tab')).toHaveCount(0);
     await expect(mem.locator('h1')).toHaveCount(1);
-    await expect(mem.locator('h1.kth-app-page__title')).toHaveText('Memory');
-    await expect(mem.getByRole('tab', { name: 'Home', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(mem.locator('h1')).toHaveText('Memory');
 
     // First open: Home shows the welcome with the add field and "Browse starter sets".
     await expect(mem.getByRole('heading', { name: 'Learn Scripture by heart', level: 2 })).toBeVisible();
@@ -192,29 +199,16 @@ test.describe('Memory (R2)', () => {
     await mem.getByRole('textbox', { name: 'Verse to memorize' }).fill('John 3:16');
     await mem.getByRole('button', { name: 'Add and start' }).click();
     await expect(mem.getByRole('heading', { name: /John 3:16/ })).toBeVisible();
+    await practiceInUi(window, 'John 3:16');
 
-    // The tabs stay during practice, which shows under the tab it was started from.
-    await expect(mem.getByRole('tab', { name: 'Home', exact: true })).toHaveAttribute('aria-selected', 'true');
-
-    await practiceInUi(window);
-
-    // After the verse: back on Home, whose practice card says done (the queue bar belongs to flows, so it
-    // is not shown for a single verse).
-    const doneToday = mem.locator('.sm-home-practice').getByText('Done for today', { exact: true });
+    // After the verse the way out ends on Home, whose Start card has nothing left today.
     const next = mem.getByRole('button', { name: /^(Continue|Done|Stop for today)/ }).first();
-    for (let i = 0; i < 6; i++) {
-      await expect(doneToday.or(next).first()).toBeVisible();
-      if (await doneToday.isVisible()) break;
-      await next.click();
-    }
-    await expect(doneToday).toBeVisible();
-    // The Practice tab has the full done state.
-    await mem.getByRole('tab', { name: 'Practice', exact: true }).click();
-    await expect(mem.getByRole('heading', { name: 'Done for today', level: 2 })).toBeVisible();
-    await expect(mem.getByRole('button', { name: 'Practice more' })).toBeVisible();
+    await next.click();
+    await expect(mem.locator('.sm-start-title')).toBeVisible();
+    await expect(mem.locator('.sm-listcard-name', { hasText: 'Default' })).toBeVisible();
   });
 
-  test('Settings > Lists: the Practice focus narrows Practice and the badge; clearing restores both', async ({ window, electronApp }) => {
+  test('pausing a list leaves it out of the Start card and the badge; resuming brings it back', async ({ window, electronApp }) => {
     const psalms = await createListApi(window, 'Psalms');
     const ids = [
       await addVerse(window, 'John 3:16'),
@@ -230,130 +224,102 @@ test.describe('Memory (R2)', () => {
     const badge = memoryRailButton(window).locator('.kth-app-badge');
     // The badge is re-read when the window gains focus; nothing else re-reads it after a clock change.
     await window.evaluate(() => globalThis.dispatchEvent(new Event('focus')));
-
-    await mem.getByRole('tab', { name: 'Practice', exact: true }).click();
-    await expect(mem.getByRole('heading', { name: 'Practice', level: 2 })).toBeVisible();
-    await expect(mem.getByText('3 to review', { exact: true })).toBeVisible();
+    await expect(mem.locator('.sm-start-line')).toHaveText('3 verses to review');
+    await expect(listCard(mem, 'Psalms')).toContainText('1 due');
     await expect(badge).toContainText('3 verses due');
 
-    // Focus Practice on Psalms from its row menu in Settings' Lists section.
-    await openListsSection(mem);
-    await mem.getByRole('button', { name: 'Options for Psalms' }).click();
-    await mem.getByRole('menuitem', { name: 'Practice only this list' }).click();
-    await expect(mem.locator('.sm-list-row', { hasText: 'Psalms' }).locator('.sm-list-today')).toBeVisible();
-    await mem.getByRole('tab', { name: 'Practice', exact: true }).click();
+    await listOption(window, mem, 'Psalms', 'Pause');
+    await expect(mem.getByRole('heading', { name: 'Paused lists' })).toBeVisible();
+    await expect(mem.locator('.sm-start-line')).toHaveText('2 verses to review');
+    await window.evaluate(() => globalThis.dispatchEvent(new Event('focus')));
+    await expect(badge).toContainText('2 verses due');
 
-    await expect(mem.getByText('Focus: Psalms')).toBeVisible();
-    await expect(mem.getByText('1 to review', { exact: true })).toBeVisible();
-    await expect(badge).toContainText('1 verse due');
-
-    // The chip's clear button puts Practice and the badge back on every list.
-    await mem.getByRole('button', { name: 'Clear focus' }).click();
-    await expect(mem.getByText('Focus: Psalms')).toHaveCount(0);
-    await expect(mem.getByText('3 to review', { exact: true })).toBeVisible();
+    await listOption(window, mem, 'Psalms', 'Resume');
+    await expect(mem.getByRole('heading', { name: 'Paused lists' })).toHaveCount(0);
+    await expect(mem.locator('.sm-start-line')).toHaveText('3 verses to review');
+    await window.evaluate(() => globalThis.dispatchEvent(new Event('focus')));
     await expect(badge).toContainText('3 verses due');
   });
 
-  test('three new verses a day with the queue bar, then "Learn a new verse" once the queue is done', async ({ window }) => {
+  test('Auto: at most three new verses a day, one result message per verse, Continue to the next', async ({ window }) => {
     for (const ref of ['John 3:16', 'John 3:17', 'John 3:18', 'John 3:19']) await addVerse(window, ref);
 
     const mem = await openMemory(window);
-    await mem.getByRole('tab', { name: 'Practice', exact: true }).click();
-    await expect(mem.getByText('3 new', { exact: true })).toBeVisible();
-    const upNext = mem.locator('.sm-today-upnext').getByRole('listitem');
-    await expect(upNext).toHaveCount(3);
-    await expect(upNext.filter({ hasText: 'John 3:19' })).toHaveCount(0);
-
+    await expect(mem.locator('.sm-start-line')).toHaveText('3 new verses today');
     await mem.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(mem.getByRole('heading', { name: /John 3:16/ })).toBeVisible();
     await skipFirstLook(window);
-    // The queue bar: a progressbar and the count line.
-    const bar = mem.getByRole('progressbar', { name: 'Practice queue' });
-    await expect(bar).toBeVisible();
-    await expect(mem.getByText('0 of 3 done · 3 left')).toBeVisible();
-    await practiceInUi(window);
+    // The timed run shows the time left.
+    await expect(mem.getByRole('progressbar', { name: 'Practice time' })).toBeVisible();
+    await expect(mem.getByText(/\d+:\d\d left/)).toBeVisible();
+    await practiceInUi(window, 'John 3:16');
     // KNOWN ISSUE (reported): a click on Continue right when it appears can be swallowed; retry until the next verse shows.
     await expect(async () => {
-      const b = mem.getByRole('button', { name: 'Continue (2 left)' });
+      const b = mem.getByRole('button', { name: /^Continue/ });
       if (await b.count()) await b.click({ timeout: 1000 });
       await expect(mem.getByRole('heading', { name: /John 3:17/ })).toBeVisible({ timeout: 1500 });
     }).toPass({ timeout: 15000 });
-    await skipFirstLook(window);
-    await expect(mem.getByText('1 of 3 done · 2 left')).toBeVisible();
-    await practiceInUi(window);
-    // KNOWN ISSUE (reported): a click on Continue right when it appears can be swallowed; retry until the next verse shows.
-    await expect(async () => {
-      const b = mem.getByRole('button', { name: 'Continue (1 left)' });
-      if (await b.count()) await b.click({ timeout: 1000 });
-      await expect(mem.getByRole('heading', { name: /John 3:18/ })).toBeVisible({ timeout: 1500 });
-    }).toPass({ timeout: 15000 });
-    await skipFirstLook(window);
-    await expect(mem.getByText('2 of 3 done · 1 left')).toBeVisible();
-    await practiceInUi(window);
-    // The third new verse was the last one allowed today.
-    await mem.getByRole('button', { name: 'Done', exact: true }).click();
-
-    // Back on the Practice tab, where the queue was started.
-    await expect(mem.getByRole('tab', { name: 'Practice', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(mem.getByRole('heading', { name: 'Done for today', level: 2 })).toBeVisible();
-    await mem.getByRole('button', { name: 'Learn a new verse' }).click();
-    await expect(mem.getByRole('heading', { name: /John 3:19/ })).toBeVisible();
   });
 
-  test('Done for today > Practice more starts a verse', async ({ window }) => {
-    const id = await addVerse(window, 'John 3:16');
-    await practiceByApi(window, id);
-
+  test('Done for today: stopping a run shows the minutes done, then Practice more starts again', async ({ window }) => {
+    await addVerse(window, 'John 3:16');
+    await addVerse(window, 'John 3:17');
     const mem = await openMemory(window);
-    // Home says so on its practice card; the Practice tab has the actions.
-    await expect(mem.locator('.sm-home-practice').getByText('Done for today', { exact: true })).toBeVisible();
-    await mem.getByRole('tab', { name: 'Practice', exact: true }).click();
-    await expect(mem.getByRole('heading', { name: 'Done for today', level: 2 })).toBeVisible();
-    await expect(mem.getByRole('button', { name: 'Learn a new verse' })).toHaveCount(0);
-
-    await mem.getByRole('button', { name: 'Practice more' }).click();
+    await mem.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(mem.getByRole('heading', { name: /John 3:16/ })).toBeVisible();
     await skipFirstLook(window);
-    await expect(mem.locator('input[aria-label^="Missing word"]').first()).toBeVisible();
+    await practiceInUi(window, 'John 3:16');
+    await mem.getByRole('button', { name: /^Stop for today/ }).click();
+    await expect(mem.getByRole('button', { name: 'Done for today' })).toBeVisible();
+    await expect(mem.getByRole('button', { name: 'Practice more' })).toBeVisible();
+    await mem.getByRole('button', { name: 'Practice more' }).click();
+    await expect(mem.getByRole('heading', { name: /John 3:1[67]/ })).toBeVisible();
+    await skipFirstLook(window);
   });
 
-  test('My verses: List picker, activity squares, progress bar, Add verse dialog with preview', async ({ window }) => {
+  test('All verses: filter, star order, list picker, activity squares, Add verse dialog with preview', async ({ window }) => {
     const psalms = await createListApi(window, 'Psalms');
     await addVerse(window, 'John 3:16');
     await addVerse(window, 'John 3:17');
     await addVerse(window, 'Psalm 23:1', psalms);
 
     const mem = await openMemory(window);
-    await mem.getByRole('tab', { name: 'My verses', exact: true }).click();
-    // Visually hidden h2 (the tab names the screen).
-    await expect(mem.getByRole('heading', { name: 'My verses', level: 2 })).toBeAttached();
-
-    // Progress bar, the verses table (one row per verse, one square per activity).
-    await expect(mem.getByRole('progressbar', { name: 'Overall progress' })).toBeVisible();
-    await expect(mem.getByText(/% of activities complete · \d+ of 3 verses learned/)).toBeVisible();
+    await expect(mem.getByRole('heading', { name: 'All verses', level: 2 })).toBeVisible();
     await expect(mem.locator('table.kth-table.sm-verses-table')).toBeVisible();
     await expect(mem.locator('tbody tr.sm-verse-row')).toHaveCount(3);
     const row316 = mem.locator('tbody tr.sm-verse-row', { hasText: 'John 3:16' });
     await expect(row316.locator('.sm-act-sq').first()).toBeVisible();
     await expect(row316.locator('.sm-menu-lazy')).toBeVisible();
-    // Starter sets: a button to the starter browser (no chips).
-    await expect(mem.getByRole('button', { name: 'Browse starter sets' })).toBeVisible();
+    // Wide window: the activity's word, not its short tag.
+    await expect(mem.locator('th', { hasText: 'Match' })).toBeVisible();
 
-    // The one List picker.
-    const picker = mem.locator('select#sm-verses-list');
-    await expect(picker).toBeVisible();
-    await picker.selectOption(String(psalms));
+    // Filter on every keystroke.
+    const filter = mem.getByPlaceholder(/Find a reference/);
+    await filter.click();
+    await window.keyboard.type('ps 23');
     await expect(mem.locator('.sm-verse-row')).toHaveCount(1);
-    await expect(mem.getByText(/of 1 verses learned/)).toBeVisible();
-    await picker.selectOption('all');
+    await expect(filter).toBeFocused();
+    await filter.fill('Jude 5');
+    await expect(mem.getByText('No verses match "Jude 5".')).toBeVisible();
+    await expect(mem.getByRole('button', { name: '+ Add it' })).toBeVisible();
+    await filter.fill('');
+    await expect(mem.locator('.sm-verse-row')).toHaveCount(3);
+
+    // Starred verses come first.
+    await mem.locator('.sm-verse-row', { hasText: 'John 3:17' }).getByRole('button', { name: /^Star / }).click();
+    await expect(mem.locator('.sm-verse-row').first()).toContainText('John 3:17');
+
+    const picker = mem.getByRole('combobox', { name: 'List' });
+    await picker.selectOption({ label: 'Psalms (1)' });
+    await expect(mem.locator('.sm-verse-row')).toHaveCount(1);
+    await picker.selectOption({ index: 0 });
     await expect(mem.locator('.sm-verse-row')).toHaveCount(3);
 
     // Add verse dialog: type the reference, see the preview, add.
-    await mem.getByRole('button', { name: 'Add verse', exact: true }).first().click();
+    await mem.getByRole('button', { name: '+ Add verse', exact: true }).click();
     const dialog = window.getByRole('dialog', { name: 'Add verse' });
     await expect(dialog).toBeVisible();
-    const ref = dialog.getByPlaceholder('e.g. John 3:16');
-    await ref.fill('John 3:18');
+    await dialog.getByPlaceholder('e.g. John 3:16').fill('John 3:18');
     await expect(dialog.locator('.kth-verse-selector__preview')).toContainText(/\S/, { timeout: 15_000 });
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(dialog).toBeHidden();
@@ -361,87 +327,114 @@ test.describe('Memory (R2)', () => {
     await expect(mem.locator('.sm-verse-row', { hasText: 'John 3:18' })).toBeVisible();
   });
 
-  test('Settings > Lists: create, rename and reorder; the order persists after leaving and reopening Memory', async ({ window }) => {
+  test('lists: add, rename, reorder through Options; the order persists after leaving and reopening Memory', async ({ window }) => {
     const listId = await createListApi(window, 'Core');
     await addVerse(window, 'John 3:16', listId);
     await addVerse(window, 'John 3:17', listId);
     await addVerse(window, 'John 3:18', listId);
 
     let mem = await openMemory(window);
-    await openListsSection(mem);
 
-    // Create.
-    await mem.getByRole('button', { name: '+ New list' }).click();
+    // Create from the dashed Add list card.
+    await mem.getByRole('button', { name: 'Add list' }).click();
+    await window.getByRole('menuitem', { name: 'New empty list' }).click();
     await window.getByLabel('List name').fill('Memory verses');
     await window.getByRole('button', { name: 'Create', exact: true }).click();
-    await expect(mem.locator('.sm-list-row', { hasText: 'Memory verses' })).toBeVisible();
+    await expect(listCard(mem, 'Memory verses')).toBeVisible();
 
     // Rename.
-    await mem.getByRole('button', { name: 'Options for Memory verses' }).click();
-    await mem.getByRole('menuitem', { name: 'Rename' }).click();
+    await listOption(window, mem, 'Memory verses', 'Rename');
     await window.getByLabel('List name').fill('Favorites');
     await window.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(mem.locator('.sm-list-row', { hasText: 'Favorites' })).toBeVisible();
-    await expect(mem.locator('.sm-list-row', { hasText: 'Memory verses' })).toHaveCount(0);
+    await expect(listCard(mem, 'Favorites')).toBeVisible();
+    await expect(mem.locator('.sm-listcard-name', { hasText: 'Memory verses' })).toHaveCount(0);
 
     // Reorder in Core: move 3:18 up twice.
-    await mem.locator('.sm-list-row', { hasText: 'Core' }).locator('.sm-list-pick').click();
+    await listOption(window, mem, 'Core', 'Change verse order');
     await expect.poll(() => listOrder(window)).toEqual(['John 3:16', 'John 3:17', 'John 3:18']);
     await mem.getByRole('button', { name: 'Move John 3:18 up' }).click();
     await mem.getByRole('button', { name: 'Move John 3:18 up' }).click();
     await expect.poll(() => listOrder(window)).toEqual(['John 3:18', 'John 3:16', 'John 3:17']);
+    await window.keyboard.press('Escape');
 
     // Leave Memory and come back: the stored order is read from the core again.
     await closeMemory(window);
     mem = await openMemory(window);
-    await openListsSection(mem);
-    await mem.locator('.sm-list-row', { hasText: 'Core' }).locator('.sm-list-pick').click();
+    await listOption(window, mem, 'Core', 'Change verse order');
     await expect.poll(() => listOrder(window)).toEqual(['John 3:18', 'John 3:16', 'John 3:17']);
+    await window.keyboard.press('Escape');
 
     // A full renderer reload keeps it too.
     await window.reload();
     mem = await openMemory(window);
-    await openListsSection(mem);
-    await mem.locator('.sm-list-row', { hasText: 'Core' }).locator('.sm-list-pick').click();
+    await listOption(window, mem, 'Core', 'Change verse order');
     await expect.poll(() => listOrder(window)).toEqual(['John 3:18', 'John 3:16', 'John 3:17']);
   });
 
-  test('a verse page has Back to where it was opened (My verses, Settings > Lists, Settings)', async ({ window }) => {
+  test('a list page: opens from its card, one Back button, Escape and Back return Home with focus on the card, delete returns Home', async ({ window }) => {
+    const psalms = await createListApi(window, 'Psalms');
     await addVerse(window, 'John 3:16');
-    const own = await addVerse(window, 'John 3:17');
-    await memoryCall(window, 'setPassageAnswerMode', { passageId: own, mode: 'fullWord' });
-
+    await addVerse(window, 'Psalm 23:1', psalms);
     const mem = await openMemory(window);
 
-    // From My verses.
-    await mem.getByRole('tab', { name: 'My verses', exact: true }).click();
-    await expect(mem.getByRole('heading', { name: 'My verses', level: 2 })).toBeAttached();
+    await listCard(mem, 'Psalms').locator('.sm-listcard-name').click();
+    await expect(mem.getByRole('button', { name: 'Back to all lists' })).toBeVisible();
+    await expect(mem.getByRole('heading', { name: 'Psalms', level: 1 })).toBeVisible();
+    await expect(mem.locator('.sm-verse-row')).toHaveCount(1);
+    await expect(mem.locator('.sm-listcard')).toHaveCount(0); // the page shows no list cards
+    await expect(mem.locator('.sm-start-title')).toBeVisible();
+
+    // Escape in the filter box does not leave; Escape elsewhere does, and focus returns to the card.
+    await mem.getByPlaceholder(/Find a reference/).focus();
+    await window.keyboard.press('Escape');
+    await expect(mem.getByRole('button', { name: 'Back to all lists' })).toBeVisible();
+    await mem.getByRole('button', { name: 'Back to all lists' }).focus();
+    await window.keyboard.press('Escape');
+    await expect(mem.getByRole('button', { name: 'Back to all lists' })).toHaveCount(0);
+    await expect(listCard(mem, 'Psalms').locator('.sm-listcard-name')).toBeFocused();
+
+    // The breadcrumb link goes Home too; Delete from the list's own page returns Home.
+    await listCard(mem, 'Psalms').locator('.sm-listcard-name').click();
+    await mem.getByRole('link', { name: 'Memory' }).or(mem.getByRole('button', { name: 'Memory', exact: true })).first().click();
+    await expect(mem.locator('.sm-listcard')).not.toHaveCount(0);
+    await listCard(mem, 'Psalms').locator('.sm-listcard-name').click();
+    await mem.getByRole('button', { name: /^Options/ }).click();
+    await window.getByRole('menuitem', { name: 'Delete' }).click();
+    await window.getByRole('button', { name: /^Delete/ }).last().click();
+    await expect(mem.locator('.sm-listcard-name', { hasText: 'Psalms' })).toHaveCount(0);
+    await expect(mem.locator('.sm-start-title')).toBeVisible();
+  });
+
+  test('a verse page goes back to where it was opened (Home, a list page)', async ({ window }) => {
+    const psalms = await createListApi(window, 'Psalms');
+    await addVerse(window, 'John 3:16');
+    await addVerse(window, 'Psalm 23:1', psalms);
+    const mem = await openMemory(window);
+
+    // From Home.
     await mem.locator('button.sm-verse-ref', { hasText: 'John 3:16' }).click();
     await expect(mem.getByRole('heading', { name: 'John 3:16', exact: true, level: 2 })).toBeVisible();
-    // The tabs stay around the page (My verses still selected) and the activities are open.
-    await expect(mem.getByRole('tablist', { name: 'Memory' })).toBeVisible();
-    await expect(mem.getByRole('tab', { name: 'My verses', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(mem.locator('button.kth-back')).toHaveAccessibleName('My verses');
     await mem.locator('button.kth-back').click();
     await expect(mem.locator('table.sm-verses-table')).toBeVisible();
+    await expect(mem.locator('.sm-listcard')).not.toHaveCount(0);
 
-    // From Settings' Lists section.
-    await openListsSection(mem);
-    await mem.locator('.sm-order-row').getByRole('button', { name: 'Open John 3:16' }).click();
-    await expect(mem.getByRole('heading', { name: 'John 3:16', exact: true, level: 2 })).toBeVisible();
-    await expect(mem.getByRole('tab', { name: 'Settings', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(mem.locator('button.kth-back')).toHaveAccessibleName('Settings');
+    // From a list page.
+    await listCard(mem, 'Psalms').locator('.sm-listcard-name').click();
+    await mem.locator('button.sm-verse-ref', { hasText: 'Psalm 23:1' }).click();
+    await expect(mem.getByRole('heading', { name: 'Psalm 23:1', exact: true, level: 2 })).toBeVisible();
     await mem.locator('button.kth-back').click();
-    await expect(mem.locator('section.sm-lists').getByRole('heading', { name: 'Lists', level: 2 })).toBeVisible();
+    await expect(mem.getByRole('button', { name: 'Back to all lists' })).toBeVisible();
+  });
 
-    // From Settings > Verses with their own setting > Change.
-    await mem.getByRole('tab', { name: 'Settings', exact: true }).click();
-    await expect(mem.getByRole('tab', { name: 'Settings', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(mem.getByRole('heading', { name: 'Verses with their own setting', level: 3 })).toBeVisible();
-    await mem.getByRole('listitem').filter({ hasText: 'John 3:17' }).getByRole('button', { name: 'Change', exact: true }).click();
-    await expect(mem.getByRole('heading', { name: 'John 3:17', exact: true, level: 2 })).toBeVisible();
-    await mem.locator('button.kth-back').click();
-    await expect(mem.getByRole('heading', { name: 'Verses with their own setting', level: 3 })).toBeVisible();
+  test('Settings opens as a dialog; Escape closes it', async ({ window }) => {
+    await addVerse(window, 'John 3:16');
+    const mem = await openMemory(window);
+    await mem.getByRole('button', { name: 'Settings', exact: true }).click();
+    const dialog = window.getByRole('dialog', { name: 'Settings' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: /Reminders/ })).toBeVisible();
+    await window.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
   });
 
   test('right-click a verse > Memorize > pick a list > Practice now', async ({ window }) => {
@@ -468,10 +461,8 @@ test.describe('Memory (R2)', () => {
     await skipFirstLook(window);
 
     // The verse landed in the chosen list.
-    await mem.locator('input[aria-label^="Missing word"]').first().focus();
-    await window.keyboard.press('Escape');
-    await mem.getByRole('tab', { name: 'My verses', exact: true }).click();
-    await mem.locator('select#sm-verses-list').selectOption({ label: 'Psalms (1)' });
+    await mem.getByRole('button', { name: 'Close practice' }).click();
+    await mem.getByRole('combobox', { name: 'List' }).selectOption({ label: 'Psalms (1)' });
     await expect(mem.locator('.sm-verse-row')).toHaveCount(1);
   });
 
@@ -479,7 +470,6 @@ test.describe('Memory (R2)', () => {
     const id = await addVerse(window, 'John 3:16-18');
 
     const mem = await openMemory(window);
-    await mem.getByRole('tab', { name: 'My verses', exact: true }).click();
     const row = mem.locator(`tbody tr.sm-verse-row[data-passage-id="${id}"]`);
     // A 3-verse passage has the ordering activity (2-verse passages do not).
     await row.locator('button.sm-block-btn[data-rung="ordering"]').click();
@@ -506,44 +496,28 @@ test.describe('Memory (R2)', () => {
     await expect(result).toHaveCount(1);
   });
 
-  test('Home: list tiles and practice card; the Verses button of a tile opens My verses on that list', async ({ window }) => {
-    const psalms = await createListApi(window, 'Psalms');
+  test('Custom practice: narrowing the choice changes the label and the line; the choice is remembered', async ({ window }) => {
+    await createListApi(window, 'Psalms');
     await addVerse(window, 'John 3:16');
-    await addVerse(window, 'Psalm 23:1', psalms);
-    const mem = await openMemory(window);
-    await expect(mem.getByRole('tab', { name: 'Home', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(mem.getByRole('heading', { name: 'Home', level: 2 })).toBeAttached();
-    await expect(mem.getByRole('button', { name: 'Start practicing', exact: true })).toBeVisible();
-    await expect(mem.getByRole('progressbar', { name: 'Overall progress' })).toHaveCount(0);
+    await addVerse(window, 'John 3:17');
+    let mem = await openMemory(window);
+    await mem.getByRole('button', { name: /^What to practice/ }).click();
+    await window.getByRole('radio', { name: /Custom/ }).check();
+    await window.getByRole('radio', { name: 'New verses only' }).check();
+    await expect(mem.getByRole('button', { name: /^What to practice: Custom: New verses only/ })).toBeVisible();
+    await expect(mem.locator('.sm-start-line')).toHaveText('2 new verses');
+    await window.getByRole('button', { name: 'Done', exact: true }).click();
 
-    // One tile per list, each with a progress ring and a Practice button for just that list.
-    const tiles = mem.getByRole('list', { name: 'Lists' });
-    const tile = tiles.locator('li.kth-progress-tile', { hasText: 'Psalms' });
-    await expect(tile.getByRole('progressbar', { name: 'Psalms: progress' })).toBeVisible();
-    await expect(tile.getByRole('button', { name: 'Practice Psalms' })).toBeVisible();
-
-    // The title practises a list with work to do; the Verses button opens the list's verses.
-    await tile.getByRole('button', { name: 'Show the verses in Psalms' }).click();
-    await expect(mem.getByRole('tab', { name: 'My verses', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(mem.locator('select#sm-verses-list')).toHaveValue(String(psalms));
-    await expect(mem.locator('tbody tr.sm-verse-row')).toHaveCount(1);
-  });
-
-  test('Home: a list tile Practice button stays inside that list', async ({ window }) => {
-    const psalms = await createListApi(window, 'Psalms');
-    await addVerse(window, 'John 3:16');
-    await addVerse(window, 'Psalm 23:1', psalms);
-    const mem = await openMemory(window);
-    const tile = mem.getByRole('list', { name: 'Lists' }).locator('li.kth-progress-tile', { hasText: 'Psalms' });
-    await tile.getByRole('button', { name: 'Practice Psalms' }).click();
-    await expect(mem.getByRole('heading', { name: /Psalm 23:1/ })).toBeVisible();
+    // Leaving and reopening Memory keeps it.
+    await closeMemory(window);
+    mem = await openMemory(window);
+    await expect(mem.getByRole('button', { name: /^What to practice: Custom: New verses only/ })).toBeVisible();
   });
 
   test('Escape in the Memory panel ends a practice', async ({ window }) => {
     await addVerse(window, 'John 3:16');
 
     const mem = await openMemory(window);
-    await mem.getByRole('tab', { name: 'Practice', exact: true }).click();
     await mem.getByRole('button', { name: 'Start', exact: true }).click();
     const title = mem.getByRole('heading', { name: /John 3:16/ });
     await expect(title).toBeVisible();
@@ -555,25 +529,24 @@ test.describe('Memory (R2)', () => {
 
     // An empty blank inside the practice screen has the focus.
     await skipFirstLook(window);
-    await mem.locator('input[aria-label^="Missing word"]').first().focus();
+    await mem.getByRole('button', { name: 'Close practice' }).focus();
     await window.keyboard.press('Escape');
 
-    // Back on the Practice tab, where it was started.
+    // Back on Home, where it was started.
     await expect(title).toHaveCount(0);
-    await expect(mem.getByRole('heading', { name: 'Practice', level: 2 })).toBeVisible();
+    await expect(mem.locator('.sm-start-title')).toBeVisible();
     await expect(mem.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
   });
 
-  test('clicking a tab during practice ends the session', async ({ window }) => {
+  test('closing a practice returns to where it was started', async ({ window }) => {
     await addVerse(window, 'John 3:16');
 
     const mem = await openMemory(window);
-    await mem.getByRole('button', { name: 'Start practicing', exact: true }).click();
+    await mem.getByRole('button', { name: 'Start', exact: true }).click();
     const title = mem.getByRole('heading', { name: /John 3:16/ });
     await expect(title).toBeVisible();
-    await expect(mem.getByRole('tab', { name: 'Home', exact: true })).toHaveAttribute('aria-selected', 'true');
-
-    await mem.getByRole('tab', { name: 'My verses', exact: true }).click();
+    await skipFirstLook(window);
+    await mem.getByRole('button', { name: 'Close practice' }).click();
     await expect(title).toHaveCount(0);
     await expect(mem.locator('table.sm-verses-table')).toBeVisible();
     await expect(mem.locator('input[aria-label^="Missing word"]')).toHaveCount(0);

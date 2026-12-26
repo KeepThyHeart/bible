@@ -1,7 +1,6 @@
 /**
- * Memory on the web (task 0219): the tabs Home / Practice / My verses / Settings (Lists is the first section of
- * Settings) at phone width (390x844), plus one desktop-width check. The shared app page frame holds the one h1
- * ("Memory"); screen headings are h2, some visually hidden.
+ * Memory on the web (tasks 0219, 0287): one Home (Start practicing card, list cards, All verses table), a page per
+ * list, and a Settings dialog, at phone width (390x844), plus a desktop-width check. There are no tabs.
  *
  * Runs against the accounts server (port base + 2), because Memory needs `features.localUserDb`. Chromium only:
  * the worker DB needs OPFS access handles that Playwright's WebKit build lacks. Each test gets a fresh browser
@@ -11,7 +10,7 @@
  * BroadcastChannel `kth-userdb` (see apps/web/src/userdb/leader.ts). `memoryCall` posts one `{op:'call',
  * repo:'memory'}` request from the page, as a follower tab would, so the spec seeds without a test hook in the app.
  *
- * `MEMORY_PERF=1` adds the tab-cycle performance block (300 seeded verses); `MEMORY_PERF_OUT` writes the numbers.
+ * `MEMORY_PERF=1` adds the screen-switch performance block (300 seeded verses); `MEMORY_PERF_OUT` writes the numbers.
  */
 import { writeFileSync } from 'node:fs';
 import { test, expect, type Page, type Locator } from '@playwright/test';
@@ -19,7 +18,6 @@ import { ACCOUNTS_URL } from '../ports';
 
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
-const TABS = ['Home', 'Practice', 'My verses', 'Settings'] as const;
 
 test.beforeEach(({}, testInfo) => {
   test.setTimeout(120_000);
@@ -36,7 +34,7 @@ function memory(page: Page): Locator {
 async function openMemory(page: Page): Promise<Locator> {
   await page.goto(`${ACCOUNTS_URL}/#/@memory`);
   const mem = memory(page);
-  await expect(mem.getByRole('tablist', { name: 'Memory' })).toBeVisible({ timeout: 30_000 });
+  await expect(mem.getByRole('button', { name: 'Settings', exact: true })).toBeVisible({ timeout: 30_000 });
   return mem;
 }
 
@@ -70,7 +68,7 @@ async function createListApi(page: Page, name: string): Promise<number> {
 }
 
 /**
- * Reload the page and wait for Memory's tabs. A reload on `#/@memory` leaves the stage empty in roughly half of the
+ * Reload the page and wait for Memory's title row. A reload on `#/@memory` leaves the stage empty in roughly half of the
  * runs (the rail shows, the app never mounts; open issue, see the task thread), so the helper reloads again, up to
  * four times, rather than let a flake hide what the test is about.
  */
@@ -78,10 +76,10 @@ async function reloadMemory(page: Page): Promise<Locator> {
   const mem = memory(page);
   for (let attempt = 0; attempt < 4; attempt++) {
     await page.reload();
-    const up = await mem.getByRole('tablist', { name: 'Memory' }).waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    const up = await mem.getByRole('button', { name: 'Settings', exact: true }).waitFor({ timeout: 10_000 }).then(() => true, () => false);
     if (up) return mem;
   }
-  await expect(mem.getByRole('tablist', { name: 'Memory' })).toBeVisible({ timeout: 10_000 });
+  await expect(mem.getByRole('button', { name: 'Settings', exact: true })).toBeVisible({ timeout: 10_000 });
   return mem;
 }
 
@@ -105,23 +103,6 @@ async function expectNoHorizontalScroll(page: Page): Promise<void> {
   expect(widths.mem, 'memory section scrollWidth').toBeLessThanOrEqual(widths.view);
 }
 
-/** Every tab is fully inside the viewport (no scrolling needed to reach it). */
-async function expectTabsInView(page: Page, mem: Locator): Promise<void> {
-  const view = page.viewportSize()!;
-  for (const name of TABS) {
-    const tab = mem.getByRole('tab', { name, exact: true });
-    // The tab bar re-renders when the data arrives: measure with a retry.
-    await expect(async () => {
-      const box = await tab.boundingBox({ timeout: 2_000 });
-      expect(box, `${name} box`).not.toBeNull();
-      expect(box!.x, `${name} left`).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width, `${name} right`).toBeLessThanOrEqual(view.width + 0.5);
-      expect(box!.y, `${name} top`).toBeGreaterThanOrEqual(0);
-      expect(box!.y + box!.height, `${name} bottom`).toBeLessThanOrEqual(view.height);
-    }).toPass({ timeout: 10_000 });
-  }
-}
-
 /** Types a (wrong) first letter into each blank until none is left and Next or the result shows. */
 async function fillBlanks(page: Page): Promise<void> {
   const mem = memory(page);
@@ -138,14 +119,20 @@ async function fillBlanks(page: Page): Promise<void> {
   }
 }
 
-/** Practices the verse on screen until the single result message shows. */
-async function practiceInUi(page: Page): Promise<void> {
+/** Practices the verse on screen until the single result message shows (right answers for "Match the reference"). */
+async function practiceInUi(page: Page, reference: string): Promise<void> {
   const mem = memory(page);
   const result = mem.locator('.sm-result');
   const firstLook = mem.getByRole('button', { name: 'Start practicing' });
   await firstLook.waitFor({ timeout: 3000 }).then(() => firstLook.click(), () => undefined);
+  const choices = mem.getByRole('list', { name: 'Choose the reference' });
   for (let step = 0; step < 20; step++) {
     if (await result.isVisible()) break;
+    if (await choices.isVisible()) {
+      await choices.getByRole('button', { name: reference, exact: true }).click();
+      await result.waitFor({ timeout: 5000 }).catch(() => undefined);
+      continue;
+    }
     await fillBlanks(page);
     if (await result.isVisible()) break;
     const advance = mem.getByRole('button', { name: /^Next$/ });
@@ -157,44 +144,55 @@ async function practiceInUi(page: Page): Promise<void> {
   await expect(mem.getByRole('button', { name: 'Finish' })).toHaveCount(0);
 }
 
-/** Opens the Settings tab, whose first section is Lists. */
-async function openListsSection(mem: Locator): Promise<void> {
-  await mem.getByRole('tab', { name: 'Settings', exact: true }).click();
-  await expect(mem.locator('section.sm-lists').getByRole('heading', { name: 'Lists', level: 2 })).toBeVisible();
-}
-
 async function listOrder(page: Page): Promise<string[]> {
   return (await memory(page).locator('.sm-order-row .sm-order-ref').allTextContents()).map((t) => t.trim());
+}
+
+/** A list card by list name. */
+function listCard(mem: Locator, name: string): Locator {
+  return mem.locator('.sm-listcard', { has: mem.page().locator('.sm-listcard-name', { hasText: new RegExp(`^${name}$`) }) });
 }
 
 test.describe('Memory on the web (phone width)', () => {
   test.use({ viewport: PHONE });
 
-  test('all four tabs are visible without scrolling and the page does not scroll sideways', async ({ page }) => {
+  test('Home and a list page fit the phone: no tabs, one h1, no sideways scroll, one Back at a time', async ({ page }) => {
     const mem = await openSeeded(page, async () => {
       const psalms = await createListApi(page, 'Psalms');
       await addVerse(page, 'John 3:16');
       await addVerse(page, 'Psalm 23:1', psalms);
     });
-    await expectTabsInView(page, mem);
+    await expect(mem.getByRole('tab')).toHaveCount(0);
+    await expect(mem.locator('h1.kth-app-page__title, .sm-shell h1').first()).toHaveText('Memory');
+    await expect(mem.locator('.sm-start-title')).toHaveText('Start practicing');
+    await expect(mem.locator('.sm-listcard-name')).toHaveCount(2);
     await expectNoHorizontalScroll(page);
-    for (const name of TABS) {
-      await mem.getByRole('tab', { name, exact: true }).click();
-      await expect(mem.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
-      // One page h1; the screen's own heading is an h2 (visually hidden on Home and My verses).
-      await expect(mem.locator('h1')).toHaveCount(1);
-      await expect(mem.locator('h1.kth-app-page__title')).toHaveText('Memory');
-      await expect(mem.locator('[role="tabpanel"] h2').first()).toBeAttached();
-      await expectTabsInView(page, mem);
-      await expectNoHorizontalScroll(page);
+    // The host's phone bar offers "Back to Study" on Home.
+    const hostBack = page.locator('.app-topbar__back');
+    await expect(hostBack).toBeVisible();
+
+    await listCard(mem, 'Psalms').locator('.sm-listcard-name').click();
+    await expect(mem.getByRole('button', { name: 'Back to all lists' })).toBeVisible();
+    await expect(mem.getByRole('navigation', { name: /Memory|breadcrumb/i }).getByRole('heading', { name: 'Psalms', level: 1 })).toBeVisible();
+    await expect(mem.locator('.sm-verse-row')).toHaveCount(1);
+    await expect(hostBack).toBeHidden(); // visibility hidden while a list page is open
+    await expectNoHorizontalScroll(page);
+    // The star, the whole reference and the squares stay inside the viewport.
+    const row = mem.locator('.sm-verse-row').first();
+    const view = page.viewportSize()!;
+    for (const part of [row.getByRole('button', { name: /^Star / }), row.locator('.sm-verse-ref'), row.locator('.sm-act-sq:visible').last()]) {
+      const box = (await part.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(view.width + 0.5);
     }
+    await mem.getByRole('button', { name: 'Back to all lists' }).click();
+    await expect(mem.locator('.sm-listcard-name')).toHaveCount(2);
+    await expect(hostBack).toBeVisible();
+    await expect(listCard(mem, 'Psalms').locator('.sm-listcard-name')).toBeFocused(); // focus returns to the card
   });
 
   test('first open: the welcome screen fits and "Add and start" begins a practice with one result message', async ({ page }) => {
     const mem = await openMemory(page);
-    await expectTabsInView(page, mem);
-    // First open: Home shows the welcome, the add form and "Browse starter sets".
-    await expect(mem.getByRole('tab', { name: 'Home', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(mem.getByRole('heading', { name: 'Learn Scripture by heart', level: 2 })).toBeVisible({ timeout: 15_000 }); // first open of a fresh database can take over 5 s
     await expect(mem.getByRole('button', { name: 'Browse starter sets' })).toBeVisible();
     await expectNoHorizontalScroll(page);
@@ -202,34 +200,51 @@ test.describe('Memory on the web (phone width)', () => {
     await mem.getByRole('button', { name: 'Add and start' }).click();
     await expect(mem.getByRole('heading', { name: /John 3:16/ })).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await practiceInUi(page);
+    await practiceInUi(page, 'John 3:16');
     await expectNoHorizontalScroll(page);
   });
 
-  test('My verses: Add verse dialog with the verse selector and preview adds a verse; List picker filters', async ({ page }) => {
+  test('All verses: filter by reference, star order, Add verse dialog, list picker', async ({ page }) => {
     const mem = await openSeeded(page, async () => {
       const psalms = await createListApi(page, 'Psalms');
       await addVerse(page, 'John 3:16');
       await addVerse(page, 'John 3:17');
       await addVerse(page, 'Psalm 23:1', psalms);
     });
-    await mem.getByRole('tab', { name: 'My verses', exact: true }).click();
-    // Visually hidden h2 (the tab names the screen).
-    await expect(mem.getByRole('heading', { name: 'My verses', level: 2 })).toBeAttached();
     await expect(mem.locator('table.kth-table.sm-verses-table')).toBeVisible();
     await expect(mem.locator('.sm-verse-row')).toHaveCount(3);
     await expectNoHorizontalScroll(page);
 
+    // The reference filter works on every keystroke and keeps focus.
+    const filter = mem.getByPlaceholder(/Find a reference/);
+    await filter.click();
+    await page.keyboard.type('ps 23');
+    await expect(mem.locator('.sm-verse-row')).toHaveCount(1);
+    await expect(filter).toBeFocused();
+    await filter.fill('jo 3:17');
+    await expect(mem.locator('.sm-verse-row')).toHaveCount(1);
+    await expect(mem.locator('.sm-verse-row').first()).toContainText('John 3:17');
+    // No match, complete reference: a button offers to add it.
+    await filter.fill('Jude 5');
+    await expect(mem.getByText('No verses match "Jude 5".')).toBeVisible();
+    await expect(mem.getByRole('button', { name: '+ Add it' })).toBeVisible();
+    await filter.fill('');
+    await expect(mem.locator('.sm-verse-row')).toHaveCount(3);
+
+    // Starring puts a verse first.
+    await mem.locator('.sm-verse-row', { hasText: 'John 3:17' }).getByRole('button', { name: /^Star / }).click();
+    await expect(mem.locator('.sm-verse-row').first()).toContainText('John 3:17');
+    await expect(mem.locator('.sm-verse-row').first().getByRole('button', { name: /^Star / })).toHaveAttribute('aria-pressed', 'true');
+
     // The one List picker.
-    const picker = mem.locator('select#sm-verses-list');
-    await expect(picker).toBeVisible();
+    const picker = mem.getByRole('combobox', { name: 'List' });
     await picker.selectOption({ label: 'Psalms (1)' });
     await expect(mem.locator('.sm-verse-row')).toHaveCount(1);
-    await picker.selectOption('all');
+    await picker.selectOption({ index: 0 });
     await expect(mem.locator('.sm-verse-row')).toHaveCount(3);
 
     // Add verse dialog: the selector, the preview, "Add" and "Add and start".
-    await mem.getByRole('button', { name: 'Add verse', exact: true }).first().click();
+    await mem.getByRole('button', { name: '+ Add verse', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Add verse' });
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('.kth-verse-selector')).toBeVisible();
@@ -246,15 +261,20 @@ test.describe('Memory on the web (phone width)', () => {
     await expect(mem.locator('.sm-verse-row', { hasText: 'John 3:18' })).toBeVisible();
   });
 
-  test('Settings > Lists: reorder with Move up, and the stored order survives a reload', async ({ page }) => {
+  test('list Options > Change verse order: Move up, and the stored order survives a reload', async ({ page }) => {
     const mem = await openSeeded(page, async () => {
       const core = await createListApi(page, 'Core');
       await addVerse(page, 'John 3:16', core);
       await addVerse(page, 'John 3:17', core);
       await addVerse(page, 'John 3:18', core);
     });
-    await openListsSection(mem);
-    await mem.locator('.sm-list-row', { hasText: 'Core' }).locator('.sm-list-pick').click();
+    const open = async (m: Locator) => {
+      await expect(async () => {
+        await m.getByRole('button', { name: 'Options for Core' }).click();
+        await page.getByRole('menuitem', { name: 'Change verse order' }).click({ timeout: 2000 });
+      }).toPass({ timeout: 15_000 });
+    };
+    await open(mem);
     await expect.poll(() => listOrder(page)).toEqual(['John 3:16', 'John 3:17', 'John 3:18']);
     await expectNoHorizontalScroll(page);
     await mem.getByRole('button', { name: 'Move John 3:18 up' }).click();
@@ -264,30 +284,40 @@ test.describe('Memory on the web (phone width)', () => {
     await page.waitForTimeout(1000); // let the save reach the user-DB leader before the reload
 
     const again = await reloadMemory(page);
-    await openListsSection(again);
-    await again.locator('.sm-list-row', { hasText: 'Core' }).locator('.sm-list-pick').click();
+    await open(again);
     await expect.poll(() => listOrder(page)).toEqual(['John 3:18', 'John 3:16', 'John 3:17']);
   });
 
-  test('practice: Start shows the queue bar, one result message per verse, then Continue', async ({ page }) => {
+  test('Settings opens as a dialog, and Escape closes it', async ({ page }) => {
+    const mem = await openSeeded(page, async () => {
+      await addVerse(page, 'John 3:16');
+    });
+    await mem.getByRole('button', { name: 'Settings', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: /Reminders/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(mem.locator('.sm-start-title')).toBeVisible();
+  });
+
+  test('practice: Start runs a timed practice, one result message per verse, then Continue', async ({ page }) => {
     const mem = await openSeeded(page, async () => {
       await addVerse(page, 'John 3:16');
       await addVerse(page, 'John 3:17');
     });
-    await mem.getByRole('tab', { name: 'Practice', exact: true }).click();
+    await expect(mem.locator('.sm-start-line')).toHaveText('2 new verses today');
     await mem.getByRole('button', { name: 'Start', exact: true }).click();
     // First time a verse comes up: the whole verse is shown first.
     await expect(mem.getByRole('heading', { name: /John 3:16/ })).toBeVisible();
     await mem.getByRole('button', { name: 'Start practicing' }).click();
-    await expect(mem.getByRole('progressbar', { name: 'Practice queue' })).toBeVisible();
-    await expect(mem.getByText('0 of 2 done · 2 left')).toBeVisible();
+    await expect(mem.getByRole('progressbar', { name: 'Practice time' })).toBeVisible();
+    await expect(mem.getByText(/\d+:\d\d left/)).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await practiceInUi(page);
+    await practiceInUi(page, 'John 3:16');
     await expectNoHorizontalScroll(page);
-    await mem.getByRole('button', { name: 'Continue (1 left)' }).click();
+    await mem.getByRole('button', { name: /^Continue/ }).click();
     await expect(mem.getByRole('heading', { name: /John 3:17/ })).toBeVisible();
-    await mem.getByRole('button', { name: 'Start practicing' }).click();
-    await expect(mem.getByText('1 of 2 done · 1 left')).toBeVisible();
   });
 
   test('Memorize from the reader: the add-to-list dialog, then Memory with "Practice now"', async ({ page }) => {
@@ -309,8 +339,7 @@ test.describe('Memory on the web (phone width)', () => {
 
     // Memory opens on Home with the "Added ... Practice now" row.
     const mem = memory(page);
-    await expect(mem.getByRole('tablist', { name: 'Memory' })).toBeVisible({ timeout: 15_000 });
-    await expect(mem.getByRole('tab', { name: 'Home', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(mem.getByRole('button', { name: 'Settings', exact: true })).toBeVisible({ timeout: 15_000 });
     const offer = mem.locator('.sm-home-offer');
     await expect(offer).toBeVisible();
     await expect(offer).toContainText(/Added .* to Memory/);
@@ -323,24 +352,23 @@ test.describe('Memory on the web (phone width)', () => {
 test.describe('Memory on the web (desktop width)', () => {
   test.use({ viewport: DESKTOP });
 
-  test('four tabs visible, no horizontal scroll, Practice starts a verse', async ({ page }) => {
+  test('Home shows list cards three across, no horizontal scroll, and Start practices a verse', async ({ page }) => {
     const mem = await openSeeded(page, async () => {
-      await addVerse(page, 'John 3:16');
+      for (const name of ['One', 'Two', 'Three']) {
+        const id = await createListApi(page, name);
+        await addVerse(page, name === 'One' ? 'John 3:16' : name === 'Two' ? 'John 3:17' : 'John 3:18', id);
+      }
     });
-    await expectTabsInView(page, mem);
     await expectNoHorizontalScroll(page);
-    for (const name of TABS) {
-      await mem.getByRole('tab', { name, exact: true }).click();
-      await expect(mem.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
-    }
-    await mem.getByRole('tab', { name: 'Practice', exact: true }).click();
+    const tops = await mem.locator('.sm-listgrid .sm-listcard').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(tops.slice(0, 3).every((t) => t === tops[0])).toBe(true);
     await mem.getByRole('button', { name: 'Start', exact: true }).click();
-    await expect(mem.getByRole('heading', { name: /John 3:16/ })).toBeVisible();
+    await expect(mem.getByRole('heading', { name: /John 3:1[678]/ })).toBeVisible();
   });
 });
 
 // ---------------------------------------------------------------------------------------------------------
-// Performance (MEMORY_PERF=1): cycles the four tabs 5 times at 300 seeded verses.
+// Performance (MEMORY_PERF=1): opens a list page and returns 5 times at 300 seeded verses.
 // ---------------------------------------------------------------------------------------------------------
 
 const PERF = Boolean(process.env.MEMORY_PERF);
@@ -376,31 +404,33 @@ test.describe('Memory performance (web)', () => {
   test.skip(!PERF, 'set MEMORY_PERF=1 to run');
   test.use({ viewport: PHONE });
 
-  test('tab cycle at 300 seeded verses', async ({ page }) => {
+  test('Home and list page switches at 300 seeded verses', async ({ page }) => {
     test.setTimeout(20 * 60_000); // after the file's beforeEach, which sets the shorter default
     await openMemory(page);
+    const listId = await createListApi(page, 'Perf');
     const refs = references(PERF_VERSES);
-    for (const reference of refs) await addVerse(page, reference);
+    for (const reference of refs) await addVerse(page, reference, listId);
     const mem = await reloadMemory(page);
-    await expect(mem.locator('[role="tabpanel"] h2').first()).toBeAttached();
+    await expect(mem.locator('.sm-listcard').first()).toBeVisible();
     await page.evaluate(() => performance.clearMeasures());
 
-    // Tab label -> `memory:screen:<view name>` (the Practice tab's view is `queue`).
-    const screens: Record<string, string> = { Home: 'home', Practice: 'queue', 'My verses': 'verses', Settings: 'settings' };
+    // Open the list page (`memory:screen:list`) and go back (`memory:screen:home`), five times.
+    const steps = [
+      { label: 'Open list page', screen: 'list', act: () => listCard(mem, 'Perf').locator('.sm-listcard-name').click() },
+      { label: 'Back to Home', screen: 'home', act: () => mem.getByRole('button', { name: 'Back to all lists' }).click() },
+    ];
     const samples: Array<{ tab: string; ms: number; requests: number; longTasks: number; first: boolean }> = [];
-    // Leave the tab we start on (Home) so every click is a real switch.
-    await mem.getByRole('tab', { name: 'Settings', exact: true }).click();
     for (let cycle = 0; cycle < CYCLES; cycle++) {
-      for (const name of TABS) {
-        const screen = screens[name]!;
-        const before = await readPerf(page, screen);
-        await mem.getByRole('tab', { name, exact: true }).click();
-        await page.waitForFunction(({ n, count }) => performance.getEntriesByName(`memory:screen:${n}`).length > count, { n: screen, count: before.count }, { timeout: 15_000 });
-        const after = await readPerf(page, screen);
-        samples.push({ tab: name, ms: after.ms, requests: after.requests - before.requests, longTasks: after.longTasks - before.longTasks, first: cycle === 0 });
+      for (const step of steps) {
+        const before = await readPerf(page, step.screen);
+        await step.act();
+        await page.waitForFunction(({ n, count }) => performance.getEntriesByName(`memory:screen:${n}`).length > count, { n: step.screen, count: before.count }, { timeout: 15_000 });
+        const after = await readPerf(page, step.screen);
+        samples.push({ tab: step.label, ms: after.ms, requests: after.requests - before.requests, longTasks: after.longTasks - before.longTasks, first: cycle === 0 });
       }
     }
-    const rows = TABS.map((name) => {
+    const labels = steps.map((s) => s.label);
+    const rows = labels.map((name) => {
       const all = samples.filter((s) => s.tab === name);
       const warm = all.filter((s) => !s.first);
       return {
@@ -415,7 +445,7 @@ test.describe('Memory performance (web)', () => {
         longTasks: all.reduce((a, s) => a + s.longTasks, 0),
       };
     });
-    const lines = ['| tab | n | median ms | p95 ms | warm median | warm p95 | requests/switch | warm requests/switch | long tasks |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|'];
+    const lines = ['| step | n | median ms | p95 ms | warm median | warm p95 | requests/switch | warm requests/switch | long tasks |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|'];
     for (const r of rows) lines.push(`| ${r.tab} | ${r.n} | ${r.medianMs.toFixed(0)} | ${r.p95Ms.toFixed(0)} | ${r.warmMedianMs.toFixed(0)} | ${r.warmP95Ms.toFixed(0)} | ${r.requestsPerSwitch.toFixed(1)} | ${r.warmRequestsPerSwitch.toFixed(1)} | ${r.longTasks} |`);
     // eslint-disable-next-line no-console
     console.log(`\n${lines.join('\n')}\n`);

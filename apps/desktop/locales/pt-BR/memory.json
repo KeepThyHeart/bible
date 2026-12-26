@@ -717,5 +717,6 @@
   "memory.ui.card.countsMore": "{more, plural, one {# versículo} many {# versículos} other {# versículos}} para praticar",
   "memory.ui.common.nextLaterToday": "Mais tarde hoje",
   "memory.ui.card.countsBothToday": "{review, plural, one {# versículo} many {# versículos} other {# versículos}} para revisar, {fresh} novos hoje",
-  "memory.ui.card.countsNewToday": "{fresh, plural, one {# versículo novo} many {# versículos novos} other {# versículos novos}} hoje"
+  "memory.ui.card.countsNewToday": "{fresh, plural, one {# versículo novo} many {# versículos novos} other {# versículos novos}} hoje",
+  "memory.ui.card.ranOut": "Isso é tudo por agora. Não há mais nada para revisar."
 }

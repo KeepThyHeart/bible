@@ -59,7 +59,7 @@
 
   --sm-accent: var(--kth-accent, var(--theme-accent-primary, #3d78bc));
   --sm-accent-hover: var(--kth-accent-hover, var(--theme-accent-hover, #34669f));
-  --sm-accent-text: var(--kth-accent-text, var(--theme-accent-text, #ffffff));
+  --sm-accent-text: var(--accent-text, var(--kth-accent-text, var(--theme-accent-text, #ffffff)));
   --sm-accent-light: var(--kth-accent-soft, var(--theme-accent-light, rgba(61, 120, 188, 0.12)));
 
   --sm-danger: var(--kth-danger, var(--theme-danger, #dc2626));
@@ -141,7 +141,7 @@
 
     --sm-accent: var(--kth-accent, var(--theme-accent-primary, #6ba3e8));
     --sm-accent-hover: var(--kth-accent-hover, var(--theme-accent-hover, #5b93d8));
-    --sm-accent-text: var(--kth-accent-text, var(--theme-accent-text, #121628));
+    --sm-accent-text: var(--accent-text, var(--kth-accent-text, var(--theme-accent-text, #121628)));
     --sm-accent-light: var(--kth-accent-soft, var(--theme-accent-light, rgba(107, 163, 232, 0.16)));
 
     --sm-danger: var(--kth-danger, var(--theme-danger, #ef4444));

@@ -717,5 +717,6 @@
   "memory.ui.card.countsMore": "{more, plural, one {آية واحدة للتدرّب} two {آيتان للتدرّب} few {# آيات للتدرّب} many {# آيةً للتدرّب} other {# آية للتدرّب}}",
   "memory.ui.common.nextLaterToday": "لاحقًا اليوم",
   "memory.ui.card.countsBothToday": "{review, plural, one {آية واحدة للمراجعة} two {آيتان للمراجعة} few {# آيات للمراجعة} many {# آيةً للمراجعة} other {# آية للمراجعة}}، {fresh} جديدة اليوم",
-  "memory.ui.card.countsNewToday": "{fresh, plural, one {آية جديدة واحدة اليوم} two {آيتان جديدتان اليوم} few {# آيات جديدة اليوم} many {# آيةً جديدة اليوم} other {# آية جديدة اليوم}}"
+  "memory.ui.card.countsNewToday": "{fresh, plural, one {آية جديدة واحدة اليوم} two {آيتان جديدتان اليوم} few {# آيات جديدة اليوم} many {# آيةً جديدة اليوم} other {# آية جديدة اليوم}}",
+  "memory.ui.card.ranOut": "هذا كل شيء الآن. لا شيء آخر مستحق."
 }

@@ -717,5 +717,6 @@
   "memory.ui.card.countsMore": "‏{more, plural, one {# verse} other {# verses}} to practice‏",
   "memory.ui.common.nextLaterToday": "‏Later today‏",
   "memory.ui.card.countsBothToday": "‏{review, plural, one {# verse} other {# verses}} to review, {fresh} new today‏",
-  "memory.ui.card.countsNewToday": "‏{fresh, plural, one {# new verse} other {# new verses}} today‏"
+  "memory.ui.card.countsNewToday": "‏{fresh, plural, one {# new verse} other {# new verses}} today‏",
+  "memory.ui.card.ranOut": "‏That is everything for now. Nothing more is due.‏"
 }

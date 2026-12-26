@@ -717,5 +717,6 @@
   "memory.ui.card.countsMore": "{more, plural, one {# стих} few {# стиха} many {# стихов} other {# стиха}} для тренировки",
   "memory.ui.common.nextLaterToday": "Позже сегодня",
   "memory.ui.card.countsBothToday": "{review, plural, one {# стих} few {# стиха} many {# стихов} other {# стиха}} на повторение, новых сегодня: {fresh}",
-  "memory.ui.card.countsNewToday": "{fresh, plural, one {# новый стих} few {# новых стиха} many {# новых стихов} other {# нового стиха}} сегодня"
+  "memory.ui.card.countsNewToday": "{fresh, plural, one {# новый стих} few {# новых стиха} many {# новых стихов} other {# нового стиха}} сегодня",
+  "memory.ui.card.ranOut": "На сейчас всё. Больше ничего не нужно повторять."
 }

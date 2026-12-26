@@ -717,5 +717,6 @@
   "memory.ui.card.countsMore": "⟦{more, plural, one {# verse} other {# verses}} ţø þŕåçţîçé ······⟧",
   "memory.ui.common.nextLaterToday": "⟦Ļåţéŕ ţøðåý ···⟧",
   "memory.ui.card.countsBothToday": "⟦{review, plural, one {# verse} other {# verses}} ţø ŕéṽîéŵ, {fresh} ñéŵ ţøðåý ·········⟧",
-  "memory.ui.card.countsNewToday": "⟦{fresh, plural, one {# new verse} other {# new verses}} ţøðåý ····⟧"
+  "memory.ui.card.countsNewToday": "⟦{fresh, plural, one {# new verse} other {# new verses}} ţøðåý ····⟧",
+  "memory.ui.card.ranOut": "⟦Ţĥåţ îš éṽéŕýţĥîñĝ ƒøŕ ñøŵ. Ñøţĥîñĝ ɱøŕé îš ðüé. ··············⟧"
 }

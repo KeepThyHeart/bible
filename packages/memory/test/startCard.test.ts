@@ -265,6 +265,13 @@ describe('minutes done', () => {
     expect(text(done)).toBe('Done for today');
   });
 
+  it('after a chunk with nothing left, the line says so instead of "Keep going"', () => {
+    chunk(3);
+    const root = mount(plan(undefined, []));
+    expect(line(root)).toBe('That is everything for now. Nothing more is due.');
+    expect(startBtn(root).disabled).toBe(true);
+  });
+
   it('chunks add up and a single minute is singular', () => {
     chunk(1);
     expect(text(mount(plan()).querySelector('.sm-start-title')!)).toBe('1 minute done');

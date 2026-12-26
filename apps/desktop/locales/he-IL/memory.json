@@ -717,5 +717,6 @@
   "memory.ui.card.countsMore": "{more, plural, one {פסוק אחד} two {# פסוקים} other {# פסוקים}} לתרגול",
   "memory.ui.common.nextLaterToday": "מאוחר יותר היום",
   "memory.ui.card.countsBothToday": "{review, plural, one {פסוק אחד} two {# פסוקים} other {# פסוקים}} לחזרה, {fresh} חדשים היום",
-  "memory.ui.card.countsNewToday": "{fresh, plural, one {פסוק חדש אחד} two {# פסוקים חדשים} other {# פסוקים חדשים}} היום"
+  "memory.ui.card.countsNewToday": "{fresh, plural, one {פסוק חדש אחד} two {# פסוקים חדשים} other {# פסוקים חדשים}} היום",
+  "memory.ui.card.ranOut": "זה הכול לעכשיו. אין עוד דבר שמגיע לחזרה."
 }

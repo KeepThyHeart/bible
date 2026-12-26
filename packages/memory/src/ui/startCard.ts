@@ -240,7 +240,8 @@ export function renderStartCard(host: PanelHost, plan: PlanView, opts: StartCard
       doneMinutes > 0
         ? tr('memory.ui.card.minutesDone', '{minutes, plural, one {# minute done} other {# minutes done}}', { minutes: doneMinutes })
         : tr('memory.ui.card.heading', 'Start practicing');
-    if (doneMinutes > 0) lineEl.textContent = tr('memory.ui.card.keepGoing', 'Keep going, or stop here for today.');
+    if (doneMinutes > 0 && !hasItems && blocked === null) lineEl.textContent = tr('memory.ui.card.ranOut', 'That is everything for now. Nothing more is due.');
+    else if (doneMinutes > 0) lineEl.textContent = tr('memory.ui.card.keepGoing', 'Keep going, or stop here for today.');
     else if (blocked === 'activities') lineEl.textContent = tr('memory.ui.card.chooseActivity', 'Choose at least one activity.');
     else if (blocked === 'lists') lineEl.textContent = tr('memory.ui.card.chooseList', 'Choose at least one list.');
     else if (hasItems) lineEl.textContent = counts.text;
