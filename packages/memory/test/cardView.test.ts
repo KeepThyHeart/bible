@@ -154,7 +154,7 @@ describe('the card stack', () => {
     btn(root, "Practice what's due").click();
     expect(host.flows).toEqual([{ kind: 'today', skipped: [] }]);
     btn(root, 'Back').click();
-    expect(host.navigations).toContainEqual({ type: 'goTab', tab: 'home' });
+    expect(host.navigations).toContainEqual({ type: 'goHome' });
   });
 
   it('shows the empty state', () => {
@@ -215,7 +215,7 @@ describe('the reminders screen header', () => {
     container.appendChild(root);
     expect(root.querySelector('h2')!.textContent).toBe('Reminders');
     root.querySelector<HTMLButtonElement>('.sm-focused-close')!.click();
-    expect(host.navigations).toContainEqual({ type: 'goTab', tab: 'home' });
+    expect(host.navigations).toContainEqual({ type: 'goHome' });
   });
 });
 

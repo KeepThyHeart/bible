@@ -1,5 +1,5 @@
 /**
- * Settings tab (A8): the Lists section (drawn by `listsView.ts`, handed in by mount), then Answering
+ * Settings dialog (A8, task 0287): Answering
  * (with the verses that override the answer mode), Recite aloud, Reminders, and the old-extension import.
  * Fields use the shared `.kth-*` form classes via `settingsFields.ts`. No screen
  * title of its own (the tab names it): the first section heading is the focus target.
@@ -27,11 +27,8 @@ export function renderSettings(
   plan: PlanView,
   push: PushSettingsView | null = null,
   legacy: LegacyImportControl | null = null,
-  lists: HTMLElement | null = null,
 ): HTMLElement {
   const root = el('section', { class: 'sm-screen sm-screen-settings' });
-  if (lists) root.appendChild(lists);
-
   root.appendChild(
     settingsSection(tr('memory.ui.settings.answering', 'Answering'), { class: 'sm-block-answering' }, [
       renderAnswerModeGroup(host, settings.defaultAnswerMode),

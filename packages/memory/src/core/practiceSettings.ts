@@ -69,19 +69,21 @@ export function parsePracticeSettings(json: string | undefined): PracticeSetting
 const fold = (s: string): string => s.trim().toLowerCase();
 
 /**
- * The list ids Custom practices: every list when `lists` is null, or when none of the stored names exists
- * any more; otherwise the lists matching a stored name (ignoring case). An empty array means none checked.
+ * The list ids Custom practices. `null`, or no stored name left that exists: every list that is not paused
+ * (every list when all are paused). Otherwise the lists matching a stored name, ignoring case; a paused
+ * list is practiced when it is named. An empty array means none checked.
  */
 export function resolvePracticeLists(
   settings: Pick<PracticeSettings, 'lists'>,
-  lists: ReadonlyArray<{ id: number; name: string }>,
+  lists: ReadonlyArray<{ id: number; name: string; pausedAt?: number | null }>,
 ): Set<number> {
-  const all = new Set(lists.map((l) => l.id));
-  if (settings.lists === null) return all;
+  const active = lists.filter((l) => l.pausedAt == null);
+  const base = new Set((active.length > 0 ? active : lists).map((l) => l.id));
+  if (settings.lists === null) return base;
   if (settings.lists.length === 0) return new Set();
   const names = new Set(settings.lists.map(fold));
   const hit = lists.filter((l) => names.has(fold(l.name))).map((l) => l.id);
-  return hit.length > 0 ? new Set(hit) : all;
+  return hit.length > 0 ? new Set(hit) : base;
 }
 
 /** The stored names after a list was renamed. */

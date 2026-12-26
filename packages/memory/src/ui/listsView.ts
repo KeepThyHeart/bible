@@ -1,11 +1,6 @@
 /**
- * The Lists section of the Settings tab (R2-12, design-r2 4e): every list with its count, create / rename / delete, the Practice focus,
- * and the selected list's verses in stored order with drag and Move up / Move down reordering.
- *
- * CALLER CONTRACT (mount.ts): `renderLists(host, all, { listId: view.listId })`
- *   - `all` is the cached all-scope plan (`host.data.get()` / `getPlan({ scope: { kind: 'all' } })`);
- *     `all.focus` ('all' | list id) says which list Today follows.
- *   - `view.listId` is the nav selection (`null` or a missing list selects the first list).
+ * A list's verses in stored order with drag and Move up / Move down reordering, shown in the
+ * "Change verse order" dialog (`renderListOrder`).
  *
  * Reordering is optimistic: the DOM moves first and `host.data.applyPlan` gets a locally reordered copy.
  * `reorderList` requests are serialized per list (a newer one waits for the one in flight) and only the
@@ -15,8 +10,6 @@
 import type { ListSummary, PassageView, PlanView } from '../core/types';
 import { button, el, focusQuietly } from './dom';
 import { emptyState, menu, type MenuItem } from './components';
-import { openAddVerseDialog } from './addVerseDialog';
-import { createList, listRowMenuItems } from './listActions';
 import type { PanelHost } from './host';
 import { tr } from './i18n';
 import { moveVerseMenuItems, removeVerse } from './verseActions';
@@ -108,22 +101,15 @@ function failure(host: PanelHost, message: string): void {
   (host.fail ?? host.announce).call(host, message);
 }
 
-export function renderLists(host: PanelHost, all: PlanView, view: { listId: number | null }): HTMLElement {
+/**
+ * The verse order of one list, for the "Change verse order" dialog: its verses in stored order with drag
+ * and Move up / Move down (task 0287 moved this out of Settings).
+ */
+export function renderListOrder(host: PanelHost, all: PlanView, list: ListSummary): HTMLElement {
   const lists = all.lists;
-  const focus = all.focus ?? 'all';
-  const selected = lists.find((l) => l.id === view.listId) ?? lists[0] ?? null;
-
-  const root = el('section', { class: 'sm-block sm-lists' });
-  root.appendChild(el('h2', { class: 'sm-block-title sm-lists-title', text: tr('memory.ui.lists.title', 'Lists'), attrs: { tabindex: '-1' } }));
   const live = el('div', { class: 'sm-sr-only', attrs: { 'aria-live': 'polite', role: 'status' } });
-
-  const cols = el('div', { class: 'sm-lists-cols' }, [
-    renderIndex(host, all, lists, selected, focus),
-    selected ? renderSelected(host, all, lists, selected, live) : null,
-  ]);
-  root.appendChild(cols);
-  root.appendChild(live);
-
+  const body = renderSelected(host, all, lists, list, live);
+  const root = el('div', { class: 'sm-list-order' }, [body, live]);
   if (pendingFocus) {
     const target = pendingFocus;
     pendingFocus = null;
@@ -138,79 +124,11 @@ export function renderLists(host: PanelHost, all: PlanView, view: { listId: numb
   return root;
 }
 
-function renderIndex(
-  host: PanelHost,
-  _all: PlanView,
-  lists: ListSummary[],
-  selected: ListSummary | null,
-  focus: 'all' | number,
-): HTMLElement {
-  const select = (id: number): void => host.go({ type: 'goLists', listId: id });
-  const rows = lists.map((list) => {
-    const focused = focus === list.id;
-    const on = selected?.id === list.id;
-    const pick = button('', () => select(list.id), {
-      class: 'sm-list-pick',
-      attrs: on ? { 'aria-current': 'true' } : {},
-    });
-    pick.append(
-      el('span', { class: 'sm-list-name', text: list.name }),
-      el('span', {
-        class: 'sm-list-count',
-        text: tr('memory.ui.lists.count', '{count, plural, one {# verse} other {# verses}}', { count: list.passageCount }),
-      }),
-    );
-    if (focused) pick.append(el('span', { class: 'sm-list-today', text: tr('memory.ui.lists.focusTag', 'Practice focus') }));
-    return el('li', { class: `sm-list-row${on ? ' sm-list-row-on' : ''}`, attrs: { 'data-list-id': String(list.id) } }, [
-      pick,
-      lazyMenuStub(tr('memory.ui.verses.listOptions', 'Options for {name}', { name: list.name })),
-    ]);
-  });
-
-
-  const rowsUl = el('ul', { class: 'sm-list-rows', attrs: { 'aria-label': tr('memory.ui.verses.listsLabel', 'Lists') } }, rows);
-  rowsUl.addEventListener('click', (ev) => {
-    const stub = ev.target instanceof Element ? ev.target.closest('.sm-menu-lazy') : null;
-    const id = Number(stub?.closest('li')?.getAttribute('data-list-id'));
-    const list = lists.find((l) => l.id === id);
-    if (!stub || !list) return;
-    openLazy(
-      stub,
-      tr('memory.ui.verses.listOptions', 'Options for {name}', { name: list.name }),
-      listRowMenuItems(host, list, lists, focus === list.id),
-    );
-  });
-
-  return el('div', { class: 'sm-lists-index' }, [
-    rowsUl,
-    el('div', { class: 'sm-lists-tools' }, [
-      button(tr('memory.ui.verses.newListChip', '+ New list'), () => createList(host, (id) => host.go({ type: 'goLists', listId: id })), {
-        class: 'sm-btn sm-btn-quiet',
-      }),
-      button(tr('memory.ui.lists.browseStarters', 'Browse starter sets'), () => host.go({ type: 'goStarters' }), {
-        class: 'sm-btn sm-btn-quiet sm-lists-browse',
-      }),
-    ]),
-  ]);
-}
-
 function renderSelected(host: PanelHost, all: PlanView, lists: ListSummary[], list: ListSummary, live: HTMLElement): HTMLElement {
   const items = all.passages.filter((pv) => pv.passage.collectionId === list.id).sort(storedOrder);
 
   const head = el('div', { class: 'sm-list-verses-head' }, [
     el('h3', { class: 'sm-list-verses-title', text: list.name }),
-    button(
-      tr('memory.ui.lists.addVerse', 'Add verse'),
-      () =>
-        openAddVerseDialog(host, {
-          lists,
-          listId: list.id,
-          onAdded: (passage) => {
-            if (passage.collectionId !== list.id) host.go({ type: 'goLists', listId: passage.collectionId });
-          },
-        }),
-      { class: 'sm-btn sm-btn-primary sm-btn-small' },
-    ),
   ]);
 
   if (items.length === 0) {

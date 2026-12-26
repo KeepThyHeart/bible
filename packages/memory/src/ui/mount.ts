@@ -21,15 +21,16 @@ import { clear, el } from './dom';
 import { errorBanner } from './components';
 import { perfRequestStart, perfScreenEnd, perfScreenStart, perfStartLongTasks } from './perf';
 import type { VerseSelectorPort } from './verseSelectorPort';
-import type { PanelHost } from './host';
+import type { PanelHost, ReferenceFilterPort } from './host';
 import { WordMeasurer } from './measure';
 import { renderFirstLook } from './firstLook';
 import { PracticeView } from './practiceView';
-import { renderToday } from './todayView';
-import { renderHome } from './homeView';
+import { optionsMenu, renderHome } from './homeView';
 import type { HomeExtras } from './homeView';
-import { renderMyVerses } from './myVersesView';
-import { renderLists } from './listsView';
+import { renderListPage } from './listView';
+import { addChunk, runScope } from './runState';
+import { showModal } from './verseActions';
+import type { ModalHandle } from './components';
 import { renderStarterBrowser } from './starterBrowser';
 import { getDataCache, scopedView } from './dataCache';
 import type { MemoryDataCache } from './dataCache';
@@ -43,6 +44,7 @@ import { renderCardStack } from './cardView';
 import { flowRemaining, flowScope, planNextTarget } from './flows';
 import type { PracticeTarget } from './flows';
 import { createShell } from './shell';
+import type { ShellHeader } from './shell';
 import type { ShellAction } from './shell';
 import { countStartedToday, startOfLocalDay } from '../core/today';
 import { INITIAL_NAV, navReduce, sameScreen, sameView } from './state';
@@ -75,6 +77,8 @@ export interface MemoryUiOptions {
   locale?: string;
   /** The reusable verse selector (`@bible/ui` `mountVerseSelector`); absent: a plain text field. */
   verseSelector?: VerseSelectorPort;
+  /** Matches a typed reference such as "1co 12" against verse ranges (`createReferenceFilter`); absent: plain text match. */
+  referenceFilter?: ReferenceFilterPort;
   /** The page heading; default "Memory". */
   title?: string;
   /** Buttons at the end of the title row (desktop: "Back to Study"). */
@@ -268,11 +272,21 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
     go(action: NavAction): void {
       // Practice and recite change resume points without any push: reload the cache on the way out.
       if (action.type === 'sessionEnded' || action.type === 'stopForToday' || action.type === 'reciteEnded') refreshData();
+      // A timed run that ends adds its time to the card ("10 minutes done"); session only.
+      if ((action.type === 'sessionEnded' || action.type === 'stopForToday') && nav.flow?.kind === 'run') {
+        addChunk(runScope(nav.flow.list), nav.flow.clock, now());
+      }
+      // The Settings dialog gives way to a verse page opened from it.
+      if (action.type === 'goVerse') settingsHandle?.close();
+      // Back on Home from a list page: focus returns to that list's card.
+      if (action.type === 'goHome' && nav.view.name === 'list') returnFocusList = nav.view.id;
+      if (action.type === 'goList' && nav.view.name === 'home') returnFocusList = null;
       const next = navReduce(nav, action);
       leaveExercise(nav, next, action);
       const changed = !sameView(next.view, nav.view) || !sameView(next.returnTo, nav.returnTo);
+      const from = nav.view;
       nav = next;
-      if (changed) void render();
+      if (changed) void animatedRender(from, next.view);
     },
 
     reload(): void {
@@ -281,6 +295,10 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
     },
 
     data,
+
+    get referenceFilter(): ReferenceFilterPort | undefined {
+      return options.referenceFilter;
+    },
 
     get verseSelector(): VerseSelectorPort | undefined {
       return options.verseSelector;
@@ -353,6 +371,7 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
   const shell = createShell(host, {
     ...(options.title !== undefined ? { title: options.title } : {}),
     ...(options.actions !== undefined ? { actions: options.actions } : {}),
+    onSettings: () => void openSettings(),
   });
   main.appendChild(shell.root);
 
@@ -420,8 +439,7 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
     perfScreenStart('practice');
     practice = new PracticeView(host, session, sessionFlow);
     const holder = el('div', { class: 'sm-practice-holder' });
-    shell.setTab(nav.tab);
-    shell.setChip(null);
+    updateHeader();
     shell.setContent(holder);
     const view = practice;
     if (session.firstLook) {
@@ -453,15 +471,70 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
   // Rendering
   // -------------------------------------------------------------------------
 
+  /** The list whose card gets focus when Home is drawn again after its page. */
+  let returnFocusList: number | null = null;
+
+  /** The title row for the current view: Home's, or a list page's back button and breadcrumb. */
+  function updateHeader(): void {
+    const view = nav.view;
+    let header: ShellHeader = { kind: 'home' };
+    if (view.name === 'list') {
+      const plan = data.get();
+      const list = plan?.lists.find((l) => l.id === view.id);
+      if (plan && list) {
+        header = {
+          kind: 'list',
+          name: list.name,
+          options: optionsMenu(host, plan, list, () => undefined),
+          onBack: () => host.go({ type: 'goHome' }),
+        };
+      }
+    }
+    const listNow = nav.view.name === 'list' ? data.get()?.lists.find((l) => l.id === (nav.view as { id: number }).id) : undefined;
+    const key = header.kind === 'list' ? `list:${(nav.view as { id: number }).id}:${header.name}:${listNow?.pausedAt ?? ''}` : 'home';
+    if (key === headerKey) return;
+    headerKey = key;
+    shell.setHeader(header);
+  }
+  let headerKey = '';
+
+  /**
+   * Redraws for a move between Home and a list page with a view transition (the card and the list's
+   * hero share a name), when the browser has the API and motion is not reduced; else a plain redraw.
+   */
+  async function animatedRender(from: NavState['view'], to: NavState['view']): Promise<void> {
+    const start = (doc as unknown as { startViewTransition?: (cb: () => Promise<void> | void) => unknown }).startViewTransition;
+    const reduced = typeof win.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const between = (from.name === 'home' && to.name === 'list') || (from.name === 'list' && to.name === 'home');
+    if (typeof start !== 'function' || reduced || !between) return render();
+    const listId = from.name === 'list' ? from.id : (to as { id: number }).id;
+    const card = (): HTMLElement | null => shell.panel.querySelector<HTMLElement>(`.sm-listcard[data-list-id="${listId}"]`);
+    const hero = (): HTMLElement | null => shell.panel.querySelector<HTMLElement>('.sm-listhero');
+    // The old screen's element carries the name while the browser takes its snapshot; the new one gets it
+    // inside the callback. Never two at once, and none left behind afterwards.
+    const old = to.name === 'list' ? card() : hero();
+    old?.style.setProperty('view-transition-name', 'list');
+    const t = start.call(doc, async () => {
+      old?.style.removeProperty('view-transition-name');
+      await render();
+      (to.name === 'list' ? hero() : card())?.style.setProperty('view-transition-name', 'list');
+    }) as { finished?: Promise<unknown>; ready?: Promise<unknown> } | undefined;
+    void t?.ready?.catch(() => undefined);
+    const clean = (): void => {
+      card()?.style.removeProperty('view-transition-name');
+      hero()?.style.removeProperty('view-transition-name');
+    };
+    void t?.finished?.then(clean, clean);
+    return;
+  }
+
   async function render(): Promise<void> {
     if (disposed) return;
     const token = ++renderToken;
     const focusedNow = doc.activeElement;
-    // Focus on a tab stays there (the tab bar is not rebuilt). Any other focused element is
-    // remembered by id or data-passage-id, so a same-screen reload (Move to list, Rename,
-    // Remove...) does not drop focus.
-    const onTab = focusedNow instanceof HTMLElement && focusedNow.getAttribute('role') === 'tab' && main.contains(focusedNow);
-    const hadFocus = focusedNow instanceof HTMLElement && focusedNow !== main && main.contains(focusedNow) && !onTab;
+    // The focused element is remembered by id or data-passage-id, so a same-screen reload (Move to
+    // list, Rename, Remove...) does not drop focus.
+    const hadFocus = focusedNow instanceof HTMLElement && focusedNow !== main && main.contains(focusedNow);
     const focusKey = hadFocus ? focusKeyOf(focusedNow as HTMLElement) : null;
 
     if (justAdded !== null && nav.view.name !== 'home' && nav.view.name !== 'practice' && nav.view.name !== 'recite') {
@@ -478,9 +551,14 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
       reciteState = null;
     }
 
-    // The tab bar follows the view at once, also for practice and recite (which return early below).
-    shell.setTab(nav.tab);
-    if (nav.view.name !== 'queue') shell.setChip(null);
+    // A list that is gone (deleted here or elsewhere): back to Home.
+    if (nav.view.name === 'list' && data.get() !== null) {
+      const listId = nav.view.id;
+      if (!data.get()!.lists.some((l) => l.id === listId)) nav = navReduce(nav, { type: 'listRemoved', id: listId });
+    }
+
+    // The title row follows the view at once, also for practice and recite (which return early below).
+    updateHeader();
 
     // Recite builds its screen from the core's state and then lives on pushes;
     // a planChanged push must not rebuild it mid-recitation.
@@ -540,12 +618,15 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
     dayKey = startOfLocalDay(now());
     afterPaint();
 
-    // A tab that had focus keeps it; otherwise a new screen moves focus to its
-    // heading, so a keyboard or screen-reader user is not left at the top of the
-    // document. `tabindex="-1"` makes it focusable without putting it in the tab order.
-    if (onTab) return;
+    // A new screen moves focus to its heading, so a keyboard or screen-reader user is not left at the
+    // top of the document. `tabindex="-1"` makes it focusable without putting it in the tab order.
+    // Back from a list page, focus goes to that list's card.
     if (newScreen) {
-      focusHeading();
+      const back = returnFocusList;
+      returnFocusList = null;
+      const card = back === null ? null : shell.panel.querySelector<HTMLElement>(`[data-list-id="${back}"] .sm-listcard-name`);
+      if (card) card.focus({ preventScroll: true });
+      else focusHeading();
     } else if (hadFocus) {
       // Same screen rebuilt: put focus back on the same element, else the
       // screen heading when it would otherwise fall to <body>.
@@ -571,9 +652,9 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
     return hit;
   }
 
-  /** The current screen's heading (its h2), else the page h1. */
+  /** The current screen's own title (an opened screen's h2), else the page h1. */
   function focusHeading(): void {
-    const heading = shell.panel.querySelector<HTMLElement>('h2') ?? shell.root.querySelector<HTMLElement>('h1');
+    const heading = shell.panel.querySelector<HTMLElement>('.sm-screen-title') ?? shell.heading();
     if (heading) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
@@ -614,7 +695,7 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
         ? createHandsFreeView(state, { onControl: sendRecite, onExit: leaveRecite })
         : createReciteView(state, { onControl: sendRecite, onExit: leaveRecite, now: () => host.now(), onRetry: retryRecite });
     reciteScreen = screen;
-    shell.setChip(null);
+    updateHeader();
     shell.setContent(screen.element);
     requestSpeechRefresh();
   }
@@ -651,8 +732,7 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
   function afterPaint(): void {
     const view = nav.view;
     if (!reciteEnabled()) return;
-    if (view.name === 'settings') requestSpeechRefresh(true);
-    else if (view.name === 'verse' || view.name === 'verses') requestSpeechRefresh();
+    if (view.name === 'verse' || view.name === 'home' || view.name === 'list') requestSpeechRefresh();
   }
 
   function buildScreen(): HTMLElement | Promise<HTMLElement> {
@@ -661,22 +741,19 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
     if (needsPlan(view) && all === null) return failure(tr('memory.ui.settings.unknownScreen', 'Unknown screen.'));
     switch (view.name) {
       case 'home': {
-        const focused = scopedView(all!, all!.focus ?? 'all', host.now());
-        return renderHome(host, scopedView(all!, 'all', host.now()), focused, {
-          startedToday: countStartedToday(all!.passages, host.now()),
+        const waiting = all!.cardsWaiting;
+        return renderHome(host, all!, {
           justAdded,
-          reminders: focused.cardsWaiting > 0 ? { waiting: focused.cardsWaiting } : null,
+          reminders: waiting > 0 ? { waiting } : null,
+          ...(view.highlight !== undefined ? { highlight: view.highlight } : {}),
         });
       }
 
-      case 'queue': {
-        const plan = scopedView(all!, all!.focus ?? 'all', host.now());
-        shell.setChip(plan);
-        return renderToday(host, plan, { startedToday: countStartedToday(all!.passages, host.now()) });
+      case 'list': {
+        const list = all!.lists.find((l) => l.id === view.id);
+        if (!list) return renderHome(host, all!, {});
+        return renderListPage(host, all!, list, view.highlight !== undefined ? { highlight: view.highlight } : {});
       }
-
-      case 'verses':
-        return renderMyVerses(host, scopedView(all!, 'all', host.now()), { list: view.list, highlight: view.highlight });
 
       case 'starters':
         return renderStarterBrowser(host, scopedView(all!, 'all', host.now()), { key: view.key });
@@ -703,9 +780,6 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
         return host.request({ type: 'getPassageView', passageId }).then((reply) => (reply.ok ? draw(reply.data) : failure(reply.error)));
       }
 
-      case 'settings':
-        return buildSettings(view.listId);
-
       case 'card':
         return host.request({ type: 'getCardStack' }).then((reply) => (reply.ok ? renderCardStack(host, reply.data) : failure(reply.error)));
 
@@ -717,24 +791,20 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
   /** The verse page's Back label: the screen it goes back to. */
   function backLabel(to: NavState['view']): string {
     switch (to.name) {
-      case 'home':
-        return tr('memory.ui.shell.tabHome', 'Home');
-      case 'queue':
-        return tr('memory.ui.shell.tabPractice', 'Practice');
-      case 'settings':
-        return tr('memory.ui.shell.tabSettings', 'Settings');
+      case 'list': {
+        const name = data.get()?.lists.find((l) => l.id === to.id)?.name;
+        return name ?? tr('memory.ui.shell.tabHome', 'Home');
+      }
       case 'starters':
         return tr('memory.ui.starters.title', 'Starter sets');
       default:
-        return tr('memory.ui.shell.tabVerses', 'My verses');
+        return tr('memory.ui.shell.tabHome', 'Home');
     }
   }
 
-  async function buildSettings(listId: number | null): Promise<HTMLElement> {
+  async function buildSettings(): Promise<HTMLElement> {
     const [settingsReply, plan, pushReply, importStatus] = await Promise.all([
       host.request({ type: 'getSettings' }),
-      // All lists, from the cache: the focus only narrows Practice, and "Verses with
-      // their own setting" is about every verse.
       data.ensure().then(
         (p) => ({ ok: true as const, data: p }),
         (err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }),
@@ -747,15 +817,39 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
     if (!plan.ok) return failure(plan.error);
     const cached = data.get() ?? plan.data;
     shownSpeech = settingsReply.data.speech ?? cached.speech;
-    const all = scopedView(cached, 'all', host.now());
     return renderSettings(
       host,
       settingsReply.data,
-      all,
+      cached,
       pushReply.ok ? pushReply.data : null,
       importStatus ? { status: importStatus, run: () => options.api.importLegacyData() } : null,
-      renderLists(host, all, { listId }),
     );
+  }
+
+  /** The Settings dialog, opened from the title row. Never rebuilt from a cache notification. */
+  let settingsHandle: ModalHandle | null = null;
+  let settingsBody: HTMLElement | null = null;
+  async function openSettings(): Promise<void> {
+    if (disposed || settingsHandle !== null) return;
+    const body = el('div', { class: 'sm-settings-dialog', attrs: { 'aria-busy': 'true' } });
+    const handle = showModal(host, {
+      title: tr('memory.ui.shell.settings', 'Settings'),
+      body: [body],
+      onClose: () => {
+        if (settingsHandle === handle) {
+          settingsHandle = null;
+          settingsBody = null;
+          shownSpeech = null;
+        }
+      },
+    });
+    settingsHandle = handle;
+    settingsBody = body;
+    const content = await buildSettings();
+    if (disposed || settingsHandle !== handle) return;
+    body.replaceChildren(content);
+    body.removeAttribute('aria-busy');
+    requestSpeechRefresh(true);
   }
 
   /** The speech availability the Settings screen last drew (to tell a speech-only push from other changes). */
@@ -788,7 +882,7 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
         return;
 
       case 'dueCountChanged':
-        if (typeof push.count === 'number' && (nav.view.name === 'home' || nav.view.name === 'queue')) scheduleRender();
+        if (typeof push.count === 'number' && (nav.view.name === 'home' || nav.view.name === 'list')) scheduleRender();
         return;
 
       case 'reciteState': {
@@ -851,18 +945,28 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
    */
   function onDataChanged(): void {
     if (disposed || nav.view.name === 'practice') return;
-    if (nav.view.name === 'settings' && shownSpeech !== null) {
+    if (settingsBody !== null && shownSpeech !== null) {
       const speech = data.get()?.speech;
       if (speech !== undefined && JSON.stringify(speech) !== JSON.stringify(shownSpeech)) {
         shownSpeech = speech;
-        updateSpeechBanner(main, host, speech);
+        updateSpeechBanner(settingsBody, host, speech);
       }
-      // Settings is never rebuilt from a cache notification (`host.reload()` redraws it on its own).
-      return;
     }
+    // Reminder to the user: a redraw never touches the Settings dialog (it lives outside the screen).
     scheduleRender();
   }
   const unsubscribeData = data.subscribe(onDataChanged);
+
+  /** Escape on a list page goes back to Home, unless a menu or dialog is open or the filter box has focus. */
+  function onEscape(ev: KeyboardEvent): void {
+    if (disposed || ev.key !== 'Escape' || ev.defaultPrevented || nav.view.name !== 'list') return;
+    const target = ev.target instanceof Element ? ev.target : null;
+    if (target?.closest('input, textarea, select, .sm-dd-panel')) return;
+    if (container.querySelector('.sm-dd-panel, .sm-modal-backdrop:not([hidden])')) return;
+    ev.preventDefault();
+    host.go({ type: 'goHome' });
+  }
+  container.addEventListener('keydown', onEscape);
 
   // -------------------------------------------------------------------------
   // Start
@@ -932,7 +1036,7 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
     if (disposed) return;
     justAdded = added;
     if (nav.view.name === 'practice' || nav.view.name === 'recite') return; // shown when Home comes back
-    if (nav.view.name !== 'home') nav = navReduce(nav, { type: 'goTab', tab: 'home' });
+    if (nav.view.name !== 'home') nav = navReduce(nav, { type: 'goHome' });
     void render();
   }
 
@@ -992,6 +1096,7 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
       statusTimer = undefined;
       win.clearTimeout(dayTimer);
       dayTimer = undefined;
+      container.removeEventListener('keydown', onEscape);
       win.removeEventListener('focus', onWake);
       doc.removeEventListener('visibilitychange', onVisibility);
       renderToken++;

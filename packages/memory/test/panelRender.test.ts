@@ -1604,14 +1604,13 @@ describe('the settings screen', () => {
     expect(host.navigations).toContainEqual({ type: 'goVerse', passageId: 7 });
   });
 
-  it('is a tab screen (no close button) with the Lists section first, then Answering', () => {
-    const lists = document.createElement('section');
-    lists.className = 'sm-lists';
-    const root = renderSettings(host, settings(), emptyPlan(), null, null, lists);
+  it('is the Settings dialog body (no close button, no Lists section) starting with Answering', () => {
+    const root = renderSettings(host, settings(), emptyPlan(), null, null);
     container.appendChild(root);
     expect(root.querySelector('h1')).toBeNull();
     expect(root.querySelector('.sm-focused-close')).toBeNull();
-    expect(root.firstElementChild).toBe(lists);
+    expect(root.querySelector('.sm-lists')).toBeNull();
+    expect(root.firstElementChild!.classList.contains('sm-block-answering')).toBe(true);
     expect(spokenText(root)).toContain('Answering');
     expect(spokenText(root)).toContain('Verses with their own setting');
   });

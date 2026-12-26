@@ -1,41 +1,20 @@
 /**
- * The app shell: the same frame as `@bible/ui` `AppPage` (title row, tab bar, tab panel), built from the
- * shared `.kth-app-page*` / `.kth-tabs*` classes so Memory lines up with the other apps (start edge,
- * reading-width cap). Tabs: Home, Practice, My verses, Settings. The shell is built once per mount and
- * stays put; every screen, practice and recite included, is drawn inside its panel, so the tab bar never
- * goes away and the panel's scroll position survives a redraw of the same screen.
+ * The app shell (task 0287): the same frame as `@bible/ui` `AppPage` (title row, body), built from the
+ * shared `.kth-app-page*` classes so Memory lines up with the other apps. There are no tabs: Home and a
+ * list's page are the two roots, and Settings is a dialog opened from the title row.
  *
- * The tab bar is a real `tablist`: arrows move focus (`attachTabKeys`), Enter or a click selects, and only
- * the selected tab is in the page's Tab order. Also the header of opened screens (practice, verse page,
- * reminder cards, recite): a close button and the screen's h2.
+ * The title row follows the screen. Home (and every opened screen): the "Memory" h1, Settings, and the
+ * host's buttons ("Back to Study"). A list page: "Back to all lists", then a breadcrumb "Memory > {list}"
+ * whose last part is the h1, with Options and Settings (no "Back to Study"). The shell is built once per
+ * mount; every screen, practice and recite included, is drawn inside its body.
  */
 
-import type { PlanView } from '../core/types';
 import { append, button, clear, el } from './dom';
-import { attachTabKeys } from './components';
 import type { PanelHost } from './host';
-import { setFocus } from './listActions';
 import { tr } from './i18n';
-import type { Tab } from './state';
 import './styles/shell.css';
 
-export const TABS: readonly Tab[] = ['home', 'practice', 'verses', 'settings'];
-
 export const TAB_PANEL_ID = 'sm-tabpanel';
-export const tabId = (tab: Tab): string => `sm-tab-${tab}`;
-
-export function tabLabel(tab: Tab): string {
-  switch (tab) {
-    case 'home':
-      return tr('memory.ui.shell.tabHome', 'Home');
-    case 'practice':
-      return tr('memory.ui.shell.tabPractice', 'Practice');
-    case 'verses':
-      return tr('memory.ui.shell.tabVerses', 'My verses');
-    default:
-      return tr('memory.ui.shell.tabSettings', 'Settings');
-  }
-}
 
 /** A button the host puts at the end of the title row (desktop: "Back to Study"). */
 export interface ShellAction {
@@ -47,84 +26,66 @@ export interface ShellOptions {
   /** The page heading; default "Memory". */
   title?: string;
   actions?: readonly ShellAction[];
+  /** Opens the Settings dialog. */
+  onSettings?: () => void;
 }
+
+/** What the title row shows. */
+export type ShellHeader =
+  | { kind: 'home' }
+  | { kind: 'list'; name: string; options: HTMLElement | null; onBack(): void };
 
 export interface Shell {
   /** `div.kth-app-page`: the scroller. */
   readonly root: HTMLElement;
-  /** The tab panel every screen is drawn into. */
+  /** The body every screen is drawn into. */
   readonly panel: HTMLElement;
-  /** Selects `tab` (aria-selected, roving tabindex, the panel's label). */
-  setTab(tab: Tab): void;
-  /** The focus chip above the panel (the Practice focus); null removes it. */
-  setChip(plan: PlanView | null): void;
-  /** Replaces the panel's content; null leaves it empty and `aria-busy` (data still loading). */
+  /** The title row for the current screen; returns the element that takes focus on arrival (the h1). */
+  setHeader(header: ShellHeader): HTMLElement;
+  /** The h1 now showing. */
+  heading(): HTMLElement;
+  /** Replaces the body's content; null leaves it empty and `aria-busy` (data still loading). */
   setContent(content: HTMLElement | null): void;
 }
 
-/** The name of the list the focus is on, for the chip. */
-function focusName(plan: PlanView): string {
-  if (plan.scope === 'all') return '';
-  return plan.lists.find((l) => l.id === plan.scope)?.name ?? plan.collectionName;
-}
-
 export function createShell(host: PanelHost, options: ShellOptions = {}): Shell {
-  let current: Tab = 'home';
-  const tabButtons = TABS.map((t) =>
-    button(tabLabel(t), () => host.go({ type: 'goTab', tab: t }), {
-      id: tabId(t),
-      class: 'kth-tabs__tab sm-shell-tab',
-      attrs: { role: 'tab', 'aria-selected': 'false', 'aria-controls': TAB_PANEL_ID, tabindex: '-1' },
-    }),
-  );
-  const list = el('div', {
-    class: 'kth-tabs kth-app-page__tabs sm-shell-tabs',
-    attrs: { role: 'tablist', 'aria-label': tr('memory.ui.shell.tabsLabel', 'Memory') },
-  });
-  append(list, tabButtons);
-  attachTabKeys(list, tabButtons);
-
   const title = options.title ?? tr('memory.ui.shell.title', 'Memory');
-  const actions = options.actions && options.actions.length > 0
-    ? el('div', { class: 'kth-app-page__actions' }, options.actions.map((a) => button(a.label, () => a.onClick(), { class: 'kth-btn' })))
-    : null;
+  const hostActions = (): HTMLElement[] => (options.actions ?? []).map((a) => button(a.label, () => a.onClick(), { class: 'kth-btn' }));
+  const settingsButton = (): HTMLElement =>
+    button(tr('memory.ui.shell.settings', 'Settings'), () => options.onSettings?.(), { class: 'kth-btn sm-shell-settings' });
 
-  const panel = el('div', { id: TAB_PANEL_ID, class: 'kth-app-page__body sm-shell-panel', attrs: { role: 'tabpanel' } });
-  const chipSlot = el('div', { class: 'sm-shell-chip-slot' });
+  const headerEl = el('div', { class: 'kth-app-page__header sm-shell-header' });
+  const panel = el('div', { id: TAB_PANEL_ID, class: 'kth-app-page__body sm-shell-panel' });
+  const root = el('div', { class: 'kth-app-page sm-shell' }, [el('div', { class: 'kth-app-page__column' }, [headerEl, panel])]);
 
-  const root = el('div', { class: 'kth-app-page kth-app-page--sticky-tabs sm-shell' }, [
-    el('div', { class: 'kth-app-page__column' }, [
-      el('div', { class: 'kth-app-page__header' }, [
-        // tabindex -1: the host moves focus here when the app opens.
-        el('h1', { class: 'kth-app-page__title', text: title, attrs: { tabindex: '-1' } }),
-        actions,
+  let h1: HTMLElement = el('h1');
+
+  function setHeader(header: ShellHeader): HTMLElement {
+    clear(headerEl);
+    headerEl.dataset.kind = header.kind;
+    if (header.kind === 'home') {
+      // tabindex -1: the host moves focus here when the app opens.
+      h1 = el('h1', { class: 'kth-app-page__title', text: title, attrs: { tabindex: '-1' } });
+      const actions = el('div', { class: 'kth-app-page__actions' });
+      append(actions, [settingsButton(), ...hostActions()]);
+      append(headerEl, [h1, actions]);
+      return h1;
+    }
+    const back = button('', () => header.onBack(), { class: 'kth-btn sm-shell-back' });
+    // The arrow is its own mirrored span, so it points toward the start edge in right-to-left.
+    back.append(el('span', { class: 'sm-arrow', text: '\u2190', attrs: { 'aria-hidden': 'true' } }), ' ', tr('memory.ui.shell.backToLists', 'Back to all lists'));
+    h1 = el('h1', { class: 'sm-shell-crumb-current kth-app-page__title', text: header.name, attrs: { tabindex: '-1' } });
+    const crumbs = el('nav', { class: 'sm-shell-crumbs', attrs: { 'aria-label': tr('memory.ui.shell.breadcrumb', 'Breadcrumb') } }, [
+      el('ol', { class: 'sm-shell-crumb-list' }, [
+        el('li', {}, [button(title, () => header.onBack(), { class: 'sm-shell-crumb-link' })]),
+        el('li', { class: 'sm-shell-crumb-sep', attrs: { 'aria-hidden': 'true' }, text: '\u203a' }),
+        el('li', { attrs: { 'aria-current': 'page' } }, [h1]),
       ]),
-      list,
-      chipSlot,
-      panel,
-    ]),
-  ]);
-
-  function setTab(tab: Tab): void {
-    current = tab;
-    tabButtons.forEach((b, i) => {
-      const on = TABS[i] === tab;
-      b.setAttribute('aria-selected', String(on));
-      b.tabIndex = on ? 0 : -1;
-    });
-    panel.setAttribute('aria-labelledby', tabId(tab));
-  }
-
-  function setChip(plan: PlanView | null): void {
-    clear(chipSlot);
-    if (plan === null || plan.scope === 'all') return;
-    const clearLabel = tr('memory.ui.shell.clearFocus', 'Clear focus');
-    chipSlot.appendChild(
-      el('div', { class: 'sm-shell-chip' }, [
-        el('span', { text: tr('memory.ui.shell.focusChip', 'Focus: {name}', { name: focusName(plan) }) }),
-        button('×', () => void setFocus(host, null), { class: 'sm-shell-chip-clear', title: clearLabel, attrs: { 'aria-label': clearLabel } }),
-      ]),
-    );
+    ]);
+    const actions = el('div', { class: 'kth-app-page__actions' });
+    append(actions, [header.options, settingsButton()]);
+    append(headerEl, [back, el('div', { class: 'sm-shell-crumb-row' }, [crumbs, actions])]);
+    return h1;
   }
 
   function setContent(content: HTMLElement | null): void {
@@ -136,8 +97,9 @@ export function createShell(host: PanelHost, options: ShellOptions = {}): Shell 
     }
   }
 
-  setTab(current);
-  return { root, panel, setTab, setChip, setContent };
+  setHeader({ kind: 'home' });
+  void host;
+  return { root, panel, setHeader, heading: () => h1, setContent };
 }
 
 /**

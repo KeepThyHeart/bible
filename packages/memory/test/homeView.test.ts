@@ -1,15 +1,18 @@
 /**
  * @vitest-environment jsdom
  *
- * Home tab: list progress tiles, practice card, first open, offer and reminders rows.
+ * Home (task 0287): Start card, list cards, paused lists, Options menu, first open, offer and reminders rows.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ListSummary, PanelReply, PanelRequest, PassageView, PlanView, RequestMap, Rung, RungView } from '../src/core/types';
 import type { PanelHost } from '../src/ui/host';
 import type { Flow, NavAction } from '../src/ui/state';
 import { WordMeasurer } from '../src/ui/measure';
-import { renderHome } from '../src/ui/homeView';
-import { overallProgress } from '../src/core/progress';
+import { learnedPercent, renderHome } from '../src/ui/homeView';
+import { openAddVerseDialog } from '../src/ui/addVerseDialog';
+import { resetRunState } from '../src/ui/runState';
+
+vi.mock('../src/ui/addVerseDialog', () => ({ openAddVerseDialog: vi.fn() }));
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -63,6 +66,8 @@ class Host implements PanelHost {
   flows: Flow[] = [];
   sessions: { passageId: number; rung?: Rung }[] = [];
   reloads = 0;
+  failures: string[] = [];
+  fail = (m: string) => { this.failures.push(m); };
   activeReference: string | null = null;
   handlers: Record<string, (r: any) => PanelReply<any>> = {};
   readonly measurer = new WordMeasurer(document);
@@ -70,7 +75,7 @@ class Host implements PanelHost {
   request<R extends PanelRequest>(request: R): Promise<PanelReply<RequestMap[R['type']]>> {
     this.requests.push(request);
     const h = this.handlers[request.type];
-    return Promise.resolve(h ? h(request) : { ok: false, error: `No stub for ${request.type}` });
+    return Promise.resolve(h ? h(request) : { ok: true, data: {} });
   }
   go(a: NavAction) { this.navigations.push(a); }
   reload() { this.reloads += 1; }
@@ -83,226 +88,280 @@ class Host implements PanelHost {
 let host: Host;
 let container: HTMLElement;
 beforeEach(() => { host = new Host(); container = document.createElement('div'); document.body.appendChild(container); });
-afterEach(() => { container.remove(); });
+afterEach(() => {
+  container.remove();
+  resetRunState();
+  vi.mocked(openAddVerseDialog).mockClear();
+  document.querySelectorAll('.sm-modal-backdrop').forEach((n) => n.remove());
+});
 
 const text = (n: Element) => (n.textContent ?? '').replace(/\s+/g, ' ').trim();
 const buttons = (n: Element) => Array.from(n.querySelectorAll('button'));
 const byLabel = (n: Element, label: string) => buttons(n).find((b) => text(b) === label);
 const settle = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 
-/** Same passages scoped to one list, as `scopedView` would hand it over. */
-function scoped(all: PlanView, listId: number): PlanView {
-  return { ...all, scope: listId, passages: all.passages.filter((p) => p.passage.collectionId === listId) };
-}
 
-function mount(all: PlanView, focused: PlanView = all, extras = {}) {
-  const root = renderHome(host, all, focused, extras);
+function mount(p: PlanView, extras = {}) {
+  const root = renderHome(host, p, extras);
   container.appendChild(root);
   return root;
 }
 
-const twoLists = (over: Partial<PlanView> = {}) => {
-  const passages = [due(1, 'Psalm 23'), fresh(2, 'John 3:16'), { ...doneToday(3, 'Romans 8:28'), passage: { ...doneToday(3, 'Romans 8:28').passage, collectionId: 2 } }];
-  return plan(passages, {
+/** Default (2 verses: one review, one new), Romans (1 learned), Old (paused, 1 review). */
+const lists3 = (): ListSummary[] => [
+  { id: 1, name: 'Default', passageCount: 2, verseCount: 2 },
+  { id: 2, name: 'Romans', passageCount: 1, verseCount: 1 },
+  { id: 3, name: 'Old', passageCount: 1, verseCount: 1, pausedAt: NOW - DAY },
+];
+const inList = (p: PassageView, collectionId: number): PassageView => ({ ...p, passage: { ...p.passage, collectionId } });
+const threeLists = (over: Partial<PlanView> = {}) =>
+  plan(
+    [due(1, 'Psalm 23'), fresh(2, 'John 3:16'), inList(learnedLater(3, 'Romans 8:28'), 2), inList(due(4, 'Acts 2:1'), 3)],
+    { lists: lists3(), ...over },
+  );
+
+const twoLists = () =>
+  plan([due(1, 'Psalm 23'), fresh(2, 'John 3:16'), inList(doneToday(3, 'Romans 8:28'), 2)], {
     lists: [
       { id: 1, name: 'Default', passageCount: 2, verseCount: 2 },
       { id: 2, name: 'Romans', passageCount: 1, verseCount: 1 },
       { id: 3, name: 'Empty one', passageCount: 0, verseCount: 0 },
     ],
-    ...over,
-  });
-};
-
-describe('Home: practice card', () => {
-  it('shows counts, minutes and Start practicing when something is due', () => {
-    const root = mount(plan([due(1, 'Psalm 23'), fresh(2, 'John 3:16')]));
-    const card = root.querySelector('.sm-home-practice')!;
-    expect(text(card)).toMatch(/1 to review, 1 new · About \d+ minutes?/);
-    expect(byLabel(card, 'Start practicing')).toBeDefined();
-    expect(buttons(card).length).toBe(1);
-    expect(root.querySelector('.sm-home-focus-note')).toBeNull();
   });
 
-  it('Start calls startFlow and stays disabled while starting', async () => {
+const cardsOf = (root: Element) => Array.from(root.querySelectorAll<HTMLLIElement>('li.sm-listcard[data-list-id]'));
+const cardFor = (root: Element, name: string) => cardsOf(root).find((c) => text(c.querySelector('.sm-listcard-name')!) === name)!;
+const options = (card: Element) => card.querySelector<HTMLButtonElement>('button.sm-options-btn')!;
+const menuItems = (card: Element) => Array.from(card.querySelectorAll<HTMLButtonElement>('[role="menu"] button')).map(text);
+
+describe('Home: Start card', () => {
+  it('sits under the title and shows the counts line "N verses to review, M new"', () => {
+    const root = mount(plan([due(1, 'Psalm 23'), due(2, 'Psalm 1'), fresh(3, 'John 3:16')]));
+    const card = root.querySelector('.sm-start')!;
+    expect(text(card.querySelector('.sm-start-title')!)).toBe('Start practicing');
+    expect(text(card.querySelector('.sm-start-line')!)).toBe('2 verses to review, 1 new');
+    expect(text(card.querySelector('.sm-start-btn')!)).toBe('Start');
+  });
+
+  it('leaves paused lists out of the counts', () => {
+    const root = mount(threeLists());
+    // Default: 1 review + 1 new; Old (paused) has another review that must not count.
+    expect(text(root.querySelector('.sm-start-line')!)).toBe('1 verse to review, 1 new');
+  });
+
+  it('Start calls startFlow with a run flow', () => {
+    const root = mount(plan([due(1, 'Psalm 23')]));
+    root.querySelector<HTMLButtonElement>('.sm-start-btn')!.click();
+    expect(host.flows).toHaveLength(1);
+    expect(host.flows[0]).toMatchObject({ kind: 'run', done: [] });
+    expect(host.flows[0]).not.toHaveProperty('list');
+  });
+
+  it('Start stays disabled while starting', async () => {
     let release!: () => void;
     host.startFlow = (flow: Flow) => { host.flows.push(flow); return new Promise<boolean>((r) => { release = () => r(true); }); };
     const root = mount(plan([due(1, 'Psalm 23')]));
-    const start = byLabel(root, 'Start practicing')!;
+    const start = root.querySelector<HTMLButtonElement>('.sm-start-btn')!;
     start.click();
-    expect(host.flows).toEqual([{ kind: 'today', skipped: [] }]);
     expect(start.disabled).toBe(true);
     release();
     await settle();
     expect(start.disabled).toBe(false);
   });
 
-  it('says Continue once something was done today', () => {
-    const root = mount(plan([due(1, 'Psalm 23'), doneToday(2, 'John 3:16')]));
-    expect(byLabel(root, 'Continue')).toBeDefined();
-    expect(byLabel(root, 'Start practicing')).toBeUndefined();
-  });
-
-  it('shows Done for today, the next review and the streak', () => {
-    const root = mount(plan([doneToday(1, 'Psalm 23')], { streakDays: 4 }));
-    const card = root.querySelector('.sm-home-practice')!;
-    expect(text(card)).toContain('Done for today');
-    expect(text(card)).toContain('Next review');
-    expect(text(card)).toContain('4 day streak');
-    expect(buttons(card).filter((b) => b.classList.contains('sm-btn-primary'))).toEqual([]);
-  });
-
-  it('Practice more starts the anyway flow once done for today', () => {
-    const root = mount(plan([doneToday(1, 'Psalm 23')]));
-    const card = root.querySelector('.sm-home-practice')!;
-    byLabel(card, 'Practice more')!.click();
-    expect(host.flows).toEqual([{ kind: 'anyway', visited: [] }]);
-  });
-
-  it('hides Practice more when only learned verses not yet due remain', () => {
-    const root = mount(plan([learnedLater(1, 'Psalm 23')]));
-    const card = root.querySelector('.sm-home-practice')!;
-    expect(text(card)).toContain('Done for today');
-    expect(text(card)).toContain('Next review');
-    expect(byLabel(card, 'Practice more')).toBeUndefined();
-  });
-
-  it('notes the focus list when practice is scoped to one list', () => {
-    const all = twoLists({ focus: 2 });
-    const root = mount(all, scoped(all, 2));
-    expect(text(root.querySelector('.sm-home-focus-note')!)).toBe('Practicing from Romans');
-    expect(text(root.querySelector('.sm-home-practice')!)).toContain('Done for today');
+  it('in Custom, a paused list is listed marked "Paused" and unchecked by default', () => {
+    const root = mount(threeLists());
+    root.querySelector<HTMLButtonElement>('.sm-ind-mode')!.click();
+    root.querySelector<HTMLInputElement>('input[data-mode="custom"]')!.click();
+    const panel = root.querySelector('[role="dialog"]')!;
+    const lists = Array.from(panel.querySelectorAll('fieldset')).find((f) => text(f.querySelector('legend')!) === 'Lists')!;
+    const rows = Array.from(lists.querySelectorAll('label.sm-dd-check')).map((l) => [text(l), l.querySelector('input')!.checked]);
+    expect(rows).toEqual([['Default', true], ['Romans', true], ['Old (Paused)', false]]);
   });
 });
 
-describe('Home: totals', () => {
-  const cards = (root: Element) => Array.from(root.querySelectorAll('ul.sm-home-totals > li')).map(text);
-  const long = (p: PassageView, verseCount: number): PassageView => ({ ...p, passage: { ...p.passage, verseCount } });
-
-  it('counts verses, not passages; a learned verse that is due stays learned', () => {
-    const root = mount(plan([
-      long(fresh(1), 6),
-      due(2, 'John 3:16'),
-      doneToday(3, 'Romans 8:28'),
-      long(learnedLater(4, 'Psalm 1', 1, NOW - HOUR), 4),
-      learnedLater(5, 'Acts 2:1'),
-    ]));
-    expect(cards(root)).toEqual(['To learn8 verses', 'To review5 verses', 'Learned5 verses']);
+describe('Home: lists', () => {
+  it('shows "Active lists" with a card per active list, then a dashed Add list card', () => {
+    const root = mount(threeLists());
+    const section = root.querySelector('.sm-home-lists:not(.sm-home-paused)')!;
+    expect(text(section.querySelector('h2')!)).toBe('Active lists');
+    expect(section.querySelector('ul')!.getAttribute('aria-label')).toBe('Active lists');
+    expect(Array.from(section.querySelectorAll('li.sm-listcard[data-list-id]')).map((c) => text(c.querySelector('.sm-listcard-name')!))).toEqual(['Default', 'Romans']);
+    const add = section.querySelector('li.sm-listgrid-add button.sm-listcard-add')!;
+    expect(text(add)).toContain('Add list');
   });
 
-  it('uses the singular, and follows the practice focus', () => {
-    const all = twoLists({ focus: 2 });
-    expect(cards(mount(all, scoped(all, 2)))).toEqual(['To learn1 verse', 'To review0 verses', 'Learned0 verses']);
+  it('Paused lists is its own section, only when there are paused lists', () => {
+    const root = mount(threeLists());
+    const paused = root.querySelector('.sm-home-paused')!;
+    expect(text(paused.querySelector('h2')!)).toBe('Paused lists');
+    const cards = Array.from(paused.querySelectorAll('li.sm-listcard'));
+    expect(cards.map((c) => text(c.querySelector('.sm-listcard-name')!))).toEqual(['Old']);
+    expect(cards[0]!.classList.contains('sm-listcard-paused')).toBe(true);
+    expect(text(cards[0]!.querySelector('.sm-listcard-tag')!)).toBe('Paused');
+    expect(cards[0]!.querySelector('.sm-listcard-due')).toBeNull();
+    container.innerHTML = '';
+    expect(mount(twoLists()).querySelector('.sm-home-paused')).toBeNull();
   });
-});
 
-describe('Home: list tiles', () => {
-  const tiles = (root: Element) => Array.from(root.querySelectorAll<HTMLLIElement>('ul.kth-progress-tiles > li.kth-card.kth-progress-tile'));
-  const pair: ListSummary[] = [
-    { id: 1, name: 'Default', passageCount: 1, verseCount: 1 },
-    { id: 2, name: 'Other', passageCount: 0, verseCount: 0 },
-  ];
-  const title = (tile: Element) => text(tile.querySelector('.kth-progress-tile__title')!);
-  const status = (tile: Element) => tile.querySelector('.kth-progress-tile__status')!;
+  it('a card shows the learned count and what is due', () => {
+    const root = mount(threeLists());
+    expect(text(cardFor(root, 'Default').querySelector('.sm-listcard-meta')!)).toBe('0 of 2 verses learned');
+    expect(text(cardFor(root, 'Default').querySelector('.sm-listcard-due')!)).toBe('1 due');
+    expect(text(cardFor(root, 'Romans').querySelector('.sm-listcard-meta')!)).toBe('1 of 1 verse learned');
+    expect(cardFor(root, 'Romans').querySelector('.sm-listcard-due')).toBeNull();
+  });
 
-  it('has an h2 focus target, no overall progress, with totals, practice card, then tiles', () => {
+  it('an empty list says "No verses yet"', () => {
     const root = mount(twoLists());
-    const h2 = root.querySelector('h2.sm-screen-title')!;
-    expect(h2.getAttribute('tabindex')).toBe('-1');
-    expect(root.querySelector('.sm-home-overall')).toBeNull();
-    const ul = root.querySelector('ul.kth-progress-tiles')!;
-    expect(ul.getAttribute('aria-label')).toBe('Lists');
-    expect(ul.compareDocumentPosition(root.querySelector('.sm-home-practice')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-    const totals = root.querySelector('.sm-home-totals')!;
-    expect(totals.compareDocumentPosition(root.querySelector('.sm-home-practice')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(text(cardFor(root, 'Empty one').querySelector('.sm-listcard-meta')!)).toBe('No verses yet');
   });
 
-  it('shows no tiles with a single list', () => {
-    expect(tiles(mount(plan([due(1, 'Psalm 23')])))).toEqual([]);
+  it('the name button, and a click on the card body, open the list via goList', () => {
+    const root = mount(threeLists());
+    const card = cardFor(root, 'Romans');
+    card.querySelector<HTMLButtonElement>('.sm-listcard-name')!.click();
+    expect(host.navigations).toEqual([{ type: 'goList', id: 2 }]);
+    host.navigations.length = 0;
+    card.querySelector<HTMLElement>('.sm-listcard-meta')!.click();
+    expect(host.navigations).toEqual([{ type: 'goList', id: 2 }]);
   });
 
-  it('draws one tile per list with a ring and a status', () => {
-    const all = twoLists();
-    const root = mount(all);
-    const t = tiles(root);
-    expect(t.map(title)).toEqual(['Default', 'Romans', 'Empty one']);
-    const p1 = overallProgress(all.passages.filter((x) => x.passage.collectionId === 1));
-    const ring = t[0]!.querySelector('.kth-progress-ring[role="progressbar"]')!;
-    expect(ring.getAttribute('aria-valuenow')).toBe(String(p1.percent));
-    expect(ring.getAttribute('aria-label')).toBe('Default: progress');
-    expect(ring.getAttribute('data-tone')).toBe('accent');
-    expect(ring.getAttribute('data-size')).toBe('md');
-    expect(ring.querySelector('svg.kth-progress-ring__svg')!.getAttribute('viewBox')).toBe('0 0 36 36');
-    expect(text(status(t[0]!))).toBe('0 of 2 verses learned · 1 due');
-    expect(text(status(t[1]!))).toBe('0 of 1 verse learned');
-    expect(text(status(t[2]!))).toBe('No verses yet');
-    // 0%: the track only.
-    expect(t[2]!.querySelector('.kth-progress-ring__fill')).toBeNull();
-    expect(t[2]!.querySelector('.kth-progress-tile__actions')).toBeNull();
-  });
-
-  it('the Verses button opens My verses filtered to that list', () => {
-    const root = mount(twoLists());
-    tiles(root)[1]!.querySelector<HTMLButtonElement>('button.sm-home-tile-verses')!.click();
-    expect(host.navigations).toEqual([{ type: 'goVerses', list: 2 }]);
-  });
-
-  it('the title practises a list with work to do', () => {
-    const root = mount(twoLists());
-    tiles(root)[1]!.querySelector<HTMLButtonElement>('button.kth-link.kth-progress-tile__title')!.click();
+  it('opening the Options menu does not open the list', () => {
+    const root = mount(threeLists());
+    options(cardFor(root, 'Romans')).click();
     expect(host.navigations).toEqual([]);
-    expect(host.flows.length).toBe(1);
-    expect(host.flows[0]!.kind === 'today' || host.flows[0]!.kind === 'anyway').toBe(true);
   });
 
-  it('the title opens the verse list when there is nothing to practise', () => {
-    const root = mount(twoLists());
-    tiles(root)[2]!.querySelector<HTMLButtonElement>('button.kth-link.kth-progress-tile__title')!.click();
-    expect(host.navigations).toEqual([{ type: 'goVerses', list: 3 }]);
+  it('Add list offers a new empty list and the starter sets', () => {
+    const root = mount(threeLists());
+    root.querySelector<HTMLButtonElement>('button.sm-listcard-add')!.click();
+    const items = Array.from(root.querySelectorAll<HTMLButtonElement>('li.sm-listgrid-add [role="menu"] button'));
+    expect(items.map(text)).toEqual(['New empty list', 'Browse starter sets']);
+    items[1]!.click();
+    expect(host.navigations).toEqual([{ type: 'goStarters' }]);
+  });
+});
+
+describe('Home: list ring', () => {
+  const ring = (card: Element) => card.querySelector('.kth-progress-ring')!;
+
+  it('learnedPercent rounds down and gives 100 only when every verse is learned', () => {
+    expect(learnedPercent(0, 0)).toBe(0);
+    expect(learnedPercent(1, 3)).toBe(33);
+    expect(learnedPercent(2, 3)).toBe(66);
+    expect(learnedPercent(199, 200)).toBe(99);
+    expect(learnedPercent(995, 1000)).toBe(99);
+    expect(learnedPercent(3, 3)).toBe(100);
   });
 
-  it('tags the practice focus list', () => {
-    const all = twoLists({ focus: 2 });
-    const root = mount(all, scoped(all, 2));
-    const tags = Array.from(root.querySelectorAll('.sm-home-tag'));
-    expect(tags.length).toBe(1);
-    expect(title(tags[0]!.closest('.kth-progress-tile')!)).toBe('Romans');
-    expect(text(tags[0]!)).toBe('Practice focus');
+  it('draws the percent with the list name as its label, and a success tone at 100', () => {
+    const root = mount(plan(
+      [learnedLater(1, 'A'), learnedLater(2, 'B'), fresh(3, 'C'), inList(learnedLater(4, 'D'), 2)],
+      { lists: [{ id: 1, name: 'Default', passageCount: 3, verseCount: 3 }, { id: 2, name: 'Romans', passageCount: 1, verseCount: 1 }] },
+    ));
+    const a = ring(cardFor(root, 'Default'));
+    expect(a.getAttribute('aria-valuenow')).toBe('66');
+    expect(a.getAttribute('aria-label')).toBe('Default: progress');
+    expect(a.getAttribute('data-tone')).not.toBe('success');
+    const b = ring(cardFor(root, 'Romans'));
+    expect(b.getAttribute('aria-valuenow')).toBe('100');
+    expect(b.getAttribute('data-tone')).toBe('success');
   });
 
-  it('Practice on a tile practises just that list, today first, else Practice more', () => {
-    const root = mount(twoLists());
-    const t = tiles(root);
-    t[0]!.querySelector<HTMLButtonElement>('button[aria-label="Practice Default"]')!.click();
-    // Romans: done today, still being learned, so the list-only "Practice more".
-    t[1]!.querySelector<HTMLButtonElement>('button[aria-label="Practice Romans"]')!.click();
-    expect(host.flows).toEqual([
-      { kind: 'today', skipped: [], list: 1 },
-      { kind: 'anyway', visited: [], list: 2 },
-    ]);
+  it('is 0 for an empty list', () => {
+    expect(ring(cardFor(mount(twoLists()), 'Empty one')).getAttribute('aria-valuenow')).toBe('0');
+  });
+});
+
+describe('Home: Options menu', () => {
+  it('has Add verse, Change verse order, Rename, Pause and Delete for an active list', () => {
+    const root = mount(threeLists());
+    const card = cardFor(root, 'Default');
+    expect(options(card).getAttribute('aria-label')).toBe('Options for Default');
+    options(card).click();
+    expect(menuItems(card)).toEqual(['Add verse', 'Change verse order', 'Rename', 'Pause', 'Delete']);
   });
 
-  it('a learned list shows a full success ring and when its next review is', () => {
-    const root = mount(plan([learnedLater(1, 'Psalm 23')], { lists: pair }));
-    const tile = tiles(root)[0]!;
-    const ring = tile.querySelector('.kth-progress-ring')!;
-    expect(ring.getAttribute('aria-valuenow')).toBe('100');
-    expect(ring.getAttribute('data-tone')).toBe('success');
-    expect(text(status(tile))).toBe('Learned · next review in 5 days');
-    expect(status(tile).getAttribute('data-tone')).toBe('success');
-    // Nothing to practise without breaking the spacing.
-    expect(tile.querySelector('.kth-progress-tile__actions')).toBeNull();
+  it('says Resume instead of Pause for a paused list', () => {
+    const root = mount(threeLists());
+    const card = cardFor(root, 'Old');
+    options(card).click();
+    expect(menuItems(card)).toEqual(['Add verse', 'Change verse order', 'Rename', 'Resume', 'Delete']);
   });
 
-  it('a learned list with reviews due offers Review', () => {
-    const root = mount(plan([learnedLater(1, 'Psalm 23', 1, NOW - HOUR), learnedLater(2, 'John 3:16')], { lists: pair }));
-    const tile = tiles(root)[0]!;
-    expect(text(status(tile))).toBe('⚠ Learned · 1 due for review');
-    expect(status(tile).querySelector('span[aria-hidden="true"]')!.textContent).toBe('⚠ ');
-    expect(status(tile).getAttribute('data-tone')).toBe('warning');
-    const review = tile.querySelector<HTMLButtonElement>('button[aria-label="Review Default"]')!;
-    expect(text(review)).toBe('Review');
-    review.click();
-    expect(host.flows).toEqual([{ kind: 'today', skipped: [], list: 1 }]);
+  const pick = (card: Element, label: string) => {
+    options(card).click();
+    Array.from(card.querySelectorAll<HTMLButtonElement>('[role="menu"] button')).find((b) => text(b) === label)!.click();
+  };
+
+  it('Add verse opens the add dialog for that list; adding reloads', () => {
+    const root = mount(threeLists());
+    pick(cardFor(root, 'Romans'), 'Add verse');
+    const opts = vi.mocked(openAddVerseDialog).mock.calls[0]![1];
+    expect(opts.listId).toBe(2);
+    expect(opts.lists).toHaveLength(3);
+    opts.onAdded({ id: 9, collectionId: 2 } as any);
+    expect(host.reloads).toBe(1);
+  });
+
+  it('Change verse order opens a dialog with that list in order', () => {
+    const root = mount(threeLists());
+    pick(cardFor(root, 'Default'), 'Change verse order');
+    const dialog = document.querySelector('.sm-modal')!;
+    expect(text(dialog)).toContain('Verse order in Default');
+    expect(Array.from(dialog.querySelectorAll('.sm-order-ref')).map(text)).toEqual(['Psalm 23', 'John 3:16']);
+    expect(dialog.querySelector('.sm-order-ref')!.closest('.sm-list-order')).not.toBeNull();
+  });
+
+  it('Rename opens a dialog for that list', () => {
+    const root = mount(threeLists());
+    pick(cardFor(root, 'Default'), 'Rename');
+    expect(document.querySelector('.sm-modal')).not.toBeNull();
+  });
+
+  it('Pause asks the core, announces and reloads', async () => {
+    const root = mount(threeLists());
+    pick(cardFor(root, 'Default'), 'Pause');
+    await settle();
+    expect(host.requests).toContainEqual({ type: 'setListPaused', id: 1, paused: true });
+    expect(host.announcements.join(' ')).toContain('Paused Default.');
+    expect(host.reloads).toBe(1);
+  });
+
+  it('Resume asks the core to resume', async () => {
+    const root = mount(threeLists());
+    pick(cardFor(root, 'Old'), 'Resume');
+    await settle();
+    expect(host.requests).toContainEqual({ type: 'setListPaused', id: 3, paused: false });
+    expect(host.announcements.join(' ')).toContain('Resumed Old.');
+  });
+
+  it('a failed pause is reported and does not reload', async () => {
+    host.handlers.setListPaused = () => ({ ok: false, error: 'nope' });
+    const root = mount(threeLists());
+    pick(cardFor(root, 'Default'), 'Pause');
+    await settle();
+    expect(host.failures).toEqual(['nope']);
+    expect(host.reloads).toBe(0);
+  });
+
+  it('Delete asks to confirm before anything is deleted', async () => {
+    const root = mount(threeLists());
+    pick(cardFor(root, 'Romans'), 'Delete');
+    await settle();
+    expect(host.requests.some((r) => r.type === 'deleteList')).toBe(false);
+    expect(document.querySelector('.sm-modal') !== null || host.failures.length > 0 || host.announcements.length > 0).toBe(true);
+  });
+});
+
+describe('Home: verses', () => {
+  it('ends with the All verses table', () => {
+    const root = mount(threeLists());
+    const verses = root.querySelector('.sm-verses')!;
+    expect(text(verses.querySelector('h2')!)).toBe('All verses');
+    expect(verses.querySelector('#sm-verses-filter')).not.toBeNull();
+    expect(root.lastElementChild).toBe(verses);
   });
 });
 
@@ -311,9 +370,8 @@ describe('Home: first open', () => {
     const root = mount(plan([]));
     expect(text(root.querySelector('h2')!)).toBe('Learn Scripture by heart');
     expect(root.querySelector('#sm-add-reference')).not.toBeNull();
-    expect(root.querySelector('.sm-home-practice')).toBeNull();
-    expect(root.querySelector('.sm-home-overall')).toBeNull();
-    expect(root.querySelector('.kth-progress-tiles')).toBeNull();
+        expect(root.querySelector('.sm-listgrid')).toBeNull();
+    expect(root.querySelector('.sm-start')).toBeNull();
     expect(text(root)).toContain('right-click any verse');
     byLabel(root, 'Browse starter sets')!.click();
     expect(host.navigations).toEqual([{ type: 'goStarters' }]);
@@ -332,19 +390,19 @@ describe('Home: first open', () => {
 
 describe('Home: offer and reminders rows', () => {
   it('shows reminders and sends Review to the card view', () => {
-    const root = mount(plan([due(1, 'Psalm 23')]), undefined, { reminders: { waiting: 2 } });
+    const root = mount(plan([due(1, 'Psalm 23')]), { reminders: { waiting: 2 } });
     expect(text(root)).toContain('2 reminders waiting');
     byLabel(root, 'Review')!.click();
     expect(host.navigations).toEqual([{ type: 'goCard' }]);
   });
 
   it('hides the reminders row at zero', () => {
-    const root = mount(plan([due(1, 'Psalm 23')]), undefined, { reminders: { waiting: 0 } });
+    const root = mount(plan([due(1, 'Psalm 23')]), { reminders: { waiting: 0 } });
     expect(root.querySelector('.sm-home-reminders')).toBeNull();
   });
 
   it('offers Practice now for a verse just added', () => {
-    const root = mount(plan([due(1, 'Psalm 23')]), undefined, { justAdded: { passageId: 9, reference: 'John 3:16' } });
+    const root = mount(plan([due(1, 'Psalm 23')]), { justAdded: { passageId: 9, reference: 'John 3:16' } });
     expect(text(root.querySelector('.sm-home-offer')!)).toContain('Added John 3:16 to Memory.');
     byLabel(root, 'Practice now')!.click();
     expect(host.sessions).toEqual([{ passageId: 9, rung: undefined }]);
@@ -354,7 +412,7 @@ describe('Home: offer and reminders rows', () => {
     ['revived', 'Restored John 3:16 to Memory.'],
     ['exists', 'John 3:16 is already in Memory.'],
   ] as const)('words the offer for outcome %s', (outcome, expected) => {
-    const root = mount(plan([due(1, 'Psalm 23')]), undefined, { justAdded: { passageId: 9, reference: 'John 3:16', outcome } });
+    const root = mount(plan([due(1, 'Psalm 23')]), { justAdded: { passageId: 9, reference: 'John 3:16', outcome } });
     expect(text(root.querySelector('.sm-home-offer')!)).toContain(expected);
   });
 });

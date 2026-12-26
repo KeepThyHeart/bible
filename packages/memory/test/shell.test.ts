@@ -1,80 +1,78 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { PlanView } from '../src/core/types';
 import type { PanelHost } from '../src/ui/host';
-import { createShell, focusedHeader, tabId } from '../src/ui/shell';
+import { createShell, focusedHeader } from '../src/ui/shell';
 
 function host(over: Record<string, unknown> = {}) {
-  return { go: vi.fn(), reload: vi.fn(), announce: vi.fn(), request: vi.fn(async () => ({ ok: true, data: {} })), fail: vi.fn(), ...over } as unknown as PanelHost & {
-    go: ReturnType<typeof vi.fn>;
-    request: ReturnType<typeof vi.fn>;
-    reload: ReturnType<typeof vi.fn>;
-    announce: ReturnType<typeof vi.fn>;
-  };
+  return { go: vi.fn(), reload: vi.fn(), announce: vi.fn(), request: vi.fn(async () => ({ ok: true, data: {} })), fail: vi.fn(), ...over } as unknown as PanelHost;
 }
-const plan = (scope: 'all' | number): PlanView =>
-  ({ scope, collectionName: 'Fallback', lists: [{ id: 3, name: 'Psalms' }] }) as unknown as PlanView;
-const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 
 afterEach(() => {
   document.body.innerHTML = '';
 });
 
 describe('createShell', () => {
-  it('is the shared app-page frame: h1 title, kth tabs, labelled tabpanel', () => {
-    const shell = createShell(host());
+  const byText = (root: Element, text: string) =>
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === text);
+
+  it('Home header: one h1 "Memory", Settings and the host actions, no tabs', () => {
+    const onSettings = vi.fn();
+    const onClick = vi.fn();
+    const shell = createShell(host(), { onSettings, actions: [{ label: 'Back to Study', onClick }] });
     const root = shell.root;
     expect(root.classList.contains('kth-app-page')).toBe(true);
+    expect(root.querySelectorAll('h1')).toHaveLength(1);
     expect(root.querySelector('.kth-app-page__column > .kth-app-page__header > h1.kth-app-page__title')!.textContent).toBe('Memory');
     expect(root.querySelector('h1')!.getAttribute('tabindex')).toBe('-1');
-    const list = root.querySelector('[role="tablist"]')!;
-    expect(list.classList.contains('kth-tabs')).toBe(true);
-    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    expect(tabs.map((t) => t.textContent)).toEqual(['Home', 'Practice', 'My verses', 'Settings']);
-    expect(tabs.every((t) => t.classList.contains('kth-tabs__tab'))).toBe(true);
-    expect(shell.panel.getAttribute('role')).toBe('tabpanel');
+    expect(shell.heading()).toBe(root.querySelector('h1'));
+    expect(root.querySelector('[role="tab"], [role="tablist"], .sm-shell-chip')).toBeNull();
     expect(shell.panel.classList.contains('kth-app-page__body')).toBe(true);
-    // Home is selected at first.
-    expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false']);
-    expect(shell.panel.getAttribute('aria-labelledby')).toBe(tabId('home'));
-    // No gear any more.
-    expect(root.querySelector('.sm-shell-gear')).toBeNull();
-  });
-
-  it('setTab moves aria-selected, the roving tabindex and the panel label', () => {
-    const shell = createShell(host());
-    shell.setTab('verses');
-    const tabs = [...shell.root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'false', 'true', 'false']);
-    expect(tabs.map((t) => t.tabIndex)).toEqual([-1, -1, 0, -1]);
-    expect(shell.panel.getAttribute('aria-labelledby')).toBe(tabs[2]!.id);
-  });
-
-  it('takes a title and actions for the title row', () => {
-    const onClick = vi.fn();
-    const shell = createShell(host(), { title: 'Scripture Memory', actions: [{ label: 'Back to Study', onClick }] });
-    expect(shell.root.querySelector('h1')!.textContent).toBe('Scripture Memory');
-    const btn = shell.root.querySelector<HTMLButtonElement>('.kth-app-page__actions button')!;
-    expect(btn.textContent).toBe('Back to Study');
-    btn.click();
+    byText(root, 'Settings')!.click();
+    expect(onSettings).toHaveBeenCalledTimes(1);
+    byText(root, 'Back to Study')!.click();
     expect(onClick).toHaveBeenCalled();
-    expect(createShell(host()).root.querySelector('.kth-app-page__actions')).toBeNull();
   });
 
-  it('arrow keys move focus without selecting; click selects', () => {
-    const h = host();
-    const shell = createShell(h);
-    document.body.appendChild(shell.root);
-    const tabs = [...shell.root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    tabs[0]!.focus();
-    key(tabs[0]!, 'ArrowRight');
-    expect(document.activeElement).toBe(tabs[1]);
-    expect(h.go).not.toHaveBeenCalled();
-    tabs[2]!.click();
-    expect(h.go).toHaveBeenCalledWith({ type: 'goTab', tab: 'verses' });
-    tabs[3]!.click();
-    expect(h.go).toHaveBeenCalledWith({ type: 'goTab', tab: 'settings' });
+  it('takes a title', () => {
+    const shell = createShell(host(), { title: 'Scripture Memory' });
+    expect(shell.root.querySelector('h1')!.textContent).toBe('Scripture Memory');
+  });
+
+  it('list header: back button, breadcrumb with the list name as h1, Options and Settings, no host actions', () => {
+    const onBack = vi.fn();
+    const onSettings = vi.fn();
+    const onClick = vi.fn();
+    const shell = createShell(host(), { onSettings, actions: [{ label: 'Back to Study', onClick }] });
+    const options = document.createElement('button');
+    options.textContent = 'Options';
+    const h1 = shell.setHeader({ kind: 'list', name: 'Psalms', options, onBack });
+    const root = shell.root;
+    expect(root.querySelectorAll('h1')).toHaveLength(1);
+    expect(h1).toBe(root.querySelector('h1'));
+    expect(h1.textContent).toBe('Psalms');
+    expect(h1.getAttribute('tabindex')).toBe('-1');
+    expect(shell.heading()).toBe(h1);
+    byText(root, '\u2190 Back to all lists')!.click();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    const nav = root.querySelector('nav[aria-label="Breadcrumb"]')!;
+    const memory = byText(nav as HTMLElement, 'Memory')!;
+    memory.click();
+    expect(onBack).toHaveBeenCalledTimes(2);
+    expect(nav.querySelector('li[aria-current="page"]')!.contains(h1)).toBe(true);
+    expect(root.contains(options)).toBe(true);
+    byText(root, 'Settings')!.click();
+    expect(onSettings).toHaveBeenCalledTimes(1);
+    expect(byText(root, 'Back to Study')).toBeUndefined();
+  });
+
+  it('returning to the Home header restores the host actions and drops the breadcrumb', () => {
+    const shell = createShell(host(), { actions: [{ label: 'Back to Study', onClick: () => {} }] });
+    shell.setHeader({ kind: 'list', name: 'Psalms', options: null, onBack: () => {} });
+    shell.setHeader({ kind: 'home' });
+    expect(shell.root.querySelector('nav')).toBeNull();
+    expect(byText(shell.root, 'Back to Study')).toBeDefined();
+    expect(shell.heading().textContent).toBe('Memory');
   });
 
   it('setContent fills the panel; null leaves it empty and aria-busy', () => {
@@ -89,22 +87,6 @@ describe('createShell', () => {
     const q = document.createElement('p');
     shell.setContent(q);
     expect([...shell.panel.children]).toEqual([q]);
-  });
-
-  it('the focus chip shows only for a scoped plan', () => {
-    const shell = createShell(host());
-    shell.setChip(plan('all'));
-    expect(shell.root.querySelector('.sm-shell-chip')).toBeNull();
-    shell.setChip(plan(3));
-    expect(shell.root.querySelector('.sm-shell-chip')!.textContent).toContain('Focus: Psalms');
-    shell.setChip(null);
-    expect(shell.root.querySelector('.sm-shell-chip')).toBeNull();
-  });
-
-
-  it('does not use a menu button or breadcrumbs', () => {
-    const shell = createShell(host());
-    expect(shell.root.querySelector('.sm-menu, nav[aria-label="Breadcrumb"]')).toBeNull();
   });
 });
 

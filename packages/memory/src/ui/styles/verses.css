@@ -300,3 +300,65 @@
     display: none;
   }
 }
+
+/* Home / list page table: filter, star, no-match line (task 0287) */
+.sm-app .sm-verses-filter {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.sm-app .sm-verses-table .sm-verses-col-star {
+  inline-size: 2.25rem;
+  padding-inline: var(--sm-s1);
+  text-align: center;
+}
+
+.sm-app .sm-star {
+  appearance: none;
+  padding: 0 var(--sm-s1);
+  border: 0;
+  background: none;
+  color: var(--sm-text-muted);
+  font-size: 1.15em;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sm-app .sm-star[aria-pressed='true'] {
+  color: var(--sm-warning);
+}
+
+.sm-app .sm-star:hover,
+.sm-app .sm-star:focus-visible {
+  color: var(--sm-warning);
+}
+
+.sm-app .sm-verses-none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sm-s2) var(--sm-s3);
+  padding-block: var(--sm-s3);
+  color: var(--sm-text-dim);
+}
+
+.sm-app .sm-verses-none p {
+  margin: 0;
+}
+
+/* Phone width: tighter cells and squares so star, reference and the squares stay visible. */
+@container sm-verses (max-width: 24rem) {
+  .sm-app .sm-verses-table .kth-table__cell,
+  .sm-app .sm-verses-table .kth-table__head {
+    padding-inline: 3px;
+  }
+
+  .sm-app .sm-verses-table .sm-act-sq {
+    inline-size: 1.35rem;
+    block-size: 1.35rem;
+  }
+
+  .sm-app .sm-verses-table .sm-verses-col-acts {
+    inline-size: 1.75rem;
+  }
+}

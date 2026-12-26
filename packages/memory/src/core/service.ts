@@ -811,8 +811,8 @@ export class MemoryService implements MemoryApi {
 
   setPracticeSettings(args: Req<'setPracticeSettings'>): Promise<PlanView> {
     return this.guard('setPracticeSettings', async () => {
+      // No push: the card that changed it already shows the new choice, and a redraw would close its panel.
       await this.store.setPracticeSettings(normalizePracticeSettings(args.settings));
-      this.planChangedQuiet();
       return this.buildPlanView({ kind: 'all' });
     });
   }

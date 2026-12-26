@@ -1,11 +1,12 @@
 /**
  * The Memory app (task 0114): the DOM UI from `@bible/memory/ui`, which draws the same app-page frame as
- * the other apps (title, tabs, start-aligned column). The host adds "Back to Study" to its title row.
+ * the other apps (title, start-aligned column). The host adds "Back to Study" to its title row.
  * This file is a lazy chunk; it is the only place that imports the UI package.
  */
 import React from 'react';
 import { mountMemoryUi } from '@bible/memory/ui';
 import { mountVerseSelector } from '@bible/ui';
+import { createReferenceFilter, referenceEngineFor } from '@bible/core/browser';
 import type { MemoryUiHandle } from '@bible/memory/ui';
 import { useI18n } from '../../contexts/useI18n';
 import { translateWithDefault } from '../../utils/translateWithDefault';
@@ -32,6 +33,7 @@ export const MemoryAppView: React.FC = () => {
       t: memoryT,
       locale: i18n.currentLocale,
       verseSelector: { mount: mountVerseSelector },
+      referenceFilter: (text) => createReferenceFilter(text, referenceEngineFor(i18n.currentLocale)),
       initialView: takePendingMemoryCards() ? 'card' : 'plan',
       title,
       actions: [{ label: translateWithDefault(t, 'apps.extension.backToStudy', 'Back to Study'), onClick: () => void openApp('study') }],

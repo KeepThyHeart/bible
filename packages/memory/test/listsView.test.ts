@@ -1,16 +1,14 @@
 /**
  * @vitest-environment jsdom
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ListSummary, PanelReply, PanelRequest, PlanView, RequestMap } from '../src/core/types';
 import type { PanelHost } from '../src/ui/host';
 import type { Flow, NavAction } from '../src/ui/state';
 import { WordMeasurer } from '../src/ui/measure';
-import { renderLists, reorderedPlan, storedOrder } from '../src/ui/listsView';
+import { renderListOrder, reorderedPlan, storedOrder } from '../src/ui/listsView';
 import { makePassageView, makePlan, NOW } from './helpers/planFactory';
 
-vi.mock('../src/ui/addVerseDialog', () => ({ openAddVerseDialog: vi.fn() }));
-import { openAddVerseDialog } from '../src/ui/addVerseDialog';
 
 const LISTS: ListSummary[] = [
   { id: 1, name: 'Default', passageCount: 3, verseCount: 3 },
@@ -54,12 +52,12 @@ class Host implements PanelHost {
 let host: Host;
 let container: HTMLElement;
 beforeEach(() => { host = new Host(); container = document.createElement('div'); document.body.appendChild(container); });
-afterEach(() => { container.remove(); document.querySelectorAll('.sm-modal-backdrop').forEach((n) => n.remove()); vi.mocked(openAddVerseDialog).mockClear(); });
+afterEach(() => { container.remove(); document.querySelectorAll('.sm-modal-backdrop').forEach((n) => n.remove()) });
 
 const text = (n: Element) => (n.textContent ?? '').replace(/\s+/g, ' ').trim();
 const mount = (p = plan(), listId: number | null = 1) => {
   host.current = p;
-  const root = renderLists(host, p, { listId });
+  const root = renderListOrder(host, p, p.lists.find((l) => l.id === listId) ?? p.lists[0]!);
   container.appendChild(root);
   return root;
 };
@@ -67,42 +65,23 @@ const refs = (root: ParentNode) => Array.from(root.querySelectorAll('.sm-order-r
 const btn = (root: ParentNode, label: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-describe('renderLists', () => {
-  it('shows every list with its count, the Practice focus tag, and the selected list in stored order', () => {
-    const p = plan({ focus: 2, passages: [mk(1, 1, 'B', 2), mk(2, 1, 'A', 1), mk(3, 1, 'C', null)] });
+describe('renderListOrder', () => {
+  it('shows the list name and its verses in stored order (NULL positions last)', () => {
+    const p = plan({ passages: [mk(1, 1, 'B', 2), mk(2, 1, 'A', 1), mk(3, 1, 'C', null), mk(4, 2, 'Other')] });
     const root = mount(p);
-    const rows = Array.from(root.querySelectorAll('.sm-list-row'));
-    expect(rows).toHaveLength(2);
-    expect(text(rows[0]!)).toContain('3 verses');
-    expect(rows[1]!.querySelector('.sm-list-today')).not.toBeNull();
-    expect(rows[0]!.querySelector('.sm-list-today')).toBeNull();
     expect(refs(root)).toEqual(['A', 'B', 'C']);
     expect(root.querySelector('h3')!.textContent).toBe('Default');
   });
 
-  it('selecting a list navigates; a missing selection falls back to the first list', () => {
-    const root = mount(plan(), 99);
-    expect(root.querySelector('h3')!.textContent).toBe('Default');
-    (root.querySelectorAll('.sm-list-pick')[1] as HTMLButtonElement).click();
-    expect(host.navigations).toEqual([{ type: 'goLists', listId: 2 }]);
+  it('shows only the given list', () => {
+    expect(refs(mount(plan(), 2))).toEqual(['Romans 3:23']);
   });
 
-  it('Add verse opens the dialog preselecting the selected list', () => {
-    const root = mount(plan(), 2);
-    Array.from(root.querySelectorAll('button')).find((b) => text(b) === 'Add verse')!.click();
-    const opts = vi.mocked(openAddVerseDialog).mock.calls[0]![1];
-    expect(opts.listId).toBe(2);
-    expect(opts.lists).toHaveLength(2);
-  });
-
-
-  it('deleting the only list is refused without a request', () => {
-    const one = makePlan({ lists: [LISTS[0]!], passages: [mk(1, 1, 'A')] });
-    const root = mount(one, 1);
-    (root.querySelector('.sm-list-row .sm-menu-btn') as HTMLButtonElement).click();
-    (Array.from(root.querySelectorAll('.sm-menu-item')).find((b) => text(b) === 'Delete') as HTMLButtonElement).click();
-    expect(host.requests).toHaveLength(0);
-    expect(host.failures[0]).toMatch(/only list/);
+  it('says so for an empty list', () => {
+    const p = plan({ passages: [] });
+    const root = mount(p, 2);
+    expect(text(root)).toContain('No verses in this list yet.');
+    expect(root.querySelector('.sm-order-row')).toBeNull();
   });
 
   it('the drag handle has touch-action none', () => {
@@ -117,7 +96,7 @@ describe('reordering', () => {
     btn(root, 'Move Psalm 23 down').click();
     expect(refs(root)).toEqual(['John 3:16', 'Psalm 23', 'Mark 1:1']);
     expect(btn(root, 'Move John 3:16 up').disabled).toBe(true);
-    expect(root.querySelector('.sm-lists > .sm-sr-only')!.textContent).toContain('Psalm 23 moved to position 2 of 3');
+    expect(root.querySelector('.sm-sr-only[aria-live]')!.textContent).toContain('Psalm 23 moved to position 2 of 3');
     expect(host.applied[0]!.passages.filter((p) => p.passage.collectionId === 1).map((p) => [p.passage.id, p.passage.position])).toEqual([[2, 0], [1, 1], [3, 2]]);
     expect(host.requests[0]).toEqual({ type: 'reorderList', collectionId: 1, passageIds: [2, 1, 3] });
     await flush();

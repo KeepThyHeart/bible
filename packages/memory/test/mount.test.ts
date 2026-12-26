@@ -12,9 +12,11 @@ import type { PlanView } from '../src/core/types';
 import { mountMemoryUi, requestVia } from '../src/ui/mount';
 
 // practiceView is edited in a separate change; mount only needs its constructor shape.
+const practiceRef = vi.hoisted(() => ({ host: null as { go(a: unknown): void } | null }));
 vi.mock('../src/ui/practiceView', () => ({
   PracticeView: class {
     root = document.createElement('div');
+    constructor(host: { go(a: unknown): void }) { practiceRef.host = host; }
     mount(parent: HTMLElement) { parent.appendChild(this.root); }
     destroy() { this.root.remove(); }
   },
@@ -33,13 +35,29 @@ vi.mock('../src/ui/todayView', () => ({
     return s;
   },
 }));
-vi.mock('../src/ui/homeView', () => ({
-  renderHome: (_host: unknown, _all: PlanView, plan: PlanView, extras: unknown) => {
+vi.mock('../src/ui/homeView', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/ui/homeView')>()),
+  optionsMenu: () => {
+    const b = document.createElement('button');
+    b.textContent = 'Options';
+    return b;
+  },
+  renderHome: (host: { go(a: unknown): void }, plan: PlanView, extras: unknown) => {
     todayCalls.push({ plan, extras });
     const s = document.createElement('section');
     const h = document.createElement('h2');
     h.textContent = 'Home';
     s.appendChild(h);
+    // One list card, as the real Home draws it: the name button opens the list page.
+    const card = document.createElement('li');
+    card.className = 'sm-listcard';
+    card.setAttribute('data-list-id', '1');
+    const name = document.createElement('button');
+    name.className = 'sm-listcard-name';
+    name.textContent = 'Default';
+    name.addEventListener('click', () => host.go({ type: 'goList', id: 1 }));
+    card.appendChild(name);
+    s.appendChild(card);
     if (todayButtons.id) {
       const b = document.createElement('button');
       b.id = 'keep-me';
@@ -89,6 +107,7 @@ function fakeApi(over: Record<string, unknown> = {}) {
     getReciteState: vi.fn(async () => null),
     consumeLaunchIntent: vi.fn(async () => ({ showCard: false })),
     getPlan: vi.fn(async () => plan()),
+    getImportStatus: vi.fn(async () => null),
     getCardStack: vi.fn(async () => ({ cards: [], waitingCount: 0 })),
     navigateTo: vi.fn(async () => undefined),
     ...over,
@@ -148,20 +167,19 @@ describe('mountMemoryUi', () => {
     const c = makeContainer();
     const api = fakeApi({ getReciteState: vi.fn(() => new Promise(() => undefined)) });
     mountMemoryUi(c, { api, subscribe: fakeBus().subscribe });
-    expect(c.querySelector('.sm-main [role="tablist"], .sm-main [role="tab"]')).not.toBeNull();
+    expect(c.querySelector('.sm-main h1')).not.toBeNull();
     await vi.advanceTimersByTimeAsync(1600);
     for (let i = 0; i < 30; i++) await Promise.resolve();
     expect(c.querySelector('.sm-main h2')).not.toBeNull();
   });
 
-  it('sends refreshSpeech after My verses renders (and force from Settings)', async () => {
+  it('sends refreshSpeech after Home renders', async () => {
     vi.useFakeTimers();
     const c = makeContainer();
     const refreshSpeech = vi.fn(async () => ({}));
     const api = fakeApi({ refreshSpeech });
     mountMemoryUi(c, { api, subscribe: fakeBus().subscribe });
     await vi.advanceTimersByTimeAsync(10);
-    c.querySelector<HTMLElement>('[role="tab"][id*="verses"], [data-tab="verses"]')?.click();
     await vi.advanceTimersByTimeAsync(1000);
     for (let i = 0; i < 30; i++) await Promise.resolve();
     expect(refreshSpeech.mock.calls.length).toBeGreaterThanOrEqual(1);
@@ -347,23 +365,23 @@ describe('mountMemoryUi same-screen refresh', () => {
     todayButtons.id = false;
     bus.emit({ type: 'planChanged' } as MemoryPush);
     await flush();
-    expect(document.activeElement).toBe(c.querySelector('[role="tabpanel"] h2'));
+    expect(document.activeElement).toBe(c.querySelector('h1'));
   });
 });
 
 describe('mountMemoryUi home extras', () => {
-  it('passes the all-lists started-today count and asks for no analytics', async () => {
+  it('asks for no analytics', async () => {
     const c = makeContainer();
     const getAnalytics = vi.fn(async () => ({ streakDays: 12 }));
     const api = fakeApi({ getAnalytics });
     mountMemoryUi(c, { api, subscribe: fakeBus().subscribe });
     await flush();
     const last = todayCalls[todayCalls.length - 1]!;
-    expect(last.extras.startedToday).toBe(0);
+    expect(last.extras.startedToday).toBeUndefined();
     expect(getAnalytics).not.toHaveBeenCalled();
   });
 
-  it('shows the error when the first load fails, with the tabs already drawn', async () => {
+  it('shows the error when the first load fails, with the shell already drawn', async () => {
     const c = makeContainer();
     const api = fakeApi({ getPlan: vi.fn(async () => { throw new Error('offline'); }) });
     mountMemoryUi(c, { api, subscribe: fakeBus().subscribe });
@@ -378,42 +396,40 @@ describe('mountMemoryUi home extras', () => {
     const api = fakeApi({ getPlan: vi.fn(() => new Promise<PlanView>((r) => { release = r; })) });
     mountMemoryUi(c, { api, subscribe: fakeBus().subscribe });
     await flush();
-    expect(c.querySelector('[role="tabpanel"]')!.getAttribute('aria-busy')).toBe('true');
+    expect(c.querySelector('.sm-shell-panel')!.getAttribute('aria-busy')).toBe('true');
     release(plan());
     await flush();
-    expect(c.querySelector('[role="tabpanel"]')!.hasAttribute('aria-busy')).toBe(false);
-    expect(c.querySelector('[role="tabpanel"] h2')!.textContent).toBe('Home');
+    expect(c.querySelector('.sm-shell-panel')!.hasAttribute('aria-busy')).toBe(false);
+    expect(c.querySelector('.sm-shell-panel h2')!.textContent).toBe('Home');
   });
 
-  it('a tab switch after the first load sends no request', async () => {
+  it('opening a list and going back after the first load sends no request', async () => {
     const c = makeContainer();
     const api = fakeApi();
     mountMemoryUi(c, { api, subscribe: fakeBus().subscribe });
     await flush();
     const calls = api.getPlan.mock.calls.length;
-    c.querySelector<HTMLElement>('[role="tab"]:nth-child(2)')!.click();
+    c.querySelector<HTMLElement>('.sm-listcard-name')!.click();
     await flush();
-    c.querySelector<HTMLElement>('[role="tab"]:nth-child(3)')!.click();
-    await flush();
-    c.querySelector<HTMLElement>('[role="tab"]:nth-child(1)')!.click();
+    c.querySelector<HTMLElement>('.sm-shell-back')!.click();
     await flush();
     expect(api.getPlan.mock.calls.length).toBe(calls);
   });
 
-  it('the Settings tab draws the Lists section from the cache', async () => {
+  it('the Settings dialog opens from the cache: no plan request, no Lists section', async () => {
     const c = makeContainer();
     const api = fakeApi({
       getSettings: vi.fn(async () => ({ defaultAnswerMode: 'firstLetter' })),
       getPushSettings: vi.fn(async () => { throw new Error('x'); }),
-      getImportStatus: vi.fn(async () => null),
     });
     mountMemoryUi(c, { api, subscribe: fakeBus().subscribe });
     await flush();
     const calls = api.getPlan.mock.calls.length;
-    c.querySelector<HTMLElement>('[role="tab"]:nth-child(4)')!.click();
+    c.querySelector<HTMLElement>('.sm-shell-settings')!.click();
     await flush();
-    expect(c.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('Settings');
-    expect(c.querySelector('.sm-lists')).not.toBeNull();
+    const dialog = c.querySelector('[role="dialog"]')!;
+    expect(dialog.querySelector('.sm-settings-dialog')).not.toBeNull();
+    expect(dialog.querySelector('.sm-lists')).toBeNull();
     expect(api.getPlan.mock.calls.length).toBe(calls);
   });
 
@@ -442,9 +458,10 @@ describe('mountMemoryUi home extras', () => {
     });
     mountMemoryUi(c, { api, subscribe: bus.subscribe });
     await flush();
-    c.querySelector<HTMLElement>('[role="tab"]:nth-child(4)')!.click();
+    c.querySelector<HTMLElement>('.sm-shell-settings')!.click();
     await flush();
-    const box = c.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const box = c.querySelector<HTMLInputElement>('[role="dialog"] .sm-settings-dialog input[type="checkbox"]')!;
+    expect(box).not.toBeNull();
     box.setAttribute('data-keep', '1');
     version = 2;
     bus.emit({ type: 'planChanged', epoch: 'e', version: 2 } as MemoryPush);
@@ -469,20 +486,16 @@ describe('mountMemoryUi home extras', () => {
 });
 
 describe('mountMemoryUi shell', () => {
-  it('wraps Home in the shared app page: one h1, a real tablist and tabpanel', async () => {
+  it('wraps Home in the shared app page: one h1, a Settings button, no tablist', async () => {
     const c = makeContainer();
     mountMemoryUi(c, { api: fakeApi(), subscribe: fakeBus().subscribe });
     await flush();
     expect(c.querySelector('.kth-app-page .kth-app-page__column')).not.toBeNull();
     expect(c.querySelectorAll('h1')).toHaveLength(1);
     expect(c.querySelector('h1')!.textContent).toBe('Memory');
-    const tabs = [...c.querySelectorAll<HTMLElement>('[role="tablist"] [role="tab"]')];
-    expect(tabs.map((t) => t.textContent)).toEqual(['Home', 'Practice', 'My verses', 'Settings']);
-    expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false']);
-    expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1, -1, -1]);
-    const panel = c.querySelector('[role="tabpanel"]')!;
-    expect(panel.querySelector('h2')).not.toBeNull();
-    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0]!.id);
+    expect(c.querySelector('.kth-app-page__header .sm-shell-settings')!.textContent).toBe('Settings');
+    expect(c.querySelector('[role="tablist"], [role="tab"], [role="tabpanel"]')).toBeNull();
+    expect(c.querySelector('.sm-shell-panel h2')).not.toBeNull();
   });
 
   it('puts the host title and actions in the title row', async () => {
@@ -491,30 +504,48 @@ describe('mountMemoryUi shell', () => {
     mountMemoryUi(c, { api: fakeApi(), subscribe: fakeBus().subscribe, title: 'Scripture Memory', actions: [{ label: 'Back to Study', onClick }] });
     await flush();
     expect(c.querySelector('h1')!.textContent).toBe('Scripture Memory');
-    c.querySelector<HTMLElement>('.kth-app-page__actions button')!.click();
+    [...c.querySelectorAll<HTMLElement>('.kth-app-page__actions button')].find((b) => b.textContent === 'Back to Study')!.click();
     expect(onClick).toHaveBeenCalled();
   });
 
-  it('keeps the tabs while practicing; a tab click ends the session and refreshes', async () => {
+  it('clicking Settings is not a navigation; a session from a list page returns to that page', async () => {
+    const c = makeContainer();
+    const endSession = vi.fn(async () => ({}));
+    const startSession = vi.fn(async () => ({ sessionId: 's1', passageId: 4, rung: 'blanks' }));
+    const api = fakeApi({ startSession, endSession, getSettings: vi.fn(async () => ({ defaultAnswerMode: 'firstLetter' })), getPushSettings: vi.fn(async () => { throw new Error('x'); }) });
+    const handle = mountMemoryUi(c, { api, subscribe: fakeBus().subscribe });
+    await flush();
+    c.querySelector<HTMLElement>('.sm-listcard-name')!.click();
+    await flush();
+    handle.practice(4);
+    await flush();
+    expect(c.querySelector('.sm-shell-panel .sm-practice-holder')).not.toBeNull();
+    c.querySelector<HTMLElement>('.sm-shell-settings')!.click();
+    await flush();
+    expect(endSession).not.toHaveBeenCalled();
+    expect(c.querySelector('.sm-practice-holder')).not.toBeNull();
+    c.querySelector<HTMLElement>('[role="dialog"]')?.remove();
+    // Finishing the session returns to the list page it started from.
+    practiceRef.host!.go({ type: 'sessionEnded' });
+    await flush();
+    expect(c.querySelector('h1')!.textContent).toBe('Default');
+    expect(endSession).not.toHaveBeenCalled();
+  });
+
+  it('leaving practice by any other navigation ends the core session and refreshes', async () => {
     const c = makeContainer();
     const endSession = vi.fn(async () => ({}));
     const startSession = vi.fn(async () => ({ sessionId: 's1', passageId: 4, rung: 'blanks' }));
     const api = fakeApi({ startSession, endSession });
     const handle = mountMemoryUi(c, { api, subscribe: fakeBus().subscribe });
     await flush();
-    c.querySelector<HTMLElement>('[role="tab"]:nth-child(3)')!.click();
-    await flush();
     handle.practice(4);
     await flush();
-    // Started from My verses: practice shows under that tab, with the tab bar still there.
-    expect(c.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('My verses');
-    expect(c.querySelector('[role="tabpanel"] .sm-practice-holder')).not.toBeNull();
     const plans = api.getPlan.mock.calls.length;
-    c.querySelector<HTMLElement>('[role="tab"]:nth-child(2)')!.click();
+    practiceRef.host!.go({ type: 'goHome' });
     await flush();
     expect(endSession).toHaveBeenCalledWith({ sessionId: 's1' });
     expect(c.querySelector('.sm-practice-holder')).toBeNull();
-    expect(c.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('Practice');
     expect(api.getPlan.mock.calls.length).toBeGreaterThan(plans);
   });
 
@@ -528,20 +559,14 @@ describe('mountMemoryUi shell', () => {
     expect(last.extras.justAdded).toEqual({ passageId: 5, reference: 'John 3:16' });
   });
 
-  it('moves focus to the heading on a new screen, but keeps it on a tab that was activated', async () => {
+  it('moves focus to the h1 on a new screen', async () => {
     const c = makeContainer();
-    const api = fakeApi();
-    mountMemoryUi(c, { api, subscribe: fakeBus().subscribe });
+    mountMemoryUi(c, { api: fakeApi(), subscribe: fakeBus().subscribe });
     await flush();
-    expect(document.activeElement).toBe(c.querySelector('[role="tabpanel"] h2'));
-
-    const progress = c.querySelector<HTMLElement>('[role="tab"]:nth-child(2)')!;
-    progress.focus();
-    progress.click();
+    expect(document.activeElement).toBe(c.querySelector('h1'));
+    c.querySelector<HTMLElement>('.sm-listcard-name')!.click();
     await flush();
-    expect(c.querySelector('[role="tab"][aria-selected="true"]')!.id).toBe(progress.id);
-    expect(document.activeElement?.getAttribute('role')).toBe('tab');
-    expect(document.activeElement?.id).toBe(progress.id);
+    expect(document.activeElement).toBe(c.querySelector('h1'));
   });
 
   it('settings reads the cached all-lists plan (no plan request)', async () => {
@@ -549,16 +574,70 @@ describe('mountMemoryUi shell', () => {
     const api = fakeApi({
       getSettings: vi.fn(async () => ({ defaultAnswerMode: 'firstLetter' })),
       getPushSettings: vi.fn(async () => { throw new Error('x'); }),
-      getImportStatus: vi.fn(async () => null),
     });
     mountMemoryUi(c, { api, subscribe: fakeBus().subscribe });
     await flush();
     api.getPlan.mockClear();
-    c.querySelector<HTMLElement>('[role="tab"]:nth-child(4)')!.click();
+    c.querySelector<HTMLElement>('.sm-shell-settings')!.click();
     await flush();
     expect(api.getPlan.mock.calls).toEqual([]);
+    expect(c.querySelector('[role="dialog"] .sm-settings-dialog')).not.toBeNull();
   });
 
+  it('a list card opens its page; Back to all lists returns Home with focus on the card', async () => {
+    const c = makeContainer();
+    mountMemoryUi(c, { api: fakeApi(), subscribe: fakeBus().subscribe });
+    await flush();
+    c.querySelector<HTMLElement>('.sm-listcard-name')!.click();
+    await flush();
+    expect(c.querySelector('h1')!.textContent).toBe('Default');
+    expect(c.querySelector('nav.sm-shell-crumbs')).not.toBeNull();
+    const back = c.querySelector<HTMLElement>('.sm-shell-back')!;
+    expect(back.textContent).toContain('Back to all lists');
+    back.click();
+    await flush();
+    expect(c.querySelector('h1')!.textContent).toBe('Memory');
+    expect(document.activeElement).toBe(c.querySelector('[data-list-id="1"] .sm-listcard-name'));
+  });
+
+  it('Escape on a list page returns Home, but not while a menu panel is open', async () => {
+    const c = makeContainer();
+    mountMemoryUi(c, { api: fakeApi(), subscribe: fakeBus().subscribe });
+    await flush();
+    c.querySelector<HTMLElement>('.sm-listcard-name')!.click();
+    await flush();
+    const panel = document.createElement('div');
+    panel.className = 'sm-dd-panel';
+    c.appendChild(panel);
+    c.querySelector('.sm-shell-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flush();
+    expect(c.querySelector('h1')!.textContent).toBe('Default');
+    panel.remove();
+    c.querySelector('.sm-shell-panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flush();
+    expect(c.querySelector('h1')!.textContent).toBe('Memory');
+  });
+
+  it('a plan without the open list sends its page back to Home', async () => {
+    const c = makeContainer();
+    const bus = fakeBus();
+    let version = 1;
+    let gone = false;
+    const api = fakeApi({
+      getPlan: vi.fn(async () => ({ ...plan(), epoch: 'e', version, ...(gone ? { lists: [{ id: 2, name: 'Other', passageCount: 0, verseCount: 0 }] } : {}) })),
+    });
+    mountMemoryUi(c, { api, subscribe: bus.subscribe });
+    await flush();
+    c.querySelector<HTMLElement>('.sm-listcard-name')!.click();
+    await flush();
+    expect(c.querySelector('h1')!.textContent).toBe('Default');
+    gone = true;
+    version = 2;
+    bus.emit({ type: 'planChanged', epoch: 'e', version: 2 } as MemoryPush);
+    await flush();
+    expect(c.querySelector('h1')!.textContent).toBe('Memory');
+    expect(c.querySelector('nav.sm-shell-crumbs')).toBeNull();
+  });
 
   it('has no chip when focus is all lists', async () => {
     const c = makeContainer();
@@ -572,7 +651,8 @@ describe('mountMemoryUi shell', () => {
     const api = fakeApi();
     mountMemoryUi(c, { api, subscribe: fakeBus().subscribe, initialView: 'plan' });
     await flush();
-    expect(c.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('Home');
+    expect(c.querySelector('h1')!.textContent).toBe('Memory');
+    expect(c.querySelector('.sm-shell-panel h2')!.textContent).toBe('Home');
   });
 
   it('offerPractice redraws Home with the offer row data', async () => {
@@ -603,7 +683,7 @@ describe('mountMemoryUi shell', () => {
     await flush();
     expect(startSession).toHaveBeenCalledWith({ passageId: 4 });
     // The start failed, so Home still appears.
-    expect(c.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(c.querySelector('.sm-shell-settings')).not.toBeNull();
   });
 
   it('re-renders Home when the local day changes (focus event), not before', async () => {

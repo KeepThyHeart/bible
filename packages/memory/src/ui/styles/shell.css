@@ -10,47 +10,75 @@
   container-name: sm-shell;
 }
 
-/* Narrow panel (phone or a side panel): four tabs still fit on a line. */
-@container sm-shell (max-width: 30rem) {
-  .sm-app .sm-shell-tab {
-    flex: 1 1 0;
-    padding-inline: var(--sm-s1);
-    white-space: nowrap;
-  }
-}
-
-.sm-app .sm-shell-chip-slot:empty {
-  display: none;
-}
-
 .sm-app .sm-shell-panel[aria-busy='true'] {
   min-block-size: 8rem;
 }
 
-.sm-app .sm-shell-chip {
-  display: inline-flex;
-  align-items: center;
+/* The title row: Home's h1 with its buttons, or a list page's back button and breadcrumb. */
+.sm-app .sm-shell-header[data-kind='list'] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--sm-s1);
-  padding-block: var(--sm-s1);
-  padding-inline: var(--sm-s3);
-  border: 1px solid var(--sm-border);
-  border-radius: 999px;
-  background: var(--sm-accent-light);
-  color: var(--sm-text);
 }
 
-.sm-app .sm-shell-chip-clear {
+.sm-app .sm-shell-back {
+  border-color: var(--sm-accent);
+  color: var(--sm-accent);
+}
+
+.sm-app .sm-arrow {
+  display: inline-block;
+}
+
+.sm-app :dir(rtl) .sm-arrow,
+.sm-app .sm-arrow:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+.sm-app .sm-shell-crumb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sm-s2) var(--sm-s3);
+  inline-size: 100%;
+}
+
+.sm-app .sm-shell-crumbs {
+  min-inline-size: 0;
+}
+
+.sm-app .sm-shell-crumb-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sm-s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sm-app .sm-shell-crumb-link {
   appearance: none;
-  background: transparent;
+  padding: 0;
   border: 0;
-  color: inherit;
+  background: none;
+  color: var(--sm-accent);
   font: inherit;
   cursor: pointer;
-  padding-inline: var(--sm-s1);
 }
 
-.sm-app .sm-shell-chip-clear:hover {
-  color: var(--sm-heading);
+.sm-app .sm-shell-crumb-link:hover {
+  text-decoration: underline;
+}
+
+.sm-app .sm-shell-crumb-current {
+  margin: 0;
+}
+
+.sm-app .sm-shell-crumb-sep {
+  color: var(--sm-text-dim);
 }
 
 .sm-app .sm-shell-panel:focus {

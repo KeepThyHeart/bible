@@ -23,6 +23,8 @@ export interface AddVerseDialogOptions {
   lists: readonly ListSummary[];
   /** Preselect this list (the Lists tab's selection, or a List filter in My verses). */
   listId?: number | null;
+  /** Text to start the reference field with (the Home table's "Add it"). */
+  reference?: string;
   /** Called after a successful add (the dialog has awaited `host.data.refresh()`). */
   onAdded(passage: Passage): void;
 }
@@ -59,6 +61,7 @@ export function openAddVerseDialog(host: PanelHost, opts: AddVerseDialogOptions)
       placeholder: host.activeReference ?? tr('memory.ui.verses.addPlaceholder', 'e.g. Psalm 23:1-6'),
       attrs: { autocomplete: 'off', autocapitalize: 'words', spellcheck: 'false', enterkeyhint: 'done' },
     }) as HTMLInputElement;
+    if (opts.reference) typed.value = opts.reference;
     replace(selectorHost, [
       el('label', { class: 'sm-add-dialog__label', text: tr('memory.addVerse.reference', 'Reference'), attrs: { for: typed.id } }),
       typed,
@@ -230,7 +233,7 @@ export function openAddVerseDialog(host: PanelHost, opts: AddVerseDialogOptions)
     );
     handle = port.mount(selectorHost, {
       id: 'sm-add-dialog-selector',
-      initialReference: host.activeReference ?? undefined,
+      initialReference: opts.reference ?? host.activeReference ?? undefined,
       autoFocus: true,
       crossChapter: true,
       wholeChapter: true,

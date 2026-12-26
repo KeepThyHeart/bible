@@ -6,7 +6,7 @@ import type { ListSummary, PanelReply, PanelRequest, PassageView, PlanView, Requ
 import type { PanelHost } from '../src/ui/host';
 import type { Flow, NavAction } from '../src/ui/state';
 import { WordMeasurer } from '../src/ui/measure';
-import { renderMyVerses } from '../src/ui/myVersesView';
+import { orderVerses, renderVersesSection, textMatcher } from '../src/ui/versesSection';
 import { openAddVerseDialog } from '../src/ui/addVerseDialog';
 import { setReciteEnabledForTests } from '../src/core/features';
 
@@ -54,6 +54,11 @@ class Host implements PanelHost {
   navigations: NavAction[] = [];
   announcements: string[] = [];
   sessions: number[] = [];
+  referenceFilter: PanelHost['referenceFilter'] = undefined;
+  failures: string[] = [];
+  patched: PassageView[] = [];
+  data: any = { patchPassage: (p: PassageView) => { this.patched.push(p); }, applyPlan: (_p: PlanView) => {} };
+  fail(m: string) { this.failures.push(m); }
   bible: number[] = [];
   reloads = 0;
   activeReference: string | null = null;
@@ -76,17 +81,30 @@ class Host implements PanelHost {
 let host: Host;
 let container: HTMLElement;
 beforeEach(() => { host = new Host(); container = document.createElement('div'); document.body.appendChild(container); });
-afterEach(() => { setReciteEnabledForTests(null); vi.mocked(openAddVerseDialog).mockClear(); container.remove(); document.querySelectorAll('.sm-modal-backdrop').forEach((n) => n.remove()); });
+afterEach(() => { resetMemory(); setReciteEnabledForTests(null); vi.mocked(openAddVerseDialog).mockClear(); container.remove(); document.querySelectorAll('.sm-modal-backdrop').forEach((n) => n.remove()); });
 
 const text = (n: Element) => (n.textContent ?? '').replace(/\s+/g, ' ').trim();
 const buttons = (n: ParentNode) => Array.from(n.querySelectorAll('button'));
 const byLabel = (n: ParentNode, label: string) => buttons(n).find((b) => text(b) === label);
+const settle0 = 0;
+void settle0;
 const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); };
 
-function mount(over: Partial<PlanView> = {}, view: { list: any; highlight?: number } = { list: 'all' }, passages = PASSAGES, lists = LISTS) {
-  const root = renderMyVerses(host, plan(over, passages, lists), view);
+const mounted: HTMLElement[] = [];
+function mount(over: Partial<PlanView> = {}, opts: { listId?: number; highlight?: number } = {}, passages = PASSAGES, lists = LISTS) {
+  const root = renderVersesSection(host, plan(over, passages, lists), opts);
   container.appendChild(root);
+  mounted.push(root);
   return root;
+}
+/** Clears the typed filter and picker that the section keeps for the session. */
+function resetMemory() {
+  for (const root of mounted.splice(0)) {
+    const f = root.querySelector<HTMLInputElement>('#sm-verses-filter');
+    if (f && f.value !== '') { f.value = ''; f.dispatchEvent(new Event('input')); }
+    const sel = root.querySelector<HTMLSelectElement>('select.sm-list-picker');
+    if (sel && sel.value !== 'all') { sel.value = 'all'; sel.dispatchEvent(new Event('change')); }
+  }
 }
 const rows = (root: Element) => Array.from(root.querySelectorAll('.sm-verse-row'));
 const rowFor = (root: Element, ref: string) => rows(root).find((r) => text(r.querySelector('.sm-verse-ref')!) === ref)!;
@@ -110,7 +128,7 @@ describe('rows', () => {
   it('names the list on each row only when showing all lists', () => {
     expect(text(rowFor(mount(), 'Romans 3:23'))).toContain('Romans Road');
     container.innerHTML = '';
-    expect(text(rowFor(mount({}, { list: 2 }), 'Romans 3:23'))).not.toContain('Romans Road');
+    expect(text(rowFor(mount({}, { listId: 2 }), 'Romans 3:23'))).not.toContain('Romans Road');
   });
 
   it('opens the verse page from the reference and from the menu', () => {
@@ -152,7 +170,7 @@ describe('rows', () => {
 
   it('has no move items with a single list', () => {
     const one = [LISTS[0]!];
-    const root = mount({}, { list: 'all' }, [PASSAGES[0]!], one);
+    const root = mount({}, {}, [PASSAGES[0]!], one);
     const menu = openMenu(rowFor(root, 'Psalm 23'), 'Actions for Psalm 23');
     expect(buttons(menu).map(text)).toEqual(['Practice now', 'Open verse', 'Show in Bible', 'Remove']);
   });
@@ -195,65 +213,175 @@ const square = (row: Element, rung: string) => row.querySelector<HTMLElement>(`.
 const headers = (root: Element) => Array.from(root.querySelectorAll('thead th')).map((th) => th.getAttribute('data-rung') ?? text(th));
 
 describe('List picker', () => {
-  it('is a native select with (All) and each list with counts, and no chips', () => {
+  it('is a native select on Home with All lists and each list with counts', () => {
+    const root = mount();
+    const select = root.querySelector('select.sm-list-picker') as HTMLSelectElement;
+    expect(select.getAttribute('aria-label')).toBe('List');
+    expect(Array.from(select.options).map((o) => text(o))).toEqual(['All lists', 'Default (2)', 'Romans Road (1)']);
+    expect(select.value).toBe('all');
+  });
+
+  it('narrows the rows to one list and back, without any request or navigation', () => {
     const root = mount();
     const select = root.querySelector('select') as HTMLSelectElement;
-    expect(text(root.querySelector('label')!)).toBe('List:');
-    expect(Array.from(select.options).map((o) => text(o))).toEqual(['(All)', 'Default (2)', 'Romans Road (1)']);
-    expect(select.value).toBe('all');
-    expect(root.querySelector('.sm-list-chip')).toBeNull();
+    select.value = '2';
+    select.dispatchEvent(new Event('change'));
+    expect(refs(root)).toEqual(['Romans 3:23']);
+    expect(headers(root)).not.toContain('List');
+    select.value = 'all';
+    select.dispatchEvent(new Event('change'));
+    expect(rows(root)).toHaveLength(3);
+    expect(host.requests).toEqual([]);
+    expect(host.navigations).toEqual([]);
   });
 
-  it('filters the rows and requests the change through goVerses without any request', () => {
-    const root = mount({}, { list: 2 });
-    expect(refs(root)).toEqual(['Romans 3:23']);
+  it('is absent with a single list and on a list page', () => {
+    expect(mount({}, {}, [PASSAGES[0]!], [LISTS[0]!]).querySelector('select')).toBeNull();
+    container.innerHTML = '';
+    expect(mount({}, { listId: 2 }).querySelector('select')).toBeNull();
+  });
+
+  it('shows every list even when a focus is set', () => {
+    expect(rows(mount({ scope: 2 }))).toHaveLength(3);
+  });
+
+  it('picker and filter combine', () => {
+    const root = mount();
     const select = root.querySelector('select') as HTMLSelectElement;
-    expect(select.value).toBe('2');
     select.value = '1';
     select.dispatchEvent(new Event('change'));
-    expect(host.navigations).toContainEqual({ type: 'goVerses', list: 1 });
-    expect(host.requests).toEqual([]);
-  });
-
-  it('shows every list even when a focus is set, and falls back to all for a missing list', () => {
-    expect(rows(mount({ scope: 2 }, { list: 'all' }))).toHaveLength(3);
-    container.innerHTML = '';
-    expect(rows(mount({}, { list: 99 }))).toHaveLength(3);
+    typeFilter(root, 'o');
+    expect(refs(root)).toEqual(['John 3:16']);
+    typeFilter(root, 'romans');
+    expect(rows(root)).toHaveLength(0);
+    expect(text(root.querySelector('.sm-verses-none')!)).toContain('No verses match "romans".');
   });
 });
 
-describe('order and progress', () => {
-  it('sorts by need: due now first, then learning, then new', () => {
-    const root = mount();
-    expect(refs(root)).toEqual(['Psalm 23', 'John 3:16', 'Romans 3:23']);
+function typeFilter(root: Element, value: string): HTMLInputElement {
+  const input = root.querySelector<HTMLInputElement>('#sm-verses-filter')!;
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  return input;
+}
+const star = (row: Element) => row.querySelector<HTMLButtonElement>('button.sm-star')!;
+
+describe('order', () => {
+  it('sorts by need: due now first, then new', () => {
+    expect(refs(mount())).toEqual(['Psalm 23', 'John 3:16', 'Romans 3:23']);
     container.innerHTML = '';
-    const reversed = mount({}, { list: 'all' }, [PASSAGES[1]!, PASSAGES[0]!, PASSAGES[2]!]);
-    expect(refs(reversed)[0]).toBe('Psalm 23');
+    expect(refs(mount({}, {}, [PASSAGES[1]!, PASSAGES[0]!, PASSAGES[2]!]))[0]).toBe('Psalm 23');
   });
 
-  it('has a green progressbar with a percentage above the list, following the filter', () => {
-    const root = mount();
-    const pb = root.querySelector('[role="progressbar"]')!;
-    expect(pb.getAttribute('aria-valuenow')).toBe('0');
-    expect(text(root.querySelector('.sm-progress-text')!)).toBe('0% of activities complete \u00B7 0 of 3 verses learned');
-    expect(root.querySelector('.sm-bar-fill.sm-progress-fill')).not.toBeNull(); // CSS: .sm-bar-fill.sm-progress-fill is green (M5)
-    const done = pv(5, 1, 'Done 1:1', [rung('blanks', { level: 4, attempts: 3, tiersPassed: 2 })]);
-    container.innerHTML = '';
-    const r2 = mount({}, { list: 1 }, [done], [LISTS[0]!]);
-    expect(r2.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('100');
+  it('starred verses come first; each group is in by-need order', () => {
+    const starredAt = (p: PassageView, at: number): PassageView => ({ ...p, passage: { ...p.passage, starredAt: at } });
+    const out = orderVerses([PASSAGES[0]!, starredAt(PASSAGES[1]!, 100), starredAt(PASSAGES[2]!, 200)], NOW);
+    const refsOut = out.map((x) => x.passage.reference);
+    expect(refsOut.slice(0, 2).sort()).toEqual(['John 3:16', 'Romans 3:23']);
+    expect(refsOut[2]).toBe('Psalm 23');
+    const root = mount({}, {}, [PASSAGES[0]!, starredAt(PASSAGES[2]!, 5)]);
+    expect(refs(root)).toEqual(['Romans 3:23', 'Psalm 23']);
+  });
+});
+
+describe('star', () => {
+  it('shows aria-pressed for the state', () => {
+    const root = mount({}, {}, [PASSAGES[0]!, { ...PASSAGES[1]!, passage: { ...PASSAGES[1]!.passage, starredAt: 7 } }]);
+    expect(star(rowFor(root, 'John 3:16')).getAttribute('aria-pressed')).toBe('true');
+    expect(star(rowFor(root, 'Psalm 23')).getAttribute('aria-pressed')).toBe('false');
+    expect(star(rowFor(root, 'Psalm 23')).getAttribute('aria-label')).toBe('Star Psalm 23');
   });
 
-  it('hides the bar with nothing shown', () => {
-    expect(mount({}, { list: 'all' }, [], [LISTS[0]!]).querySelector('[role="progressbar"]')).toBeNull();
+  it('toggles at once (patches the cache) and requests setPassageStarred', async () => {
+    const root = mount();
+    star(rowFor(root, 'Psalm 23')).click();
+    expect(host.patched).toHaveLength(1);
+    expect(host.patched[0]!.passage.starredAt).toBe(NOW);
+    expect(host.requests).toEqual([{ type: 'setPassageStarred', passageId: 1, starred: true }]);
+    await settle();
+    expect(host.failures).toEqual([]);
+  });
+
+  it('unstars a starred verse', () => {
+    const root = mount({}, {}, [{ ...PASSAGES[0]!, passage: { ...PASSAGES[0]!.passage, starredAt: 7 } }]);
+    star(rowFor(root, 'Psalm 23')).click();
+    expect(host.patched[0]!.passage.starredAt).toBeNull();
+    expect(host.requests).toEqual([{ type: 'setPassageStarred', passageId: 1, starred: false }]);
+  });
+
+  it('puts the old verse back and reports when the request fails', async () => {
+    host.handlers['setPassageStarred'] = () => ({ ok: false, error: 'nope' });
+    const root = mount();
+    star(rowFor(root, 'Psalm 23')).click();
+    await settle();
+    expect(host.patched).toHaveLength(2);
+    expect(host.patched[1]).toBe(PASSAGES[0]);
+    expect(host.failures).toEqual(['nope']);
+  });
+});
+
+describe('filter', () => {
+  it('without a host filter matches the reference text, ignoring case', () => {
+    const root = mount();
+    typeFilter(root, 'JOHN');
+    expect(refs(root)).toEqual(['John 3:16']);
+    typeFilter(root, '');
+    expect(rows(root)).toHaveLength(3);
+  });
+
+  it('uses host.referenceFilter when there is one', () => {
+    host.referenceFilter = (t: string) => (range) => t === 'ps' && range.startVerseId === 10; // Psalm 23 is id 1
+    const root = mount();
+    typeFilter(root, 'ps');
+    expect(refs(root)).toEqual(['Psalm 23']);
+    typeFilter(root, 'john');
+    expect(rows(root)).toHaveLength(0);
+  });
+
+  it('textMatcher accepts everything for blank text', () => {
+    expect(textMatcher(host, '   ')(PASSAGES[0]!)).toBe(true);
+    expect(textMatcher(host, 'psalm')(PASSAGES[1]!)).toBe(false);
+  });
+
+  it('keeps the input element and its focus and caret while the table body is redrawn', () => {
+    const root = mount();
+    const input = root.querySelector<HTMLInputElement>('#sm-verses-filter')!;
+    input.focus();
+    input.value = 'jo';
+    input.setSelectionRange(2, 2);
+    const table = root.querySelector('table');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(root.querySelector('#sm-verses-filter')).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe(2);
+    expect(root.querySelector('table')).not.toBe(table);
+    expect(refs(root)).toEqual(['John 3:16']);
+    input.value = 'joh';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(root.querySelector('#sm-verses-filter')).toBe(input);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('no match: a message and a + Add it button that opens the dialog with the typed text', () => {
+    const root = mount();
+    typeFilter(root, 'Jude 1');
+    const none = root.querySelector('.sm-verses-none') as HTMLElement;
+    expect(none.hidden).toBe(false);
+    expect(text(none)).toContain('No verses match "Jude 1".');
+    expect(root.querySelector('table')).toBeNull();
+    expect((root.querySelector('.sm-block-legend') as HTMLElement).hidden).toBe(true);
+    byLabel(none, '+ Add it')!.click();
+    const opts = vi.mocked(openAddVerseDialog).mock.calls[0]![1] as any;
+    expect(opts.reference).toBe('Jude 1');
   });
 });
 
 describe('table and squares', () => {
-  it('is one kth-table with a header row: reference, list, one column per activity, next review, actions', () => {
+  it('is one kth-table with a header row: star, reference, list, one column per activity, next review, actions', () => {
     const root = mount();
     const table = root.querySelector('.kth-table-wrap > table.kth-table')!;
     expect(table).not.toBeNull();
-    expect(headers(root)).toEqual(['Reference', 'List', 'ordering', 'blanks', 'firstletters', 'recite', 'Next review', 'Actions']);
+    expect(headers(root)).toEqual(['Starred', 'Reference', 'List', 'ordering', 'blanks', 'firstletters', 'recite', 'Next review', 'Actions']);
     const blanks = root.querySelector('thead th[data-rung="blanks"]')!;
     expect(blanks.getAttribute('title')).toBe('Fill in the blanks');
     expect(text(blanks.querySelector('[aria-hidden="true"]')!)).toBe('Bl');
@@ -262,7 +390,7 @@ describe('table and squares', () => {
   });
 
   it('drops the List column for one list, and keeps every row on the same columns', () => {
-    const root = mount({}, { list: 2 });
+    const root = mount({}, { listId: 2 });
     expect(headers(root)).not.toContain('List');
     expect(root.querySelector('.sm-verses-col-list')).toBeNull();
     container.innerHTML = '';
@@ -316,7 +444,7 @@ describe('table and squares', () => {
 
   it('a complete square shows a check and practises again', () => {
     const done = pv(5, 1, 'Done 1:1', [rung('blanks', { level: 4, attempts: 3, tiersPassed: 2 })]);
-    const row = rowFor(mount({}, { list: 'all' }, [done], [LISTS[0]!]), 'Done 1:1');
+    const row = rowFor(mount({}, {}, [done], [LISTS[0]!]), 'Done 1:1');
     const blanks = square(row, 'blanks');
     expect(blanks.dataset.state).toBe('complete');
     expect(text(blanks.querySelector('.sm-block-glyph')!)).toBe('\u2713');
@@ -357,10 +485,10 @@ describe('table and squares', () => {
   it('hides the recite block while the speech probe is unknown', () => {
     const recite = pv(9, 1, 'Recite 1:1', [rung('blanks'), rung('recite')]);
     const speech = { state: 'unavailable', missingPermissions: [], engineLabel: '', onDevice: false, handsFree: false, unknown: true };
-    const row = rowFor(mount({ speech } as never, { list: 'all' }, [recite], [LISTS[0]!]), 'Recite 1:1');
+    const row = rowFor(mount({ speech } as never, {}, [recite], [LISTS[0]!]), 'Recite 1:1');
     expect(blocksOf(row).some((b) => b.dataset.rung === 'recite')).toBe(false);
     expect(headers(container)).not.toContain('recite');
-    const row2 = rowFor(mount({}, { list: 'all' }, [recite], [LISTS[0]!]), 'Recite 1:1');
+    const row2 = rowFor(mount({}, {}, [recite], [LISTS[0]!]), 'Recite 1:1');
     expect(blocksOf(row2).some((b) => b.dataset.rung === 'recite')).toBe(true);
   });
 
@@ -368,7 +496,7 @@ describe('table and squares', () => {
     setReciteEnabledForTests(true);
     host.handlers['startRecite'] = () => ({ ok: true, data: { reciteId: 'r1', mode: 'tap' } });
     const recite = pv(9, 1, 'Recite 1:1', [rung('blanks'), rung('recite')]);
-    const row = rowFor(mount({}, { list: 'all' }, [recite], [LISTS[0]!]), 'Recite 1:1');
+    const row = rowFor(mount({}, {}, [recite], [LISTS[0]!]), 'Recite 1:1');
     blocksOf(row).find((b) => b.dataset.rung === 'recite')!.click();
     await settle();
     expect(host.requests).toContainEqual({ type: 'startRecite', source: { kind: 'passage', passageId: 9 }, mode: 'tap' });
@@ -378,35 +506,43 @@ describe('table and squares', () => {
 
 });
 
-describe('adding and starter sets', () => {
-  it('Add verse opens the dialog preselecting the filtered list, and shows the new row highlighted', () => {
-    const root = mount({}, { list: 2 });
-    byLabel(root, 'Add verse')!.click();
+describe('adding and headings', () => {
+  it('+ Add verse on Home opens the dialog with the picked list and goes Home highlighted', () => {
+    const root = mount();
+    const select = root.querySelector('select') as HTMLSelectElement;
+    select.value = '2';
+    select.dispatchEvent(new Event('change'));
+    byLabel(root, '+ Add verse')!.click();
     const opts = vi.mocked(openAddVerseDialog).mock.calls[0]![1];
     expect(opts.listId).toBe(2);
     opts.onAdded({ id: 4, collectionId: 1 } as any);
-    expect(host.navigations).toContainEqual({ type: 'goVerses', list: 1, highlight: 4 });
+    expect(host.navigations).toContainEqual({ type: 'goHome', highlight: 4 });
   });
 
-  it('offers one Browse starter sets button, also when empty', () => {
-    byLabel(mount(), 'Browse starter sets')!.click();
-    expect(host.navigations).toContainEqual({ type: 'goStarters' });
-    expect(container.querySelector('details.sm-verses-starters')).toBeNull();
+  it('on a list page it adds to that list and goes back to the list highlighted', () => {
+    const root = mount({}, { listId: 2 });
+    byLabel(root, '+ Add verse')!.click();
+    const opts = vi.mocked(openAddVerseDialog).mock.calls[0]![1];
+    expect(opts.listId).toBe(2);
+    opts.onAdded({ id: 4, collectionId: 2 } as any);
+    expect(host.navigations).toContainEqual({ type: 'goList', id: 2, highlight: 4 });
+  });
+
+  it('headings and empty states differ for Home and a list page', () => {
+    expect(text(mount().querySelector('h2')!)).toBe('All verses');
     container.innerHTML = '';
-    const empty = mount({}, { list: 'all' }, [], [LISTS[0]!]);
-    expect(byLabel(empty, 'Browse starter sets')).toBeDefined();
+    expect(text(mount({}, { listId: 2 }).querySelector('h2')!)).toBe('Verses in this list');
+    container.innerHTML = '';
+    const empty = mount({}, {}, [], [LISTS[0]!]);
     expect(text(empty)).toContain('No verses yet.');
     expect(empty.querySelector('table')).toBeNull();
-  });
-
-  it('has a focusable h2 screen title', () => {
-    const h2 = mount().querySelector('h2.sm-screen-title')!;
-    expect(text(h2)).toBe('My verses');
-    expect(h2.getAttribute('tabindex')).toBe('-1');
+    container.innerHTML = '';
+    const emptyList = mount({}, { listId: 2 }, [PASSAGES[0]!], LISTS);
+    expect(text(emptyList)).toContain('No verses in this list yet.');
   });
 
   it('highlights a just-added verse with Practice now', () => {
-    const row = rowFor(mount({}, { list: 'all', highlight: 2 }), 'John 3:16');
+    const row = rowFor(mount({}, { highlight: 2 }), 'John 3:16');
     expect(row.classList.contains('sm-verse-row-new')).toBe(true);
     expect(byLabel(row.querySelector('td:last-child')!, 'Practice now')).toBeDefined();
   });
@@ -416,7 +552,7 @@ describe('long lists', () => {
   const many = (n: number) => Array.from({ length: n }, (_, i) => fresh(100 + i, 1, `Verse ${i + 1}:1`));
 
   it('paints the first rows at once and the rest in later frames, with row count and index', async () => {
-    const root = mount({}, { list: 'all' }, many(300));
+    const root = mount({}, {}, many(300));
     const first = rows(root).length;
     expect(first).toBeLessThan(300);
     expect(root.querySelector('table')!.getAttribute('aria-rowcount')).toBe('301');
@@ -427,12 +563,12 @@ describe('long lists', () => {
   });
 
   it('shows a highlighted row far down in the first paint', () => {
-    const root = mount({}, { list: 'all', highlight: 290 }, many(300));
+    const root = mount({}, { highlight: 290 }, many(300));
     expect(root.querySelector('[data-passage-id="290"]')).not.toBeNull();
   });
 
   it('stops filling a list that was replaced', async () => {
-    const root = mount({}, { list: 'all' }, many(300));
+    const root = mount({}, {}, many(300));
     const before = rows(root).length;
     await new Promise((r) => setTimeout(r, 40)); // let the first frame see it attached
     root.remove();

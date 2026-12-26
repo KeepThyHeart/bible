@@ -1,18 +1,16 @@
 /**
- * My verses (R2-7..R2-10): an overall progress bar, one "List:" picker, and one compact table of verses
- * sorted by need: one line per verse, one square column per activity.
+ * The verse table of Home ("All verses") and of a list page ("Verses in this list"), task 0287.
  *
- * CALLER CONTRACT: `renderMyVerses(host, plan, view)`.
- *   - `plan` is the cached all-scope plan (`host.data.get()`); this view never fetches and a filter
- *     change is just a re-render from that cache (`goVerses`).
- *   - `view.list`: 'all' or a list id. A list id that no longer exists shows all lists.
- *   - `view.highlight`: a just-added verse id (shown highlighted with "Practice now").
+ * A heading, a filter box, a list picker (Home with several lists only), "+ Add verse", and one compact
+ * table: a star, the reference, the list (Home only), one square per activity and the next review.
+ * Starred verses come first, then the rest by need (`sortByNeed`).
  *
- * The "..." menu keeps Practice now / Move to list / Show in Bible / Remove. List management and the
- * focus control live on the Lists tab; starter sets have their own screen (`goStarters`).
+ * The filter redraws only the table body on each keystroke, so the box keeps focus and caret. The text
+ * is matched as a reference (`host.referenceFilter`, else the reference text) and combines with the
+ * picker. The text and the picker are kept per screen for the session so a redraw does not lose them.
  */
 
-import { activityBlocks, BLOCK_RUNGS, overallProgress, sortByNeed } from '../core/progress';
+import { activityBlocks, BLOCK_RUNGS, sortByNeed } from '../core/progress';
 import { reciteEnabled } from '../core/features';
 import { verseStatus } from '../core/today';
 import type { ListSummary, PassageView, PlanView, Rung } from '../core/types';
@@ -20,174 +18,167 @@ import type { ActivityBlock } from '../core/progress';
 import { blocksFocusin, blocksKeydown, blockTag, notNeededBlock, renderBlockLegend, renderBlockSquare, startBlock } from './activityBlocks';
 import { openAddVerseDialog } from './addVerseDialog';
 import { button, el } from './dom';
-import { emptyState, menu, translationTag } from './components';
+import { menu, translationTag } from './components';
 import { RUNG_LABEL } from './format';
 import type { PanelHost } from './host';
 import { tr } from './i18n';
-import type { VersesFilter } from './state';
 import { nextReviewText } from './verseStatusUi';
 import { practiceVerse, verseMenuItems } from './verseActions';
 import './styles/verses.css';
 
-/** The filter actually in force: a number (one list) or 'all'. */
-function effectiveFilter(plan: PlanView, wanted: VersesFilter): 'all' | number {
-  if (typeof wanted === 'number' && plan.lists.some((l) => l.id === wanted)) return wanted;
-  return 'all';
+export interface VersesSectionOptions {
+  /** A list page: just this list's verses, no picker and no List column. */
+  listId?: number;
+  /** A just-added verse id (shown highlighted with "Practice now"). */
+  highlight?: number;
 }
 
-export function renderMyVerses(
-  host: PanelHost,
-  plan: PlanView,
-  view: { list: VersesFilter; highlight?: number },
-): HTMLElement {
+/** The typed filter and the picked list, per screen ('home' or 'list:{id}'), for the session. */
+const memory = new Map<string, { text: string; list: 'all' | number }>();
+const stateFor = (key: string): { text: string; list: 'all' | number } => {
+  let s = memory.get(key);
+  if (!s) memory.set(key, (s = { text: '', list: 'all' }));
+  return s;
+};
+
+/** A typed text that looks like a whole reference (book, chapter, optional verses): offers "+ Add it". */
+const COMPLETE_REFERENCE = /^(\d\s*)?[\p{L}.]+(\s+[\p{L}.]+)*\s+\d+(\s*:\s*\d+(\s*[-\u2013]\s*\d+)?)?$/u;
+
+/** Starred first, then the rest; each group in by-need order. */
+export function orderVerses(shown: readonly PassageView[], now: number): PassageView[] {
+  const starred = sortByNeed(shown.filter((pv) => pv.passage.starredAt != null), now);
+  const rest = sortByNeed(shown.filter((pv) => pv.passage.starredAt == null), now);
+  return [...starred, ...rest];
+}
+
+/** A test on a passage for the typed text: the host's reference filter, else a plain match on the reference. */
+export function textMatcher(host: PanelHost, text: string): (pv: PassageView) => boolean {
+  const trimmed = text.trim();
+  if (trimmed === '') return () => true;
+  if (host.referenceFilter) {
+    const test = host.referenceFilter(trimmed);
+    return (pv) => test({ startVerseId: pv.passage.startVerseId, endVerseId: pv.passage.endVerseId });
+  }
+  const needle = trimmed.toLowerCase();
+  return (pv) => pv.passage.reference.toLowerCase().includes(needle);
+}
+
+export function renderVersesSection(host: PanelHost, plan: PlanView, opts: VersesSectionOptions = {}): HTMLElement {
   const now = host.now();
   const lists = plan.lists;
-  const filter = effectiveFilter(plan, view.list);
+  const listPage = opts.listId !== undefined;
+  const key = listPage ? `list:${opts.listId}` : 'home';
+  const mem = stateFor(key);
+  if (!listPage && typeof mem.list === 'number' && !lists.some((l) => l.id === mem.list)) mem.list = 'all';
   const listName = new Map(lists.map((l) => [l.id, l.name] as const));
-  // While the speech probe has not answered, the recite block is hidden (it would wrongly read "not available").
   const speechUnknown = (plan.speech as { unknown?: boolean } | undefined)?.unknown === true;
   const reciteShown = reciteEnabled() && !speechUnknown;
 
-  const root = el('section', { class: 'sm-screen sm-verses' });
-
-  const addVerse = (): void =>
-    openAddVerseDialog(host, {
-      lists,
-      listId: typeof filter === 'number' ? filter : null,
-      onAdded: (passage) => {
-        const list: VersesFilter = typeof filter === 'number' && filter !== passage.collectionId ? passage.collectionId : filter;
-        host.go({ type: 'goVerses', list, highlight: passage.id });
-      },
-    });
-
-  // The shell draws the page h1 and the tab bar (which already says "My verses"); this h2 is the focus target.
+  const root = el('section', { class: 'sm-block sm-verses', attrs: { 'aria-labelledby': 'sm-verses-heading' } });
   root.appendChild(
     el('h2', {
-      class: 'sm-screen-title sm-verses-title sm-sr-only',
-      text: tr('memory.ui.verses.title', 'My verses'),
-      attrs: { tabindex: '-1' },
+      class: 'sm-block-title',
+      id: 'sm-verses-heading',
+      text: listPage ? tr('memory.ui.verses.inList', 'Verses in this list') : tr('memory.ui.verses.allVerses', 'All verses'),
     }),
   );
 
-  const shown = plan.passages.filter((pv) => filter === 'all' || pv.passage.collectionId === filter);
+  const addVerse = (reference?: string): void =>
+    openAddVerseDialog(host, {
+      lists,
+      listId: listPage ? opts.listId! : typeof mem.list === 'number' ? mem.list : null,
+      ...(reference ? { reference } : {}),
+      onAdded: (passage) => {
+        if (listPage) host.go({ type: 'goList', id: opts.listId!, highlight: passage.id });
+        else host.go({ type: 'goHome', highlight: passage.id });
+      },
+    });
 
-  // --- overall progress (follows the List filter) ---
-  if (shown.length > 0) root.appendChild(renderProgress(shown));
+  const scope = (): PassageView[] =>
+    plan.passages.filter((pv) => (listPage ? pv.passage.collectionId === opts.listId : mem.list === 'all' || pv.passage.collectionId === mem.list));
 
-  // --- the one List picker, and Add verse ---
-  root.appendChild(
-    el('div', { class: 'sm-verses-head' }, [
-      renderPicker(host, plan, filter),
-      ...(typeof filter === 'number' && shown.length > 0
-        ? [(() => {
-          const anyway = button(tr('memory.ui.verses.practiceAnyway', 'Practice anyway'), () => {
-            anyway.disabled = true;
-            void host.startFlow({ kind: 'anyway', visited: [], list: filter, all: true }).finally(() => { anyway.disabled = false; });
-          }, {
-            class: 'sm-btn sm-verses-practice-btn',
-            attrs: {
-              'aria-label': tr('memory.ui.verses.practiceAnywayAria', 'Practice {name} now, even if nothing is due', {
-                name: listName.get(filter) ?? '',
-              }),
-            },
-          });
-          return anyway;
-        })()]
-        : []),
-      button(tr('memory.ui.verses.addVerse', 'Add verse'), addVerse, { class: 'sm-btn sm-btn-primary sm-verses-add-btn' }),
-    ]),
-  );
+  // --- controls ---
+  const filterInput = el('input', {
+    class: 'sm-input sm-verses-filter',
+    id: 'sm-verses-filter',
+    type: 'text',
+    value: mem.text,
+    placeholder: tr('memory.ui.verses.filterPlaceholder', 'Find a reference, such as 1co 12 or ro 3:23'),
+    attrs: { autocomplete: 'off', spellcheck: 'false', 'aria-label': tr('memory.ui.verses.filterLabel', 'Find a verse by reference') },
+  }) as HTMLInputElement;
+  filterInput.value = mem.text;
 
-  // --- rows ---
-  if (plan.passages.length === 0) {
-    root.appendChild(
-      emptyState(
-        tr('memory.ui.verses.emptyAll', 'No verses yet.'),
-        tr('memory.ui.verses.emptyAllHint', 'Add a verse, or begin with a starter set.'),
-        button(tr('memory.ui.verses.addVerse', 'Add verse'), addVerse, { class: 'sm-btn sm-btn-primary' }),
-      ),
-    );
-  } else if (shown.length === 0) {
-    root.appendChild(
-      emptyState(
-        tr('memory.ui.verses.emptyList', 'No verses in this list yet.'),
-        tr('memory.ui.verses.emptyListHint', 'Add one with "Add verse".'),
-      ),
-    );
-  } else {
-    const showList = filter === 'all' && lists.length > 1;
-    const derived = deriveRows(plan, shown, filter, now, reciteShown);
-    const ctx: RowCtx = { host, lists, listName, now, showList, derived, byId: new Map() };
+  const controls = el('div', { class: 'sm-verses-head' }, [filterInput]);
+  if (!listPage && lists.length > 1) {
+    const countOf = (id: number): number => plan.passages.filter((pv) => pv.passage.collectionId === id).length;
+    const select = el('select', { class: 'sm-select sm-list-picker', id: 'sm-verses-list', attrs: { 'aria-label': tr('memory.ui.verses.listPickerLabel', 'List') } });
+    select.appendChild(el('option', { text: tr('memory.ui.verses.listPickerAll', 'All lists'), value: 'all' }));
+    for (const l of lists) {
+      select.appendChild(el('option', { text: tr('memory.ui.verses.chipList', '{name} ({count})', { name: l.name, count: countOf(l.id) }), value: String(l.id) }));
+    }
+    select.value = String(mem.list);
+    select.addEventListener('change', () => {
+      mem.list = select.value === 'all' ? 'all' : Number(select.value);
+      rebuild();
+    });
+    controls.appendChild(select);
+  }
+  controls.appendChild(button(tr('memory.ui.verses.addVerseButton', '+ Add verse'), () => addVerse(), { class: 'sm-btn sm-btn-primary sm-verses-add-btn' }));
+  root.appendChild(controls);
+
+  // --- table ---
+  const wrap = el('div', { class: 'kth-table-wrap sm-verses-table-wrap' });
+  const message = el('div', { class: 'sm-verses-none', attrs: { role: 'status' }, hidden: true });
+  const legend = renderBlockLegend();
+  root.append(wrap, message, legend);
+
+  let token = 0;
+  function rebuild(): void {
+    const run = ++token;
+    void run;
+    const inScope = scope();
+    const derived = deriveRows(plan, inScope, key + '|' + String(mem.list), now, reciteShown);
+    const match = textMatcher(host, mem.text);
+    const rows = derived.sorted.filter(match);
+    const showList = !listPage && mem.list === 'all' && lists.length > 1;
+    wrap.replaceChildren();
+    message.replaceChildren();
+    message.hidden = true;
+    if (plan.passages.length === 0 || (inScope.length === 0 && mem.text.trim() === '')) {
+      legend.hidden = true;
+      message.hidden = false;
+      message.append(el('p', { text: listPage ? tr('memory.ui.verses.emptyList', 'No verses in this list yet.') : tr('memory.ui.verses.emptyAll', 'No verses yet.') }));
+      return;
+    }
+    if (rows.length === 0) {
+      legend.hidden = true;
+      message.hidden = false;
+      message.append(el('p', { text: tr('memory.ui.verses.noMatch', 'No verses match "{text}".', { text: mem.text.trim() }) }));
+      if (COMPLETE_REFERENCE.test(mem.text.trim())) {
+        message.append(button(tr('memory.ui.verses.addIt', '+ Add it'), () => addVerse(mem.text.trim()), { class: 'sm-btn sm-btn-small' }));
+      }
+      return;
+    }
+    legend.hidden = false;
+    const ctx: RowCtx = { host, lists, listName, now, showList, derived: { ...derived, sorted: rows }, byId: new Map(), plan };
     const table = el('table', {
       class: 'kth-table sm-verses-table',
-      attrs: {
-        'aria-label': tr('memory.ui.verses.rowsLabel', 'Your verses'),
-        'aria-rowcount': String(derived.sorted.length + 1),
-      },
+      attrs: { 'aria-label': tr('memory.ui.verses.rowsLabel', 'Your verses'), 'aria-rowcount': String(rows.length + 1) },
     });
     table.appendChild(renderHead(ctx));
     const body = el('tbody');
     table.appendChild(body);
     installRowDelegation(body, ctx);
-    renderRowsChunked(body, ctx, view.highlight);
-    root.appendChild(el('div', { class: 'kth-table-wrap sm-verses-table-wrap' }, [table]));
-    root.appendChild(renderBlockLegend());
+    renderRowsChunked(body, ctx, opts.highlight);
+    wrap.appendChild(table);
   }
 
-  root.appendChild(
-    el('div', { class: 'sm-verses-starters' }, [
-      button(tr('memory.ui.lists.browseStarters', 'Browse starter sets'), () => host.go({ type: 'goStarters' }), {
-        class: 'sm-btn sm-btn-quiet sm-verses-starters-btn',
-      }),
-    ]),
-  );
+  filterInput.addEventListener('input', () => {
+    mem.text = filterInput.value;
+    rebuild();
+  });
+  rebuild();
   return root;
-}
-
-function renderProgress(shown: readonly PassageView[]): HTMLElement {
-  const p = overallProgress(shown);
-  const label = tr('memory.ui.verses.progressActivities', '{percent}% of activities complete · {learned} of {verses} verses learned', {
-    percent: p.percent,
-    learned: p.versesLearned,
-    verses: p.verses,
-  });
-  return el('div', { class: 'sm-verses-progress' }, [
-    el(
-      'div',
-      {
-        class: 'sm-bar sm-progress-bar',
-        attrs: {
-          role: 'progressbar',
-          'aria-label': tr('memory.ui.verses.progressName', 'Overall progress'),
-          'aria-valuemin': '0',
-          'aria-valuemax': '100',
-          'aria-valuenow': String(p.percent),
-          'aria-valuetext': label,
-        },
-      },
-      [el('div', { class: 'sm-bar-fill sm-progress-fill', style: { width: `${p.percent}%` } })],
-    ),
-    el('p', { class: 'sm-progress-text', text: label }),
-  ]);
-}
-
-function renderPicker(host: PanelHost, plan: PlanView, filter: 'all' | number): HTMLElement {
-  const countOf = (id: number): number => plan.passages.filter((pv) => pv.passage.collectionId === id).length;
-  const select = el('select', { class: 'sm-select sm-list-picker', id: 'sm-verses-list' });
-  select.appendChild(el('option', { text: tr('memory.ui.verses.listAll', '(All)'), value: 'all' }));
-  for (const list of plan.lists) {
-    select.appendChild(
-      el('option', { text: tr('memory.ui.verses.chipList', '{name} ({count})', { name: list.name, count: countOf(list.id) }), value: String(list.id) }),
-    );
-  }
-  select.value = String(filter);
-  select.addEventListener('change', () => {
-    host.go({ type: 'goVerses', list: select.value === 'all' ? 'all' : Number(select.value) });
-  });
-  return el('div', { class: 'sm-verses-picker' }, [
-    el('label', { class: 'sm-label sm-label-inline', text: tr('memory.ui.verses.listLabel', 'List:'), attrs: { for: 'sm-verses-list' } }),
-    select,
-  ]);
 }
 
 /** Rows painted before the first frame; the rest follow in chunks. */
@@ -210,6 +201,7 @@ interface RowCtx {
   derived: Derived;
   /** Verses of the rows built so far, by passage id (for the delegated handlers). */
   byId: Map<number, PassageView>;
+  plan: PlanView;
 }
 
 /** The sorted rows, their blocks and the columns, computed once per cache version (plan object), filter and minute. */
@@ -218,7 +210,7 @@ const derivedCache = new WeakMap<PlanView, Map<string, Derived>>();
 function deriveRows(
   plan: PlanView,
   shown: readonly PassageView[],
-  filter: 'all' | number,
+  filter: string,
   now: number,
   reciteShown: boolean,
 ): Derived {
@@ -238,7 +230,7 @@ function deriveRows(
       }
       blocks.set(pv.passage.id, byRung);
     }
-    hit = { sorted: sortByNeed(shown, now), blocks, columns: BLOCK_RUNGS.filter((r) => used.has(r)) };
+    hit = { sorted: orderVerses(shown, now), blocks, columns: BLOCK_RUNGS.filter((r) => used.has(r)) };
     perPlan.set(key, hit);
   }
   return hit;
@@ -251,7 +243,10 @@ function blockOf(ctx: RowCtx, pv: PassageView, rung: Rung): ActivityBlock {
 function renderHead(ctx: RowCtx): HTMLElement {
   const th = (cls: string, children: Array<Node | string>, attrs: Record<string, string> = {}): HTMLElement =>
     el('th', { class: `kth-table__head ${cls}`, attrs: { scope: 'col', ...attrs } }, children);
-  const cells: HTMLElement[] = [th('sm-verses-col-ref', [tr('memory.ui.verses.colReference', 'Reference')])];
+  const cells: HTMLElement[] = [
+    th('sm-verses-col-star', [el('span', { class: 'sm-sr-only', text: tr('memory.ui.verses.colStar', 'Starred') })]),
+    th('sm-verses-col-ref', [tr('memory.ui.verses.colReference', 'Reference')]),
+  ];
   if (ctx.showList) cells.push(th('sm-verses-col-list', [tr('memory.ui.verses.colList', 'List')]));
   for (const rung of ctx.derived.columns) {
     const name = RUNG_LABEL[rung];
@@ -277,6 +272,11 @@ function installRowDelegation(body: HTMLElement, ctx: RowCtx): void {
     const blockBtn = target.closest('.sm-block-btn');
     if (blockBtn) {
       startBlock(ctx.host, pv, blockOf(ctx, pv, blockBtn.getAttribute('data-rung') as Rung));
+      return;
+    }
+    const star = target.closest<HTMLElement>('.sm-star');
+    if (star) {
+      toggleStar(ctx.host, pv);
       return;
     }
     if (target.closest('.sm-verse-ref')) {
@@ -334,6 +334,22 @@ function renderRowsChunked(body: HTMLElement, ctx: RowCtx, highlightId: number |
   });
 }
 
+/** Stars or unstars a verse: the cache changes at once and is put back if the core refuses. */
+export function toggleStar(host: PanelHost, pv: PassageView): void {
+  const starred = pv.passage.starredAt == null;
+  const before = pv;
+  const after: PassageView = { ...pv, passage: { ...pv.passage, starredAt: starred ? host.now() : null } };
+  host.data?.patchPassage(after);
+  void host.request({ type: 'setPassageStarred', passageId: pv.passage.id, starred }).then((reply) => {
+    if (reply.ok) {
+      host.data?.applyPlan(reply.data);
+      return;
+    }
+    host.data?.patchPassage(before);
+    (host.fail ?? host.announce).call(host, reply.error);
+  });
+}
+
 function renderRow(ctx: RowCtx, pv: PassageView, highlighted: boolean): HTMLElement {
   const { host, listName, now, showList } = ctx;
   const ref = pv.passage.reference;
@@ -347,7 +363,16 @@ function renderRow(ctx: RowCtx, pv: PassageView, highlighted: boolean): HTMLElem
     attrs: { 'aria-label': tr('memory.ui.verses.openRef', 'Open {reference}', { reference: ref }) },
   });
 
+  const starred = pv.passage.starredAt != null;
   const cells: HTMLElement[] = [
+    el('td', { class: 'kth-table__cell sm-verses-col-star' }, [
+      el('button', {
+        class: 'sm-star',
+        type: 'button',
+        text: starred ? '\u2605' : '\u2606',
+        attrs: { 'aria-pressed': String(starred), 'aria-label': tr('memory.ui.verses.starRef', 'Star {reference}', { reference: ref }) },
+      }),
+    ]),
     el('th', { class: 'kth-table__cell sm-verses-col-ref', attrs: { scope: 'row', 'data-nowrap': '' } }, [
       el('span', { class: 'sm-verse-main' }, [open, translationTag(pv.passage.moduleId)]),
     ]),

@@ -1,0 +1,200 @@
+/* Memory - the Start practicing card and the small popovers (menus and the Custom panel).
+ * Scoped under .sm-app, --sm-* tokens, logical properties only, start-aligned. */
+
+.sm-app .sm-start {
+  padding: var(--sm-s4);
+  border: 1px solid var(--sm-border);
+  border-radius: var(--sm-radius-lg);
+  background: var(--sm-surface-raised);
+  color: var(--sm-text);
+  text-align: start;
+}
+
+.sm-app .sm-start-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sm-s2);
+}
+
+.sm-app .sm-start-title {
+  margin: 0;
+  font-size: 1.2em;
+  font-weight: 600;
+  color: var(--sm-heading);
+}
+
+.sm-app .sm-start-line {
+  margin: 0;
+  font-size: 1.05em;
+}
+
+.sm-app .sm-start-meta {
+  margin: 0;
+  color: var(--sm-text-dim);
+}
+
+.sm-app .sm-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sm-s2) var(--sm-s3);
+  margin-block-start: var(--sm-s2);
+}
+
+.sm-app .sm-start-btn {
+  min-inline-size: 8rem;
+  min-block-size: 3rem;
+  padding-inline: var(--sm-s5, 1.5rem);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+@container sm-shell (max-width: 30rem) {
+  .sm-app .sm-start-btn {
+    inline-size: 100%;
+  }
+}
+
+/* Plain indicator buttons: an icon, a label and a chevron, no box. */
+.sm-app .sm-ind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sm-s2);
+  padding-block: var(--sm-s2);
+  padding-inline: var(--sm-s2);
+  border: 0;
+  border-radius: var(--sm-radius);
+  background: none;
+  color: var(--sm-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sm-app .sm-ind:hover {
+  background: var(--sm-hover);
+}
+
+.sm-app .sm-ind-icon,
+.sm-app .sm-ind-chev {
+  flex: none;
+  color: var(--sm-text-dim);
+}
+
+.sm-app .sm-start-handsfree {
+  margin-block-start: var(--sm-s1);
+}
+
+/* Popover anchored under its trigger */
+.sm-app .sm-dd {
+  position: relative;
+  display: inline-block;
+}
+
+.sm-app .sm-dd-panel {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sm-s1);
+  min-inline-size: 11rem;
+  max-inline-size: min(22rem, 90vw);
+  margin-block-start: var(--sm-s1);
+  padding: var(--sm-s2);
+  border: 1px solid var(--sm-border-strong);
+  border-radius: var(--sm-radius-lg);
+  background: var(--sm-surface-raised);
+  color: var(--sm-text);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.sm-app .sm-dd-panel.sm-dd-end {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+.sm-app .sm-dd-dialog {
+  inline-size: min(26rem, 90vw);
+  max-inline-size: 90vw;
+  padding: var(--sm-s3);
+  gap: var(--sm-s3);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+
+.sm-app .sm-dd-dialog > .sm-dd-radio,
+.sm-app .sm-dd-dialog > .sm-dd-done {
+  grid-column: 1 / -1;
+}
+
+.sm-app .sm-dd-dialog .sm-dd-group:nth-of-type(3) {
+  grid-column: 1 / -1;
+}
+
+.sm-app .sm-dd-item {
+  appearance: none;
+  display: block;
+  inline-size: 100%;
+  padding-block: var(--sm-s2);
+  padding-inline: var(--sm-s3);
+  border: 0;
+  border-radius: var(--sm-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sm-app .sm-dd-item:hover,
+.sm-app .sm-dd-item:focus-visible {
+  background: var(--sm-hover);
+}
+
+.sm-app .sm-dd-item[aria-checked='true'] {
+  font-weight: 700;
+  color: var(--sm-accent);
+}
+
+.sm-app .sm-dd-radio,
+.sm-app .sm-dd-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sm-s2);
+  cursor: pointer;
+}
+
+.sm-app .sm-dd-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sm-s1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.sm-app .sm-dd-group > legend {
+  padding: 0;
+  margin-block-end: var(--sm-s1);
+  font-weight: 600;
+  color: var(--sm-heading);
+}
+
+.sm-app .sm-dd-done {
+  align-self: flex-start;
+}
+
+@media (max-width: 30rem) {
+  .sm-app .sm-start-actions {
+    gap: var(--sm-s2);
+  }
+}
+
+/* The page heading takes focus when a screen opens; it is not a control, so no ring. */
+.sm-app .sm-shell h1[tabindex='-1']:focus,
+.sm-app .sm-shell h1[tabindex='-1']:focus-visible {
+  outline: none;
+}

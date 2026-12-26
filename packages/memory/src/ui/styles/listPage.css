@@ -1,0 +1,76 @@
+/* Memory - a list's page. Scoped under .sm-app, logical properties only. */
+
+.sm-app .sm-listpage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sm-s4);
+  max-inline-size: 60rem;
+}
+
+/* One card: the Start practicing part and the ring with its counts. */
+.sm-app .sm-listhero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--sm-border);
+  border-radius: var(--sm-radius-lg);
+  background: var(--sm-surface-raised);
+  overflow: hidden;
+}
+
+.sm-app .sm-listhero > .sm-start {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+@container sm-shell (min-width: 40rem) {
+  .sm-app .sm-listhero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+}
+
+.sm-app .sm-listhero-side {
+  display: flex;
+  align-items: center;
+  gap: var(--sm-s4);
+  padding: var(--sm-s3) var(--sm-s4);
+  border-block-start: 1px solid var(--sm-border);
+}
+
+@container sm-shell (min-width: 40rem) {
+  .sm-app .sm-listhero-side {
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--sm-border);
+  }
+}
+
+.sm-app .sm-listhero-side .kth-progress-ring {
+  --kth-ring-size: 6rem;
+  inline-size: 6rem;
+  block-size: 6rem;
+  flex: none;
+}
+
+.sm-app .sm-listhero-counts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sm-s1);
+}
+
+.sm-app .sm-listhero-n {
+  display: inline-block;
+  min-inline-size: 2ch;
+  margin-inline-end: var(--sm-s2);
+  font-weight: 700;
+  color: var(--sm-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.sm-app .sm-listpage-paused {
+  margin: 0;
+}
+

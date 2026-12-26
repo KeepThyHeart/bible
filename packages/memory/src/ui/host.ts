@@ -43,6 +43,9 @@ export interface MemoryData {
   subscribe(listener: () => void): () => void;
 }
 
+/** Structural mirror of `createReferenceFilter(text, engine)`'s result. */
+export type ReferenceFilterPort = (text: string) => (range: { startVerseId: number; endVerseId: number }) => boolean;
+
 export interface PanelHost {
   /** Current wall-clock time in epoch ms. */
   now(): number;
@@ -132,4 +135,10 @@ export interface PanelHost {
 
   /** The reusable verse selector, when the host injected one (`MemoryUiOptions.verseSelector`). */
   readonly verseSelector?: VerseSelectorPort;
+
+  /**
+   * The host's reference filter (`createReferenceFilter` of `@bible/core`): from the text typed in the
+   * Home table's filter box to a test on a verse range. Absent: the table matches the reference text.
+   */
+  readonly referenceFilter?: ReferenceFilterPort;
 }
