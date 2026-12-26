@@ -1,0 +1,144 @@
+{
+  "$schema": "../schemas/explore.schema.json",
+  "explore": {
+    "version": {
+      "label": "圣经版本",
+      "same": "与圣经相同（{name}）"
+    },
+    "notFound": {
+      "badge": "找不到这枚徽章。",
+      "home": "返回探索"
+    },
+    "home": {
+      "title": "探索",
+      "workingOn": "进行中",
+      "workingOnEmpty": "在任意徽章上选择“开始这个”，即可添加到这里。",
+      "earned": "已获得",
+      "earnedEmpty": "获得徽章后会显示在这里。",
+      "available": "可选",
+      "availableEmpty": "所有徽章都在进行中或已获得。",
+      "progress": "已完成 {done}/{total, plural, other {# 个小节}}",
+      "progressActive": "已完成 {done}/{total, plural, other {# 个小节}}，{inProgress} 个进行中",
+      "progressLabel": "{name}的进度",
+      "next": "下一步：{title}",
+      "finalReview": "最终复习",
+      "start": "开始",
+      "continue": "继续",
+      "startAria": "开始{name}",
+      "continueAria": "继续{name}",
+      "stop": "停止",
+      "stopAria": "停止进行{name}",
+      "stopped": "已停止进行{name}。进度已保留。",
+      "undo": "撤销",
+      "workOn": "开始这个",
+      "workOnAria": "开始{name}",
+      "levelPatch": "布章",
+      "levelSilver": "布章，银星",
+      "levelBoth": "布章，两颗星"
+    },
+    "badge": {
+      "level1": "布章",
+      "level2": "银星",
+      "level3": "金星",
+      "levelNeeds": "{count, plural, other {# 个小节}}",
+      "levelGroup": "至少 {min} 个，来自{group}",
+      "earnedSr": "（已获得）",
+      "notEarnedSr": "（尚未获得）",
+      "requiredNote": "每个级别还需要完成{count, plural, other {# 个必修小节}}。",
+      "continue": "继续：{title}",
+      "next": "下一步：{title}",
+      "startReview": "开始最终复习",
+      "reviewReady": "可以开始最终复习了：共 {questions} 道题，答对 {pass} 道即可获得{level}。",
+      "allDone": "这里的内容都完成了。",
+      "workingOnThis": "进行中",
+      "staysHere": "进度保存在此浏览器中。",
+      "signInKeep": "登录以保留此徽章",
+      "part": "第 {n} 部分",
+      "required": "必修",
+      "sections": "小节",
+      "groupCounts": "已完成 {done}/{total}",
+      "groupCountsActive": "已完成 {done}/{total}，{inProgress} 个进行中",
+      "done": "已完成",
+      "notStarted": "未开始",
+      "inProgressCount": "进行中，已完成 {done}/{total} 项活动",
+      "opensAfter": "完成{section}后开放",
+      "bestAfter": "建议在{section}之后",
+      "needsNewer": "需要更新版本的应用",
+      "aboutAria": "关于{title}"
+    },
+    "about": {
+      "where": "位置",
+      "stripLabel": "{passage}，{book}第 1-{total} 章",
+      "points": "要点",
+      "activities": "活动",
+      "kind": {
+        "order": "排顺序",
+        "blanks": "填空",
+        "odd": "找不同的经文段落"
+      },
+      "openSection": "打开小节",
+      "close": "关闭"
+    },
+    "crumbs": {
+      "home": "探索",
+      "label": "导航路径"
+    },
+    "activity": {
+      "tryAnother": "换一个"
+    },
+    "section": {
+      "notFound": "找不到这个小节。",
+      "needsNewer": "需要更新版本的应用",
+      "loading": "正在准备题目…",
+      "warmUp": "来自前面的小节",
+      "missingText": "此圣经版本没有这段经文。",
+      "retry": "重试",
+      "skipped": "已跳过：材料不足。",
+      "continue": "继续",
+      "step": "第 {n}/{total} 步",
+      "suggestedReading": "推荐阅读：",
+      "openInBible": "在圣经中打开",
+      "about": "关于这个小节",
+      "saveFailed": "无法保存进度。",
+      "done": "{title}已完成。",
+      "doneForNow": "{title}暂时完成。",
+      "skippedSome": "部分活动已跳过。换一个圣经版本即可完成它们。",
+      "progress": "已完成 {done}/{total} 个小节",
+      "reviewReady": "最终复习已就绪。",
+      "backTo": "返回{badge}",
+      "next": "下一步：{title}",
+      "startReview": "开始最终复习"
+    },
+    "review": {
+      "title": "最终复习",
+      "notReady": "最终复习还没准备好。",
+      "toBadge": "返回{badge}",
+      "question": "第 {n}/{total} 题",
+      "noQuestion": "无法生成这道题。",
+      "skip": "跳过",
+      "finishing": "正在评分…",
+      "finishFailed": "无法保存结果。",
+      "notYet": "还差一点",
+      "score": "答对 {score}/{questions} 道，需要答对 {pass} 道。",
+      "missed": "这些小节值得再看一遍：",
+      "tryAgain": "换新题再试一次"
+    },
+    "award": {
+      "earned1": "获得布章",
+      "earned2": "获得银星",
+      "earned3": "获得金星",
+      "score": "答对 {score}/{questions} 道。",
+      "keepWorking": "继续进行{badge}",
+      "seeBadges": "查看徽章",
+      "signIn": "登录以保留此徽章"
+    },
+    "loading": "加载中...",
+    "loadError": "无法加载“探索”。",
+    "retry": "重试",
+    "noBadges": "尚未安装任何路线。",
+    "patch": {
+      "alt": "{name}布章",
+      "altLevel": "{name}布章，第 {level} 级"
+    }
+  }
+}

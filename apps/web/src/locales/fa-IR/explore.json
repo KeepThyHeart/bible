@@ -1,0 +1,144 @@
+{
+  "$schema": "../schemas/explore.schema.json",
+  "explore": {
+    "version": {
+      "label": "ترجمه کتاب مقدس",
+      "same": "مثل کتاب مقدس ({name})"
+    },
+    "notFound": {
+      "badge": "این نشان پیدا نشد.",
+      "home": "بازگشت به کاوش"
+    },
+    "home": {
+      "title": "کاوش",
+      "workingOn": "در حال انجام",
+      "workingOnEmpty": "در هر نشان «کار روی این» را بزنید تا اینجا اضافه شود.",
+      "earned": "به‌دست‌آمده",
+      "earnedEmpty": "نشان‌ها پس از به‌دست‌آوردن اینجا نمایش داده می‌شوند.",
+      "available": "در دسترس",
+      "availableEmpty": "همه نشان‌ها در حال انجام یا به‌دست‌آمده‌اند.",
+      "progress": "{done} از {total, plural, other {# بخش}} انجام شد",
+      "progressActive": "{done} از {total, plural, other {# بخش}} انجام شد، {inProgress} در حال انجام",
+      "progressLabel": "پیشرفت در {name}",
+      "next": "بعدی: {title}",
+      "finalReview": "مرور نهایی",
+      "start": "شروع",
+      "continue": "ادامه",
+      "startAria": "شروع {name}",
+      "continueAria": "ادامه {name}",
+      "stop": "توقف",
+      "stopAria": "توقف کار روی {name}",
+      "stopped": "کار روی {name} متوقف شد. پیشرفت شما حفظ شد.",
+      "undo": "واگرد",
+      "workOn": "کار روی این",
+      "workOnAria": "کار روی {name}",
+      "levelPatch": "وصله",
+      "levelSilver": "وصله، ستاره نقره‌ای",
+      "levelBoth": "وصله، هر دو ستاره"
+    },
+    "badge": {
+      "level1": "وصله",
+      "level2": "ستاره نقره‌ای",
+      "level3": "ستاره طلایی",
+      "levelNeeds": "{count, plural, other {# بخش}}",
+      "levelGroup": "دست‌کم {min} مورد از {group}",
+      "earnedSr": " (به‌دست‌آمده)",
+      "notEarnedSr": " (هنوز به‌دست نیامده)",
+      "requiredNote": "هر سطح به {count, plural, other {# بخش الزامی}} هم نیاز دارد.",
+      "continue": "ادامه: {title}",
+      "next": "بعدی: {title}",
+      "startReview": "شروع مرور نهایی",
+      "reviewReady": "آماده مرور نهایی: {questions} پرسش، برای به‌دست‌آوردن {level} باید {pass} پاسخ درست بدهید.",
+      "allDone": "همه موارد اینجا انجام شده است.",
+      "workingOnThis": "در حال انجام",
+      "staysHere": "پیشرفت در همین مرورگر می‌ماند.",
+      "signInKeep": "برای نگه‌داشتن این نشان وارد شوید",
+      "part": "بخش {n}",
+      "required": "الزامی",
+      "sections": "بخش‌ها",
+      "groupCounts": "{done} از {total} انجام شد",
+      "groupCountsActive": "{done} از {total} انجام شد، {inProgress} در حال انجام",
+      "done": "انجام شد",
+      "notStarted": "شروع نشده",
+      "inProgressCount": "در حال انجام، {done} از {total} فعالیت",
+      "opensAfter": "پس از {section} باز می‌شود",
+      "bestAfter": "بهتر است بعد از {section}",
+      "needsNewer": "به نسخه جدیدتر برنامه نیاز دارد",
+      "aboutAria": "درباره {title}"
+    },
+    "about": {
+      "where": "کجاست",
+      "stripLabel": "{passage}، فصل‌های ۱ تا {total} از {book}",
+      "points": "نکته‌های اصلی",
+      "activities": "فعالیت‌ها",
+      "kind": {
+        "order": "ترتیب‌دهی",
+        "blanks": "جاهای خالی را پر کنید",
+        "odd": "قطعه متفاوت"
+      },
+      "openSection": "باز کردن بخش",
+      "close": "بستن"
+    },
+    "crumbs": {
+      "home": "کاوش",
+      "label": "مسیر صفحه"
+    },
+    "activity": {
+      "tryAnother": "یکی دیگر"
+    },
+    "section": {
+      "notFound": "این بخش پیدا نشد.",
+      "needsNewer": "به نسخه جدیدتر برنامه نیاز دارد",
+      "loading": "در حال آماده‌کردن پرسش…",
+      "warmUp": "از یک بخش قبلی",
+      "missingText": "این ترجمه کتاب مقدس این قطعه را ندارد.",
+      "retry": "تلاش دوباره",
+      "skipped": "رد شد: مطلب کافی نیست.",
+      "continue": "ادامه",
+      "step": "گام {n} از {total}",
+      "suggestedReading": "مطالعه پیشنهادی:",
+      "openInBible": "باز کردن در کتاب مقدس",
+      "about": "درباره این بخش",
+      "saveFailed": "پیشرفت ذخیره نشد.",
+      "done": "{title} انجام شد.",
+      "doneForNow": "{title} فعلاً تمام شد.",
+      "skippedSome": "بعضی فعالیت‌ها رد شدند. برای تکمیل آن‌ها ترجمه دیگری از کتاب مقدس را امتحان کنید.",
+      "progress": "{done} از {total} بخش انجام شد",
+      "reviewReady": "مرور نهایی آماده است.",
+      "backTo": "بازگشت به {badge}",
+      "next": "بعدی: {title}",
+      "startReview": "شروع مرور نهایی"
+    },
+    "review": {
+      "title": "مرور نهایی",
+      "notReady": "مرور نهایی هنوز آماده نیست.",
+      "toBadge": "بازگشت به {badge}",
+      "question": "پرسش {n} از {total}",
+      "noQuestion": "این پرسش ساخته نشد.",
+      "skip": "رد کردن",
+      "finishing": "در حال امتیازدهی…",
+      "finishFailed": "نتیجه ذخیره نشد.",
+      "notYet": "هنوز نه",
+      "score": "{score} از {questions} درست. حداقل {pass} لازم است.",
+      "missed": "این بخش‌ها ارزش یک مرور دوباره دارند:",
+      "tryAgain": "تلاش دوباره با پرسش‌های تازه"
+    },
+    "award": {
+      "earned1": "وصله به‌دست آمد",
+      "earned2": "ستاره نقره‌ای به‌دست آمد",
+      "earned3": "ستاره طلایی به‌دست آمد",
+      "score": "{score} از {questions} درست.",
+      "keepWorking": "ادامه کار روی {badge}",
+      "seeBadges": "دیدن نشان‌ها",
+      "signIn": "برای نگه‌داشتن این نشان وارد شوید"
+    },
+    "loading": "در حال بارگذاری...",
+    "loadError": "کاوش بارگذاری نشد.",
+    "retry": "تلاش دوباره",
+    "noBadges": "هیچ مسیری نصب نشده است.",
+    "patch": {
+      "alt": "وصله {name}",
+      "altLevel": "وصله {name}، سطح {level}"
+    }
+  }
+}

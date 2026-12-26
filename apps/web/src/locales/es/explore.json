@@ -1,0 +1,144 @@
+{
+  "$schema": "../schemas/explore.schema.json",
+  "explore": {
+    "version": {
+      "label": "Versión de la Biblia",
+      "same": "La misma que la Biblia ({name})"
+    },
+    "notFound": {
+      "badge": "No se encontró esta insignia.",
+      "home": "Volver a Explorar"
+    },
+    "home": {
+      "title": "Explorar",
+      "workingOn": "En curso",
+      "workingOnEmpty": "Elige «Trabajar en esto» en cualquier insignia para añadirla aquí.",
+      "earned": "Ganadas",
+      "earnedEmpty": "Las insignias aparecen aquí cuando las ganes.",
+      "available": "Disponibles",
+      "availableEmpty": "Todas las insignias están en curso o ganadas.",
+      "progress": "{done} de {total, plural, one {# sección} many {# de secciones} other {# secciones}} completadas",
+      "progressActive": "{done} de {total, plural, one {# sección} many {# de secciones} other {# secciones}} completadas, {inProgress} en curso",
+      "progressLabel": "Progreso en {name}",
+      "next": "Siguiente: {title}",
+      "finalReview": "Repaso final",
+      "start": "Empezar",
+      "continue": "Continuar",
+      "startAria": "Empezar {name}",
+      "continueAria": "Continuar {name}",
+      "stop": "Dejar",
+      "stopAria": "Dejar de trabajar en {name}",
+      "stopped": "Dejaste de trabajar en {name}. Se conserva el progreso.",
+      "undo": "Deshacer",
+      "workOn": "Trabajar en esto",
+      "workOnAria": "Trabajar en {name}",
+      "levelPatch": "Parche",
+      "levelSilver": "Parche, estrella de plata",
+      "levelBoth": "Parche, ambas estrellas"
+    },
+    "badge": {
+      "level1": "Parche",
+      "level2": "Estrella de plata",
+      "level3": "Estrella de oro",
+      "levelNeeds": "{count, plural, one {# sección} many {# de secciones} other {# secciones}}",
+      "levelGroup": "al menos {min} de {group}",
+      "earnedSr": " (ganado)",
+      "notEarnedSr": " (aún no ganado)",
+      "requiredNote": "Cada nivel también requiere {count, plural, one {la sección obligatoria} many {# de secciones obligatorias} other {las # secciones obligatorias}}.",
+      "continue": "Continuar: {title}",
+      "next": "Siguiente: {title}",
+      "startReview": "Empezar el repaso final",
+      "reviewReady": "Listo para el repaso final: {questions} preguntas, {pass} correctas para ganar: {level}.",
+      "allDone": "Todo lo de aquí está hecho.",
+      "workingOnThis": "En curso",
+      "staysHere": "El progreso se queda en este navegador.",
+      "signInKeep": "Inicia sesión para conservar esta insignia",
+      "part": "Parte {n}",
+      "required": "Obligatoria",
+      "sections": "Secciones",
+      "groupCounts": "{done} de {total} completadas",
+      "groupCountsActive": "{done} de {total} completadas, {inProgress} en curso",
+      "done": "Hecha",
+      "notStarted": "Sin empezar",
+      "inProgressCount": "En curso, {done} de {total} actividades",
+      "opensAfter": "Se abre tras {section}",
+      "bestAfter": "Mejor después de {section}",
+      "needsNewer": "Requiere una versión más reciente de la app",
+      "aboutAria": "Acerca de {title}"
+    },
+    "about": {
+      "where": "Dónde está",
+      "stripLabel": "{passage}, capítulos de {book} 1-{total}",
+      "points": "Puntos principales",
+      "activities": "Actividades",
+      "kind": {
+        "order": "Poner en orden",
+        "blanks": "Completar los huecos",
+        "odd": "Pasaje distinto"
+      },
+      "openSection": "Abrir sección",
+      "close": "Cerrar"
+    },
+    "crumbs": {
+      "home": "Explorar",
+      "label": "Ruta de navegación"
+    },
+    "activity": {
+      "tryAnother": "Probar otra"
+    },
+    "section": {
+      "notFound": "No se encontró esta sección.",
+      "needsNewer": "Requiere una versión más reciente de la app",
+      "loading": "Preparando la pregunta…",
+      "warmUp": "De una sección anterior",
+      "missingText": "Esta versión de la Biblia no tiene este pasaje.",
+      "retry": "Reintentar",
+      "skipped": "Omitida: no hay material suficiente.",
+      "continue": "Continuar",
+      "step": "Paso {n} de {total}",
+      "suggestedReading": "Lectura sugerida:",
+      "openInBible": "Abrir en la Biblia",
+      "about": "Acerca de esta sección",
+      "saveFailed": "No se pudo guardar el progreso.",
+      "done": "{title} está hecha.",
+      "doneForNow": "{title} está terminada por ahora.",
+      "skippedSome": "Se omitieron algunas actividades. Prueba otra versión de la Biblia para terminarlas.",
+      "progress": "{done} de {total} secciones completadas",
+      "reviewReady": "El repaso final está listo.",
+      "backTo": "Volver a {badge}",
+      "next": "Siguiente: {title}",
+      "startReview": "Empezar el repaso final"
+    },
+    "review": {
+      "title": "Repaso final",
+      "notReady": "El repaso final aún no está listo.",
+      "toBadge": "Volver a {badge}",
+      "question": "Pregunta {n} de {total}",
+      "noQuestion": "No se pudo crear esta pregunta.",
+      "skip": "Omitir",
+      "finishing": "Calculando…",
+      "finishFailed": "No se pudo guardar el resultado.",
+      "notYet": "Todavía no",
+      "score": "{score} de {questions} correctas. Se necesitan {pass}.",
+      "missed": "Conviene repasar estas secciones:",
+      "tryAgain": "Intentar de nuevo con preguntas nuevas"
+    },
+    "award": {
+      "earned1": "Parche ganado",
+      "earned2": "Estrella de plata ganada",
+      "earned3": "Estrella de oro ganada",
+      "score": "{score} de {questions} correctas.",
+      "keepWorking": "Seguir con {badge}",
+      "seeBadges": "Ver insignias",
+      "signIn": "Inicia sesión para conservar esta insignia"
+    },
+    "loading": "Cargando...",
+    "loadError": "No se pudo cargar Explorar.",
+    "retry": "Reintentar",
+    "noBadges": "No hay recorridos instalados.",
+    "patch": {
+      "alt": "Parche de {name}",
+      "altLevel": "Parche de {name}, nivel {level}"
+    }
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "$schema": "../schemas/explore.schema.json",
+  "explore": {
+    "version": {
+      "label": "‏Bible version‏",
+      "same": "‏Same as Bible ({name})‏"
+    },
+    "notFound": {
+      "badge": "‏This badge was not found.‏",
+      "home": "‏Back to Explore‏"
+    },
+    "home": {
+      "title": "‏Explore‏",
+      "workingOn": "‏Working on‏",
+      "workingOnEmpty": "‏Choose “Work on this” on any badge to add it here.‏",
+      "earned": "‏Earned‏",
+      "earnedEmpty": "‏Badges appear here once earned.‏",
+      "available": "‏Available‏",
+      "availableEmpty": "‏Every badge is in Working on or Earned.‏",
+      "progress": "‏{done} of {total, plural, one {# section} other {# sections}} done‏",
+      "progressActive": "‏{done} of {total, plural, one {# section} other {# sections}} done, {inProgress} in progress‏",
+      "progressLabel": "‏Progress on {name}‏",
+      "next": "‏Next: {title}‏",
+      "finalReview": "‏Final review‏",
+      "start": "‏Start‏",
+      "continue": "‏Continue‏",
+      "startAria": "‏Start {name}‏",
+      "continueAria": "‏Continue {name}‏",
+      "stop": "‏Stop‏",
+      "stopAria": "‏Stop working on {name}‏",
+      "stopped": "‏Stopped working on {name}. Progress is kept.‏",
+      "undo": "‏Undo‏",
+      "workOn": "‏Work on this‏",
+      "workOnAria": "‏Work on {name}‏",
+      "levelPatch": "‏Patch‏",
+      "levelSilver": "‏Patch, silver star‏",
+      "levelBoth": "‏Patch, both stars‏"
+    },
+    "badge": {
+      "level1": "‏Patch‏",
+      "level2": "‏Silver star‏",
+      "level3": "‏Gold star‏",
+      "levelNeeds": "‏{count, plural, one {# section} other {# sections}}‏",
+      "levelGroup": "‏at least {min} from {group}‏",
+      "earnedSr": "‏ (earned)‏",
+      "notEarnedSr": "‏ (not earned yet)‏",
+      "requiredNote": "‏Every level also needs the {count, plural, one {required section} other {# required sections}}.‏",
+      "continue": "‏Continue: {title}‏",
+      "next": "‏Next: {title}‏",
+      "startReview": "‏Start final review‏",
+      "reviewReady": "‏Ready for the final review: {questions} questions, {pass} right to earn the {level}.‏",
+      "allDone": "‏Everything here is done.‏",
+      "workingOnThis": "‏Working on this‏",
+      "staysHere": "‏Progress stays in this browser.‏",
+      "signInKeep": "‏Sign in to keep this badge‏",
+      "part": "‏Part {n}‏",
+      "required": "‏Required‏",
+      "sections": "‏Sections‏",
+      "groupCounts": "‏{done} of {total} done‏",
+      "groupCountsActive": "‏{done} of {total} done, {inProgress} in progress‏",
+      "done": "‏Done‏",
+      "notStarted": "‏Not started‏",
+      "inProgressCount": "‏In progress, {done} of {total} activities‏",
+      "opensAfter": "‏Opens after {section}‏",
+      "bestAfter": "‏Best after {section}‏",
+      "needsNewer": "‏Needs a newer version of the app‏",
+      "aboutAria": "‏About {title}‏"
+    },
+    "about": {
+      "where": "‏Where it is‏",
+      "stripLabel": "‏{passage}, chapters of {book} 1-{total}‏",
+      "points": "‏Main points‏",
+      "activities": "‏Activities‏",
+      "kind": {
+        "order": "‏Put in order‏",
+        "blanks": "‏Fill in the blanks‏",
+        "odd": "‏Different passage‏"
+      },
+      "openSection": "‏Open section‏",
+      "close": "‏Close‏"
+    },
+    "crumbs": {
+      "home": "‏Explore‏",
+      "label": "‏Breadcrumb‏"
+    },
+    "activity": {
+      "tryAnother": "‏Try another‏"
+    },
+    "section": {
+      "notFound": "‏This section was not found.‏",
+      "needsNewer": "‏Needs a newer version of the app‏",
+      "loading": "‏Getting the question…‏",
+      "warmUp": "‏From an earlier section‏",
+      "missingText": "‏This Bible version does not have this passage.‏",
+      "retry": "‏Retry‏",
+      "skipped": "‏Skipped: not enough material.‏",
+      "continue": "‏Continue‏",
+      "step": "‏Step {n} of {total}‏",
+      "suggestedReading": "‏Suggested reading:‏",
+      "openInBible": "‏Open in Bible‏",
+      "about": "‏About this section‏",
+      "saveFailed": "‏Progress could not be saved.‏",
+      "done": "‏{title} is done.‏",
+      "doneForNow": "‏{title} is finished for now.‏",
+      "skippedSome": "‏Some activities were skipped. Try another Bible version to finish them.‏",
+      "progress": "‏{done} of {total} sections done‏",
+      "reviewReady": "‏The final review is ready.‏",
+      "backTo": "‏Back to {badge}‏",
+      "next": "‏Next: {title}‏",
+      "startReview": "‏Start final review‏"
+    },
+    "review": {
+      "title": "‏Final review‏",
+      "notReady": "‏The final review is not ready yet.‏",
+      "toBadge": "‏Back to {badge}‏",
+      "question": "‏Question {n} of {total}‏",
+      "noQuestion": "‏This question could not be made.‏",
+      "skip": "‏Skip‏",
+      "finishing": "‏Scoring…‏",
+      "finishFailed": "‏The result could not be saved.‏",
+      "notYet": "‏Not yet‏",
+      "score": "‏{score} of {questions} right. {pass} are needed.‏",
+      "missed": "‏These sections are worth another look:‏",
+      "tryAgain": "‏Try again with new questions‏"
+    },
+    "award": {
+      "earned1": "‏Patch earned‏",
+      "earned2": "‏Silver star earned‏",
+      "earned3": "‏Gold star earned‏",
+      "score": "‏{score} of {questions} right.‏",
+      "keepWorking": "‏Keep working on {badge}‏",
+      "seeBadges": "‏See badges‏",
+      "signIn": "‏Sign in to keep this badge‏"
+    },
+    "loading": "‏Loading…‏",
+    "loadError": "‏Explore could not be loaded.‏",
+    "retry": "‏Try again‏",
+    "noBadges": "‏No tours are installed.‏",
+    "patch": {
+      "alt": "‏{name} patch‏",
+      "altLevel": "‏{name} patch, level {level}‏"
+    }
+  }
+}

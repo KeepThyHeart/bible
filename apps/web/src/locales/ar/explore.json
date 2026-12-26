@@ -1,0 +1,144 @@
+{
+  "$schema": "../schemas/explore.schema.json",
+  "explore": {
+    "version": {
+      "label": "نسخة الكتاب المقدس",
+      "same": "مثل الكتاب المقدس ({name})"
+    },
+    "notFound": {
+      "badge": "لم يتم العثور على هذه الشارة.",
+      "home": "العودة إلى استكشف"
+    },
+    "home": {
+      "title": "استكشف",
+      "workingOn": "قيد العمل",
+      "workingOnEmpty": "اختر “اعمل على هذه” في أي شارة لإضافتها هنا.",
+      "earned": "المكتسبة",
+      "earnedEmpty": "تظهر الشارات هنا بعد اكتسابها.",
+      "available": "المتاحة",
+      "availableEmpty": "كل الشارات قيد العمل أو مكتسبة.",
+      "progress": "اكتمل {done} من {total, plural, zero {# قسم} one {قسم واحد} two {قسمين} few {# أقسام} many {# قسمًا} other {# قسم}}",
+      "progressActive": "اكتمل {done} من {total, plural, zero {# قسم} one {قسم واحد} two {قسمين} few {# أقسام} many {# قسمًا} other {# قسم}}، و{inProgress} قيد التقدم",
+      "progressLabel": "التقدم في {name}",
+      "next": "التالي: {title}",
+      "finalReview": "المراجعة النهائية",
+      "start": "ابدأ",
+      "continue": "متابعة",
+      "startAria": "ابدأ {name}",
+      "continueAria": "تابع {name}",
+      "stop": "إيقاف",
+      "stopAria": "أوقف العمل على {name}",
+      "stopped": "تم إيقاف العمل على {name}. تم الاحتفاظ بتقدمك.",
+      "undo": "تراجع",
+      "workOn": "اعمل على هذه",
+      "workOnAria": "اعمل على {name}",
+      "levelPatch": "رقعة",
+      "levelSilver": "رقعة ونجمة فضية",
+      "levelBoth": "رقعة ونجمتان"
+    },
+    "badge": {
+      "level1": "رقعة",
+      "level2": "نجمة فضية",
+      "level3": "نجمة ذهبية",
+      "levelNeeds": "{count, plural, zero {# قسم} one {قسم واحد} two {قسمان} few {# أقسام} many {# قسمًا} other {# قسم}}",
+      "levelGroup": "{min} على الأقل من {group}",
+      "earnedSr": " (مكتسبة)",
+      "notEarnedSr": " (لم تُكتسب بعد)",
+      "requiredNote": "يتطلب كل مستوى أيضًا {count, plural, zero {# قسم مطلوب} one {القسم المطلوب} two {القسمين المطلوبين} few {الأقسام المطلوبة (#)} many {الأقسام المطلوبة (#)} other {الأقسام المطلوبة (#)}}.",
+      "continue": "متابعة: {title}",
+      "next": "التالي: {title}",
+      "startReview": "ابدأ المراجعة النهائية",
+      "reviewReady": "جاهز للمراجعة النهائية: {questions} أسئلة، والإجابات الصحيحة المطلوبة {pass} لكسب: {level}.",
+      "allDone": "اكتمل كل شيء هنا.",
+      "workingOnThis": "قيد العمل",
+      "staysHere": "يبقى تقدمك في هذا المتصفح.",
+      "signInKeep": "سجّل الدخول للاحتفاظ بهذه الشارة",
+      "part": "الجزء {n}",
+      "required": "مطلوب",
+      "sections": "الأقسام",
+      "groupCounts": "اكتمل {done} من {total}",
+      "groupCountsActive": "اكتمل {done} من {total}، و{inProgress} قيد التقدم",
+      "done": "تم",
+      "notStarted": "لم يبدأ",
+      "inProgressCount": "قيد التقدم، {done} من {total} أنشطة",
+      "opensAfter": "يُفتح بعد {section}",
+      "bestAfter": "الأفضل بعد {section}",
+      "needsNewer": "يتطلب إصدارًا أحدث من التطبيق",
+      "aboutAria": "حول {title}"
+    },
+    "about": {
+      "where": "مكانه",
+      "stripLabel": "{passage}، الأصحاحات 1-{total} من {book}",
+      "points": "النقاط الرئيسية",
+      "activities": "الأنشطة",
+      "kind": {
+        "order": "رتّب",
+        "blanks": "املأ الفراغات",
+        "odd": "مقطع مختلف"
+      },
+      "openSection": "افتح القسم",
+      "close": "إغلاق"
+    },
+    "crumbs": {
+      "home": "استكشف",
+      "label": "مسار التنقل"
+    },
+    "activity": {
+      "tryAnother": "جرّب آخر"
+    },
+    "section": {
+      "notFound": "لم يتم العثور على هذا القسم.",
+      "needsNewer": "يتطلب إصدارًا أحدث من التطبيق",
+      "loading": "جارٍ تجهيز السؤال…",
+      "warmUp": "من قسم سابق",
+      "missingText": "هذه النسخة من الكتاب المقدس لا تحتوي على هذا المقطع.",
+      "retry": "حاول مرة أخرى",
+      "skipped": "تم التخطي: المادة غير كافية.",
+      "continue": "متابعة",
+      "step": "الخطوة {n} من {total}",
+      "suggestedReading": "قراءة مقترحة:",
+      "openInBible": "افتح في الكتاب المقدس",
+      "about": "حول هذا القسم",
+      "saveFailed": "تعذّر حفظ التقدم.",
+      "done": "اكتمل {title}.",
+      "doneForNow": "انتهى {title} في الوقت الحالي.",
+      "skippedSome": "تم تخطي بعض الأنشطة. جرّب نسخة أخرى من الكتاب المقدس لإكمالها.",
+      "progress": "اكتمل {done} من {total} أقسام",
+      "reviewReady": "المراجعة النهائية جاهزة.",
+      "backTo": "العودة إلى {badge}",
+      "next": "التالي: {title}",
+      "startReview": "ابدأ المراجعة النهائية"
+    },
+    "review": {
+      "title": "المراجعة النهائية",
+      "notReady": "المراجعة النهائية ليست جاهزة بعد.",
+      "toBadge": "العودة إلى {badge}",
+      "question": "السؤال {n} من {total}",
+      "noQuestion": "تعذّر إنشاء هذا السؤال.",
+      "skip": "تخطَّ",
+      "finishing": "جارٍ التقييم…",
+      "finishFailed": "تعذّر حفظ النتيجة.",
+      "notYet": "ليس بعد",
+      "score": "{score} من {questions} إجابة صحيحة. المطلوب {pass}.",
+      "missed": "هذه الأقسام تستحق نظرة أخرى:",
+      "tryAgain": "حاول مرة أخرى بأسئلة جديدة"
+    },
+    "award": {
+      "earned1": "تم كسب الرقعة",
+      "earned2": "تم كسب النجمة الفضية",
+      "earned3": "تم كسب النجمة الذهبية",
+      "score": "{score} من {questions} إجابة صحيحة.",
+      "keepWorking": "واصل العمل على {badge}",
+      "seeBadges": "عرض الشارات",
+      "signIn": "سجّل الدخول للاحتفاظ بهذه الشارة"
+    },
+    "loading": "جارٍ التحميل...",
+    "loadError": "تعذّر تحميل استكشف.",
+    "retry": "حاول مرة أخرى",
+    "noBadges": "لا توجد جولات مثبّتة.",
+    "patch": {
+      "alt": "رقعة {name}",
+      "altLevel": "رقعة {name}، المستوى {level}"
+    }
+  }
+}

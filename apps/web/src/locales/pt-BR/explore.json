@@ -1,0 +1,144 @@
+{
+  "$schema": "../schemas/explore.schema.json",
+  "explore": {
+    "version": {
+      "label": "Versão da Bíblia",
+      "same": "Igual à Bíblia ({name})"
+    },
+    "notFound": {
+      "badge": "Este distintivo não foi encontrado.",
+      "home": "Voltar para Explorar"
+    },
+    "home": {
+      "title": "Explorar",
+      "workingOn": "Em andamento",
+      "workingOnEmpty": "Escolha “Trabalhar nisto” em qualquer distintivo para adicioná-lo aqui.",
+      "earned": "Conquistados",
+      "earnedEmpty": "Os distintivos aparecem aqui quando você os conquista.",
+      "available": "Disponíveis",
+      "availableEmpty": "Todos os distintivos estão em andamento ou conquistados.",
+      "progress": "{done} de {total, plural, one {# seção} many {# de seções} other {# seções}} concluídas",
+      "progressActive": "{done} de {total, plural, one {# seção} many {# de seções} other {# seções}} concluídas, {inProgress} em andamento",
+      "progressLabel": "Progresso em {name}",
+      "next": "Próxima: {title}",
+      "finalReview": "Revisão final",
+      "start": "Começar",
+      "continue": "Continuar",
+      "startAria": "Começar {name}",
+      "continueAria": "Continuar {name}",
+      "stop": "Parar",
+      "stopAria": "Parar de trabalhar em {name}",
+      "stopped": "Você parou de trabalhar em {name}. O progresso foi mantido.",
+      "undo": "Desfazer",
+      "workOn": "Trabalhar nisto",
+      "workOnAria": "Trabalhar em {name}",
+      "levelPatch": "Patch",
+      "levelSilver": "Patch, estrela de prata",
+      "levelBoth": "Patch, as duas estrelas"
+    },
+    "badge": {
+      "level1": "Patch",
+      "level2": "Estrela de prata",
+      "level3": "Estrela de ouro",
+      "levelNeeds": "{count, plural, one {# seção} many {# de seções} other {# seções}}",
+      "levelGroup": "pelo menos {min} de {group}",
+      "earnedSr": " (conquistado)",
+      "notEarnedSr": " (ainda não conquistado)",
+      "requiredNote": "Todo nível também exige {count, plural, one {a seção obrigatória} many {# de seções obrigatórias} other {as # seções obrigatórias}}.",
+      "continue": "Continuar: {title}",
+      "next": "Próxima: {title}",
+      "startReview": "Começar a revisão final",
+      "reviewReady": "Pronto para a revisão final: {questions} perguntas, {pass} certas para conquistar: {level}.",
+      "allDone": "Tudo aqui está concluído.",
+      "workingOnThis": "Em andamento",
+      "staysHere": "O progresso fica neste navegador.",
+      "signInKeep": "Entre para guardar este distintivo",
+      "part": "Parte {n}",
+      "required": "Obrigatória",
+      "sections": "Seções",
+      "groupCounts": "{done} de {total} concluídas",
+      "groupCountsActive": "{done} de {total} concluídas, {inProgress} em andamento",
+      "done": "Concluída",
+      "notStarted": "Não iniciada",
+      "inProgressCount": "Em andamento, {done} de {total} atividades",
+      "opensAfter": "Abre depois de {section}",
+      "bestAfter": "Melhor depois de {section}",
+      "needsNewer": "Requer uma versão mais recente do app",
+      "aboutAria": "Sobre {title}"
+    },
+    "about": {
+      "where": "Onde fica",
+      "stripLabel": "{passage}, capítulos de {book} 1-{total}",
+      "points": "Pontos principais",
+      "activities": "Atividades",
+      "kind": {
+        "order": "Colocar em ordem",
+        "blanks": "Preencher as lacunas",
+        "odd": "Passagem diferente"
+      },
+      "openSection": "Abrir seção",
+      "close": "Fechar"
+    },
+    "crumbs": {
+      "home": "Explorar",
+      "label": "Trilha de navegação"
+    },
+    "activity": {
+      "tryAnother": "Tentar outra"
+    },
+    "section": {
+      "notFound": "Esta seção não foi encontrada.",
+      "needsNewer": "Requer uma versão mais recente do app",
+      "loading": "Preparando a pergunta…",
+      "warmUp": "De uma seção anterior",
+      "missingText": "Esta versão da Bíblia não tem esta passagem.",
+      "retry": "Tentar de novo",
+      "skipped": "Ignorada: não há material suficiente.",
+      "continue": "Continuar",
+      "step": "Passo {n} de {total}",
+      "suggestedReading": "Leitura sugerida:",
+      "openInBible": "Abrir na Bíblia",
+      "about": "Sobre esta seção",
+      "saveFailed": "Não foi possível salvar o progresso.",
+      "done": "{title} está concluída.",
+      "doneForNow": "{title} está terminada por ora.",
+      "skippedSome": "Algumas atividades foram ignoradas. Tente outra versão da Bíblia para concluí-las.",
+      "progress": "{done} de {total} seções concluídas",
+      "reviewReady": "A revisão final está pronta.",
+      "backTo": "Voltar para {badge}",
+      "next": "Próxima: {title}",
+      "startReview": "Começar a revisão final"
+    },
+    "review": {
+      "title": "Revisão final",
+      "notReady": "A revisão final ainda não está pronta.",
+      "toBadge": "Voltar para {badge}",
+      "question": "Pergunta {n} de {total}",
+      "noQuestion": "Não foi possível criar esta pergunta.",
+      "skip": "Pular",
+      "finishing": "Calculando…",
+      "finishFailed": "Não foi possível salvar o resultado.",
+      "notYet": "Ainda não",
+      "score": "{score} de {questions} certas. São necessárias {pass}.",
+      "missed": "Vale revisar estas seções:",
+      "tryAgain": "Tentar de novo com perguntas novas"
+    },
+    "award": {
+      "earned1": "Patch conquistado",
+      "earned2": "Estrela de prata conquistada",
+      "earned3": "Estrela de ouro conquistada",
+      "score": "{score} de {questions} certas.",
+      "keepWorking": "Continuar em {badge}",
+      "seeBadges": "Ver distintivos",
+      "signIn": "Entre para guardar este distintivo"
+    },
+    "loading": "Carregando...",
+    "loadError": "Não foi possível carregar o Explorar.",
+    "retry": "Tentar de novo",
+    "noBadges": "Nenhum roteiro instalado.",
+    "patch": {
+      "alt": "Patch de {name}",
+      "altLevel": "Patch de {name}, nível {level}"
+    }
+  }
+}
