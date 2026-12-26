@@ -103,6 +103,7 @@ const TIER_BY_PREFIX: Record<string, RateLimitTier> = {
   taggraph: 'content',
   timeline: 'content',
   quiz: 'content',
+  explore: 'content',
   offline: 'content',
   study: 'content',
   books: 'content',

@@ -31,6 +31,8 @@ interface FeaturesConfig {
   timeline?: boolean;
   /** Show the Quiz tab (questions on a passage; with no quiz module installed it shows a hint). Default false. */
   quiz?: boolean;
+  /** Show Explore (guided tours that earn badges). Default false. */
+  explore?: boolean;
   semanticSearch?: boolean;
   /**
    * Enable the PWA (manifest, install, service worker). Default false.
@@ -271,7 +273,7 @@ interface DesktopReportsConfig {
  * `apps/web/src/modules` and `apps/web/server/modules`). Used only to warn about typos.
  */
 export const KNOWN_FEATURE_MODULE_IDS: readonly string[] = [
-  'audio', 'downloads', 'games', 'genealogy', 'keyword-marks', 'measures', 'memory',
+  'audio', 'downloads', 'explore', 'games', 'genealogy', 'keyword-marks', 'measures', 'memory',
   'notifications', 'present', 'quiz', 'similar', 'timeline', 'usage-stats', 'word-study', 'xref-graph',
 ];
 

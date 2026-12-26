@@ -89,8 +89,9 @@ describe('blanks', () => {
     for (const a of r.item.answers) expect(r.item.bank).toContain(a);
     expect(r.item.bank.length).toBeGreaterThan(r.item.answers.length);
     expect(r.item.ref).toBe('Genesis 50:20');
-    const run = new BlanksRun(r.item, () => false, () => {});
-    r.item.answers.forEach((a) => run.use(r.item.bank.indexOf(a)));
+    const it = r.item;
+    const run = new BlanksRun(it, () => false, () => {});
+    it.answers.forEach((a) => run.use(it.bank.indexOf(a)));
     expect(run.done).toBe(true);
   });
   it('never blanks inside a no_blank range; moves on to other verses when key verses are used or excluded', async () => {

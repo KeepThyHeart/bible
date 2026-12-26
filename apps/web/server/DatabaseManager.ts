@@ -28,6 +28,7 @@ import type {
   TagGraphRepository as TagGraphRepositoryT,
   ITimelineRepository,
   IQuizRepository,
+  IExploreRepository,
   WordFamilyService as WordFamilyServiceT,
   IBibleRepository,
   ICommentaryRepository,
@@ -165,6 +166,7 @@ export class DatabaseManager {
   private topicalIndexLoader: ModuleLoaderT<TopicalIndexRepositoryT> | null = null;
   private timelineLoader: ModuleLoaderT<ITimelineRepository> | null = null;
   private quizLoader: ModuleLoaderT<IQuizRepository> | null = null;
+  private exploreLoader: ModuleLoaderT<IExploreRepository> | null = null;
 
   /**
    * @param dataDir  Directory for app-level data (main.db, settings.json, semantic DBs, etc.)
@@ -315,6 +317,21 @@ export class DatabaseManager {
       });
     }
     return this.quizLoader;
+  }
+
+  private getExploreLoader(): ModuleLoaderT<IExploreRepository> {
+    if (!this.exploreLoader) {
+      this.exploreLoader = new ModuleLoader<IExploreRepository>({
+        moduleType: 'explore',
+        metadataRepo: this.getModuleMetadataRepo(),
+        pathResolver: { resolveModulePath: (p: string) => this.resolveModulePath(p) },
+        store: this.moduleStore,
+        factory: moduleRepositoryFactoryFor(this.repositoryFactory, 'explore', this.codecs),
+        readonly: MODULE_DB_OPTIONS.readonly,
+        fileExists: existsSync,
+      });
+    }
+    return this.exploreLoader;
   }
 
   /** Resolve a module's database_path against the modules directory. */
@@ -684,6 +701,27 @@ export class DatabaseManager {
     }
   }
 
+  /** One explore module's repository by abbreviation, or null. */
+  getExploreRepo(abbr: string): IExploreRepository | null {
+    try { return this.getExploreLoader().get(abbr) ?? null; } catch { return null; }
+  }
+
+  /** The repositories of every installed module of type 'explore'. A module that cannot be opened is skipped. */
+  getExploreRepos(): IExploreRepository[] {
+    try {
+      const repos: IExploreRepository[] = [];
+      for (const mod of this.getModuleMetadataRepo().getByType('explore')) {
+        try {
+          const repo = this.getExploreLoader().get(mod.abbreviation || mod.getAbbreviation());
+          if (repo) repos.push(repo);
+        } catch { /* skip a module that fails to open */ }
+      }
+      return repos;
+    } catch {
+      return [];
+    }
+  }
+
   getTagGraphRepo(): TagGraphRepositoryT | null {
     if (this._tagGraphRepo) return this._tagGraphRepo;
 
@@ -742,6 +780,7 @@ export class DatabaseManager {
     this.topicalIndexLoader?.closeAll();
     this.timelineLoader?.closeAll();
     this.quizLoader?.closeAll();
+    this.exploreLoader?.closeAll();
 
     for (const db of this.dictionaryDbs.values()) {
       try { db.close(); } catch (err) { console.debug('Error closing dictionary DB:', err); }
@@ -772,6 +811,7 @@ export class DatabaseManager {
     this.topicalIndexLoader = null;
     this.timelineLoader = null;
     this.quizLoader = null;
+    this.exploreLoader = null;
     this.dictionaryRepos.clear();
     this.dictionaryDbs.clear();
     this._tagGraphDb = null;

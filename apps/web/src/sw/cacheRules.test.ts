@@ -41,6 +41,13 @@ describe('shipped cache rules', () => {
     expect(cacheRuleFor(CACHE_RULES, u('/api/quiz/other'))).toBeUndefined();
   });
 
+  it('cache the explore badges and art only', () => {
+    expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges?lang=en'))?.id).toBe('explore-badges');
+    expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges/kth.genesis?lang=pt-BR'))?.id).toBe('explore-badges');
+    expect(cacheRuleFor(CACHE_RULES, u('/api/explore/art/genesis/720'))?.id).toBe('explore-art');
+    expect(cacheRuleFor(CACHE_RULES, u('/api/explore/other'))).toBeUndefined();
+  });
+
   it('never cache an API route that has no rule (allow-list only)', () => {
     for (const path of [
       '/api/bible/KJV/43/3',

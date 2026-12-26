@@ -45,7 +45,7 @@ import type {
   XrefGraphService as XrefGraphServiceType,
   XrefGraphIndexBuilder as XrefGraphIndexBuilderType,
 } from '@bible/core';
-import type { encodeChapterArcs as encodeChapterArcsType, mergeCatalogs as mergeCatalogsType } from '@bible/core/browser';
+import type { Explore as ExploreNs, encodeChapterArcs as encodeChapterArcsType, mergeCatalogs as mergeCatalogsType } from '@bible/core/browser';
 import type {
   createFeatureFlags as createFeatureFlagsType,
   parseFlagOverrides as parseFlagOverridesType,
@@ -116,6 +116,8 @@ export const looseTranslit: typeof looseTranslitType = core.looseTranslit;
 // Cross-reference graph (task 0068). The service and index builder are Node-side; the byte encoder is in the pure browser barrel.
 export const XrefGraphService: typeof XrefGraphServiceType = core.XrefGraphService;
 export const XrefGraphIndexBuilder: typeof XrefGraphIndexBuilderType = core.XrefGraphIndexBuilder;
+export const ExploreContentService: typeof ExploreNs.ExploreContentService = coreBrowser.Explore.ExploreContentService;
+export type ExploreContentService = ExploreNs.ExploreContentService;
 export const encodeChapterArcs: typeof encodeChapterArcsType = coreBrowser.encodeChapterArcs;
 export const mergeCatalogs: typeof mergeCatalogsType = coreBrowser.mergeCatalogs;
 

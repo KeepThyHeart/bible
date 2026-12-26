@@ -6,6 +6,7 @@ import { DATA_RULES } from './data';
 import { NETWORK_ONLY_RULES } from './network';
 import { TIMELINE_RULES } from './timeline';
 import { QUIZ_RULES } from './quiz';
+import { EXPLORE_RULES } from './explore';
 
 /**
  * Every cache rule, in precedence order (first match wins). Network-only rules
@@ -23,4 +24,5 @@ export const CACHE_RULES: CacheRule[] = [
   ...AUDIO_RULES,
   ...TIMELINE_RULES,
   ...QUIZ_RULES,
+  ...EXPLORE_RULES,
 ];

@@ -46,6 +46,7 @@ function webModules(db: DatabaseManager): ModuleSource {
         case 'topicalIndex': return db.getTopicalIndexRepo(abbr) as never;
         case 'crossRef': return db.getCrossRefRepo(abbr) as never;
         case 'quiz': return db.getQuizRepo(abbr) as never;
+        case 'explore': return db.getExploreRepo(abbr) as never;
         default: return null; // book/tagGraph/timeline: not abbreviation-addressed on web
       }
     },

@@ -13,6 +13,7 @@ import type { FeatureModuleManifest } from '../core.js';
 import { presentManifest } from './present/manifest.js';
 import { timelineManifest } from './timeline/manifest.js';
 import { quizManifest } from './quiz/manifest.js';
+import { exploreManifest } from './explore/manifest.js';
 import { wordStudyManifest } from './word-study/manifest.js';
 import { xrefGraphManifest } from './xref-graph/manifest.js';
 import { audioManifest } from './audio/manifest.js';
@@ -36,6 +37,7 @@ export const serverModules: readonly ServerModuleEntry[] = [
   },
   { manifest: timelineManifest, load: async () => { await import('./timeline/timelineRoutes.js'); } },
   { manifest: quizManifest, load: () => import('./quiz/routes.js') },
+  { manifest: exploreManifest, load: () => import('./explore/routes.js') },
   { manifest: wordStudyManifest, load: () => import('./word-study/routes.js') },
   { manifest: xrefGraphManifest, load: () => import('./xref-graph/routes.js') },
   { manifest: audioManifest, load: () => import('./audio/routes.js') },
