@@ -9,7 +9,8 @@
   min-height: 0;
   overflow: auto;
   padding: var(--kth-space-3, 12px) max(var(--kth-space-3, 12px), env(safe-area-inset-inline-start, 0px));
-  padding-block-end: calc(var(--kth-space-6, 32px) + env(safe-area-inset-bottom, 0px));
+  --explore-pad-end: calc(var(--kth-space-6, 32px) + env(safe-area-inset-bottom, 0px));
+  padding-block-end: var(--explore-pad-end);
   box-sizing: border-box;
   max-inline-size: 62rem;
   inline-size: 100%;

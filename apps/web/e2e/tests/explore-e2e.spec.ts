@@ -54,3 +54,62 @@ test('earn the patch signed out at phone width, keep it over a reload, Stop and 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('button', { name: 'Stop working on John tour (test)' })).toBeVisible();
 });
+
+const activeKey = (page: Page) => page.evaluate(() => document.activeElement?.closest('[data-fk]')?.getAttribute('data-fk') ?? `(${document.activeElement?.tagName}.${document.activeElement?.className})`);
+const enter = async (page: Page, sel: string) => { await page.locator(sel).focus(); await page.keyboard.press('Enter'); };
+
+test.describe('wide screens', () => {
+  test.use({ viewport: { width: 1000, height: 800 } });
+
+  test('the Bible version picker shares the breadcrumb row on the badge and section pages', async ({ page }) => {
+    for (const route of ['/#/@explore/b/kth.e2e', '/#/@explore/b/kth.e2e/s/word']) {
+      await page.goto(route);
+      const crumbs = page.locator('.explore-top .kth-crumbs');
+      const picker = page.locator('.explore-top .explore-version');
+      await expect(picker).toBeVisible({ timeout: 30_000 });
+      const [c, p] = [await crumbs.boundingBox(), await picker.boundingBox()];
+      expect(c && p, route).toBeTruthy();
+      // They overlap vertically (one row), the picker is to the side, and it is not stretched across the page.
+      expect(p!.y < c!.y + c!.height && c!.y < p!.y + p!.height, `${route}: one row`).toBe(true);
+      expect(p!.width, `${route}: picker width`).toBeLessThan(500);
+    }
+  });
+});
+
+test.describe('focus comes back to the card that opened a page', () => {
+  test.use({ viewport: { width: 900, height: 800 } });
+
+  test('home -> badge -> home, by breadcrumb and by browser Back (keyboard)', async ({ page }) => {
+    await page.goto('/#/@explore');
+    await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible({ timeout: 30_000 });
+    await enter(page, '[data-fk="b:kth.e2e"]');
+    await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible();
+    await page.locator('.kth-crumbs__link', { hasText: 'Explore' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible();
+    await expect.poll(() => activeKey(page)).toBe('b:kth.e2e');
+
+    await enter(page, '[data-fk="b:kth.e2e"]');
+    await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible();
+    await expect.poll(() => activeKey(page)).toBe('b:kth.e2e');
+  });
+
+  test('badge -> section -> badge, by breadcrumb and by browser Back (keyboard)', async ({ page }) => {
+    await page.goto('/#/@explore/b/kth.e2e');
+    await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible({ timeout: 30_000 });
+    await enter(page, '[data-fk="s:word"]');
+    await expect(page.getByRole('heading', { name: 'The Word', level: 1 })).toBeVisible();
+    await page.locator('.kth-crumbs__link', { hasText: 'John tour (test)' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible();
+    await expect.poll(() => activeKey(page)).toBe('s:word');
+
+    await enter(page, '[data-fk="s:born-again"]');
+    await expect(page.locator('.explore-player, .explore-section').first()).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible();
+    await expect.poll(() => activeKey(page)).toBe('s:born-again');
+  });
+});

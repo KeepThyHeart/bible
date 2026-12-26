@@ -76,6 +76,17 @@ export function ActivityPlayer({ item, onDone, onNext, retryable, onRetry, focus
     if (showBar) nextBtn.current?.focus({ preventScroll: true });
   }, [showBar, run]);
 
+  // After an answer, bring the result (and the right card) into view, clear of the sticky bar. Reduced motion: no smooth scroll.
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!run.done) return;
+    const el = root.current;
+    if (!el) return;
+    const behavior = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    const targets = [el.querySelector('.kth-practice__option--right'), el.querySelector('.explore-player__ref'), el.querySelector('.kth-practice__result')];
+    for (const t of targets) if (t && typeof (t as HTMLElement).scrollIntoView === 'function') (t as HTMLElement).scrollIntoView({ block: 'nearest', behavior });
+  }, [run.done, run]);
+
   const scope = item.prompt.args.scope ?? '';
   // Never the verse's reference before the answer: it is shown after (blanks), and the section is only named in a section.
   const prompt = item.activity === 'odd' ? labels.promptOdd
@@ -84,7 +95,7 @@ export function ActivityPlayer({ item, onDone, onNext, retryable, onRetry, focus
   const ref = item.activity === 'blanks' && run.done ? (item as { ref?: string }).ref : undefined;
 
   return (
-    <section class="explore-player" aria-labelledby="explore-prompt">
+    <section class="explore-player" aria-labelledby="explore-prompt" ref={root}>
       <h2 id="explore-prompt" class="explore-player__prompt" tabIndex={-1} ref={heading}>{prompt}</h2>
       {run.activity === 'order' && <OrderQuestion run={run} useTitles={false} labels={labels} onChange={bump} onNext={onNext} />}
       {run.activity === 'blanks' && <BlanksQuestion run={run} labels={labels} onChange={bump} />}

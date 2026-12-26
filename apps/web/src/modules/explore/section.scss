@@ -82,13 +82,16 @@
   .kth-practice__box-foot,
   .kth-practice__done-here {
     position: sticky;
-    inset-block-end: var(--explore-bottom-offset, 0px);
+    // The scroll container's bottom padding would stop the bar short of the screen edge: sit on the edge itself.
+    inset-block-end: calc(var(--explore-bottom-offset, 0px) - var(--explore-pad-end, 0px));
     z-index: 2;
     padding-block: var(--kth-space-2);
     padding-block-end: calc(var(--kth-space-2) + env(safe-area-inset-bottom, 0px));
     background: var(--kth-surface);
     border-block-start: 1px solid var(--kth-border);
   }
+  // Scrolling to a result stops clear of the bar above.
+  .kth-practice__result, .kth-practice__option--right, &__ref { scroll-margin-block-end: 104px; }
   .kth-practice__box-foot { background: var(--kth-surface); margin-block-start: 0; }
 
   // Order: the cards sit straight on the card (no second box in a box); text gets the room, the handle and the two
@@ -158,4 +161,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .explore-steps__seg { transition: none; }
+}
+
+// Narrow screens: an answered card shows its reference under the text, not squeezing it into a column.
+@media (max-width: 600px) {
+  .explore-player .kth-practice__option, .explore-player .kth-practice__line { flex-direction: column; align-items: flex-start; gap: 2px; }
 }
