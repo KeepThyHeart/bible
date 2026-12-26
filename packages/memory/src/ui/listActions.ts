@@ -5,11 +5,9 @@
  * go; a list with practice history also asks for its name to be typed.
  */
 
-import { DEFAULT_PRACTICE_SETTINGS } from '../core/practiceSettings';
 import type { ListSummary } from '../core/types';
 import { button, el, focusQuietly, replace } from './dom';
 import { errorBanner } from './components';
-import type { MenuItem } from './components';
 import type { PanelHost } from './host';
 import { tr } from './i18n';
 import { showModal } from './verseActions';
@@ -196,51 +194,4 @@ export function deleteList(host: PanelHost, list: ListSummary, lists: ListSummar
       actions: [button(tr('memory.ui.verses.cancel', 'Cancel'), () => handle.close(), { class: 'sm-btn sm-btn-quiet' }), confirm],
     });
   });
-}
-
-/** Makes Practice follow this list (Custom with only that list), or back to Auto over all lists. */
-export async function setFocus(host: PanelHost, list: ListSummary | null): Promise<void> {
-  const current = await host.request({ type: 'getPlan' });
-  if (!current.ok) {
-    failure(host, current.error);
-    return;
-  }
-  const base = current.data.practice ?? DEFAULT_PRACTICE_SETTINGS;
-  const settings = list ? { ...base, mode: 'custom' as const, lists: [list.name] } : { ...base, mode: 'auto' as const, lists: null };
-  const reply = await host.request({ type: 'setPracticeSettings', settings });
-  if (!reply.ok) {
-    failure(host, reply.error);
-    return;
-  }
-  host.announce(
-    list
-      ? tr('memory.ui.lists.focusSet', 'Practice now follows {name}.', { name: list.name })
-      : tr('memory.ui.lists.focusCleared', 'Practice now follows all your lists.'),
-  );
-  host.reload();
-}
-
-/** The small menu of a list chip. `focused` = Practice currently follows this list. */
-export function listMenuItems(host: PanelHost, list: ListSummary, lists: ListSummary[], focused: boolean): MenuItem[] {
-  return [
-    focused
-      ? { label: tr('memory.ui.verses.clearFocus', 'Clear focus'), onClick: () => void setFocus(host, null) }
-      : { label: tr('memory.ui.lists.focusOnList', 'Focus Practice on this list'), onClick: () => void setFocus(host, list) },
-    { label: tr('memory.ui.verses.rename', 'Rename'), onClick: () => renameList(host, list) },
-    { label: tr('memory.ui.verses.deleteList', 'Delete'), onClick: () => deleteList(host, list, lists) },
-  ];
-}
-
-/**
- * The menu of a row in the Lists section (design-r2 4b/4e): the Practice focus item first, then Rename and
- * Delete. `focused` = Practice currently follows this list.
- */
-export function listRowMenuItems(host: PanelHost, list: ListSummary, lists: ListSummary[], focused: boolean): MenuItem[] {
-  return [
-    focused
-      ? { label: tr('memory.ui.today.showAllLists', 'Practice from all lists'), onClick: () => void setFocus(host, null) }
-      : { label: tr('memory.ui.lists.practiceOnlyList', 'Practice only this list'), onClick: () => void setFocus(host, list) },
-    { label: tr('memory.ui.verses.rename', 'Rename'), onClick: () => renameList(host, list) },
-    { label: tr('memory.ui.verses.deleteList', 'Delete'), onClick: () => deleteList(host, list, lists) },
-  ];
 }

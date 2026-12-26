@@ -25,7 +25,7 @@
  */
 
 import type { Line, VerseText } from '../core/types';
-import { append, el, textNode } from './dom';
+import { el, textNode } from './dom';
 
 /**
  * Builds the DOM for one word.
@@ -96,13 +96,6 @@ export function renderPassage(verses: VerseText[], optionsFor: VerseOptionsFor):
   });
 
   return blocks;
-}
-
-/** A single verse, standalone - used where there is no surrounding passage. */
-export function renderVerseBlock(verse: VerseText, opts: VerseRenderOptions): HTMLElement {
-  const wrapper = el('div', { class: 'sm-verse-block' });
-  append(wrapper, renderPassage([verse], () => opts));
-  return wrapper;
 }
 
 // ---------------------------------------------------------------------------

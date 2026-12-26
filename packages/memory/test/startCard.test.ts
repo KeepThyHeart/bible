@@ -80,7 +80,7 @@ describe('counts and Start', () => {
   it('shows the heading, the counts line and an enabled Start', () => {
     const root = mount(plan());
     expect(text(root.querySelector('.sm-start-title')!)).toBe('Start practicing');
-    expect(line(root)).toBe('2 verses to review, 1 new');
+    expect(line(root)).toBe('2 verses to review, 1 new today');
     expect(text(startBtn(root))).toBe('Start');
     expect(startBtn(root).disabled).toBe(false);
   });

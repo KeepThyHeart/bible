@@ -16,8 +16,6 @@ import type { Rung } from '../core/types';
 import type { PracticeSettings } from '../core/practiceSettings';
 import type { PracticeClock } from './practiceClock';
 
-/** The list filter of the Home table: all lists, or one list's id. */
-export type VersesFilter = 'all' | number;
 
 /**
  * The screens. Home and a list's page are the roots; the verse page, the starter-set browser, the

@@ -139,14 +139,14 @@ describe('Home: Start card', () => {
     const root = mount(plan([due(1, 'Psalm 23'), due(2, 'Psalm 1'), fresh(3, 'John 3:16')]));
     const card = root.querySelector('.sm-start')!;
     expect(text(card.querySelector('.sm-start-title')!)).toBe('Start practicing');
-    expect(text(card.querySelector('.sm-start-line')!)).toBe('2 verses to review, 1 new');
+    expect(text(card.querySelector('.sm-start-line')!)).toBe('2 verses to review, 1 new today');
     expect(text(card.querySelector('.sm-start-btn')!)).toBe('Start');
   });
 
   it('leaves paused lists out of the counts', () => {
     const root = mount(threeLists());
     // Default: 1 review + 1 new; Old (paused) has another review that must not count.
-    expect(text(root.querySelector('.sm-start-line')!)).toBe('1 verse to review, 1 new');
+    expect(text(root.querySelector('.sm-start-line')!)).toBe('1 verse to review, 1 new today');
   });
 
   it('Start calls startFlow with a run flow', () => {

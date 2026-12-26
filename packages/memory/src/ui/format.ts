@@ -19,16 +19,6 @@ import type { AnalyticsView, Rung, RungView } from '../core/types';
 import { RUNG_ORDER } from '../core/types';
 import { tr, uiLocale } from './i18n';
 import { startOfLocalDay } from '../core/today';
-import { WELL_LEARNED_LEVEL } from '../core/ladder';
-
-/**
- * The level at and above which an activity counts as mastered.
- *
- * Shared by `components.ts#levelBoxes` (green fill) and `carriesDownFrom`
- * below (the "harder carries down" rule) so the two never quietly disagree
- * about what "mastered" means. The same number as core's `WELL_LEARNED_LEVEL`.
- */
-export const MASTERED_LEVEL = WELL_LEARNED_LEVEL;
 
 // ---------------------------------------------------------------------------
 // Vocabulary
@@ -226,11 +216,6 @@ export function calendarWeeks(analytics: AnalyticsView): AnalyticsView['calendar
   const weeks: AnalyticsView['calendar'][] = [];
   for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
   return weeks;
-}
-
-/** "Tue", "Wed", ... for a calendar day, in the viewer's locale. */
-export function weekdayLabel(dateMs: number): string {
-  return new Date(dateMs).toLocaleDateString(uiLocale(), { weekday: 'short' });
 }
 
 /** A whole number in the UI language's digits and grouping. */

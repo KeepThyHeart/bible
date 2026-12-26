@@ -151,13 +151,16 @@ export function renderStartCard(host: PanelHost, plan: PlanView, opts: StartCard
     const review = c.review;
     const fresh = c.new;
     const both = s.mode === 'auto' || s.verses === 'both';
+    const auto = s.mode === 'auto';
     if (both && review > 0 && fresh > 0) {
+      if (auto) return { text: tr('memory.ui.card.countsBothToday', '{review, plural, one {# verse} other {# verses}} to review, {fresh} new today', { review, fresh }), empty: false };
       return { text: tr('memory.ui.card.countsBoth', '{review, plural, one {# verse} other {# verses}} to review, {fresh} new', { review, fresh }), empty: false };
     }
     if ((both || s.verses === 'review') && review > 0) {
       return { text: tr('memory.ui.card.countsReview', '{review, plural, one {# verse} other {# verses}} to review', { review }), empty: false };
     }
     if ((both || s.verses === 'new') && fresh > 0) {
+      if (auto) return { text: tr('memory.ui.card.countsNewToday', '{fresh, plural, one {# new verse} other {# new verses}} today', { fresh }), empty: false };
       return { text: tr('memory.ui.card.countsNew', '{fresh, plural, one {# new verse} other {# new verses}}', { fresh }), empty: false };
     }
     if (c.more > 0 && s.mode === 'custom' && review === 0 && fresh === 0) {

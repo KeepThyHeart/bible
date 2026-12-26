@@ -7,7 +7,7 @@ the `bible-memory` extension and is now a built-in feature module and app named 
 
 **1.0: recite and hands-free are hidden.** "Recite aloud" and hands-free mode stay in the code and its tests, but
 the `recite` feature flag (`FEATURE_FLAGS` in `packages/core/src/Settings/FeatureFlags.ts`) defaults to off, so the
-Practice something else menu, verse actions, settings block and the start/command entry points leave them out.
+Custom activity list, verse actions, settings block and the start/command entry points leave them out.
 Turning it on brings them back; the recite engine itself is planned for the next release.
 
 ## What the user sees
@@ -16,99 +16,98 @@ Words: a **verse** is one memorized item (a range such as John 3:16-18 is still 
 where a range must be told apart from a single verse), verses live in **lists**, each exercise type is an
 **activity**, doing one is to **practice**, and coming back to a verse later is a **review**.
 
-The app has four tabs: **Home**, **Practice**, **My verses** and **Settings** (lists are its first section).
+There are no tabs. Memory is one **Home** screen, a **list page** opened from a list card, and a **Settings** dialog.
+The title row has the app name, **Settings** and the host's Back action.
 
-Counts shown to the user are **verses**, not items: Psalm 23:1-6 counts as six. The daily limit on new verses and the
-"3 of 8 done" queue bar still count items.
+Counts shown to the user are **verses**, not items: Psalm 23:1-6 counts as six. The daily limit on new verses still
+counts passages (items).
 
 ### Home
 
-The default screen, top to bottom:
+Top to bottom:
 
-- **Three totals** for the practice focus (all lists by default): **To learn** (new or still learning), **To review**
-  (due and not practiced today) and **Learned**. To learn plus Learned is every verse; To review overlaps both, so a
-  learned verse that comes due stays in Learned (`today.ts#verseTotals`).
-- **The practice card**: today's counts, a time estimate and Start practicing, or "Done for today".
-- **List tiles**, only with more than one list: progress ring, status, Practice and Verses. Clicking anywhere on a tile
-  practices just that list. Such a run mixes reviews with learning in turn, including started verses that are not due
-  yet (`todayQueue` with `mix`), then falls back to the "Practice more" order.
+- the "just added" and "reminders waiting" rows, when they apply;
+- the **Start practicing card** (below);
+- **Active lists**: one card per list, even a single one. A card has a progress ring (the share of verses learned,
+  rounded down, 100% only when every verse is learned), the name, "{learned} of {total} verses learned" and "{n} due"
+  when something is due. Clicking the card opens the list page. **Options** at the card's end corner: Add verse,
+  Change verse order (a dialog holding the reorder UI), Rename, Pause or Resume, Delete. A dashed **Add list** card
+  creates a list or browses starter sets;
+- **Paused lists**, only when there are any. A paused list is left out of Auto practice, the Home counts, the app
+  badge, the Custom list choice (until checked by hand) and reminders; it can still be opened and practiced from its
+  own page;
+- **All verses**: a filter, a list picker, **Add verse** and the verse table.
 
-With no verses at all, Home is the welcome screen.
+With no verses at all, Home is the first-open screen: add a verse by typing a reference, or start from a set of
+starter verses.
 
-### Practice
+### List page
 
-It shows the queue for the day with a count ("3 to review, 2 new"), a time estimate and one
-**Start** button (**Continue** once started). Start walks the queue one verse at a time and the user never picks
-an activity.
+Opened from a card (the card grows into the page when the browser supports view transitions and motion is allowed).
+A **Back to all lists** button, then the breadcrumb "Memory > {list}" with **Options** and **Settings**; the host's
+own Back is hidden meanwhile (`onSubpage`). The page has that list's Start practicing card, a large ring with the
+learned, learning and not-started counts, and "Verses in this list" (the same table without the List column; **Add
+verse** adds to this list). Escape, the Back button and the "Memory" link return Home, focus goes back to the list's
+card, and deleting or losing the list returns Home too. System Back (browser or device history) is not wired.
 
-- **Order:** reviews first (verses that are due, earliest due date first, ties by date added), then new verses
-  (oldest added first).
-- **Three new verses per day.** Starting a new verse counts against the day's three, so adding twenty verses never
-  makes a twenty-verse day. "Learn a new verse" offers one more after the queue is done.
-- **Once per verse per day.** A verse practiced today leaves the queue, even if another activity is also due; it
-  comes back when its next review date arrives.
-- When the queue is empty the screen says "Done for today" and when the next review is due. "Practice anyway"
-  starts verses that are not due, nearest review first. With no verses at all, Today is the welcome screen: add a
-  verse by typing a reference, or start from a set of starter verses.
-- **Practice something else** (a menu) lists Mixed, then each activity that has at least one verse it can run on,
-  and starts that kind of practice across the lists in focus.
-- **Move on automatically** (a setting, off by default): after a perfect answer the next question or verse opens by
-  itself after a short countdown ("Next: {reference} in 3"). Any key press or **Stay here** cancels it, and it
-  announces itself to screen readers.
-- **Reminders** row: when reminders are waiting, a line with a Review button opens the reminder stack.
-- After "Memorize" in the Bible, Today shows "Added {reference} to Memory" with a **Practice now** button.
+### Start practicing card
+
+"{n} verses to review, {m} new" (Auto adds "today" to the new count, because Auto caps new verses at three passages a
+day over all lists). **Start** runs a timed practice; two indicators beside it open menus:
+
+- **How long**: 5, 10, 15, 20 or 30 minutes (default 10). The clock counts time with a practice screen open and
+  pauses while the window is hidden. When it runs out the verse in progress is finished. Afterwards the card shows
+  "{n} minutes done" with **Practice more** and **Done for today**; the minutes add up for the session and are not
+  stored. When the material runs out early the card says so and shows the next review date.
+- **What to practice**: **Auto** (due reviews, new verses up to three a day, then verses still being learned, then more
+  new ones; learned verses that are not due are left alone) or **Custom**: Verses (Review and new, Review only, New
+  verses only), Activities (any of the five, plus Recite aloud when recite is on and speech is ready) and Lists
+  (Home only). Review and new has no daily cap. The label names only what is narrowed ("Custom: Review only, First
+  letters"); with nothing checked Start is disabled. A verse comes up once per chunk in Auto and once per checked
+  activity in Custom. When recite is on and due, a separate button starts hands-free.
+
+Both choices are saved in `memory_setting` (`practiceSettings`, lists by name) and shared by Home and list pages.
+"Due" has one meaning everywhere (Start card, list cards, table, badge): a started verse with a review due now and
+nothing practiced yet today; `readMemoryStatus` and `MemoryStore.todayReviewCount` use the same SQL.
 
 ### One status per verse
 
-Every verse is **New** (nothing practiced yet), **Learning** or **Known** (every activity that applies to it is
-learned, the reference activities included), always shown as text plus a chip, never by color alone. Next to it the review date reads "Due today",
-"Tomorrow", "In 3 days", a date, or "Not started". Level numbers, tiers and per-activity squares are not shown on
-these screens. Scheduling, intervals and thresholds underneath are unchanged.
+Every verse is **New**, **Learning** or **Known** (every activity that applies to it is learned, the reference
+activities included), shown as text plus a chip, never by colour alone. The review date reads "Due today", "Later
+today", "Tomorrow", "In 3 days", a date, or "Not started". Scheduling, intervals and thresholds underneath are unchanged.
 
-### Lists and focus
+### Verse table
 
-A verse belongs to one list. **Focus** is the one list Today and Practice something else draw from; the default is
-all lists, stored in the existing `practiceScope` setting. Focus is set on the **Lists** tab ("Practice only this
-list on Today" / "Practice all lists on Today"); the focused list carries a "Today" tag. A focused list with no
-verses shows an empty-focus message instead of the welcome screen.
-
-### Lists tab
-
-One block per list: name, verse count, rename and delete (typing the name to confirm when the list has history),
-and the verses in **practice order**, which is the order Today draws new verses from (the `position` column,
-`reorderList`). Verses move with Move up and Move down buttons (keyboard friendly; a status message says "{reference}
-moved to position 2 of 5"). **Add verse** opens the Add verse dialog for that list, and starter sets are offered
-when the user has few verses.
-
-### My verses
-
-All verses, grouped in one block per verse with its **activity blocks** (one small block per activity: not
-started, practicing with stages passed, complete, or not applicable, always text as well as color). A **List**
-picker ("(All)" or one list) filters the table; the sort order is by list order, status or next review. An overall
-**progress** bar reads "{percent}% complete, {learned} of {verses} verses learned". **Add verse** opens the dialog
-below. Row actions: Practice, move to another list, remove (restorable for seven days). A row opens the **verse
-page**: its activities (only those that apply), Practice, answer mode (first letters or full words), move, remove
-and reset progress; its back button names the tab it came from ("Back to list").
+One row per verse: a **star** (starred verses come first; stars never affect practice), the reference (opens the verse
+page), the list, one **activity square** per activity (not started, in progress with stages passed, finished, or not
+needed; clicking one practices that activity even when finished) and the next review. The filter works on every
+keystroke through the core reference filter (`createReferenceFilter`: `1co 12`, `ro 3:23`, `jo`, in any supported
+language) and combines with the list picker. With no match and a complete reference typed, a button adds it. Column
+heads show the activity's word on wide screens and a short tag on narrow ones; a Recite column that cannot be used and
+the List column drop first. Row menu: Practice, move to another list, remove (restorable for seven days). The **verse
+page** shows its activities (only those that apply), answer mode, move, remove and reset progress, and goes back to
+where it was opened (Home or that list page).
 
 ### Adding a verse
 
-The **Add verse** dialog (My verses and Lists) uses one reusable verse selector: a typed reference with
+The **Add verse** dialog uses one reusable verse selector: a typed reference with
 Book/Chapter/Verse/To dropdowns and a live verse-text preview. The selector is `VerseSelector` in `@bible/ui`,
 also shipped to extensions as `<kth-verse-selector>`. Memory's UI is framework-free and imports no `@bible/*`, so
-each host injects the selector (`verseSelectorPort.ts`); where none is injected a plain reference field is the
-fallback. The dialog also has a list choice (including "New list..."), "Add several at once" for a pasted list of
-references, and **Add and start**.
+each host injects the selector (`verseSelectorPort.ts`) and the reference filter (`MemoryUiOptions.referenceFilter`);
+where none is injected a plain reference field and a text match are the fallback. The dialog also has a list choice
+(including "New list..."), "Add several at once" for a pasted list of references, and **Add and start**.
+
+### Settings dialog
+
+Answering, Reminders (a toggle with a one-sentence summary; the rest under Advanced), Recite aloud (while its feature
+flag is on) and the old-extension import. Lists are managed on the cards. Reminder cards skip paused lists.
 
 ### Practice screen
 
-Close button, title "{reference} · {activity}" (just the activity name when the reference is hidden), a "step of
-total" bar and a "More" menu: Switch activity, Skip this verse, Show in Bible, and Harder or Easier version when the
-activity has levels. Escape closes. The activity code itself (keyboard A-D and Enter, hints, reveal) is unchanged.
-
-A **queue bar** shows progress through the day's queue ("3 of 8 done, 5 left"), and a practice session reports a
-single result ("Perfect." or "Finished.") rather than per-step noise. After the last step the **after-verse screen** shows the reference, "{correct} of {total} right first time", when
-the verse is next due and its status. Buttons: **Continue (n left)** moves to the next verse in the queue, **Again**
-repeats the verse, **Stop for today** returns to Today; a single verse started from a menu offers **Done**.
+Close button, title "{reference} · {activity}", a "step of total" bar, the time left (instead of verses left), and a
+"More" menu: Switch activity, Skip this verse, Show in Bible, and Harder or Easier version when the activity has
+levels. Escape closes. After a verse the result screen shows "{correct} of {total} right first time", when the verse
+is next due and its status; **Continue**, **Again** and **Stop for today**.
 
 ### Reference activities
 
@@ -118,20 +117,15 @@ not cover them. A verse of fewer than three verses starts with Match the referen
 
 ### Reminders
 
-Settings has a Reminders block: a toggle ("Send me verses to recall") with a one-sentence summary and Change to
+The Settings dialog has a Reminders block: a toggle ("Send me verses to recall") with a one-sentence summary and Change to
 open the schedule fields; the rest sits under Advanced. A reminder is a short prompt for one verse, delivered as a
-notification or, when notifications are unavailable, held in the app and shown on Today and as a stack to review.
-
-### Progress
-
-A tab with a "Progress" heading: day streak, verses learned, verses well learned, a five-week practice calendar,
-recent level-ups and the next milestone. It has no close button.
+notification or, when notifications are unavailable, held in the app and shown on Home and as a stack to review.
 
 ### Memorize becomes Practice now
 
 The Bible's verse action (right-click, "Add to Memory") opens a small dialog to **pick the list** (or make a new
 one); the verse is added to it and, on desktop, a toast "Added {reference} to {list}" with a **Practice now**
-button opens Memory and starts that verse. On the web the app opens with the same offer on Today. A verse already in
+button opens Memory and starts that verse. On the web the app opens with the same offer on Home. A verse already in
 the list says so ("{reference} is already in {list}"); a soft-deleted one is restored ("Restored ... to {list}").
 
 ## Where things are
@@ -139,7 +133,7 @@ the list says so ("{reference} is already in {list}"); a soft-deleted one is res
 | Layer | Where |
 |---|---|
 | Domain, store, scheduler, recite, reminders, `MemoryService` | `packages/memory/src/core/` (platform-free; talks to a `MemorySql` and a `MemoryHostApi`) |
-| Storage | host user-database tables `memory_*` (Backup Registry classes, `USER_SCHEMA_VERSION` 4: v4 adds `memory_passage.position`, the per-list practice order, filled in once for existing verses); `packages/memory/src/core/schema.ts` |
+| Storage | host user-database tables `memory_*` (Backup Registry classes, `USER_SCHEMA_VERSION` 5: v4 added `memory_passage.position`, the per-list verse order; v5 adds `memory_passage.starred_at` and `memory_collection.paused_at`, both nullable; a version 5 database does not open in older builds); `packages/memory/src/core/schema.ts` |
 | UI | `packages/memory/src/ui/` (framework-free DOM, scoped `memory.css` mapped to KTH tokens); `mountMemoryUi(container, { api, subscribe, t, locale })` |
 | Manifest | `packages/memory/src/manifest.ts`: app `memory` (`#/@memory`), verse action `memory.memorize`, `platforms: ['desktop']`, activation `onStartupFinished`, namespace `memory` |
 | Desktop main | `apps/desktop/electron/modules/memory/`: IPC `module:memory:*` over `MemoryService`, the `app:memory` reminder source, restore hooks, retirement of the old extension |
@@ -150,13 +144,13 @@ the list says so ("{reference} is already in {list}"); a soft-deleted one is res
 ## Speed and layout
 
 - **Data cache.** `ui/dataCache.ts` keeps the plan, passage views and analytics at module level (the app unmounts
-  when left), keyed by an `epoch`/`version` the service stamps on each plan, so tabs paint at once from the cache
+  when left), keyed by an `epoch`/`version` the service stamps on each plan, so screens paint at once from the cache
   and refresh in the background. Replies to list and verse changes are built with scope `all` so the cache applies
   them as they are.
 - **Nothing blocks on speech.** Reads use `ReciteService.availabilityNow()` (the cached probe, never awaited); the
   probe runs in the background and a push updates Settings when it arrives. Reads are batched (`listCardsFor`,
   `listResumes`) and the streak is one query.
-- **Layout.** The shell bar and every screen share one centred column, so the tabs line up with the content.
+- **Layout.** Content sits in one column aligned to the start edge, at most 60rem wide, so list cards fit three across.
 
 ## How it runs on desktop
 

@@ -11,14 +11,14 @@ export const MEMORY_WEB_FLAG = 'localUserDb';
 
 export const memoryWebAppDescriptor: AppDescriptor = {
   ...memoryAppDescriptor,
-  icon: { kind: 'builtin', name: 'fa-brain' },
+  icon: { kind: 'builtin', name: 'fa-layer-group' },
   platforms: ['web'],
   deepLink: { segment: 'memory' },
 };
 
 export const memoryWebVerseAction: VerseActionContribution = {
   ...memorizeVerseAction,
-  icon: { kind: 'builtin', name: 'fa-brain' },
+  icon: { kind: 'builtin', name: 'fa-layer-group' },
 };
 
 export const memoryWebManifest: FeatureModuleManifest = {

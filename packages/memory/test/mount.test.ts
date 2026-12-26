@@ -26,15 +26,6 @@ vi.mock('../src/ui/practiceView', () => ({
 // (`plan` is the Practice-focus plan it is handed).
 const todayButtons = { id: false, passage: false };
 const todayCalls: Array<{ plan: PlanView; extras: any }> = [];
-vi.mock('../src/ui/todayView', () => ({
-  renderToday: () => {
-    const s = document.createElement('section');
-    const h = document.createElement('h2');
-    h.textContent = 'Practice';
-    s.appendChild(h);
-    return s;
-  },
-}));
 vi.mock('../src/ui/homeView', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/ui/homeView')>()),
   optionsMenu: () => {

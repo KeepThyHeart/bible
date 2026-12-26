@@ -77,7 +77,7 @@ describe('list page', () => {
   it('has the Start card for just this list', () => {
     const root = mount(2);
     expect(text(root.querySelector('.sm-start-title')!)).toBe('Start practicing');
-    expect(text(root.querySelector('.sm-start-line')!)).toBe('1 verse to review, 1 new');
+    expect(text(root.querySelector('.sm-start-line')!)).toBe('1 verse to review, 1 new today');
     root.querySelector<HTMLButtonElement>('.sm-start-btn')!.click();
     expect(host.flows[0]).toMatchObject({ kind: 'run', list: 2 });
   });

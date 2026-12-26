@@ -442,14 +442,6 @@ export function bar(fraction: number, label: string): HTMLElement {
   );
 }
 
-/** A number with a caption under it. */
-export function statTile(value: string, caption: string): HTMLElement {
-  return el('div', { class: 'sm-stat' }, [
-    el('div', { class: 'sm-stat-value', text: value }),
-    el('div', { class: 'sm-stat-caption', text: caption }),
-  ]);
-}
-
 // ---------------------------------------------------------------------------
 // Icons
 // ---------------------------------------------------------------------------

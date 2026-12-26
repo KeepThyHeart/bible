@@ -8,10 +8,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { todayQueue, verseStatus } from '../src/core/today';
-import type { PanelReply, PanelRequest, PlanView, RequestMap } from '../src/core/types';
-import type { PanelHost } from '../src/ui/host';
-import { WordMeasurer } from '../src/ui/measure';
-import { renderToday } from '../src/ui/todayView';
 import { FIXTURE_NOW, FIXTURE_TABLES, P, REFERENCES, rowCounts, seedPreRedesignDb } from './fixtures/preRedesignDb';
 import { createMemoryTestDb } from './helpers/sqlite';
 import { disposeAll, startTestService } from './helpers/service';
@@ -125,30 +121,5 @@ describe('a pre-redesign database', () => {
     // The soft-deleted passage and the reset history are still there.
     expect(db.host.queryOne<{ n: number }>(`SELECT COUNT(*) AS n FROM memory_passage WHERE deleted_at IS NOT NULL`)!.n).toBe(1);
     // (The old focus was converted to a Custom practice choice and cleared; nothing else changed.)
-  });
-
-  it('renders Today with the counts text for one list', async () => {
-    const { svc } = await openFixture();
-    const plan: PlanView = await svc.getPlan({ scope: { kind: 'list', id: 1 } });
-    const host: PanelHost = {
-      now: () => FIXTURE_NOW,
-      request: <R extends PanelRequest>(): Promise<PanelReply<RequestMap[R['type']]>> =>
-        Promise.resolve({ ok: false, error: 'not stubbed' }),
-      go: () => undefined,
-      reload: () => undefined,
-      measurer: new WordMeasurer(document),
-      activeReference: null,
-      startSession: async () => undefined,
-      startFlow: async () => true,
-      openInBible: () => undefined,
-      announce: () => undefined,
-    } as unknown as PanelHost;
-    const root = renderToday(host, plan, {});
-    const text = (root.textContent ?? '').replace(/\s+/g, ' ');
-    expect(root.querySelector('h2')?.textContent).toBe('Practice');
-    expect(text).toContain('1 to review, 7 new');
-    expect(text).toContain('John 3:16');
-    expect(text).not.toContain('Genesis 1:1');
-    expect(root.querySelectorAll('.sm-today-item').length).toBe(3);
   });
 });
