@@ -10,7 +10,7 @@ import { makeExploreItem } from './generators';
 import type { ExploreItem, ExploreTextPort, GenResult } from './generators';
 import { awardFor, planReview, scoreReview } from './review';
 import type { ReviewPlan, ReviewResult } from './review';
-import { badgeAction, playableActivities, readyLevel, sectionStatus } from './rules';
+import { badgeAction, nextLevel, playableActivities, readyLevel, sectionStatus } from './rules';
 import type { BadgeAction } from './rules';
 import type { ExploreProgressStore } from './store';
 import { activityKey, awardKey, emptyProgress, isKnownKind, sectionKey } from './types';
@@ -64,6 +64,8 @@ export class ExploreController {
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   getVersion(): number { return this.version; }
   private changed(): void { this.version++; for (const l of [...this.listeners]) l(); }
+  /** @internal */
+  nowIso(): string { return this.now(); }
   private now(): string { return this.deps.now?.() ?? new Date().toISOString(); }
 
   async load(language: string = this.language): Promise<void> {
@@ -170,14 +172,25 @@ export class ExploreController {
     if (!b || !section) return { sectionDone: false };
     const at = this.now();
     const aKey = activityKey(badgeKey, section.key, activity);
-    if (!this.progress.activities.has(aKey)) this.progress.activities.set(aKey, { at, version: b.def.version });
+    const replay = this.progress.activities.has(aKey);
+    if (!replay) this.progress.activities.set(aKey, { at, version: b.def.version });
     const kinds = playableActivities(section);
     const done = kinds.length > 0 && kinds.every((k) => this.progress.activities.has(activityKey(badgeKey, section.key, k)));
     const sKey = sectionKey(badgeKey, section.key);
     const wasDone = this.progress.sections.has(sKey);
     if (done && !wasDone) this.progress.sections.set(sKey, { at, version: b.def.version });
     this.changed();
-    await this.deps.store.finishActivity(badgeKey, section, activity, b.def.version, at);
+    try {
+      await this.deps.store.finishActivity(badgeKey, section, activity, b.def.version, at);
+    } catch (e) {
+      // Not saved: take it back out so the screens never show progress a reload would lose.
+      if (!replay) this.progress.activities.delete(aKey);
+      if (done && !wasDone) this.progress.sections.delete(sKey);
+      this.changed();
+      throw e;
+    }
+    // A repeated activity writes no new row, but still puts a badge with levels left back on Working on.
+    if (replay && nextLevel(b.def, this.progress) && !this.home().lists.workingOn.some((x) => x.key === badgeKey)) await this.workOn(badgeKey);
     return { sectionDone: done && !wasDone };
   }
 
@@ -208,6 +221,8 @@ export class ExploreController {
   startReview(badgeKey: string, level: LevelNo): ReviewSession | null {
     const b = this.badge(badgeKey);
     if (!b) return null;
+    // Only the next level, and only when it is ready: levels are earned in order.
+    if (readyLevel(b.def, this.progress)?.level !== level) return null;
     const plan = planReview(b.def, this.progress, level, this.rngMaker());
     return plan && plan.picks.length > 0 ? new ReviewSession(this, b, plan) : null;
   }
@@ -215,9 +230,16 @@ export class ExploreController {
   /** @internal Store a passed review. */
   async storeAward(b: ExploreBadge, level: LevelNo, row: AwardRow): Promise<void> {
     const key = awardKey(b.def.key, level);
-    if (!this.progress.awards.has(key)) this.progress.awards.set(key, row);
+    const fresh = !this.progress.awards.has(key);
+    if (fresh) this.progress.awards.set(key, row);
     this.changed();
-    await this.deps.store.addAward(b.def.key, level, row);
+    try {
+      await this.deps.store.addAward(b.def.key, level, row);
+    } catch (e) {
+      if (fresh) this.progress.awards.delete(key); // not saved: nothing shows as earned
+      this.changed();
+      throw e;
+    }
   }
 }
 
@@ -261,7 +283,7 @@ export class ReviewSession {
   /** Score; on a pass store the award. */
   async finish(): Promise<{ result: ReviewResult; award: AwardRow | null }> {
     const result = this.result();
-    const award = awardFor(this.badge.def, this.plan, result, new Date().toISOString());
+    const award = awardFor(this.badge.def, this.plan, result, this.ctl.nowIso());
     if (award) {
       this.award = award;
       await this.ctl.storeAward(this.badge, this.plan.level, award);

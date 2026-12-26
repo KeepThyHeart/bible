@@ -34,7 +34,8 @@
 .explore-top {
   display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between;
 }
-.explore-status { min-block-size: 1.5em; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.explore-status:empty { margin: 0; block-size: 0; overflow: hidden; margin-block-start: -22px; }
+.explore-status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 // Bible version picker
 .explore-version { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-inline-size: 0; }

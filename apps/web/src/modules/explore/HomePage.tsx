@@ -134,7 +134,7 @@ export function HomePage({ ctl, nav }: HomePageProps) {
           <ul class="explore-felt">
             {available.map((b) => {
               const c = Explore.badgeCard(b.def, ctl.progress);
-              const sub = c.done > 0 ? t('explore.home.progress', { done: c.done, total: c.total }) : '';
+              const sub = c.done > 0 || c.inProgress > 0 ? progressText(c.done, c.total, c.inProgress) : '';
               return <li key={b.def.key} class="explore-pc">{patchButton(b, 0, sub)}{workButton(b)}</li>;
             })}
           </ul>

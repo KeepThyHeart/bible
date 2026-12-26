@@ -48,8 +48,14 @@
     background: var(--kth-border-strong);
     transition: background-color 0.2s;
     &--done { background: var(--kth-success); }
-    &--current { background: var(--kth-accent); }
+    // Shape as well as colour: the current step is taller, an unfinished one is outlined.
+    &--current { background: var(--kth-accent); block-size: 10px; }
   }
+}
+
+.explore-steps__seg:not(.explore-steps__seg--done):not(.explore-steps__seg--current) {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--kth-border-strong);
 }
 
 // "Suggested reading" line with its two buttons.

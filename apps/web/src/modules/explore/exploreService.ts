@@ -28,7 +28,7 @@ export function createExploreTextPort(source: () => ChapterSource): Explore.Expl
         hit = source().getChapter(translation, book, chapter).then((r) => (r.verses ?? []).map((v) => ({
           id: v.verse_id, book, chapter: v.chapter, verse: v.verse, text: stripTags(v.text),
           paragraphStart: !!v.is_paragraph_start,
-        }))).catch(() => []);
+        }))).catch(() => { cache.delete(key); return []; }); // a failed fetch is not remembered: Retry asks again
         cache.set(key, hit);
       }
       return hit;

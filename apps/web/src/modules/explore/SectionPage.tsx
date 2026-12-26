@@ -129,6 +129,7 @@ function SectionBody({ ctl, nav, badgeKey, sectionKey }: SectionPageProps) {
   const onDone = () => {
     if (typeof stage !== 'number' || !activityKey) return;
     setItemDone(true);
+    setSaveFailed(false);
     ctl.finishActivity(badgeKey, sectionKey, activityKey).catch(() => setSaveFailed(true));
   };
 
@@ -164,7 +165,7 @@ function SectionBody({ ctl, nav, badgeKey, sectionKey }: SectionPageProps) {
           <p>{t('explore.section.progress', { done: sum.electivesDone, total: sum.electivesTotal })}</p>
           {level !== null && <p>{t('explore.section.reviewReady')}</p>}
         </div>
-        {saveFailed && <p role="alert" class="explore-section__error">{t('explore.section.saveFailed')}</p>}
+        {saveFailed && <p role="alert" class="explore-section__error">{t('explore.section.saveFailed')} <button type="button" class="kth-btn" onClick={() => { setSaveFailed(false); ctl.finishActivity(badgeKey, sectionKey, activityKey!).catch(() => setSaveFailed(true)); }}>{t('explore.retry')}</button></p>}
         <div class="explore-section__row">
           <button type="button" class="kth-btn kth-btn--primary" onClick={() => nav.go(routeTo.badge(badgeKey))}>{t('explore.section.backTo', { badge: badgeName })}</button>
           {nextSec && <button type="button" class="kth-btn" onClick={() => nav.go(routeTo.section(badgeKey, nextSec.key))}>{t('explore.section.next', { title: Explore.sectionTitle(badge, nextSec, bookName) })}</button>}
@@ -229,7 +230,7 @@ function SectionBody({ ctl, nav, badgeKey, sectionKey }: SectionPageProps) {
         <button type="button" class="kth-btn" onClick={() => openReadingInBible(section)}>{t('explore.section.openInBible')}</button>
         <button type="button" class="kth-btn" onClick={() => nav.go(routeTo.aboutOnSection(badgeKey, sectionKey))}>{t('explore.section.about')}</button>
       </div>
-      {saveFailed && <p role="alert" class="explore-section__error">{t('explore.section.saveFailed')}</p>}
+      {saveFailed && <p role="alert" class="explore-section__error">{t('explore.section.saveFailed')} <button type="button" class="kth-btn" onClick={() => { setSaveFailed(false); ctl.finishActivity(badgeKey, sectionKey, activityKey!).catch(() => setSaveFailed(true)); }}>{t('explore.retry')}</button></p>}
       <div class="explore-section__card">{body}</div>
     </div>
   );

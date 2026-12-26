@@ -113,5 +113,22 @@ describe('ExploreController', () => {
     r.answer(0, false); r.answer(0, true);
     expect(r.firstTry[0]).toBe(false);
   });
+  it('refuses a review for a level that is not the next ready one', async () => {
+    const { ctl } = await make();
+    for (const s of ['s1', 's2', 's3']) for (const a of ['order', 'blanks', 'odd']) await ctl.finishActivity('kth.test', s, a);
+    expect(ctl.startReview('kth.test', 1)).toBeNull(); // not ready yet
+    expect(ctl.startReview('kth.test', 3)).toBeNull(); // levels are earned in order
+    for (const s of ['s6', 's7']) for (const a of ['order', 'blanks', 'odd']) await ctl.finishActivity('kth.test', s, a);
+    expect(ctl.startReview('kth.test', 1)).not.toBeNull();
+    expect(ctl.startReview('kth.test', 2)).toBeNull();
+  });
+  it('repeating a finished activity puts a badge with levels left back on Working on', async () => {
+    const { ctl } = await make();
+    await ctl.finishActivity('kth.test', 's1', 'order');
+    await ctl.stop('kth.test');
+    expect(ctl.home().lists.workingOn).toHaveLength(0);
+    await ctl.finishActivity('kth.test', 's1', 'order');
+    expect(ctl.home().lists.workingOn).toHaveLength(1);
+  });
 });
 void seq;

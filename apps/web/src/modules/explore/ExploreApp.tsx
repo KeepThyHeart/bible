@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
 import { formatAppLink, parseAppLink } from '@bible/core/browser';
 import { loadNamespace } from '../../i18n';
@@ -60,9 +60,31 @@ export function ExploreApp() {
     return () => { window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync); };
   }, []);
 
+  // The routes visited in this Explore session, so "up" can use the browser's Back instead of piling entries.
+  const stack = useRef<string[]>([routeFromHash() ?? '']);
+  useEffect(() => {
+    const track = () => {
+      const r = routeFromHash();
+      if (r === null) return;
+      const at = stack.current.lastIndexOf(r);
+      stack.current = at >= 0 ? stack.current.slice(0, at + 1) : [r];
+    };
+    window.addEventListener('popstate', track);
+    return () => window.removeEventListener('popstate', track);
+  }, []);
+
   const nav = useMemo<ExploreNav>(() => ({
-    go(r) { writeRoute(r, 'push'); setRoute(r); window.scrollTo?.(0, 0); },
-    replace(r) { writeRoute(r, 'replace'); setRoute(r); },
+    go(r) {
+      const here = routeFromHash() ?? '';
+      const s = stack.current;
+      if (s.length >= 2 && s[s.length - 2] === r) { history.back(); return; } // up one level: Back
+      // Any other way up the breadcrumb replaces the entry, so System Back never goes back down.
+      for (let p: string | null = parentRoute(parseRoute(here)); p !== null; p = parentRoute(parseRoute(p))) {
+        if (p === r) { writeRoute(r, 'replace'); s[s.length - 1] = r; setRoute(r); window.scrollTo?.(0, 0); return; }
+      }
+      writeRoute(r, 'push'); s.push(r); setRoute(r); window.scrollTo?.(0, 0);
+    },
+    replace(r) { writeRoute(r, 'replace'); stack.current[stack.current.length - 1] = r; setRoute(r); },
     back() { history.back(); },
   }), []);
 
