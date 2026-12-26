@@ -34,3 +34,4 @@ export {
   type ReferenceListOptions,
   type ReferenceListResult,
 } from './list';
+export { createReferenceFilter, type ReferenceFilter, type VerseIdSpan } from './filter';
