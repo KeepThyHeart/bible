@@ -7,3 +7,4 @@ export * from './workingOn';
 export * from './review';
 export * from './content';
 export * from './service';
+export * from './generators';

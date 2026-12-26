@@ -3,6 +3,7 @@
  * Counting and distance need to know which verses exist, so they take a {@link VerseIndex}: the
  * ids of the verses a version actually has (KJV numbering). Pure.
  */
+import { chapterCount, versesInChapter, vid } from '../ReadingPlans/versification';
 import type { VerseId, VerseRange } from './types';
 
 export const ODD_MIN_DISTANCE = 6;
@@ -103,4 +104,18 @@ export function oddCandidates(
   const all = [...new Set(others.flatMap((r) => index.versesIn(r)))].filter((id) => !own.has(id));
   const qualifying = all.filter((id) => minDistance(index, id, three) >= minimum);
   return { qualifying, fallback: qualifying.length ? [] : all };
+}
+
+/** Index of the KJV verses of these books: what content ranges are measured against (spec section 8). */
+export function kjvVerseIndex(books: readonly number[]): VerseIndex {
+  const ids: VerseId[] = [];
+  for (const b of books) {
+    for (let c = 1; c <= chapterCount(b); c++) for (let v = 1; v <= versesInChapter(b, c); v++) ids.push(vid(b, c, v));
+  }
+  return new VerseIndex(ids);
+}
+
+/** Books named by a set of ranges. */
+export function booksOfRanges(ranges: readonly VerseRange[]): number[] {
+  return [...new Set(ranges.flatMap((r) => [bookOf(r.start), bookOf(r.end)]))].sort((a, b) => a - b);
 }
