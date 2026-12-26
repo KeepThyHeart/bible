@@ -29,7 +29,7 @@ export function PageNotFound({ nav, text }: { nav: ExploreNav; text: string }) {
   );
 }
 
-type Stage = 'warm' | number | 'done';
+type Stage = 'warm' | number | 'done' | 'none';
 type Gen = Explore.GenResult | null;
 
 /** Open the section's suggested reading in the Bible, then go back to Study. Advice only: nothing is tracked. */
@@ -82,6 +82,21 @@ function SectionBody({ ctl, nav, badgeKey, sectionKey }: SectionPageProps) {
   const [saveFailed, setSaveFailed] = useState(false);
   const moved = useRef(false);
   const recent = useRef(new Set<string>());
+  // Activities this Bible version cannot make: skipped (never stored as finished); the others finish the section.
+  const skipped = useRef(new Set<string>());
+  const played = useRef(false);
+
+  const finalize = () => {
+    if (skipped.current.size === 0) { setStage('done'); return; }
+    if (!played.current && flow.finished.length === 0) { setStage('none'); return; } // nothing playable at all
+    ctl.completeSection(badgeKey, sectionKey).then(() => setStage('done'), () => { setSaveFailed(true); setStage('done'); });
+  };
+  const stepFrom = (n: number) => { if (n + 1 >= activities.length) finalize(); else setStage(n + 1); };
+
+  // A different Bible version may have the passage: start again from the first open activity.
+  useEffect(() => {
+    if (stage === 'none') { skipped.current = new Set(); setStage(init.idx); }
+  }, [translation]);
 
   const currentActivity = typeof stage === 'number' ? activities[stage] : undefined;
   const activityKey = currentActivity?.key;
@@ -105,8 +120,13 @@ function SectionBody({ ctl, nav, badgeKey, sectionKey }: SectionPageProps) {
     setGen(null);
     setItemDone(false);
     ctl.makeItem(badgeKey, sectionKey, activityKey, recent.current).then(
-      (r) => { if (!live) return; if (r.ok) recent.current.add(r.item.key); setGen(r); },
-      () => { if (live) setGen({ ok: false, reason: 'missing-text' }); },
+      (r) => {
+        if (!live) return;
+        if (!r.ok && Explore.isUnplayable(r.reason)) { skipped.current.add(activityKey); stepFrom(stage as number); return; }
+        if (r.ok) recent.current.add(r.item.key);
+        setGen(r);
+      },
+      () => { if (live) setGen({ ok: false, reason: 'error' }); },
     );
     return () => { live = false; };
   }, [stage, activityKey, attempt, translation, badgeKey, sectionKey]);
@@ -121,14 +141,13 @@ function SectionBody({ ctl, nav, badgeKey, sectionKey }: SectionPageProps) {
     recent.current = new Set();
     setAttempt(0);
     if (stage === 'warm') { setStage(init.idx); return; }
-    const next = (stage as number) + 1;
-    if (next >= activities.length) { setStage('done'); return; }
-    setStage(next);
+    stepFrom(stage as number);
   };
 
   const onDone = () => {
     if (typeof stage !== 'number' || !activityKey) return;
     setItemDone(true);
+    played.current = true;
     setSaveFailed(false);
     ctl.finishActivity(badgeKey, sectionKey, activityKey).catch(() => setSaveFailed(true));
   };
@@ -161,6 +180,7 @@ function SectionBody({ ctl, nav, badgeKey, sectionKey }: SectionPageProps) {
         <Crumbs items={crumbs} nav={nav} focusKey={`${sectionKey}/done`} />
         <div class="explore-section__done" role="status">
           <h2 class="explore-section__done-title">{complete ? t('explore.section.done', { title }) : t('explore.section.doneForNow', { title })}</h2>
+          {skipped.current.size > 0 && <p>{t('explore.section.skippedNote', { count: skipped.current.size })}</p>}
           {!complete && <p>{t('explore.section.skippedSome')}</p>}
           <p>{t('explore.section.progress', { done: sum.electivesDone, total: sum.electivesTotal })}</p>
           {level !== null && <p>{t('explore.section.reviewReady')}</p>}
@@ -184,23 +204,22 @@ function SectionBody({ ctl, nav, badgeKey, sectionKey }: SectionPageProps) {
         <ActivityPlayer key="warm" item={warm.item} onDone={() => undefined} onNext={advance} />
       </div>
     );
-  } else if (!gen) {
-    body = <p role="status" class="explore-section__note">{t('explore.section.loading')}</p>;
-  } else if (!gen.ok && gen.reason === 'missing-text') {
+  } else if (stage === 'none') {
     body = (
       <div class="explore-section__missing">
         <p role="alert">{t('explore.section.missingText')}</p>
-        <div class="explore-section__row">
-          <button type="button" class="kth-btn kth-btn--primary" onClick={() => setAttempt((n) => n + 1)}>{t('explore.section.retry')}</button>
-        </div>
+        <p class="explore-section__note">{t('explore.section.missingPick')}</p>
       </div>
     );
+  } else if (!gen) {
+    body = <p role="status" class="explore-section__note">{t('explore.section.loading')}</p>;
   } else if (!gen.ok) {
+    // Only a temporary failure reaches here (a network error): ask again. Not a reason to skip anything.
     body = (
       <div class="explore-section__missing">
-        <p role="status">{t('explore.section.skipped')}</p>
+        <p role="alert">{t('explore.section.loadError')}</p>
         <div class="explore-section__row">
-          <button type="button" class="kth-btn kth-btn--primary" onClick={advance}>{t('explore.section.continue')}</button>
+          <button type="button" class="kth-btn kth-btn--primary" onClick={() => setAttempt((n) => n + 1)}>{t('explore.section.retry')}</button>
         </div>
       </div>
     );
@@ -216,8 +235,10 @@ function SectionBody({ ctl, nav, badgeKey, sectionKey }: SectionPageProps) {
 
   return (
     <div class="explore-section">
-      <Crumbs items={crumbs} nav={nav} />
-      <VersionPicker ctl={ctl} />
+      <div class="explore-top">
+        <Crumbs items={crumbs} nav={nav} />
+        <VersionPicker ctl={ctl} />
+      </div>
       <div class="explore-steps" role="img" aria-label={t('explore.section.step', { n: stepNo, total: activities.length })}>
         {activities.map((a, i) => {
           const finished = typeof stage === 'number' && (i < stage || (i === stage && itemDone));
@@ -228,7 +249,7 @@ function SectionBody({ ctl, nav, badgeKey, sectionKey }: SectionPageProps) {
       <div class="explore-advice">
         <span class="explore-advice__text"><b>{t('explore.section.suggestedReading')}</b> {Explore.readingRef(section, bookName)}</span>
         <button type="button" class="kth-btn" onClick={() => openReadingInBible(section)}>{t('explore.section.openInBible')}</button>
-        <button type="button" class="kth-btn" onClick={() => nav.go(routeTo.aboutOnSection(badgeKey, sectionKey))}>{t('explore.section.about')}</button>
+        <button type="button" class="kth-btn" data-fk="about" onClick={() => nav.go(routeTo.aboutOnSection(badgeKey, sectionKey))}>{t('explore.section.about')}</button>
       </div>
       {saveFailed && <p role="alert" class="explore-section__error">{t('explore.section.saveFailed')} <button type="button" class="kth-btn" onClick={() => { setSaveFailed(false); ctl.finishActivity(badgeKey, sectionKey, activityKey!).catch(() => setSaveFailed(true)); }}>{t('explore.retry')}</button></p>}
       <div class="explore-section__card">{body}</div>

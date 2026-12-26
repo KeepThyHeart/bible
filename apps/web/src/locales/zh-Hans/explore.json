@@ -44,7 +44,6 @@
       "levelGroup": "至少 {min} 个，来自{group}",
       "earnedSr": "（已获得）",
       "notEarnedSr": "（尚未获得）",
-      "requiredNote": "每个级别还需要完成{count, plural, other {# 个必修小节}}。",
       "continue": "继续：{title}",
       "next": "下一步：{title}",
       "startReview": "开始最终复习",
@@ -64,7 +63,9 @@
       "opensAfter": "完成{section}后开放",
       "bestAfter": "建议在{section}之后",
       "needsNewer": "需要更新版本的应用",
-      "aboutAria": "关于{title}"
+      "aboutAria": "关于{title}",
+      "levelEachGroup": "每个部分至少 {min} 个",
+      "requiredWith": "{titles}{count, plural, other {每个级别都包含。}}"
     },
     "about": {
       "where": "位置",
@@ -84,7 +85,10 @@
       "label": "导航路径"
     },
     "activity": {
-      "tryAnother": "换一个"
+      "tryAnother": "换一个",
+      "fillBlanks": "填空",
+      "putInOrder": "把这些按顺序排好",
+      "check": "检查"
     },
     "section": {
       "notFound": "找不到这个小节。",
@@ -93,7 +97,6 @@
       "warmUp": "来自前面的小节",
       "missingText": "此圣经版本没有这段经文。",
       "retry": "重试",
-      "skipped": "已跳过：材料不足。",
       "continue": "继续",
       "step": "第 {n}/{total} 步",
       "suggestedReading": "推荐阅读：",
@@ -107,7 +110,10 @@
       "reviewReady": "最终复习已就绪。",
       "backTo": "返回{badge}",
       "next": "下一步：{title}",
-      "startReview": "开始最终复习"
+      "startReview": "开始最终复习",
+      "loadError": "无法加载这段经文。请检查网络连接后重试。",
+      "missingPick": "请在上方选择另一个圣经版本来进行这个小节。",
+      "skippedNote": "{count, plural, other {此圣经版本无法生成 # 项活动，已跳过。}}"
     },
     "review": {
       "title": "最终复习",

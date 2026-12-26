@@ -44,7 +44,6 @@
       "levelGroup": "‏at least {min} from {group}‏",
       "earnedSr": "‏ (earned)‏",
       "notEarnedSr": "‏ (not earned yet)‏",
-      "requiredNote": "‏Every level also needs the {count, plural, one {required section} other {# required sections}}.‏",
       "continue": "‏Continue: {title}‏",
       "next": "‏Next: {title}‏",
       "startReview": "‏Start final review‏",
@@ -64,7 +63,9 @@
       "opensAfter": "‏Opens after {section}‏",
       "bestAfter": "‏Best after {section}‏",
       "needsNewer": "‏Needs a newer version of the app‏",
-      "aboutAria": "‏About {title}‏"
+      "aboutAria": "‏About {title}‏",
+      "levelEachGroup": "‏at least {min} from each part‏",
+      "requiredWith": "‏{titles} {count, plural, one {comes} other {come}} with every level.‏"
     },
     "about": {
       "where": "‏Where it is‏",
@@ -84,7 +85,10 @@
       "label": "‏Breadcrumb‏"
     },
     "activity": {
-      "tryAnother": "‏Try another‏"
+      "tryAnother": "‏Try another‏",
+      "fillBlanks": "‏Fill in the blanks‏",
+      "putInOrder": "‏Put these in order‏",
+      "check": "‏Check‏"
     },
     "section": {
       "notFound": "‏This section was not found.‏",
@@ -93,7 +97,6 @@
       "warmUp": "‏From an earlier section‏",
       "missingText": "‏This Bible version does not have this passage.‏",
       "retry": "‏Retry‏",
-      "skipped": "‏Skipped: not enough material.‏",
       "continue": "‏Continue‏",
       "step": "‏Step {n} of {total}‏",
       "suggestedReading": "‏Suggested reading:‏",
@@ -107,7 +110,10 @@
       "reviewReady": "‏The final review is ready.‏",
       "backTo": "‏Back to {badge}‏",
       "next": "‏Next: {title}‏",
-      "startReview": "‏Start final review‏"
+      "startReview": "‏Start final review‏",
+      "loadError": "‏The passage could not be loaded. Check your connection and try again.‏",
+      "missingPick": "‏Choose another Bible version above to play this section.‏",
+      "skippedNote": "‏{count, plural, one {# activity could not be made in this Bible version and was skipped.} other {# activities could not be made in this Bible version and were skipped.}}‏"
     },
     "review": {
       "title": "‏Final review‏",

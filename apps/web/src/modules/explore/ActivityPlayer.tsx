@@ -22,6 +22,8 @@ export interface ActivityPlayerProps {
   onRetry?(): void;
   /** Move focus to the prompt when the question appears (not on the page's first question). */
   focusPrompt?: boolean;
+  /** Order: name the section in the prompt. Off in a final review, which gives nothing away before the answer. Default on. */
+  showScope?: boolean;
 }
 
 const never = () => false;
@@ -40,9 +42,11 @@ function makeRun(item: Explore.ExploreItem): QuizPractice.OrderRun | QuizPractic
  * right, so finishing never depends on a score. Order and blanks bring their own Submit and "take back";
  * this wrapper adds the Next / Try another bar for blanks and odd (order has its own Next).
  */
-export function ActivityPlayer({ item, onDone, onNext, retryable, onRetry, focusPrompt }: ActivityPlayerProps) {
+export function ActivityPlayer({ item, onDone, onNext, retryable, onRetry, focusPrompt, showScope = true }: ActivityPlayerProps) {
   const { t } = useTranslation();
-  const labels = useQuestionLabels();
+  const practice = useQuestionLabels();
+  // Explore words: "Check" for Submit, and no second "Put these in order" above the cards (the prompt says it).
+  const labels = useMemo(() => ({ ...practice, submit: t('explore.activity.check'), gapBox: '' }), [practice, t]);
   const run = useMemo(() => makeRun(item), [item]);
   const [, setVersion] = useState(0);
   const bump = () => setVersion((v) => v + 1);
@@ -73,9 +77,11 @@ export function ActivityPlayer({ item, onDone, onNext, retryable, onRetry, focus
   }, [showBar, run]);
 
   const scope = item.prompt.args.scope ?? '';
+  // Never the verse's reference before the answer: it is shown after (blanks), and the section is only named in a section.
   const prompt = item.activity === 'odd' ? labels.promptOdd
-    : item.activity === 'blanks' ? fillLabel(labels.promptBlanks, { scope })
-      : fillLabel(labels.promptGap, { scope });
+    : item.activity === 'blanks' ? t('explore.activity.fillBlanks')
+      : showScope && scope ? fillLabel(labels.promptGap, { scope }) : t('explore.activity.putInOrder');
+  const ref = item.activity === 'blanks' && run.done ? (item as { ref?: string }).ref : undefined;
 
   return (
     <section class="explore-player" aria-labelledby="explore-prompt">
@@ -83,6 +89,7 @@ export function ActivityPlayer({ item, onDone, onNext, retryable, onRetry, focus
       {run.activity === 'order' && <OrderQuestion run={run} useTitles={false} labels={labels} onChange={bump} onNext={onNext} />}
       {run.activity === 'blanks' && <BlanksQuestion run={run} labels={labels} onChange={bump} />}
       {run.activity === 'odd' && <OddQuestion run={run} labels={labels} onChange={bump} />}
+      {ref && <p class="explore-player__ref">{ref}</p>}
       {showBar && (
         <div class="explore-player__actions">
           {wrongOdd

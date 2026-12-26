@@ -17,7 +17,7 @@ export interface ChapterSource {
   getChapter(module: string, book: number, chapter: number): Promise<{ verses: VerseData[] }>;
 }
 
-/** Chapters from the Bible provider, remembered per version. A chapter the version lacks gives []. */
+/** Chapters from the Bible provider, remembered per version. A chapter the version lacks gives []; a failed fetch throws. */
 export function createExploreTextPort(source: () => ChapterSource): Explore.ExploreTextPort {
   const cache = new Map<string, Promise<QuizPractice.PracticeVerse[]>>();
   return {
@@ -28,7 +28,7 @@ export function createExploreTextPort(source: () => ChapterSource): Explore.Expl
         hit = source().getChapter(translation, book, chapter).then((r) => (r.verses ?? []).map((v) => ({
           id: v.verse_id, book, chapter: v.chapter, verse: v.verse, text: stripTags(v.text),
           paragraphStart: !!v.is_paragraph_start,
-        }))).catch(() => { cache.delete(key); return []; }); // a failed fetch is not remembered: Retry asks again
+        }))).catch((e) => { cache.delete(key); throw e; }); // a failed fetch is not remembered (Retry asks again) and is not "the passage is missing"
         cache.set(key, hit);
       }
       return hit;

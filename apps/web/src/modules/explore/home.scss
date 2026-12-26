@@ -40,12 +40,18 @@
 // Bible version picker
 .explore-version { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-inline-size: 0; }
 .explore-version__label { font-size: 0.875rem; color: var(--kth-text-muted); }
-.explore-version__select { min-block-size: 44px; inline-size: auto; max-inline-size: 100%; font-size: 1rem; }
+.explore-version__select { min-block-size: 44px; inline-size: auto; max-inline-size: min(100%, 22rem); font-size: 1rem; }
+
+// Breadcrumbs and the version picker share a row from tablet width up (a phone stacks them).
+.explore-top > .kth-crumbs { flex: 1 1 auto; min-inline-size: 0; }
+@media (max-width: 700px) { .explore-top > .explore-version { inline-size: 100%; } .explore-version__select { max-inline-size: 100%; inline-size: 100%; } }
 
 // Felt panel with patches
 .explore-felt {
   list-style: none; margin: 0; padding: 16px; border-radius: 12px; background: var(--explore-felt);
   display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); align-items: start;
+  // A phone gets two patches a row.
+  @media (max-width: 480px) { padding: 12px; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .explore-pc { display: grid; gap: 8px; justify-items: center; align-content: start; }
 .explore-pt {

@@ -16,6 +16,14 @@ import { useController } from './useController';
 
 const SEGMENT = 'explore';
 
+/** The control that opened each route, so going back puts focus on it again (not on the heading). */
+const openedBy = new Map<string, string>();
+function rememberFocus(route: string): void {
+  const el = ((window.event?.target as Element | null | undefined)?.closest?.('[data-fk]')) ?? document.activeElement?.closest?.('[data-fk]');
+  const fk = el?.getAttribute('data-fk');
+  if (fk) openedBy.set(route, fk);
+}
+
 /** The Explore route in the URL (`#/@explore/<route>`), or null when another app owns the hash. */
 function routeFromHash(): string | null {
   const link = parseAppLink(window.location.hash);
@@ -76,6 +84,9 @@ export function ExploreApp() {
   const nav = useMemo<ExploreNav>(() => ({
     go(r) {
       const here = routeFromHash() ?? '';
+      rememberFocus(here);
+      const up = parentRoute(parseRoute(here)) === r;
+      if (!up) openedBy.delete(r); // a fresh visit to a page: its heading takes focus, not an old card
       const s = stack.current;
       if (s.length >= 2 && s[s.length - 2] === r) { history.back(); return; } // up one level: Back
       // Any other way up the breadcrumb replaces the entry, so System Back never goes back down.
@@ -87,6 +98,17 @@ export function ExploreApp() {
     replace(r) { writeRoute(r, 'replace'); stack.current[stack.current.length - 1] = r; setRoute(r); },
     back() { history.back(); },
   }), []);
+
+  // Coming back to a page: focus the card that was opened from it (the page heading took focus first).
+  useEffect(() => {
+    const fk = openedBy.get(route);
+    if (!fk || !ready) return undefined;
+    const id = window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-fk="${CSS.escape(fk)}"]`);
+      if (el) { el.focus({ preventScroll: false }); openedBy.delete(route); }
+    }, 60);
+    return () => window.clearTimeout(id);
+  }, [route, ready, ctl.badges.length]);
 
   // The app is "busy" away from home, which keeps it mounted when the user opens a passage in the Bible.
   const parsed: ExploreRoute = parseRoute(route);
@@ -102,7 +124,7 @@ export function ExploreApp() {
     return (
       <div class="explore-app explore-app--message" role="alert">
         <p>{t('explore.loadError')}</p>
-        <button type="button" class="explore-btn" onClick={load}>{t('explore.retry')}</button>
+        <button type="button" class="kth-btn kth-btn--primary explore-btn" onClick={load}>{t('explore.retry')}</button>
       </div>
     );
   }

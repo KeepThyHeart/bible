@@ -44,7 +44,6 @@
       "levelGroup": "pelo menos {min} de {group}",
       "earnedSr": " (conquistado)",
       "notEarnedSr": " (ainda não conquistado)",
-      "requiredNote": "Todo nível também exige {count, plural, one {a seção obrigatória} many {# de seções obrigatórias} other {as # seções obrigatórias}}.",
       "continue": "Continuar: {title}",
       "next": "Próxima: {title}",
       "startReview": "Começar a revisão final",
@@ -64,7 +63,9 @@
       "opensAfter": "Abre depois de {section}",
       "bestAfter": "Melhor depois de {section}",
       "needsNewer": "Requer uma versão mais recente do app",
-      "aboutAria": "Sobre {title}"
+      "aboutAria": "Sobre {title}",
+      "levelEachGroup": "pelo menos {min} de cada parte",
+      "requiredWith": "{titles} {count, plural, one {vem} many {vêm} other {vêm}} com todos os níveis."
     },
     "about": {
       "where": "Onde fica",
@@ -84,7 +85,10 @@
       "label": "Trilha de navegação"
     },
     "activity": {
-      "tryAnother": "Tentar outra"
+      "tryAnother": "Tentar outra",
+      "fillBlanks": "Preencher as lacunas",
+      "putInOrder": "Colocar estes em ordem",
+      "check": "Verificar"
     },
     "section": {
       "notFound": "Esta seção não foi encontrada.",
@@ -93,7 +97,6 @@
       "warmUp": "De uma seção anterior",
       "missingText": "Esta versão da Bíblia não tem esta passagem.",
       "retry": "Tentar de novo",
-      "skipped": "Ignorada: não há material suficiente.",
       "continue": "Continuar",
       "step": "Passo {n} de {total}",
       "suggestedReading": "Leitura sugerida:",
@@ -107,7 +110,10 @@
       "reviewReady": "A revisão final está pronta.",
       "backTo": "Voltar para {badge}",
       "next": "Próxima: {title}",
-      "startReview": "Começar a revisão final"
+      "startReview": "Começar a revisão final",
+      "loadError": "Não foi possível carregar a passagem. Verifique sua conexão e tente de novo.",
+      "missingPick": "Escolha outra versão da Bíblia acima para jogar esta seção.",
+      "skippedNote": "{count, plural, one {# atividade não pôde ser criada nesta versão da Bíblia e foi ignorada.} many {# de atividades não puderam ser criadas nesta versão da Bíblia e foram ignoradas.} other {# atividades não puderam ser criadas nesta versão da Bíblia e foram ignoradas.}}"
     },
     "review": {
       "title": "Revisão final",

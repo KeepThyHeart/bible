@@ -59,7 +59,7 @@ const view = (ctl: Explore.ExploreController, nav: object, level = 1) =>
   render(<ReviewPage ctl={ctl} nav={nav as never} badgeKey="kth.test" level={level} />);
 
 async function sortOrder(submitWrongFirst: boolean) {
-  if (submitWrongFirst) fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  if (submitWrongFirst) fireEvent.click(screen.getByRole('button', { name: 'explore.activity.check' }));
   const labels = () => screen.getAllByRole('button', { name: /^Move up: / }).map((b) => b.getAttribute('aria-label')!.replace('Move up: ', ''));
   for (let guard = 0; guard < 12; guard++) {
     const cur = labels();
@@ -67,7 +67,7 @@ async function sortOrder(submitWrongFirst: boolean) {
     if (k < 0) break;
     fireEvent.click(screen.getByRole('button', { name: `Move up: ${cur[k]}` }));
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'explore.activity.check' }));
 }
 
 const words = () => screen.getAllByRole('button').filter((b) => b.className.includes('kth-practice__word'));

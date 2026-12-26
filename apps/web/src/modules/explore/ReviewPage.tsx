@@ -186,7 +186,7 @@ function ReviewBody({ ctl, nav, badgeKey, level }: ReviewPageProps) {
       </div>
     );
   } else {
-    body = <ActivityPlayer key={`${round}:${i}:${gen.item.key}`} item={gen.item} onDone={onDone} onNext={advance} focusPrompt={moved.current} />;
+    body = <ActivityPlayer key={`${round}:${i}:${gen.item.key}`} item={gen.item} onDone={onDone} onNext={advance} focusPrompt={moved.current} showScope={false} />;
   }
 
   return (

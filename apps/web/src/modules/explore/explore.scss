@@ -22,15 +22,8 @@
 }
 
 .explore-btn {
+  // The look comes from .kth-btn (and .kth-btn--primary); this only guarantees the touch size.
   min-block-size: 44px;
-  padding-inline: var(--kth-space-3, 12px);
-  border: 1px solid var(--kth-border);
-  border-radius: var(--kth-radius, 6px);
-  background: var(--kth-bg, transparent);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-
   &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
 }
 

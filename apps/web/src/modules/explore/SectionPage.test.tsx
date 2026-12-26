@@ -68,7 +68,7 @@ async function sortOrder() {
     if (k < 0) break;
     fireEvent.click(screen.getByRole('button', { name: `Move up: ${cur[k]}` }));
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'explore.activity.check' }));
 }
 
 function fillBlanks(item: Explore.ExploreItem) {
@@ -101,7 +101,7 @@ describe('SectionPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
     await waitFor(() => expect(ctl.progress.activities.has('kth.test/s2/order')).toBe(true));
 
-    await prompt(/Fill the blanks/);
+    await prompt(/explore.activity.fillBlanks/);
     fillBlanks(seen[seen.length - 1]!);
     fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
 
@@ -122,7 +122,7 @@ describe('SectionPage', () => {
     const { ctl, seen, nav } = await make();
     await ctl.finishActivity('kth.test', 's2', 'order');
     view(ctl, nav);
-    await prompt(/Fill the blanks/);
+    await prompt(/explore.activity.fillBlanks/);
     expect(seen.map((i) => i.activity)).toEqual(['blanks']);
     expect(screen.queryByText('explore.section.warmUp')).toBeNull();
   });
@@ -144,7 +144,7 @@ describe('SectionPage', () => {
     const { ctl, nav } = await make();
     view(ctl, nav);
     await prompt(/Put these in order/);
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' })); // as shuffled: wrong
+    fireEvent.click(screen.getByRole('button', { name: 'explore.activity.check' })); // as shuffled: wrong
     await screen.findByText(DEFAULT_PRACTICE_LABELS.moveMarked);
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
     expect(ctl.progress.activities.has('kth.test/s2/order')).toBe(false);
@@ -157,7 +157,7 @@ describe('SectionPage', () => {
     const { ctl, seen, nav } = await make();
     await ctl.finishActivity('kth.test', 's2', 'order');
     view(ctl, nav);
-    await prompt(/Fill the blanks/);
+    await prompt(/explore.activity.fillBlanks/);
     const item = seen[seen.length - 1]!;
     if (item.activity !== 'blanks') throw new Error('x');
     const wrong = screen.getAllByRole('button').find((b) => b.className.includes('kth-practice__word') && b.textContent !== item.answers[0])!;
@@ -179,15 +179,68 @@ describe('SectionPage', () => {
     await screen.findByText(/explore.section.done /);
   });
 
-  it('says so when the Bible version lacks the passage, and Retry works once it is there', async () => {
-    const { ctl, nav } = await make();
+  it('blanks never shows the verse reference before the answer, then shows it; order says Check, with no second heading', async () => {
+    const { ctl, nav, seen } = await make();
+    view(ctl, nav);
+    await prompt(/Put these in order/);
+    expect(screen.queryByText('Put these in order', { selector: 'strong' })).toBeNull(); // the prompt says it once
+    await sortOrder();
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    const h = await prompt(/explore.activity.fillBlanks/);
+    const item = seen[seen.length - 1]!;
+    if (item.activity !== 'blanks') throw new Error('not blanks');
+    expect(h.textContent).toBe('explore.activity.fillBlanks');
+    expect(screen.queryByText(item.ref)).toBeNull();
+    fillBlanks(item);
+    expect(await screen.findByText(item.ref)).toBeTruthy();
+  });
+
+  it('a version that lacks the whole passage says so, offers the picker, stores nothing, and restarts on another version', async () => {
+    const { ctl, nav, port } = await make();
     present = false;
     view(ctl, nav);
     await screen.findByText('explore.section.missingText');
+    expect(screen.getByText('explore.section.missingPick')).toBeTruthy();
     expect(screen.getByTestId('version-picker')).toBeTruthy();
+    expect([...port.rows.keys()].some((k) => k.startsWith('activities') || k.startsWith('sections'))).toBe(false);
     present = true;
-    fireEvent.click(screen.getByRole('button', { name: 'explore.section.retry' }));
+    await ctl.setBible('ASV');
     await prompt(/Put these in order/);
+  });
+
+  it('skips an activity this version cannot make, finishes the section by the others, and does not store the skipped one', async () => {
+    const { ctl, nav, port, seen } = await make();
+    // Only the section's own chapter has text, so odd (which needs verses of another section) cannot be made.
+    const orig = text.getChapter;
+    (text as { getChapter: typeof text.getChapter }).getChapter = async (t, b, c) => (c === 2 ? orig(t, b, c) : []);
+    try {
+      view(ctl, nav);
+      await prompt(/Put these in order/);
+      await sortOrder();
+      fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+      await prompt(/explore.activity.fillBlanks/);
+      fillBlanks(seen[seen.length - 1]!);
+      fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+      await screen.findByText(/explore.section.done /);
+      expect(screen.getByText(/explore.section.skippedNote/)).toBeTruthy();
+      expect(port.rows.has('sections\nkth.test/s2')).toBe(true);
+      expect(port.rows.has('activities\nkth.test/s2/odd')).toBe(false);
+    } finally { (text as { getChapter: typeof text.getChapter }).getChapter = orig; }
+  });
+
+  it('a network error is not "unplayable": it offers Retry and skips nothing', async () => {
+    const { ctl, nav, port } = await make();
+    const orig = text.getChapter;
+    let fail = true;
+    (text as { getChapter: typeof text.getChapter }).getChapter = async (t, b, c) => { if (fail) throw new Error('network'); return orig(t, b, c); };
+    try {
+      view(ctl, nav);
+      await screen.findByText('explore.section.loadError');
+      expect(port.rows.size).toBe(0);
+      fail = false;
+      fireEvent.click(screen.getByRole('button', { name: 'explore.section.retry' }));
+      await prompt(/Put these in order/);
+    } finally { (text as { getChapter: typeof text.getChapter }).getChapter = orig; }
   });
 
   it('opens the reading in the Bible, About through the router, and unknown ids as not found', async () => {

@@ -9,6 +9,11 @@ import type { ExploreNav } from './routes';
 import { useController } from './useController';
 import { useSignInOffer } from './signIn';
 
+/** "A, B and C" in the UI language. */
+function listOf(items: string[], lang: string): string {
+  try { return new (Intl as unknown as { ListFormat: new (l: string, o: object) => { format(i: string[]): string } }).ListFormat(lang, { style: 'long', type: 'conjunction' }).format(items); } catch { return items.join(', '); }
+}
+
 export interface BadgePageProps { ctl: Explore.ExploreController; nav: ExploreNav; badgeKey: string }
 
 const bn = getLocalizedBookName;
@@ -59,7 +64,7 @@ function buckets(b: Explore.ExploreBadge, t: (k: string, o?: Record<string, unkn
 }
 
 export function BadgePage({ ctl, nav, badgeKey }: BadgePageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   useController(ctl);
   const signIn = useSignInOffer();
   const b = ctl.badge(badgeKey);
@@ -91,9 +96,11 @@ export function BadgePage({ ctl, nav, badgeKey }: BadgePageProps) {
 
   const levelNeeds = (l: Explore.LevelDef) => {
     const parts = [t('explore.badge.levelNeeds', { count: l.electives })];
-    for (const g of groupsSorted) {
-      const m = g.minimum[l.level] ?? 0;
-      if (m > 0) parts.push(t('explore.badge.levelGroup', { min: m, group: groupName(g.key) }));
+    const mins = groupsSorted.map((g) => ({ g, m: g.minimum[l.level] ?? 0 })).filter((x) => x.m > 0);
+    if (mins.length > 1 && mins.every((x) => x.m === mins[0]!.m)) {
+      parts.push(t('explore.badge.levelEachGroup', { min: mins[0]!.m })); // the same minimum everywhere: say it once
+    } else {
+      for (const x of mins) parts.push(t('explore.badge.levelGroup', { min: x.m, group: groupName(x.g.key) }));
     }
     return parts.join(', ');
   };
@@ -144,11 +151,11 @@ export function BadgePage({ ctl, nav, badgeKey }: BadgePageProps) {
         {lockedBy ? <span class="explore-small explore-muted" id={`${id}-l`}>{t('explore.badge.opensAfter', { section: sectionName(lockedBy.section) })}</span> : null}
         {best.length > 0 ? <span class="explore-small explore-muted" id={`${id}-l`}>{t('explore.badge.bestAfter', { section: sectionName(best[0]!) })}</span> : null}
         <button
-          type="button" class="explore-sec__go" aria-disabled={disabled ? 'true' : undefined}
+          type="button" class="explore-sec__go" data-fk={`s:${s.key}`} aria-disabled={disabled ? 'true' : undefined}
           aria-labelledby={`${id}-t`} aria-describedby={`${id}-s${lockedBy || best.length ? ` ${id}-l` : ''}`}
           onClick={() => { if (!disabled) nav.go(routeTo.section(def.key, s.key)); }}
         />
-        <button type="button" class="explore-sec__info" aria-label={t('explore.badge.aboutAria', { title })} onClick={() => nav.go(routeTo.aboutOnBadge(def.key, s.key))}>
+        <button type="button" class="explore-sec__info" data-fk={`i:${s.key}`} aria-label={t('explore.badge.aboutAria', { title })} onClick={() => nav.go(routeTo.aboutOnBadge(def.key, s.key))}>
           <span aria-hidden="true">i</span>
         </button>
       </li>
@@ -184,13 +191,13 @@ export function BadgePage({ ctl, nav, badgeKey }: BadgePageProps) {
               );
             })}
           </ul>
-          {requiredCount > 0 ? <p class="explore-small explore-muted">{t('explore.badge.requiredNote', { count: requiredCount })}</p> : null}
+          {requiredCount > 0 ? <p class="explore-small explore-muted">{t('explore.badge.requiredWith', { count: requiredCount, titles: listOf(def.sections.filter((x) => x.required).map((x) => Explore.sectionTitle(b, x, bn)), i18n.language) })}</p> : null}
           <p>{t('explore.home.progress', { done: sum.electivesDone, total: sum.electivesTotal })}</p>
           {review ? <p>{review}</p> : null}
           <div class="explore-row">
-            {primary ? <button type="button" class="kth-btn kth-btn--primary explore-btn" onClick={() => actionGo(primary)}>{actionLabel(primary)}</button>
+            {primary ? <button type="button" class="kth-btn kth-btn--primary explore-btn" data-fk="act1" onClick={() => actionGo(primary)}>{actionLabel(primary)}</button>
               : <p class="explore-ok">{t('explore.badge.allDone')}</p>}
-            {secondary ? <button type="button" class="kth-btn explore-btn" onClick={() => actionGo(secondary)}>{actionLabel(secondary)}</button> : null}
+            {secondary ? <button type="button" class="kth-btn explore-btn" data-fk="act2" onClick={() => actionGo(secondary)}>{actionLabel(secondary)}</button> : null}
           </div>
           {levelsLeft ? (
             <div class="explore-row">

@@ -69,7 +69,7 @@ export function HomePage({ ctl, nav }: HomePageProps) {
           <ProgressBar value={c.total ? (c.done / c.total) * 100 : 0} label={t('explore.home.progressLabel', { name })} />
           {next ? <p class="explore-small">{t('explore.home.next', { title: next })}</p> : null}
           <div class="explore-row">
-            <button type="button" class="kth-btn kth-btn--primary explore-btn" aria-label={t(fresh ? 'explore.home.startAria' : 'explore.home.continueAria', { name })} onClick={go}>
+            <button type="button" class="kth-btn kth-btn--primary explore-btn" aria-label={t(fresh ? 'explore.home.startAria' : 'explore.home.continueAria', { name })} data-fk={`go:${b.def.key}`} onClick={go}>
               {t(fresh ? 'explore.home.start' : 'explore.home.continue')}
             </button>
             <button type="button" class="kth-btn explore-btn" aria-label={t('explore.home.stopAria', { name })} onClick={() => stop(b)}>{t('explore.home.stop')}</button>
@@ -86,7 +86,7 @@ export function HomePage({ ctl, nav }: HomePageProps) {
   );
 
   const patchButton = (b: Explore.ExploreBadge, level: number, sub: string) => (
-    <button type="button" class="explore-pt" onClick={() => open(b.def.key)}>
+    <button type="button" class="explore-pt" data-fk={`b:${b.def.key}`} onClick={() => open(b.def.key)}>
       <Patch badge={b} level={level} size={120} name={nameOf(b)} />
       <b class="explore-pt__name">{nameOf(b)}</b>
       {sub ? <span class="explore-small explore-muted">{sub}</span> : null}

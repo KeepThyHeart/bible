@@ -44,7 +44,6 @@
       "levelGroup": "לפחות {min} מתוך {group}",
       "earnedSr": " (הושג)",
       "notEarnedSr": " (עוד לא הושג)",
-      "requiredNote": "כל רמה דורשת גם {count, plural, one {את מקטע החובה} two {את שני מקטעי החובה} other {את # מקטעי החובה}}.",
       "continue": "המשך: {title}",
       "next": "הבא: {title}",
       "startReview": "התחלת החזרה הסופית",
@@ -64,7 +63,9 @@
       "opensAfter": "נפתח אחרי {section}",
       "bestAfter": "עדיף אחרי {section}",
       "needsNewer": "דורש גרסה חדשה יותר של האפליקציה",
-      "aboutAria": "על {title}"
+      "aboutAria": "על {title}",
+      "levelEachGroup": "לפחות {min} מכל חלק",
+      "requiredWith": "{titles} {count, plural, one {נכלל} two {נכללים} other {נכללים}} בכל רמה."
     },
     "about": {
       "where": "איפה זה",
@@ -84,7 +85,10 @@
       "label": "נתיב ניווט"
     },
     "activity": {
-      "tryAnother": "עוד אחת"
+      "tryAnother": "עוד אחת",
+      "fillBlanks": "השלמת החסר",
+      "putInOrder": "סידור בסדר",
+      "check": "בדיקה"
     },
     "section": {
       "notFound": "המקטע הזה לא נמצא.",
@@ -93,7 +97,6 @@
       "warmUp": "ממקטע קודם",
       "missingText": "בגרסת המקרא הזו אין את הקטע הזה.",
       "retry": "ניסיון חוזר",
-      "skipped": "דולג: אין מספיק חומר.",
       "continue": "המשך",
       "step": "שלב {n} מתוך {total}",
       "suggestedReading": "קריאה מומלצת:",
@@ -107,7 +110,10 @@
       "reviewReady": "החזרה הסופית מוכנה.",
       "backTo": "חזרה אל {badge}",
       "next": "הבא: {title}",
-      "startReview": "התחלת החזרה הסופית"
+      "startReview": "התחלת החזרה הסופית",
+      "loadError": "לא ניתן היה לטעון את הקטע. בדקו את החיבור ונסו שוב.",
+      "missingPick": "בחרו למעלה גרסת מקרא אחרת כדי לשחק במקטע הזה.",
+      "skippedNote": "{count, plural, one {לא ניתן היה ליצור פעילות אחת בגרסת המקרא הזו והיא דולגה.} two {לא ניתן היה ליצור # פעילויות בגרסת המקרא הזו והן דולגו.} other {לא ניתן היה ליצור # פעילויות בגרסת המקרא הזו והן דולגו.}}"
     },
     "review": {
       "title": "חזרה סופית",

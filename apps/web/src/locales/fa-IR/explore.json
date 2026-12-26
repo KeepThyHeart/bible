@@ -44,7 +44,6 @@
       "levelGroup": "دست‌کم {min} مورد از {group}",
       "earnedSr": " (به‌دست‌آمده)",
       "notEarnedSr": " (هنوز به‌دست نیامده)",
-      "requiredNote": "هر سطح به {count, plural, other {# بخش الزامی}} هم نیاز دارد.",
       "continue": "ادامه: {title}",
       "next": "بعدی: {title}",
       "startReview": "شروع مرور نهایی",
@@ -64,7 +63,9 @@
       "opensAfter": "پس از {section} باز می‌شود",
       "bestAfter": "بهتر است بعد از {section}",
       "needsNewer": "به نسخه جدیدتر برنامه نیاز دارد",
-      "aboutAria": "درباره {title}"
+      "aboutAria": "درباره {title}",
+      "levelEachGroup": "دست‌کم {min} مورد از هر قسمت",
+      "requiredWith": "{titles} {count, plural, other {در هر سطح هست.}}"
     },
     "about": {
       "where": "کجاست",
@@ -84,7 +85,10 @@
       "label": "مسیر صفحه"
     },
     "activity": {
-      "tryAnother": "یکی دیگر"
+      "tryAnother": "یکی دیگر",
+      "fillBlanks": "جاهای خالی را پر کنید",
+      "putInOrder": "این‌ها را به ترتیب بچینید",
+      "check": "بررسی"
     },
     "section": {
       "notFound": "این بخش پیدا نشد.",
@@ -93,7 +97,6 @@
       "warmUp": "از یک بخش قبلی",
       "missingText": "این ترجمه کتاب مقدس این قطعه را ندارد.",
       "retry": "تلاش دوباره",
-      "skipped": "رد شد: مطلب کافی نیست.",
       "continue": "ادامه",
       "step": "گام {n} از {total}",
       "suggestedReading": "مطالعه پیشنهادی:",
@@ -107,7 +110,10 @@
       "reviewReady": "مرور نهایی آماده است.",
       "backTo": "بازگشت به {badge}",
       "next": "بعدی: {title}",
-      "startReview": "شروع مرور نهایی"
+      "startReview": "شروع مرور نهایی",
+      "loadError": "قطعه بارگذاری نشد. اتصال خود را بررسی کنید و دوباره تلاش کنید.",
+      "missingPick": "برای انجام این بخش، در بالا ترجمه دیگری از کتاب مقدس انتخاب کنید.",
+      "skippedNote": "{count, plural, other {# فعالیت در این ترجمه کتاب مقدس ساخته نشد و رد شد.}}"
     },
     "review": {
       "title": "مرور نهایی",
