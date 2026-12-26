@@ -30,7 +30,12 @@ export type {
 } from './legacyImport';
 export { readMemoryStatus } from './status';
 export {
-  MAX_NEW_PER_DAY, SECONDS_PER_VERSE, startOfLocalDay, suggestedRung, verseStatus, todayQueue, anywayOrder,
+  PRACTICE_MINUTES, DEFAULT_PRACTICE_MINUTES, PRACTICE_ACTIVITIES, DEFAULT_PRACTICE_SETTINGS,
+  normalizePracticeSettings, resolvePracticeLists, practiceBlocked,
+} from './practiceSettings';
+export type { PracticeSettings, VerseMix } from './practiceSettings';
+export {
+  MAX_NEW_PER_DAY, SECONDS_PER_VERSE, startOfLocalDay, suggestedRung, verseStatus, todayQueue, anywayOrder, runQueue, runCounts, runKey,
 } from './today';
 export type { VerseStatus, VerseStatusInfo, TodayItem, TodayQueue } from './today';
 export { deletedPassageActivity, reviveMergedPassages, pushCardsEnabled } from './maintenance';

@@ -15,6 +15,7 @@
 import { tc } from './messages';
 import type { MemorySql } from './ports';
 import { NOT_PAUSED } from './notPaused';
+import { SETTING_PRACTICE, parsePracticeSettings, type PracticeSettings } from './practiceSettings';
 import type {
   AnalyticsView,
   AnswerMode,
@@ -721,6 +722,38 @@ export class MemoryStore {
       id,
     ]);
     return exists ? { kind: 'list', id } : { kind: 'all' };
+  }
+
+  async getPracticeSettings(): Promise<PracticeSettings> {
+    return parsePracticeSettings(await this.getSetting(SETTING_PRACTICE));
+  }
+
+  async setPracticeSettings(settings: PracticeSettings): Promise<void> {
+    await this.setSetting(SETTING_PRACTICE, JSON.stringify(settings));
+  }
+
+  /**
+   * The old Practice focus is gone (task 0287). On first run a saved list becomes Custom with only that list
+   * (by name), and the scope is cleared to all. Idempotent: a scope that is already `all` changes nothing.
+   */
+  async convertPracticeScope(): Promise<void> {
+    const raw = await this.getSetting(SETTING_SCOPE);
+    if (!raw) return;
+    let id: number | null = null;
+    try {
+      const parsed = JSON.parse(raw) as { kind?: unknown; id?: unknown } | null;
+      if (parsed && parsed.kind === 'list' && typeof parsed.id === 'number') id = parsed.id;
+    } catch {
+      // unreadable: just clear it
+    }
+    if (id !== null) {
+      const row = await this.db.queryOne<{ name: string }>(`SELECT name FROM memory_collection WHERE id = ?`, [id]);
+      if (row) {
+        const cur = await this.getPracticeSettings();
+        await this.setPracticeSettings({ ...cur, mode: 'custom', lists: [row.name] });
+      }
+    }
+    await this.setScope({ kind: 'all' });
   }
 
   async setScope(scope: Scope): Promise<void> {

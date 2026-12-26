@@ -101,18 +101,6 @@ describe('createShell', () => {
     expect(shell.root.querySelector('.sm-shell-chip')).toBeNull();
   });
 
-  it('the chip clear button clears the focus like listActions.setFocus: scope all, announce, reload', async () => {
-    const h = host();
-    const shell = createShell(h);
-    shell.setChip(plan(3));
-    shell.root.querySelector<HTMLElement>('.sm-shell-chip-clear')!.click();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(h.request).toHaveBeenCalledWith({ type: 'setScope', scope: { kind: 'all' } });
-    expect(h.request).toHaveBeenCalledTimes(1);
-    expect(h.announce).toHaveBeenCalledWith('Practice now follows all your lists.');
-    expect(h.reload).toHaveBeenCalled();
-  });
 
   it('does not use a menu button or breadcrumbs', () => {
     const shell = createShell(host());

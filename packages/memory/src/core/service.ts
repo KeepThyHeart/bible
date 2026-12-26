@@ -68,6 +68,7 @@ import {
 } from './ladder';
 import { schedule, makeRng, isDue } from './scheduler';
 import { countStartedToday, pickSuggestedRung, todayQueue } from './today';
+import { normalizePracticeSettings, renameInPracticeSettings } from './practiceSettings';
 import { PushController } from './pushController';
 import { localCalendar } from './reminderPlan';
 import type { Calendar } from './reminderPlan';
@@ -280,6 +281,8 @@ export class MemoryService implements MemoryApi {
     await this.renameLegacyDefaultCollection();
     // Number any passage that has no stored position yet (v3 data, a restore, a merge or sync).
     await this.store.ensurePositions();
+    // The old Practice focus becomes a Custom practice choice (task 0287).
+    await this.store.convertPracticeScope();
     // Housekeeping only: a failed purge must never block start.
     try {
       await this.store.purgeOldDeletedPassages(this.now(), DELETED_PASSAGE_RETENTION_MS);
@@ -649,7 +652,7 @@ export class MemoryService implements MemoryApi {
 
   getAnalytics(): Promise<RequestMap['getAnalytics']> {
     return this.guard('getAnalytics', async () =>
-      this.store.analytics(await this.store.getScope(), this.now()),
+      this.store.analytics({ kind: 'all' }, this.now()),
     );
   }
 
@@ -768,7 +771,14 @@ export class MemoryService implements MemoryApi {
 
   renameList(args: Req<'renameList'>): Promise<PlanView> {
     return this.guard('renameList', async () => {
+      const before = (await this.store.listCollections()).find((l) => l.id === args.id);
       await this.store.renameCollection(args.id, args.name);
+      // Practice settings name lists (ids are local), so a rename must follow.
+      if (before && before.name !== args.name) {
+        const cur = await this.store.getPracticeSettings();
+        const next = renameInPracticeSettings(cur, before.name, args.name);
+        if (next !== cur) await this.store.setPracticeSettings(next);
+      }
       this.planChanged();
       return this.buildPlanView({ kind: 'all' });
     });
@@ -799,12 +809,10 @@ export class MemoryService implements MemoryApi {
     });
   }
 
-  setScope(args: Req<'setScope'>): Promise<PlanView> {
-    return this.guard('setScope', async () => {
-      await this.store.setScope(args.scope);
-      // The badge counts the focus, so a new focus can change it.
-      await this.refreshStatus();
-      this.planChanged();
+  setPracticeSettings(args: Req<'setPracticeSettings'>): Promise<PlanView> {
+    return this.guard('setPracticeSettings', async () => {
+      await this.store.setPracticeSettings(normalizePracticeSettings(args.settings));
+      this.planChangedQuiet();
       return this.buildPlanView({ kind: 'all' });
     });
   }
@@ -913,9 +921,11 @@ export class MemoryService implements MemoryApi {
     // cap). The app opens on Today, so anything else would open it onto
     // "Done for today". The new-verse cap counts across all lists, as Today does.
     const now = this.now();
-    const scope = await this.store.getScope();
-    const all = (await this.buildPlanView({ kind: 'all' })).passages;
-    const inScope = scope.kind === 'list' ? all.filter((pv) => pv.passage.collectionId === scope.id) : all;
+    const plan = await this.buildPlanView({ kind: 'all' });
+    const all = plan.passages;
+    // Paused lists are skipped (task 0287); the saved Practice focus is no longer read.
+    const paused = new Set(plan.lists.filter((l) => l.pausedAt != null).map((l) => l.id));
+    const inScope = all.filter((pv) => !paused.has(pv.passage.collectionId));
     const queue = todayQueue(inScope, now, { startedToday: countStartedToday(all, now) });
     if (queue.items.length === 0) {
       this.notice(tc('memory.core.nothingDue', 'Nothing is due right now.'));
@@ -934,7 +944,7 @@ export class MemoryService implements MemoryApi {
       this.notice(unavailableMessage(availability));
       return { started: false };
     }
-    if ((await this.store.reciteDueCount(await this.store.getScope(), this.now())) === 0) {
+    if ((await this.store.reciteDueCount({ kind: 'all' }, this.now())) === 0) {
       this.notice(tc('memory.core.nothingDueToRecite', 'Nothing is due to recite right now.'));
       return { started: false };
     }
@@ -1299,7 +1309,8 @@ export class MemoryService implements MemoryApi {
     // carries a higher version, so the UI keeps the newer of the two.
     const version = this.version;
     const now = this.now();
-    const focusScope = await this.store.getScope();
+    // The saved Practice focus is gone (task 0287): every view is all lists unless a caller asks for one.
+    const focusScope: Scope = { kind: 'all' };
     const scope = scopeOverride ?? focusScope;
     const passages = await this.store.listPassagesInScope(scope);
     // One query for the whole plan's attempt history, reduced in SQL. A plan of
@@ -1347,7 +1358,8 @@ export class MemoryService implements MemoryApi {
       sortOrder: await this.store.getPassageSortOrder(),
       speech,
       reciteDueCount: reciteEnabled() ? await this.store.reciteDueCount(scope, now) : 0,
-      focus: focusScope.kind === 'all' ? 'all' : focusScope.id,
+      focus: 'all',
+      practice: await this.store.getPracticeSettings(),
       epoch: this.epoch,
       version,
       streakDays: await this.store.streakDays(now),

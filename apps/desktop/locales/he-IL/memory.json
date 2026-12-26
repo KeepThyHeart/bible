@@ -704,5 +704,9 @@
   "memory.ui.home.totalLearn": "ללימוד",
   "memory.ui.home.totalReview": "לחזרה",
   "memory.ui.home.totalLearned": "נלמדו",
-  "memory.ui.home.totalUnit": "{count, plural, one {פסוק} other {פסוקים}}"
+  "memory.ui.home.totalUnit": "{count, plural, one {פסוק} other {פסוקים}}",
+  "memory.ui.practice.timeLeft": "{time} left",
+  "memory.ui.practice.timeProgress": "Practice time",
+  "memory.ui.practice.timeUp": "Time is up for this round.",
+  "memory.ui.practice.runOut": "Nothing else to practice right now."
 }

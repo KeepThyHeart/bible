@@ -704,5 +704,9 @@
   "memory.ui.home.totalLearn": "برای یادگیری",
   "memory.ui.home.totalReview": "برای مرور",
   "memory.ui.home.totalLearned": "آموخته‌شده",
-  "memory.ui.home.totalUnit": "{count, plural, one {آیه} other {آیه}}"
+  "memory.ui.home.totalUnit": "{count, plural, one {آیه} other {آیه}}",
+  "memory.ui.practice.timeLeft": "{time} left",
+  "memory.ui.practice.timeProgress": "Practice time",
+  "memory.ui.practice.timeUp": "Time is up for this round.",
+  "memory.ui.practice.runOut": "Nothing else to practice right now."
 }

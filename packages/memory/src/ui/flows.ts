@@ -17,12 +17,13 @@
 
 import type { PassageView, PlanView, Rung } from '../core/types';
 import { isOptionalRung } from '../core/ladder';
-import { anywayOrder, suggestedRung, todayQueue } from '../core/today';
+import { anywayOrder, runQueue, suggestedRung, todayQueue } from '../core/today';
 import { weightedPick } from '../core/exercises/rng';
 import type { Flow } from './state';
 import type { PracticeTarget as BasePracticeTarget } from './format';
 import { RUNG_LABEL, isDue } from './format';
 import { tr } from './i18n';
+import { resolvePracticeLists } from '../core/practiceSettings';
 
 /**
  * `format.ts#PracticeTarget` plus whether the target is due right now and the
@@ -144,6 +145,7 @@ function findPassage(plan: PlanView, id: number): PassageView | undefined {
  * goes through this, so Next never leaves the list the run started in.
  */
 export function flowScope(flow: Flow, focus: 'all' | number): 'all' | number {
+  if (flow.kind === 'run') return 'all';
   if ((flow.kind === 'today' || flow.kind === 'anyway') && flow.list !== undefined) return flow.list;
   return focus;
 }
@@ -152,6 +154,20 @@ export function flowScope(flow: Flow, focus: 'all' | number): 'all' | number {
 export interface FlowOpts {
   /** Verses started today across ALL lists (the new-verse cap is global). */
   startedToday?: number;
+}
+
+/** The queue of a timed run, from the all-lists plan. */
+export function runItems(plan: PlanView, flow: Extract<Flow, { kind: 'run' }>, now: number, opts: FlowOpts = {}) {
+  return runQueue(plan.passages, now, {
+    settings: flow.settings,
+    ...(flow.list !== undefined ? { listId: flow.list } : {}),
+    ...(flow.settings.mode === 'custom' && flow.list === undefined
+      ? { lists: resolvePracticeLists(flow.settings, plan.lists) }
+      : {}),
+    paused: new Set(plan.lists.filter((l) => l.pausedAt != null).map((l) => l.id)),
+    visited: new Set(flow.done),
+    ...(opts.startedToday !== undefined ? { startedToday: opts.startedToday } : {}),
+  });
 }
 
 function queueOpts(flow: Extract<Flow, { kind: 'today' }>, opts: FlowOpts) {
@@ -178,6 +194,10 @@ export function nextFlowTarget(
     case 'today': {
       const q = todayQueue(plan.passages, now, queueOpts(flow, opts));
       const first = q.items[0];
+      return first ? { passageId: first.passageId, rung: first.rung } : null;
+    }
+    case 'run': {
+      const first = runItems(plan, flow, now, opts)[0];
       return first ? { passageId: first.passageId, rung: first.rung } : null;
     }
     case 'anyway': {
@@ -245,6 +265,8 @@ export function flowRemaining(plan: PlanView, flow: Flow, now: number, opts: Flo
       return todayQueue(plan.passages, now, queueOpts(flow, opts)).items.length;
     case 'anyway':
       return anywayOrder(plan.passages, now, new Set(flow.visited), flow.all === true).length;
+    case 'run':
+      return runItems(plan, flow, now, opts).length;
     default:
       return null;
   }

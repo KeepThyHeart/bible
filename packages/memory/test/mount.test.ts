@@ -559,23 +559,6 @@ describe('mountMemoryUi shell', () => {
     expect(api.getPlan.mock.calls).toEqual([]);
   });
 
-  it('shows the focus chip when scoped, and clearing it sets scope all', async () => {
-    const c = makeContainer();
-    const setScope = vi.fn(async () => plan());
-    // The cache holds the all-lists plan and the persisted focus; Today is the focused view of it.
-    const scoped = { ...plan(), focus: 1, lists: [{ id: 1, name: 'Psalms', passageCount: 0, verseCount: 0 }] };
-    const api = fakeApi({ getPlan: vi.fn(async () => scoped), setScope });
-    mountMemoryUi(c, { api, subscribe: fakeBus().subscribe });
-    await flush();
-    // The chip belongs to the Practice tab.
-    expect(c.querySelector('.sm-shell-chip')).toBeNull();
-    c.querySelector<HTMLElement>('[role="tab"]:nth-child(2)')!.click();
-    await flush();
-    expect(c.querySelector('.sm-shell-chip')!.textContent).toContain('Focus: Psalms');
-    c.querySelector<HTMLElement>('.sm-shell-chip-clear')!.click();
-    await flush();
-    expect(setScope).toHaveBeenCalledWith({ scope: { kind: 'all' } });
-  });
 
   it('has no chip when focus is all lists', async () => {
     const c = makeContainer();

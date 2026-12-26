@@ -315,7 +315,7 @@ export function mountMemoryUi(container: HTMLElement, options: MemoryUiOptions):
       // The new-verse cap counts every list; the queue follows the flow's list, else the focus.
       const plan = scopedView(all, flowScope(flow, all.focus ?? 'all'), host.now());
       const startedToday = countStartedToday(all.passages, host.now());
-      const opts = flow.kind === 'today' ? { startedToday } : {};
+      const opts = flow.kind === 'today' || flow.kind === 'run' ? { startedToday } : {};
       const target = planNextTarget(plan, flow, host.now(), Math.random, opts);
       if (!target) {
         announce(tr('memory.ui.settings.nothingElseToPractice', 'Nothing else to practice right now.'));

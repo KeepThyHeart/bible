@@ -704,5 +704,9 @@
   "memory.ui.home.totalLearn": "Por aprender",
   "memory.ui.home.totalReview": "Por repasar",
   "memory.ui.home.totalLearned": "Aprendidos",
-  "memory.ui.home.totalUnit": "{count, plural, one {versículo} other {versículos}}"
+  "memory.ui.home.totalUnit": "{count, plural, one {versículo} other {versículos}}",
+  "memory.ui.practice.timeLeft": "{time} left",
+  "memory.ui.practice.timeProgress": "Practice time",
+  "memory.ui.practice.timeUp": "Time is up for this round.",
+  "memory.ui.practice.runOut": "Nothing else to practice right now."
 }

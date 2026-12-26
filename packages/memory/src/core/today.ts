@@ -9,6 +9,7 @@ import type { PassageView, Rung, RungView } from './types';
 import { RUNG_ORDER } from './types';
 import { isActivitySatisfied, isOptionalRung, WELL_LEARNED_LEVEL } from './ladder';
 import { localDayStart } from './status';
+import type { PracticeSettings } from './practiceSettings';
 
 /** Most brand-new verses started per local day. */
 export const MAX_NEW_PER_DAY = 3;
@@ -388,4 +389,134 @@ export function anywayOrder(
     ? entries.filter((e) => e.info.status !== 'new' && e.info.status !== 'learning' && !e.info.dueNow).sort(byDueThenAdded)
     : [];
   return [...due, ...learning, ...rest].map((e) => toItem(e, 'review')).concat(fresh.map((e) => toItem(e, 'new')));
+}
+
+// ---------------------------------------------------------------------------
+// The timed run (task 0287): Auto and Custom
+// ---------------------------------------------------------------------------
+
+export interface RunOptions {
+  settings: Pick<PracticeSettings, 'mode' | 'verses' | 'activities'>;
+  /** A list page: only this list, paused or not. Absent: Home, which skips paused lists (Custom may include them). */
+  listId?: number;
+  /** Custom on Home: the lists to draw from (see `resolvePracticeLists`). */
+  lists?: ReadonlySet<number>;
+  /** Lists that are paused (Auto and Home counts skip them). */
+  paused?: ReadonlySet<number>;
+  /** Items already served in this run: `"{passageId}:{rung}"` keys. */
+  visited?: ReadonlySet<string>;
+  /** Verses started today across every list (the new-verse cap). */
+  startedToday?: number;
+}
+
+/** The key a run records for a served item. */
+export const runKey = (passageId: number, rung: Rung): string => `${passageId}:${rung}`;
+
+function visitedPassageIds(visited: ReadonlySet<string>): Set<number> {
+  const out = new Set<number>();
+  for (const k of visited) out.add(Number(k.slice(0, k.indexOf(':'))));
+  return out;
+}
+
+/** The pool a run draws from. */
+function runPool(passages: readonly PassageView[], opts: RunOptions): PassageView[] {
+  if (opts.listId !== undefined) return passages.filter((pv) => pv.passage.collectionId === opts.listId);
+  if (opts.settings.mode === 'custom' && opts.lists) return passages.filter((pv) => opts.lists!.has(pv.passage.collectionId));
+  const paused = opts.paused;
+  return paused && paused.size > 0 ? passages.filter((pv) => !paused.has(pv.passage.collectionId)) : [...passages];
+}
+
+/**
+ * What a run serves next, in order, minus what it already served.
+ *
+ * Auto: due reviews, new verses (up to three a day over all lists), then verses still being learned, then
+ * more new verses (`todayQueue`, then `anywayOrder`); a verse comes up once. Learned verses that are not
+ * due are left alone. Inside one list, reviews alternate with learning.
+ *
+ * Custom: the verse order of its Verses choice, each verse once per checked activity that applies to it.
+ */
+export function runQueue(passages: readonly PassageView[], now: number, opts: RunOptions): TodayItem[] {
+  const visited = opts.visited ?? new Set<string>();
+  const pool = runPool(passages, opts);
+  if (opts.settings.mode === 'auto') {
+    const seen = visitedPassageIds(visited);
+    const q = todayQueue(pool, now, {
+      skipped: seen,
+      mix: opts.listId !== undefined,
+      ...(opts.startedToday !== undefined ? { startedToday: opts.startedToday } : {}),
+    });
+    const head = q.items;
+    const have = new Set([...seen, ...head.map((i) => i.passageId)]);
+    const tail = anywayOrder(pool, now, have);
+    return [...head, ...tail];
+  }
+  return customRunQueue(pool, now, opts, visited);
+}
+
+function customRunQueue(pool: readonly PassageView[], now: number, opts: RunOptions, visited: ReadonlySet<string>): TodayItem[] {
+  const dayStart = startOfLocalDay(now);
+  const entries: Entry[] = pool.map((pv) => ({ pv, info: verseStatus(pv, now, dayStart), rung: null }));
+  const due = entries.filter((e) => e.info.status !== 'new' && e.info.dueNow).sort(byDueThenAdded);
+  const learning = (all: boolean): Entry[] =>
+    entries
+      .filter((e) => e.info.status === 'learning' && (all || !e.info.dueNow))
+      .sort((a, b) => finishedFraction(b.pv.rungs) - finishedFraction(a.pv.rungs) || byPosition(a, b));
+  const fresh = mergeNewByList(entries.filter((e) => e.info.status === 'new'));
+  const known = entries.filter((e) => e.info.status === 'known' && !e.info.dueNow).sort(byDueThenAdded);
+  const startedToday = opts.startedToday ?? entries.filter((e) => e.info.startedToday).length;
+  const room = Math.max(0, MAX_NEW_PER_DAY - startedToday);
+
+  let order: { e: Entry; kind: 'review' | 'new' }[];
+  const rev = (xs: Entry[]) => xs.map((e) => ({ e, kind: 'review' as const }));
+  const nw = (xs: Entry[]) => xs.map((e) => ({ e, kind: 'new' as const }));
+  switch (opts.settings.verses) {
+    case 'review':
+      order = [...rev(due), ...rev(known)];
+      break;
+    case 'new': {
+      const learningAll = learning(true);
+      order = [...nw(fresh.slice(0, room)), ...rev(learningAll), ...nw(fresh.slice(room))];
+      break;
+    }
+    default: {
+      const dueIds = new Set(due.map((e) => e.pv.passage.id));
+      order = [...rev(due), ...rev(learning(false).filter((e) => !dueIds.has(e.pv.passage.id))), ...nw(fresh.slice(0, room)), ...rev(known), ...nw(fresh.slice(room))];
+    }
+  }
+
+  const rungs = RUNG_ORDER.filter((r) => opts.settings.activities.includes(r));
+  const out: TodayItem[] = [];
+  for (const { e, kind } of order) {
+    for (const rung of rungs) {
+      const rv = e.pv.rungs.find((r) => r.rung === rung);
+      if (!rv || !rv.applicable) continue;
+      if (visited.has(runKey(e.pv.passage.id, rung))) continue;
+      out.push({ ...toItem({ ...e, rung }, kind), rung });
+    }
+  }
+  return out;
+}
+
+/** The two numbers on the Start practicing card: verses to review and new verses, by verse count. */
+export function runCounts(
+  passages: readonly PassageView[],
+  now: number,
+  opts: RunOptions,
+): { review: number; new: number } {
+  if (opts.settings.mode === 'auto') {
+    const q = todayQueue(runPool(passages, opts), now, {
+      mix: opts.listId !== undefined,
+      ...(opts.startedToday !== undefined ? { startedToday: opts.startedToday } : {}),
+    });
+    return { review: q.reviewCount, new: q.newCount };
+  }
+  const items = runQueue(passages, now, { ...opts, visited: new Set() });
+  const seen = new Set<number>();
+  const out = { review: 0, new: 0 };
+  for (const i of items) {
+    if (seen.has(i.passageId)) continue;
+    seen.add(i.passageId);
+    out[i.kind === 'new' ? 'new' : 'review'] += i.verseCount;
+  }
+  return out;
 }

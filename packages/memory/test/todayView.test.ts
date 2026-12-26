@@ -260,21 +260,6 @@ describe('Today: A3 first open', () => {
   });
 });
 
-describe('Today: empty focus', () => {
-  it('names the focused list and offers to practice from all lists', async () => {
-    const p = plan([], { scope: 2, lists: [{ id: 1, name: 'Default', passageCount: 3, verseCount: 3 }, { id: 2, name: 'Kids', passageCount: 0, verseCount: 0 }] });
-    host.handlers.setScope = () => ({ ok: true, data: p });
-    const root = mount(p);
-    expect(text(root.querySelector('h2')!)).toBe('No verses in Kids yet');
-    expect(root.querySelector('#sm-add-reference')).not.toBeNull();
-    byLabel(root, 'Practice from all lists')!.click();
-    await settle();
-    expect(host.requests[0]).toMatchObject({ type: 'setScope', scope: { kind: 'all' } });
-    expect(host.reloads).toBe(1);
-    expect(host.announcements).toContain('Practice now follows all your lists.');
-  });
-});
-
 describe('Today: rows that moved to Home', () => {
   it('shows no reminders or just-added row (they are on Home now)', () => {
     const root = mount(plan([due(1, 'Psalm 23')]), { reminders: { waiting: 2 }, justAdded: { passageId: 9, reference: 'John 3:16' } });

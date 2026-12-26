@@ -26,6 +26,7 @@
  * the four-state one.
  */
 
+import type { PracticeSettings } from './practiceSettings';
 import type {
   CardStackView,
   PushCardSettings,
@@ -325,6 +326,8 @@ export interface PlanView {
   reciteDueCount: number;
   /** The persisted scope (the Today focus), also present on a `getPlan({ scope: all })` reply. */
   focus?: 'all' | number;
+  /** The Start practicing card's saved choices (task 0287). */
+  practice?: PracticeSettings;
   /** Random per service instance; with `version` it orders plan snapshots for the UI cache. */
   epoch?: string;
   /** Per-instance counter, captured before the plan's first read. */
@@ -855,7 +858,7 @@ export type PanelRequest =
   | { type: 'deleteList'; id: number; movePassagesTo: number }
   | { type: 'getListPracticeStats'; id: number }
   | { type: 'movePassage'; passageId: number; collectionId: number }
-  | { type: 'setScope'; scope: Scope }
+  | { type: 'setPracticeSettings'; settings: PracticeSettings }
   | {
       type: 'startRecite';
       source: { kind: 'passage'; passageId: number } | { kind: 'due' };
@@ -952,7 +955,7 @@ export interface RequestMap {
   /** `total` non-deleted passages in the list; `practiced` have at least one attempt. */
   getListPracticeStats: { total: number; practiced: number };
   movePassage: PlanView;
-  setScope: PlanView;
+  setPracticeSettings: PlanView;
   startRecite: ReciteStateView;
   reciteControl: ReciteStateView;
   getReciteState: ReciteStateView | null;

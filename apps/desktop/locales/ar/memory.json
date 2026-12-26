@@ -704,5 +704,9 @@
   "memory.ui.home.totalLearn": "للحفظ",
   "memory.ui.home.totalReview": "للمراجعة",
   "memory.ui.home.totalLearned": "محفوظة",
-  "memory.ui.home.totalUnit": "{count, plural, zero {آية} one {آية} two {آيتان} few {آيات} many {آيةً} other {آية}}"
+  "memory.ui.home.totalUnit": "{count, plural, zero {آية} one {آية} two {آيتان} few {آيات} many {آيةً} other {آية}}",
+  "memory.ui.practice.timeLeft": "{time} left",
+  "memory.ui.practice.timeProgress": "Practice time",
+  "memory.ui.practice.timeUp": "Time is up for this round.",
+  "memory.ui.practice.runOut": "Nothing else to practice right now."
 }

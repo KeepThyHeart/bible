@@ -95,21 +95,6 @@ describe('renderLists', () => {
     expect(opts.lists).toHaveLength(2);
   });
 
-  it('the list menu sets and clears the Practice focus', async () => {
-    let root = mount(plan(), 1);
-    const open = (r: ParentNode, idx: number, label: string) => {
-      (r.querySelectorAll('.sm-list-row')[idx]!.querySelector('.sm-menu-btn') as HTMLButtonElement).click();
-      return Array.from(r.querySelectorAll('.sm-list-row')[idx]!.querySelectorAll('.sm-menu-item')).find((b) => text(b) === label) as HTMLButtonElement;
-    };
-    open(root, 1, 'Practice only this list').click();
-    await flush();
-    expect(host.requests.at(-1)).toEqual({ type: 'setScope', scope: { kind: 'list', id: 2 } });
-    container.innerHTML = '';
-    root = mount(plan({ focus: 2 }), 1);
-    open(root, 1, 'Practice from all lists').click();
-    await flush();
-    expect(host.requests.at(-1)).toEqual({ type: 'setScope', scope: { kind: 'all' } });
-  });
 
   it('deleting the only list is refused without a request', () => {
     const one = makePlan({ lists: [LISTS[0]!], passages: [mk(1, 1, 'A')] });

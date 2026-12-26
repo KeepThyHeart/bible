@@ -166,7 +166,7 @@ const METHODS = {
   deleteList: true,
   getListPracticeStats: true,
   movePassage: true,
-  setScope: true,
+  setPracticeSettings: true,
   startRecite: true,
   reciteControl: true,
   getReciteState: true,

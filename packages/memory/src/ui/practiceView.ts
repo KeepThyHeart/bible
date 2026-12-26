@@ -80,6 +80,7 @@ import type { HiddenWords } from './stepResult';
 import { tr } from './i18n';
 import { scopedView } from './dataCache';
 import { flowRemaining, flowScope, planNextTarget } from './flows';
+import { runKey } from '../core/today';
 import type { PracticeTarget } from './flows';
 import { queueBar } from './queueBar';
 import { MAX_NEW_PER_DAY, countStartedToday } from '../core/today';
@@ -219,6 +220,11 @@ export class PracticeView {
   mount(container: HTMLElement): void {
     container.appendChild(this.root);
     this.root.ownerDocument.addEventListener('keydown', this.onDocumentKey);
+    if (this.flow.kind === 'run') {
+      this.root.ownerDocument.addEventListener('visibilitychange', this.onVisibility);
+      if (!this.root.ownerDocument.hidden) this.flow.clock.resume(this.host.now());
+      this.startClockTick();
+    }
     this.render();
     void this.loadContext();
     void this.loadPassageView();
@@ -251,8 +257,29 @@ export class PracticeView {
     void this.endSession();
   };
 
+  /** The run clock counts only while the window is visible (and this screen is open). */
+  private readonly onVisibility = (): void => {
+    if (this.flow.kind !== 'run' || this.disposed) return;
+    if (this.root.ownerDocument.hidden) this.flow.clock.pause(this.host.now());
+    else this.flow.clock.resume(this.host.now());
+  };
+
+  /** Redraws the time left once a second while the run's clock is open. */
+  private startClockTick(): void {
+    if (this.flow.kind !== 'run') return;
+    const flow = this.flow;
+    const id = window.setInterval(() => {
+      if (this.disposed) return;
+      this.renderQueue(flow, this.lastQueueLeft);
+    }, 1000);
+    this.timers.add(id);
+  }
+  private lastQueueLeft: number | null = null;
+
   destroy(): void {
     this.disposed = true;
+    if (this.flow.kind === 'run') this.flow.clock.pause(this.host.now());
+    this.root.ownerDocument.removeEventListener('visibilitychange', this.onVisibility);
     this.root.ownerDocument.removeEventListener('keydown', this.onDocumentKey);
     this.layoutObserver?.disconnect();
     this.layoutObserver = null;
@@ -509,6 +536,10 @@ export class PracticeView {
         return f.skipped.includes(id) ? f : { ...f, skipped: [...f.skipped, id] };
       case 'verse':
         return f;
+      case 'run': {
+        const key = runKey(id, this.session.rung);
+        return f.done.includes(key) ? f : { ...f, done: [...f.done, key] };
+      }
       default:
         return f.visited.includes(id) ? f : { ...f, visited: [...f.visited, id] };
     }
@@ -1925,6 +1956,8 @@ export class PracticeView {
         return flow.skipped.length;
       case 'verse':
         return 0;
+      case 'run':
+        return flow.done.length;
       default:
         return flow.visited.length;
     }
@@ -1936,7 +1969,7 @@ export class PracticeView {
   private async loadQueue(): Promise<void> {
     if (this.flow.kind === 'verse') return;
     this.renderQueue(this.flow, null);
-    if (this.flow.kind !== 'today' && this.flow.kind !== 'anyway') return;
+    if (this.flow.kind !== 'today' && this.flow.kind !== 'anyway' && this.flow.kind !== 'run') return;
     const snap = await this.snapshotFlow(this.flow, false);
     if (this.disposed || snap === null) return;
     this.renderQueue(this.flow, snap.left);
@@ -1945,10 +1978,14 @@ export class PracticeView {
   /** `left` null: only "{n} done". */
   private renderQueue(flow: Flow, left: number | null): void {
     if (flow.kind === 'verse') return;
+    this.lastQueueLeft = left;
     this.queueEl.hidden = false;
     const startTotal = flow.startTotal;
+    // A timed run shows the time left, not the verses left.
+    const time =
+      flow.kind === 'run' ? { remainingMs: flow.clock.remainingAt(this.host.now()), budgetMs: flow.clock.budgetMs } : undefined;
     replace(this.queueEl, [
-      queueBar({ done: this.doneCount(flow), left, ...(startTotal !== undefined ? { startTotal } : {}) }),
+      queueBar({ done: this.doneCount(flow), left, ...(startTotal !== undefined ? { startTotal } : {}), ...(time ? { time } : {}) }),
     ]);
   }
 
@@ -1972,7 +2009,7 @@ export class PracticeView {
       }
       const now = this.host.now();
       const plan = scopedView(all, flowScope(flow, all.focus ?? 'all'), now);
-      const opts = flow.kind === 'today' ? { startedToday: countStartedToday(all.passages, now) } : {};
+      const opts = flow.kind === 'today' || flow.kind === 'run' ? { startedToday: countStartedToday(all.passages, now) } : {};
       return {
         left: flowRemaining(plan, flow, now, opts),
         target: wantTarget ? planNextTarget(plan, flow, now, Math.random, opts) : null,
@@ -1982,7 +2019,7 @@ export class PracticeView {
     const reply = await this.host.request(scope === 'all' ? { type: 'getPlan' } : { type: 'getPlan', scope: { kind: 'list', id: scope } });
     if (!reply.ok) return null;
     let startedToday: number | undefined;
-    if (flow.kind === 'today') {
+    if (flow.kind === 'today' || flow.kind === 'run') {
       const all = reply.data.scope === 'all' ? reply : await this.host.request({ type: 'getPlan', scope: { kind: 'all' } });
       // The cap counts every list; if they cannot be read, treat it as reached rather than undercount.
       startedToday = all.ok ? countStartedToday(all.data.passages, this.host.now()) : MAX_NEW_PER_DAY;
@@ -2057,7 +2094,7 @@ export class PracticeView {
     }
     // Today and "anyway" count what is left, which needs the plan; open-ended flows say plain
     // Continue at once (and show this verse as done) and learn their next target when the plan arrives.
-    const counted = this.flow.kind === 'today' || this.flow.kind === 'anyway';
+    const counted = this.flow.kind === 'today' || this.flow.kind === 'anyway' || this.flow.kind === 'run';
     if (!counted) {
       this.renderQueue(next, null);
       show(null, null);
@@ -2066,12 +2103,14 @@ export class PracticeView {
       const snap = await this.snapshotFlow(next, true);
       if (this.disposed || this.summary !== summary || epoch !== this.renderEpoch) return;
       if (counted) {
-        show(snap === null ? 0 : (snap.left ?? 0), snap?.target ?? null);
+        // A timed run whose time is up finishes this verse and stops: no next verse, no countdown.
+        const timeUp = this.flow.kind === 'run' && this.flow.clock.expiredAt(this.host.now());
+        show(snap === null || timeUp ? 0 : (snap.left ?? 0), snap === null || timeUp ? null : snap.target);
       } else if (snap !== null && snap.target !== null) {
         this.plannedTarget = snap.target;
         this.maybeStartCountdown(buttonsEl, autoLine, section, next, snap.target, perfect);
       }
-      if (snap !== null && (this.flow.kind === 'today' || this.flow.kind === 'anyway')) this.renderQueue(next, snap.left);
+      if (snap !== null && (this.flow.kind === 'today' || this.flow.kind === 'anyway' || this.flow.kind === 'run')) this.renderQueue(next, snap.left);
     })();
   }
 
@@ -2104,6 +2143,12 @@ export class PracticeView {
       primary = button(tr('memory.ui.practice.done', 'Done'), () => void this.endSession(), {
         class: 'sm-btn sm-btn-primary',
       });
+      if (this.flow.kind === 'run') {
+        autoLine.hidden = false;
+        autoLine.textContent = this.flow.clock.expiredAt(this.host.now())
+          ? tr('memory.ui.practice.timeUp', 'Time is up for this round.')
+          : tr('memory.ui.practice.runOut', 'Nothing else to practice right now.');
+      }
     }
     buttonsEl.appendChild(primary);
     buttonsEl.appendChild(

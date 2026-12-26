@@ -5,6 +5,7 @@
  * go; a list with practice history also asks for its name to be typed.
  */
 
+import { DEFAULT_PRACTICE_SETTINGS } from '../core/practiceSettings';
 import type { ListSummary } from '../core/types';
 import { button, el, focusQuietly, replace } from './dom';
 import { errorBanner } from './components';
@@ -197,20 +198,26 @@ export function deleteList(host: PanelHost, list: ListSummary, lists: ListSummar
   });
 }
 
-/** Makes Practice follow this list (the persisted scope), or clears it back to all lists. */
-export function setFocus(host: PanelHost, list: ListSummary | null): Promise<void> {
-  return host.request({ type: 'setScope', scope: list ? { kind: 'list', id: list.id } : { kind: 'all' } }).then((reply) => {
-    if (!reply.ok) {
-      failure(host, reply.error);
-      return;
-    }
-    host.announce(
-      list
-        ? tr('memory.ui.lists.focusSet', 'Practice now follows {name}.', { name: list.name })
-        : tr('memory.ui.lists.focusCleared', 'Practice now follows all your lists.'),
-    );
-    host.reload();
-  });
+/** Makes Practice follow this list (Custom with only that list), or back to Auto over all lists. */
+export async function setFocus(host: PanelHost, list: ListSummary | null): Promise<void> {
+  const current = await host.request({ type: 'getPlan' });
+  if (!current.ok) {
+    failure(host, current.error);
+    return;
+  }
+  const base = current.data.practice ?? DEFAULT_PRACTICE_SETTINGS;
+  const settings = list ? { ...base, mode: 'custom' as const, lists: [list.name] } : { ...base, mode: 'auto' as const, lists: null };
+  const reply = await host.request({ type: 'setPracticeSettings', settings });
+  if (!reply.ok) {
+    failure(host, reply.error);
+    return;
+  }
+  host.announce(
+    list
+      ? tr('memory.ui.lists.focusSet', 'Practice now follows {name}.', { name: list.name })
+      : tr('memory.ui.lists.focusCleared', 'Practice now follows all your lists.'),
+  );
+  host.reload();
 }
 
 /** The small menu of a list chip. `focused` = Practice currently follows this list. */

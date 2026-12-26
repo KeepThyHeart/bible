@@ -100,6 +100,36 @@ describe('status', () => {
     expect(openApp).toHaveBeenCalledTimes(1);
   });
 
+  it('practice settings: default, saved, and following a list rename', async () => {
+    const { svc } = await startTestService();
+    expect((await svc.getPlan()).practice).toMatchObject({ minutes: 10, mode: 'auto' });
+    const list = (await svc.createList({ name: 'Psalms' })).lists.find((l) => l.name === 'Psalms')!;
+    const saved = await svc.setPracticeSettings({ settings: { minutes: 20, mode: 'custom', verses: 'review', activities: ['blanks'], lists: ['psalms'] } });
+    expect(saved.practice).toMatchObject({ minutes: 20, mode: 'custom', verses: 'review', lists: ['psalms'] });
+    await svc.renameList({ id: list.id, name: 'Songs' });
+    expect((await svc.getPlan()).practice!.lists).toEqual(['Songs']);
+    // junk is repaired, not stored
+    const bad = await svc.setPracticeSettings({ settings: { minutes: 99, mode: 'x' } as never });
+    expect(bad.practice).toMatchObject({ minutes: 10, mode: 'auto' });
+  });
+
+  it('an old Practice focus becomes Custom with that list, once, and the scope is cleared', async () => {
+    const first = await startTestService();
+    const other = (await first.svc.createList({ name: 'Other' })).lists.find((l) => l.name === 'Other')!;
+    await first.sql.run(`INSERT OR REPLACE INTO memory_setting (key, value) VALUES ('practiceScope', ?)`, [JSON.stringify({ kind: 'list', id: other.id })]);
+    first.svc.dispose();
+    const second = await startTestService({ db: first.db });
+    const plan = await second.svc.getPlan();
+    expect(plan.practice).toMatchObject({ mode: 'custom', lists: ['Other'] });
+    expect(plan.focus).toBe('all');
+    const row = await second.sql.queryOne<{ value: string }>(`SELECT value FROM memory_setting WHERE key = 'practiceScope'`);
+    expect(JSON.parse(row!.value)).toEqual({ kind: 'all' });
+    // a second start changes nothing
+    second.svc.dispose();
+    const third = await startTestService({ db: first.db });
+    expect((await third.svc.getPlan()).practice).toMatchObject({ mode: 'custom', lists: ['Other'] });
+  });
+
   it('the badge ignores the old Practice focus, and pausing a list refreshes it', async () => {
     const { svc, db, pushes } = await startTestService();
     const statuses = () => pushes.filter((p) => p.type === 'status');
@@ -109,8 +139,9 @@ describe('status', () => {
     await svc.removePassage({ passageId: 999 }); // refresh: the due verse in Default counts
     expect(statuses().pop()).toEqual({ type: 'status', status: { due: 1, waiting: 0 } });
 
-    await svc.setScope({ scope: { kind: 'list', id: other.id } });
-    expect(await svc.getStatus()).toEqual({ due: 1, waiting: 0 });
+    await svc.setPracticeSettings({ settings: { minutes: 10, mode: 'custom', verses: 'both', activities: ['blanks'], lists: ['Other'] } });
+    expect(await svc.getStatus()).toEqual({ due: 1, waiting: 0 }); // the badge never followed Custom
+    expect(other.id).toBeGreaterThan(0);
 
     const first = (await svc.getPlan()).lists.find((l) => l.name !== 'Other')!;
     await svc.setListPaused({ id: first.id, paused: true });
@@ -155,15 +186,15 @@ describe('status', () => {
       expect(await svc.practiceDue()).toEqual({ due: true });
     });
 
-    it('ignores a due verse outside the focus', async () => {
+    it('ignores a due verse in a paused list', async () => {
       const { svc, db } = await startTestService({ now: () => NOW });
       await svc.addVerses({ verseIds: [43003016] });
       await practiseAll(db, NOW - 2 * DAY);
       await db.sql.run(`UPDATE memory_card SET due_at = ?`, [NOW - DAY]);
-      const other = (await svc.createList({ name: 'Other' })).lists.find((l) => l.name === 'Other')!;
-      await svc.setScope({ scope: { kind: 'list', id: other.id } });
+      const first = (await svc.getPlan()).lists[0]!;
+      await svc.setListPaused({ id: first.id, paused: true });
       expect(await svc.practiceDue()).toEqual({ due: false });
-      await svc.setScope({ scope: { kind: 'all' } });
+      await svc.setListPaused({ id: first.id, paused: false });
       expect(await svc.practiceDue()).toEqual({ due: true });
     });
 
@@ -175,11 +206,10 @@ describe('status', () => {
       await svc.addVerses({ verseIds: [45008028] });
       await practiseAll(db, NOW - 60_000);
       await db.sql.run(`UPDATE memory_card SET due_at = ?`, [NOW + DAY]);
-      // A brand-new verse in the focused list: over the cap, so not today.
+      // A brand-new verse in another list: over the cap, so not today.
       const other = (await svc.createList({ name: 'Other' })).lists.find((l) => l.name === 'Other')!;
       const added = await svc.addVerses({ verseIds: [50004013] });
       await svc.movePassage({ passageId: added.passageId, collectionId: other.id });
-      await svc.setScope({ scope: { kind: 'list', id: other.id } });
       expect(await svc.practiceDue()).toEqual({ due: false });
     });
   });
@@ -529,23 +559,13 @@ describe('multiple lists through the panel protocol', () => {
     expect(allScope.passages).toHaveLength(2);
     expect(allScope.scope).toBe('all');
 
-    const scoped = await deliver<PlanView>(svc, {
-      type: 'setScope',
-      scope: { kind: 'list', id: secondList!.id },
-    });
-    // The reply is built with scope all (the UI cache applies it as it is) and
-    // names the new focus.
-    expect(scoped.passages).toHaveLength(2);
-    expect(scoped.scope).toBe('all');
-    expect(scoped.focus).toBe(secondList!.id);
-
-    // The scope is persisted, so the next `getPlan` (a fresh panel opening,
-    // say) still sees just this list without setting scope again.
-    const focused = await deliver<PlanView>(svc, { type: 'getPlan' });
-    expect(focused.passages).toHaveLength(1);
-    expect(focused.passages[0]!.passage.reference).toBe('John 3:16');
-    expect(focused.collectionName).toBe('Topical verses');
-    expect(focused.scope).toBe(secondList!.id);
+    // An explicit scope narrows one read; the next plain read is all lists again.
+    const one = await deliver<PlanView>(svc, { type: 'getPlan', scope: { kind: 'list', id: secondList!.id } });
+    expect(one.passages).toHaveLength(1);
+    expect(one.passages[0]!.passage.reference).toBe('John 3:16');
+    expect(one.collectionName).toBe('Topical verses');
+    expect(one.scope).toBe(secondList!.id);
+    expect((await deliver<PlanView>(svc, { type: 'getPlan' })).passages).toHaveLength(2);
   });
 
   it('persists the passage sort order over the protocol, broadcasts planChanged, and reports it on the plan', async () => {
@@ -624,31 +644,6 @@ describe('multiple lists through the panel protocol', () => {
       [card!.id, 1_700_000_000_000],
     );
     expect(await deliver(svc, { type: 'getListPracticeStats', id: plan.collectionId })).toEqual({ total: 2, practiced: 1 });
-  });
-
-  it('falls back to scope "all" once the scoped list is deleted out from under the panel', async () => {
-    const { svc } = await activateWithStore();
-    const plan = await deliver<PlanView>(svc, { type: 'getPlan' });
-    const defaultListId = plan.collectionId;
-
-    const created = await deliver<PlanView>(svc, { type: 'createList', name: 'Temp' });
-    const tempList = created.lists.find((l) => l.name === 'Temp')!;
-
-    const scoped = await deliver<PlanView>(svc, {
-      type: 'setScope',
-      scope: { kind: 'list', id: tempList.id },
-    });
-    expect(scoped.focus).toBe(tempList.id);
-
-    // Simulated as if a different call path deleted the scoped list.
-    await deliver<PlanView>(svc, {
-      type: 'deleteList',
-      id: tempList.id,
-      movePassagesTo: defaultListId,
-    });
-
-    const after = await deliver<PlanView>(svc, { type: 'getPlan' });
-    expect(after.scope).toBe('all');
   });
 
   it('the same reference in two lists is two independent passage rows with independent progress', async () => {
@@ -1066,20 +1061,18 @@ describe('0219 queue support', () => {
   const attempt = (db: MemorySql, card: number, at: number) =>
     db.run('INSERT INTO memory_attempt (card_id, at, score, correct_first, total_steps, tier) VALUES (?, ?, 1, 1, 1, 0)', [card, at]);
 
-  it('getPlan({ scope }) overrides for one call and is not persisted', async () => {
+  it('getPlan({ scope }) narrows one call and is never persisted', async () => {
     const { svc, sql } = await startTestService();
     const first = (await svc.getPlan()).lists[0]!.id;
     const second = (await svc.createList({ name: 'Two' })).lists.find((l) => l.name === 'Two')!.id;
     await seed(sql, first, 'John 3:16', 43003016);
     await seed(sql, second, 'John 3:17', 43003017);
-    await svc.setScope({ scope: { kind: 'list', id: second } });
-    expect((await svc.getPlan()).passages.map((p) => p.passage.reference)).toEqual(['John 3:17']);
-    const all = await svc.getPlan({ scope: { kind: 'all' } });
-    expect(all.scope).toBe('all');
-    expect(all.passages).toHaveLength(2);
+    const one = await svc.getPlan({ scope: { kind: 'list', id: second } });
+    expect(one.passages.map((p) => p.passage.reference)).toEqual(['John 3:17']);
+    expect(one.scope).toBe(second);
     const again = await svc.getPlan();
-    expect(again.scope).toBe(second);
-    expect(again.passages).toHaveLength(1);
+    expect(again.scope).toBe('all');
+    expect(again.passages).toHaveLength(2);
   });
 
   it('addPassage puts the verse in an explicit collectionId, else falls back', async () => {

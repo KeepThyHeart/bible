@@ -19,13 +19,48 @@ export interface QueueBarInput {
   left: number | null;
   /** The total recorded when the flow started, if any. */
   startTotal?: number;
+  /** A timed run: time left replaces verses left. */
+  time?: { remainingMs: number; budgetMs: number };
 }
 
 /** Most segments drawn; a longer queue is shown as a plain proportional fill. */
 const MAX_SEGMENTS = 30;
 
+/** "4:07" for a time left, rounded up to the second. */
+export function formatClock(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function timeBar(done: number, time: { remainingMs: number; budgetMs: number }): HTMLElement {
+  const text = tr('memory.ui.practice.timeLeft', '{time} left', { time: formatClock(time.remainingMs) });
+  const used = time.budgetMs > 0 ? Math.min(100, ((time.budgetMs - time.remainingMs) / time.budgetMs) * 100) : 100;
+  return el('div', { class: 'sm-queue-bar sm-queue-time' }, [
+    el('span', { class: 'sm-queue-text', text }),
+    el(
+      'div',
+      {
+        class: 'sm-queue-track',
+        attrs: {
+          role: 'progressbar',
+          'aria-label': tr('memory.ui.practice.timeProgress', 'Practice time'),
+          'aria-valuemin': '0',
+          'aria-valuemax': String(Math.round(time.budgetMs / 1000)),
+          'aria-valuenow': String(Math.round((time.budgetMs - time.remainingMs) / 1000)),
+          'aria-valuetext': text,
+        },
+      },
+      [el('span', { class: 'sm-queue-fill', style: { width: `${used}%` } })],
+    ),
+    el('span', { class: 'sm-queue-text sm-queue-done', text: tr('memory.ui.practice.queueDoneOnly', '{count} done', { count: done }) }),
+  ]);
+}
+
 export function queueBar(input: QueueBarInput): HTMLElement {
   const done = Math.max(0, input.done);
+  if (input.time) return timeBar(done, input.time);
 
   if (input.left === null) {
     return el('div', { class: 'sm-queue-bar' }, [

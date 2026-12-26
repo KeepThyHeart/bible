@@ -704,5 +704,9 @@
   "memory.ui.home.totalLearn": "⟦Ţø ļéåŕñ ··⟧",
   "memory.ui.home.totalReview": "⟦Ţø ŕéṽîéŵ ··⟧",
   "memory.ui.home.totalLearned": "⟦Ļéåŕñéð ··⟧",
-  "memory.ui.home.totalUnit": "⟦{count, plural, one {verse} other {verses}} ··⟧"
+  "memory.ui.home.totalUnit": "⟦{count, plural, one {verse} other {verses}} ··⟧",
+  "memory.ui.practice.timeLeft": "⟦{time} ļéƒţ ··⟧",
+  "memory.ui.practice.timeProgress": "⟦Þŕåçţîçé ţîɱé ···⟧",
+  "memory.ui.practice.timeUp": "⟦Ţîɱé îš üþ ƒøŕ ţĥîš ŕøüñð. ·······⟧",
+  "memory.ui.practice.runOut": "⟦Ñøţĥîñĝ éļšé ţø þŕåçţîçé ŕîĝĥţ ñøŵ. ··········⟧"
 }

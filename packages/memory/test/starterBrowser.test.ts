@@ -194,7 +194,7 @@ describe('starter browser: preview', () => {
     const adds = host.requests.filter((r) => r.type === 'addPassage');
     expect(adds.map((r: any) => r.reference)).toEqual(set.references);
     expect(adds.every((r: any) => r.collectionId === 5)).toBe(true);
-    expect(host.requests.some((r) => r.type === 'setScope')).toBe(false);
+    expect(host.requests.some((r) => r.type === 'setPracticeSettings')).toBe(false);
     expect(host.reloads).toBe(1);
     expect(host.announcements).toEqual([`Created ${set.name} with ${set.references.length} verses.`]);
     expect(rowOf(root, set.key).querySelector('.sm-starter-tag')?.textContent).toBe('Added');

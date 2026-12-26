@@ -13,6 +13,8 @@
  */
 
 import type { Rung } from '../core/types';
+import type { PracticeSettings } from '../core/practiceSettings';
+import type { PracticeClock } from './practiceClock';
 
 export type Tab = 'home' | 'practice' | 'verses' | 'settings';
 /** My verses List filter: all lists, or one list's id. */
@@ -50,7 +52,12 @@ export type Flow =
   | { kind: 'anyway'; visited: readonly number[]; startTotal?: number; list?: number; all?: boolean }
   | { kind: 'mixed'; visited: readonly number[]; startTotal?: number }
   | { kind: 'activity'; rung: Rung; visited: readonly number[]; startTotal?: number }
-  | { kind: 'verse'; passageId: number };
+  | { kind: 'verse'; passageId: number }
+  /**
+   * A timed run from the Start practicing card (task 0287). `done` holds `"{passageId}:{rung}"` keys of
+   * what it already served; `list` keeps it inside one list page; `clock` is shared by every copy.
+   */
+  | { kind: 'run'; settings: PracticeSettings; done: readonly string[]; clock: PracticeClock; list?: number; startTotal?: number };
 
 export interface NavState {
   view: View;

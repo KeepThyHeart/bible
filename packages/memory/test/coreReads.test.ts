@@ -210,7 +210,7 @@ describe('plan pushes and versions', () => {
 });
 
 describe('mutation replies use scope all', () => {
-  it('builds every reply over all lists and names the focus', async () => {
+  it('builds every reply over all lists', async () => {
     const t = await startTestService();
     const [a, b] = await seed(t.sql, 2);
     const created = await call<PlanView>(t.svc, { type: 'createList', name: 'Second' });
@@ -221,15 +221,11 @@ describe('mutation replies use scope all', () => {
     expect(moved.scope).toBe('all');
     expect(moved.passages).toHaveLength(2);
 
-    const focused = await call<PlanView>(t.svc, { type: 'setScope', scope: { kind: 'list', id: second.id } });
-    expect(focused.scope).toBe('all');
-    expect(focused.focus).toBe(second.id);
-    expect(focused.passages).toHaveLength(2);
-    // A plain read still follows the focus; getPlan with an explicit scope also reports it.
-    expect((await call<PlanView>(t.svc, { type: 'getPlan' })).passages).toHaveLength(1);
-    const all = await call<PlanView>(t.svc, { type: 'getPlan', scope: { kind: 'all' } });
-    expect(all.passages).toHaveLength(2);
-    expect(all.focus).toBe(second.id);
+    // A plain read is all lists; getPlan with an explicit scope narrows that one call.
+    expect((await call<PlanView>(t.svc, { type: 'getPlan' })).passages).toHaveLength(2);
+    const one = await call<PlanView>(t.svc, { type: 'getPlan', scope: { kind: 'list', id: second.id } });
+    expect(one.passages).toHaveLength(1);
+    expect(one.focus).toBe('all');
 
     const renamed = await call<PlanView>(t.svc, { type: 'renameList', id: second.id, name: 'Renamed' });
     expect(renamed.scope).toBe('all');

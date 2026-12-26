@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  *
  * A database from before the redesign opens unchanged: same verses, statuses
- * derived from existing progress, today's queue per the spec, the focus kept,
+ * derived from existing progress, today's queue per the spec, the focus turned into a Custom choice,
  * and nothing migrated (task 0219, design.md section 6).
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -29,20 +29,22 @@ async function openFixture() {
 const refs = (items: Array<{ reference: string }>) => items.map((i) => i.reference);
 
 describe('a pre-redesign database', () => {
-  it('keeps the focus list and reports it in the plan', async () => {
-    const { svc } = await openFixture();
+  it('turns the old focus into Custom with that list, and clears it to all', async () => {
+    const { svc, db } = await openFixture();
     const plan = await svc.getPlan();
-    expect(plan.scope).toBe(1);
-    expect(plan.collectionName).toBe('Default');
+    expect(plan.scope).toBe('all');
+    expect(plan.focus).toBe('all');
+    expect(plan.practice).toMatchObject({ mode: 'custom', lists: ['Default'] });
     expect(plan.lists.map((l) => l.name)).toEqual(['Default', 'Psalms and more']);
+    expect(JSON.parse(db.host.queryOne<{ value: string }>(`SELECT value FROM memory_setting WHERE key = 'practiceScope'`)!.value)).toEqual({ kind: 'all' });
     // A one-off scope override does not persist.
-    expect((await svc.getPlan({ scope: { kind: 'all' } })).scope).toBe('all');
-    expect((await svc.getPlan()).scope).toBe(1);
+    expect((await svc.getPlan({ scope: { kind: 'list', id: 1 } })).scope).toBe(1);
+    expect((await svc.getPlan()).scope).toBe('all');
   });
 
   it('shows the same references, without the soft-deleted one', async () => {
     const { svc } = await openFixture();
-    const focus = await svc.getPlan();
+    const focus = await svc.getPlan({ scope: { kind: 'list', id: 1 } });
     expect(refs(focus.passages.map((p) => p.passage)).sort()).toEqual(
       [REFERENCES[P.learningDue], REFERENCES[P.carryDown], REFERENCES[P.fresh], REFERENCES[P.reset]].sort(),
     );
@@ -72,9 +74,9 @@ describe('a pre-redesign database', () => {
     }
   });
 
-  it("builds today's queue for the focus list only", async () => {
+  it("builds today's queue for one list", async () => {
     const { svc } = await openFixture();
-    const plan = await svc.getPlan();
+    const plan = await svc.getPlan({ scope: { kind: 'list', id: 1 } });
     const q = todayQueue(plan.passages, FIXTURE_NOW);
     // Due reviews first, then new verses oldest first.
     expect(q.items.map((i) => [i.reference, i.kind])).toEqual([
@@ -115,20 +117,19 @@ describe('a pre-redesign database', () => {
     const { db, svc, before } = await openFixture();
     await svc.getPlan();
     await svc.getPlan({ scope: { kind: 'all' } });
-    expect(rowCounts(db.host)).toEqual(before);
+    // (Converting the old focus writes one `practiceSettings` row.)
+    expect(rowCounts(db.host)).toEqual({ ...before, memory_setting: before.memory_setting + 1 });
     expect(Object.keys(before)).toEqual([...FIXTURE_TABLES]);
     expect(before.memory_collection).toBe(2);
     expect(before.memory_passage).toBe(7);
     // The soft-deleted passage and the reset history are still there.
     expect(db.host.queryOne<{ n: number }>(`SELECT COUNT(*) AS n FROM memory_passage WHERE deleted_at IS NOT NULL`)!.n).toBe(1);
-    expect(db.host.queryOne<{ value: string }>(`SELECT value FROM memory_setting WHERE key = 'practiceScope'`)!.value).toBe(
-      JSON.stringify({ kind: 'list', id: 1 }),
-    );
+    // (The old focus was converted to a Custom practice choice and cleared; nothing else changed.)
   });
 
-  it('renders Today with the counts text for the focus plan', async () => {
+  it('renders Today with the counts text for one list', async () => {
     const { svc } = await openFixture();
-    const plan: PlanView = await svc.getPlan();
+    const plan: PlanView = await svc.getPlan({ scope: { kind: 'list', id: 1 } });
     const host: PanelHost = {
       now: () => FIXTURE_NOW,
       request: <R extends PanelRequest>(): Promise<PanelReply<RequestMap[R['type']]>> =>

@@ -704,5 +704,9 @@
   "memory.ui.home.totalLearn": "待学习",
   "memory.ui.home.totalReview": "待复习",
   "memory.ui.home.totalLearned": "已熟记",
-  "memory.ui.home.totalUnit": "{count, plural, other {节经文}}"
+  "memory.ui.home.totalUnit": "{count, plural, other {节经文}}",
+  "memory.ui.practice.timeLeft": "{time} left",
+  "memory.ui.practice.timeProgress": "Practice time",
+  "memory.ui.practice.timeUp": "Time is up for this round.",
+  "memory.ui.practice.runOut": "Nothing else to practice right now."
 }
