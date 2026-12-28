@@ -34,9 +34,9 @@ export const ENGLISH_PROMPTS: Readonly<Record<string, string>> = {
   'before.events': 'Which of these happens just before this?',
   'before.thoughts': 'Which of these comes just before this?',
   'first.events': 'Which of these happens first?',
-  'first.thoughts': 'Which of these comes first in the passage?',
+  'first.thoughts': 'Which of these comes first?',
   'last.events': 'Which of these happens last?',
-  'last.thoughts': 'Which of these comes last in the passage?',
+  'last.thoughts': 'Which of these comes last?',
   'order.events': 'Put these in order.',
   'order.thoughts': 'Put these in the order of the passage.',
 };

@@ -31,6 +31,7 @@ export interface QuestionViewProps {
 /** One question in the component of its form. Key it by a per-ask counter so each ask starts fresh. */
 export function ReviewQuestionView({ question: made, labels, autoFocus, onAnswer }: QuestionViewProps) {
   const question = withPrompt(made, useQuestionPrompt());
+  if (typeof window !== 'undefined' && (window as unknown as { __exploreProbe?: boolean }).__exploreProbe) (window as unknown as { __exploreQ?: unknown }).__exploreQ = question;
   const common = { labels, reference: questionReference(question), onAnswer, autoFocus };
   switch (question.form) {
     case 'choice': return <ChoiceQuestion question={question} {...common} />;

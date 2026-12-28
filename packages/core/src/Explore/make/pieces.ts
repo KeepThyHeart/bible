@@ -36,12 +36,26 @@ export function pieceSpans(text: string, count: (s: string) => number): Span[] {
   return p;
 }
 
+const lead = (s: string, n: number): string => words(s).slice(0, n).join(' ');
+
+/**
+ * Pieces that cannot be put in one order: two middle pieces opening alike (a refrain, "a time to ... a time to ..."), or two
+ * pairs of the same shape (A is x, B is y / C is x, D is y), or a piece with a quote mark that has no partner.
+ */
+export function freeOrder(items: readonly string[]): boolean {
+  const mid = items.slice(1, -1);
+  if (mid.some((a, i) => mid.some((b, j) => j < i && lead(a, 2) !== '' && lead(a, 2) === lead(b, 2)))) return true;
+  if (items.length === 4 && lead(items[0]!, 1) === lead(items[2]!, 1) && lead(items[1]!, 1) === lead(items[3]!, 1)) return true;
+  if (items.length === 5 && items.some((a, i) => items.some((b, j) => j > i + 1 && lead(a, 2) === lead(b, 2) && lead(items[i + 1]!, 1) === lead(items[j + 1] ?? '', 1) && j + 1 < items.length))) return true;
+  return items.some((x) => (x.match(/\u201c/g)?.length ?? 0) !== (x.match(/\u201d/g)?.length ?? 0));
+}
+
 export function pieces(m: Maker, range: readonly VerseRange[] | null, pool: Verse[] = m.pool(range ?? [], 'pieces', 10)): SequencePlay | null {
   for (const v of pool) {
     if (m.used.has(`pieces:${v.id}`) || m.countWords(v.text) > 45) continue;
     const spans = pieceSpans(v.text, (s) => m.countWords(s));
     const items = spans.map((x) => bare(v.text.slice(x.a, x.z)));
-    if (items.length < 3 || items.some((a, i) => items.some((b, j) => j < i && jaccard(words(a), words(b)) > 0.5))) continue;
+    if (items.length < 3 || freeOrder(items) || items.some((a, i) => items.some((b, j) => j < i && jaccard(words(a), words(b)) > 0.5))) continue;
     const ask = m.prompt('pieces');
     if (!ask) return null;
     const rich = richOf(v);

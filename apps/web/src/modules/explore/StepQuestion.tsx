@@ -32,6 +32,8 @@ export function questionIsBlank(q: Explore.PlayQuestion): boolean {
 export function StepQuestion({ question: made, labels, reference, seed, onAnswer, onFeedbackShown }: StepQuestionProps) {
   const prompt = useQuestionPrompt();
   const question = withPrompt(made, prompt);
+  // Browser checks set `__exploreProbe` to read the question being asked.
+  if (typeof window !== 'undefined' && (window as unknown as { __exploreProbe?: boolean }).__exploreProbe) (window as unknown as { __exploreQ?: unknown }).__exploreQ = question;
   const common = { labels, onAnswer, onFeedbackShown, autoFocus: true, ...(reference ? { reference } : {}) };
   switch (question.form) {
     case 'choice': return <ChoiceQuestion question={question} {...common} />;

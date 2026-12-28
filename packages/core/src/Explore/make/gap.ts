@@ -38,9 +38,14 @@ export function rivals(m: Maker, e: CatalogEntry, v: Verse, hit: FormHit): strin
   // Names may fall back to the rest of their type; things never do: a wrong kind of thing gives the answer away.
   if (list.length < 3 && e.type !== 'thing' && e.group !== 'women') list.push(...ok(m.entries.filter((x) => x.group !== 'women' && !groups.includes(x.group))));
   const out: Cand[] = [];
-  for (const x of list) if (!out.some((y) => y.root === x.root || fold(y.text) === fold(x.text))) out.push(x);
+  // A rival that holds the answer as a word ("summer fruit" for "fruit"), or the other way round, would fit as well.
+  const inside = (a: string, b: string) => new RegExp(`(^|[^\\p{L}])${fold(b).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`, 'u').test(fold(a));
+  for (const x of list) if (!inside(x.text, hit.text) && !inside(hit.text, x.text) && !out.some((y) => y.root === x.root || fold(y.text) === fold(x.text))) out.push(x);
   return out.slice(0, 3).map((x) => x.text);
 }
+
+/** The gap begins a sentence: every choice then starts with a capital, or the case gives the answer away. */
+export const startsSentence = (text: string, at: number): boolean => /(^|[.!?:])["\u201c\u2018'\s]*$/.test(text.slice(0, at));
 
 const PROMPT_TYPE: Record<string, string> = { person: 'person', place: 'place', people: 'people', thing: 'thing' };
 
@@ -67,7 +72,7 @@ export function name(m: Maker, range: readonly VerseRange[], types: string[] = [
     const q = m.choice({
       maker: 'name', tier: e.type === 'thing' ? 2 : 1, prompt: `name.${PROMPT_TYPE[e.type] ?? 'thing'}`, id: `name.${v.id}.${e.key}`, verses: [v.id],
       right: { text: h[0]!.text }, wrong: wrong.map((text) => ({ text })), passage: excerptRich(gapped, h[0]!.start),
-      typed: [...new Set([h[0]!.text, ...m.formsOf(e)])],
+      typed: [...new Set([h[0]!.text, ...m.formsOf(e)])], capitalize: startsSentence(v.text, h[0]!.start),
     });
     if (!q) continue;
     m.answers.set(root, (m.answers.get(root) ?? 0) + 1); m.stepAnswers.add(root); m.saw(v.id, 'name');

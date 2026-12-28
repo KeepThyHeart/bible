@@ -18,13 +18,28 @@ const line = (x: Line): Opt => ({ text: x.text });
 
 function owned(m: Maker, e: Line, id: number): boolean { return m.list.some((x) => x !== e && id >= x.verseStart && id <= x.verseEnd); }
 
+/** Where in the verse the line is about: the character offset of the densest cluster of the line's words. */
+export function focusAt(m: Maker, verse: string, lineText: string): number {
+  const stems = m.lx.content(lineText).map((w) => w.slice(0, Math.max(4, w.length - 2)));
+  const toks = [...verse.matchAll(/\S+/g)];
+  const hit = toks.map((t) => { const w = m.lx.content(t[0])[0]; return !!w && stems.some((x) => w.startsWith(x)); });
+  let best = -1, bestN = 0;
+  hit.forEach((h, i) => {
+    if (!h) return;
+    let n = 0;
+    for (let k = Math.max(0, i - 10); k <= Math.min(toks.length - 1, i + 10); k++) if (hit[k]) n++;
+    if (n > bestN) { best = i; bestN = n; }
+  });
+  return best < 0 ? 0 : toks[best]!.index!;
+}
+
 export function tells(m: Maker, range: readonly VerseRange[]): ChoicePlay | null {
   for (const e of m.subject(range, 'tells')) {
     const v = m.anchors.get(e.key);
     if (!v || !m.pickable(v.id) || !m.room(v.id) || owned(m, e, v.id)) continue;
     const wrong = m.pick(m.neighbors(e, (x) => m.apart(x, e)).slice(0, m.harder ? 4 : 3));
     if (wrong.length < 3) continue;
-    const q = m.choice({ maker: 'tells', tier: 1, prompt: prompt(m, 'tells'), id: `tells.${e.key}`, verses: [v.id], right: line(e), wrong: wrong.map(line), passage: excerptRich(richOf(v), 0, 40) });
+    const q = m.choice({ maker: 'tells', tier: 1, prompt: prompt(m, 'tells'), id: `tells.${e.key}`, verses: [v.id], right: line(e), wrong: wrong.map(line), passage: excerptRich(richOf(v), focusAt(m, v.text, e.text), 40) });
     if (!q) continue;
     m.took(e, 'tells'); m.saw(v.id, 'tells');
     return q;

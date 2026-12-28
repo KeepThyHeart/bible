@@ -390,11 +390,11 @@
         },
         "first": {
           "events": "Which of these happens first?",
-          "thoughts": "Which of these comes first in the passage?"
+          "thoughts": "Which of these comes first?"
         },
         "last": {
           "events": "Which of these happens last?",
-          "thoughts": "Which of these comes last in the passage?"
+          "thoughts": "Which of these comes last?"
         },
         "order": {
           "events": "Put these in order.",
@@ -424,7 +424,7 @@
       "toSection": "Back to the section",
       "testoutBlocked": "The quick check is used for today. Play the step instead.",
       "playStep": "Play the step",
-      "testoutFailed": "Let's go through it",
+      "testoutFailed": "Go through it",
       "testoutFailedNote": "{right} of {total} right on the first try. The step starts now.",
       "startStep": "Start the step",
       "saveFailed": "Your result could not be saved.",

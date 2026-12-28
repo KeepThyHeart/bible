@@ -143,6 +143,10 @@ export function placeQ(m: Maker, range: readonly VerseRange[], from: 'steps' | '
     if (m.lx.content(know[i]!.title).filter((w) => m.lx.content(v.text).includes(w)).length >= 2) continue;
     const wrong = know.map((p, k) => ({ p, d: Math.abs(k - i) + m.rng() * 1.5 })).filter((x) => x.p !== know[i]).sort((a, b) => a.d - b.d).slice(0, wanted - 1).map((x) => x.p.title);
     if (wrong.length < wanted - 1 && wrong.length < 3) continue;
+    // A title that alone shares a word with the verse gives the answer away.
+    const vwords = m.lx.content(v.text);
+    const shares = (t: string) => m.lx.content(t).some((w) => vwords.includes(w));
+    if (shares(know[i]!.title) && !wrong.some(shares)) continue;
     const shown = excerptRich(richOf(v), 0, 38);
     const q = m.choice({
       maker: 'place', kind: 'place', tier: 2, prompt: from === 'sections' ? 'place.sections' : 'place', id: `place.${v.id}`, verses: [v.id],
@@ -184,6 +188,7 @@ export function whoSaidQ(m: Maker, range: readonly VerseRange[]): ChoicePlay | n
     const me = m.root(m.entry(q.speaker) ?? { key: q.speaker });
     if (m.entries.some((e) => m.root(e) === me && formHits(e, said, m.uuid, m.tryAll).length)) continue; // it names its speaker
     const near = m.entries.filter((e) => e.type === 'person' && !e.quiet && !e.same && e.key !== me
+      && !(q.speaker === 'god' && isAuthor(m, e, q.verseId))
       && e.verses.some((id) => Math.abs(Math.floor(id / 1000) - Math.floor(q.verseId / 1000)) <= 1)
       && !m.entries.some((x) => m.root(x) === e.key && formHits(x, said, m.uuid, m.tryAll).length));
     const pool = near.map((e) => ({ n: nameAt(e.key, q.verseId), r: (e.verses.includes(q.verseId) ? 0 : e.verses.some((id) => m.byId.has(id)) ? 0.6 : 1.4) + m.rng() }));
@@ -203,6 +208,13 @@ export function whoSaidQ(m: Maker, range: readonly VerseRange[]): ChoicePlay | n
     return out;
   }
   return null;
+}
+
+/** The person the book is named for (Amos in Amos): the one who writes down the LORD's words, never offered as their speaker. */
+export function isAuthor(m: Maker, e: { key: string; name?: string }, verseId: number): boolean {
+  const slug = m.env.catalog?.badge?.replace(/^kth\./, '');
+  const book = m.env.bookName?.(Math.floor(verseId / 1000000));
+  return (!!slug && e.key === slug) || (!!book && !!e.name && fold(e.name) === fold(book));
 }
 
 function trimQuote(r: RichText): RichText {

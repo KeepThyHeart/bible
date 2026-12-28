@@ -188,23 +188,57 @@ export function regenerateBlanks(q: BlanksPlay, attempt: number, rng: Rng): Blan
 function cleanTokens(list: Token[]): Token[] {
   const out: Token[] = [];
   for (const t of list) {
-    // Words joined by a dash ("morning—the") are two words.
+    // Words joined by a dash ("morning\u2014the") are two words; a name joined by a dash (Beth\u2013Eden) stays one.
     if (t.word && /[\u2014\u2013]/.test(t.word)) {
-      for (const part of t.word.split(/([\u2014\u2013]+)/)) {
-        if (!part) continue;
+      const parts = t.word.split(/([\u2014\u2013]+)/).filter(Boolean);
+      const caps = parts.filter((p) => !/^[\u2014\u2013]+$/.test(p));
+      if (caps.length > 1 && caps.every((p) => /^\p{Lu}/u.test(p))) { out.push({ text: t.word }); continue; }
+      for (const part of parts) {
         out.push(/^[\u2014\u2013]+$/.test(part) || [...part].length < 3 ? { text: part } : { text: part, word: part });
       }
       continue;
     }
     const m = t.word ? /^(.*?[\p{L}\p{N}])([.,;:!?)\u201d]+[\u2019']+)$/u.exec(t.word) : null;
-    if (m) out.push({ text: m[1]!, word: m[1]! }, { text: m[2]! });
-    else out.push(t);
+    if (m) { out.push({ text: m[1]!, word: m[1]! }, { text: m[2]! }); continue; }
+    // A closing single quote ("flesh\u2019") or an opening one is not part of the word (an apostrophe after s is: sons\u2019).
+    const q = t.word ? /^(.*[\p{L}\p{N}])([\u2019']+)$/u.exec(t.word) : null;
+    if (q && !/s$/i.test(q[1]!)) { out.push({ text: q[1]!, word: q[1]! }, { text: q[2]! }); continue; }
+    const lead = t.word ? /^([\u2018\u201c"']+)([\p{L}\p{N}].*)$/u.exec(t.word) : null;
+    if (lead) { out.push({ text: lead[1]! }, { text: lead[2]!, word: lead[2]! }); continue; }
+    out.push(t);
   }
   return out;
 }
 
 /** The same word, ignoring case, accents and apostrophes (sons / sons’). */
 const sameWord = (a: string, b: string): boolean => words(a).join('') === words(b).join('');
+
+const DIVINE_WORD = /^(LORD|GOD|JEHOVAH|YAHWEH)$/;
+/** Groups of words that answer each other: a gap on one is guessed from the other. */
+const SYNONYMS: string[][] = [
+  ['pure', 'lovely', 'honest', 'just', 'true', 'noble', 'right', 'holy'], ['poor', 'needy', 'afflicted', 'destitute'],
+  ['descendants', 'offspring', 'seed', 'children', 'posterity', 'sons'], ['vanity', 'vapor', 'breath', 'futility', 'meaningless'],
+  ['wicked', 'evil', 'sinners', 'ungodly'], ['strength', 'might', 'power'], ['wisdom', 'understanding', 'knowledge', 'discretion'],
+  ['sorrow', 'grief', 'mourning', 'sadness'], ['hate', 'despise', 'abhor', 'loathe'], ['fear', 'dread', 'terror', 'afraid'],
+  ['people', 'nation', 'nations', 'folk'], ['city', 'town', 'village'], ['mountain', 'hill', 'mount'], ['sword', 'spear', 'bow', 'arrow'],
+  ['house', 'palace', 'temple', 'court', 'chapel'], ['king', 'ruler', 'prince', 'lord'], ['gold', 'silver', 'brass', 'iron'],
+  ['summer', 'winter', 'harvest'], ['behind', 'ahead', 'before', 'after'], ['plant', 'pluck', 'build', 'break'], ['cry', 'weep', 'mourn'],
+];
+const GROUP_OF = new Map<string, number>();
+SYNONYMS.forEach((g, i) => g.forEach((w) => GROUP_OF.set(w, i)));
+const base = (w: string): string => words(w).join('');
+/** Two words that mean the same or the same kind of thing: one stem (vanity/vanities) or one synonym group. */
+export function related(a: string, b: string): boolean {
+  const x = base(a), y = base(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const n = Math.min(x.length, y.length);
+  let k = 0;
+  while (k < n && x[k] === y[k]) k++;
+  if (k >= 5 || (k >= 4 && n <= 5)) return true;
+  const gx = GROUP_OF.get(x), gy = GROUP_OF.get(y);
+  return gx !== undefined && gx === gy;
+}
 
 /** Hidden words are at least this many words apart (design-content.md: "at least 4 words apart"). */
 export const MIN_BLANK_DISTANCE = 4;
@@ -233,7 +267,23 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, help: Bla
     const offs = toks.map((t) => { const o = off; off += t.text.length; return o; });
     let ord = 0;
     const ordinal = toks.map((t) => (t.word ? ord++ : -1));
-    const cand = toks.map((t, i) => (t.word && (help === 'verse' || m.lx.isContent(t.word)) ? i : -1)).filter((i) => i >= 0);
+    const rawRich = (i: number) => styleAtOffset(rich, offs[i]!);
+    const wordIdx = toks.map((t, i) => (t.word ? i : -1)).filter((i) => i >= 0);
+    const divineAt = (i: number): boolean => rawRich(i) === 'divine_name' || DIVINE_WORD.test(toks[i]!.word!);
+    // Never the divine name, nor God/Lord standing beside it ("Lord GOD"), nor a word whose form stands elsewhere in the verse,
+    // nor a capital that begins a sentence (the case gives it away).
+    const fair = (i: number): boolean => {
+      const w = toks[i]!.word!;
+      if (divineAt(i) || /^(jehovah|yahweh|god|lord)$/i.test(w)) return false;
+      const k = wordIdx.indexOf(i);
+      if (wordIdx.some((j) => j !== i && sameWord(toks[j]!.word!, w))) return false;
+      if (/^\p{Lu}/u.test(w) && (k === 0 || /(^|[.!?:])["\u201c\u2018'\s]*$/.test(v.text.slice(0, offs[i]!)))) return false;
+      return true;
+    };
+    const cand = toks.map((t, i) => (t.word && (help === 'verse' || (m.lx.isContent(t.word) && fair(i))) ? i : -1)).filter((i) => i >= 0);
+    // Two gaps are one pair when their words are related or follow the same two words (a refrain, "a time to ...").
+    const frame = (i: number): string => words(v.text.slice(0, offs[i]!)).slice(-2).join(' ');
+    const paired = (a: number, b: number): boolean => related(toks[a]!.word!, toks[b]!.word!) || (frame(a) !== '' && frame(a) === frame(b));
     let hidden: number[];
     if (help === 'verse') {
       hidden = cand;
@@ -245,7 +295,7 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, help: Bla
       hidden = [];
       for (let k = 0; k < n; k++) {
         const part = cand.slice(Math.floor((k * cand.length) / n), Math.floor(((k + 1) * cand.length) / n))
-          .filter((i) => !hidden.some((p) => Math.abs(ordinal[p]! - ordinal[i]!) < MIN_BLANK_DISTANCE || sameWord(toks[p]!.word!, toks[i]!.word!)));
+          .filter((i) => !hidden.some((p) => Math.abs(ordinal[p]! - ordinal[i]!) < MIN_BLANK_DISTANCE || sameWord(toks[p]!.word!, toks[i]!.word!) || paired(p, i)));
         if (part.length) {
           const sorted = shuffled(part, m.rng).sort((a, b) => Math.min(8, toks[b]!.word!.length) - Math.min(8, toks[a]!.word!.length));
           hidden.push(sorted[Math.floor(m.rng() * Math.min(2, part.length))]!);
@@ -266,7 +316,7 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, help: Bla
       for (const x of shuffled(near.length ? near : m.verses.filter((y) => y.id !== v.id), m.rng)) {
         if (extra.length === 2) break;
         const w = shuffled(cleanTokens(tokens(x.text)).map((t) => t.word).filter((t): t is string => !!t && m.lx.isContent(t) && t.length > 3 && /^\p{Ll}/u.test(t) && !own.has(words(t)[0] ?? '')), m.rng)[0];
-        if (w && !extra.includes(w) && !answers.some((a) => sameWord(a, w))) extra.push(w);
+        if (w && !extra.includes(w) && !answers.some((a) => sameWord(a, w) || related(a, w)) && !extra.some((e) => related(e, w)) && !DIVINE_WORD.test(w) && !/^(god|lord|jehovah)$/i.test(w) && !m.glued.has(x.id)) extra.push(w);
       }
       bank = shuffled([...answers, ...extra], m.rng);
     }

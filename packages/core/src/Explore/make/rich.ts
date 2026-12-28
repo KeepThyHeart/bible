@@ -44,7 +44,13 @@ export function richOf(v: Verse): RichText {
     let s = styleAt.get(w);
     // A version whose clean text prints the divine name in capitals (LORD) and carries no span for it.
     if (!s && DIVINE_CAPS.test(m[0])) s = 'divine_name';
-    ws.push({ t: s === 'divine_name' ? titleCase(m[0]) : m[0], ...(s ? { s } : {}), at: m.index! });
+    if (s === 'divine_name') {
+      // Punctuation around the name is not part of it ("Lord;" is the name and a semicolon).
+      const [, head = '', core = '', tail = ''] = /^([^\p{L}]*)(.*?)([^\p{L}]*)$/u.exec(m[0]) ?? [];
+      if (head) ws.push({ t: head, at: m.index! });
+      ws.push({ t: titleCase(core || m[0]), s, at: m.index! + head.length });
+      if (tail) ws.push({ t: tail, at: m.index! + head.length + core.length });
+    } else ws.push({ t: m[0], ...(s ? { s } : {}), at: m.index! });
     w++;
   }
   ws.forEach((x, i) => {

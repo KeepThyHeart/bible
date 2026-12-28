@@ -22,6 +22,7 @@ import type { FormHit } from './lex';
 import { capFirst } from './rich';
 import type { Verse, VerseStore } from './rich';
 import { countWords, one } from './shared';
+import { hasGluedWords, vocabulary } from './glue';
 
 export interface Opt { text: string; rich?: RichText }
 
@@ -58,6 +59,8 @@ export class Maker {
   readonly maxAnswer: number;
   readonly anchors: Map<string, Verse | undefined>;
   readonly noBlank: readonly VerseRange[];
+  /** Verses with words run together at a supplied span: no text maker uses them. */
+  readonly glued: ReadonlySet<number>;
 
   used = new Set<string>();
   shown = new Map<number, number>();
@@ -76,6 +79,8 @@ export class Maker {
     this.verses = store.list(env.section.ranges);
     this.byId = new Map(this.verses.map((v) => [v.id, v]));
     this.noBlank = env.section.noBlank ?? [];
+    const known = vocabulary(this.verses);
+    this.glued = new Set(this.verses.filter((v) => hasGluedWords(v, known)).map((v) => v.id));
     const items = env.list?.items ?? [];
     // A list is used only when every line has words in the language asked.
     this.list = items.every((i) => !!i.text?.trim()) ? (items as Line[]) : [];
@@ -97,7 +102,7 @@ export class Maker {
   range(r: readonly VerseRange[]): readonly VerseRange[] { return r.length ? r : this.env.section.ranges; }
   /** A verse may be shown again: under the section's cap and not twice in this step. */
   room(id: number): boolean { return (this.shown.get(id) ?? 0) < this.maxShown && (this.stepShown.get(id) ?? 0) < 2; }
-  pickable(id: number): boolean { return !rangesContain(this.noBlank, id); }
+  pickable(id: number): boolean { return !rangesContain(this.noBlank, id) && !this.glued.has(id); }
   inPart(key: string | number): boolean { return this.part === undefined || hash3(key) === this.part; }
   in(range: readonly VerseRange[]): Verse[] { return this.verses.filter((v) => rangesContain(range, v.id)); }
   index(id: number): number { return this.verses.findIndex((v) => v.id === id); }
