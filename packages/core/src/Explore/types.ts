@@ -43,6 +43,47 @@ export interface ActivityDef {
   options?: Record<string, unknown>;
 }
 
+/** The five stages of a section, in order (design section 1). */
+export const STEP_STAGES = ['know', 'understand', 'connect', 'verses', 'check'] as const;
+export type StepStage = (typeof STEP_STAGES)[number];
+
+/** Help given in a made question: a word bank, first letters, nothing, or a whole verse from first letters. */
+export type BlankHelp = 'bank' | 'letters' | 'none' | 'verse';
+
+/** Kinds made from the open Bible version (design section 2), plus `review` (the section check's review fill). */
+export type FillKind = 'blanks' | 'place' | 'odd' | 'who_said' | 'verse_order' | 'review';
+
+/** "Make this many questions of this kind." Written in the step, made by the app. */
+export interface FillSpec {
+  kind: FillKind;
+  count: number;
+  help?: BlankHelp;
+  /** `key`: take the section's key verses instead of the step's ranges. */
+  from?: 'key';
+}
+
+/** One step of a section (design section 3). `key` is stored in progress: never renamed. */
+export interface StepDef {
+  key: string;
+  stage: StepStage;
+  sortOrder: number;
+  ranges: VerseRange[];
+  fill: FillSpec[];
+}
+
+/** One stage of a badge or star review (design section 5). `{ minutes, mix, help, needsReviews, gapDays }`. */
+export interface StageDef {
+  /** 1, 2, 3: the order. A star review has one stage. */
+  stage: number;
+  minutes: number;
+  mix: 'sections' | 'mixed' | 'book' | 'star';
+  help: 'bank' | 'letters' | 'none';
+  /** Section reviews each section needs before this stage opens. */
+  needsReviews: number;
+  /** Days after the previous stage. */
+  gapDays: number;
+}
+
 export interface PointDef {
   key: string;
   range: VerseRange;
@@ -79,6 +120,15 @@ export interface SectionDef {
   activities: ActivityDef[];
   after: AfterDef[];
   review?: SectionReviewRule;
+  /** Round 2: the steps, in order. Absent (or empty) in a module built before steps existed. */
+  steps?: StepDef[];
+  /** Planned minutes for the whole section, and for each of its three section reviews. */
+  minutes?: number;
+  reviewMinutes?: number;
+  /** Raised when the section's questions change. 1 when absent. */
+  revision?: number;
+  /** Passages outside the section that questions may show (`explore_range` role `connected`). */
+  connected?: VerseRange[];
 }
 
 export interface GroupDef {
@@ -95,6 +145,8 @@ export interface LevelDef {
   /** Per-level question count and pass mark; fall back to the badge's, then to 10 and 8. */
   questions?: number;
   pass?: number;
+  /** Round 2: badge review stages (level 1) or the star review (level 2 and up). Absent in an old module. */
+  stages?: StageDef[];
 }
 
 export interface BadgeDef {
@@ -113,6 +165,8 @@ export interface FinishRow {
   /** Full UTC timestamp (ISO 8601). */
   at: string;
   version: number;
+  /** Written while the testing switch was on; "Delete test progress" removes these. */
+  test?: true;
 }
 
 export interface AwardRow extends FinishRow {
@@ -120,7 +174,31 @@ export interface AwardRow extends FinishRow {
   score: number;
   questions: number;
   pass: number;
+  /** Round 2: the passed review stages, in order. */
+  stages?: Array<{ right: number; asked: number }>;
 }
+
+/** A finished step. `tested` = passed by "I know this part". First finish is kept. */
+export interface StepRow extends FinishRow { how: 'played' | 'tested' }
+/** Best score of a step: the score is also in the storage key, so the highest wins on every device. */
+export interface BestRow { at: string; right: number; asked: number; test?: true }
+/** A section review (1, 2 or 3) or a badge stage that was passed. */
+export interface ReviewRow extends FinishRow { right: number; asked: number }
+export interface StageRow extends ReviewRow { sections: string[] }
+/** An unpassed badge-stage try: the weak sections to go over, and every section's [right, asked]. */
+export interface TryRow { at: string; weak: string[]; scores: Record<string, [number, number]>; test?: true }
+/** A question missed in a step, a review or a stage; only missed ones have a row. */
+export interface MissRow { at: string; wrong: number; right: number; test?: true }
+/** The place in a half-finished step or review stage. `done` = [question id, 1 right on the first try or 0]. */
+export interface ResumeRow {
+  at: string; step: string; seed: number; revision: number; bible: string; done: Array<[string, 0 | 1]>; test?: true;
+}
+/** Steers variety of replays: how many runs, and the question ids of the last one. */
+export interface RunRow { at: string; n: number; last: string[]; test?: true }
+/** A cleared badge starts a new round. `awards: true` removes the earned patch and stars too. */
+export interface RestartRow { at: string; awards: boolean }
+/** The round a badge is in, from its `restarts` rows. */
+export interface RestartInfo { round: number; at: string; awards: boolean }
 
 export interface BadgeFlagRow {
   on: boolean;
@@ -142,12 +220,39 @@ export interface ExploreProgress {
   awards: Map<string, AwardRow>;
   /** `badge` */
   badges: Map<string, BadgeFlagRow>;
+  // ---- round 2. Keys carry no round: the store reads the present round only and hands out plain badge keys. ----
+  /** `badge/section/step` */
+  steps: Map<string, StepRow>;
+  /** `badge/section/step`: the highest score kept for the step. */
+  best: Map<string, BestRow>;
+  /** `badge/section/n` (n = 1, 2, 3) */
+  reviews: Map<string, ReviewRow>;
+  /** `badge/level/stage` */
+  stages: Map<string, StageRow>;
+  /** `badge/level/stage`: the last unpassed try. */
+  tries: Map<string, TryRow>;
+  /** `badge/section/questionId` */
+  misses: Map<string, MissRow>;
+  /** `badge/section` (a section's step) or `badge/level/stage` */
+  resume: Map<string, ResumeRow>;
+  /** `badge/section/step` */
+  runs: Map<string, RunRow>;
+  /** `badge`: only badges that were cleared at least once. */
+  restarts: Map<string, RestartInfo>;
 }
 
 export function emptyProgress(): ExploreProgress {
-  return { activities: new Map(), sections: new Map(), awards: new Map(), badges: new Map() };
+  return {
+    activities: new Map(), sections: new Map(), awards: new Map(), badges: new Map(),
+    steps: new Map(), best: new Map(), reviews: new Map(), stages: new Map(), tries: new Map(),
+    misses: new Map(), resume: new Map(), runs: new Map(), restarts: new Map(),
+  };
 }
 
 export const activityKey = (badge: string, section: string, activity: string) => `${badge}/${section}/${activity}`;
 export const sectionKey = (badge: string, section: string) => `${badge}/${section}`;
 export const awardKey = (badge: string, level: number) => `${badge}/${level}`;
+export const stepKey = (badge: string, section: string, step: string) => `${badge}/${section}/${step}`;
+export const reviewKey = (badge: string, section: string, n: number) => `${badge}/${section}/${n}`;
+export const stageKey = (badge: string, level: number, stage: number) => `${badge}/${level}/${stage}`;
+export const missKey = (badge: string, section: string, questionId: string) => `${badge}/${section}/${questionId}`;

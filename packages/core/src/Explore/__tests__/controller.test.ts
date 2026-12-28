@@ -24,7 +24,7 @@ function def(): ExploreBadge {
     points: [1, 2, 3, 4].map((n) => ({ key: `p${n}`, range: { start: vid(1, i + 1, n), end: vid(1, i + 1, n) } })),
     activities: [{ key: 'order', kind: 'order' }, { key: 'blanks', kind: 'blanks' }, { key: 'odd', kind: 'odd' }],
   }));
-  return { def: badge({ sections, questions: 6, pass: 5 }), books: [1], sortOrder: 0, artKey: 'x', emblems: [], requires: [], moduleUuid: 'u', strings: { badge: {}, groups: {}, sections: {}, points: {}, levels: {}, people: {} } };
+  return { def: badge({ sections, questions: 6, pass: 5 }), books: [1], sortOrder: 0, artKey: 'x', emblems: [], requires: [], moduleUuid: 'u', strings: { badge: {}, groups: {}, sections: {}, points: {}, levels: {}, steps: {}, people: {} } };
 }
 
 async function make() {

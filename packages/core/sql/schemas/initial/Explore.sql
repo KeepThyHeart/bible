@@ -67,8 +67,11 @@ CREATE TABLE explore_section (
     group_key        TEXT NOT NULL,
     sort_order       INTEGER NOT NULL,              -- The suggested order, across the whole badge
     required         INTEGER NOT NULL DEFAULT 0 CHECK (required IN (0, 1)), -- 1 = needed for every level
-    review_questions INTEGER,                       -- At least this many review questions when included
-    review_pass      INTEGER,                       -- ...and at least this many of them right
+    review_questions INTEGER,                       -- Old, no longer read
+    review_pass      INTEGER,                       -- Old, no longer read
+    minutes          INTEGER,                       -- Planned minutes for the whole section; NULL in a module without steps
+    review_minutes   INTEGER,                       -- Planned minutes of each of the three section reviews
+    revision         INTEGER NOT NULL DEFAULT 1,    -- Raised when the section's questions change
     PRIMARY KEY (badge_key, section_key),
     FOREIGN KEY (badge_key, group_key) REFERENCES explore_group(badge_key, group_key),
     CHECK ((review_questions IS NULL) = (review_pass IS NULL)),
@@ -92,7 +95,8 @@ CREATE TABLE explore_range (
     role        TEXT NOT NULL,                      -- 'passage'  what the section covers (at least one)
                                                     -- 'reading'  suggested reading; none = the passages
                                                     -- 'key'      key verses, favored in activities and review
-                                                    -- 'no_blank' poor for blanks (genealogies, lists)
+                                                    -- 'no_blank' no question is made from these verses (lists, near repeats, distressing verses)
+                                                    -- 'connected' passages outside the section that a written question may show
     sort_order  INTEGER NOT NULL,
     verse_start INTEGER NOT NULL,
     verse_end   INTEGER NOT NULL,
@@ -120,6 +124,7 @@ CREATE TABLE explore_quote (                        -- For "who said it"
     quote_key   TEXT NOT NULL,
     verse_id    INTEGER NOT NULL,
     speaker_key TEXT NOT NULL,                      -- 'cain'; named by explore_string scope 'person'
+    whole       INTEGER NOT NULL DEFAULT 0 CHECK (whole IN (0, 1)), -- 1 = the whole verse is spoken words: works in every version
     PRIMARY KEY (badge_key, section_key, quote_key),
     FOREIGN KEY (badge_key, section_key) REFERENCES explore_section(badge_key, section_key)
 );
@@ -145,6 +150,55 @@ CREATE TABLE explore_activity (
     options      TEXT,                              -- JSON object, per kind, e.g. {"difficulty":"easy","count":3}
     PRIMARY KEY (badge_key, section_key, activity_key),
     FOREIGN KEY (badge_key, section_key) REFERENCES explore_section(badge_key, section_key)
+);
+
+CREATE TABLE explore_step (                         -- Round 2: a section is a list of steps of about 5 minutes
+    badge_key  TEXT NOT NULL,
+    section_key TEXT NOT NULL,
+    step_key   TEXT NOT NULL,                       -- Stored in progress: never renamed or reused
+    stage      TEXT NOT NULL,                       -- 'know' | 'understand' | 'connect' | 'verses' | 'check'
+    sort_order INTEGER NOT NULL,
+    ranges     TEXT NOT NULL,                       -- JSON [[start,end],...]
+    fill       TEXT,                                -- JSON [{"kind":"blanks","count":2,"help":"bank","from":"key"}]
+    PRIMARY KEY (badge_key, section_key, step_key),
+    FOREIGN KEY (badge_key, section_key) REFERENCES explore_section(badge_key, section_key)
+);
+
+CREATE TABLE explore_question (                     -- Written questions: structure and verse references, no words
+    badge_key    TEXT NOT NULL,
+    section_key  TEXT NOT NULL,
+    question_key TEXT NOT NULL,                     -- 'q001'. Stored in progress
+    step_key     TEXT NOT NULL,
+    kind         TEXT NOT NULL,                     -- open set: 'choice' | 'truefalse' | 'sequence' | 'match' | ...; unknown kinds are skipped
+    tier         INTEGER NOT NULL DEFAULT 1,
+    sort_order   INTEGER NOT NULL,
+    spare        INTEGER NOT NULL DEFAULT 0 CHECK (spare IN (0, 1)), -- 1 = asked in replays only
+    data         TEXT NOT NULL,                     -- JSON without words: verses, show, answer, itemVerses, time
+    PRIMARY KEY (badge_key, section_key, question_key),
+    FOREIGN KEY (badge_key, section_key, step_key) REFERENCES explore_step(badge_key, section_key, step_key)
+);
+
+CREATE TABLE explore_question_text (                -- The words of a written question, per language
+    badge_key    TEXT NOT NULL,
+    section_key  TEXT NOT NULL,
+    question_key TEXT NOT NULL,
+    lang         TEXT NOT NULL,                     -- BCP 47. A reader uses its language, then its base language, never another
+    body         TEXT NOT NULL,                     -- JSON words only: ask, say, right, wrong, typed, items, pairs, why
+    PRIMARY KEY (badge_key, section_key, question_key, lang),
+    FOREIGN KEY (badge_key, section_key, question_key) REFERENCES explore_question(badge_key, section_key, question_key)
+);
+
+CREATE TABLE explore_review_stage (                 -- Badge review stages (level 1) and star reviews (level 2 and up); data per badge
+    badge_key     TEXT NOT NULL,
+    level         INTEGER NOT NULL,
+    stage         INTEGER NOT NULL,                 -- 1, 2, 3
+    minutes       INTEGER NOT NULL CHECK (minutes > 0),
+    mix           TEXT NOT NULL,                    -- 'sections' | 'mixed' | 'book' | 'star'
+    help          TEXT NOT NULL,                    -- 'bank' | 'letters' | 'none'
+    needs_reviews INTEGER NOT NULL DEFAULT 0,       -- Section reviews each section needs before this stage opens
+    gap_days      INTEGER NOT NULL DEFAULT 0,       -- Days after the previous stage
+    PRIMARY KEY (badge_key, level, stage),
+    FOREIGN KEY (badge_key, level) REFERENCES explore_level(badge_key, level)
 );
 
 CREATE TABLE explore_level (                        -- 1 = the patch itself; 2 and up add an emblem (a star)
@@ -175,9 +229,9 @@ CREATE TABLE explore_level_group (                  -- "At least 2 from each hal
 CREATE TABLE explore_string (
     badge_key TEXT NOT NULL REFERENCES explore_badge(badge_key),
     lang      TEXT NOT NULL,                        -- BCP 47: 'en', 'pt-BR'
-    scope     TEXT NOT NULL,                        -- 'badge' | 'group' | 'section' | 'point' | 'level' | 'person'
+    scope     TEXT NOT NULL,                        -- 'badge' | 'group' | 'section' | 'point' | 'level' | 'person' | 'step'
     item      TEXT NOT NULL DEFAULT '',             -- '' | group_key | section_key | 'section_key/point_key'
-                                                    -- | level | speaker_key
+                                                    -- | level | speaker_key | 'section_key/step_key'
     field     TEXT NOT NULL,                        -- 'title' | 'summary'
     text      TEXT NOT NULL CHECK (text <> ''),
     PRIMARY KEY (badge_key, lang, scope, item, field)
@@ -193,8 +247,10 @@ CREATE TABLE explore_string (
 --   * a locked section never waits on one that would make a level unreachable
 --   * every explore_quote_text is word for word in its verse and does not name the speaker
 --   * every section keeps a playable activity when who_said is unavailable
+--   * round 2: every section has steps (exactly one 'check', last) and written questions that name an existing step; badge stages run
+--     1, 2, 3 with needs_reviews never falling (see scripts/explore/section-checks.mjs for the content rules)
 --   * every explore_string item, art_key and emblem_art_key names something that exists; a badge's picture has both sizes, an emblem's has 160
 
 -- @include ../shared/schema_version.sql
 INSERT INTO schema_version (version_number, notes)
-VALUES ('0.1.0', 'Initial release.');
+VALUES ('0.2.0', 'Steps, written questions, review stages, section sizes and best scores (Explore is unreleased: changed in place).');

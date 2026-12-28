@@ -34,7 +34,7 @@ function exploreBadge(sections: SectionDef[], strings: Partial<ExploreStrings> =
   const def = badge({ sections });
   return {
     def, books: [1], sortOrder: 0, artKey: 'x', emblems: [], requires: [], moduleUuid: 'u',
-    strings: { badge: {}, groups: {}, sections: {}, points: {}, levels: {}, people: {}, ...strings },
+    strings: { badge: {}, groups: {}, sections: {}, points: {}, levels: {}, steps: {}, people: {}, ...strings },
   };
 }
 

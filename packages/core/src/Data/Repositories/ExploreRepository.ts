@@ -1,5 +1,5 @@
 import type { ISql } from '../Core/ISql';
-import type { ExploreArt, ExploreBadge, ExploreEmblem, ExploreQuote, ExploreStrings } from '../../Explore/content';
+import type { ExploreArt, ExploreBadge, ExploreEmblem, ExploreQuote, ExploreStrings, SectionContent } from '../../Explore/content';
 import type { AfterDef, BadgeDef, GroupDef, LevelNo, PointDef, SectionDef, VerseRange } from '../../Explore/types';
 import type { ExploreModuleInfo, IExploreRepository } from './IExploreRepository';
 
@@ -67,6 +67,14 @@ export class ExploreRepository implements IExploreRepository {
       key: q.quote_key, section: q.section_key, verseId: q.verse_id, speaker: q.speaker_key,
       texts: Object.fromEntries(texts.filter((t) => t.section_key === q.section_key && t.quote_key === q.quote_key).map((t) => [t.bible_uuid, t.text])),
     }));
+  }
+
+  getSection(_badgeKey: string, _sectionKey: string, _lang: string): SectionContent | null {
+    return null; // WP 1
+  }
+
+  hasSteps(): boolean {
+    return false; // WP 1
   }
 
   private build(r: BadgeRow, lang: string): ExploreBadge {
@@ -142,7 +150,7 @@ export class ExploreRepository implements IExploreRepository {
       const cur = best.get(id);
       if (!cur || k < cur.rank) best.set(id, { rank: k, text: r.text });
     }
-    const out: ExploreStrings = { badge: {}, groups: {}, sections: {}, points: {}, levels: {}, people: {} };
+    const out: ExploreStrings = { badge: {}, groups: {}, sections: {}, points: {}, levels: {}, steps: {}, people: {} };
     for (const [id, v] of best) {
       const [scope, item, field] = id.split('\n') as [string, string, string];
       const put = (m: Record<string, { title?: string; summary?: string }>, k: string) => {
