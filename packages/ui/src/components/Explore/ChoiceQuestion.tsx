@@ -50,10 +50,10 @@ export function ChoiceQuestion({ question, labels, reference, onAnswer, autoFocu
               readOnly={done}
               autoCapitalize="off"
               autoCorrect="off"
-              spellCheck="false"
+              {...({ spellcheck: "false" } as object)}
               autoComplete="off"
               enterKeyHint="done"
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => setText((e.target as HTMLInputElement).value)}
             />
           </label>
           <button type="submit" className="kth-btn kth-btn--primary" aria-disabled={done || !text.trim() || undefined}>{labels.check}</button>

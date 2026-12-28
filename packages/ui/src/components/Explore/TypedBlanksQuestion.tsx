@@ -167,11 +167,11 @@ function TypedBlanks({ question, labels, reference, onAnswer, autoFocus, onFeedb
               value={text}
               autoCapitalize="off"
               autoCorrect="off"
-              spellCheck="false"
+              {...({ spellcheck: "false" } as object)}
               autoComplete="off"
               enterKeyHint={at + 1 >= total ? 'done' : 'next'}
               aria-describedby={letters ? hintId : undefined}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => setText((e.target as HTMLInputElement).value)}
             />
           </label>
           {letters && <span id={hintId} className="kth-explore-q__hint">{fillLabel(labels.startsWith, { letter: letter(at) })}</span>}
