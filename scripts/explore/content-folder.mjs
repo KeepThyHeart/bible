@@ -159,7 +159,7 @@ export function assembleFolder(folder, options = {}) {
       outSections.push({
         key: s.key, group: s.group, required: !!s.required, after: s.after ?? [],
         title: { [lang]: d.title }, ...(d.summary ? { summary: { [lang]: d.summary } } : {}),
-        passages: d.passages, ...(d.reading ? { reading: d.reading } : {}), keyVerses: d.keyVerses, ...(d.noBlank ? { noBlank: d.noBlank } : {}),
+        passages: d.passages, ...(d.reading ? { reading: d.reading } : {}), keyVerses: d.keyVerses, ...(d.noBlank ? { noBlank: d.noBlank } : {}), ...(d.noPlace ? { noPlace: d.noPlace } : {}),
         points: pointsFromList(d.list, lang),
         quotes: (Array.isArray(d.quotes) ? d.quotes : []).filter((q) => q && typeof q === 'object'),
         activities: ['steps'], // one row of an unknown kind: an older app then says "Needs a newer version of the app"

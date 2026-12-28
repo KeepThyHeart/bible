@@ -120,6 +120,8 @@ export interface SectionDef {
   keyVerses: VerseRange[];
   /** `no_blank` ranges: poor for blanks. */
   noBlank?: VerseRange[];
+  /** `no_place` ranges: never shown by the `place` question; other questions may use them. */
+  noPlace?: VerseRange[];
   points: PointDef[];
   activities: ActivityDef[];
   after: AfterDef[];

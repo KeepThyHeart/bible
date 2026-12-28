@@ -150,6 +150,16 @@ describe('guards of the text makers', () => {
     }
   });
 
+  it('place: never shows a noPlace verse; blanks still may', async () => {
+    const base = env();
+    const section = { ...base.section, noPlace: rg(1, 6) };
+    const placed = await ask((m) => placeQ(m, rg(1, 12)), { section });
+    expect(placed.length).toBeGreaterThan(0);
+    for (const q of placed) expect(q.verses.every((v) => v.start > id(6))).toBe(true);
+    const blanked = await ask((m) => blanksQ(m, rg(1, 12), 'bank'), { section });
+    expect(blanked.some((q) => q.verses.some((v) => v.start <= id(6)))).toBe(true);
+  });
+
   it('place: needs four know steps, 4 titles, 6 when harder; a title sharing two words with the verse leaves it out', async () => {
     const qs = await ask((m) => placeQ(m, rg(1, 12)));
     expect(qs.length).toBeGreaterThan(10);

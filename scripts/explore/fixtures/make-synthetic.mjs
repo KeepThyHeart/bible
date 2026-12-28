@@ -18,7 +18,7 @@ function section(key, title, summary, [from, to], steps, list, questions, extra 
   return {
     format: 'explore-section/3', badge: 'kth.fixture', section: key, lang: 'en', revision: 1,
     title, summary,
-    passages: [r(from, to)], keyVerses: [v(from), v(from + 2), v(to - 1)], noBlank: [],
+    passages: [r(from, to)], keyVerses: [v(from), v(from + 2), v(to - 1)], noBlank: [], noPlace: [],
     connected: [],
     people: extra.people ?? {}, quotes: extra.quotes ?? [],
     steps,

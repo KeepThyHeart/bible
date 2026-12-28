@@ -201,7 +201,7 @@ export function checkContent(content, options = {}) {
       sectionKeys.add(sk); byKey.set(sk, s);
       if (!groupKeys.has(s.group)) err('group-unknown', bk, sk, `group "${s.group}" does not exist`);
       if (!Array.isArray(s.passages) || s.passages.length === 0) err('no-passage', bk, sk, 'section has no passage range');
-      for (const [role, list] of [['passage', s.passages], ['reading', s.reading], ['key verse', s.keyVerses], ['no_blank', s.noBlank]]) {
+      for (const [role, list] of [['passage', s.passages], ['reading', s.reading], ['key verse', s.keyVerses], ['no_blank', s.noBlank], ['no_place', s.noPlace]]) {
         if (list != null && !Array.isArray(list)) { err('range-invalid', bk, sk, `${role} ranges must be an array`); continue; }
         for (const r of list ?? []) checkRange(r, sk, role);
       }
@@ -521,7 +521,7 @@ function writeDb(content, art, tmpPath, info, bibleUuids) {
           str(bk, 'section', s.key, 'title', s.title); str(bk, 'section', s.key, 'summary', s.summary);
         });
         for (const s of b.sections) {
-          for (const [role, list] of [['passage', s.passages], ['reading', s.reading], ['key', s.keyVerses], ['no_blank', s.noBlank]])
+          for (const [role, list] of [['passage', s.passages], ['reading', s.reading], ['key', s.keyVerses], ['no_blank', s.noBlank], ['no_place', s.noPlace]])
             (list ?? []).forEach((r, i) => insRange.run(bk, s.key, role, i, r[0], r[1]));
           (s.points ?? []).forEach((p, i) => { insPoint.run(bk, s.key, p.key, i, p.range[0], p.range[1]); str(bk, 'point', `${s.key}/${p.key}`, 'title', p.title); });
           const seen = new Map();

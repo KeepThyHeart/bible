@@ -116,7 +116,7 @@ export function checkSection(d, opts = {}) {
   const pass = Array.isArray(d.passages) ? d.passages.filter((r) => range(r, 'passages')) : [];
   if (!Array.isArray(d.passages) || !d.passages.length) err('passages', 'needs at least one range');
   const conn = (d.connected ?? []).map((c, i) => (range(c?.range, `connected ${i + 1}`), c?.range)).filter(Boolean);
-  for (const role of ['keyVerses', 'noBlank', 'reading']) for (const r of d[role] ?? []) if (range(r, role) && !inside(r, pass)) err(role, `${ref(r[0])} lies outside the passage`);
+  for (const role of ['keyVerses', 'noBlank', 'noPlace', 'reading']) for (const r of d[role] ?? []) if (range(r, role) && !inside(r, pass)) err(role, `${ref(r[0])} lies outside the passage`);
   const key = (d.keyVerses ?? []).flatMap((r) => (Array.isArray(r) && r.every(Number.isInteger) ? kjv(r[0], r[1]) : []));
   if (hasText) {
     if (key.length < 3 || key.length > 9) warn('keyVerses', `${key.length} verses; 3 to 6 are wanted`);

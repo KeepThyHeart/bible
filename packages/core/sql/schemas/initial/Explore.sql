@@ -97,6 +97,7 @@ CREATE TABLE explore_range (
                                                     -- 'reading'  suggested reading; none = the passages
                                                     -- 'key'      key verses, favored in activities and review
                                                     -- 'no_blank' no question is made from these verses (lists, near repeats, distressing verses)
+                                                    -- 'no_place' the place question never shows these verses (other questions may)
                                                     -- 'connected' passages outside the section that a written question may show
     sort_order  INTEGER NOT NULL,
     verse_start INTEGER NOT NULL,

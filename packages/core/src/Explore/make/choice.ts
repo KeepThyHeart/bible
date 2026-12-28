@@ -134,7 +134,7 @@ export function placeQ(m: Maker, range: readonly VerseRange[], from: 'steps' | '
   const know = parts.filter((p) => p.title && parts.findIndex((q) => q.title === p.title) === parts.indexOf(p));
   if (from === 'steps' ? know.length < 4 : know.length < 3) return null;
   const wanted = m.harder ? 6 : 4;
-  for (const v of m.pool(range, `place${from}`, 9)) {
+  for (const v of m.pool(range, `place${from}`, 9).filter((x) => !rangesContain(m.noPlace, x.id))) {
     const i = from === 'sections' ? know.findIndex((p) => p.key === m.env.section.key) : know.findIndex((p) => rangesContain(p.ranges, v.id));
     if (i < 0 || (m.answers.get(`place:${i}`) ?? 0) >= 2) continue;
     if (from === 'steps') {

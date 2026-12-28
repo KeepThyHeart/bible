@@ -48,7 +48,7 @@ export function envFromRaw(ctx: PreviewCtx, store: VerseStore): MakeEnv {
   const steps: StepDef[] = (s.steps ?? []).map((x: Raw, i: number) => ({ key: x.key, stage: x.stage, sortOrder: i, ranges: rng(x.range), fill: [] }));
   const own = bs.find((x) => x.key === s.section);
   const section: SectionDef = {
-    key: s.section, required: !!own?.required, sortOrder: 0, ranges: rng(s.passages), keyVerses: rng(s.keyVerses), noBlank: rng(s.noBlank),
+    key: s.section, required: !!own?.required, sortOrder: 0, ranges: rng(s.passages), keyVerses: rng(s.keyVerses), noBlank: rng(s.noBlank), noPlace: rng(s.noPlace),
     connected: (s.connected ?? []).map((c: Raw) => ({ start: c.range[0], end: c.range[1] })), points: [], activities: [], after: [], steps,
     reviewMinutes: own?.reviewMinutes,
   };

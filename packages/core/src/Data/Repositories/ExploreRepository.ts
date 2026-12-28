@@ -307,6 +307,7 @@ export class ExploreRepository implements IExploreRepository {
       const points: PointDef[] = pointRows.filter((p) => p.section_key === s.section_key).map((p) => ({ key: p.point_key, range: rangeOf(p) }));
       const reading = ranges('reading');
       const noBlank = ranges('no_blank');
+      const noPlace = ranges('no_place');
       const connected = ranges('connected');
       // A step with no ranges (NULL) covers the whole passage.
       const steps: StepDef[] = stepRows.filter((x) => x.section_key === s.section_key && (STEP_STAGES as readonly string[]).includes(x.stage)).map((x) => ({
@@ -316,7 +317,7 @@ export class ExploreRepository implements IExploreRepository {
       return {
         key: s.section_key, required: s.required === 1, group: s.group_key, sortOrder: s.sort_order,
         ranges: ranges('passage'), keyVerses: ranges('key'),
-        ...(reading.length ? { reading } : {}), ...(noBlank.length ? { noBlank } : {}),
+        ...(reading.length ? { reading } : {}), ...(noBlank.length ? { noBlank } : {}), ...(noPlace.length ? { noPlace } : {}),
         points, after,
         activities: activityRows.filter((a) => a.section_key === s.section_key).map((a) => {
           const options = parseOptions(a.options);

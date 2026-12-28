@@ -147,6 +147,13 @@ test('quotes: a speaker needs a name, the verse must be inside the passage', () 
   assert.ok(has(run(d).errors, /lies outside the passage/));
 });
 
+test('noPlace ranges must lie inside the passage', () => {
+  let d = a(); d.noPlace = [[1001002, 1001003]];
+  assert.ok(!has(run(d).errors, /noPlace/));
+  d = a(); d.noPlace = [[1001007, 1001008]];
+  assert.ok(has(run(d, 'a', {}).errors, /noPlace: .*lies outside the passage|lies outside the passage/));
+});
+
 test('key verses: three to six wanted', () => {
   const d = a(); d.keyVerses = [[1001001, 1001001]];
   assert.ok(has(run(d).warnings, /keyVerses: 1 verses; 3 to 6 are wanted/));

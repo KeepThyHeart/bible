@@ -59,6 +59,7 @@ export class Maker {
   readonly maxAnswer: number;
   readonly anchors: Map<string, Verse | undefined>;
   readonly noBlank: readonly VerseRange[];
+  readonly noPlace: readonly VerseRange[];
   /** Verses with words run together at a supplied span: no text maker uses them. */
   readonly glued: ReadonlySet<number>;
 
@@ -79,6 +80,7 @@ export class Maker {
     this.verses = store.list(env.section.ranges);
     this.byId = new Map(this.verses.map((v) => [v.id, v]));
     this.noBlank = env.section.noBlank ?? [];
+    this.noPlace = env.section.noPlace ?? [];
     const known = vocabulary(this.verses);
     this.glued = new Set(this.verses.filter((v) => hasGluedWords(v, known)).map((v) => v.id));
     const items = env.list?.items ?? [];
