@@ -14,6 +14,7 @@ export function memoryPort(): ExploreRecordPort & { rows: Map<string, ExploreRow
       return [...rows.values()].filter((r) => r.collection === collection).map((r) => ({ key: r.key, value: r.value }));
     },
     async put(rs: ExploreRow[]) { port.writes++; for (const r of rs) rows.set(`${r.collection}\n${r.key}`, JSON.parse(JSON.stringify(r))); },
+    async remove(rs: Array<{ collection: string; key: string }>) { for (const r of rs) rows.delete(`${r.collection}\n${r.key}`); },
   };
   return port;
 }

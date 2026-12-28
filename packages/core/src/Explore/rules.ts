@@ -4,8 +4,9 @@
  * definition and the validated progress. Stored awards never depend on the definition: nothing
  * here rewrites or revokes one.
  */
-import { LEVEL_NUMBERS, activityKey, awardKey, isKnownKind, sectionKey } from './types';
-import type { AwardRow, BadgeDef, ExploreProgress, LevelDef, LevelNo, SectionDef } from './types';
+import { earnedThisRound } from './rounds';
+import { LEVEL_NUMBERS, activityKey, awardKey, isKnownKind, reviewKey, sectionKey, stepKey } from './types';
+import type { AwardRow, BadgeDef, ExploreProgress, LevelDef, LevelNo, SectionDef, StepDef } from './types';
 
 export type SectionState = 'done' | 'inProgress' | 'notStarted';
 
@@ -20,8 +21,22 @@ export interface SectionStatus {
   unplayable: boolean;
   /** Newest finish time among its activities. */
   lastActivityAt?: string;
-  /** When it became done (its section row, else the newest activity). */
+  /** When it became done (its section row, else the newest activity or step). */
   doneAt?: string;
+  /** A section with steps: how many of the first `n` (1..3) section reviews are done, counted from review 1 in order. */
+  reviewsDone?: number;
+  /** A short-version `sections` row, the definition now has steps, and none was played: "New steps are ready". */
+  newStepsReady?: boolean;
+  /** The section is played in steps (its definition has some). */
+  stepped?: boolean;
+}
+
+/** Options for status and summary: step keys this language or version cannot play, and reviews each done section needs. */
+export interface StatusOpts {
+  /** Step keys (`step` or `section/step`) the controller found unplayable (fewer than 6 usable questions). They are not required. */
+  skipped?: ReadonlySet<string>;
+  /** A section counts as done only with this many section reviews (1..3). Applies to sections with steps only. */
+  needsReviews?: number;
 }
 
 export const ms = (at: string) => Date.parse(at);
@@ -29,6 +44,18 @@ export const ms = (at: string) => Date.parse(at);
 /** Keys of the activities this version can play. */
 export function playableActivities(section: SectionDef): string[] {
   return [...new Set(section.activities.filter((a) => isKnownKind(a.kind)).map((a) => a.key))];
+}
+
+/** The steps that must be finished: all of them except the skipped ones. Empty for a section without steps. */
+export function playableSteps(section: SectionDef, skipped?: ReadonlySet<string>): StepDef[] {
+  return (section.steps ?? []).filter((s) => !skipped?.has(s.key) && !skipped?.has(`${section.key}/${s.key}`));
+}
+
+/** Reviews done in order from review 1 (a gap stops the count). */
+export function reviewsDone(badge: string, section: string, progress: ExploreProgress): number {
+  let n = 0;
+  while (n < 3 && progress.reviews.has(reviewKey(badge, section, n + 1))) n++;
+  return n;
 }
 
 /** Distinct playable kinds. */
@@ -40,7 +67,8 @@ export function playableKinds(section: SectionDef): string[] {
  * Done: a section row exists (so it stays done when repeated, or when the definition later gains
  * an activity) or every playable activity is finished. In progress: at least one finished.
  */
-export function sectionStatus(badge: string, section: SectionDef, progress: ExploreProgress): SectionStatus {
+export function sectionStatus(badge: string, section: SectionDef, progress: ExploreProgress, opts: StatusOpts = {}): SectionStatus {
+  if (section.steps && section.steps.length > 0) return steppedStatus(badge, section, progress, opts);
   const kinds = playableActivities(section);
   let finished = 0;
   let last: string | undefined;
@@ -63,6 +91,40 @@ export function sectionStatus(badge: string, section: SectionDef, progress: Expl
   };
 }
 
+/**
+ * A section with steps. Done: a section row exists (written when every playable step has a row; a
+ * short-version row stays done) or every playable step has a row. In progress: one step row or a
+ * `resume` row. `finished` and `total` count steps.
+ */
+function steppedStatus(badge: string, section: SectionDef, progress: ExploreProgress, opts: StatusOpts): SectionStatus {
+  const steps = playableSteps(section, opts.skipped);
+  let finished = 0;
+  let last: string | undefined;
+  const bump = (at: string) => { if (!last || ms(at) > ms(last)) last = at; };
+  for (const st of steps) {
+    const row = progress.steps.get(stepKey(badge, section.key, st.key));
+    if (!row) continue;
+    finished++;
+    bump(row.at);
+  }
+  const anyStepRow = (section.steps ?? []).some((st) => progress.steps.has(stepKey(badge, section.key, st.key)));
+  const resume = progress.resume.get(sectionKey(badge, section.key));
+  if (resume) bump(resume.at);
+  const row = progress.sections.get(sectionKey(badge, section.key));
+  const derivedDone = steps.length > 0 && finished === steps.length;
+  const done = !!row || derivedDone;
+  const reviews = reviewsDone(badge, section.key, progress);
+  const need = opts.needsReviews ?? 0;
+  const state: SectionState = done && reviews >= need ? 'done' : done || finished > 0 || !!resume ? 'inProgress' : 'notStarted';
+
+  return {
+    key: section.key, state, finished, total: steps.length, unplayable: steps.length === 0 && !row, stepped: true, reviewsDone: reviews,
+    ...(last ? { lastActivityAt: last } : {}),
+    ...(done ? { doneAt: row?.at ?? last } : {}),
+    ...(row && !anyStepRow ? { newStepsReady: true } : {}),
+  };
+}
+
 export interface BadgeSummary {
   sections: Map<string, SectionStatus>;
   /** Electives only (spec: totals count electives only). */
@@ -75,12 +137,12 @@ export interface BadgeSummary {
   groups: Map<string, { done: number; inProgress: number; total: number }>;
 }
 
-export function summarize(def: BadgeDef, progress: ExploreProgress): BadgeSummary {
+export function summarize(def: BadgeDef, progress: ExploreProgress, opts: StatusOpts = {}): BadgeSummary {
   const sections = new Map<string, SectionStatus>();
   const groups = new Map<string, { done: number; inProgress: number; total: number }>();
   let electivesTotal = 0, electivesDone = 0, electivesInProgress = 0, requiredTotal = 0, requiredDone = 0;
   for (const s of def.sections) {
-    const st = sectionStatus(def.key, s, progress);
+    const st = sectionStatus(def.key, s, progress, opts);
     sections.set(s.key, st);
     if (s.required) {
       requiredTotal++;
@@ -109,6 +171,11 @@ export function awardOf(def: BadgeDef, level: number, progress: ExploreProgress)
   return progress.awards.get(awardKey(def.key, level));
 }
 
+/** Earned in the present round (an award kept from before a clear shows, but the level is earned anew). */
+export function earnedNow(def: BadgeDef, level: number, progress: ExploreProgress): boolean {
+  return earnedThisRound(progress, awardKey(def.key, level));
+}
+
 /** Levels awarded, from stored awards (whatever the definition says today). */
 export function awardedLevels(badge: string, progress: ExploreProgress): LevelNo[] {
   return LEVEL_NUMBERS.filter((l) => progress.awards.has(awardKey(badge, l)));
@@ -116,7 +183,7 @@ export function awardedLevels(badge: string, progress: ExploreProgress): LevelNo
 
 /** The next level to earn: the lowest defined level without an award. Null when all are earned. */
 export function nextLevel(def: BadgeDef, progress: ExploreProgress): LevelDef | null {
-  return sortedLevels(def).find((l) => !awardOf(def, l.level, progress)) ?? null;
+  return sortedLevels(def).find((l) => !earnedNow(def, l.level, progress)) ?? null;
 }
 
 export interface LevelReadiness {
@@ -145,12 +212,22 @@ export function levelReadiness(def: BadgeDef, level: LevelDef, progress: Explore
     const have = sum.groups.get(g.key)?.done ?? 0;
     if (have < min) groupsShort.push({ group: g.key, missing: min - have });
   }
-  const awarded = !!awardOf(def, level.level, progress);
-  const inOrder = sortedLevels(def).filter((l) => l.level < level.level).every((l) => !!awardOf(def, l.level, progress));
+  const awarded = earnedNow(def, level.level, progress);
+  const inOrder = sortedLevels(def).filter((l) => l.level < level.level).every((l) => earnedNow(def, l.level, progress));
   const anyDone = [...sum.sections.values()].some((s) => s.state === 'done');
   const ready = !awarded && inOrder && anyDone && requiredMissing.length === 0
     && sum.electivesDone >= level.electives && groupsShort.length === 0;
   return { level: level.level, awarded, ready, inOrder, requiredMissing, electivesDone: sum.electivesDone, electivesNeeded: level.electives, groupsShort };
+}
+
+/**
+ * `levelReadiness` with "done" meaning done and at least `needsReviews` section reviews (sections with
+ * steps only; others are unchanged). This is the rule for opening a badge review stage.
+ */
+export function levelReadinessWithReviews(
+  def: BadgeDef, level: LevelDef, progress: ExploreProgress, needsReviews: number, skipped?: ReadonlySet<string>,
+): LevelReadiness {
+  return levelReadiness(def, level, progress, summarize(def, progress, { needsReviews, skipped }));
 }
 
 /** The level whose final review can be taken now, if any. */
@@ -178,10 +255,10 @@ export function bestAfter(section: SectionDef, sum: BadgeSummary): string[] {
 const bySort = (a: SectionDef, b: SectionDef) => a.sortOrder - b.sortOrder || a.key.localeCompare(b.key);
 
 /**
- * "Next": the first unfinished, playable, unlocked section: required ones; then groups short of
+ * The unfinished, playable, unlocked sections in "next" order: required ones; then groups short of
  * the next level's minimum; then `sortOrder`.
  */
-export function nextSection(def: BadgeDef, progress: ExploreProgress, sum: BadgeSummary = summarize(def, progress)): SectionDef | null {
+export function nextSections(def: BadgeDef, progress: ExploreProgress, sum: BadgeSummary = summarize(def, progress)): SectionDef[] {
   const lvl = nextLevel(def, progress);
   const short = new Set<string>();
   if (lvl) for (const g of levelReadiness(def, lvl, progress, sum).groupsShort) short.add(g.group);
@@ -190,7 +267,12 @@ export function nextSection(def: BadgeDef, progress: ExploreProgress, sum: Badge
     return st.state !== 'done' && !st.unplayable && !isLocked(def, s, sum);
   });
   const tier = (s: SectionDef) => (s.required ? 0 : s.group && short.has(s.group) ? 1 : 2);
-  return candidates.sort((a, b) => tier(a) - tier(b) || bySort(a, b))[0] ?? null;
+  return candidates.sort((a, b) => tier(a) - tier(b) || bySort(a, b));
+}
+
+/** "Next": the first of `nextSections`. */
+export function nextSection(def: BadgeDef, progress: ExploreProgress, sum: BadgeSummary = summarize(def, progress)): SectionDef | null {
+  return nextSections(def, progress, sum)[0] ?? null;
 }
 
 /** The section to continue: in progress, most recently worked on first. */

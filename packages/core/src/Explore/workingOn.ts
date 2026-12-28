@@ -1,6 +1,7 @@
 /**
  * "Working on" is worked out from events, never stored (spec sections 5 and 7).
- * Events of a badge: Work on this (`badges` row on), a finished activity put it on; Stop (`badges`
+ * Events of a badge: Work on this (`badges` row on), a finished activity, step, section review,
+ * badge stage or a stored best score put it on (a `restarts` row does not); Stop (`badges`
  * row off) or an award take it off. The newest event decides. Ties go to "off": an award or Stop
  * stamped the same instant as an activity wins, which is also the order they happen in.
  * The list is ordered by the newest "on" event, most recent first.
@@ -27,6 +28,13 @@ export function badgeEvents(badge: string, progress: ExploreProgress): BadgeEven
     if (!k.startsWith(prefix)) continue;
     out.lastActivity = newer(out.lastActivity, row.at);
     out.lastOn = newer(out.lastOn, row.at);
+  }
+  for (const m of [progress.steps, progress.reviews, progress.stages, progress.best] as Array<Map<string, { at: string }>>) {
+    for (const [k, row] of m) {
+      if (!k.startsWith(prefix)) continue;
+      out.lastActivity = newer(out.lastActivity, row.at);
+      out.lastOn = newer(out.lastOn, row.at);
+    }
   }
   const flag = progress.badges.get(badge);
   if (flag) {
@@ -89,3 +97,5 @@ export function badgeCard(def: BadgeDef, progress: ExploreProgress): BadgeCard {
     highestLevel: levels.length ? Math.max(...levels) : 0, summary,
   };
 }
+
+export * from './path';

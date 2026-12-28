@@ -53,6 +53,7 @@ export function lazyExploreRecordPort(open: () => Promise<{ items: Parameters<ty
   return {
     list: async (c) => (await get()).list(c),
     put: async (rows) => (await get()).put(rows),
+    remove: async (rows) => (await get()).remove(rows),
   };
 }
 
