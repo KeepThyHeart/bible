@@ -67,8 +67,12 @@ export interface StepDef {
   key: string;
   stage: StepStage;
   sortOrder: number;
+  /** The step's verses; a step stored with none (every step but "know") covers the whole passage. */
   ranges: VerseRange[];
+  /** Old modules only: made questions listed by the step. Modules of the app-made content model always give `[]`. */
   fill: FillSpec[];
+  /** What the step makes, by rule: `order`, `closer`, `names` (understand), `help`, `memory` (verses). */
+  recipe?: 'order' | 'closer' | 'names' | 'help' | 'memory';
 }
 
 /** One stage of a badge or star review (design section 5). `{ minutes, mix, help, needsReviews, gapDays }`. */

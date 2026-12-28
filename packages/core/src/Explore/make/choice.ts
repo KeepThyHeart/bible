@@ -2,9 +2,13 @@
 import { shuffled } from '../../Exercises/rng';
 import { NEAR_DUPLICATE_JACCARD } from '../../Quiz/Practice/rules';
 import { normalizeWords } from '../../Quiz/Practice/verseFilter';
-import type { ChoicePlay } from '../play';
+import type { ChoicePlay, RichText } from '../play';
 import { rangesContain } from '../ranges';
 import type { VerseRange } from '../types';
+import { hits as formHits } from './lex';
+import { fold } from './lex';
+import type { Maker } from './maker';
+import { excerptRich, plain, richOf } from './rich';
 import { capWords, chaptersFor, countWords, idsIn, keyFirst, one, sourceRanges } from './shared';
 import type { MakeContext, MakeOptions, MakeSpec } from './types';
 
@@ -113,4 +117,98 @@ export async function makeWhoSaid(ctx: MakeContext, _spec: MakeSpec, opts: MakeO
     }
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The app-made content model (design-content.md section 2): synchronous, over the verses a `Maker` has loaded.
+
+/**
+ * `place`: which part of the passage a verse is from. The parts are the "know" steps (titles in the app strings), or
+ * with `from: 'sections'` the badge's sections. Left out: verses alike to one in another part, and verses sharing two
+ * words with their own title. At most twice per part. The nearest parts are the wrong choices; six titles when harder.
+ */
+export function placeQ(m: Maker, range: readonly VerseRange[], from: 'steps' | 'sections' = 'steps'): ChoicePlay | null {
+  const parts: Array<{ key: string; title: string; ranges: readonly VerseRange[] }> = from === 'sections'
+    ? [...m.env.badge.def.sections].sort((a, b) => a.sortOrder - b.sortOrder).filter((x) => !x.required).map((x) => ({ key: x.key, title: m.env.sectionTitles?.[x.key] ?? '', ranges: x.ranges }))
+    : [...(m.env.section.steps ?? [])].filter((x) => x.stage === 'know').sort((a, b) => a.sortOrder - b.sortOrder).map((x) => ({ key: x.key, title: m.env.stepTitles[x.key] ?? '', ranges: x.ranges }));
+  const know = parts.filter((p) => p.title && parts.findIndex((q) => q.title === p.title) === parts.indexOf(p));
+  if (from === 'steps' ? know.length < 4 : know.length < 3) return null;
+  const wanted = m.harder ? 6 : 4;
+  for (const v of m.pool(range, `place${from}`, 9)) {
+    const i = from === 'sections' ? know.findIndex((p) => p.key === m.env.section.key) : know.findIndex((p) => rangesContain(p.ranges, v.id));
+    if (i < 0 || (m.answers.get(`place:${i}`) ?? 0) >= 2) continue;
+    if (from === 'steps') {
+      if (m.verses.some((x) => x.id !== v.id && !rangesContain(know[i]!.ranges, x.id) && m.lx.alike(x.text, v.text))) continue;
+    }
+    if (m.lx.content(know[i]!.title).filter((w) => m.lx.content(v.text).includes(w)).length >= 2) continue;
+    const wrong = know.map((p, k) => ({ p, d: Math.abs(k - i) + m.rng() * 1.5 })).filter((x) => x.p !== know[i]).sort((a, b) => a.d - b.d).slice(0, wanted - 1).map((x) => x.p.title);
+    if (wrong.length < wanted - 1 && wrong.length < 3) continue;
+    const shown = excerptRich(richOf(v), 0, 38);
+    const q = m.choice({
+      maker: 'place', kind: 'place', tier: 2, prompt: from === 'sections' ? 'place.sections' : 'place', id: `place.${v.id}`, verses: [v.id],
+      right: { text: know[i]!.title }, wrong: wrong.map((text) => ({ text })), show: [{ id: v.id, text: plain(shown), rich: shown }],
+    });
+    if (!q) continue;
+    m.answers.set(`place:${i}`, (m.answers.get(`place:${i}`) ?? 0) + 1); m.saw(v.id, 'place');
+    return q;
+  }
+  return null;
+}
+
+/**
+ * `who_said`: the spoken words, four people. The words must not name the speaker; the wrong choices are people who appear
+ * within one chapter and are not named in the words. People carry the name they have at that point (Abram, later Abraham).
+ * At most 3 times per speaker; once per section when only one person speaks in it.
+ */
+export function whoSaidQ(m: Maker, range: readonly VerseRange[]): ChoicePlay | null {
+  const own = m.env.quotes ?? [];
+  const alone = new Set(own.filter((q) => m.byId.has(q.verseId)).map((q) => q.speaker)).size < 2;
+  if (alone && m.used.has('who_said')) return null;
+  const nameAt = (k: string, at: number): string | undefined => {
+    const e0 = m.entry(k);
+    const root = m.root(e0 ?? { key: k });
+    const named = m.entries.filter((e) => m.root(e) === root && e.name && e.verses.length)
+      .map((e) => ({ n: e.name!, d: Math.min(...e.verses.map((id) => Math.abs(id - at))) + (e.same ? 0.5 : 0) })).sort((a, b) => a.d - b.d)[0]?.n;
+    return named ?? m.env.people?.[k] ?? e0?.name;
+  };
+  const godName = m.env.people?.god ?? m.entry('god')?.name;
+  const godEntry = m.entry('god');
+  for (const q of shuffled(m.quotes.filter((x) => rangesContain(range, x.verseId) && m.inPart(x.key)), m.rng)) {
+    const v = m.byId.get(q.verseId);
+    const key = `said:${q.speaker}`;
+    if (!v || !m.pickable(q.verseId) || m.used.has(`who:${q.verseId}`) || !m.room(q.verseId) || (m.answers.get(key) ?? 0) >= 3) continue;
+    const speaker = nameAt(q.speaker, q.verseId);
+    if (!speaker) continue;
+    const said = q.whole ? v.text : q.texts[m.uuid];
+    if (!said) continue;
+    const me = m.root(m.entry(q.speaker) ?? { key: q.speaker });
+    if (m.entries.some((e) => m.root(e) === me && formHits(e, said, m.uuid, m.tryAll).length)) continue; // it names its speaker
+    const near = m.entries.filter((e) => e.type === 'person' && !e.quiet && !e.same && e.key !== me
+      && e.verses.some((id) => Math.abs(Math.floor(id / 1000) - Math.floor(q.verseId / 1000)) <= 1)
+      && !m.entries.some((x) => m.root(x) === e.key && formHits(x, said, m.uuid, m.tryAll).length));
+    const pool = near.map((e) => ({ n: nameAt(e.key, q.verseId), r: (e.verses.includes(q.verseId) ? 0 : e.verses.some((id) => m.byId.has(id)) ? 0.6 : 1.4) + m.rng() }));
+    const godNamed = godEntry ? formHits(godEntry, said, m.uuid, m.tryAll).length > 0 : false;
+    if (q.speaker !== 'god' && godName && !godNamed) pool.push({ n: godName, r: 0.8 });
+    const wrong = [...new Set(pool.filter((x) => x.n && fold(x.n) !== fold(speaker)).sort((a, b) => a.r - b.r).map((x) => x.n!))].slice(0, 3);
+    if (wrong.length < 3) continue;
+    // Words in the verse's own styling when the whole verse is spoken; the spoken words alone are plain.
+    const rich = q.whole ? excerptRich(richOf(v), 0, 38) : excerptRich([{ t: said }], 0, 38);
+    const quoted = [{ t: '\u201c' }, ...trimQuote(rich), { t: '\u201d' }];
+    const out = m.choice({
+      maker: 'who_said', kind: 'who_said', tier: 1, prompt: 'who_said', id: `who_said.${q.key}`, verses: [q.verseId],
+      right: { text: speaker }, wrong: wrong.map((text) => ({ text })), passage: quoted,
+    });
+    if (!out) continue;
+    m.used.add('who_said'); m.used.add(`who:${q.verseId}`); m.answers.set(key, (m.answers.get(key) ?? 0) + 1); m.saw(q.verseId, 'who_said');
+    return out;
+  }
+  return null;
+}
+
+function trimQuote(r: RichText): RichText {
+  const copy = r.map((x) => ({ ...x }));
+  if (copy[0]) copy[0].t = copy[0].t.replace(/^[\u201c\u2018]+/, '');
+  const l = copy[copy.length - 1];
+  if (l) l.t = l.t.replace(/[\u201d\u2019:;,]+$/, '');
+  return copy.filter((x) => x.t);
 }

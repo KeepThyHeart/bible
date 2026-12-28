@@ -21,6 +21,9 @@ export function isTyped(q: PlayQuestion): boolean {
   return false;
 }
 
+/** What spreads in a run: the maker of a made question, else its kind. */
+const kindOf = (q: PlayQuestion): string => q.maker ?? q.kind;
+
 const slow = (q: PlayQuestion) => q.form === 'match' || q.form === 'sequence';
 
 function overlap(a: VerseRange[], b: VerseRange[]): boolean {
@@ -40,16 +43,16 @@ function allows(c: PlayQuestion, placed: PlayQuestion[], r: Rules, noTyped: bool
   const n = placed.length;
   if (noTyped && n === 0 && isTyped(c)) return false;
   if (r.adj && n > 0 && slow(c) && slow(placed[n - 1]!)) return false;
-  if (r.kinds && n > 1 && placed[n - 1]!.kind === c.kind && placed[n - 2]!.kind === c.kind) return false;
+  if (r.kinds && n > 1 && kindOf(placed[n - 1]!) === kindOf(c) && kindOf(placed[n - 2]!) === kindOf(c)) return false;
   if (r.verse) for (let k = 1; k <= 2 && n - k >= 0; k++) if (overlap(c.verses, placed[n - k]!.verses)) return false;
   return true;
 }
 
 function candidates(rest: PlayQuestion[]): Array<{ q: PlayQuestion; i: number }> {
   const count = new Map<string, number>();
-  for (const q of rest) count.set(q.kind, (count.get(q.kind) ?? 0) + 1);
+  for (const q of rest) count.set(kindOf(q), (count.get(kindOf(q)) ?? 0) + 1);
   // Lowest tier first, then the kind with most left (spreads kinds), then the shuffled order.
-  return rest.map((q, i) => ({ q, i })).sort((a, b) => a.q.tier - b.q.tier || (count.get(b.q.kind)! - count.get(a.q.kind)!) || a.i - b.i);
+  return rest.map((q, i) => ({ q, i })).sort((a, b) => a.q.tier - b.q.tier || (count.get(kindOf(b.q))! - count.get(kindOf(a.q))!) || a.i - b.i);
 }
 
 /** Depth-first search for a whole order under one rule set; gives up after `budget` steps. */

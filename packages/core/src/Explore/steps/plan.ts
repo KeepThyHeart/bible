@@ -49,3 +49,17 @@ export function variety(questions: Array<{ kind: string }>): { kinds: Record<str
   for (const q of questions) kinds[q.kind] = (kinds[q.kind] ?? 0) + 1;
   return { kinds, distinct: Object.keys(kinds).length };
 }
+
+/**
+ * The app-made content model: a step lists no fills; its made questions come from `make/makeForStep`. This is the
+ * plan for such a step once they are made: the written ones by sort order (spare ones kept for replays), and whether
+ * the whole step has enough (written plus made) to be played.
+ */
+export function planMade(i: { written: WrittenQuestion[]; made: number; cap?: number; min?: number }): Omit<StepPlan, 'fill'> {
+  const cap = i.cap ?? MAX_STEP_QUESTIONS, min = i.min ?? MIN_STEP_QUESTIONS;
+  const ok = i.written.filter(playable).sort((a, b) => a.sortOrder - b.sortOrder);
+  const writtenKeys = ok.filter((q) => !q.spare).map((q) => q.key).slice(0, cap);
+  const spareKeys = ok.filter((q) => q.spare).map((q) => q.key);
+  const made = Math.max(0, Math.min(i.made, cap - writtenKeys.length));
+  return { status: writtenKeys.length + made >= min ? 'ok' : 'skip', writtenKeys, spareKeys, planned: writtenKeys.length + made };
+}

@@ -45,3 +45,17 @@ export async function makeMany(ctx: MakeContext, fill: readonly FillSpec[], opts
   }
   return out;
 }
+
+// ---- the app-made content model (design-content.md): one source of questions behind one function ----
+export { makeForStep, makeStepFrom, prepare, recipeOf, RECIPES, STEP, SECONDS, CHECK_REVIEW, MAKERS, secondsOf } from './recipes';
+export type { ForStepInput, Recipe } from './recipes';
+export { makeSectionReview, makeBadgeReview, replaySeed } from './reviews';
+export type { ReviewInput, BadgeReviewInput } from './reviews';
+export { ENGLISH_PROMPTS, promptsFrom } from './prompts';
+export type { Prompts } from './prompts';
+export { MAKER_NAMES, SOURCE } from './env';
+export type { MakeEnv, MakeStep, MakerName } from './env';
+export { Maker } from './maker';
+export { VerseStore, richOf, spansFromHtml, excerpt, plain } from './rich';
+export type { Verse } from './rich';
+export { numbersIn, showNumber, ENGLISH_SMALL_WORDS, GAP } from './lex';

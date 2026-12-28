@@ -34,6 +34,11 @@ export interface PracticeVerse {
   text: string;
   paragraphStart?: boolean;
   heading?: string;
+  /**
+   * Styles of the text (Explore only): word ranges over the whitespace split of `text`, 0-based and inclusive, as in
+   * `bible_verse.formatting`. Optional; a port that has none leaves it out and the text shows unstyled.
+   */
+  spans?: ReadonlyArray<{ type: 'divine_name' | 'supplied' | 'words_of_christ' | string; start: number; end: number }>;
 }
 
 /** A verse range, inclusive; verse 999 means "to the end of the chapter". */

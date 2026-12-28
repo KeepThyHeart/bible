@@ -6,7 +6,11 @@ import { tokens, wordKey } from '../../Quiz/Practice/textSplit';
 import type { Token } from '../../Quiz/Practice/textSplit';
 import type { BlanksPlay, BlankToken } from '../play';
 import { rangesContain } from '../ranges';
-import type { BlankHelp, VerseId } from '../types';
+import { words } from './lex';
+import type { BlankHelp, VerseId, VerseRange } from '../types';
+import type { Maker } from './maker';
+import { richOf } from './rich';
+import type { Verse } from './rich';
 import { chaptersFor, countWords, idsIn, keyFirst, one, sourceRanges } from './shared';
 import type { MakeContext, MakeSpec } from './types';
 
@@ -175,4 +179,103 @@ export function regenerateBlanks(q: BlanksPlay, attempt: number, rng: Rng): Blan
   const { bank: _b, ...rest } = q;
   void _b;
   return { ...rest, tokens: out, blanks, ...(bank ? { bank } : {}) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The app-made content model (design-content.md section 2): synchronous, over the verses a `Maker` has loaded.
+
+/** `tokens()` keeps a closing quote that follows punctuation in the word ("garden?’"): split it off. */
+function cleanTokens(list: Token[]): Token[] {
+  const out: Token[] = [];
+  for (const t of list) {
+    // Words joined by a dash ("morning—the") are two words.
+    if (t.word && /[\u2014\u2013]/.test(t.word)) {
+      for (const part of t.word.split(/([\u2014\u2013]+)/)) {
+        if (!part) continue;
+        out.push(/^[\u2014\u2013]+$/.test(part) || [...part].length < 3 ? { text: part } : { text: part, word: part });
+      }
+      continue;
+    }
+    const m = t.word ? /^(.*?[\p{L}\p{N}])([.,;:!?)\u201d]+[\u2019']+)$/u.exec(t.word) : null;
+    if (m) out.push({ text: m[1]!, word: m[1]! }, { text: m[2]! });
+    else out.push(t);
+  }
+  return out;
+}
+
+/** The same word, ignoring case, accents and apostrophes (sons / sons’). */
+const sameWord = (a: string, b: string): boolean => words(a).join('') === words(b).join('');
+
+/** Hidden words are at least this many words apart (design-content.md: "at least 4 words apart"). */
+export const MIN_BLANK_DISTANCE = 4;
+
+const styleAtOffset = (rich: ReturnType<typeof richOf>, pos: number) => {
+  let at = 0;
+  for (const run of rich) { if (pos < at + run.t.length) return run.s; at += run.t.length; }
+  return undefined;
+};
+
+/**
+ * One `blanks` question on a verse: 2-4 content words hidden, one from each part of the verse, far apart, none twice.
+ * Two extra words in the bank come from nearby verses, never from the verse itself. Each verse once per help.
+ * `verse` help hides every word (25 words or fewer). The id is `blanks.<verse>.<help>`.
+ */
+export function blanksQ(m: Maker, range: readonly VerseRange[] | null, help: BlankHelp = 'bank', pool: Verse[] = m.pool(range ?? [], `blanks-${help}`, help === 'verse' ? 5 : 8)): BlanksPlay | null {
+  const ask = m.prompt('blanks');
+  if (!ask) return null;
+  for (const v of pool) {
+    if (m.used.has(`blanks-${help}:${v.id}`)) continue;
+    const count = m.countWords(v.text);
+    if (help === 'verse' && count > VERSE_HELP_MAX_WORDS) continue;
+    const toks = cleanTokens(help === 'verse' ? everyWordTokens(v.text) : tokens(v.text));
+    const rich = richOf(v);
+    let off = 0;
+    const offs = toks.map((t) => { const o = off; off += t.text.length; return o; });
+    let ord = 0;
+    const ordinal = toks.map((t) => (t.word ? ord++ : -1));
+    const cand = toks.map((t, i) => (t.word && (help === 'verse' || m.lx.isContent(t.word)) ? i : -1)).filter((i) => i >= 0);
+    let hidden: number[];
+    if (help === 'verse') {
+      hidden = cand;
+      if (hidden.length < 3) continue;
+    } else {
+      const n = Math.min(count > 24 ? 4 : 3, Math.floor(cand.length / 2));
+      if (n < 2) continue;
+      // Long words weigh more; one from each part of the verse, far apart, no word twice.
+      hidden = [];
+      for (let k = 0; k < n; k++) {
+        const part = cand.slice(Math.floor((k * cand.length) / n), Math.floor(((k + 1) * cand.length) / n))
+          .filter((i) => !hidden.some((p) => Math.abs(ordinal[p]! - ordinal[i]!) < MIN_BLANK_DISTANCE || sameWord(toks[p]!.word!, toks[i]!.word!)));
+        if (part.length) {
+          const sorted = shuffled(part, m.rng).sort((a, b) => Math.min(8, toks[b]!.word!.length) - Math.min(8, toks[a]!.word!.length));
+          hidden.push(sorted[Math.floor(m.rng() * Math.min(2, part.length))]!);
+        }
+      }
+      if (hidden.length < 2) continue;
+      hidden.sort((a, b) => a - b);
+    }
+    const set = new Set(hidden);
+    const answers: string[] = [];
+    const out: BlankToken[] = toks.map((t, i) => (set.has(i) ? { blank: answers.push(t.word!) - 1 } : { text: t.text, ...(styleAtOffset(rich, offs[i]!) ? { style: styleAtOffset(rich, offs[i]!) } : {}) }));
+    let bank: string[] | undefined;
+    if (help === 'bank') {
+      const own = new Set(words(v.text));
+      const at = m.index(v.id);
+      const near = m.verses.filter((x) => x.id !== v.id && Math.abs(m.verses.indexOf(x) - at) < 25);
+      const extra: string[] = [];
+      for (const x of shuffled(near.length ? near : m.verses.filter((y) => y.id !== v.id), m.rng)) {
+        if (extra.length === 2) break;
+        const w = shuffled(cleanTokens(tokens(x.text)).map((t) => t.word).filter((t): t is string => !!t && m.lx.isContent(t) && t.length > 3 && /^\p{Ll}/u.test(t) && !own.has(words(t)[0] ?? '')), m.rng)[0];
+        if (w && !extra.includes(w) && !answers.some((a) => sameWord(a, w))) extra.push(w);
+      }
+      bank = shuffled([...answers, ...extra], m.rng);
+    }
+    m.saw(v.id, `blanks-${help}`);
+    return {
+      id: `blanks.${v.id}.${help}`, kind: 'blanks', form: 'blanks', tier: TIER[help], maker: 'blanks', prompt: 'blanks', ask,
+      verses: [{ start: v.id, end: v.id }], tokens: out, blanks: answers, help, ...(bank ? { bank } : {}),
+      ...(help !== 'bank' || m.harder ? { harder: true } : {}),
+    };
+  }
+  return null;
 }

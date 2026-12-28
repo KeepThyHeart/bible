@@ -33,6 +33,10 @@ interface PlayBase {
   show?: ShownVerse[];
   /** A harder form than the first (typed instead of chosen, fewer words given, ...). */
   harder?: boolean;
+  /** Made questions: the maker that produced it ('name', 'tells', 'after', ...). The composer spreads by this. */
+  maker?: string;
+  /** Made questions: id of the prompt in the app's string catalogs ('name.person', 'tells.events'); `ask` is its text. */
+  prompt?: string;
 }
 
 export interface ChoicePlay extends PlayBase {
@@ -81,6 +85,8 @@ export type BlankToken = { text: string; style?: RichRun['s'] } | { blank: numbe
 
 export interface BlanksPlay extends PlayBase {
   form: 'blanks';
+  /** Made questions: the prompt in the language asked ("Fill in the missing words."); the component may use its own. */
+  ask?: string;
   tokens: BlankToken[];
   blanks: string[];
   help: 'bank' | 'letters' | 'none' | 'verse';
@@ -92,7 +98,7 @@ export interface OddPlay extends PlayBase {
   form: 'odd';
   ask: string;
   /** Four verses (cut at 25 words), one of them from elsewhere. */
-  options: Array<{ text: string; ref: string }>;
+  options: Array<{ text: string; ref: string; rich?: RichText }>;
   correct: number;
 }
 

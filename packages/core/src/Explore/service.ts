@@ -3,7 +3,7 @@
  * the first module wins and a duplicate is logged. Pure over {@link IExploreRepository}.
  */
 import type { IExploreRepository } from '../Data/Repositories/IExploreRepository';
-import type { ExploreArt, ExploreBadge, SectionContent } from './content';
+import type { BadgeCatalog, ExploreArt, ExploreBadge, SectionContent } from './content';
 
 export class ExploreContentService {
   constructor(
@@ -43,6 +43,15 @@ export class ExploreContentService {
     for (const repo of this.repos()) {
       const s = repo.getSection(badgeKey, sectionKey, lang);
       if (s) return s;
+    }
+    return null;
+  }
+
+  /** A badge's catalog (names in `lang`, forms of `bibleUuid` or of every Bible) from the first module that has the badge, or null. */
+  getCatalog(badgeKey: string, lang: string, bibleUuid?: string): BadgeCatalog | null {
+    for (const repo of this.repos()) {
+      const c = repo.getCatalog(badgeKey, lang, bibleUuid);
+      if (c) return c;
     }
     return null;
   }
