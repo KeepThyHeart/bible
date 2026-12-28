@@ -1,6 +1,9 @@
 // Explore (web): loaded with the app's chunk, never from main.scss. The pages' own styles are partials.
 @use './home';
 @use './section';
+@use './badge';
+@use './step';
+@use './review';
 
 .explore-app {
   display: flex;
