@@ -13,7 +13,11 @@ export type QuestionKind = (typeof QUESTION_KINDS)[number];
 /** How a question is shown. Several kinds share a form (`choice`, `place`, `who_said` are all `choice`). */
 export type PlayForm = 'choice' | 'statement' | 'sequence' | 'match' | 'blanks' | 'odd';
 
-export interface ShownVerse { id: number; text: string }
+/** Bible text as the Bible pane draws it: runs of words, some in a style. */
+export type RichRun = { t: string; s?: 'divine_name' | 'supplied' | 'words_of_christ' };
+export type RichText = RichRun[];
+
+export interface ShownVerse { id: number; text: string; rich?: RichText }
 
 interface PlayBase {
   /** Stable within a step run. Written: 'q058'. Made: 'blanks.1008011', 'place.1008011'. */
@@ -38,6 +42,10 @@ export interface ChoicePlay extends PlayBase {
   choices: string[];
   /** Index into `choices`. */
   correct: number;
+  /** Bible text shown above the choices (a verse with `_____` for the gap, or spoken words). */
+  passage?: RichText;
+  /** `choices[i]` as rich text, when it is Bible text (verse openings, `which_verse`). */
+  choicesRich?: RichText[];
   /** The question is asked without choices: type one of `typed`. Set only when the question has typed answers. */
   mode?: 'typed';
   typed?: string[];
@@ -54,6 +62,9 @@ export interface SequencePlay extends PlayBase {
   ask: string;
   /** In the right order; the component shows them shuffled. */
   items: string[];
+  /** `items[i]` as rich text, when it is Bible text. */
+  itemsRich?: RichText[];
+  /** `pieces`: the verse the pieces come from (shown after the answer). */
 }
 
 export interface MatchPlay extends PlayBase {
@@ -66,7 +77,7 @@ export interface MatchPlay extends PlayBase {
 }
 
 /** A verse with words hidden. `blanks[i]` is the word that fills `{ blank: i }`. */
-export type BlankToken = { text: string } | { blank: number };
+export type BlankToken = { text: string; style?: RichRun['s'] } | { blank: number };
 
 export interface BlanksPlay extends PlayBase {
   form: 'blanks';

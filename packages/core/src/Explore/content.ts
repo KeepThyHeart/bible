@@ -120,12 +120,71 @@ export interface WrittenQuestion {
   body?: WrittenBody;
 }
 
+// ---------- list and catalog (design-content.md) ----------
+
+export const STEP_RECIPES = ['order', 'closer', 'names', 'help', 'memory'] as const;
+export type StepRecipe = (typeof STEP_RECIPES)[number];
+
+/** One line of a section's ordered list. */
+export interface ListItem {
+  /** 'e13'. Stored in progress. */
+  key: string;
+  sortOrder: number;
+  verseStart: number;
+  verseEnd: number;
+  /** Never compared in order questions. */
+  unordered: boolean;
+  /** Words for the language asked; absent when the line is not translated (then the list is not used). */
+  text?: string;
+}
+
+export interface SectionList {
+  type: 'events' | 'thoughts';
+  items: ListItem[];
+}
+
+export const ENTRY_TYPES = ['person', 'place', 'people', 'thing', 'number'] as const;
+export type EntryType = (typeof ENTRY_TYPES)[number];
+
+/** One entry of a badge's catalog (`explore_entry`). */
+export interface CatalogEntry {
+  key: string;
+  type: EntryType;
+  group: string;
+  /** A second group whose members may also serve as wrong choices. */
+  also?: string;
+  /** Key of the same person or place under another name (Abram/Abraham). */
+  same?: string;
+  /** Keys of entries that could also be true in the same gap (rain/flood). */
+  kin?: string[];
+  /** In the catalog, never a gap or a choice. */
+  quiet?: boolean;
+  /** `number`: the value. */
+  value?: number;
+  /** Every verse of the badge where it appears. */
+  verses: number[];
+  /** Name for people in `who_said` and for choices, in the language asked. */
+  name?: string;
+  /** Words it has in each Bible module (uuid), most common first. */
+  forms: Record<string, string[]>;
+}
+
+/** What `GET /api/explore/badges/:key/catalog?v=` gives. */
+export interface BadgeCatalog {
+  badge: string;
+  entries: CatalogEntry[];
+  /** Spoken words of the whole badge, with the speaker's entry key. */
+  quotes: ExploreQuote[];
+}
+
 /** What `GET .../sections/:section` gives and `IExploreRepository.getSection` reads. */
 export interface SectionContent {
   badge: string;
   section: string;
   revision: number;
-  steps: Array<{ key: string; stage: StepStage }>;
+  steps: Array<{ key: string; stage: StepStage; recipe?: StepRecipe }>;
+  /** Absent when the section has no list in the language asked. */
+  list?: SectionList;
   questions: WrittenQuestion[];
   quotes: ExploreQuote[];
 }
