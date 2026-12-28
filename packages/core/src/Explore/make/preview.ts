@@ -73,7 +73,7 @@ export function fillStore(ctx: PreviewCtx, store: VerseStore, env: MakeEnv): voi
   const add = (rs: readonly VerseRange[]) => { for (const r of rs) store.add(ctx.bible.range(r.start, r.end)); };
   add(env.section.ranges);
   add((env.section.connected ?? []).map((r) => ({ start: r.start, end: Math.min(r.end, r.start + 5) })));
-  for (const x of env.badge.def.sections) if (!x.required && x.key !== env.section.key) add(x.ranges);
+  for (const x of env.badge.def.sections) if (x.key !== env.section.key) add(x.ranges);
 }
 
 const idsOf = (q: PlayQuestion): number[] => q.verses.map((r) => r.start);

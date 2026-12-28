@@ -218,11 +218,36 @@ const DIVINE_WORD = /^(LORD|GOD|JEHOVAH|YAHWEH)$/;
 const SYNONYMS: string[][] = [
   ['pure', 'lovely', 'honest', 'just', 'true', 'noble', 'right', 'holy'], ['poor', 'needy', 'afflicted', 'destitute'],
   ['descendants', 'offspring', 'seed', 'children', 'posterity', 'sons'], ['vanity', 'vapor', 'breath', 'futility', 'meaningless'],
-  ['wicked', 'evil', 'sinners', 'ungodly'], ['strength', 'might', 'power'], ['wisdom', 'understanding', 'knowledge', 'discretion'],
+  ['wicked', 'evil', 'sinners', 'ungodly', 'corrupt', 'wickedness', 'sinful'], ['strength', 'might', 'power'], ['wisdom', 'understanding', 'knowledge', 'discretion'],
   ['sorrow', 'grief', 'mourning', 'sadness'], ['hate', 'despise', 'abhor', 'loathe'], ['fear', 'dread', 'terror', 'afraid'],
-  ['people', 'nation', 'nations', 'folk'], ['city', 'town', 'village'], ['mountain', 'hill', 'mount'], ['sword', 'spear', 'bow', 'arrow'],
+  ['people', 'peoples', 'nation', 'nations', 'folk', 'gentiles', 'heathen', 'tribes'], ['city', 'town', 'village'], ['mountain', 'hill', 'mount'], ['sword', 'spear', 'bow', 'arrow'],
   ['house', 'palace', 'temple', 'court', 'chapel'], ['king', 'ruler', 'prince', 'lord'], ['gold', 'silver', 'brass', 'iron'],
-  ['summer', 'winter', 'harvest'], ['behind', 'ahead', 'before', 'after'], ['plant', 'pluck', 'build', 'break'], ['cry', 'weep', 'mourn'],
+  ['summer', 'winter', 'harvest', 'cold', 'heat', 'seedtime', 'spring'], ['behind', 'ahead', 'before', 'after'], ['plant', 'pluck', 'build', 'break'], ['cry', 'weep', 'mourn'],
+  ['earth', 'ground', 'world', 'land', 'soil', 'homeland', 'country'],
+  ['commandments', 'commandment', 'commands', 'command', 'statutes', 'statute', 'laws', 'law', 'ordinances', 'precepts', 'decrees', 'testimonies'],
+  ['blessed', 'sanctified', 'hallowed', 'consecrated'],
+  ['created', 'create', 'made', 'make', 'formed', 'form', 'fashioned', 'fashion'],
+  ['judgment', 'justice', 'righteousness', 'equity', 'uprightness'],
+  ['forgive', 'pardon', 'spare', 'spared', 'remit'], ['preserved', 'preserve', 'saved', 'save', 'rescued', 'rescue', 'delivered', 'deliver', 'redeemed'],
+  ['yield', 'yielding', 'bear', 'bearing', 'bringing', 'produce'],
+  ['lived', 'live', 'resided', 'reside', 'dwell', 'dwelt', 'dwelling', 'inhabit', 'abode', 'sojourn'],
+  ['kindness', 'favor', 'favour', 'grace', 'mercy', 'lovingkindness', 'goodness'],
+  ['anger', 'wrath', 'fury', 'rage', 'indignation'], ['lips', 'lip', 'mouth', 'tongue'],
+  ['happen', 'happeneth', 'befall', 'occur', 'come', 'cometh', 'came', 'approach', 'goeth', 'went', 'turneth', 'returneth', 'return'],
+  ['take', 'took', 'taken', 'carry', 'carried', 'carrieth', 'report', 'brought'],
+  ['know', 'knew', 'known', 'perceive', 'perceived', 'see', 'saw', 'seen', 'learn', 'learned', 'hear', 'heard', 'hearken', 'heed', 'listen', 'listened', 'receive', 'received', 'understood'],
+  ['dull', 'blunt', 'unsharpened'], ['thought', 'meant', 'intended', 'purposed', 'devised', 'planned', 'imagined'],
+  ['songs', 'song', 'melody', 'music', 'psalm', 'hymns'], ['acquired', 'owned', 'possessed', 'gotten', 'gained', 'purchased'],
+  ['devoured', 'devour', 'consume', 'consumed', 'eaten', 'swallow'], ['petition', 'request', 'requests', 'supplication', 'prayer', 'prayers', 'entreaty'],
+  ['east', 'west', 'north', 'south'], ['profit', 'gain', 'advantage', 'excellency', 'increase', 'benefit'],
+  ['wealth', 'riches', 'treasure', 'substance', 'possessions', 'goods'], ['needs', 'interests', 'affairs'], ['bread', 'food', 'meat', 'provision', 'provisions', 'victuals'],
+  ['stayed', 'stay', 'restrained', 'restrain', 'stopped', 'stop', 'withheld', 'withhold'], ['moved', 'journeyed', 'traveled', 'departed', 'removed'],
+  ['labor', 'labored', 'labour', 'laboured', 'toil', 'toiled', 'wrought', 'worked', 'work', 'works', 'deeds', 'device'],
+  ['garden', 'gardens', 'paradise'], ['kindred', 'kin', 'family', 'relatives', 'nativity', 'birthplace'],
+  ['gift', 'gifts', 'offering', 'offerings', 'sacrifice', 'sacrifices', 'tithes', 'tithe', 'support'],
+  ['sickly', 'thin', 'lean', 'gaunt', 'feeble'], ['cedars', 'cedar', 'oaks', 'oak', 'trees', 'tree', 'olive', 'olives'], ['day', 'days', 'daytime', 'daylight'],
+  ['persecuted', 'persecute', 'destroy', 'destroyed', 'destroyeth', 'oppress', 'oppressed', 'oppression'],
+  ['cattle', 'livestock', 'beasts', 'beast', 'creeping', 'fowl'],
 ];
 const GROUP_OF = new Map<string, number>();
 SYNONYMS.forEach((g, i) => g.forEach((w) => GROUP_OF.set(w, i)));
@@ -239,6 +264,49 @@ export function related(a: string, b: string): boolean {
   const gx = GROUP_OF.get(x), gy = GROUP_OF.get(y);
   return gx !== undefined && gx === gy;
 }
+
+/** A word that holds the other (floodwaters/water, homeland/land, Gentiles/nations by group): too close to be a distractor. */
+export function overlaps(a: string, b: string): boolean {
+  const x = base(a), y = base(b);
+  if (!x || !y) return false;
+  if (related(a, b)) return true;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  return short.length >= 4 && long.includes(short);
+}
+
+/** The words of a text, folded and in order (for phrases attested in the passage). */
+const wordList = (t: string): string[] => words(t);
+
+/**
+ * Phrases the loaded verses show: pairs and triples of neighbouring words. A bank extra that makes a phrase with the words
+ * around a gap ("O Lord Jehovah, cease, I beseech thee"; "keep my covenant") is a second answer, so it is not offered.
+ */
+export class Phrases {
+  readonly two = new Set<string>();
+  readonly three = new Set<string>();
+  constructor(texts: Iterable<string>) {
+    for (const t of texts) {
+      const w = wordList(t);
+      for (let i = 0; i + 1 < w.length; i++) {
+        this.two.add(`${w[i]} ${w[i + 1]}`);
+        if (i + 2 < w.length) this.three.add(`${w[i]} ${w[i + 1]} ${w[i + 2]}`);
+      }
+    }
+  }
+  /** `cand` fits between `before` and `after` (the words around the gap) by what the passage shows. */
+  fits(before: readonly string[], cand: string, after: readonly string[]): boolean {
+    const c = words(cand).join(' ');
+    if (!c || c.includes(' ')) return false;
+    const [b1, b2] = [before[before.length - 2], before[before.length - 1]];
+    const [a1, a2] = [after[0], after[1]];
+    const lb = b2 !== undefined && this.two.has(`${b2} ${c}`);
+    const la = a1 !== undefined && this.two.has(`${c} ${a1}`);
+    const tb = b1 !== undefined && b2 !== undefined && this.three.has(`${b1} ${b2} ${c}`);
+    const ta = a1 !== undefined && a2 !== undefined && this.three.has(`${c} ${a1} ${a2}`);
+    return (lb && la && (tb || ta)) || (ta && !FUNCTION_WORDS.has(a2!)) || (tb && !FUNCTION_WORDS.has(b1!));
+  }
+}
+const phrasesOf = new WeakMap<object, { n: number; p: Phrases }>();
 
 /** Hidden words are at least this many words apart (design-content.md: "at least 4 words apart"). */
 export const MIN_BLANK_DISTANCE = 4;
@@ -258,7 +326,7 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, help: Bla
   const ask = m.prompt('blanks');
   if (!ask) return null;
   for (const v of pool) {
-    if (m.used.has(`blanks-${help}:${v.id}`)) continue;
+    if (m.used.has(`blanks-${help}:${v.id}`) || m.glued.has(v.id)) continue;
     const count = m.countWords(v.text);
     if (help === 'verse' && count > VERSE_HELP_MAX_WORDS) continue;
     const toks = cleanTokens(help === 'verse' ? everyWordTokens(v.text) : tokens(v.text));
@@ -281,9 +349,19 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, help: Bla
       return true;
     };
     const cand = toks.map((t, i) => (t.word && (help === 'verse' || (m.lx.isContent(t.word) && fair(i))) ? i : -1)).filter((i) => i >= 0);
-    // Two gaps are one pair when their words are related or follow the same two words (a refrain, "a time to ...").
+    // Two gaps are one pair when their words are related, follow (or are followed by) the same words (a refrain, "a time to ..."),
+    // or are joined by and/nor/or within about six words, or stand in a comma list: one of them only.
     const frame = (i: number): string => words(v.text.slice(0, offs[i]!)).slice(-2).join(' ');
-    const paired = (a: number, b: number): boolean => related(toks[a]!.word!, toks[b]!.word!) || (frame(a) !== '' && frame(a) === frame(b));
+    const after = (i: number): string => words(v.text.slice(offs[i]! + toks[i]!.text.length)).slice(0, 2).join(' ');
+    const joined = (a: number, b: number): boolean => {
+      const [x, y] = a < b ? [a, b] : [b, a];
+      const gap = ordinal[y]! - ordinal[x]!;
+      const between = words(v.text.slice(offs[x]! + toks[x]!.text.length, offs[y]!));
+      if (gap <= 7 && between.some((w) => w === 'and' || w === 'nor' || w === 'or')) return true;
+      return gap <= 5 && /,/.test(v.text.slice(offs[x]! + toks[x]!.text.length, offs[y]!));
+    };
+    const paired = (a: number, b: number): boolean => related(toks[a]!.word!, toks[b]!.word!)
+      || (frame(a) !== '' && frame(a) === frame(b)) || (after(a) !== '' && after(a) === after(b)) || joined(a, b);
     let hidden: number[];
     if (help === 'verse') {
       hidden = cand;
@@ -312,11 +390,22 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, help: Bla
       const own = new Set(words(v.text));
       const at = m.index(v.id);
       const near = m.verses.filter((x) => x.id !== v.id && Math.abs(m.verses.indexOf(x) - at) < 25);
+      const all = m.store.all();
+      let cached = phrasesOf.get(m.store);
+      if (!cached || cached.n !== all.length) phrasesOf.set(m.store, (cached = { n: all.length, p: new Phrases(all.map((x) => x.text)) }));
+      const phrases = cached.p;
+      // The words around each gap, to test what an extra would make with them.
+      const around = [...set].map((i) => ({ before: words(v.text.slice(0, offs[i]!)), after: words(v.text.slice(offs[i]! + toks[i]!.text.length)) }));
+      const bad = (w: string): boolean => answers.some((a) => sameWord(a, w) || overlaps(a, w)) || around.some((g) => phrases.fits(g.before, w, g.after));
       const extra: string[] = [];
       for (const x of shuffled(near.length ? near : m.verses.filter((y) => y.id !== v.id), m.rng)) {
         if (extra.length === 2) break;
-        const w = shuffled(cleanTokens(tokens(x.text)).map((t) => t.word).filter((t): t is string => !!t && m.lx.isContent(t) && t.length > 3 && /^\p{Ll}/u.test(t) && !own.has(words(t)[0] ?? '')), m.rng)[0];
-        if (w && !extra.includes(w) && !answers.some((a) => sameWord(a, w) || related(a, w)) && !extra.some((e) => related(e, w)) && !DIVINE_WORD.test(w) && !/^(god|lord|jehovah)$/i.test(w) && !m.glued.has(x.id)) extra.push(w);
+        if (m.glued.has(x.id)) continue;
+        for (const w of shuffled(cleanTokens(tokens(x.text)).map((t) => t.word).filter((t): t is string => !!t && m.lx.isContent(t) && t.length > 3 && /^\p{Ll}/u.test(t) && !own.has(words(t)[0] ?? '')), m.rng)) {
+          if (extra.includes(w) || bad(w) || extra.some((e) => overlaps(e, w)) || DIVINE_WORD.test(w) || /^(god|lord|jehovah)$/i.test(w)) continue;
+          extra.push(w);
+          break;
+        }
       }
       bank = shuffled([...answers, ...extra], m.rng);
     }

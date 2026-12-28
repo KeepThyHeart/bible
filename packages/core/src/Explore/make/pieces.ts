@@ -52,7 +52,7 @@ export function freeOrder(items: readonly string[]): boolean {
 
 export function pieces(m: Maker, range: readonly VerseRange[] | null, pool: Verse[] = m.pool(range ?? [], 'pieces', 10)): SequencePlay | null {
   for (const v of pool) {
-    if (m.used.has(`pieces:${v.id}`) || m.countWords(v.text) > 45) continue;
+    if (m.used.has(`pieces:${v.id}`) || m.glued.has(v.id) || m.countWords(v.text) > 45) continue;
     const spans = pieceSpans(v.text, (s) => m.countWords(s));
     const items = spans.map((x) => bare(v.text.slice(x.a, x.z)));
     if (items.length < 3 || freeOrder(items) || items.some((a, i) => items.some((b, j) => j < i && jaccard(words(a), words(b)) > 0.5))) continue;

@@ -139,7 +139,7 @@ describe('pieces', () => {
 
 describe('place', () => {
   it('a title that alone shares a word with the verse leaves the verse out', async () => {
-    const titles = { a: 'The first days', b: 'The warning', c: 'The ark rests', d: 'The end' };
+    const titles = { a: 'The first lights', b: 'The warning', c: 'The ark rests', d: 'The end' };
     expect(await ask((m) => placeQ(m, rg(6, 7)), { stepTitles: titles })).toEqual([]);
     expect((await ask((m) => placeQ(m, rg(6, 7)))).length).toBeGreaterThan(0);
   });

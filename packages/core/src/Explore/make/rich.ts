@@ -182,6 +182,8 @@ export class VerseStore {
   /** Put verses in directly (a text that is already in memory). */
   add(verses: Iterable<Verse>): void { for (const v of verses) this.by.set(v.id, v); }
   get(id: number): Verse | undefined { return this.by.get(id); }
+  /** Every loaded verse, in order (the whole badge when `prepare` ran): the glue vocabulary and attested phrases read these. */
+  all(): Verse[] { return [...this.by.values()].sort((a, b) => a.id - b.id); }
   /** Loaded verses inside the ranges, in order. */
   list(ranges: readonly VerseRange[]): Verse[] {
     return [...this.by.values()].filter((v) => rangesContain(ranges, v.id)).sort((a, b) => a.id - b.id);

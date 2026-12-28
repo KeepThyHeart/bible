@@ -101,6 +101,8 @@ const strHash = (s: string): number => [...s].reduce((h, c) => (Math.imul(h, 31)
 /** Loads what the makers read synchronously: the section's chapters, connected passages, and other sections for `odd`. */
 export async function prepare(env: MakeEnv, store: VerseStore, need: { odd?: boolean; connected?: boolean } = {}): Promise<void> {
   await store.ensure(env.section.ranges);
+  // The whole badge's text: the makers' glue check reads its words (a glued word's parts may stand in another section).
+  for (const s of env.badge.def.sections) await store.ensure(s.ranges);
   if (need.connected) await store.ensure((env.section.connected ?? []).map((r) => ({ start: r.start, end: Math.min(r.end, r.start + 5) })));
   if (need.odd) {
     // A few other sections of the badge, chosen by the section key so the run is the same every time.

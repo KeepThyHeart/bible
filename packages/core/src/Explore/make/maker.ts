@@ -81,8 +81,10 @@ export class Maker {
     this.byId = new Map(this.verses.map((v) => [v.id, v]));
     this.noBlank = env.section.noBlank ?? [];
     this.noPlace = env.section.noPlace ?? [];
-    const known = vocabulary(this.verses);
-    this.glued = new Set(this.verses.filter((v) => hasGluedWords(v, known)).map((v) => v.id));
+    // The vocabulary is every verse the store holds (the whole badge once `prepare` ran), not this section's alone.
+    const every = store.all();
+    const known = vocabulary(every);
+    this.glued = new Set(every.filter((v) => hasGluedWords(v, known)).map((v) => v.id));
     const items = env.list?.items ?? [];
     // A list is used only when every line has words in the language asked.
     this.list = items.every((i) => !!i.text?.trim()) ? (items as Line[]) : [];

@@ -6,7 +6,7 @@ import type { ChoicePlay, RichText } from '../play';
 import { rangesContain } from '../ranges';
 import type { VerseRange } from '../types';
 import { hits as formHits } from './lex';
-import { fold } from './lex';
+import { fold, words } from './lex';
 import type { Maker } from './maker';
 import { excerptRich, plain, richOf } from './rich';
 import { capWords, chaptersFor, countWords, idsIn, keyFirst, one, sourceRanges } from './shared';
@@ -122,6 +122,13 @@ export async function makeWhoSaid(ctx: MakeContext, _spec: MakeSpec, opts: MakeO
 // ---------------------------------------------------------------------------------------------------------------
 // The app-made content model (design-content.md section 2): synchronous, over the verses a `Maker` has loaded.
 
+const NUMBER_WORDS = new Set('one two three four five six seven eight nine ten twelve'.split(' '));
+/** Content words as stems (vow/vows, rebuild/rebuilding, Cain's/Cain), numbers included: what a title may give away. */
+function titleWords(m: Maker, text: string): string[] {
+  return words(text).filter((w) => w.length > 2 && (!m.lx.small.has(w) || NUMBER_WORDS.has(w)))
+    .map((w) => (w.length > 4 ? w.replace(/(ings?|eth|ed|es|s|est|ing)$/, '') : w.replace(/s$/, '')));
+}
+
 /**
  * `place`: which part of the passage a verse is from. The parts are the "know" steps (titles in the app strings), or
  * with `from: 'sections'` the badge's sections. Left out: verses alike to one in another part, and verses sharing two
@@ -144,8 +151,8 @@ export function placeQ(m: Maker, range: readonly VerseRange[], from: 'steps' | '
     const wrong = know.map((p, k) => ({ p, d: Math.abs(k - i) + m.rng() * 1.5 })).filter((x) => x.p !== know[i]).sort((a, b) => a.d - b.d).slice(0, wanted - 1).map((x) => x.p.title);
     if (wrong.length < wanted - 1 && wrong.length < 3) continue;
     // A title that alone shares a word with the verse gives the answer away.
-    const vwords = m.lx.content(v.text);
-    const shares = (t: string) => m.lx.content(t).some((w) => vwords.includes(w));
+    const vwords = titleWords(m, v.text);
+    const shares = (t: string) => titleWords(m, t).some((w) => vwords.includes(w));
     if (shares(know[i]!.title) && !wrong.some(shares)) continue;
     const shown = excerptRich(richOf(v), 0, 38);
     const q = m.choice({

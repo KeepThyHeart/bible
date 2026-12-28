@@ -2,7 +2,7 @@
 import { ENGLISH_SMALL_WORDS } from './lex';
 import type { Verse } from './rich';
 
-const COMMON = new Set('made man than that good name perfect what can do he is it be better thing great shall which any all one who not you him her are was his'.split(' '));
+const COMMON = new Set('made man than that good name perfect what can do he is it be better thing great shall which any all one who not you him her are was his therewith thereon thereby thereto therefrom wherewith wherein whereby withal herewith plow plant'.split(' '));
 const clean = (w: string): string => w.toLowerCase().replace(/[^\p{L}]/gu, '');
 
 /** Can `t` be read as two or more known words run together? */
