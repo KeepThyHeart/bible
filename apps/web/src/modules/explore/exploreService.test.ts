@@ -1,0 +1,44 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createSectionLoader, createTestingKeyVerifier, createTestingStorage, TESTING_STORAGE_KEY } from './exploreService';
+
+const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as unknown as Response;
+
+describe('explore service wiring', () => {
+  it('loads one section: the url carries language and badge version; 404 is null; other failures throw', async () => {
+    const fetchFn = vi.fn(async (url: RequestInfo | URL) => (String(url).includes('missing') ? json(404, {}) : String(url).includes('broken') ? json(500, {}) : json(200, { section: { badge: 'b', section: 's', revision: 1, steps: [], questions: [], quotes: [] } })));
+    const load = createSectionLoader('http://x', fetchFn as unknown as typeof fetch);
+    expect(await load('kth.genesis', 'flood', 'en', 3)).toMatchObject({ section: 's' });
+    expect(fetchFn.mock.calls[0]![0]).toBe('http://x/api/explore/badges/kth.genesis/sections/flood?lang=en&v=3');
+    expect(await load('kth.genesis', 'missing', 'en', 3)).toBeNull();
+    await expect(load('kth.genesis', 'broken', 'en', 3)).rejects.toThrow('500');
+  });
+
+  it('verifies a testing key: only a 200 with ok true; a failure is a no', async () => {
+    const calls: Array<[string, RequestInit | undefined]> = [];
+    const fetchFn = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      calls.push([String(url), init]);
+      return JSON.parse(String(init?.body)).key === 'yes' ? json(200, { ok: true }) : json(404, {});
+    }) as typeof fetch;
+    const verify = createTestingKeyVerifier('http://x', fetchFn);
+    expect(await verify('yes')).toBe(true);
+    expect(await verify('no')).toBe(false);
+    expect(calls[0]![0]).toBe('http://x/api/explore/testing');
+    expect(await createTestingKeyVerifier('http://x', (async () => { throw new Error('offline'); }) as typeof fetch)('yes')).toBe(false);
+  });
+
+  it('keeps the testing switch in local storage, and survives storage that is unavailable', () => {
+    const data = new Map<string, string>();
+    const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); }, removeItem: (k: string) => { data.delete(k); } } as unknown as Storage;
+    const t = createTestingStorage(() => store);
+    expect(t.get()).toBe(false);
+    t.set(true);
+    expect(data.get(TESTING_STORAGE_KEY)).toBe('1');
+    expect(t.get()).toBe(true);
+    t.set(false);
+    expect(data.has(TESTING_STORAGE_KEY)).toBe(false);
+    const broken = createTestingStorage(() => { throw new Error('blocked'); });
+    expect(broken.get()).toBe(false);
+    expect(() => broken.set(true)).not.toThrow();
+    expect(createTestingStorage(() => undefined).get()).toBe(false);
+  });
+});

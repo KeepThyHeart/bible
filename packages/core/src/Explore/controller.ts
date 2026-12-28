@@ -1,11 +1,30 @@
 /**
- * The Explore controller: everything the UI needs behind one object (spec sections 5, 7 and 8). It
- * holds the loaded badges, the validated progress and the settings, writes at once through the
- * store, and hands out section flows, warm-ups and final reviews. No DOM, no storage details.
+ * The Explore controller: everything the UI needs behind one object. It holds the loaded badges, the
+ * validated progress and the settings, writes at once through the store, and hands out view models, step
+ * runs, reviews and stages. No DOM, no storage details.
+ *
+ * PUBLIC API (task 0288 round 2; view-model shapes are in `models.ts`, runs in `stepRun.ts` and `reviewRun.ts`)
+ *
+ *   Load and state     load(lang), state, error, subscribe(fn), getVersion(), badge(key), translation(), setBible(b)
+ *   Working on         workOn(badge), stop(badge)
+ *   Testing switch     testing, enableTesting(key): Promise<boolean>, disableTesting(), deleteTestProgress(): Promise<number>
+ *                      (while on: every written row has `test: true`; waits and the daily limit are skipped; local only)
+ *   View models        homeModel(), badgeModel(badge), sectionModel(badge, section): Promise<SectionModel>
+ *                      (pure data: no words, only structured values such as Waiting, UsefulNow, DayRef)
+ *   Steps              openStep(badge, section, step, { replay?, testOut? }): Promise<StepRun>
+ *                      resumeInfo(badge, section), canTestOut(badge, section, step), stepRun.finish(): Promise<StepOutcome>
+ *   Section reviews    openSectionReview(badge, section, n?): Promise<ReviewRun>, dueReviews(), openDueReviews(): Promise<ReviewSitting>
+ *   Badge stages       openStage(badge, level, stage, { practise? }): Promise<StageRun>, stageRun.finish(): Promise<StageOutcome>
+ *   Clear              clearBadge(badge, { awards })
+ *   Modules without steps (older content) keep the old flow: sectionFlow, makeItem, finishActivity, completeSection,
+ *   warmUp, reviewReady, startReview (one final review), home(), action(). Pages pick by `SectionModel.legacy`.
+ *
+ * Errors a page can meet: StepNotOpenError (held or after the other steps), TestOutNotAllowedError, ReviewNotDueError,
+ * StageNotOpenError. A failed save throws and leaves the progress as it was.
  */
 import type { Rng } from '../Exercises/rng';
 import { mulberry32 } from '../Exercises/rng';
-import type { ExploreBadge } from './content';
+import type { ExploreBadge, SectionContent } from './content';
 import { makeExploreItem } from './generators';
 import type { ExploreItem, ExploreTextPort, GenResult } from './generators';
 import { awardFor, planReview, scoreReview } from './review';
@@ -14,9 +33,23 @@ import { badgeAction, nextLevel, playableActivities, readyLevel, sectionStatus }
 import type { BadgeAction } from './rules';
 import type { ExploreProgressStore } from './store';
 import { activityKey, awardKey, emptyProgress, isKnownKind, sectionKey } from './types';
-import type { ActivityDef, AwardRow, ExploreProgress, ExploreSettings, LevelNo, SectionDef } from './types';
-import { homeLists } from './workingOn';
+import type { ActivityDef, AwardRow, ExploreSettings, LevelNo, SectionDef } from './types';
+import { deviceTz } from './pacing';
+import type { TzOffset } from './pacing';
+import { isWorkingOn, homeLists } from './workingOn';
 import type { HomeLists } from './workingOn';
+import type { RoundedProgress } from './rounds';
+import { buildBadgeModel, buildHomeModel, buildSectionModel } from './models';
+import type { BadgeModel, HomeModel, SectionModel } from './models';
+import { canTestOutStep, openStepRun, probeSkippedSteps, stepResumeInfo } from './stepRun';
+import type { StepRun, StepRunOptions } from './stepRun';
+import { ReviewSitting, dueReviews, openReviewRun, openStageRun } from './reviewRun';
+import type { DueReview, ReviewRun, StageRun } from './reviewRun';
+import type { RunHost } from './runSupport';
+
+export * from './models';
+export * from './stepRun';
+export * from './reviewRun';
 
 export interface ExploreDeps {
   /** Badges of every installed module with tour strings in `lang`. */
@@ -28,6 +61,16 @@ export interface ExploreDeps {
   readerBible(): string;
   rng?: () => Rng;
   now?: () => string;
+  /** One section's questions in a language and for a badge version. Null: the server has none. Without it, no step play. */
+  loadSection?(badge: string, section: string, lang: string, version: number): Promise<SectionContent | null>;
+  /** Ask the server whether a testing key is right. Without it, the switch cannot be turned on with a key. */
+  verifyTestingKey?(key: string): Promise<boolean>;
+  /** Where the testing switch is kept: this browser or device only, never synced. Default: memory. */
+  testingStorage?: { get(): boolean; set(on: boolean): void };
+  /** Minutes east of UTC for an instant. Default: the device's. */
+  tz?: TzOffset;
+  /** The Bible module uuid of a version (picks spoken words of a quote). Default: the version's abbreviation. */
+  bibleUuid?(translation: string): string;
 }
 
 export type ExploreLoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -45,9 +88,9 @@ export interface SectionFlow {
   unplayable: boolean;
 }
 
-export class ExploreController {
+export class ExploreController implements RunHost {
   badges: ExploreBadge[] = [];
-  progress: ExploreProgress = emptyProgress();
+  progress: RoundedProgress = emptyProgress();
   settings: ExploreSettings = {};
   state: ExploreLoadState = 'idle';
   error: string | null = null;
@@ -55,9 +98,69 @@ export class ExploreController {
   private version = 0;
   private listeners = new Set<() => void>();
   private rngMaker: () => Rng;
+  private testingOn = false;
+  private readonly sectionCache = new Map<string, Promise<SectionContent | null>>();
+  private readonly skips = new Map<string, Set<string>>();
+  private readonly probed = new Set<string>();
+  private readonly testOuts = new Map<string, string>();
 
   constructor(private readonly deps: ExploreDeps) {
     this.rngMaker = deps.rng ?? (() => mulberry32(Date.now() & 0xffffffff));
+    try { this.testingOn = deps.testingStorage ? deps.testingStorage.get() : false; } catch { this.testingOn = false; }
+  }
+
+  // ---- what the runs use (RunHost) ----
+  get store(): ExploreProgressStore { return this.deps.store; }
+  get text(): ExploreTextPort { return this.deps.text; }
+  get tz(): TzOffset { return this.deps.tz ?? deviceTz; }
+  bookName(book: number): string { return this.deps.bookName(book); }
+  bibleUuid(): string { const t = this.translation(); return this.deps.bibleUuid ? this.deps.bibleUuid(t) : t; }
+  newSeed(): number { return Math.floor(this.rngMaker()() * 0x100000000) >>> 0; }
+  /** @internal */
+  notify(): void { this.changed(); }
+  /** @internal Re-read the progress from the store. */
+  async refresh(): Promise<void> {
+    this.progress = await this.deps.store.load();
+    this.changed();
+  }
+  /** @internal */
+  async workOnIfOff(badge: string): Promise<void> {
+    if (!isWorkingOn(badge, this.progress)) await this.workOn(badge);
+  }
+  /** @internal `section/step` keys this language and Bible version cannot play. */
+  skippedKeys(badge: string): Set<string> {
+    const k = `${this.language}|${this.translation()}|${badge}`;
+    let set = this.skips.get(k);
+    if (!set) this.skips.set(k, (set = new Set()));
+    return set;
+  }
+  /** @internal */
+  testOutLast(badge: string, section: string, step: string): string | undefined { return this.testOuts.get(`${badge}/${section}/${step}`); }
+  /** @internal */
+  noteTestOut(badge: string, section: string, step: string, at: string): void { this.testOuts.set(`${badge}/${section}/${step}`, at); }
+
+  // ---- testing switch ----
+  /** Waits and the daily limit are skipped, and rows carry `test: true`. Local to this browser or device. */
+  get testing(): boolean { return this.testingOn; }
+  private setTesting(on: boolean): void {
+    this.testingOn = on;
+    try { this.deps.testingStorage?.set(on); } catch { /* storage unavailable: the switch lives in memory */ }
+    this.changed();
+  }
+  /** Turn the switch on when the server accepts the key. Returns whether it is on. */
+  async enableTesting(key: string): Promise<boolean> {
+    const ok = this.deps.verifyTestingKey ? await this.deps.verifyTestingKey(key).catch(() => false) : false;
+    if (ok) this.setTesting(true);
+    return ok;
+  }
+  disableTesting(): void { this.setTesting(false); }
+  /** Development builds only (`?exploreNoWait=1`): turn the switch on without a key. */
+  forceTesting(on: boolean): void { this.setTesting(on); }
+  /** "Delete test progress": removes every row written with the switch on. Returns how many. */
+  async deleteTestProgress(): Promise<number> {
+    const n = await this.deps.store.deleteTestRows();
+    await this.refresh();
+    return n;
   }
 
   // ---- state for the UI ----
@@ -181,7 +284,7 @@ export class ExploreController {
     if (done && !wasDone) this.progress.sections.set(sKey, { at, version: b.def.version });
     this.changed();
     try {
-      await this.deps.store.finishActivity(badgeKey, section, activity, b.def.version, at);
+      await this.deps.store.finishActivity(badgeKey, section, activity, b.def.version, at, this.testingOn || undefined);
     } catch (e) {
       // Not saved: take it back out so the screens never show progress a reload would lose.
       if (!replay) this.progress.activities.delete(aKey);
@@ -208,7 +311,7 @@ export class ExploreController {
     this.progress.sections.set(sKey, { at, version: b.def.version });
     this.changed();
     try {
-      await this.deps.store.finishSection(badgeKey, section.key, b.def.version, at);
+      await this.deps.store.finishSection(badgeKey, section.key, b.def.version, at, this.testingOn || undefined);
     } catch (e) {
       this.progress.sections.delete(sKey);
       this.changed();
@@ -233,6 +336,80 @@ export class ExploreController {
     return null;
   }
 
+  // ---- sections on demand ----
+  /** One section's questions (cached per badge, section, language and badge version). Null: none on the server. */
+  sectionContent(badgeKey: string, sectionKeyName: string): Promise<SectionContent | null> {
+    const b = this.badge(badgeKey);
+    if (!b || !this.deps.loadSection) return Promise.resolve(null);
+    const key = `${this.language}|${b.def.version}|${badgeKey}/${sectionKeyName}`;
+    let hit = this.sectionCache.get(key);
+    if (!hit) {
+      hit = this.deps.loadSection(badgeKey, sectionKeyName, this.language, b.def.version);
+      hit.catch(() => this.sectionCache.delete(key)); // a failed fetch is asked again
+      this.sectionCache.set(key, hit);
+    }
+    return hit;
+  }
+
+  /** Find out which steps of a section cannot be played here (too little text in this language or version). Remembered. */
+  async ensureSkips(badgeKey: string, sectionKeyName: string): Promise<void> {
+    const b = this.badge(badgeKey);
+    const sec = b?.def.sections.find((s) => s.key === sectionKeyName);
+    if (!b || !sec?.steps?.length) return;
+    const k = `${this.language}|${this.translation()}|${b.def.version}|${badgeKey}/${sectionKeyName}`;
+    if (this.probed.has(k)) return;
+    const content = await this.sectionContent(badgeKey, sectionKeyName);
+    if (!content) return;
+    await probeSkippedSteps(this, badgeKey, sec, content);
+    this.probed.add(k);
+  }
+
+  // ---- view models ----
+  homeModel(): HomeModel { return buildHomeModel(this); }
+  badgeModel(badgeKey: string): BadgeModel | null { return buildBadgeModel(this, badgeKey); }
+  sectionModel(badgeKey: string, sectionKeyName: string): Promise<SectionModel | null> { return buildSectionModel(this, badgeKey, sectionKeyName); }
+
+  // ---- steps ----
+  /** Open one run of a step. A held check or a not-allowed test-out throws (see the error classes). */
+  async openStep(badgeKey: string, sectionKeyName: string, stepKeyName: string, o: StepRunOptions = {}): Promise<StepRun> {
+    await this.ensureSkips(badgeKey, sectionKeyName);
+    return openStepRun(this, badgeKey, sectionKeyName, stepKeyName, o);
+  }
+  /** "I know this part" is offered: not the check, not a finished step, one attempt a day. */
+  canTestOut(badgeKey: string, sectionKeyName: string, stepKeyName: string): boolean {
+    const sec = this.badge(badgeKey)?.def.sections.find((s) => s.key === sectionKeyName);
+    const step = sec?.steps?.find((s) => s.key === stepKeyName);
+    return !!sec && !!step && canTestOutStep(this, badgeKey, sec, step);
+  }
+  /** The half-finished step of a section ("Continue step 4, question 7 of 13"), or null. */
+  async resumeInfo(badgeKey: string, sectionKeyName: string): Promise<{ step: string; position: number; total: number; verdict: 'resume' | 'remake-made' | 'restart' } | null> {
+    const sec = this.badge(badgeKey)?.def.sections.find((s) => s.key === sectionKeyName);
+    if (!sec?.steps?.length) return null;
+    return stepResumeInfo(this, badgeKey, sec, await this.sectionContent(badgeKey, sectionKeyName).catch(() => null));
+  }
+
+  // ---- reviews and stages ----
+  /** The next due review of a section (or review `n`). Throws ReviewNotDueError when there is none. */
+  async openSectionReview(badgeKey: string, sectionKeyName: string, n?: 1 | 2 | 3): Promise<ReviewRun> {
+    return openReviewRun(this, badgeKey, sectionKeyName, n);
+  }
+  /** Reviews that can be taken now over all badges still going for a level. */
+  dueReviews(): DueReview[] { return dueReviews(this); }
+  /** All due reviews as one sitting: `next()` opens them one after the other. */
+  openDueReviews(): ReviewSitting { return new ReviewSitting(this, this.dueReviews()); }
+  /** One try of a badge review stage (or star review). Throws StageNotOpenError unless the stage is open. */
+  async openStage(badgeKey: string, level: number, stage: number, o: { practise?: boolean } = {}): Promise<StageRun> {
+    return openStageRun(this, badgeKey, level, stage, o);
+  }
+
+  // ---- clear and start again ----
+  /** Clear a badge's progress: a new round. The badge ends on Working on with nothing done. A failed save throws and changes nothing. */
+  async clearBadge(badgeKey: string, o: { awards: boolean }): Promise<void> {
+    await this.deps.store.clearBadge(badgeKey, { awards: o.awards, at: this.now() });
+    for (const k of [...this.testOuts.keys()]) if (k.startsWith(`${badgeKey}/`)) this.testOuts.delete(k);
+    await this.refresh();
+  }
+
   // ---- Final review ----
   reviewReady(badgeKey: string): LevelNo | null {
     const b = this.badge(badgeKey);
@@ -252,6 +429,7 @@ export class ExploreController {
   /** @internal Store a passed review. */
   async storeAward(b: ExploreBadge, level: LevelNo, row: AwardRow): Promise<void> {
     const key = awardKey(b.def.key, level);
+    if (this.testingOn) row = { ...row, test: true };
     const fresh = !this.progress.awards.has(key);
     if (fresh) this.progress.awards.set(key, row);
     this.changed();
