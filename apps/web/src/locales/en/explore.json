@@ -373,7 +373,7 @@
       "heldTitle": "This step opens later",
       "afterOthersTitle": "This step opens after the others",
       "toSection": "Back to the section",
-      "testoutBlocked": "The quick check is used for today. Let's play the step.",
+      "testoutBlocked": "The quick check is used for today. Play the step instead.",
       "playStep": "Play the step",
       "testoutFailed": "Let's go through it",
       "testoutFailedNote": "{right} of {total} right on the first try. The step starts now.",
