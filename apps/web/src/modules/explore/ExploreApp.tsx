@@ -9,6 +9,12 @@ import { BadgePage } from './BadgePage';
 import { HomePage } from './HomePage';
 import { ReviewPage } from './ReviewPage';
 import { SectionPage } from './SectionPage';
+import { DueReviewsPage } from './DueReviewsPage';
+import { SectionReviewPage } from './SectionReviewPage';
+import { StagePage } from './StagePage';
+import { StepPage } from './StepPage';
+import { TestingBar } from './TestingBar';
+import { TestingPage } from './TestingPage';
 import { exploreSeedFromUrl, getExploreController } from './exploreService';
 import { parentRoute, parseRoute, routeTo } from './routes';
 import type { ExploreNav, ExploreRoute } from './routes';
@@ -141,7 +147,13 @@ export function ExploreApp() {
       {parsed.page === 'badge' && <BadgePage ctl={ctl} nav={nav} badgeKey={parsed.badge} />}
       {parsed.page === 'section' && <SectionPage ctl={ctl} nav={nav} badgeKey={parsed.badge} sectionKey={parsed.section} />}
       {parsed.page === 'review' && <ReviewPage ctl={ctl} nav={nav} badgeKey={parsed.badge} level={parsed.level} />}
-      {about && parsed.page !== 'home' && parsed.page !== 'review' && (
+      {parsed.page === 'step' && <StepPage ctl={ctl} nav={nav} badgeKey={parsed.badge} sectionKey={parsed.section} stepKey={parsed.step} mode={parsed.mode} />}
+      {parsed.page === 'sectionReview' && <SectionReviewPage ctl={ctl} nav={nav} badgeKey={parsed.badge} sectionKey={parsed.section} />}
+      {parsed.page === 'dueReviews' && <DueReviewsPage ctl={ctl} nav={nav} />}
+      {parsed.page === 'stage' && <StagePage ctl={ctl} nav={nav} badgeKey={parsed.badge} level={parsed.level} stage={parsed.stage} practise={parsed.practise} />}
+      {parsed.page === 'testing' && <TestingPage ctl={ctl} nav={nav} keyText={parsed.key} />}
+      <TestingBar ctl={ctl} nav={nav} />
+      {about && (parsed.page === 'badge' || parsed.page === 'section') && (
         <AboutSection ctl={ctl} nav={nav} badgeKey={parsed.badge} sectionKey={about} fromBadge={parsed.page === 'badge'} onClose={closeAbout} />
       )}
     </div>
