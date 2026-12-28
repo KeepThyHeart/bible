@@ -3,7 +3,7 @@
  * the first module wins and a duplicate is logged. Pure over {@link IExploreRepository}.
  */
 import type { IExploreRepository } from '../Data/Repositories/IExploreRepository';
-import type { ExploreArt, ExploreBadge } from './content';
+import type { ExploreArt, ExploreBadge, SectionContent } from './content';
 
 export class ExploreContentService {
   constructor(
@@ -34,6 +34,15 @@ export class ExploreContentService {
     for (const repo of this.repos()) {
       const b = repo.getBadge(key, lang);
       if (b) return b;
+    }
+    return null;
+  }
+
+  /** One section's written questions and quotes from the first module that has the section, or null. */
+  getSection(badgeKey: string, sectionKey: string, lang: string): SectionContent | null {
+    for (const repo of this.repos()) {
+      const s = repo.getSection(badgeKey, sectionKey, lang);
+      if (s) return s;
     }
     return null;
   }

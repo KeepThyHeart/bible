@@ -31,6 +31,26 @@ describe('SiteConfig', () => {
       expect(config.auth.passwordHash).toBe('abc:def');
     });
 
+    describe('explore.testingKey', () => {
+      const write = (explore: unknown) => writeFileSync(join(tempDir, 'site-config.json'), JSON.stringify({ explore }));
+
+      it('is empty (off) when absent, empty or not a string', () => {
+        writeFileSync(join(tempDir, 'site-config.json'), JSON.stringify({}));
+        expect(new SiteConfig(tempDir).explore.testingKey).toBe('');
+        write({ testingKey: '' });
+        expect(new SiteConfig(tempDir).explore.testingKey).toBe('');
+        write({ testingKey: 12 });
+        expect(new SiteConfig(tempDir).explore.testingKey).toBe('');
+      });
+
+      it('is the configured key, trimmed, and never part of the client config', () => {
+        write({ testingKey: '  open-sesame ' });
+        const config = new SiteConfig(tempDir);
+        expect(config.explore.testingKey).toBe('open-sesame');
+        expect(JSON.stringify(config.getClientConfig())).not.toContain('open-sesame');
+      });
+    });
+
     describe('features.pwa', () => {
       const write = (features: object) =>
         writeFileSync(join(tempDir, 'site-config.json'), JSON.stringify({ features }));

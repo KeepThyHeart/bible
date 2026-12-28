@@ -477,6 +477,17 @@
       },
       "additionalProperties": false
     },
+    "explore": {
+      "type": "object",
+      "description": "Explore app settings. Server-side only.",
+      "properties": {
+        "testingKey": {
+          "type": "string",
+          "description": "Secret key that turns on the Explore testing switch (skips waits) for one browser when opened at #/@explore/testing/<key>. Empty or missing = off. Never sent to clients."
+        }
+      },
+      "additionalProperties": false
+    },
     "privacy": {
       "type": "object",
       "description": "Privacy posture for deployments where minimizing data footprint matters (e.g., users in high-risk regions).",

@@ -477,6 +477,7 @@ const routeDeps = {
     hybridDefault: searchHybridDefault,
     minScoreDefault: searchMinScore,
     showTagGraph: siteConfig.features.tagGraph,
+    exploreTestingKey: siteConfig.explore.testingKey,
     showTimeline: siteConfig.isEnabled('timeline'),
     // /api/offline (pack builder manifest and files): on with either offline feature flag.
     // The Presenter's own HTML pages drop their manifest link when the PWA is off, like the app shell.

@@ -44,6 +44,10 @@ describe('shipped cache rules', () => {
   it('cache the explore badges and art only', () => {
     expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges?lang=en'))?.id).toBe('explore-badges');
     expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges/kth.genesis?lang=pt-BR'))?.id).toBe('explore-badges');
+    expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges/kth.genesis/sections/flood?lang=en&v=2'))?.id).toBe('explore-sections');
+    expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges/kth.genesis/sections/cain-abel'))?.id).toBe('explore-sections');
+    expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges/kth.genesis/sections/'))).toBeUndefined();
+    expect(cacheRuleFor(CACHE_RULES, u('/api/explore/testing'))).toBeUndefined();
     expect(cacheRuleFor(CACHE_RULES, u('/api/explore/art/genesis/720'))?.id).toBe('explore-art');
     expect(cacheRuleFor(CACHE_RULES, u('/api/explore/other'))).toBeUndefined();
   });

@@ -250,6 +250,8 @@ interface RawSiteConfig {
   privacy?: PrivacyConfig;
   verseHover?: VerseHoverConfig;
   desktopReports?: DesktopReportsConfig;
+  /** The `explore` block. Server-side only: never part of `getClientConfig`. */
+  explore?: ExploreBlockConfig;
   repoUrl?: string;
   docsUrl?: string;
 }
@@ -266,6 +268,15 @@ export type PrivacyMode = 'strict' | 'relaxed';
  */
 interface DesktopReportsConfig {
   token?: string;
+}
+
+/**
+ * Settings for the Explore server module. `testingKey` turns on the testing switch (every wait and the daily limit
+ * skipped) for a browser that presents it at `POST /api/explore/testing`. Empty or missing = off. It is a secret:
+ * never logged, never sent to a client.
+ */
+interface ExploreBlockConfig {
+  testingKey?: string;
 }
 
 /**
@@ -642,6 +653,12 @@ export class SiteConfig {
    */
   get desktopReports(): { token: string } {
     return { token: this.raw.desktopReports?.token ?? '' };
+  }
+
+  /** `explore.testingKey`; empty means the testing switch is off. Trimmed; never sent to clients. */
+  get explore(): { testingKey: string } {
+    const k = this.raw.explore?.testingKey;
+    return { testingKey: typeof k === 'string' ? k.trim() : '' };
   }
 
   get repoUrl(): string {

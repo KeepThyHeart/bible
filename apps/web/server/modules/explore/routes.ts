@@ -1,6 +1,6 @@
-import { createHash } from 'crypto';
-import { Router } from 'express';
-import type { Request } from 'express';
+import { createHash, timingSafeEqual } from 'crypto';
+import express, { Router } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import type { Explore } from '@bible/core/browser';
 import { ExploreContentService } from '../../core.js';
 import type { DatabaseManager } from '../../DatabaseManager.js';
@@ -14,6 +14,12 @@ type ExploreBadge = Explore.ExploreBadge;
 const CATALOG_CACHE_CONTROL = 'private, max-age=3600, stale-while-revalidate=86400';
 const ART_CACHE_CONTROL = 'public, max-age=86400';
 const ART_KEY = /^[A-Za-z0-9._-]{1,64}$/;
+const SECTION_KEY = /^[a-z0-9-]{1,64}$/;
+const BADGE_VERSION = /^[0-9]{1,9}$/;
+/** Sections are static for a badge version; the cache holds the most recently asked ones. */
+const SECTION_CACHE_MAX = 200;
+/** After this many wrong keys in a minute the testing route stops comparing and answers "not found" to all. */
+const TESTING_FAILURES_PER_MINUTE = 20;
 
 function langParam(raw: unknown): string {
   return typeof raw === 'string' && raw.length > 0 && raw.length <= 20 && /^[A-Za-z0-9-]+$/.test(raw) ? raw : 'en';
@@ -28,10 +34,19 @@ function etagMatches(req: Request, etag: string): boolean {
   });
 }
 
-export function createExploreRoutes(db: DatabaseManager): Router {
+export interface ExploreRouteOptions {
+  /** The configured `explore.testingKey` (empty or absent = the testing switch is off), or a function giving it. */
+  testingKey?: string | (() => string);
+}
+
+const digest = (s: string): Buffer => createHash('sha256').update(s).digest();
+
+export function createExploreRoutes(db: DatabaseManager, options: ExploreRouteOptions = {}): Router {
   const router = Router();
   const svc = new ExploreContentService(() => db.getExploreRepos());
   const badgeCache = new Map<string, ExploreBadge[]>();
+  const sectionCache = new Map<string, { section: Explore.SectionContent }>();
+  const wrongKeys: number[] = [];
 
   const badgesFor = (lang: string): ExploreBadge[] => {
     let badges = badgeCache.get(lang);
@@ -70,6 +85,63 @@ export function createExploreRoutes(db: DatabaseManager): Router {
     });
   });
 
+  router.get('/badges/:key/sections/:section', (req, res): void => {
+    const key = String(req.params.key);
+    const section = String(req.params.section);
+    const version = req.query.v === undefined ? '' : String(req.query.v);
+    if (!ART_KEY.test(key) || !SECTION_KEY.test(section) || (version !== '' && !BADGE_VERSION.test(version))) {
+      sendError(res, 400, ErrorCodes.INVALID_PARAM, 'Invalid badge, section or version');
+      return;
+    }
+    const lang = langParam(req.query.lang);
+    void serve(res, () => {
+      const id = `${key}\n${section}\n${lang}\n${version}`;
+      let hit = sectionCache.get(id);
+      if (!hit) {
+        const content = svc.getSection(key, section, lang);
+        if (!content) return null;
+        hit = { section: content };
+        if (sectionCache.size >= SECTION_CACHE_MAX) sectionCache.delete(sectionCache.keys().next().value as string);
+        sectionCache.set(id, hit);
+      }
+      return hit;
+    }, {
+      cache: CATALOG_CACHE_CONTROL,
+      notFound: ErrorCodes.NOT_FOUND,
+      notFoundMessage: 'Section not found',
+      log: 'Error getting explore section:',
+      failMessage: 'Failed to get explore section',
+    });
+  });
+
+  // The testing switch: a browser that knows the configured key may skip waits. Wrong, empty and "off" all answer the same
+  // 404 as an unknown page, and the key is never logged.
+  const notFound = (res: Response): void => sendError(res, 404, ErrorCodes.NOT_FOUND, 'Not found');
+  const jsonBody = express.json({ limit: '1kb' });
+  router.post('/testing', (req: Request, res: Response, next: NextFunction): void => {
+    jsonBody(req, res, (err?: unknown) => {
+      if (err) req.body = {};
+      next();
+    });
+  }, (req: Request, res: Response): void => {
+    const configured = typeof options.testingKey === 'function' ? options.testingKey() : options.testingKey ?? '';
+    const given = (req.body as { key?: unknown } | undefined)?.key;
+    const now = Date.now();
+    while (wrongKeys.length && now - wrongKeys[0]! > 60_000) wrongKeys.shift();
+    if (!configured || typeof given !== 'string' || given.length === 0 || given.length > 200 || wrongKeys.length >= TESTING_FAILURES_PER_MINUTE) {
+      if (configured) wrongKeys.push(now);
+      notFound(res);
+      return;
+    }
+    if (!timingSafeEqual(digest(given), digest(configured))) {
+      wrongKeys.push(now);
+      notFound(res);
+      return;
+    }
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  });
+
   router.get('/art/:key/:size', (req, res): void => {
     const key = String(req.params.key);
     const sizeText = String(req.params.size);
@@ -103,5 +175,5 @@ export function createExploreRoutes(db: DatabaseManager): Router {
 
 registerRoute({
   path: '/api/explore',
-  createRoutes: (deps) => createExploreRoutes(deps.db),
+  createRoutes: (deps) => createExploreRoutes(deps.db, { testingKey: () => String(deps.extra.exploreTestingKey ?? '') }),
 });

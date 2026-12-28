@@ -11,7 +11,7 @@ import { clearRouteRegistry } from '../routes/routeRegistry';
 import { validateBuiltinManifest } from '../core';
 import { DatabaseManager } from '../DatabaseManager';
 import { SqliteProvider } from '../providers/SqliteProvider';
-import { createExploreRoutes } from './explore/routes';
+import { createExploreRoutes, type ExploreRouteOptions } from './explore/routes';
 
 const SCHEMAS = resolve(__dirname, '../../../../packages/core/sql/schemas/initial');
 
@@ -67,6 +67,8 @@ interface ExploreSpec {
   /** Title strings by language. */
   titles: Record<string, string>;
   artBytes?: number[];
+  /** Give the `creation` section one step and two written questions (English words for the first only). */
+  steps?: boolean;
 }
 
 /** A data dir holding a real (empty) main.db and any number of installed explore modules. */
@@ -91,6 +93,16 @@ function buildDataDir(specs: ExploreSpec[]): string {
       INSERT INTO explore_activity (badge_key, section_key, activity_key, kind, sort_order) VALUES
         ('${s.badgeKey}', 'creation', 'blanks', 'blanks', 1), ('${s.badgeKey}', 'flood', 'blanks', 'blanks', 1);
       INSERT INTO explore_level (badge_key, level, electives) VALUES ('${s.badgeKey}', 1, 0);`);
+    if (s.steps) {
+      e.exec(`INSERT INTO explore_step (badge_key, section_key, step_key, stage, sort_order, ranges, fill) VALUES
+          ('${s.badgeKey}', 'creation', 'light', 'know', 1, '[[1001001,1001005]]', NULL),
+          ('${s.badgeKey}', 'creation', 'check', 'check', 2, '[[1001001,1002025]]', '[{"kind":"review","count":4}]');
+        INSERT INTO explore_question (badge_key, section_key, question_key, step_key, kind, tier, sort_order, spare, data) VALUES
+          ('${s.badgeKey}', 'creation', 'q001', 'light', 'truefalse', 1, 1, 0, '{"verses":[[1001003,1001003]],"answer":true}'),
+          ('${s.badgeKey}', 'creation', 'q002', 'light', 'truefalse', 1, 2, 0, '{"verses":[[1001004,1001004]],"answer":false}');
+        INSERT INTO explore_question_text (badge_key, section_key, question_key, lang, body) VALUES
+          ('${s.badgeKey}', 'creation', 'q001', 'en', '{"say":"The lamp was lit.","why":"It was lit at dusk."}');`);
+    }
     for (const [lang, title] of Object.entries(s.titles)) {
       e.execute(`INSERT INTO explore_string (badge_key, lang, scope, item, field, text) VALUES (?, ?, 'badge', '', 'title', ?)`, [s.badgeKey, lang, title]);
     }
@@ -112,6 +124,7 @@ const A: ExploreSpec = {
   titles: { en: 'Genesis', 'pt-BR': 'Gênesis (BR)', pt: 'Gênesis', fr: 'Genèse' },
   artBytes: [1, 2, 3, 4, 5],
 };
+const STEPPED: ExploreSpec = { ...A, abbr: 'ES', uuid: '00000000-0000-4000-8000-0000000000e3', steps: true };
 const B: ExploreSpec = {
   abbr: 'EB', uuid: '00000000-0000-4000-8000-0000000000e2', badgeKey: 'test.genesis',
   titles: { en: 'Genesis (second module)' },
@@ -121,13 +134,13 @@ describe('Explore routes', () => {
   const dirs: string[] = [];
   const managers: DatabaseManager[] = [];
 
-  function appFor(specs: ExploreSpec[]): express.Express {
+  function appFor(specs: ExploreSpec[], options: ExploreRouteOptions = {}): express.Express {
     const dir = buildDataDir(specs);
     dirs.push(dir);
     const db = new DatabaseManager(dir, dir);
     managers.push(db);
     const app = express();
-    app.use('/api/explore', createExploreRoutes(db));
+    app.use('/api/explore', createExploreRoutes(db, options));
     return app;
   }
 
@@ -217,5 +230,94 @@ describe('Explore routes', () => {
     expect((await request(app).get('/api/explore/art/genesis/-5')).status).toBe(400);
     expect((await request(app).get('/api/explore/art/bad%20key/720')).status).toBe(400);
     expect((await request(app).get(`/api/explore/art/${'a'.repeat(65)}/720`)).status).toBe(400);
+  });
+  describe('one section', () => {
+    const url = '/api/explore/badges/test.genesis/sections/creation';
+
+    it('gives its steps and written questions with words in the language, cached like the catalogue', async () => {
+      const app = appFor([STEPPED]);
+      const res = await request(app).get(`${url}?lang=en&v=1`);
+      expect(res.status).toBe(200);
+      const sec = res.body.section;
+      expect(sec).toMatchObject({ badge: 'test.genesis', section: 'creation', revision: 1, quotes: [] });
+      expect(sec.steps).toEqual([{ key: 'light', stage: 'know' }, { key: 'check', stage: 'check' }]);
+      expect(sec.questions.map((q: { key: string }) => q.key)).toEqual(['q001', 'q002']);
+      expect(sec.questions[0].body).toEqual({ say: 'The lamp was lit.', why: 'It was lit at dusk.' });
+      expect(sec.questions[0].data).toEqual({ verses: [{ start: 1001003, end: 1001003 }], answer: true });
+      expect(sec.questions[1].body).toBeUndefined(); // no words for this one in any language: left out by the reader
+      expect(res.headers['cache-control']).toBe('private, max-age=3600, stale-while-revalidate=86400');
+      expect(res.headers.etag).toBeTruthy();
+      const again = await request(app).get(`${url}?lang=en&v=1`).set('If-None-Match', res.headers.etag);
+      expect(again.status).toBe(304);
+    });
+
+    it('without words in the language (and none in its base language) the questions come without a body', async () => {
+      const app = appFor([STEPPED]);
+      const de = await request(app).get(`${url}?lang=de&v=1`);
+      expect(de.status).toBe(200);
+      expect(de.body.section.questions).toHaveLength(2);
+      expect(de.body.section.questions.every((q: { body?: unknown }) => q.body === undefined)).toBe(true);
+      const base = await request(app).get(`${url}?lang=en-GB&v=1`);
+      expect(base.body.section.questions[0].body.say).toBe('The lamp was lit.');
+    });
+
+    it('a section of a module without steps is empty, an unknown one is 404, bad parameters are 400', async () => {
+      const app = appFor([STEPPED, { ...B, abbr: 'EC', uuid: '00000000-0000-4000-8000-0000000000e4', badgeKey: 'test.other' }]);
+      const old = await request(app).get('/api/explore/badges/test.other/sections/creation');
+      expect(old.status).toBe(200);
+      expect(old.body.section).toMatchObject({ steps: [], questions: [] });
+      const missing = await request(app).get('/api/explore/badges/test.genesis/sections/nope');
+      expect(missing.status).toBe(404);
+      expect(missing.body.error.code).toBe('NOT_FOUND');
+      expect((await request(app).get('/api/explore/badges/nope/sections/creation')).status).toBe(404);
+      expect((await request(app).get(`${url}?v=abc`)).status).toBe(400);
+      expect((await request(app).get('/api/explore/badges/test.genesis/sections/Bad%20Key')).status).toBe(400);
+      expect((await request(app).get('/api/explore/badges/bad%20key/sections/creation')).status).toBe(400);
+    });
+
+    it('is served from memory per badge, section, language and version', async () => {
+      const app = appFor([STEPPED]);
+      const a = await request(app).get(`${url}?lang=en&v=1`);
+      const b = await request(app).get(`${url}?lang=en&v=2`);
+      expect(a.body).toEqual(b.body);
+      expect(a.headers.etag).toBe(b.headers.etag);
+    });
+  });
+
+  describe('the testing key', () => {
+    const post = (app: express.Express, body: unknown) => request(app).post('/api/explore/testing').send(body as object);
+
+    it('right key: ok', async () => {
+      const app = appFor([A], { testingKey: 'open-sesame' });
+      const res = await post(app, { key: 'open-sesame' });
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ ok: true });
+      expect(res.headers['cache-control']).toBe('no-store');
+    });
+
+    it('wrong, missing or malformed key: the normal not-found answer', async () => {
+      const app = appFor([A], { testingKey: () => 'open-sesame' });
+      for (const body of [{ key: 'open-sesamf' }, { key: '' }, {}, { key: 5 }, { key: 'x'.repeat(500) }]) {
+        const res = await post(app, body);
+        expect(res.status).toBe(404);
+        expect(res.body).toEqual({ error: { code: 'NOT_FOUND', message: 'Not found' } });
+      }
+      const bad = await request(app).post('/api/explore/testing').set('Content-Type', 'application/json').send('{not json');
+      expect(bad.status).toBe(404);
+    });
+
+    it('off (empty or not configured): even an empty or any key is not found', async () => {
+      for (const options of [{}, { testingKey: '' }, { testingKey: () => '' }]) {
+        const app = appFor([A], options);
+        expect((await post(app, { key: '' })).status).toBe(404);
+        expect((await post(app, { key: 'anything' })).status).toBe(404);
+      }
+    });
+
+    it('keeps answering not found after many wrong keys, even for the right one, until the minute passes', async () => {
+      const app = appFor([A], { testingKey: 'open-sesame' });
+      for (let i = 0; i < 20; i++) await post(app, { key: `wrong-${i}` });
+      expect((await post(app, { key: 'open-sesame' })).status).toBe(404);
+    });
   });
 });

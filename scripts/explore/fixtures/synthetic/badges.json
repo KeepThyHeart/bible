@@ -1,0 +1,89 @@
+{
+  "badges": [
+    {
+      "key": "kth.fixture",
+      "version": 1,
+      "books": [
+        1
+      ],
+      "title": {
+        "en": "Fixture tour"
+      },
+      "difficulty": "easy",
+      "art": "fixture",
+      "groups": [
+        {
+          "key": "g1",
+          "title": {
+            "en": "Group one"
+          }
+        }
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "electives": 1,
+          "stages": [
+            {
+              "minutes": 6,
+              "mix": "sections",
+              "help": "bank",
+              "needsReviews": 1,
+              "gapDays": 0
+            },
+            {
+              "minutes": 8,
+              "mix": "mixed",
+              "help": "letters",
+              "needsReviews": 2,
+              "gapDays": 2
+            },
+            {
+              "minutes": 10,
+              "mix": "book",
+              "help": "none",
+              "needsReviews": 3,
+              "gapDays": 2
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "electives": 1,
+          "emblem": {
+            "art": "star-silver",
+            "x": 40,
+            "y": 82
+          },
+          "stages": [
+            {
+              "minutes": 8,
+              "mix": "star",
+              "help": "none",
+              "needsReviews": 3,
+              "gapDays": 0
+            }
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "key": "a",
+          "group": "g1",
+          "required": true
+        },
+        {
+          "key": "b",
+          "group": "g1",
+          "required": false,
+          "after": [
+            {
+              "section": "a",
+              "locked": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
