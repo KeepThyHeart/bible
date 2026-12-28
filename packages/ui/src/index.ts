@@ -137,6 +137,8 @@ export { QuizSources } from './components/Quiz/QuizSources';
 export type { QuizSourcesProps } from './components/Quiz/QuizSources';
 export { DEFAULT_QUIZ_LABELS, fillLabel } from './components/Quiz/labels';
 export type { QuizPanelProps, QuizLabels } from './components/Quiz/types';
+// Explore question components (task 0288)
+export * from './components/Explore';
 // Quiz Practice (task 0284)
 export {
   PracticePanel, PracticeTopBar, LocationDialog, TypesDialog, StudyDialog, OrderQuestion, OddQuestion, BlanksQuestion,

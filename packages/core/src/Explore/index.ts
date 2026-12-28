@@ -11,6 +11,7 @@ export * from './generators';
 export * from './controller';
 export * from './texts';
 export * from './play';
+export { typedWordMatches } from '../Exercises/words';
 export * from './make';
 export * from './steps';
 export * from './pacing';
