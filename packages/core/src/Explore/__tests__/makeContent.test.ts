@@ -231,17 +231,17 @@ describe('guards of the text makers', () => {
 
   it('odd: three verses of the section and one from another section, not alike', async () => {
     const e = env();
-    const other = { ...e, badge: { def: { sections: [{ key: 'one', required: false, sortOrder: 1, ranges: rg(1, 12) }, { key: 'far', required: false, sortOrder: 2, ranges: [{ start: 1002001, end: 1002003 }] }] } } as never };
+    const other = { ...e, badge: { def: { sections: [{ key: 'one', required: false, sortOrder: 1, ranges: rg(1, 12) }, { key: 'far', required: false, sortOrder: 2, ranges: [{ start: 1005001, end: 1005003 }] }] } } as never };
     const port = {
       async getChapter(t: string, b: number, c: number) {
-        if (c === 2) return [1, 2, 3].map((v) => ({ id: 1002000 + v, book: 1, chapter: 2, verse: v, text: `Far away the herdsmen of the hills gathered stones for a wall number ${v} beside the valley road` }));
+        if (c === 5) return [1, 2, 3].map((v) => ({ id: 1005000 + v, book: 1, chapter: 5, verse: v, text: `Far away the herdsmen of the hills gathered stones for a wall number ${v} beside the valley road` }));
         return textPort().getChapter(t, b, c);
       },
     };
     const { VerseStore } = await import('../make/rich');
     const { Maker } = await import('../make/maker');
     const store = new VerseStore(port, 'TEST');
-    await store.ensure([...other.section.ranges, { start: 1002001, end: 1002003 }]);
+    await store.ensure([...other.section.ranges, { start: 1005001, end: 1005003 }]);
     const q = oddQ(new Maker({ ...other, text: port }, store, { seed: 3 }), rg(1, 12));
     expect(q).not.toBeNull();
     expect(q!.options).toHaveLength(4);

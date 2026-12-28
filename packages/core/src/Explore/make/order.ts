@@ -110,10 +110,16 @@ export function oddQ(m: Maker, range: readonly VerseRange[]): OddPlay | null {
   const others = m.env.badge.def.sections.filter((s) => !s.required && s.key !== m.env.section.key).flatMap((s) => m.store.list(s.ranges));
   const own = m.in(range).filter((v) => m.pickable(v.id) && m.inPart(v.id) && m.countWords(v.text) >= 8 && m.countWords(v.text) <= 28);
   if (own.length < 3 || !others.length) return null;
-  const out = shuffled(others, m.rng).find((v) => !m.byId.has(v.id) && m.countWords(v.text) >= 8 && m.countWords(v.text) <= 28 && !own.some((o) => m.lx.alike(o.text, v.text)));
-  if (!out) return null;
   const at = Math.floor(m.rng() * (own.length - 2));
   const three = own.slice(at, at + 3);
+  // Far from this section: no verse in a chapter of, or next to, this section's own chapters; no theme word shared with the three.
+  const chap = (id: number) => Math.floor(id / 1000);
+  const mine = new Set(m.verses.map((v) => chap(v.id)));
+  const near = (id: number) => [-1, 0, 1].some((d) => mine.has(chap(id) + d));
+  const theme = new Set(three.flatMap((v) => m.lx.content(v.text)));
+  const out = shuffled(others, m.rng).find((v) => !m.byId.has(v.id) && !near(v.id) && m.countWords(v.text) >= 8 && m.countWords(v.text) <= 28
+    && !own.some((o) => m.lx.alike(o.text, v.text)) && !m.lx.content(v.text).some((w) => theme.has(w)));
+  if (!out) return null;
   const bookName = m.env.bookName ?? ((b: number) => String(b));
   const opt = (v: { id: number; text: string }) => ({ text: v.text, ref: fullLabel({ start: v.id, end: v.id }, bookName), rich: richOf(v as never) });
   const all = shuffled([out, ...three], m.rng);

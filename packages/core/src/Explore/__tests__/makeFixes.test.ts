@@ -13,6 +13,7 @@ import { plain, richOf, VerseStore } from '../make/rich';
 import { hasGluedWords, vocabulary } from '../make/glue';
 import { ENTRIES, ITEMS, UUID, env, id, maker, textPort } from './makeFixture';
 import { Maker } from '../make/maker';
+import { oddQ } from '../make/order';
 
 const rg = (a: number, z = a) => [{ start: id(a), end: id(z) }];
 const seeds = Array.from({ length: 24 }, (_, i) => i + 1);
@@ -188,5 +189,58 @@ describe('tells, rich and prompts', () => {
   it('first/last prompts do not claim the passage first or last line', () => {
     expect(ENGLISH_PROMPTS['first.thoughts']).toBe('Which of these comes first?');
     expect(ENGLISH_PROMPTS['last.thoughts']).toBe('Which of these comes last?');
+  });
+});
+
+describe('who_said: kin and capitals', () => {
+  const quotes: ExploreQuote[] = [{ key: 's1', section: 'one', verseId: id(5), speaker: 'corad', texts: {}, whole: true }];
+  const mod = (key: string, extra: Partial<CatalogEntry>) => ENTRIES.map((x) => (x.key === key ? { ...x, ...extra } : x));
+  it('never offers kin of the right speaker, in either direction', async () => {
+    for (const entries of [mod('corad', { kin: ['belim'] }), mod('belim', { kin: ['corad'] })]) {
+      const qs = await ask((m) => whoSaidQ(m, rg(1, 12)), { entries, quotes });
+      expect(qs.length).toBeGreaterThan(5);
+      for (const q of qs) expect(wrongs(q)).not.toContain('Belim');
+    }
+  });
+  it('never offers a name the right speaker also bears (same, either direction)', async () => {
+    const entries = mod('dorik', { same: 'corad' });
+    const qs = await ask((m) => whoSaidQ(m, rg(1, 12)), { entries, quotes: [{ ...quotes[0]!, speaker: 'dorik' }] });
+    expect(qs.length).toBeGreaterThan(5);
+    for (const q of qs) expect(wrongs(q)).not.toContain('Corad');
+    const back = await ask((m) => whoSaidQ(m, rg(1, 12)), { entries: mod('belim', { same: 'arkon' }), quotes: [{ ...quotes[0]!, speaker: 'arkon' }] });
+    for (const q of back) expect(wrongs(q)).not.toContain('Belim');
+  });
+  it('every choice starts with a capital', async () => {
+    const entries = mod('belim', { name: 'the woman', forms: { [UUID]: ['woman'] } });
+    const qs = await ask((m) => whoSaidQ(m, rg(1, 12)), { entries, quotes });
+    expect(qs.some((q) => choices(q).includes('The woman'))).toBe(true);
+    for (const q of qs) for (const c of choices(q)) expect(c).toMatch(/^\p{Lu}/u);
+  });
+});
+
+describe('odd: far from the section, no shared theme', () => {
+  const far = (chapter: number, text: (v: number) => string) => ({
+    async getChapter(t: string, b: number, c: number) {
+      if (c === chapter) return [1, 2, 3].map((v) => ({ id: 1000000 + c * 1000 + v, book: 1, chapter: c, verse: v, text: text(v) }));
+      return textPort().getChapter(t, b, c);
+    },
+  });
+  const run = async (chapter: number, text: (v: number) => string, seed: number) => {
+    const e = env();
+    const section = { ...e.section, ranges: rg(1, 12) };
+    const badge = { def: { sections: [section, { key: 'far', required: false, sortOrder: 2, ranges: [{ start: 1000000 + chapter * 1000 + 1, end: 1000000 + chapter * 1000 + 3 }] }] } } as never;
+    const port = far(chapter, text);
+    const store = new VerseStore(port, 'TEST');
+    await store.ensure([...rg(1, 12), { start: 1000000 + chapter * 1000 + 1, end: 1000000 + chapter * 1000 + 3 }]);
+    return oddQ(new Maker({ ...e, section, badge, text: port }, store, { seed }), rg(1, 12));
+  };
+  const herd = (v: number) => `Far away the herdsmen of the hills gathered stones for a wall number ${v} beside the valley road`;
+  it('a verse of the neighbouring chapter is not the odd one', async () => {
+    for (const seed of seeds) expect(await run(2, herd, seed)).toBeNull();
+    expect(await run(5, herd, 3)).not.toBeNull();
+  });
+  it('a verse sharing a content word with the three is not the odd one', async () => {
+    const ark = (v: number) => `Far away the herdsmen of the hills carried an ark of stones beside the valley road number ${v}`;
+    for (const seed of seeds) expect(await run(5, ark, seed)).toBeNull();
   });
 });

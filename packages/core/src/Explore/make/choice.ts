@@ -187,13 +187,17 @@ export function whoSaidQ(m: Maker, range: readonly VerseRange[]): ChoicePlay | n
     if (!said) continue;
     const me = m.root(m.entry(q.speaker) ?? { key: q.speaker });
     if (m.entries.some((e) => m.root(e) === me && formHits(e, said, m.uuid, m.tryAll).length)) continue; // it names its speaker
-    const near = m.entries.filter((e) => e.type === 'person' && !e.quiet && !e.same && e.key !== me
+    const group = (k: string) => m.entries.filter((x) => m.root(x) === k);
+    const mine = group(me);
+    // Never a wrong speaker who is the right one under another name, or listed as kin of the right one (either way).
+    const akin = (k: string) => group(k).some((x) => mine.some((r) => x.key === r.key || x.same === r.key || r.same === x.key || (x.kin ?? []).includes(r.key) || (r.kin ?? []).includes(x.key)));
+    const near = m.entries.filter((e) => e.type === 'person' && !e.quiet && !e.same && e.key !== me && !akin(e.key)
       && !(q.speaker === 'god' && isAuthor(m, e, q.verseId))
       && e.verses.some((id) => Math.abs(Math.floor(id / 1000) - Math.floor(q.verseId / 1000)) <= 1)
       && !m.entries.some((x) => m.root(x) === e.key && formHits(x, said, m.uuid, m.tryAll).length));
     const pool = near.map((e) => ({ n: nameAt(e.key, q.verseId), r: (e.verses.includes(q.verseId) ? 0 : e.verses.some((id) => m.byId.has(id)) ? 0.6 : 1.4) + m.rng() }));
     const godNamed = godEntry ? formHits(godEntry, said, m.uuid, m.tryAll).length > 0 : false;
-    if (q.speaker !== 'god' && godName && !godNamed) pool.push({ n: godName, r: 0.8 });
+    if (q.speaker !== 'god' && godName && !godNamed && !akin('god')) pool.push({ n: godName, r: 0.8 });
     const wrong = [...new Set(pool.filter((x) => x.n && fold(x.n) !== fold(speaker)).sort((a, b) => a.r - b.r).map((x) => x.n!))].slice(0, 3);
     if (wrong.length < 3) continue;
     // Words in the verse's own styling when the whole verse is spoken; the spoken words alone are plain.
@@ -201,7 +205,7 @@ export function whoSaidQ(m: Maker, range: readonly VerseRange[]): ChoicePlay | n
     const quoted = [{ t: '\u201c' }, ...trimQuote(rich), { t: '\u201d' }];
     const out = m.choice({
       maker: 'who_said', kind: 'who_said', tier: 1, prompt: 'who_said', id: `who_said.${q.key}`, verses: [q.verseId],
-      right: { text: speaker }, wrong: wrong.map((text) => ({ text })), passage: quoted,
+      right: { text: speaker }, wrong: wrong.map((text) => ({ text })), passage: quoted, capitalize: true,
     });
     if (!out) continue;
     m.used.add('who_said'); m.used.add(`who:${q.verseId}`); m.answers.set(key, (m.answers.get(key) ?? 0) + 1); m.saw(q.verseId, 'who_said');
