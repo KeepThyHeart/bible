@@ -63,6 +63,9 @@ export class Maker {
   /** Verses with words run together at a supplied span: no text maker uses them. */
   readonly glued: ReadonlySet<number>;
 
+  /** Rebuilding a question from its id: the entry, number or line it was made on (the makers take only that one). */
+  want?: { entry?: string; number?: string; line?: string };
+
   used = new Set<string>();
   shown = new Map<number, number>();
   answers = new Map<string, number>();

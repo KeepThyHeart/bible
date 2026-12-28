@@ -152,7 +152,7 @@ export function ExploreApp() {
       {parsed.page === 'dueReviews' && <DueReviewsPage ctl={ctl} nav={nav} />}
       {parsed.page === 'stage' && <StagePage ctl={ctl} nav={nav} badgeKey={parsed.badge} level={parsed.level} stage={parsed.stage} practise={parsed.practise} />}
       {parsed.page === 'testing' && <TestingPage ctl={ctl} nav={nav} keyText={parsed.key} />}
-      <TestingBar ctl={ctl} nav={nav} />
+      <TestingBar ctl={ctl} nav={nav} showLeftover={parsed.page === 'home' || parsed.page === 'testing'} />
       {about && (parsed.page === 'badge' || parsed.page === 'section') && (
         <AboutSection ctl={ctl} nav={nav} badgeKey={parsed.badge} sectionKey={about} fromBadge={parsed.page === 'badge'} onClose={closeAbout} />
       )}

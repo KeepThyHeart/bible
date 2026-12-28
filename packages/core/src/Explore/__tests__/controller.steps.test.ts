@@ -30,8 +30,8 @@ describe('testing switch', () => {
     await check.finish();
     const test = [...h.port.rows.values()].filter((r) => (r.value as { test?: boolean }).test === true);
     expect(test.length).toBeGreaterThan(0);
-    expect(test.some((r) => r.collection === 'steps')).toBe(true);
-    expect(test.some((r) => r.collection === 'best')).toBe(true);
+    expect(test.some((r) => r.collection === 'test~steps')).toBe(true);
+    expect(test.some((r) => r.collection === 'test~best')).toBe(true);
     expect([...h.port.rows.values()].filter((r) => r.collection === 'steps' && (r.value as { test?: boolean }).test !== true)).toHaveLength(6);
     // A fresh controller on the same storage starts with the switch on.
     expect((await harness({ port: h.port, clock: h.clock, extra: { testingStorage: storage } })).ctl.testing).toBe(true);

@@ -53,7 +53,7 @@ export function name(m: Maker, range: readonly VerseRange[], types: string[] = [
   const found: Array<{ v: Verse; e: CatalogEntry; h: FormHit[] }> = [];
   for (const v of m.pool(range, 'name', 8)) {
     for (const e of m.entries) {
-      if (e.quiet || !types.includes(e.type) || !e.verses.includes(v.id) || !m.inPart(e.key)) continue;
+      if (e.quiet || !types.includes(e.type) || !e.verses.includes(v.id) || !m.inPart(e.key) || (m.want?.entry && e.key !== m.want.entry)) continue;
       const root = m.root(e);
       if ((m.answers.get(root) ?? 0) >= m.maxAnswer || m.stepAnswers.has(root)) continue;
       const h = m.hits(e, v.text);
@@ -87,7 +87,7 @@ export function number(m: Maker, range: readonly VerseRange[]): ChoicePlay | nul
     for (const n of shuffled(here, m.rng)) {
       const key = numberKey(n.value, n.ordinal);
       const own = m.numbers.find((x) => x.key === key);
-      if (!own?.verses.includes(v.id) || !m.inPart(key) || (m.answers.get(key) ?? 0) >= 2 || m.stepAnswers.has(key) || (n.value < 4 && !n.ordinal)) continue;
+      if (!own?.verses.includes(v.id) || !m.inPart(key) || (m.want?.number && key !== m.want.number) || (m.answers.get(key) ?? 0) >= 2 || m.stepAnswers.has(key) || (n.value < 4 && !n.ordinal)) continue;
       const same = here.filter((x) => x.value === n.value && x.ordinal === n.ordinal);
       if (same.length > 2) continue;
       const seen = new Set(here.map((x) => x.value));

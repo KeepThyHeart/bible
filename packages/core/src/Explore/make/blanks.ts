@@ -6,7 +6,7 @@ import { tokens, wordKey } from '../../Quiz/Practice/textSplit';
 import type { Token } from '../../Quiz/Practice/textSplit';
 import type { BlanksPlay, BlankToken } from '../play';
 import { rangesContain } from '../ranges';
-import { words } from './lex';
+import { Lexicon, words } from './lex';
 import type { BlankHelp, VerseId, VerseRange } from '../types';
 import type { Maker } from './maker';
 import { richOf } from './rich';
@@ -150,8 +150,9 @@ export async function makeBlanks(ctx: MakeContext, spec: MakeSpec): Promise<Blan
  * avoided while enough others exist. `verse` help hides everything already: null. Synchronous: the verse is
  * rebuilt from the question's own tokens.
  */
-export function regenerateBlanks(q: BlanksPlay, attempt: number, rng: Rng): BlanksPlay | null {
+export function regenerateBlanks(q: BlanksPlay, attempt: number, rng: Rng, lx: { isContent(w: string): boolean } = new Lexicon()): BlanksPlay | null {
   if (q.help === 'verse') return null;
+  if (q.maker === 'blanks') return regenerateMade(q, rng, lx);
   const full: Token[] = [];
   const hiddenBefore = new Set<string>();
   let text = '';
@@ -318,6 +319,65 @@ const styleAtOffset = (rich: ReturnType<typeof richOf>, pos: number) => {
 };
 
 /**
+ * The words to hide in one verse for the made blanks: content words only, never the divine name (nor a word standing beside it),
+ * never a word whose form stands elsewhere in the verse, never a sentence-opening capital; one from each part of the verse, at least
+ * `MIN_BLANK_DISTANCE` words apart, no pair that answers each other. Null when too few fit. Words in `avoid` (folded) are used only
+ * when nothing else fits. `n` fixes the number of gaps (default by verse length).
+ */
+function pickMadeHidden(
+  toks: Token[], text: string, rich: ReturnType<typeof richOf>, lx: { isContent(w: string): boolean }, rng: Rng, help: BlankHelp, count: number,
+  o: { n?: number; avoid?: ReadonlySet<string> } = {},
+): { hidden: number[]; offs: number[] } | null {
+  let off = 0;
+  const offs = toks.map((t) => { const o = off; off += t.text.length; return o; });
+  let ord = 0;
+  const ordinal = toks.map((t) => (t.word ? ord++ : -1));
+  const rawRich = (i: number) => styleAtOffset(rich, offs[i]!);
+  const wordIdx = toks.map((t, i) => (t.word ? i : -1)).filter((i) => i >= 0);
+  const divineAt = (i: number): boolean => rawRich(i) === 'divine_name' || DIVINE_WORD.test(toks[i]!.word!);
+  const fair = (i: number): boolean => {
+    const w = toks[i]!.word!;
+    if (divineAt(i) || /^(jehovah|yahweh|god|lord)$/i.test(w)) return false;
+    const k = wordIdx.indexOf(i);
+    if (wordIdx.some((j) => j !== i && sameWord(toks[j]!.word!, w))) return false;
+    if (/^\p{Lu}/u.test(w) && (k === 0 || /(^|[.!?:])["\u201c\u2018'\s]*$/.test(text.slice(0, offs[i]!)))) return false;
+    return true;
+  };
+  const all = toks.map((t, i) => (t.word && (help === 'verse' || (lx.isContent(t.word) && fair(i))) ? i : -1)).filter((i) => i >= 0);
+  const frame = (i: number): string => words(text.slice(0, offs[i]!)).slice(-2).join(' ');
+  const after = (i: number): string => words(text.slice(offs[i]! + toks[i]!.text.length)).slice(0, 2).join(' ');
+  const joined = (a: number, b: number): boolean => {
+    const [x, y] = a < b ? [a, b] : [b, a];
+    const gap = ordinal[y]! - ordinal[x]!;
+    const between = words(text.slice(offs[x]! + toks[x]!.text.length, offs[y]!));
+    if (gap <= 7 && between.some((w) => w === 'and' || w === 'nor' || w === 'or')) return true;
+    return gap <= 5 && /,/.test(text.slice(offs[x]! + toks[x]!.text.length, offs[y]!));
+  };
+  const paired = (a: number, b: number): boolean => related(toks[a]!.word!, toks[b]!.word!)
+    || (frame(a) !== '' && frame(a) === frame(b)) || (after(a) !== '' && after(a) === after(b)) || joined(a, b);
+  if (help === 'verse') return all.length < 3 ? null : { hidden: all, offs };
+  const avoidKeys = o.avoid ?? new Set<string>();
+  for (const useAvoid of avoidKeys.size ? [true, false] : [false]) {
+    const cand = useAvoid ? all.filter((i) => !avoidKeys.has(base(toks[i]!.word!))) : all;
+    const n = Math.min(o.n ?? (count > 24 ? 4 : 3), Math.floor(cand.length / 2));
+    if (n < 2) continue;
+    // Long words weigh more; one from each part of the verse, far apart, no word twice.
+    const hidden: number[] = [];
+    for (let k = 0; k < n; k++) {
+      const part = cand.slice(Math.floor((k * cand.length) / n), Math.floor(((k + 1) * cand.length) / n))
+        .filter((i) => !hidden.some((p) => Math.abs(ordinal[p]! - ordinal[i]!) < MIN_BLANK_DISTANCE || sameWord(toks[p]!.word!, toks[i]!.word!) || paired(p, i)));
+      if (part.length) {
+        const sorted = shuffled(part, rng).sort((a, b) => Math.min(8, toks[b]!.word!.length) - Math.min(8, toks[a]!.word!.length));
+        hidden.push(sorted[Math.floor(rng() * Math.min(2, part.length))]!);
+      }
+    }
+    if (hidden.length < 2) continue;
+    return { hidden: hidden.sort((a, b) => a - b), offs };
+  }
+  return null;
+}
+
+/**
  * One `blanks` question on a verse: 2-4 content words hidden, one from each part of the verse, far apart, none twice.
  * Two extra words in the bank come from nearby verses, never from the verse itself. Each verse once per help.
  * `verse` help hides every word (25 words or fewer). The id is `blanks.<verse>.<help>`.
@@ -331,57 +391,9 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, help: Bla
     if (help === 'verse' && count > VERSE_HELP_MAX_WORDS) continue;
     const toks = cleanTokens(help === 'verse' ? everyWordTokens(v.text) : tokens(v.text));
     const rich = richOf(v);
-    let off = 0;
-    const offs = toks.map((t) => { const o = off; off += t.text.length; return o; });
-    let ord = 0;
-    const ordinal = toks.map((t) => (t.word ? ord++ : -1));
-    const rawRich = (i: number) => styleAtOffset(rich, offs[i]!);
-    const wordIdx = toks.map((t, i) => (t.word ? i : -1)).filter((i) => i >= 0);
-    const divineAt = (i: number): boolean => rawRich(i) === 'divine_name' || DIVINE_WORD.test(toks[i]!.word!);
-    // Never the divine name, nor God/Lord standing beside it ("Lord GOD"), nor a word whose form stands elsewhere in the verse,
-    // nor a capital that begins a sentence (the case gives it away).
-    const fair = (i: number): boolean => {
-      const w = toks[i]!.word!;
-      if (divineAt(i) || /^(jehovah|yahweh|god|lord)$/i.test(w)) return false;
-      const k = wordIdx.indexOf(i);
-      if (wordIdx.some((j) => j !== i && sameWord(toks[j]!.word!, w))) return false;
-      if (/^\p{Lu}/u.test(w) && (k === 0 || /(^|[.!?:])["\u201c\u2018'\s]*$/.test(v.text.slice(0, offs[i]!)))) return false;
-      return true;
-    };
-    const cand = toks.map((t, i) => (t.word && (help === 'verse' || (m.lx.isContent(t.word) && fair(i))) ? i : -1)).filter((i) => i >= 0);
-    // Two gaps are one pair when their words are related, follow (or are followed by) the same words (a refrain, "a time to ..."),
-    // or are joined by and/nor/or within about six words, or stand in a comma list: one of them only.
-    const frame = (i: number): string => words(v.text.slice(0, offs[i]!)).slice(-2).join(' ');
-    const after = (i: number): string => words(v.text.slice(offs[i]! + toks[i]!.text.length)).slice(0, 2).join(' ');
-    const joined = (a: number, b: number): boolean => {
-      const [x, y] = a < b ? [a, b] : [b, a];
-      const gap = ordinal[y]! - ordinal[x]!;
-      const between = words(v.text.slice(offs[x]! + toks[x]!.text.length, offs[y]!));
-      if (gap <= 7 && between.some((w) => w === 'and' || w === 'nor' || w === 'or')) return true;
-      return gap <= 5 && /,/.test(v.text.slice(offs[x]! + toks[x]!.text.length, offs[y]!));
-    };
-    const paired = (a: number, b: number): boolean => related(toks[a]!.word!, toks[b]!.word!)
-      || (frame(a) !== '' && frame(a) === frame(b)) || (after(a) !== '' && after(a) === after(b)) || joined(a, b);
-    let hidden: number[];
-    if (help === 'verse') {
-      hidden = cand;
-      if (hidden.length < 3) continue;
-    } else {
-      const n = Math.min(count > 24 ? 4 : 3, Math.floor(cand.length / 2));
-      if (n < 2) continue;
-      // Long words weigh more; one from each part of the verse, far apart, no word twice.
-      hidden = [];
-      for (let k = 0; k < n; k++) {
-        const part = cand.slice(Math.floor((k * cand.length) / n), Math.floor(((k + 1) * cand.length) / n))
-          .filter((i) => !hidden.some((p) => Math.abs(ordinal[p]! - ordinal[i]!) < MIN_BLANK_DISTANCE || sameWord(toks[p]!.word!, toks[i]!.word!) || paired(p, i)));
-        if (part.length) {
-          const sorted = shuffled(part, m.rng).sort((a, b) => Math.min(8, toks[b]!.word!.length) - Math.min(8, toks[a]!.word!.length));
-          hidden.push(sorted[Math.floor(m.rng() * Math.min(2, part.length))]!);
-        }
-      }
-      if (hidden.length < 2) continue;
-      hidden.sort((a, b) => a - b);
-    }
+    const picked = pickMadeHidden(toks, v.text, rich, m.lx, m.rng, help, count);
+    if (!picked) continue;
+    const { hidden, offs } = picked;
     const set = new Set(hidden);
     const answers: string[] = [];
     const out: BlankToken[] = toks.map((t, i) => (set.has(i) ? { blank: answers.push(t.word!) - 1 } : { text: t.text, ...(styleAtOffset(rich, offs[i]!) ? { style: styleAtOffset(rich, offs[i]!) } : {}) }));
@@ -417,4 +429,40 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, help: Bla
     };
   }
   return null;
+}
+
+/**
+ * A made blanks question asked again after a miss: the same verse and id, other words hidden, by the rules of `blanksQ`
+ * (content words, never the divine name, far apart, no related pair), avoiding the words hidden before while others fit.
+ * The bank keeps its extra words (they came from other verses) unless they now match an answer; the styles are kept.
+ * Null: nothing else fits, so the same question is asked again.
+ */
+function regenerateMade(q: BlanksPlay, rng: Rng, lx: { isContent(w: string): boolean }): BlanksPlay | null {
+  let text = '';
+  const rich: Array<{ t: string; s?: NonNullable<Extract<BlankToken, { text: string }>['style']> }> = [];
+  for (const t of q.tokens) {
+    const piece = 'blank' in t ? q.blanks[t.blank] ?? '' : t.text;
+    text += piece;
+    rich.push('blank' in t || !t.style ? { t: piece } : { t: piece, s: t.style });
+  }
+  const toks = cleanTokens(tokens(text));
+  const picked = pickMadeHidden(toks, text, rich as ReturnType<typeof richOf>, lx, rng, q.help, countWords(text), { n: q.blanks.length, avoid: new Set(q.blanks.map(base)) });
+  if (!picked) return null;
+  const set = new Set(picked.hidden);
+  const answers: string[] = [];
+  const out: BlankToken[] = toks.map((t, i) => {
+    if (set.has(i)) return { blank: answers.push(t.word!) - 1 };
+    const style = styleAtOffset(rich as ReturnType<typeof richOf>, picked.offs[i]!);
+    return { text: t.text, ...(style ? { style } : {}) };
+  });
+  let bank: string[] | undefined;
+  if (q.help === 'bank') {
+    const own = new Set(words(text));
+    const extras = (q.bank ?? []).filter((w) => !q.blanks.some((b) => sameWord(b, w)) && !own.has(words(w)[0] ?? '')
+      && !answers.some((a) => sameWord(a, w) || overlaps(a, w)));
+    bank = shuffled([...answers, ...extras], rng);
+  }
+  const { bank: _b, ...rest } = q;
+  void _b;
+  return { ...rest, tokens: out, blanks: answers, ...(bank ? { bank } : {}) };
 }

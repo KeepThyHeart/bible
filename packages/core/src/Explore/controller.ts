@@ -34,7 +34,7 @@ import type { ReviewPlan, ReviewResult } from './review';
 import { badgeAction, nextLevel, playableActivities, readyLevel, sectionStatus } from './rules';
 import type { BadgeAction } from './rules';
 import type { ExploreProgressStore } from './store';
-import { activityKey, awardKey, emptyProgress, isKnownKind, sectionKey } from './types';
+import { activityKey, awardKey, emptyProgress, isKnownKind, sectionKey, stageKey } from './types';
 import type { ActivityDef, AwardRow, ExploreSettings, LevelNo, SectionDef } from './types';
 import { deviceTz } from './pacing';
 import type { TzOffset } from './pacing';
@@ -45,7 +45,7 @@ import { buildBadgeModel, buildHomeModel, buildSectionModel } from './models';
 import type { BadgeModel, HomeModel, SectionModel } from './models';
 import { canTestOutStep, openStepRun, probeSkippedSteps, stepResumeInfo } from './stepRun';
 import type { StepRun, StepRunOptions } from './stepRun';
-import { ReviewSitting, dueReviews, openReviewRun, openStageRun } from './reviewRun';
+import { ReviewSitting, awardFromStages, dueReviews, openReviewRun, openStageRun } from './reviewRun';
 import type { DueReview, ReviewRun, StageRun } from './reviewRun';
 import type { RunHost } from './runSupport';
 
@@ -118,6 +118,7 @@ export class ExploreController implements RunHost {
   constructor(private readonly deps: ExploreDeps) {
     this.rngMaker = deps.rng ?? (() => mulberry32(Date.now() & 0xffffffff));
     try { this.testingOn = deps.testingStorage ? deps.testingStorage.get() : false; } catch { this.testingOn = false; }
+    deps.store.setTesting(this.testingOn);
   }
 
   // ---- what the runs use (RunHost) ----
@@ -170,31 +171,37 @@ export class ExploreController implements RunHost {
     return mine && stored ? (Date.parse(mine) >= Date.parse(stored) ? mine : stored) : mine ?? stored;
   }
   /** @internal */
-  noteTestOut(badge: string, section: string, step: string, at: string): void {
+  noteTestOut(badge: string, section: string, step: string, at: string): Promise<void> {
     const key = `${badge}/${section}/${step}`;
     this.testOuts.set(key, at);
     const prev = this.progress.runs.get(key);
     this.progress.runs.set(key, { at, n: prev?.n ?? 0, last: prev?.last ?? [], testOutAt: at });
-    void this.deps.store.noteTestOut(badge, section, step, at, { test: this.testing ? true : undefined }).catch(() => undefined);
+    return this.deps.store.noteTestOut(badge, section, step, at, { test: this.testing ? true : undefined });
   }
 
   // ---- testing switch ----
   /** Waits and the daily limit are skipped, and rows carry `test: true`. Local to this browser or device. */
   get testing(): boolean { return this.testingOn; }
-  private setTesting(on: boolean): void {
+  private async setTesting(on: boolean): Promise<void> {
+    const changed = this.testingOn !== on;
     this.testingOn = on;
+    this.deps.store.setTesting(on);
+    if (changed) this.testOuts.clear(); // today's tries are read from the stored rows again
     try { this.deps.testingStorage?.set(on); } catch { /* storage unavailable: the switch lives in memory */ }
     this.changed();
+    if (changed) await this.refresh().catch(() => undefined); // test rows are read only while the switch is on
   }
   /** Turn the switch on when the server accepts the key. Returns whether it is on. */
   async enableTesting(key: string): Promise<boolean> {
     const ok = this.deps.verifyTestingKey ? await this.deps.verifyTestingKey(key).catch(() => false) : false;
-    if (ok) this.setTesting(true);
+    if (ok) await this.setTesting(true);
     return ok;
   }
-  disableTesting(): void { this.setTesting(false); }
+  disableTesting(): Promise<void> { return this.setTesting(false); }
   /** Development builds only (`?exploreNoWait=1`): turn the switch on without a key. */
-  forceTesting(on: boolean): void { this.setTesting(on); }
+  forceTesting(on: boolean): Promise<void> { return this.setTesting(on); }
+  /** Are there test rows stored, whatever the switch says? Keeps "Delete test progress" reachable. */
+  hasTestProgress(): Promise<boolean> { return this.deps.store.hasTestRows(); }
   /** "Delete test progress": removes every row written with the switch on. Returns how many. */
   async deleteTestProgress(): Promise<number> {
     const n = await this.deps.store.deleteTestRows();
@@ -218,12 +225,35 @@ export class ExploreController implements RunHost {
         this.deps.loadBadges(language), this.deps.store.load(), this.deps.store.loadSettings(),
       ]);
       this.badges = badges; this.progress = progress; this.settings = settings;
+      await this.repairAwards().catch(() => undefined);
       this.state = 'ready';
     } catch (e) {
       this.state = 'error';
       this.error = e instanceof Error ? e.message : String(e);
     }
     this.changed();
+  }
+
+  /**
+   * A level whose stages are all passed in this round but has no award (a save was cut off): build the award from the
+   * stage rows. Best effort.
+   */
+  private async repairAwards(): Promise<void> {
+    let wrote = false;
+    for (const b of this.badges) {
+      for (const lvl of b.def.levels) {
+        const stages = [...(lvl.stages ?? [])].sort((a, c) => a.stage - c.stage);
+        if (stages.length === 0) continue;
+        const key = `${b.def.key}/${lvl.level}`;
+        if (this.progress.awards.has(key) && !this.progress.keptAwards?.has(key)) continue;
+        const rows = stages.map((s) => this.progress.stages.get(stageKey(b.def.key, lvl.level, s.stage)));
+        if (!rows.every((r): r is NonNullable<typeof r> => !!r)) continue;
+        const at = rows.reduce((m, r) => (Date.parse(r.at) > Date.parse(m) ? r.at : m), rows[0]!.at);
+        const award = awardFromStages(rows, b.def.version, at, rows.some((r) => r.test));
+        wrote = (await this.deps.store.addAward(b.def.key, lvl.level as LevelNo, award)) || wrote;
+      }
+    }
+    if (wrote) this.progress = await this.deps.store.load();
   }
 
   badge(key: string): ExploreBadge | undefined { return this.badges.find((b) => b.def.key === key); }

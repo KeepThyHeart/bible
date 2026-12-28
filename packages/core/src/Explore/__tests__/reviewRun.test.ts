@@ -73,7 +73,7 @@ describe('section reviews', () => {
     const run = await h.ctl.openSectionReview(B, 'a');
     await playOut(run);
     await run.finish();
-    expect(h.port.rows.get(`reviews\n${B}/a/1`)!.value).toMatchObject({ test: true });
+    expect(h.port.rows.get(`test~reviews\n${B}/a/1`)!.value).toMatchObject({ test: true });
   });
 });
 

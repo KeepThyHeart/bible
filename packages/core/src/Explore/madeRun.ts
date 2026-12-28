@@ -8,7 +8,10 @@ import { mulberry32, seedFrom, shuffled } from '../Exercises/rng';
 import type { BadgeCatalog, ExploreBadge, SectionContent, WrittenQuestion } from './content';
 import { CHECK_REVIEW, MAKERS, Maker, STEP, makeBadgeReview, makeForStep, makeSectionReview, prepare, replaySeed } from './make';
 import type { MakeEnv, MakeStep, MakerName } from './make';
+import { orderOf } from './make/list';
+import type { Line } from './make/maker';
 import { VerseStore } from './make/rich';
+import { verseOrderOf } from './make/order';
 import { one } from './make/shared';
 import { pickReviewQuestions } from './pacing';
 import type { PlayQuestion } from './play';
@@ -76,19 +79,43 @@ export function estimateStepQuestions(stage: StepDef['stage'], written: number):
 
 const HELPS = ['bank', 'letters', 'none', 'verse'];
 
+/** What it takes to ask a made id's maker again: where it looked, and what it must land on. */
+interface IdPlan { maker: MakerName; range: VerseRange[]; help?: BlankHelp; harder?: boolean; want?: Maker['want']; direct?: () => PlayQuestion | null }
+
 /** The verses a made id is about, to ask its maker again: null for ids that cannot be rebuilt. */
-function rangeOfId(m: Maker, id: string): { maker: MakerName; range: VerseRange[]; help?: BlankHelp } | null {
-  const [name, a, b] = id.split('.') as [string, string | undefined, string | undefined];
+function rangeOfId(m: Maker, id: string): IdPlan | null {
+  const [name, a] = id.split('.') as [string, string | undefined];
+  const rest = id.split('.').slice(2);
+  const b = rest[0];
   if (!(MAKER_NAMES as readonly string[]).includes(name)) return null;
   const maker = name as MakerName;
   const verse = a && /^\d+$/.test(a) ? Number(a) : undefined;
   switch (maker) {
     case 'blanks': return verse !== undefined && b && HELPS.includes(b) ? { maker, range: [one(verse)], help: b as BlankHelp } : null;
-    case 'pieces': case 'place': case 'next': case 'name': case 'number': return verse !== undefined ? { maker, range: [one(verse)] } : null;
+    case 'pieces': case 'place': case 'next': return verse !== undefined ? { maker, range: [one(verse)] } : null;
+    case 'name': return verse !== undefined && rest.length ? { maker, range: [one(verse)], want: { entry: rest.join('.') } } : null;
+    case 'number': return verse !== undefined && rest.length ? { maker, range: [one(verse)], want: { number: rest.join('.') } } : null;
     case 'who_said': { const q = m.quotes.find((x) => x.key === a); return q ? { maker, range: [one(q.verseId)] } : null; }
-    case 'tells': case 'which_verse': case 'after': case 'before': case 'first': case 'last': {
+    case 'tells': case 'which_verse': case 'before': {
       const line = m.list.find((e) => e.key === a);
       return line ? { maker, range: [{ start: m.anchorId(line), end: m.anchorId(line) }] } : null;
+    }
+    case 'after': {
+      // `after.<line>.two` is the harder "two after".
+      const line = m.list.find((e) => e.key === a);
+      return line ? { maker, range: [{ start: m.anchorId(line), end: m.anchorId(line) }], ...(b === 'two' ? { harder: true } : {}) } : null;
+    }
+    case 'first': case 'last': {
+      const line = m.list.find((e) => e.key === a);
+      return line ? { maker, range: [{ start: m.anchorId(line), end: m.anchorId(line) }], want: { line: line.key } } : null;
+    }
+    case 'order': {
+      const lines = (a ?? '').split('-').map((k) => m.list.find((e) => e.key === k));
+      return lines.length >= 3 && lines.every((x) => !!x) ? { maker, range: [], direct: () => orderOf(m, lines as Line[]) } : null;
+    }
+    case 'verse_order': {
+      const vs = (a ?? '').split('-').map((x) => (/^\d+$/.test(x) ? m.byId.get(Number(x)) : undefined));
+      return vs.length >= 3 && vs.every((x) => !!x) ? { maker, range: [], direct: () => verseOrderOf(m, vs as Array<{ id: number }>) } : null;
     }
     default: return null;
   }
@@ -106,11 +133,12 @@ export async function rebuildMade(h: RunHost, b: ExploreBadge, sec: SectionDef, 
   await prepare(env, store, {});
   const out: PlayQuestion[] = [];
   for (const id of todo) {
-    const m = new Maker(env, store, { seed: seedFrom(seed, hashId(id)), harder: o.harder });
+    const m = new Maker(env, store, { seed: seedFrom(seed, hashId(id)), harder: o.harder || id.endsWith('.two') });
     const r = rangeOfId(m, id);
     if (!r) continue;
     m.startStep();
-    const q = MAKERS[r.maker](m, r.range, r.help ?? 'bank');
+    if (r.want) m.want = r.want;
+    const q = r.direct ? r.direct() : MAKERS[r.maker](m, r.range, r.help ?? 'bank');
     if (q && q.id === id) out.push(q);
   }
   return out;
@@ -182,8 +210,10 @@ export async function drawMadeReview(h: RunHost, b: ExploreBadge, sec: SectionDe
   const chosen = picked.map((k) => byKey.get(k)!);
   const out = await playWritten(h, chosen, o.seed, o.harderFirst ? { typed: new Set(chosen.filter(hasHarder).map((q) => q.key)) } : {});
   const taken = new Set(out.map((q) => q.id));
-  const missed = await rebuildMade(h, b, sec, content, [...misses.keys()].filter((id) => id.includes('.')).slice(0, 2), seedFrom(o.seed, 6), { harder: o.harderFirst });
-  for (const q of missed) if (!taken.has(q.id)) { out.push(q); taken.add(q.id); }
+  // Some ids cannot come back (a changed list or Bible): ask for a few more and keep the first two that do.
+  const missed = await rebuildMade(h, b, sec, content, [...misses.keys()].filter((id) => id.includes('.')).slice(0, 6), seedFrom(o.seed, 6), { harder: o.harderFirst });
+  let back = 0;
+  for (const q of missed) if (back < 2 && !taken.has(q.id)) { out.push(q); taken.add(q.id); back++; }
   const env = await makeEnvFor(h, b, sec, content);
   const made = await makeSectionReview({
     ctx: env, seed: o.seed, part: (o.reviewNo - 1) as 0 | 1 | 2, exclude: [...taken], seconds: o.minutes * 60, count: Math.max(0, o.count - out.length), help: o.help, harder: o.harderFirst,

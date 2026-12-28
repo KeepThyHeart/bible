@@ -320,8 +320,39 @@ const tf = (o: WriteOpts | undefined): { test?: true } => (o?.test ? { test: tru
 /** The step score a best row is filed under: whole percent, rounded down. */
 export const scoreOf = (right: number, asked: number) => (asked > 0 ? Math.floor((100 * right) / asked) : 0);
 
+/** Collection prefix of the rows written while the testing switch is on: they never overwrite real rows. */
+export const TEST_PREFIX = 'test~';
+const ROUTED = new Set<string>(ROUND_COLLECTIONS);
+
+/**
+ * Keeps testing rows apart from real ones. With the switch on, round collections are written to (and removed from)
+ * `test~<collection>`, and read together with the real ones. With it off, the `test~` rows are never read, and rows
+ * flagged `test` by earlier versions in the real collections are ignored too.
+ */
+function routedPort(base: ExploreRecordPort, testing: () => boolean): ExploreRecordPort {
+  const isTestRow = (v: unknown) => isObj(v) && v.test === true;
+  return {
+    async list(collection) {
+      const real = await base.list(collection);
+      if (!ROUTED.has(collection)) return real;
+      if (!testing()) return real.filter((r) => !isTestRow(r.value));
+      const mine = await base.list(TEST_PREFIX + collection);
+      const over = new Set(mine.map((r) => r.key));
+      return [...real.filter((r) => !over.has(r.key)), ...mine];
+    },
+    put: (rows) => base.put(testing() ? rows.map((r) => (ROUTED.has(r.collection) ? { ...r, collection: TEST_PREFIX + r.collection } : r)) : rows),
+    remove: (rows) => base.remove(testing() ? rows.filter((r) => ROUTED.has(r.collection)).map((r) => ({ ...r, collection: TEST_PREFIX + r.collection })).concat(rows.filter((r) => !ROUTED.has(r.collection))) : rows),
+  };
+}
+
 export class ExploreProgressStore {
-  constructor(private readonly port: ExploreRecordPort, private readonly now: () => string = () => new Date().toISOString()) {}
+  private testing = false;
+  private readonly port: ExploreRecordPort;
+  constructor(private readonly base: ExploreRecordPort, private readonly now: () => string = () => new Date().toISOString()) {
+    this.port = routedPort(base, () => this.testing);
+  }
+  /** The testing switch: while on, rows are written to `test~` collections and read with the real ones. */
+  setTesting(on: boolean): void { this.testing = on; }
 
   private async readRaw(): Promise<RawProgress> {
     const lists = await Promise.all(ALL_COLLECTIONS.map((c) => this.port.list(c)));
@@ -478,6 +509,28 @@ export class ExploreProgressStore {
     return true;
   }
 
+  /**
+   * The last stage of a level: its row and the level's award in one write, so a failed save never leaves the stage
+   * passed without the award. `award` gets the new stage row. Returns the award written, or null when there was none to write.
+   */
+  async addStageAndAward(
+    badge: string, level: number, stage: number, result: { right: number; asked: number; sections: string[] }, version: number,
+    o: WriteOpts, award: (row: StageRow) => AwardRow,
+  ): Promise<AwardRow | null> {
+    const { progress, raw, table } = await this.read();
+    const rows: ExploreRow[] = [];
+    const row: StageRow = { at: o.at ?? this.now(), version, right: result.right, asked: result.asked, sections: result.sections, ...tf(o) };
+    if (!parseStageRow(row)) throw new Error('Invalid stage row');
+    if (!progress.stages.has(stageKey(badge, level, stage))) rows.push({ collection: COLLECTION_STAGES, key: this.key(table, badge, level, stage), value: row });
+    const aKey = this.key(table, badge, level);
+    const clean = parseAwardRow(award(progress.stages.get(stageKey(badge, level, stage)) ?? row));
+    if (!clean) throw new Error('Invalid award row');
+    let written: AwardRow | null = null;
+    if (!(raw.awards ?? []).some((r) => r.key === aKey && parseAwardRow(r.value))) { rows.push({ collection: COLLECTION_AWARDS, key: aKey, value: clean }); written = clean; }
+    if (rows.length) await this.port.put(rows);
+    return written;
+  }
+
   /** The last unpassed try of a stage: the weak sections and every section's [right, asked]. Last write wins. */
   async saveTry(badge: string, level: number, stage: number, row: { weak: string[]; scores: Record<string, [number, number]> }, o: WriteOpts = {}): Promise<void> {
     const { table } = await this.read();
@@ -587,13 +640,22 @@ export class ExploreProgressStore {
 
   /** "Delete test progress": removes every row (any collection) written with `test: true`. Returns the count. */
   async deleteTestRows(): Promise<number> {
-    const raw = await this.readRaw();
     const doomed: Array<{ collection: string; key: string }> = [];
-    for (const c of ALL_COLLECTIONS) {
-      for (const r of raw[c] ?? []) if (isObj(r.value) && r.value.test === true) doomed.push({ collection: c, key: r.key });
+    for (const c of ROUND_COLLECTIONS) {
+      for (const r of await this.base.list(TEST_PREFIX + c)) doomed.push({ collection: TEST_PREFIX + c, key: r.key });
+      for (const r of await this.base.list(c)) if (isObj(r.value) && r.value.test === true) doomed.push({ collection: c, key: r.key });
     }
-    if (doomed.length) await this.port.remove(doomed);
+    if (doomed.length) await this.base.remove(doomed);
     return doomed.length;
+  }
+
+  /** Are there test rows (whatever the switch says)? */
+  async hasTestRows(): Promise<boolean> {
+    for (const c of ROUND_COLLECTIONS) {
+      if ((await this.base.list(TEST_PREFIX + c)).length > 0) return true;
+      if ((await this.base.list(c)).some((r) => isObj(r.value) && r.value.test === true)) return true;
+    }
+    return false;
   }
 }
 

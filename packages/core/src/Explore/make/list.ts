@@ -102,7 +102,17 @@ export const before = (m: Maker, range: readonly VerseRange[]) => beside(m, rang
 function some(m: Maker, range: readonly VerseRange[], n: number, maker: string): Line[] | null {
   const list = m.ordered().filter((e) => { const a = m.anchors.get(e.key); return !!a && rangesContain(range, a.id) && m.inPart(e.key); });
   for (let t = 0; t < 20 && list.length >= n; t++) {
-    const got = shuffled(list, m.rng).sort((a, b) => (m.events.get(a.key) ?? 0) - (m.events.get(b.key) ?? 0) + (m.rng() - 0.5) * 2).slice(0, n).sort((a, b) => a.verseStart - b.verseStart);
+    let got: Line[];
+    const forced = maker === 'first' || maker === 'last' ? m.want?.line : undefined;
+    if (forced) {
+      // Rebuilding by id: the wanted line, with lines after it (first) or before it (last).
+      const sorted = [...list].sort((a, b) => a.verseStart - b.verseStart);
+      const at = sorted.findIndex((e) => e.key === forced);
+      if (at < 0) return null;
+      const others = shuffled(maker === 'first' ? sorted.slice(at + 1) : sorted.slice(0, at), m.rng).slice(0, n - 1);
+      if (others.length < n - 1) return null;
+      got = [...others, sorted[at]!].sort((a, b) => a.verseStart - b.verseStart);
+    } else got = shuffled(list, m.rng).sort((a, b) => (m.events.get(a.key) ?? 0) - (m.events.get(b.key) ?? 0) + (m.rng() - 0.5) * 2).slice(0, n).sort((a, b) => a.verseStart - b.verseStart);
     const key = `${maker === 'order' ? 'order' : 'ends'}:${got.map((e) => e.key).join()}`;
     if (got.some((e, i) => i && !m.apart(got[i - 1]!, e)) || m.used.has(key)) continue;
     if (maker !== 'order') { const r = (maker === 'first' ? got[0]! : got[got.length - 1]!).key; if (m.used.has(`${maker}:${r}`) || m.stepEvents.has(r) || (m.events.get(r) ?? 0) >= m.maxEvent) continue; }
@@ -128,7 +138,11 @@ export const last = (m: Maker, range: readonly VerseRange[]) => end(m, range, 'l
 
 export function order(m: Maker, range: readonly VerseRange[]): SequencePlay | null {
   const got = (m.harder ? some(m, range, 5, 'order') : null) ?? some(m, range, 4, 'order') ?? some(m, range, 3, 'order');
-  if (!got) return null;
+  return got ? orderOf(m, got) : null;
+}
+
+/** The `order` question over these lines (in list order). Also used to rebuild one from its id. */
+export function orderOf(m: Maker, got: Line[]): SequencePlay | null {
   const ask = m.prompt(prompt(m, 'order'));
   if (!ask) return null;
   got.forEach((e) => m.events.set(e.key, (m.events.get(e.key) ?? 0) + 0.5));

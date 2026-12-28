@@ -266,6 +266,25 @@ describe('TestingPage and TestingBar', () => {
     expect(h.ctl.testing).toBe(true);
   });
 
+  it('with the switch off, test rows left behind can still be deleted from the home page', async () => {
+    const h = await harness();
+    await h.ctl.enableTesting('open-sesame');
+    await playSection(h.ctl, KEY, 'a');
+    await h.ctl.disableTesting();
+    // Test rows are not real progress.
+    expect(h.ctl.progress.sections.size).toBe(0);
+    const elsewhere = render(<TestingBar ctl={h.ctl} nav={nav()} />);
+    expect(elsewhere.container.textContent).toBe('');
+    elsewhere.unmount();
+    render(<TestingBar ctl={h.ctl} nav={nav()} showLeftover />);
+    await waitFor(() => expect(btn('Delete test progress')).toBeTruthy());
+    expect(screen.queryByText('Turn off')).toBeNull();
+    fireEvent.click(btn('Delete test progress'));
+    fireEvent.click(btn('Delete'));
+    await waitFor(() => expect(screen.getByText(/test rows? deleted\./)).toBeTruthy());
+    expect(await h.ctl.hasTestProgress()).toBe(false);
+  });
+
   it('the bar shows only while testing is on; Turn off works; Delete asks first and removes test rows', async () => {
     const h = await harness();
     const view = render(<TestingBar ctl={h.ctl} nav={nav()} />);

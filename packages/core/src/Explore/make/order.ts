@@ -88,15 +88,28 @@ export function verseOrderQ(m: Maker, range: readonly VerseRange[]): SequencePla
     const at = Math.floor(m.rng() * (vs.length - (size - 1))), span = vs.slice(at, at + size + 3);
     const picked = shuffled(span, m.rng).slice(0, size).sort((a, b) => a.id - b.id);
     if (picked.length < size) continue;
-    const rich = picked.map(open), text = rich.map(plain);
-    if (text.some((a, i) => text.some((b, j) => j < i && jaccard(words(a), words(b)) > 0.4))) continue;
+    const q = verseOrderOf(m, picked, true);
+    if (!q) continue;
     picked.forEach((v) => m.used.add(`vo:${v.id}`));
-    return {
-      id: `verse_order.${picked.map((v) => v.id).join('-')}`, kind: 'verse_order', form: 'sequence', tier: 2, maker: 'verse_order', prompt: 'verse_order', ask,
-      items: text, itemsRich: rich, verses: picked.map((v) => ({ start: v.id, end: v.id })), ...(m.harder ? { harder: true } : {}),
-    };
+    return q;
   }
   return null;
+}
+
+/**
+ * The `verse_order` question over these verses (in passage order). `strict`: null when two openings read alike (a new draw is
+ * made then); a rebuild from an id passes false and takes the verses as they were.
+ */
+export function verseOrderOf(m: Maker, picked: Array<{ id: number }>, strict = false): SequencePlay | null {
+  const ask = m.prompt('verse_order');
+  if (!ask) return null;
+  const open = (v: { id: number }) => openingRich(richOf(v as never), 9, m.lx.isContent);
+  const rich = picked.map(open), text = rich.map(plain);
+  if (strict && text.some((a, i) => text.some((b, j) => j < i && jaccard(words(a), words(b)) > 0.4))) return null;
+  return {
+    id: `verse_order.${picked.map((v) => v.id).join('-')}`, kind: 'verse_order', form: 'sequence', tier: 2, maker: 'verse_order', prompt: 'verse_order', ask,
+    items: text, itemsRich: rich, verses: picked.map((v) => ({ start: v.id, end: v.id })), ...(m.harder ? { harder: true } : {}),
+  };
 }
 
 /**

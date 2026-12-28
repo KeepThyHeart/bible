@@ -53,7 +53,7 @@ export interface RunHost {
   newSeed(): number;
   /** Time of the last test-out attempt of a step (this device). */
   testOutLast(badge: string, section: string, step: string): string | undefined;
-  noteTestOut(badge: string, section: string, step: string, at: string): void;
+  noteTestOut(badge: string, section: string, step: string, at: string): Promise<void>;
 }
 
 /** Options of a write: the time, and `test: true` while the testing switch is on. */
@@ -208,4 +208,15 @@ export async function drawSectionQuestions(h: RunHost, b: ExploreBadge, s: Secti
     }
   }
   return shuffled(out, mulberry32(seedFrom(o.seed, 5)));
+}
+
+/** Runs each named write once: a repeated `finish()` after a failed save skips what is already stored. */
+export class Once {
+  private readonly done = new Map<string, unknown>();
+  async run<T>(key: string, f: () => Promise<T>): Promise<T> {
+    if (this.done.has(key)) return this.done.get(key) as T;
+    const v = await f();
+    this.done.set(key, v);
+    return v;
+  }
 }

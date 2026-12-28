@@ -181,7 +181,7 @@ export function getExploreController(): Explore.ExploreController {
     testingStorage: createTestingStorage(),
     ...(seed !== undefined ? { rng: () => Explore.mulberry32(seed + n++) } : {}),
   });
-  if (exploreNoWaitFromUrl()) controller.forceTesting(true);
+  if (exploreNoWaitFromUrl()) void controller.forceTesting(true);
   return controller;
 }
 

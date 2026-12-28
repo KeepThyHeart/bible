@@ -18,6 +18,7 @@ import type { MakeContext, MakeOptions, MakeSpec } from './types';
 export type { MakeContext, MakeOptions, MakeSpec } from './types';
 export { regenerateBlanks, blanksId, pickHidden, blankCount, BLANK_MIN_WORDS, VERSE_HELP_MAX_WORDS, MAX_BLANK_RUN } from './blanks';
 export { PLACE_MAX_WORDS, similarity } from './choice';
+export { Lexicon } from './lex';
 
 /** Make one question of `spec.kind`, or null when nothing fits (no unused verse, text missing, too few titles or speakers). */
 export function makeQuestion(ctx: MakeContext, spec: MakeSpec, opts: MakeOptions = {}): Promise<PlayQuestion | null> {

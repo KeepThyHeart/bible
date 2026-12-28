@@ -12,18 +12,18 @@
 import { mulberry32, seedFrom, shuffled } from '../Exercises/rng';
 import type { Rng } from '../Exercises/rng';
 import type { ExploreBadge, SectionContent } from './content';
-import { regenerateBlanks } from './make';
+import { Lexicon, regenerateBlanks } from './make';
 import { sectionReviewsDue, stageAfterTry, stageStatus, tryOpensDay } from './pacing';
 import type { StagePart, StageState } from './pacing';
 import type { PlayAnswer, PlayQuestion } from './play';
 import { nextLevel, summarize } from './rules';
-import { drawSectionQuestions, questionsFor, seedOfSection, writeOpts } from './runSupport';
+import { Once, drawSectionQuestions, questionsFor, seedOfSection, writeOpts } from './runSupport';
 import { drawMadeReview, drawMadeStage, isMadeSection } from './madeRun';
 import type { RunHost } from './runSupport';
 import type { Feedback } from './steps';
 import { hashId } from './stages';
 import { sectionKey, stageKey } from './types';
-import type { AwardRow, LevelNo, SectionDef } from './types';
+import type { AwardRow, SectionDef } from './types';
 
 export const STAGE_BLOCK_SIZE = 12;
 export const WEAK_PART_MIN = 8;
@@ -85,7 +85,7 @@ export class ReviewRun {
     if (a.firstTry) { this.rightOnce.add(e.id); return { right: true, returnsLater: false }; }
     e.misses++;
     const rng = mulberry32(seedFrom(this.seed, hashId(e.id), e.misses));
-    e.q = (e.base.form === 'blanks' ? regenerateBlanks(e.base, e.misses, rng) : null) ?? reshuffleChoice(e.base, rng);
+    e.q = (e.base.form === 'blanks' ? regenerateBlanks(e.base, e.misses, rng, new Lexicon(this.host.smallWords())) : null) ?? reshuffleChoice(e.base, rng);
     this.queue.push(e);
     return { right: false, returnsLater: true };
   }
@@ -101,7 +101,11 @@ export class ReviewRun {
   }
 
   /** Store the review and the misses. Needs a finished review. */
-  finish(): Promise<ReviewOutcome> { return (this.finishing ??= this.doFinish()); }
+  finish(): Promise<ReviewOutcome> {
+    // A failed save is not remembered: "Try again" runs the rest, and what was written is not written twice.
+    return (this.finishing ??= this.doFinish().catch((e) => { this.finishing = null; throw e; }));
+  }
+  private readonly once = new Once();
 
   private async doFinish(): Promise<ReviewOutcome> {
     if (!this.finished) throw new Error('The review is not finished');
@@ -109,10 +113,10 @@ export class ReviewRun {
     const b = h.badge(this.badge)!;
     const wo = writeOpts(h);
     const r = this.result();
-    await h.store.addReview(this.badge, this.section, this.n, { right: r.right, asked: r.asked }, b.def.version, wo);
+    await this.once.run('review', () => h.store.addReview(this.badge, this.section, this.n, { right: r.right, asked: r.asked }, b.def.version, wo));
     for (const [id, ok] of this.first) {
-      if (!ok) await h.store.setMiss(this.badge, this.section, id, 'wrong', wo);
-      else if (h.progress.misses.has(`${this.badge}/${this.section}/${id}`)) await h.store.setMiss(this.badge, this.section, id, 'right', wo);
+      if (!ok) await this.once.run(`miss:${id}`, () => h.store.setMiss(this.badge, this.section, id, 'wrong', wo));
+      else if (h.progress.misses.has(`${this.badge}/${this.section}/${id}`)) await this.once.run(`miss:${id}`, () => h.store.setMiss(this.badge, this.section, id, 'right', wo));
     }
     await h.refresh();
     await h.workOnIfOff(this.badge);
@@ -276,7 +280,10 @@ export class StageRun {
     return [...by.values()];
   }
 
-  finish(): Promise<StageOutcome> { return (this.finishing ??= this.doFinish()); }
+  finish(): Promise<StageOutcome> {
+    return (this.finishing ??= this.doFinish().catch((e) => { this.finishing = null; throw e; }));
+  }
+  private readonly once = new Once();
 
   private async doFinish(): Promise<StageOutcome> {
     await this.settled();
@@ -297,31 +304,35 @@ export class StageRun {
     // Misses first: a failed save later leaves the questions marked, not unmarked.
     for (const x of this.answers) {
       const q = this.qs.find((s) => s.id === x.id)!;
-      if (!x.right) await h.store.setMiss(this.badge, x.section, q.q.id, 'wrong', wo);
-      else if (h.progress.misses.has(`${this.badge}/${x.section}/${q.q.id}`)) await h.store.setMiss(this.badge, x.section, q.q.id, 'right', wo);
+      if (!x.right) await this.once.run(`miss:${x.section}/${q.q.id}`, () => h.store.setMiss(this.badge, x.section, q.q.id, 'wrong', wo));
+      else if (h.progress.misses.has(`${this.badge}/${x.section}/${q.q.id}`)) await this.once.run(`miss:${x.section}/${q.q.id}`, () => h.store.setMiss(this.badge, x.section, q.q.id, 'right', wo));
     }
     if (res.passed) {
       const scores = Object.entries(res.scores);
-      await h.store.addStage(this.badge, this.level, this.stage, {
+      const result = {
         right: scores.reduce((a, [, s]) => a + s[0], 0), asked: scores.reduce((a, [, s]) => a + s[1], 0), sections: scores.map(([k]) => k),
-      }, def.version, wo);
-      await h.store.deleteTry(this.badge, this.level, this.stage);
-      await h.store.deleteResume(this.badge, this.where);
-      h.progress.resume.delete(`${this.badge}/${this.where}`);
-      await h.refresh();
+      };
       const stages = [...(lvl.stages ?? [])].sort((a, c) => a.stage - c.stage);
-      if (stages.length > 0 && stages[stages.length - 1]!.stage === this.stage) {
-        const rows = stages.map((s) => h.progress.stages.get(stageKey(this.badge, this.level, s.stage))).filter((r): r is NonNullable<typeof r> => !!r);
-        const totalRight = rows.reduce((a, r) => a + r.right, 0);
-        const totalAsked = rows.reduce((a, r) => a + r.asked, 0);
-        const award: AwardRow = {
-          at: wo.at, version: def.version, sections: [...new Set(rows.flatMap((r) => r.sections))], score: totalRight, questions: totalAsked,
-          pass: Math.ceil(0.8 * totalAsked), stages: rows.map((r) => ({ right: r.right, asked: r.asked })), ...(h.testing ? { test: true as const } : {}),
-        };
-        await h.store.addAward(this.badge, this.level as LevelNo, award);
-        out.award = award;
+      const last = stages.length > 0 && stages[stages.length - 1]!.stage === this.stage;
+      if (last) {
+        // The last stage and the award go in one write: nothing can leave the stage passed without its award.
+        const award = await this.once.run('stage+award', () => h.store.addStageAndAward(this.badge, this.level, this.stage, result, def.version, wo, (row) => {
+          const rows = stages.map((s) => (s.stage === this.stage ? row : h.progress.stages.get(stageKey(this.badge, this.level, s.stage)))).filter((r): r is NonNullable<typeof r> => !!r);
+          return awardFromStages(rows, def.version, wo.at, !!row.test || rows.some((r) => r.test));
+        }));
+        await h.store.deleteTry(this.badge, this.level, this.stage);
+        await h.store.deleteResume(this.badge, this.where);
+        h.progress.resume.delete(`${this.badge}/${this.where}`);
         await h.refresh();
-      } else await h.workOnIfOff(this.badge);
+        out.award = award ?? h.progress.awards.get(`${this.badge}/${this.level}`) ?? null;
+      } else {
+        await this.once.run('stage', () => h.store.addStage(this.badge, this.level, this.stage, result, def.version, wo));
+        await h.store.deleteTry(this.badge, this.level, this.stage);
+        await h.store.deleteResume(this.badge, this.where);
+        h.progress.resume.delete(`${this.badge}/${this.where}`);
+        await h.refresh();
+        await h.workOnIfOff(this.badge);
+      }
     } else {
       await h.store.saveTry(this.badge, this.level, this.stage, { weak: res.weak, scores: res.scores }, wo);
       await h.store.deleteResume(this.badge, this.where);
@@ -409,4 +420,14 @@ export async function openStageRun(h: RunHost, badgeKey: string, level: number, 
   } else ordered = shuffled([...per.values()].flat(), rng);
   if (ordered.length === 0) throw new Error('No questions can be made for this stage.');
   return new StageRun(h, badgeKey, level, stage, st.def.mix, st.def.minutes, [...per.keys()], ordered, seed, practise, resumeOk && row!.done.length > 0, resumeOk ? row!.done : []);
+}
+
+/** The award of a level, from its passed stage rows (every stage of the level, in order). */
+export function awardFromStages(rows: Array<{ right: number; asked: number; sections: string[] }>, version: number, at: string, test: boolean): AwardRow {
+  const totalRight = rows.reduce((a, r) => a + r.right, 0);
+  const totalAsked = rows.reduce((a, r) => a + r.asked, 0);
+  return {
+    at, version, sections: [...new Set(rows.flatMap((r) => r.sections))], score: totalRight, questions: totalAsked,
+    pass: Math.ceil(0.8 * totalAsked), stages: rows.map((r) => ({ right: r.right, asked: r.asked })), ...(test ? { test: true as const } : {}),
+  };
 }

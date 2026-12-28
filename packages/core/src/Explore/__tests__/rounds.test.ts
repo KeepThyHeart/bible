@@ -111,11 +111,16 @@ describe('writing steps, reviews and stages', () => {
   });
   it('the test flag is written, and deleteTestRows removes only those', async () => {
     const { store } = device();
+    store.setTesting(true);
     await store.finishStep(B, secA, 'one', 2, 'played', { at: at(1), test: true });
-    await store.finishStep(B, secA, 'two', 2, 'played', { at: at(2) });
     await store.saveBest(B, 'a', 'one', 5, 10, { at: at(1), test: true });
     expect((await store.load()).steps.get(`${B}/a/one`)!.test).toBe(true);
+    store.setTesting(false);
+    await store.finishStep(B, secA, 'two', 2, 'played', { at: at(2) });
+    expect((await store.load()).steps.has(`${B}/a/one`)).toBe(false);
+    expect(await store.hasTestRows()).toBe(true);
     expect(await store.deleteTestRows()).toBe(2);
+    expect(await store.hasTestRows()).toBe(false);
     const p = await store.load();
     expect([...p.steps.keys()]).toEqual([`${B}/a/two`]);
     expect(p.best.size).toBe(0);

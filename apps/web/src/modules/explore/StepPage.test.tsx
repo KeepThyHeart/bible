@@ -131,14 +131,14 @@ describe('StepPage', () => {
     expect(screen.queryByRole('button', { name: 'I know this part' })).toBeNull();
   });
 
-  it('test-out that fails says "Let\'s go through it" and starts the normal step', async () => {
+  it('test-out that fails says "Go through it" and starts the normal step', async () => {
     const fx = await fixture();
     const nav = makeNav();
     view(fx, nav, 'one', 'testout');
     if (screen.queryByText(/used for today/)) throw new Error('test-out was refused');
     expect(await screen.findByText('Eight questions. Seven right on the first try finishes this step.')).toBeTruthy();
     await playThrough(fx, { wrongFirst: 99 });
-    expect(await screen.findByText("Let's go through it")).toBeTruthy();
+    expect(await screen.findByText("Go through it")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Start the step' }));
     expect(nav.replace).toHaveBeenCalledWith(routeTo.step(B, 'a', 'one'));
     expect(fx.ctl.progress.steps.has(Explore.stepKey(B, 'a', 'one'))).toBe(false);

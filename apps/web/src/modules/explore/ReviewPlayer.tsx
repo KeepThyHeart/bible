@@ -6,6 +6,7 @@ import { QuizPractice } from '@bible/core/browser';
 import type { Explore } from '@bible/core/browser';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { useQuestionPrompt, withPrompt } from './questionPrompts';
+import { exposeProbe } from './probe';
 
 /** What a section review and a badge stage have in common as far as asking goes. */
 export interface PlayableRun {
@@ -31,7 +32,7 @@ export interface QuestionViewProps {
 /** One question in the component of its form. Key it by a per-ask counter so each ask starts fresh. */
 export function ReviewQuestionView({ question: made, labels, autoFocus, onAnswer }: QuestionViewProps) {
   const question = withPrompt(made, useQuestionPrompt());
-  if (typeof window !== 'undefined' && (window as unknown as { __exploreProbe?: boolean }).__exploreProbe) (window as unknown as { __exploreQ?: unknown }).__exploreQ = question;
+  exposeProbe(question);
   const common = { labels, reference: questionReference(question), onAnswer, autoFocus };
   switch (question.form) {
     case 'choice': return <ChoiceQuestion question={question} {...common} />;

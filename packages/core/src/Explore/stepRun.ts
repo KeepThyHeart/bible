@@ -9,7 +9,7 @@ import { mulberry32, seedFrom, shuffled } from '../Exercises/rng';
 import type { Rng } from '../Exercises/rng';
 import type { ExploreBadge, SectionContent, WrittenQuestion } from './content';
 import { makeMany } from './make';
-import { CHECK_REVIEW, regenerateBlanks } from './make';
+import { CHECK_REVIEW, Lexicon, regenerateBlanks } from './make';
 import { checkReview, estimateStepQuestions, isMadeSection, madeForStep, questionsByIds } from './madeRun';
 import { bestStepScore, checkStepOpen, testedScore } from './pacing';
 import type { PlayAnswer, PlayQuestion } from './play';
@@ -18,6 +18,7 @@ import { playableSteps } from './rules';
 import {
   hasHarder, isPlayableWritten, makeById, makeContext, playWritten, sectionMisses, writeOpts,
 } from './runSupport';
+import { Once } from './runSupport';
 import type { RunHost } from './runSupport';
 import { MAX_STEP_QUESTIONS, MIN_STEP_QUESTIONS, StepSession, chooseReplayPool, evaluateTestOut, planStep, resumeCompat, testOutAllowed, testOutSet } from './steps';
 import type { Feedback, ResumeVerdict, StepPhase, StepResult } from './steps';
@@ -156,8 +157,10 @@ export class StepRun {
 
   /** Write what this run earned. Needs a finished run (a skipped run is always finished). Safe to call twice. */
   finish(): Promise<StepOutcome> {
-    return (this.finishing ??= this.doFinish());
+    // A failed save is not remembered: "Try again" runs the rest, and what was written is not written twice.
+    return (this.finishing ??= this.doFinish().catch((e) => { this.finishing = null; throw e; }));
   }
+  private readonly once = new Once();
 
   private async doFinish(): Promise<StepOutcome> {
     await this.settled();
@@ -189,23 +192,22 @@ export class StepRun {
     if (this.mode === 'testout') {
       const res = evaluateTestOut((this.session as SetSession).results());
       this.testOutResult = res;
-      h.noteTestOut(this.badge, this.section, this.step, wo.at);
       out.passed = res.passed; out.score = res.score; out.right = res.right; out.asked = res.total; out.perfect = false;
       if (res.passed) {
-        const wrote = await h.store.finishStep(this.badge, this.def, this.step, b.def.version, 'tested', { ...wo, skipped });
+        const wrote = await this.once.run('step', () => h.store.finishStep(this.badge, this.def, this.step, b.def.version, 'tested', { ...wo, skipped }));
         out.newStep = wrote.step; out.sectionDone = wrote.section;
         const t = testedScore(res.right, res.total);
-        out.raised = await h.store.saveBest(this.badge, this.section, this.step, t.right, t.asked, wo);
+        out.raised = await this.once.run('best', () => h.store.saveBest(this.badge, this.section, this.step, t.right, t.asked, wo));
       }
       await this.recordMisses(r);
     } else {
       if (this.mode === 'normal') {
-        const wrote = await h.store.finishStep(this.badge, this.def, this.step, b.def.version, 'played', { ...wo, skipped });
+        const wrote = await this.once.run('step', () => h.store.finishStep(this.badge, this.def, this.step, b.def.version, 'played', { ...wo, skipped }));
         out.newStep = wrote.step; out.sectionDone = wrote.section;
       }
-      out.raised = await h.store.saveBest(this.badge, this.section, this.step, r.ownRight, r.ownAsked, wo);
+      out.raised = await this.once.run('best', () => h.store.saveBest(this.badge, this.section, this.step, r.ownRight, r.ownAsked, wo));
       const prev = h.progress.runs.get(sKey);
-      await h.store.saveRun(this.badge, this.section, this.step, { n: (prev?.n ?? 0) + 1, last: this.meta.ids }, wo);
+      await this.once.run('run', () => h.store.saveRun(this.badge, this.section, this.step, { n: (prev?.n ?? 0) + 1, last: this.meta.ids }, wo));
       if (this.mode === 'normal') {
         await this.recordMisses(r);
         await h.store.deleteResume(this.badge, this.section);
@@ -222,8 +224,8 @@ export class StepRun {
   private async recordMisses(r: StepResult): Promise<void> {
     const h = this.host;
     const wo = writeOpts(h);
-    for (const id of r.missedIds) await h.store.setMiss(this.badge, this.section, id, 'wrong', wo);
-    for (const id of r.rightIds) if (h.progress.misses.has(`${this.badge}/${this.section}/${id}`)) await h.store.setMiss(this.badge, this.section, id, 'right', wo);
+    for (const id of r.missedIds) await this.once.run(`miss:${id}`, () => h.store.setMiss(this.badge, this.section, id, 'wrong', wo));
+    for (const id of r.rightIds) if (h.progress.misses.has(`${this.badge}/${this.section}/${id}`)) await this.once.run(`miss:${id}`, () => h.store.setMiss(this.badge, this.section, id, 'right', wo));
   }
 
   /** Test-out only, after `finish()`: the step was not passed. Open a normal run next. */
@@ -370,12 +372,14 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
     const set = testOutSet(own, seed);
     if (!set) throw new TestOutNotAllowedError('few');
     meta.ids = set.map((q) => q.id);
+    // The day's try is used when it opens, not when it ends: leaving halfway does not give a free retry.
+    await h.noteTestOut(badgeKey, sectionKeyName, stepKeyName, h.nowIso());
     return finishBuild(new SetSession(set), false);
   }
   const carry = mode === 'normal' ? await pickCarry(h, b, sec, step, content, own, seed, (restore ?? []).map(([id]) => id)) : [];
   const session = new StepSession({
     stepKey: stepKeyName, seed, own, carry, replay: mode === 'replay', ...(restore ? { restore } : {}),
-    regenerate: (q, attempt, rng: Rng) => (q.form === 'blanks' ? regenerateBlanks(q, attempt, rng) : null),
+    regenerate: (q, attempt, rng: Rng) => (q.form === 'blanks' ? regenerateBlanks(q, attempt, rng, new Lexicon(h.smallWords())) : null),
   });
   return finishBuild(session, false);
 }
@@ -387,6 +391,9 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
 export async function probeSkippedSteps(h: RunHost, badgeKey: string, sec: SectionDef, content: SectionContent): Promise<void> {
   const b = h.badge(badgeKey);
   if (!b) return;
+  // Collected here and applied only when the whole probe succeeded: a failed fetch must not skip steps.
+  const add: string[] = [];
+  const del: string[] = [];
   for (const step of sec.steps ?? []) {
     if (h.progress.steps.has(stepKey(badgeKey, sec.key, step.key))) continue;
     const written = content.questions.filter((q) => q.step === step.key && !q.spare && isPlayableWritten(q) && !!q.body);
@@ -394,17 +401,20 @@ export async function probeSkippedSteps(h: RunHost, badgeKey: string, sec: Secti
     const playable = written.length >= MIN_STEP_QUESTIONS ? written.length : (await playWritten(h, written, 1)).length;
     if (playable >= MIN_STEP_QUESTIONS) continue;
     if (isMadeSection(sec)) {
-      const made = await madeForStep(h, b, sec, step, content, { seed: seedFrom(hashId(step.key), 9), mode: 'normal', written: playable, room: MAX_STEP_QUESTIONS - playable, runs: 0 }).catch(() => []);
-      if (playable + made.length + (step.stage === 'check' ? CHECK_REVIEW : 0) < MIN_STEP_QUESTIONS) h.skippedKeys(badgeKey).add(`${sec.key}/${step.key}`);
-      else h.skippedKeys(badgeKey).delete(`${sec.key}/${step.key}`);
+      const made = await madeForStep(h, b, sec, step, content, { seed: seedFrom(hashId(step.key), 9), mode: 'normal', written: playable, room: MAX_STEP_QUESTIONS - playable, runs: 0 });
+      if (playable + made.length + (step.stage === 'check' ? CHECK_REVIEW : 0) < MIN_STEP_QUESTIONS) add.push(`${sec.key}/${step.key}`);
+      else del.push(`${sec.key}/${step.key}`);
       continue;
     }
     const plan = planStep({ written: written.filter((q) => !!q.body), fill: step.fill.filter((f) => f.kind !== 'review') });
     const made = await makeMany(makeContext(h, b, sec, step, content, mulberry32(seedFrom(hashId(step.key), 9))), plan.fill);
     const review = step.stage === 'check' ? step.fill.filter((f) => f.kind === 'review').reduce((n, f) => n + f.count, 0) : 0;
-    if (playable + made.length + review < MIN_STEP_QUESTIONS) h.skippedKeys(badgeKey).add(`${sec.key}/${step.key}`);
-    else h.skippedKeys(badgeKey).delete(`${sec.key}/${step.key}`);
+    if (playable + made.length + review < MIN_STEP_QUESTIONS) add.push(`${sec.key}/${step.key}`);
+    else del.push(`${sec.key}/${step.key}`);
   }
+  const set = h.skippedKeys(badgeKey);
+  for (const k of del) set.delete(k);
+  for (const k of add) set.add(k);
 }
 
 /** The step a Continue button opens in a section: a half-finished one, else the next one. */
