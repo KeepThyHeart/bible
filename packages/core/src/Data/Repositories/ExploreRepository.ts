@@ -1,6 +1,7 @@
 import type { ISql } from '../Core/ISql';
-import type { ExploreArt, ExploreBadge, ExploreEmblem, ExploreQuote, ExploreStrings, SectionContent, WrittenBody, WrittenData, WrittenQuestion } from '../../Explore/content';
-import type { AfterDef, BadgeDef, FillSpec, GroupDef, LevelNo, PointDef, SectionDef, StageDef, StepDef, VerseRange } from '../../Explore/types';
+import type { BadgeCatalog, CatalogEntry, EntryType, ExploreArt, ExploreBadge, ExploreEmblem, ExploreQuote, ExploreStrings, ListItem, SectionContent, SectionList, StepRecipe, WrittenBody, WrittenData, WrittenQuestion } from '../../Explore/content';
+import { ENTRY_TYPES, STEP_RECIPES } from '../../Explore/content';
+import type { AfterDef, BadgeDef, GroupDef, LevelNo, PointDef, SectionDef, StageDef, StepDef, VerseRange } from '../../Explore/types';
 import { STEP_STAGES } from '../../Explore/types';
 import type { ExploreModuleInfo, IExploreRepository } from './IExploreRepository';
 
@@ -33,24 +34,7 @@ function toRanges(v: unknown): VerseRange[] {
   return Array.isArray(v) ? v.map(toRange).filter((r): r is VerseRange => r !== undefined) : [];
 }
 
-const BLANK_HELPS = ['bank', 'letters', 'none', 'verse'];
-
-function toFill(raw: string | null): FillSpec[] {
-  const v = parseJson(raw);
-  if (!Array.isArray(v)) return [];
-  const out: FillSpec[] = [];
-  for (const f of v) {
-    if (!f || typeof f !== 'object') continue;
-    const o = f as Record<string, unknown>;
-    if (typeof o.kind !== 'string' || typeof o.count !== 'number') continue;
-    out.push({
-      kind: o.kind as FillSpec['kind'], count: o.count,
-      ...(typeof o.help === 'string' && BLANK_HELPS.includes(o.help) ? { help: o.help as NonNullable<FillSpec['help']> } : {}),
-      ...(o.from === 'key' ? { from: 'key' as const } : {}),
-    });
-  }
-  return out;
-}
+const isRecipe = (v: unknown): v is StepRecipe => typeof v === 'string' && (STEP_RECIPES as readonly string[]).includes(v);
 
 function toData(raw: string): WrittenData {
   const o = (parseJson(raw) ?? {}) as Record<string, unknown>;
@@ -77,6 +61,12 @@ interface Capabilities {
   reviewStages: boolean;
   sectionColumns: boolean;
   quoteWhole: boolean;
+  /** `explore_step.recipe`. */
+  recipe: boolean;
+  /** `explore_item` and `explore_section.list_type`. */
+  list: boolean;
+  /** `explore_entry` and `explore_entry_form`. */
+  catalog: boolean;
 }
 
 /** `lang`, then its base language ('pt-BR' -> 'pt'). Lower-cased compare; never another language. */
@@ -98,12 +88,16 @@ export class ExploreRepository implements IExploreRepository {
     const tables = new Set(this.sql.queryAll<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => r.name));
     const columns = (table: string) => new Set(this.sql.queryAll<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`).map((r) => r.name));
     const sec = tables.has('explore_section') ? columns('explore_section') : new Set<string>();
+    const stepCols = tables.has('explore_step') ? columns('explore_step') : new Set<string>();
     this.caps = {
       steps: tables.has('explore_step'),
       questions: tables.has('explore_question') && tables.has('explore_question_text'),
       reviewStages: tables.has('explore_review_stage'),
       sectionColumns: sec.has('minutes') && sec.has('review_minutes') && sec.has('revision'),
       quoteWhole: tables.has('explore_quote') && columns('explore_quote').has('whole'),
+      recipe: stepCols.has('recipe'),
+      list: tables.has('explore_item') && sec.has('list_type'),
+      catalog: tables.has('explore_entry') && tables.has('explore_entry_form'),
     };
     return this.caps;
   }
@@ -162,10 +156,12 @@ export class ExploreRepository implements IExploreRepository {
       `SELECT ${caps.sectionColumns ? 'revision' : '1 AS revision'} FROM explore_section WHERE badge_key = ? AND section_key = ?`, [badgeKey, sectionKey]);
     if (!sec) return null;
     const steps = caps.steps
-      ? this.sql.queryAll<{ step_key: string; stage: string }>('SELECT step_key, stage FROM explore_step WHERE badge_key = ? AND section_key = ? ORDER BY sort_order', [badgeKey, sectionKey])
+      ? this.sql.queryAll<{ step_key: string; stage: string; recipe?: string | null }>(
+        `SELECT step_key, stage${caps.recipe ? ', recipe' : ''} FROM explore_step WHERE badge_key = ? AND section_key = ? ORDER BY sort_order`, [badgeKey, sectionKey])
           .filter((r) => (STEP_STAGES as readonly string[]).includes(r.stage))
-          .map((r) => ({ key: r.step_key, stage: r.stage as (typeof STEP_STAGES)[number] }))
+          .map((r) => ({ key: r.step_key, stage: r.stage as (typeof STEP_STAGES)[number], ...(isRecipe(r.recipe) ? { recipe: r.recipe } : {}) }))
       : [];
+    const list = this.listOf(badgeKey, sectionKey, lang);
     const questions: WrittenQuestion[] = [];
     if (caps.questions) {
       const chain = languageChain(lang);
@@ -186,7 +182,84 @@ export class ExploreRepository implements IExploreRepository {
         });
       }
     }
-    return { badge: badgeKey, section: sectionKey, revision: sec.revision ?? 1, steps, questions, quotes: this.quotesOf(badgeKey, sectionKey) };
+    return { badge: badgeKey, section: sectionKey, revision: sec.revision ?? 1, steps, ...(list ? { list } : {}), questions, quotes: this.quotesOf(badgeKey, sectionKey) };
+  }
+
+  /** The section's ordered list with its words in the language asked (then its base language); absent when any line has none. */
+  private listOf(badgeKey: string, sectionKey: string, lang: string): SectionList | undefined {
+    if (!this.capabilities().list) return undefined;
+    const head = this.sql.queryOne<{ list_type: string | null }>('SELECT list_type FROM explore_section WHERE badge_key = ? AND section_key = ?', [badgeKey, sectionKey]);
+    if (head?.list_type !== 'events' && head?.list_type !== 'thoughts') return undefined;
+    const rows = this.sql.queryAll<{ item_key: string; sort_order: number; verse_start: number; verse_end: number; unordered: number }>(
+      'SELECT item_key, sort_order, verse_start, verse_end, unordered FROM explore_item WHERE badge_key = ? AND section_key = ? ORDER BY sort_order', [badgeKey, sectionKey]);
+    if (rows.length === 0) return undefined;
+    const chain = languageChain(lang);
+    const rank = (l: string) => chain.findIndex((c) => c.toLowerCase() === l.toLowerCase());
+    const prefix = `${sectionKey}/`;
+    const best = new Map<string, { rank: number; text: string }>();
+    for (const t of this.sql.queryAll<{ item: string; lang: string; text: string }>(
+      "SELECT item, lang, text FROM explore_string WHERE badge_key = ? AND scope = 'item' AND field = 'title' AND item LIKE ?", [badgeKey, `${prefix}%`])) {
+      const k = rank(t.lang);
+      const key = t.item.startsWith(prefix) ? t.item.slice(prefix.length) : '';
+      const cur = best.get(key);
+      if (k >= 0 && key !== '' && (!cur || k < cur.rank)) best.set(key, { rank: k, text: t.text });
+    }
+    const items: ListItem[] = [];
+    for (const r of rows) {
+      const text = best.get(r.item_key)?.text;
+      if (text === undefined) return undefined; // a list in part is no list
+      items.push({ key: r.item_key, sortOrder: r.sort_order, verseStart: r.verse_start, verseEnd: r.verse_end, unordered: r.unordered === 1, text });
+    }
+    return { type: head.list_type, items };
+  }
+
+  /**
+   * A badge's catalog: its entries with the forms they have in the Bible module `bibleUuid` (every module's forms when
+   * it is omitted), names in `lang` (then its base language), and the catalog quotes with their spoken words. Null when
+   * the module has no such badge. An entry's name is absent when the language has none.
+   */
+  getCatalog(badgeKey: string, lang: string, bibleUuid?: string): BadgeCatalog | null {
+    if (!this.sql.queryOne('SELECT 1 AS n FROM explore_badge WHERE badge_key = ?', [badgeKey])) return null;
+    if (!this.capabilities().catalog) return { badge: badgeKey, entries: [], quotes: [] };
+    const chain = languageChain(lang);
+    const rank = (l: string) => chain.findIndex((c) => c.toLowerCase() === l.toLowerCase());
+    const names = new Map<string, { rank: number; text: string }>();
+    for (const t of this.sql.queryAll<{ item: string; lang: string; text: string }>(
+      "SELECT item, lang, text FROM explore_string WHERE badge_key = ? AND scope = 'person' AND field = 'title'", [badgeKey])) {
+      const k = rank(t.lang);
+      const cur = names.get(t.item);
+      if (k >= 0 && (!cur || k < cur.rank)) names.set(t.item, { rank: k, text: t.text });
+    }
+    const forms = new Map<string, Record<string, string[]>>();
+    for (const f of this.sql.queryAll<{ entry_key: string; bible_uuid: string; forms: string }>(
+      bibleUuid === undefined
+        ? 'SELECT entry_key, bible_uuid, forms FROM explore_entry_form WHERE badge_key = ?'
+        : 'SELECT entry_key, bible_uuid, forms FROM explore_entry_form WHERE badge_key = ? AND bible_uuid = ?',
+      bibleUuid === undefined ? [badgeKey] : [badgeKey, bibleUuid])) {
+      const v = parseJson(f.forms);
+      if (Array.isArray(v)) (forms.get(f.entry_key) ?? forms.set(f.entry_key, {}).get(f.entry_key)!)[f.bible_uuid] = v.filter((x): x is string => typeof x === 'string');
+    }
+    const entries: CatalogEntry[] = [];
+    for (const r of this.sql.queryAll<{ entry_key: string; type: string; group_key: string; data: string; verses: string }>(
+      'SELECT entry_key, type, group_key, data, verses FROM explore_entry WHERE badge_key = ? ORDER BY rowid', [badgeKey])) {
+      if (!(ENTRY_TYPES as readonly string[]).includes(r.type)) continue;
+      const data = (parseJson(r.data) ?? {}) as Record<string, unknown>;
+      const verses = parseJson(r.verses);
+      const name = names.get(r.entry_key)?.text;
+      entries.push({
+        key: r.entry_key, type: r.type as EntryType, group: r.group_key,
+        ...(typeof data.also === 'string' ? { also: data.also } : {}),
+        ...(typeof data.same === 'string' ? { same: data.same } : {}),
+        ...(Array.isArray(data.kin) ? { kin: data.kin.filter((k): k is string => typeof k === 'string') } : {}),
+        ...(data.quiet === true ? { quiet: true } : {}),
+        ...(typeof data.value === 'number' ? { value: data.value } : {}),
+        verses: Array.isArray(verses) ? verses.filter((v): v is number => typeof v === 'number') : [],
+        ...(name !== undefined ? { name } : {}),
+        forms: forms.get(r.entry_key) ?? {},
+      });
+    }
+    const quotes = this.quotesOf(badgeKey, '').map((q) => (bibleUuid === undefined ? q : { ...q, texts: Object.fromEntries(Object.entries(q.texts).filter(([u]) => u === bibleUuid)) }));
+    return { badge: badgeKey, entries, quotes };
   }
 
   hasSteps(): boolean {
@@ -207,8 +280,8 @@ export class ExploreRepository implements IExploreRepository {
       `SELECT section_key, group_key, sort_order, required, review_questions, review_pass${caps.sectionColumns ? ', minutes, review_minutes, revision' : ''} FROM explore_section WHERE badge_key = ? ORDER BY sort_order, section_key`);
     // Steps carry no questions: /badges stays small. Their titles come with the strings.
     const stepRows = caps.steps
-      ? q<{ section_key: string; step_key: string; stage: string; sort_order: number; ranges: string; fill: string | null }>(
-        'SELECT section_key, step_key, stage, sort_order, ranges, fill FROM explore_step WHERE badge_key = ? ORDER BY section_key, sort_order, step_key')
+      ? q<{ section_key: string; step_key: string; stage: string; sort_order: number; ranges: string | null; recipe?: string | null }>(
+        `SELECT section_key, step_key, stage, sort_order, ranges${caps.recipe ? ', recipe' : ''} FROM explore_step WHERE badge_key = ? ORDER BY section_key, sort_order, step_key`)
       : [];
     const stageRows = caps.reviewStages
       ? q<{ level: number; stage: number; minutes: number; mix: string; help: string; needs_reviews: number; gap_days: number }>(
@@ -235,8 +308,10 @@ export class ExploreRepository implements IExploreRepository {
       const reading = ranges('reading');
       const noBlank = ranges('no_blank');
       const connected = ranges('connected');
+      // A step with no ranges (NULL) covers the whole passage.
       const steps: StepDef[] = stepRows.filter((x) => x.section_key === s.section_key && (STEP_STAGES as readonly string[]).includes(x.stage)).map((x) => ({
-        key: x.step_key, stage: x.stage as StepDef['stage'], sortOrder: x.sort_order, ranges: toRanges(parseJson(x.ranges)), fill: toFill(x.fill),
+        key: x.step_key, stage: x.stage as StepDef['stage'], sortOrder: x.sort_order,
+        ranges: x.ranges === null ? ranges('passage') : toRanges(parseJson(x.ranges)), fill: [], ...(isRecipe(x.recipe) ? { recipe: x.recipe } : {}),
       }));
       return {
         key: s.section_key, required: s.required === 1, group: s.group_key, sortOrder: s.sort_order,
@@ -282,8 +357,12 @@ export class ExploreRepository implements IExploreRepository {
 
   private strings(badge: string, lang: string): ExploreStrings {
     const chain = languageChain(lang);
+    // The badge's own strings only: a list line is read with its section, an entry's name with the catalog, so /badges stays small.
+    // The words of the few lines chosen as points (explore_point) and of the speakers of quotes stay.
     const rows = this.sql.queryAll<{ lang: string; scope: string; item: string; field: string; text: string }>(
-      'SELECT lang, scope, item, field, text FROM explore_string WHERE badge_key = ?', [badge]);
+      `SELECT lang, scope, item, field, text FROM explore_string WHERE badge_key = ? AND (scope NOT IN ('item', 'person')
+         OR (scope = 'item' AND item IN (SELECT section_key || '/' || point_key FROM explore_point WHERE badge_key = ?))
+         OR (scope = 'person' AND item IN (SELECT speaker_key FROM explore_quote WHERE badge_key = ?)))`, [badge, badge, badge]);
     const rank = (l: string) => chain.findIndex((c) => c.toLowerCase() === l.toLowerCase());
     const best = new Map<string, { rank: number; text: string }>();
     for (const r of rows) {
@@ -304,7 +383,7 @@ export class ExploreRepository implements IExploreRepository {
         if (field === 'title') out.badge.title = v.text; else if (field === 'summary') out.badge.summary = v.text;
       } else if (scope === 'group') put(out.groups, item);
       else if (scope === 'section') put(out.sections, item);
-      else if (scope === 'point') put(out.points, item);
+      else if (scope === 'point' || scope === 'item') put(out.points, item);
       else if (scope === 'level') put(out.levels, item);
       else if (scope === 'step') put(out.steps, item);
       else if (scope === 'person') out.people[item] = v.text;

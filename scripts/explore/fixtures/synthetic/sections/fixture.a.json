@@ -1,22 +1,12 @@
 {
-  "format": "explore-section/2",
+  "format": "explore-section/3",
   "badge": "kth.fixture",
   "section": "a",
   "lang": "en",
   "revision": 1,
   "title": "The lantern keeper",
   "summary": "An invented tale of a keeper who lights lanterns along a river path.",
-  "target": {
-    "minutes": 9,
-    "steps": 3
-  },
   "passages": [
-    [
-      1001001,
-      1001006
-    ]
-  ],
-  "reading": [
     [
       1001001,
       1001006
@@ -24,8 +14,12 @@
   ],
   "keyVerses": [
     [
-      1001002,
-      1001002
+      1001001,
+      1001001
+    ],
+    [
+      1001003,
+      1001003
     ],
     [
       1001005,
@@ -34,101 +28,113 @@
   ],
   "noBlank": [],
   "connected": [],
-  "points": [
+  "people": {
+    "mira": "Mira"
+  },
+  "quotes": [
     {
-      "key": "p1",
-      "range": [
-        1001001,
-        1001001
-      ],
-      "title": "The jars are filled"
-    },
-    {
-      "key": "p2",
-      "range": [
-        1001002,
-        1001002
-      ],
-      "title": "The lanterns are lit"
-    },
-    {
-      "key": "p3",
-      "range": [
-        1001003,
-        1001003
-      ],
-      "title": "The hill lantern shines"
+      "key": "s1001003",
+      "verse": 1001003,
+      "speaker": "mira",
+      "whole": true
     }
   ],
-  "people": {},
-  "quotes": [],
   "steps": [
     {
       "key": "lantern-path",
       "stage": "know",
-      "title": "The lantern path",
+      "title": "The jars and the bread",
       "range": [
         [
           1001001,
-          1001004
+          1001003
         ]
-      ],
-      "fill": [
-        {
-          "kind": "blanks",
-          "count": 2,
-          "help": "bank"
-        }
       ]
+    },
+    {
+      "key": "river-night",
+      "stage": "know",
+      "title": "The hill and the harbor",
+      "range": [
+        [
+          1001004,
+          1001006
+        ]
+      ]
+    },
+    {
+      "key": "order",
+      "stage": "understand",
+      "recipe": "order"
     },
     {
       "key": "keys",
       "stage": "verses",
-      "title": "The key verses",
-      "range": [
-        [
-          1001001,
-          1001006
-        ]
-      ],
-      "fill": [
-        {
-          "kind": "blanks",
-          "count": 2,
-          "help": "bank",
-          "from": "key"
-        },
-        {
-          "kind": "blanks",
-          "count": 1,
-          "help": "letters",
-          "from": "key"
-        }
-      ]
+      "recipe": "help"
     },
     {
       "key": "check",
-      "stage": "check",
-      "title": "Section check",
-      "range": [
-        [
-          1001001,
-          1001006
-        ]
-      ],
-      "fill": [
-        {
-          "kind": "review",
-          "count": 2
-        }
-      ]
+      "stage": "check"
     }
   ],
+  "list": {
+    "type": "events",
+    "items": [
+      {
+        "key": "e01",
+        "text": "Mira fills the oil jars",
+        "verses": [
+          1001001,
+          1001001
+        ]
+      },
+      {
+        "key": "e02",
+        "text": "Tomas carries bread to the bridge",
+        "verses": [
+          1001002,
+          1001002
+        ]
+      },
+      {
+        "key": "e03",
+        "text": "A call for more oil",
+        "verses": [
+          1001003,
+          1001003
+        ]
+      },
+      {
+        "key": "e04",
+        "text": "Perrin climbs the hill with a lamp",
+        "verses": [
+          1001004,
+          1001004
+        ]
+      },
+      {
+        "key": "e05",
+        "text": "Ola ties up the boat",
+        "verses": [
+          1001005,
+          1001005
+        ]
+      },
+      {
+        "key": "e06",
+        "text": "Mira lights the first lantern",
+        "verses": [
+          1001006,
+          1001006
+        ]
+      }
+    ]
+  },
   "questions": [
     {
       "id": "q001",
-      "step": "lantern-path",
       "kind": "choice",
+      "step": "lantern-path",
       "tier": 1,
       "verses": [
         [
@@ -136,180 +142,43 @@
           1001001
         ]
       ],
-      "ask": "Who lit the lanterns along the river path?",
-      "right": "Mira the keeper",
+      "ask": "What did Mira fill before the night began?",
+      "right": "The oil jars",
       "wrong": [
-        "Tomas the baker",
-        "Old Perrin",
-        "A traveling singer"
+        "The bread baskets",
+        "The water barrels",
+        "The lamp cases"
       ],
       "typed": [
-        "mira",
-        "mira the keeper",
-        "the keeper"
+        "oil jars",
+        "the oil jars"
       ],
-      "why": "Mira the keeper lit every lantern on the path."
+      "why": "Mira filled the oil jars first."
     },
     {
       "id": "q002",
-      "step": "lantern-path",
-      "kind": "truefalse",
-      "tier": 1,
-      "verses": [
-        [
-          1001002,
-          1001002
-        ]
-      ],
-      "say": "Mira lit the lanterns at dawn.",
-      "answer": false,
-      "why": "She lit them at dusk, when the light faded."
-    },
-    {
-      "id": "q003",
-      "step": "lantern-path",
-      "kind": "sequence",
+      "kind": "choice",
+      "step": "river-night",
       "tier": 2,
       "verses": [
         [
-          1001001,
-          1001003
-        ]
-      ],
-      "ask": "Put these in the order Mira did them.",
-      "items": [
-        {
-          "text": "Fills the oil jars",
-          "verses": [
-            1001001,
-            1001001
-          ]
-        },
-        {
-          "text": "Trims every wick",
-          "verses": [
-            1001002,
-            1001002
-          ]
-        },
-        {
-          "text": "Lights the first lantern",
-          "verses": [
-            1001003,
-            1001003
-          ]
-        }
-      ],
-      "why": "She filled, trimmed, then lit."
-    },
-    {
-      "id": "q004",
-      "step": "lantern-path",
-      "kind": "match",
-      "tier": 3,
-      "verses": [
-        [
-          1001003,
+          1001004,
           1001004
         ]
       ],
-      "ask": "Match each lantern with its color.",
-      "pairs": [
-        [
-          "First lantern",
-          "Green"
-        ],
-        [
-          "Middle lantern",
-          "Amber"
-        ],
-        [
-          "Last lantern",
-          "Blue"
-        ]
-      ],
-      "why": "Each lantern had its own color."
-    },
-    {
-      "id": "q005",
-      "step": "keys",
-      "kind": "choice",
-      "tier": 2,
-      "verses": [
-        [
-          1001002,
-          1001002
-        ]
-      ],
-      "ask": "How many jars of oil did Mira carry?",
-      "right": "Seven",
+      "ask": "Why did Perrin carry a lamp up the hill?",
+      "right": "To light the way",
       "wrong": [
-        "Three",
-        "Nine",
-        "Twelve"
+        "To warm the sailors",
+        "To signal the boat",
+        "To call the baker"
       ],
-      "typed": [
-        "seven",
-        "7"
-      ],
-      "why": "Mira carried seven jars of oil."
+      "why": "The lamp lit the path up the hill."
     },
     {
-      "id": "q006",
-      "step": "keys",
-      "kind": "truefalse",
-      "tier": 2,
-      "verses": [
-        [
-          1001005,
-          1001005
-        ]
-      ],
-      "say": "The last lantern stood on the hill.",
-      "answer": true,
-      "why": "The last lantern stood on the hill above the path."
-    },
-    {
-      "id": "q007",
-      "step": "keys",
-      "kind": "sequence",
-      "tier": 3,
-      "verses": [
-        [
-          1001004,
-          1001006
-        ]
-      ],
-      "ask": "Put these in the order of the night.",
-      "items": [
-        {
-          "text": "The path is cleared",
-          "verses": [
-            1001004,
-            1001004
-          ]
-        },
-        {
-          "text": "The oil is poured",
-          "verses": [
-            1001005,
-            1001005
-          ]
-        },
-        {
-          "text": "The hill is climbed",
-          "verses": [
-            1001006,
-            1001006
-          ]
-        }
-      ],
-      "why": "The night followed this order."
-    },
-    {
-      "id": "q008",
-      "step": "check",
+      "id": "q003",
       "kind": "choice",
+      "step": "check",
       "tier": 2,
       "verses": [
         [
@@ -317,101 +186,14 @@
           1001002
         ]
       ],
-      "ask": "What did Mira use to carry the flame?",
-      "right": "A clay lamp",
+      "ask": "Who brought something to the bridge?",
+      "right": "The baker",
       "wrong": [
-        "A copper pot",
-        "A glass bell",
-        "A wooden torch"
+        "The sailor",
+        "The singer",
+        "The keeper"
       ],
-      "why": "She carried the flame in a clay lamp."
-    },
-    {
-      "id": "q009",
-      "step": "check",
-      "kind": "truefalse",
-      "tier": 1,
-      "verses": [
-        [
-          1001003,
-          1001003
-        ]
-      ],
-      "say": "Mira worked alone on the path.",
-      "answer": true,
-      "why": "No one helped her light the lanterns."
-    },
-    {
-      "id": "q010",
-      "step": "check",
-      "kind": "match",
-      "tier": 2,
-      "verses": [
-        [
-          1001004,
-          1001005
-        ]
-      ],
-      "ask": "Match each tool with its use.",
-      "pairs": [
-        [
-          "Hook",
-          "Hang the lantern"
-        ],
-        [
-          "Funnel",
-          "Pour the oil"
-        ],
-        [
-          "Shears",
-          "Trim the wick"
-        ]
-      ],
-      "why": "Each tool had one use."
-    },
-    {
-      "id": "q011",
-      "step": "check",
-      "kind": "sequence",
-      "tier": 3,
-      "verses": [
-        [
-          1001001,
-          1001006
-        ]
-      ],
-      "ask": "Put these places in the order Mira reached them.",
-      "items": [
-        {
-          "text": "The river bank",
-          "verses": [
-            1001001,
-            1001001
-          ]
-        },
-        {
-          "text": "The stone bridge",
-          "verses": [
-            1001003,
-            1001003
-          ]
-        },
-        {
-          "text": "The market steps",
-          "verses": [
-            1001005,
-            1001005
-          ]
-        },
-        {
-          "text": "The hill top",
-          "verses": [
-            1001006,
-            1001006
-          ]
-        }
-      ],
-      "why": "She walked from the bank up to the hill."
+      "why": "Tomas the baker carried bread there."
     }
   ]
 }

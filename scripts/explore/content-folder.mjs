@@ -1,15 +1,18 @@
-// Reads an Explore content folder (`badges.json` + `sections/<book>.<section>.json`) and turns it into the content
-// shape build-explore.mjs checks and writes. Nothing here opens a database or writes a file.
+// Reads an Explore content folder (`badges.json`, `sections/<book>.<section>.json` and `catalogs/<book>.json`) and turns
+// it into the content shape build-explore.mjs checks and writes. Nothing here opens a database or writes a file.
 //
-//   readContentDir(dir)                      -> { badges, sections: [{ file, data | null, error? }] }
+//   readContentDir(dir)                      -> { badges, sections: [{ file, data | null, error? }], catalogs: [{ file, data | null, error? }] }
 //   assembleFolder(folder, options)          -> { content, errors, warnings, notes, sizes }
 //
-// options: versesOf(abbr, start, end), bibles (['KJV', ...]), limits (see section-checks.mjs), devPartial.
+// options: versesOf(abbr, start, end), bibles (['KJV', ...]), limits (see section-checks.mjs), devPartial,
+// makers (from make-check.mjs `loadMakers()`: absent or unavailable = the rules that need them are skipped, with a note),
+// seeds (default 2).
 // Errors and warnings are `{ code, badge, section, message }` records with the message already naming
 // the badge and section, like the ones from checkContent.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkSection } from './section-checks.mjs';
+import { checkCatalog, checkSection } from './section-checks.mjs';
+import { checkMade } from './make-check.mjs';
 import { sizeLine } from './size-line.mjs';
 
 const isStr = (v) => typeof v === 'string';
@@ -18,9 +21,9 @@ const isInt = (v) => Number.isInteger(v);
 /**
  * Stage questions a minute: about 2.4 (24 questions in the 10 minutes of a section review). A stage must find
  * minutes x this many different questions in the sections it covers, so no question repeats inside it. The pool of a
- * section is its written questions (spares excluded) plus the questions its steps ask the app to make (the
- * check step's `review` fill is not new). The sections a level covers are the required ones and, worst case, its
- * fewest-question electives.
+ * section is what its steps make in one run of the first Bible version checked (the makers' count; the design's
+ * table); without makers the pools cannot be counted and the check is skipped with a note. The sections a level
+ * covers are the required ones and, worst case, its fewest-question electives.
  */
 export const STAGE_QUESTIONS_PER_MINUTE = 2.4;
 const MIXES_PATCH = ['sections', 'mixed', 'book'];
@@ -32,13 +35,18 @@ export const reviewMinutesFor = (minutes) => (minutes <= 35 ? 5 : minutes <= 60 
 
 export function readContentDir(dir) {
   const badgesFile = join(dir, 'badges.json');
-  const out = { badges: null, badgesError: null, sections: [] };
+  const out = { badges: null, badgesError: null, sections: [], catalogs: [] };
   if (!existsSync(badgesFile)) out.badgesError = `${badgesFile} does not exist`;
   else { try { out.badges = JSON.parse(readFileSync(badgesFile, 'utf8')); } catch (e) { out.badgesError = `badges.json is not valid JSON (${e.message})`; } }
   const sdir = join(dir, 'sections');
   for (const file of existsSync(sdir) ? readdirSync(sdir).filter((f) => f.endsWith('.json')).sort() : []) {
     try { out.sections.push({ file, data: JSON.parse(readFileSync(join(sdir, file), 'utf8')) }); }
     catch (e) { out.sections.push({ file, data: null, error: `not valid JSON (${e.message})` }); }
+  }
+  const cdir = join(dir, 'catalogs');
+  for (const file of existsSync(cdir) ? readdirSync(cdir).filter((f) => f.endsWith('.json')).sort() : []) {
+    try { out.catalogs.push({ file, data: JSON.parse(readFileSync(join(cdir, file), 'utf8')) }); }
+    catch (e) { out.catalogs.push({ file, data: null, error: `not valid JSON (${e.message})` }); }
   }
   return out;
 }
@@ -54,6 +62,7 @@ export function assembleFolder(folder, options = {}) {
   if (folder.badgesError) { errors.push({ code: 'badges-file', badge: null, section: null, message: `badges.json: ${folder.badgesError}` }); return empty; }
   const listed = folder.badges?.badges;
   if (!Array.isArray(listed) || listed.length === 0) { errors.push({ code: 'content-shape', badge: null, section: null, message: 'badges.json has no badges array' }); return empty; }
+  if (folder.badges.format !== 'explore-badges/2') { errors.push({ code: 'badges-format', badge: null, section: null, message: `badges.json: format is ${JSON.stringify(folder.badges.format)}, not "explore-badges/2"` }); return empty; }
   if (partial) notes.push('DEV-PARTIAL build: sections without a file are left out and levels are clamped. Not for release.');
   if (!options.versesOf) notes.push('No Bible text given: that verses exist, quote wording, wording tied to one version, usable verses for blanks and coverage were not checked.');
 
@@ -69,6 +78,26 @@ export function assembleFolder(folder, options = {}) {
     files.set(id, f);
   }
 
+  // ---- which catalog belongs to which badge ----
+  const catalogs = new Map(); // badge key -> { file, data }
+  for (const f of folder.catalogs ?? []) {
+    if (!f.data) { errors.push({ code: 'catalog-json', badge: null, section: null, message: `catalogs/${f.file}: ${f.error}` }); continue; }
+    const bk = f.data.badge;
+    if (!badgeKeys.has(bk)) { err('catalog-unlisted', bk, null, `catalogs/${f.file} is for a badge that badges.json does not list`); continue; }
+    if (catalogs.has(bk)) { err('catalog-duplicate', bk, null, `has two catalogs: catalogs/${catalogs.get(bk).file} and catalogs/${f.file}`); continue; }
+    catalogs.set(bk, f);
+  }
+
+  const makers = options.makers;
+  const seeds = options.seeds ?? 2;
+  const canMake = !!(options.versesOf && makers?.available);
+  let makeNoted = !!options.skipMakeCheck; // skipped on purpose: build-explore.mjs says so itself
+  const noteNoMake = () => {
+    if (makeNoted) return;
+    makeNoted = true;
+    notes.push(!options.versesOf ? 'The rule "every section is made in KJV, BSB and ASV with two seeds" was not run: no Bible text given.' : `The rule "every section is made in KJV, BSB and ASV with two seeds" was not run, and stage pools were not counted (${makers?.reason ?? 'skipped: no makers given'}).`);
+  };
+
   const badges = [];
   for (const b of listed) {
     const bk = b?.key;
@@ -83,43 +112,70 @@ export function assembleFolder(folder, options = {}) {
     if (partial && present.length === 0) { notes.push(`badge ${bk}: no section files at all, so the badge is left out`); continue; }
     if (partial && missing.length) notes.push(`badge ${bk}: ${present.length} of ${sections.length} sections present; left out: ${missing.map((s) => s.key).join(', ')}`);
 
+    // ---- the catalog ----
+    const catFile = catalogs.get(bk);
+    let catalog = null;
+    if (!catFile) (partial ? notes.push.bind(notes) : (m) => err('catalog-missing', bk, null, m))(partial ? `badge ${bk}: no catalog (catalogs/${bk.replace(/^kth\./, '')}.json); names, gaps and who-said questions are left out` : `has no catalog (catalogs/${bk.replace(/^kth\./, '')}.json)`);
+    else {
+      const res = checkCatalog(catFile.data, { fileName: catFile.file, versesOf: options.versesOf, bibles: options.bibles, limits: options.limits });
+      for (const m of res.errors) err('catalog', bk, null, `catalog: ${m}`);
+      for (const m of res.warnings) warn('catalog-warning', bk, null, `catalog: ${m}`);
+      if (!res.errors.length) catalog = catFile.data;
+    }
+
     // ---- section files ----
     const people = {};
     for (const [lang, m] of Object.entries(b.people ?? {})) people[lang] = { ...m };
+    if (catalog) for (const e of catalog.entries ?? []) if (isStr(e.name) && e.name !== '') (people[catalog.lang] ??= {})[e.key] = e.name;
     const outSections = [], stats = new Map();
     for (const s of present) {
       const f = files.get(`${bk}/${s.key}`), d = f.data;
-      const res = checkSection(d, { fileName: f.file, versesOf: options.versesOf, bibles: options.bibles, limits: options.limits });
+      const res = checkSection(d, { fileName: f.file, versesOf: options.versesOf, bibles: options.bibles, limits: options.limits, meta: s });
       for (const m of res.errors) err('section-file', bk, s.key, m);
       for (const m of res.warnings) warn('section-warning', bk, s.key, m);
-      stats.set(s.key, res.stats);
+      const st = { ...res.stats };
+      stats.set(s.key, st);
       const lang = String(d.lang);
-      if (!res.errors.length && d.target?.reviewMinutes !== undefined && !(isInt(d.target.reviewMinutes) && d.target.reviewMinutes >= 3 && d.target.reviewMinutes <= 15)) err('review-minutes', bk, s.key, 'target.reviewMinutes must be a whole number from 3 to 15');
+      if (s.reviewMinutes !== undefined && !(isInt(s.reviewMinutes) && s.reviewMinutes >= 3 && s.reviewMinutes <= 15)) err('review-minutes', bk, s.key, 'reviewMinutes in badges.json must be a whole number from 3 to 15');
+      if (!isInt(s.minutes) || s.minutes < 1) err('section-minutes', bk, s.key, 'minutes in badges.json must be a whole number of 1 or more');
       // One name per person key, badge and language.
       for (const [pk, name] of Object.entries(!res.errors.length && d.people && typeof d.people === 'object' ? d.people : {})) {
         const was = people[lang]?.[pk];
+        // A catalog entry names its person for the whole badge; a section that words it another way only gets a warning.
+        if (catalog && lang === catalog.lang && catalog.entries?.some((e) => e.key === pk)) { if (was !== undefined && was !== name) warn('person-name', bk, s.key, `person "${pk}" is named "${name}" here; the catalog's name "${was}" is used`); continue; }
         if (was !== undefined && was !== name) err('person-conflict', bk, s.key, `person "${pk}" is named "${name}" here but "${was}" elsewhere in this badge (${lang}); a person key has one name per badge and language`);
         else (people[lang] ??= {})[pk] = name;
+      }
+      // Every section is made in KJV, BSB and ASV with two seeds (section-checks cannot do this: it needs the makers).
+      if (!res.errors.length && catalog && options.versesOf) {
+        if (canMake) {
+          const made = checkMade({ makers, section: d, badge: b, catalog, versesOf: options.versesOf, bibles: options.bibles ?? ['KJV'], seeds });
+          for (const m of made.errors) err('section-made', bk, s.key, m);
+          for (const m of made.warnings) warn('section-made-warning', bk, s.key, m);
+          const first = Object.values(made.stats.perVersion)[0];
+          st.made = first ? first.questions : undefined;
+        } else noteNoMake();
       }
       outSections.push({
         key: s.key, group: s.group, required: !!s.required, after: s.after ?? [],
         title: { [lang]: d.title }, ...(d.summary ? { summary: { [lang]: d.summary } } : {}),
         passages: d.passages, ...(d.reading ? { reading: d.reading } : {}), keyVerses: d.keyVerses, ...(d.noBlank ? { noBlank: d.noBlank } : {}),
-        points: (Array.isArray(d.points) ? d.points : []).filter((p) => p && typeof p === 'object').map((p) => ({ key: p.key, range: p.range, ...(p.title ? { title: { [lang]: p.title } } : {}) })),
+        points: pointsFromList(d.list, lang),
         quotes: (Array.isArray(d.quotes) ? d.quotes : []).filter((q) => q && typeof q === 'object'),
         activities: ['steps'], // one row of an unknown kind: an older app then says "Needs a newer version of the app"
-        stepped: true, step: d,
+        stepped: true, step: d, minutes: s.minutes, reviewMinutes: s.reviewMinutes ?? reviewMinutesFor(s.minutes ?? 0),
       });
     }
 
     // ---- badge-level rules for stages ----
     const levels = (b.levels ?? []).map((l) => ({ ...l }));
-    const poolOf = (key) => { const st = stats.get(key); return st ? st.written + st.madeFromBank : 0; };
+    const poolOf = (key) => stats.get(key)?.made ?? 0;
     const stageOk = checkStages(bk, levels, err);
     // A badge with a listed section missing is reported by that and by its section files only: the rest would be
     // consequences (electives, pools, "after" rows naming the missing section).
     if (missing.length && !partial) continue;
-    if (stageOk) {
+    const poolsKnown = present.every((s) => stats.get(s.key)?.made !== undefined);
+    if (stageOk && poolsKnown) {
       const req = present.filter((s) => s.required), electives = present.filter((s) => !s.required).map((s) => poolOf(s.key)).sort((a, c) => a - c);
       for (const l of levels) {
         const covered = req.reduce((n, s) => n + poolOf(s.key), 0) + electives.slice(0, l.electives).reduce((n, x) => n + x, 0);
@@ -135,7 +191,7 @@ export function assembleFolder(folder, options = {}) {
     const outBadge = {
       key: bk, version: b.version, books: b.books, title: b.title, ...(b.summary ? { summary: b.summary } : {}), difficulty: b.difficulty, art: b.art,
       ...(b.requires ? { requires: b.requires } : {}), ...(b.reviewStatus ? { reviewStatus: b.reviewStatus } : {}), ...(b.reviewedBy ? { reviewedBy: b.reviewedBy } : {}),
-      groups: b.groups ?? [], levels, people, stepped: true, sections: outSections,
+      groups: b.groups ?? [], levels, people, stepped: true, sections: outSections, ...(catalog ? { catalog } : {}),
     };
     if (partial && missing.length) clamp(outBadge, kept, notes, bk);
     badges.push(outBadge);
@@ -143,7 +199,7 @@ export function assembleFolder(folder, options = {}) {
     // ---- the size line ----
     if (stageOk) {
       const line = sizeLine({
-        sections: outSections.map((s) => ({ key: s.key, required: s.required, steps: Array.isArray(s.step.steps) ? s.step.steps.length : 0, reviewMinutes: s.step.target?.reviewMinutes ?? reviewMinutesFor(s.step.target?.minutes ?? 0) })),
+        sections: outSections.map((s) => ({ key: s.key, required: s.required, steps: Array.isArray(s.step.steps) ? s.step.steps.length : 0, reviewMinutes: s.reviewMinutes })),
         levels: outBadge.levels,
       });
       sizes.push(`${bk}${partial && missing.length ? ' (partial)' : ''}: ${line}`);
@@ -151,6 +207,16 @@ export function assembleFolder(folder, options = {}) {
   }
   if (badges.length === 0 && !errors.length) errors.push({ code: 'no-badges', badge: null, section: null, message: 'no badge has any section file' });
   return { content: { badges }, errors, warnings, notes, sizes };
+}
+
+/**
+ * The points of a section's picture and "put in order" path, filled from its list: an even choice of about six lines
+ * (the first and last included; lines told out of order are left out), each with the line's words.
+ */
+export function pointsFromList(list, lang, count = 6) {
+  const items = (Array.isArray(list?.items) ? list.items : []).filter((e) => e && !e.unordered && Array.isArray(e.verses));
+  const pick = items.length <= count ? items : Array.from({ length: count }, (_, i) => items[Math.round((i * (items.length - 1)) / (count - 1))]);
+  return [...new Set(pick)].map((e) => ({ key: e.key, range: e.verses }));
 }
 
 /** Stage rules of one badge. Returns true when the stage data is usable for the pool check. */

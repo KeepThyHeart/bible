@@ -15,7 +15,19 @@ import { loadSchemaSql } from '../Schema';
 const ROOT = resolve(__dirname, '..', '..', '..', '..', '..');
 const BUILDER = join(ROOT, 'scripts', 'explore', 'build-explore.mjs');
 const SYNTHETIC = join(ROOT, 'scripts', 'explore', 'fixtures', 'synthetic');
-const OLD_CONTENT = join(ROOT, 'apps', 'web', 'e2e', 'fixtures', 'explore', 'content.json');
+const KJV = '11111111-2222-4333-8444-555555555555';
+const BSB = '66666666-7777-4888-8999-000000000000';
+/** The single-file format before round 2: activities, no steps. */
+const OLD_CONTENT = {
+  badges: [{
+    key: 'kth.e2e', version: 1, books: [43], title: { en: 'John tour (test)' }, art: 'e2e', review: { questions: 4, pass: 3 },
+    groups: [{ key: 'early', title: { en: 'Early chapters' } }], levels: [{ level: 1, electives: 0 }],
+    sections: [{
+      key: 'word', group: 'early', required: true, title: { en: 'The Word' }, passages: [[43001001, 43001018]], keyVerses: [[43001014, 43001014]],
+      points: [1, 4, 12].map((n, i) => ({ key: `p${i + 1}`, range: [43001000 + n, 43001000 + n] })), activities: ['order', 'blanks', 'odd'],
+    }],
+  }],
+};
 const SCHEMA = join(__dirname, '..', '..', '..', 'sql', 'schemas', 'initial', 'Explore.sql');
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
 
@@ -32,51 +44,117 @@ function artDir(keys: string[]): string {
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'explore-repo-'));
   mkdirSync(join(tmp, 'out'));
-  execFileSync(process.execPath, [BUILDER, '--content', SYNTHETIC, '--limits', join(SYNTHETIC, 'limits.json'),
+  execFileSync(process.execPath, [BUILDER, '--content', SYNTHETIC, '--bible-uuid', `KJV=${KJV}`, '--bible-uuid', `BSB=${BSB}`,
     '--art', artDir(['fixture-720.png', 'fixture-160.png', 'star-silver-160.png']), '--out', join(tmp, 'out', 'steps.db')], { stdio: 'pipe' });
-  execFileSync(process.execPath, [BUILDER, '--content', OLD_CONTENT, '--art', artDir(['e2e-720.png', 'e2e-160.png']), '--out', join(tmp, 'out', 'old-format.db')], { stdio: 'pipe' });
+  writeFileSync(join(tmp, 'old.json'), JSON.stringify(OLD_CONTENT));
+  execFileSync(process.execPath, [BUILDER, '--content', join(tmp, 'old.json'), '--art', artDir(['e2e-720.png', 'e2e-160.png']), '--out', join(tmp, 'out', 'old-format.db')], { stdio: 'pipe' });
 });
 afterAll(() => { while (open.length) open.pop()!.close(); rmSync(tmp, { recursive: true, force: true }); });
 
 describe('a stepped module', () => {
-  it('reads steps, sizes, stages and step titles into the badge, without any question', () => {
+  it('reads steps with recipes, sizes, stages and know-step titles into the badge, without any question or list line', () => {
     const repo = repoOf(join(tmp, 'out', 'steps.db'));
     expect(repo.hasSteps()).toBe(true);
     const [badge] = repo.getBadges('en');
     const a = badge!.def.sections.find((s) => s.key === 'a')!;
-    expect(a.steps!.map((s) => [s.key, s.stage])).toEqual([['lantern-path', 'know'], ['keys', 'verses'], ['check', 'check']]);
-    expect(a.steps![0]).toMatchObject({ ranges: [{ start: 1001001, end: 1001004 }], fill: [{ kind: 'blanks', count: 2, help: 'bank' }] });
-    expect(a.steps![1]!.fill).toEqual([{ kind: 'blanks', count: 2, help: 'bank', from: 'key' }, { kind: 'blanks', count: 1, help: 'letters', from: 'key' }]);
-    expect(a).toMatchObject({ minutes: 9, reviewMinutes: 5, revision: 1, required: true });
+    expect(a.steps!.map((s) => [s.key, s.stage, s.recipe])).toEqual([
+      ['lantern-path', 'know', undefined], ['river-night', 'know', undefined], ['order', 'understand', 'order'], ['keys', 'verses', 'help'], ['check', 'check', undefined]]);
+    expect(a.steps![0]).toMatchObject({ ranges: [{ start: 1001001, end: 1001003 }], fill: [] });
+    // A step stored with no ranges covers the whole passage.
+    expect(a.steps![2]!.ranges).toEqual([{ start: 1001001, end: 1001006 }]);
+    expect(a.steps!.every((s) => s.fill.length === 0)).toBe(true);
+    expect(a).toMatchObject({ minutes: 25, reviewMinutes: 5, revision: 1, required: true });
     expect(a.activities).toEqual([{ key: 'steps', kind: 'steps', sortOrder: 0 }]);
     expect(badge!.def.levels[0]!.stages!.map((s) => [s.stage, s.minutes, s.mix, s.help, s.needsReviews, s.gapDays])).toEqual([
       [1, 6, 'sections', 'bank', 1, 0], [2, 8, 'mixed', 'letters', 2, 2], [3, 10, 'book', 'none', 3, 2]]);
     expect(badge!.def.levels[1]!.stages).toEqual([{ stage: 1, minutes: 8, mix: 'star', help: 'none', needsReviews: 3, gapDays: 0 }]);
-    expect(badge!.strings.steps['a/lantern-path']).toEqual({ title: 'The lantern path' });
+    expect(badge!.strings.steps['a/lantern-path']).toEqual({ title: 'The jars and the bread' });
+    expect(badge!.strings.steps['a/order']).toBeUndefined();
     expect(badge!.strings.sections.a!.title).toBe('The lantern keeper');
+    // The points are filled from the list (here the whole list); their words are the list lines'.
+    expect(a.points.map((p) => p.key)).toEqual(['e01', 'e02', 'e03', 'e04', 'e05', 'e06']);
+    expect(badge!.strings.points['a/e04']).toEqual({ title: 'Perrin climbs the hill with a lamp' });
+    // Only the speakers of quotes are named in the badge: the rest of the catalog's names come with the catalog.
+    expect(badge!.strings.people).toEqual({ mira: 'Mira' });
     expect(JSON.stringify(badge)).not.toContain('"ask"');
-    expect(JSON.stringify(badge)).not.toContain('Who lit the lanterns');
+    expect(JSON.stringify(badge)).not.toContain('What did Mira fill');
   });
 
-  it('gives one section with its words in the language, then its base language, then none', () => {
+  it('gives one section with steps, list, written words and quotes in the language, then its base language, then none', () => {
     const repo = repoOf(join(tmp, 'out', 'steps.db'));
     const en = repo.getSection('kth.fixture', 'a', 'en')!;
-    expect(en).toMatchObject({ badge: 'kth.fixture', section: 'a', revision: 1, quotes: [] });
-    expect(en.steps.map((s) => s.key)).toEqual(['lantern-path', 'keys', 'check']);
-    expect(en.questions).toHaveLength(11);
+    expect(en).toMatchObject({ badge: 'kth.fixture', section: 'a', revision: 1 });
+    expect(en.steps.map((s) => [s.key, s.recipe])).toEqual([['lantern-path', undefined], ['river-night', undefined], ['order', 'order'], ['keys', 'help'], ['check', undefined]]);
+    expect(en.list).toMatchObject({ type: 'events' });
+    expect(en.list!.items).toHaveLength(6);
+    expect(en.list!.items[0]).toEqual({ key: 'e01', sortOrder: 1, verseStart: 1001001, verseEnd: 1001001, unordered: false, text: 'Mira fills the oil jars' });
+    expect(en.quotes).toEqual([{ key: 's1001003', section: 'a', verseId: 1001003, speaker: 'mira', texts: {}, whole: true }]);
+    expect(en.questions).toHaveLength(3);
     const q1 = en.questions[0]!;
     expect(q1).toMatchObject({ key: 'q001', step: 'lantern-path', kind: 'choice', tier: 1, spare: false, data: { verses: [{ start: 1001001, end: 1001001 }] } });
-    expect(q1.body).toMatchObject({ ask: 'Who lit the lanterns along the river path?', right: 'Mira the keeper', typed: ['mira', 'mira the keeper', 'the keeper'] });
-    expect(en.questions[1]!.data.answer).toBe(false);
-    expect(en.questions[2]!.data.itemVerses).toHaveLength(3);
-    expect(en.questions[2]!.body!.items).toEqual(['Fills the oil jars', 'Trims every wick', 'Lights the first lantern']);
-    expect(repo.getSection('kth.fixture', 'a', 'en-GB')!.questions[0]!.body!.right).toBe('Mira the keeper');
+    expect(q1.body).toMatchObject({ ask: 'What did Mira fill before the night began?', right: 'The oil jars', typed: ['oil jars', 'the oil jars'] });
+    expect(repo.getSection('kth.fixture', 'a', 'en-GB')!.questions[0]!.body!.right).toBe('The oil jars');
+    expect(repo.getSection('kth.fixture', 'a', 'en-GB')!.list!.items).toHaveLength(6);
     const de = repo.getSection('kth.fixture', 'a', 'de')!;
-    expect(de.questions).toHaveLength(11);
+    expect(de.questions).toHaveLength(3);
     expect(de.questions.every((q) => q.body === undefined)).toBe(true);
-    expect(de.steps).toHaveLength(3);
-    const b = repo.getSection('kth.fixture', 'b', 'en')!;
-    expect(b.questions.filter((q) => q.spare).map((q) => q.key)).toEqual(['q005']);
+    expect(de.steps).toHaveLength(5);
+    expect(de.list).toBeUndefined(); // a list that is not translated is not used
+    expect(repo.getSection('kth.fixture', 'b', 'en')!.quotes).toEqual([]);
+  });
+
+  it('a list translated in part is no list', () => {
+    const sql = new TestSqliteProvider(join(tmp, 'out', 'steps.db'));
+    open.push(sql);
+    sql.exec("INSERT INTO explore_string (badge_key, lang, scope, item, field, text) VALUES ('kth.fixture', 'fr', 'item', 'a/e01', 'title', 'Mira remplit les jarres')");
+    sql.close();
+    open.pop();
+    const repo = repoOf(join(tmp, 'out', 'steps.db'));
+    expect(repo.getSection('kth.fixture', 'a', 'fr')!.list).toBeUndefined();
+    // and 'fr' with every line translated would be a list
+    const sql2 = new TestSqliteProvider(join(tmp, 'out', 'steps.db'));
+    open.push(sql2);
+    for (const k of ['e02', 'e03', 'e04', 'e05', 'e06']) sql2.execute("INSERT INTO explore_string (badge_key, lang, scope, item, field, text) VALUES ('kth.fixture', 'fr', 'item', ?, 'title', 'ligne')", [`a/${k}`]);
+    sql2.close();
+    open.pop();
+    expect(repoOf(join(tmp, 'out', 'steps.db')).getSection('kth.fixture', 'a', 'fr-CA')!.list!.items).toHaveLength(6);
+  });
+
+  it('gives the catalog: entries with forms by Bible module, names, and the quotes', () => {
+    const repo = repoOf(join(tmp, 'out', 'steps.db'));
+    const c = repo.getCatalog('kth.fixture', 'en')!;
+    expect(c.badge).toBe('kth.fixture');
+    expect(c.entries.map((e) => e.key)).toEqual(['mira', 'tomas', 'perrin', 'ola', 'lune', 'ashford', 'gull', 'tarn', 'n-7']);
+    expect(c.entries[0]).toEqual({ key: 'mira', type: 'person', group: 'Lantern people', verses: [1001001, 1001006, 1001010], name: 'Mira', forms: { [KJV]: ['Mira'], [BSB]: ['Mira'] } });
+    expect(c.entries[6]!.forms).toEqual({ [KJV]: ['Gull Hill'], [BSB]: ['Gull Hill'] });
+    expect(c.entries[8]).toEqual({ key: 'n-7', type: 'number', group: 'count', value: 7, verses: [1001010], forms: {} });
+    expect(c.quotes).toEqual([{ key: 's1001003', section: '', verseId: 1001003, speaker: 'mira', texts: { [KJV]: 'Bring the oil jars here now', [BSB]: 'Bring the jars of oil here at once' } }]);
+    // One Bible's forms only.
+    const bsb = repo.getCatalog('kth.fixture', 'en', BSB)!;
+    expect(bsb.entries[0]!.forms).toEqual({ [BSB]: ['Mira'] });
+    expect(bsb.quotes[0]!.texts).toEqual({ [BSB]: 'Bring the jars of oil here at once' });
+    // A Bible the catalog has no forms for: entries without forms (the app tries other forms, or skips the gap).
+    expect(repo.getCatalog('kth.fixture', 'en', 'unknown-uuid')!.entries[0]!.forms).toEqual({});
+    // Names in the language asked, or none.
+    expect(repo.getCatalog('kth.fixture', 'en-US')!.entries[0]!.name).toBe('Mira');
+    expect(repo.getCatalog('kth.fixture', 'de')!.entries[0]!.name).toBeUndefined();
+    expect(repo.getCatalog('kth.other', 'en')).toBeNull();
+  });
+
+  it('gives the entry data fields: same, kin, also, quiet', () => {
+    const file = join(tmp, 'out', 'data.db');
+    const sql = new TestSqliteProvider(file);
+    open.push(sql);
+    sql.exec(loadSchemaSql(SCHEMA));
+    sql.exec(`INSERT INTO explore_badge (badge_key, version, books, art_key) VALUES ('t', 1, '[1]', 'x');
+      INSERT INTO explore_entry (badge_key, entry_key, type, group_key, data, verses) VALUES
+        ('t', 'abram', 'person', 'g', '{"same":"abraham"}', '[1]'), ('t', 'rain', 'thing', 'g', '{"kin":["flood"],"also":"weather"}', '[2]'), ('t', 'god', 'person', 'g', '{"quiet":true}', '[3]');`);
+    sql.close();
+    open.pop();
+    const c = repoOf(file).getCatalog('t', 'en')!;
+    expect(c.entries[0]).toMatchObject({ key: 'abram', same: 'abraham' });
+    expect(c.entries[1]).toMatchObject({ key: 'rain', kin: ['flood'], also: 'weather' });
+    expect(c.entries[2]).toMatchObject({ key: 'god', quiet: true });
   });
 
   it('is null for an unknown section or badge', () => {
@@ -113,7 +191,9 @@ describe('a module without steps', () => {
     sql.exec(loadSchemaSql(SCHEMA));
     sql.exec(`
       DROP TABLE explore_question_text; DROP TABLE explore_question; DROP TABLE explore_step; DROP TABLE explore_review_stage;
+      DROP TABLE explore_item; DROP TABLE explore_entry_form; DROP TABLE explore_entry;
       ALTER TABLE explore_section DROP COLUMN minutes; ALTER TABLE explore_section DROP COLUMN review_minutes; ALTER TABLE explore_section DROP COLUMN revision;
+      ALTER TABLE explore_section DROP COLUMN list_type;
       ALTER TABLE explore_quote DROP COLUMN whole;
       INSERT INTO module_info (info_id, module_uuid, module_type, abbreviation, full_name, format, license_spdx) VALUES (1, 'u-legacy', 'explore', 'LEG', 'Legacy', 'explore-module', 'CC0-1.0');
       INSERT INTO explore_badge (badge_key, version, sort_order, books, art_key) VALUES ('t.old', 1, 1, '[1]', 'x');
@@ -131,6 +211,8 @@ describe('a module without steps', () => {
     expect(badge.def.sections[0]!.activities).toEqual([{ key: 'blanks', kind: 'blanks', sortOrder: 1 }]);
     expect(badge.def.sections[0]!.steps).toBeUndefined();
     expect(repo.getSection('t.old', 's', 'en')).toMatchObject({ steps: [], questions: [], revision: 1, quotes: [{ key: 'q', speaker: 'eve' }] });
+    expect(repo.getSection('t.old', 's', 'en')!.list).toBeUndefined();
+    expect(repo.getCatalog('t.old', 'en')).toEqual({ badge: 't.old', entries: [], quotes: [] });
     expect(repo.getQuotes('t.old')).toHaveLength(1);
   });
 });

@@ -71,7 +71,8 @@ CREATE TABLE explore_section (
     review_pass      INTEGER,                       -- Old, no longer read
     minutes          INTEGER,                       -- Planned minutes for the whole section; NULL in a module without steps
     review_minutes   INTEGER,                       -- Planned minutes of each of the three section reviews
-    revision         INTEGER NOT NULL DEFAULT 1,    -- Raised when the section's questions change
+    revision         INTEGER NOT NULL DEFAULT 1,    -- Raised when the section's questions or list change
+    list_type        TEXT,                          -- 'events' | 'thoughts': what the section's ordered list holds (explore_item); NULL = no list
     PRIMARY KEY (badge_key, section_key),
     FOREIGN KEY (badge_key, group_key) REFERENCES explore_group(badge_key, group_key),
     CHECK ((review_questions IS NULL) = (review_pass IS NULL)),
@@ -105,7 +106,40 @@ CREATE TABLE explore_range (
     CHECK (verse_end >= verse_start AND verse_end / 1000000 = verse_start / 1000000)
 );
 
-CREATE TABLE explore_point (                        -- For "put in order" and the infographic's path
+CREATE TABLE explore_item (                         -- The ordered list of a section: 6-24 events or thoughts, in verse order
+    badge_key   TEXT NOT NULL,
+    section_key TEXT NOT NULL,
+    item_key    TEXT NOT NULL,                      -- 'e13'. Stored in progress: never renamed or reused
+    sort_order  INTEGER NOT NULL,
+    verse_start INTEGER NOT NULL,
+    verse_end   INTEGER NOT NULL,
+    unordered   INTEGER NOT NULL DEFAULT 0 CHECK (unordered IN (0, 1)), -- 1 = told out of its time: never compared in order questions
+    PRIMARY KEY (badge_key, section_key, item_key),
+    UNIQUE (badge_key, section_key, sort_order),
+    FOREIGN KEY (badge_key, section_key) REFERENCES explore_section(badge_key, section_key),
+    CHECK (verse_end >= verse_start AND verse_end / 1000000 = verse_start / 1000000)
+);                                                  -- The line's words: explore_string scope 'item', item 'section_key/item_key'
+
+CREATE TABLE explore_entry (                        -- The catalog of a badge: people, places, things and numbers, each with its verses
+    badge_key TEXT NOT NULL REFERENCES explore_badge(badge_key),
+    entry_key TEXT NOT NULL,                        -- 'abraham', 'n-150'
+    type      TEXT NOT NULL,                        -- 'person' | 'place' | 'people' | 'thing' | 'number'
+    group_key TEXT NOT NULL,                        -- Entries of one group serve as wrong choices for one another
+    data      TEXT NOT NULL,                        -- JSON: also, same, kin, quiet; value for numbers
+    verses    TEXT NOT NULL,                        -- JSON array of verse ids where it stands
+    PRIMARY KEY (badge_key, entry_key)
+);                                                  -- The entry's name: explore_string scope 'person', item entry_key
+
+CREATE TABLE explore_entry_form (                   -- The words an entry has in one Bible version
+    badge_key  TEXT NOT NULL,
+    entry_key  TEXT NOT NULL,
+    bible_uuid TEXT NOT NULL,                       -- module_info.module_uuid of the Bible
+    forms      TEXT NOT NULL,                       -- JSON array of strings, most common first
+    PRIMARY KEY (badge_key, entry_key, bible_uuid),
+    FOREIGN KEY (badge_key, entry_key) REFERENCES explore_entry(badge_key, entry_key)
+);
+
+CREATE TABLE explore_point (                        -- For "put in order" and the infographic's path; filled from the list (an even choice of about 6)
     badge_key   TEXT NOT NULL,
     section_key TEXT NOT NULL,
     point_key   TEXT NOT NULL,                      -- 'ark'
@@ -118,15 +152,14 @@ CREATE TABLE explore_point (                        -- For "put in order" and th
     CHECK (verse_end >= verse_start AND verse_end / 1000000 = verse_start / 1000000)
 );
 
-CREATE TABLE explore_quote (                        -- For "who said it"
+CREATE TABLE explore_quote (                        -- For "who said it": a section's own quotes, and the badge's catalog quotes
     badge_key   TEXT NOT NULL,
-    section_key TEXT NOT NULL,
+    section_key TEXT NOT NULL,                      -- A section key, or '' for a catalog quote of the whole badge (no foreign key)
     quote_key   TEXT NOT NULL,
     verse_id    INTEGER NOT NULL,
     speaker_key TEXT NOT NULL,                      -- 'cain'; named by explore_string scope 'person'
     whole       INTEGER NOT NULL DEFAULT 0 CHECK (whole IN (0, 1)), -- 1 = the whole verse is spoken words: works in every version
-    PRIMARY KEY (badge_key, section_key, quote_key),
-    FOREIGN KEY (badge_key, section_key) REFERENCES explore_section(badge_key, section_key)
+    PRIMARY KEY (badge_key, section_key, quote_key)
 );
 
 -- The spoken words alone, per Bible version: the whole verse often names the speaker ("And Sarah said, ..."). A quote
@@ -158,8 +191,8 @@ CREATE TABLE explore_step (                         -- Round 2: a section is a l
     step_key   TEXT NOT NULL,                       -- Stored in progress: never renamed or reused
     stage      TEXT NOT NULL,                       -- 'know' | 'understand' | 'connect' | 'verses' | 'check'
     sort_order INTEGER NOT NULL,
-    ranges     TEXT NOT NULL,                       -- JSON [[start,end],...]
-    fill       TEXT,                                -- JSON [{"kind":"blanks","count":2,"help":"bank","from":"key"}]
+    ranges     TEXT,                                -- JSON [[start,end],...]; NULL = the whole passage (every step that is not 'know')
+    recipe     TEXT,                                -- 'order' | 'closer' | 'names' (understand), 'help' | 'memory' (verses); NULL otherwise
     PRIMARY KEY (badge_key, section_key, step_key),
     FOREIGN KEY (badge_key, section_key) REFERENCES explore_section(badge_key, section_key)
 );
@@ -169,7 +202,7 @@ CREATE TABLE explore_question (                     -- Written questions: struct
     section_key  TEXT NOT NULL,
     question_key TEXT NOT NULL,                     -- 'q001'. Stored in progress
     step_key     TEXT NOT NULL,
-    kind         TEXT NOT NULL,                     -- open set: 'choice' | 'truefalse' | 'sequence' | 'match' | ...; unknown kinds are skipped
+    kind         TEXT NOT NULL,                     -- open set; only 'choice' is written now, other kinds may stay supported; unknown kinds are skipped
     tier         INTEGER NOT NULL DEFAULT 1,
     sort_order   INTEGER NOT NULL,
     spare        INTEGER NOT NULL DEFAULT 0 CHECK (spare IN (0, 1)), -- 1 = asked in replays only
@@ -229,9 +262,10 @@ CREATE TABLE explore_level_group (                  -- "At least 2 from each hal
 CREATE TABLE explore_string (
     badge_key TEXT NOT NULL REFERENCES explore_badge(badge_key),
     lang      TEXT NOT NULL,                        -- BCP 47: 'en', 'pt-BR'
-    scope     TEXT NOT NULL,                        -- 'badge' | 'group' | 'section' | 'point' | 'level' | 'person' | 'step'
+    scope     TEXT NOT NULL,                        -- 'badge' | 'group' | 'section' | 'point' | 'level' | 'person' | 'step' | 'item'
     item      TEXT NOT NULL DEFAULT '',             -- '' | group_key | section_key | 'section_key/point_key'
-                                                    -- | level | speaker_key | 'section_key/step_key'
+                                                    -- | level | entry_key (a catalog entry's name, a speaker included)
+                                                    -- | 'section_key/step_key' (know steps only) | 'section_key/item_key'
     field     TEXT NOT NULL,                        -- 'title' | 'summary'
     text      TEXT NOT NULL CHECK (text <> ''),
     PRIMARY KEY (badge_key, lang, scope, item, field)
@@ -249,8 +283,12 @@ CREATE TABLE explore_string (
 --   * every section keeps a playable activity when who_said is unavailable
 --   * round 2: every section has steps (exactly one 'check', last) and written questions that name an existing step; badge stages run
 --     1, 2, 3 with needs_reviews never falling (see scripts/explore/section-checks.mjs for the content rules)
+--   * round 3: every section has a list (6 or more lines in verse order, inside the passage) and a know step covering the passage with
+--     no gap or overlap; the catalog's entries have a form in every verse they name, `same` and `kin` name entries, quotes are word for
+--     word; every section is made in KJV, BSB and ASV with two seeds, and a step that yields under 6 questions, or a question with fewer
+--     than four different choices, refuses the module (scripts/explore/make-check.mjs)
 --   * every explore_string item, art_key and emblem_art_key names something that exists; a badge's picture has both sizes, an emblem's has 160
 
 -- @include ../shared/schema_version.sql
 INSERT INTO schema_version (version_number, notes)
-VALUES ('0.2.0', 'Steps, written questions, review stages, section sizes and best scores (Explore is unreleased: changed in place).');
+VALUES ('0.2.0', 'Steps with recipes, written questions, ordered lists, catalogs, review stages, section sizes and best scores (Explore is unreleased: changed in place).');

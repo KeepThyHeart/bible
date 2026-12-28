@@ -1,7 +1,9 @@
 /**
  * A small synthetic Explore module for the e2e data directory: one badge over John 1-4 (the chapters the
- * committed Bible fixture holds), built by the real builder (`scripts/explore/build-explore.mjs`) from
- * `fixtures/explore/content.json`, with flat generated pictures (the real pictures are not in the repository).
+ * committed Bible fixture holds), built by the real builder (`scripts/explore/build-explore.mjs`) from the stepped
+ * content of `fixtures/explore/content.ts` (steps with recipes, a list per section, an empty catalog), with flat
+ * generated pictures (the real pictures are not in the repository). The Bible fixture's KJV and ASV give the builder
+ * its verse text; the make check is left out (`--skip-make-check`) because the tiny content is not meant to pass it.
  * The module file is written next to the fixture Bibles and registered with the same scanner `pnpm run init`
  * uses, so the server finds it like any installed module.
  */
@@ -10,6 +12,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { deflateSync } from 'zlib';
+import { exploreFixtureContent } from './fixtures/explore/content';
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..');
 
@@ -47,12 +50,21 @@ export function addExploreFixture(dataDir: string): void {
     mkdirSync(art);
     for (const size of [720, 160]) writeFileSync(join(art, `e2e-${size}.png`), flatPng(size, [96, 112, 160]));
     mkdirSync(join(dataDir, 'modules'), { recursive: true });
+    const content = join(work, 'content');
+    mkdirSync(join(content, 'sections'), { recursive: true });
+    mkdirSync(join(content, 'catalogs'));
+    const fx = exploreFixtureContent();
+    const put = (file: string, data: unknown) => writeFileSync(join(content, file), `${JSON.stringify(data, null, 2)}\n`);
+    put('badges.json', fx.badges);
+    put('catalogs/e2e.json', fx.catalog);
+    for (const s of fx.sections) put(`sections/${s.file}`, s.data);
     execFileSync(process.execPath, [
       join(repoRoot, 'scripts', 'explore', 'build-explore.mjs'),
-      '--content', join(import.meta.dirname, 'fixtures', 'explore', 'content.json'),
+      '--content', content,
       '--art', art,
       '--out', join(dataDir, 'modules', 'explore_e2e.db'),
-      '--modules-dir', dataDir,
+      '--bibles', join(dataDir, 'modules'),
+      '--skip-make-check',
       '--abbreviation', 'EXPLOREE2E',
       '--license', 'CC0-1.0',
     ], { stdio: 'pipe' });

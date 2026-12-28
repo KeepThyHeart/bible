@@ -1,22 +1,12 @@
 {
-  "format": "explore-section/2",
+  "format": "explore-section/3",
   "badge": "kth.fixture",
   "section": "b",
   "lang": "en",
   "revision": 1,
   "title": "The harbor at dawn",
   "summary": "An invented tale of a crew that sails out with the tide.",
-  "target": {
-    "minutes": 9,
-    "steps": 3
-  },
   "passages": [
-    [
-      1001007,
-      1001012
-    ]
-  ],
-  "reading": [
     [
       1001007,
       1001012
@@ -24,8 +14,12 @@
   ],
   "keyVerses": [
     [
-      1001008,
-      1001008
+      1001007,
+      1001007
+    ],
+    [
+      1001009,
+      1001009
     ],
     [
       1001011,
@@ -34,251 +28,124 @@
   ],
   "noBlank": [],
   "connected": [],
-  "points": [
-    {
-      "key": "p1",
-      "range": [
-        1001007,
-        1001007
-      ],
-      "title": "The ropes are untied"
-    },
-    {
-      "key": "p2",
-      "range": [
-        1001008,
-        1001008
-      ],
-      "title": "The nets go out"
-    },
-    {
-      "key": "p3",
-      "range": [
-        1001009,
-        1001009
-      ],
-      "title": "The boat is tied up"
-    }
-  ],
   "people": {},
   "quotes": [],
   "steps": [
     {
       "key": "harbor-morning",
       "stage": "know",
-      "title": "The harbor at dawn",
+      "title": "The second lantern",
       "range": [
-        [
-          1001007,
-          1001010
-        ]
-      ],
-      "fill": [
-        {
-          "kind": "blanks",
-          "count": 2,
-          "help": "bank"
-        }
-      ]
-    },
-    {
-      "key": "harbor-keys",
-      "stage": "verses",
-      "title": "The key verses",
-      "range": [
-        [
-          1001007,
-          1001012
-        ]
-      ],
-      "fill": [
-        {
-          "kind": "blanks",
-          "count": 2,
-          "help": "bank",
-          "from": "key"
-        },
-        {
-          "kind": "blanks",
-          "count": 1,
-          "help": "letters",
-          "from": "key"
-        }
-      ]
-    },
-    {
-      "key": "check",
-      "stage": "check",
-      "title": "Section check",
-      "range": [
-        [
-          1001007,
-          1001012
-        ]
-      ],
-      "fill": [
-        {
-          "kind": "review",
-          "count": 2
-        }
-      ]
-    }
-  ],
-  "questions": [
-    {
-      "id": "q001",
-      "step": "harbor-morning",
-      "kind": "choice",
-      "tier": 1,
-      "verses": [
-        [
-          1001007,
-          1001007
-        ]
-      ],
-      "ask": "Which boat left the harbor first?",
-      "right": "The red cutter",
-      "wrong": [
-        "The grey barge",
-        "The small skiff",
-        "The old ferry"
-      ],
-      "typed": [
-        "red cutter",
-        "the red cutter",
-        "cutter"
-      ],
-      "why": "The red cutter left before the others."
-    },
-    {
-      "id": "q002",
-      "step": "harbor-morning",
-      "kind": "truefalse",
-      "tier": 1,
-      "verses": [
-        [
-          1001008,
-          1001008
-        ]
-      ],
-      "say": "The tide was coming in when the boats left.",
-      "answer": true,
-      "why": "The tide was high and rising as they left."
-    },
-    {
-      "id": "q003",
-      "step": "harbor-morning",
-      "kind": "sequence",
-      "tier": 2,
-      "verses": [
         [
           1001007,
           1001009
         ]
-      ],
-      "ask": "Put these in the order they happened.",
-      "items": [
-        {
-          "text": "Ropes are untied",
-          "verses": [
-            1001007,
-            1001007
-          ]
-        },
-        {
-          "text": "Sails go up",
-          "verses": [
-            1001008,
-            1001008
-          ]
-        },
-        {
-          "text": "The cutter clears the pier",
-          "verses": [
-            1001009,
-            1001009
-          ]
-        }
-      ],
-      "why": "First the ropes, then the sails, then the pier."
+      ]
     },
     {
-      "id": "q004",
+      "key": "harbor-evening",
+      "stage": "know",
+      "title": "The end of the night",
+      "range": [
+        [
+          1001010,
+          1001012
+        ]
+      ]
+    },
+    {
+      "key": "names",
+      "stage": "understand",
+      "recipe": "names"
+    },
+    {
+      "key": "harbor-keys",
+      "stage": "verses",
+      "recipe": "memory"
+    },
+    {
+      "key": "check",
+      "stage": "check"
+    }
+  ],
+  "list": {
+    "type": "events",
+    "items": [
+      {
+        "key": "e01",
+        "text": "Tomas lights the second lantern",
+        "verses": [
+          1001007,
+          1001007
+        ]
+      },
+      {
+        "key": "e02",
+        "text": "Perrin sings on the hill",
+        "verses": [
+          1001008,
+          1001008
+        ]
+      },
+      {
+        "key": "e03",
+        "text": "Ola raises the sails",
+        "verses": [
+          1001009,
+          1001009
+        ]
+      },
+      {
+        "key": "e04",
+        "text": "Mira pours oil into the lamps",
+        "verses": [
+          1001010,
+          1001010
+        ]
+      },
+      {
+        "key": "e05",
+        "text": "The baker and the singer rest",
+        "verses": [
+          1001011,
+          1001011
+        ]
+      },
+      {
+        "key": "e06",
+        "text": "Everyone gathers on the hill",
+        "verses": [
+          1001012,
+          1001012
+        ]
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "q001",
+      "kind": "choice",
       "step": "harbor-morning",
-      "kind": "match",
-      "tier": 3,
+      "tier": 1,
       "verses": [
         [
           1001009,
-          1001010
+          1001009
         ]
       ],
-      "ask": "Match each crew member with the job.",
-      "pairs": [
-        [
-          "Helmsman",
-          "Steers the boat"
-        ],
-        [
-          "Lookout",
-          "Watches for rocks"
-        ],
-        [
-          "Cook",
-          "Feeds the crew"
-        ]
-      ],
-      "why": "Each member had one job."
-    },
-    {
-      "id": "q005",
-      "step": "harbor-morning",
-      "kind": "choice",
-      "tier": 2,
-      "spare": true,
-      "verses": [
-        [
-          1001008,
-          1001008
-        ]
-      ],
-      "ask": "What held the red cutter at the pier?",
-      "right": "The long hemp rope",
+      "ask": "What did Ola do at the harbor?",
+      "right": "Raised the sails",
       "wrong": [
-        "The short chain",
-        "The thin cord",
-        "The old strap"
+        "Hauled the nets",
+        "Mended the pier",
+        "Rang the bell"
       ],
-      "why": "A long hemp rope held the cutter."
+      "why": "Ola raised the sails."
     },
     {
-      "id": "q006",
-      "step": "harbor-keys",
+      "id": "q002",
       "kind": "choice",
-      "tier": 2,
-      "verses": [
-        [
-          1001008,
-          1001008
-        ]
-      ],
-      "ask": "How many nets did the crew cast?",
-      "right": "Five",
-      "wrong": [
-        "Two",
-        "Eight",
-        "Ten"
-      ],
-      "typed": [
-        "five",
-        "5"
-      ],
-      "why": "The crew cast five nets."
-    },
-    {
-      "id": "q007",
-      "step": "harbor-keys",
-      "kind": "truefalse",
+      "step": "harbor-evening",
       "tier": 2,
       "verses": [
         [
@@ -286,153 +153,34 @@
           1001011
         ]
       ],
-      "say": "The crew returned before the sun set.",
-      "answer": false,
-      "why": "They came back after dark, with the lamps lit."
-    },
-    {
-      "id": "q008",
-      "step": "harbor-keys",
-      "kind": "sequence",
-      "tier": 3,
-      "verses": [
-        [
-          1001010,
-          1001012
-        ]
-      ],
-      "ask": "Put these in the order of the afternoon.",
-      "items": [
-        {
-          "text": "The nets are hauled in",
-          "verses": [
-            1001010,
-            1001010
-          ]
-        },
-        {
-          "text": "The catch is sorted",
-          "verses": [
-            1001011,
-            1001011
-          ]
-        },
-        {
-          "text": "The boat is tied up",
-          "verses": [
-            1001012,
-            1001012
-          ]
-        }
-      ],
-      "why": "They hauled, sorted, then tied up."
-    },
-    {
-      "id": "q009",
-      "step": "check",
-      "kind": "choice",
-      "tier": 2,
-      "verses": [
-        [
-          1001007,
-          1001008
-        ]
-      ],
-      "ask": "What color was the lookout’s flag?",
-      "right": "Yellow",
+      "ask": "What did the baker and the singer do together?",
+      "right": "They rested",
       "wrong": [
-        "Crimson",
-        "Silver",
-        "Purple"
+        "They sang",
+        "They baked",
+        "They sailed"
       ],
-      "why": "The lookout flew a yellow flag."
+      "why": "Both rested beside the river."
     },
     {
-      "id": "q010",
+      "id": "q003",
+      "kind": "choice",
       "step": "check",
-      "kind": "truefalse",
-      "tier": 1,
-      "verses": [
-        [
-          1001009,
-          1001009
-        ]
-      ],
-      "say": "The cook stayed on shore.",
-      "answer": false,
-      "why": "The cook sailed with the crew and fed them."
-    },
-    {
-      "id": "q011",
-      "step": "check",
-      "kind": "match",
-      "tier": 2,
-      "verses": [
-        [
-          1001010,
-          1001011
-        ]
-      ],
-      "ask": "Match each catch with its basket.",
-      "pairs": [
-        [
-          "Silver fish",
-          "Basket one"
-        ],
-        [
-          "Crabs",
-          "Basket two"
-        ],
-        [
-          "Eels",
-          "Basket three"
-        ]
-      ],
-      "why": "Each catch went in its own basket."
-    },
-    {
-      "id": "q012",
-      "step": "check",
-      "kind": "sequence",
       "tier": 3,
       "verses": [
         [
-          1001007,
+          1001010,
           1001012
         ]
       ],
-      "ask": "Put these parts of the day in order.",
-      "items": [
-        {
-          "text": "The harbor wakes",
-          "verses": [
-            1001007,
-            1001007
-          ]
-        },
-        {
-          "text": "The nets go out",
-          "verses": [
-            1001008,
-            1001008
-          ]
-        },
-        {
-          "text": "The tide turns",
-          "verses": [
-            1001010,
-            1001010
-          ]
-        },
-        {
-          "text": "The crew goes home",
-          "verses": [
-            1001012,
-            1001012
-          ]
-        }
+      "ask": "Where did the night end?",
+      "right": "On the hill",
+      "wrong": [
+        "At the harbor",
+        "At the bridge",
+        "By the river"
       ],
-      "why": "The day ran from waking to going home."
+      "why": "Everyone gathered on the hill."
     }
   ]
 }

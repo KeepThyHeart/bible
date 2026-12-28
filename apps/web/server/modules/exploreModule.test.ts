@@ -94,9 +94,25 @@ function buildDataDir(specs: ExploreSpec[]): string {
         ('${s.badgeKey}', 'creation', 'blanks', 'blanks', 1), ('${s.badgeKey}', 'flood', 'blanks', 'blanks', 1);
       INSERT INTO explore_level (badge_key, level, electives) VALUES ('${s.badgeKey}', 1, 0);`);
     if (s.steps) {
-      e.exec(`INSERT INTO explore_step (badge_key, section_key, step_key, stage, sort_order, ranges, fill) VALUES
+      e.exec(`UPDATE explore_section SET list_type = 'events' WHERE section_key = 'creation';
+        INSERT INTO explore_step (badge_key, section_key, step_key, stage, sort_order, ranges, recipe) VALUES
           ('${s.badgeKey}', 'creation', 'light', 'know', 1, '[[1001001,1001005]]', NULL),
-          ('${s.badgeKey}', 'creation', 'check', 'check', 2, '[[1001001,1002025]]', '[{"kind":"review","count":4}]');
+          ('${s.badgeKey}', 'creation', 'order', 'understand', 2, NULL, 'order'),
+          ('${s.badgeKey}', 'creation', 'check', 'check', 3, NULL, NULL);
+        INSERT INTO explore_item (badge_key, section_key, item_key, sort_order, verse_start, verse_end, unordered) VALUES
+          ('${s.badgeKey}', 'creation', 'e01', 1, 1001001, 1001002, 0), ('${s.badgeKey}', 'creation', 'e02', 2, 1001003, 1001005, 0);
+        INSERT INTO explore_string (badge_key, lang, scope, item, field, text) VALUES
+          ('${s.badgeKey}', 'en', 'item', 'creation/e01', 'title', 'The earth is made'), ('${s.badgeKey}', 'en', 'item', 'creation/e02', 'title', 'Light is made'),
+          ('${s.badgeKey}', 'en', 'person', 'god', 'title', 'God'), ('${s.badgeKey}', 'en', 'person', 'eden', 'title', 'Eden'),
+          ('${s.badgeKey}', 'pt', 'person', 'god', 'title', 'Deus');
+        INSERT INTO explore_entry (badge_key, entry_key, type, group_key, data, verses) VALUES
+          ('${s.badgeKey}', 'god', 'person', 'God', '{"quiet":true}', '[1001001,1001003]'), ('${s.badgeKey}', 'eden', 'place', 'Places', '{}', '[1002008]');
+        INSERT INTO explore_entry_form (badge_key, entry_key, bible_uuid, forms) VALUES
+          ('${s.badgeKey}', 'god', 'kjv-uuid', '["God"]'), ('${s.badgeKey}', 'god', 'bsb-uuid', '["God","LORD"]'), ('${s.badgeKey}', 'eden', 'kjv-uuid', '["Eden"]');
+        INSERT INTO explore_quote (badge_key, section_key, quote_key, verse_id, speaker_key, whole) VALUES
+          ('${s.badgeKey}', '', 's1001003', 1001003, 'god', 0), ('${s.badgeKey}', 'creation', 's1001003', 1001003, 'god', 1);
+        INSERT INTO explore_quote_text (badge_key, section_key, quote_key, bible_uuid, text) VALUES
+          ('${s.badgeKey}', '', 's1001003', 'kjv-uuid', 'Let there be light'), ('${s.badgeKey}', '', 's1001003', 'bsb-uuid', 'Let there be light, he said.');
         INSERT INTO explore_question (badge_key, section_key, question_key, step_key, kind, tier, sort_order, spare, data) VALUES
           ('${s.badgeKey}', 'creation', 'q001', 'light', 'truefalse', 1, 1, 0, '{"verses":[[1001003,1001003]],"answer":true}'),
           ('${s.badgeKey}', 'creation', 'q002', 'light', 'truefalse', 1, 2, 0, '{"verses":[[1001004,1001004]],"answer":false}');
@@ -239,8 +255,12 @@ describe('Explore routes', () => {
       const res = await request(app).get(`${url}?lang=en&v=1`);
       expect(res.status).toBe(200);
       const sec = res.body.section;
-      expect(sec).toMatchObject({ badge: 'test.genesis', section: 'creation', revision: 1, quotes: [] });
-      expect(sec.steps).toEqual([{ key: 'light', stage: 'know' }, { key: 'check', stage: 'check' }]);
+      expect(sec).toMatchObject({ badge: 'test.genesis', section: 'creation', revision: 1 });
+      expect(sec.quotes).toEqual([{ key: 's1001003', section: 'creation', verseId: 1001003, speaker: 'god', texts: {}, whole: true }]);
+      expect(sec.steps).toEqual([{ key: 'light', stage: 'know' }, { key: 'order', stage: 'understand', recipe: 'order' }, { key: 'check', stage: 'check' }]);
+      expect(sec.list).toEqual({ type: 'events', items: [
+        { key: 'e01', sortOrder: 1, verseStart: 1001001, verseEnd: 1001002, unordered: false, text: 'The earth is made' },
+        { key: 'e02', sortOrder: 2, verseStart: 1001003, verseEnd: 1001005, unordered: false, text: 'Light is made' }] });
       expect(sec.questions.map((q: { key: string }) => q.key)).toEqual(['q001', 'q002']);
       expect(sec.questions[0].body).toEqual({ say: 'The lamp was lit.', why: 'It was lit at dusk.' });
       expect(sec.questions[0].data).toEqual({ verses: [{ start: 1001003, end: 1001003 }], answer: true });
@@ -257,6 +277,7 @@ describe('Explore routes', () => {
       expect(de.status).toBe(200);
       expect(de.body.section.questions).toHaveLength(2);
       expect(de.body.section.questions.every((q: { body?: unknown }) => q.body === undefined)).toBe(true);
+      expect(de.body.section.list).toBeUndefined();
       const base = await request(app).get(`${url}?lang=en-GB&v=1`);
       expect(base.body.section.questions[0].body.say).toBe('The lamp was lit.');
     });
@@ -266,6 +287,7 @@ describe('Explore routes', () => {
       const old = await request(app).get('/api/explore/badges/test.other/sections/creation');
       expect(old.status).toBe(200);
       expect(old.body.section).toMatchObject({ steps: [], questions: [] });
+      expect(old.body.section.list).toBeUndefined();
       const missing = await request(app).get('/api/explore/badges/test.genesis/sections/nope');
       expect(missing.status).toBe(404);
       expect(missing.body.error.code).toBe('NOT_FOUND');
@@ -281,6 +303,59 @@ describe('Explore routes', () => {
       const b = await request(app).get(`${url}?lang=en&v=2`);
       expect(a.body).toEqual(b.body);
       expect(a.headers.etag).toBe(b.headers.etag);
+    });
+  });
+
+  describe('the catalog of a badge', () => {
+    const url = '/api/explore/badges/test.genesis/catalog';
+
+    it('gives entries with their forms by Bible, names in the language, and the spoken words, cached and with an ETag', async () => {
+      const app = appFor([STEPPED]);
+      const res = await request(app).get(`${url}?lang=en&v=1`);
+      expect(res.status).toBe(200);
+      expect(res.body.catalog).toEqual({
+        badge: 'test.genesis',
+        entries: [
+          { key: 'god', type: 'person', group: 'God', quiet: true, verses: [1001001, 1001003], name: 'God', forms: { 'kjv-uuid': ['God'], 'bsb-uuid': ['God', 'LORD'] } },
+          { key: 'eden', type: 'place', group: 'Places', verses: [1002008], name: 'Eden', forms: { 'kjv-uuid': ['Eden'] } },
+        ],
+        quotes: [{ key: 's1001003', section: '', verseId: 1001003, speaker: 'god', texts: { 'kjv-uuid': 'Let there be light', 'bsb-uuid': 'Let there be light, he said.' } }],
+      });
+      expect(res.headers['cache-control']).toBe('private, max-age=3600, stale-while-revalidate=86400');
+      expect(res.headers.etag).toBeTruthy();
+      expect((await request(app).get(`${url}?lang=en&v=1`).set('If-None-Match', res.headers.etag)).status).toBe(304);
+    });
+
+    it('with `bible`: only that Bible\'s forms and quote words', async () => {
+      const app = appFor([STEPPED]);
+      const res = await request(app).get(`${url}?lang=en&v=1&bible=bsb-uuid`);
+      expect(res.status).toBe(200);
+      expect(res.body.catalog.entries.map((e: { forms: unknown }) => e.forms)).toEqual([{ 'bsb-uuid': ['God', 'LORD'] }, {}]);
+      expect(res.body.catalog.quotes[0].texts).toEqual({ 'bsb-uuid': 'Let there be light, he said.' });
+      expect((await request(app).get(`${url}?bible=bad%20uuid`)).status).toBe(400);
+    });
+
+    it('names come in the language or its base language, or not at all; the catalog is the same for every language otherwise', async () => {
+      const app = appFor([STEPPED]);
+      const names = async (q: string) => (await request(app).get(`${url}${q}`)).body.catalog.entries.map((e: { name?: string }) => e.name);
+      expect(await names('?lang=pt-BR')).toEqual(['Deus', undefined]);
+      expect(await names('?lang=de')).toEqual([undefined, undefined]);
+      expect(await names('')).toEqual(['God', 'Eden']);
+    });
+
+    it('is served from memory per badge, language and version; a module without a catalog gives none; unknown or bad is 404 or 400', async () => {
+      const app = appFor([STEPPED, { ...B, abbr: 'EC', uuid: '00000000-0000-4000-8000-0000000000e4', badgeKey: 'test.other' }]);
+      const a = await request(app).get(`${url}?lang=en&v=1`);
+      const b = await request(app).get(`${url}?lang=en&v=2`);
+      expect(a.headers.etag).toBe(b.headers.etag);
+      const empty = await request(app).get('/api/explore/badges/test.other/catalog');
+      expect(empty.status).toBe(200);
+      expect(empty.body.catalog).toEqual({ badge: 'test.other', entries: [], quotes: [] });
+      const missing = await request(app).get('/api/explore/badges/nope/catalog');
+      expect(missing.status).toBe(404);
+      expect(missing.body.error.code).toBe('NOT_FOUND');
+      expect((await request(app).get(`${url}?v=abc`)).status).toBe(400);
+      expect((await request(app).get('/api/explore/badges/bad%20key/catalog')).status).toBe(400);
     });
   });
 

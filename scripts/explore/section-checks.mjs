@@ -1,333 +1,272 @@
-// The content rules for one Explore section file (format "explore-section/2", see content-format.md).
+// The content rules for Explore section files (format "explore-section/3") and catalogs ("explore-catalog/1"),
+// see content-format.md and design-content.md section 6.
 //
-// One module, used by the module builder (build-explore.mjs) and by the standalone section checker
-// (validate-section.mjs). It reads no files and opens no databases: the Bible text comes from a provider
-// the caller passes in, so it works with any SQLite binding.
+// One module, used by the module builder (build-explore.mjs), the standalone checker (validate-section.mjs) and
+// the tests. It reads no files and opens no databases: Bible text comes from a provider the caller passes in, so it
+// works with any SQLite binding. Its rules are those of round2/validate-content.mjs, which stays a standalone
+// copy; scripts/explore/make-check.mjs adds the rules that need the question makers.
 //
-//   checkSection(data, { fileName?, versesOf?, bibles?, limits? }) -> { errors, warnings, lines, stats }
+//   checkSection(data, { fileName?, versesOf?, bibles?, meta?, limits? }) -> { errors, warnings, lines, stats }
+//   checkCatalog(data, { fileName?, versesOf?, bibles?, limits? })        -> { errors, warnings, lines, stats }
 //
-//   data      the parsed section file.
-//   fileName  the file's base name; when given it must be `<badge without "kth.">.<section>.json`.
 //   versesOf  (abbr, start, end) -> [{ id, text }] in verse order, for the Bible versions in `bibles`.
-//             Without it the rules that need verse text are skipped (see the note in `lines`): that verses exist
-//             in the KJV, quote wording, wording tied to one version, usable verses for blanks, and coverage.
+//             Without it the rules that need verse text are skipped (see the note in `lines`).
 //   bibles    abbreviations the provider can answer, e.g. ['KJV', 'BSB', 'ASV']. Default ['KJV']. KJV is needed.
-//   limits    overrides of DEFAULT_LIMITS (shallow; `MAX` and `SECONDS` merge key by key), so a tiny synthetic
-//             fixture can pass with steps of six questions.
+//   meta      the section's entry in badges.json: `passages` must equal it; `steps` is the planned step count;
+//             `minutes` (65 or more = a long section) and `required` set limits.
+//   limits    overrides of DEFAULT_LIMITS (shallow; `MAX` merges key by key).
 //
-// Every message is `<where>: <what>`. The limits below stay in step with content-format.md.
+// Every message is `<where>: <what>`.
 
 export const STAGES = ['know', 'understand', 'connect', 'verses', 'check'];
-export const KINDS = ['choice', 'truefalse', 'sequence', 'match'];
-export const FILL = ['blanks', 'place', 'odd', 'who_said', 'verse_order', 'review'];
-export const HELP = ['bank', 'letters', 'none', 'verse'];
+export const RECIPES = ['order', 'names', 'closer'];
+export const VERSE_RECIPES = ['help', 'memory'];
+export const ENTRY_TYPES = ['person', 'place', 'people', 'thing'];
 
 export const DEFAULT_LIMITS = {
-  MAX: { ask: 120, say: 120, right: 40, wrong: 40, why: 120, item: 45, left: 32, pair: 36, title: 40, summary: 140 },
-  // Seconds a first try takes, by kind: the basis of the step and section minutes.
-  SECONDS: { choice: 22, truefalse: 15, sequence: 40, match: 40, place: 22, odd: 40, who_said: 20, verse_order: 45, review: 25, blanks_bank: 30, blanks_letters: 40, blanks_none: 45, blanks_verse: 75 },
-  STEP_Q: [10, 15],
-  VERSE_STEP_Q: [8, 12],
-  STEP_SECONDS: [200, 420],
-  LENGTH_EDGE: 1.6,       // the right choice may not be this many times longer (or shorter) than the average wrong one
-  LONGEST_SHARE: 0.45,    // share of choice questions whose right answer is strictly the longest
-  DUPLICATE: 0.8,         // overlap of content words: a repeat
-  NEAR: 0.62,             // overlap of content words: close
+  MAX: { ask: 120, right: 40, wrong: 40, why: 120, item: 60, title: 40, summary: 140, showVerses: 6 },
+  LIST_MIN: 6,
+  GROUP_MIN: 4,
+  LONGEST_SHARE: 0.45,
 };
 
-const words = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f’']/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-const STOP = new Set('a an and are as at be been before but by did do does for from god had has have he her him his how in into is it its no not noah of on one or out she so that the their them then these they this to was were what when where which who why will with would put order match each'.split(' '));
-const content = (s) => new Set(words(s).filter((w) => !STOP.has(w)));
-const overlap = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; for (const w of a) if (b.has(w)) n++; return n / (a.size + b.size - n); };
-export const ref = (id) => `${Math.floor(id / 1e6)}.${Math.floor(id / 1000) % 1000}:${id % 1000}`;
+// ---------------------------------------------------------------------------------------------------------------
+// Words, as in round2/lib/common.mjs
+// ---------------------------------------------------------------------------------------------------------------
+
+export const fold = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, "'");
+export const words = (s) => fold(s).replace(/'/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const STOP = new Set(`between thus whatsoever whosoever upward also all after again among any because been behold being cannot every furthermore however indeed many much neither now thereby therefore thereof therein though until while wherefore wherein whereof whether within without yes a an and are art as at be been before but by did do does doth even every for forth from go had has hast hath have he her here him himself his how i in into is it its let like may me mine more my neither no nor not now o of off on one only or our out over own saith saying said say shall shalt she so spake spoke such than that the thee their them then there thereof these they thine thing things this those thou through thy to unto up upon us very was we were what when where which who whom whose whoso why will with ye yea yet you your`.split(' '));
+export const content = (s) => words(s).filter((w) => !STOP.has(w));
+export const jaccard = (a, b) => { a = new Set(a); b = new Set(b); if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return n / (a.size + b.size - n); };
+export const ref = (id) => `${Math.floor(id / 1000) % 1000}:${id % 1000}`;
+
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[’']/g, "[’']").replace(/ /g, '\\s+').replace(/-/g, '[-\u2010-\u2014]');
+const reCache = new Map();
+/** Where a form stands in a text, as a whole word. Names match capitals; other words do not. */
+export function find(text, form, proper) {
+  const k = `${proper}|${form}`;
+  let re = reCache.get(k);
+  if (!re) reCache.set(k, (re = new RegExp(`(?<![\\p{L}\\p{N}]|[\\p{L}][-\u2010-\u2013])${esc(form)}(?![\\p{L}\\p{N}]|[-\u2010-\u2013]\\p{L})`, proper ? 'gu' : 'giu')));
+  return [...text.matchAll(re)].map((m) => ({ start: m.index, end: m.index + m[0].length, text: m[0] }));
+}
+/** The forms of an entry in one version (a version the catalog has no forms for has none). */
+export const formsFor = (e, abbr) => e.forms?.[abbr] ?? [];
+/** Where an entry stands in a verse text of one version. */
+export function hits(e, text, abbr) {
+  const proper = e.type !== 'thing';
+  const out = [];
+  for (const f of [...formsFor(e, abbr)].sort((a, b) => b.length - a.length)) for (const h of find(text, f, proper)) if (!out.some((o) => h.start < o.end && o.start < h.end)) out.push(h);
+  return out.sort((a, b) => a.start - b.start);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+
+function toolkit(versesOf, have) {
+  const errors = [], warnings = [];
+  const err = (w, m) => errors.push(`${w}: ${m}`), warn = (w, m) => warnings.push(`${w}: ${m}`);
+  const hasText = have.includes('KJV');
+  const kjv = (a, z) => (hasText ? versesOf('KJV', a, z) : []);
+  const inside = (r, set) => set.some(([a, z]) => r[0] >= a && r[1] <= z);
+  const range = (r, w) => {
+    if (!Array.isArray(r) || r.length !== 2 || !r.every(Number.isInteger)) { err(w, `${JSON.stringify(r)} is not [start, end]`); return false; }
+    if (r[1] < r[0]) { err(w, 'range ends before it starts'); return false; }
+    if (Math.floor(r[0] / 1e6) !== Math.floor(r[1] / 1e6)) { err(w, 'range crosses into another book'); return false; }
+    if (hasText) for (const id of r) if (id % 1000 !== 999 && !kjv(id, id).length) { err(w, `${ref(id)} does not exist in the KJV`); return false; }
+    return true;
+  };
+  // A little over the limit still fits (two lines on a small phone), so it is only a warning.
+  const text = (v, max, w, what) => {
+    if (typeof v !== 'string' || !v.trim()) { err(w, `${what} is empty`); return; }
+    if (v !== v.trim() || /\s\s/.test(v)) err(w, `${what} has stray spaces`);
+    if (v.length > max) (v.length > (max === 40 ? 64 : max * 1.25) ? err : warn)(w, `${what} is ${v.length} characters; the limit is ${max}`);
+    if (/\b\d{1,3}\s?:\s?\d{1,3}\b/.test(v)) err(w, `${what} gives a chapter and verse`);
+    if (/\b(KJV|BSB|ASV|NIV|ESV|King James)\b/.test(v)) err(w, `${what} names a Bible version`);
+    if (/['"]/.test(v)) warn(w, `${what} uses a straight quote`);
+    if (/\b(favour|honour|labour|neighbour|saviour|colour|centre|judgement|travell)/i.test(v)) warn(w, `${what} is not in American spelling`);
+  };
+  return { errors, warnings, err, warn, hasText, kjv, inside, range, text };
+}
+
+const mergeLimits = (o = {}) => ({ ...DEFAULT_LIMITS, ...o, MAX: { ...DEFAULT_LIMITS.MAX, ...(o.MAX ?? {}) } });
 
 export function checkSection(d, opts = {}) {
-  const { fileName, versesOf: provider } = opts;
-  const L = { ...DEFAULT_LIMITS, ...(opts.limits ?? {}), MAX: { ...DEFAULT_LIMITS.MAX, ...(opts.limits?.MAX ?? {}) }, SECONDS: { ...DEFAULT_LIMITS.SECONDS, ...(opts.limits?.SECONDS ?? {}) } };
-  const { MAX, SECONDS, STEP_Q, VERSE_STEP_Q, STEP_SECONDS, LENGTH_EDGE, LONGEST_SHARE, DUPLICATE, NEAR } = L;
+  const { fileName, versesOf: provider, meta } = opts;
+  const L = mergeLimits(opts.limits);
   const have = provider ? (opts.bibles ?? ['KJV']).map((a) => String(a).toUpperCase()) : [];
-  const hasText = have.includes('KJV');
-  const versesOf = (abbr, a, z) => (hasText ? provider(abbr, a, z) ?? [] : []);
-
-  const errors = [], warnings = [];
-  const err = (where, m) => errors.push(`${where}: ${m}`), warn = (where, m) => warnings.push(`${where}: ${m}`);
+  const versesOf = (abbr, a, z) => provider(abbr, a, z) ?? [];
+  const { errors, warnings, err, warn, hasText, kjv, inside, range, text } = toolkit(versesOf, have);
+  const { MAX } = L;
   const stats = { textChecked: hasText };
   if (!d || typeof d !== 'object' || Array.isArray(d)) return { errors: ['file: not a JSON object'], warnings, lines: [], stats };
 
   // ---- head ----
-  if (d.format !== 'explore-section/2') err('file', `format is ${JSON.stringify(d.format)}, not "explore-section/2"`);
+  if (d.format !== 'explore-section/3') err('file', `format is ${JSON.stringify(d.format)}, not "explore-section/3"`);
   for (const k of ['badge', 'section', 'title', 'lang']) if (typeof d[k] !== 'string' || !d[k].trim()) err('file', `"${k}" is missing`);
   if (!/^[a-z0-9-]+$/.test(d.section ?? '')) err('file', 'section key may hold only a-z, 0-9 and "-"');
   if (!/^[a-z0-9.-]+$/.test(d.badge ?? '')) err('file', 'badge key may hold only a-z, 0-9, "." and "-"');
   if (fileName !== undefined) {
     const wantName = `${String(d.badge).replace(/^kth\./, '')}.${d.section}.json`;
-    if (fileName !== wantName) err('file', `file name should be ${wantName}`);
+    if (fileName !== wantName) err('file', `name should be ${wantName}`);
   }
   if (!Number.isInteger(d.revision) || d.revision < 1) err('file', 'revision must be 1 or more');
-
-  // ---- ranges ----
-  const goodRange = (r, where) => {
-    if (!Array.isArray(r) || r.length !== 2 || !r.every(Number.isInteger)) { err(where, `${JSON.stringify(r)} is not [start, end]`); return false; }
-    const [a, z] = r;
-    if (z < a) { err(where, `range ${ref(a)} to ${ref(z)} ends before it starts`); return false; }
-    if (Math.floor(a / 1e6) !== Math.floor(z / 1e6)) { err(where, 'range crosses into another book'); return false; }
-    if (hasText) {
-      if (!versesOf('KJV', a, a).length) { err(where, `${ref(a)} does not exist in the KJV`); return false; }
-      if (z % 1000 !== 999 && !versesOf('KJV', z, z).length) { err(where, `${ref(z)} does not exist in the KJV`); return false; }
-    }
-    return true;
-  };
-  const list = (v, where, need = true) => {
-    if (!Array.isArray(v)) { if (need || v !== undefined) err(where, 'must be a list of ranges'); return []; }
-    if (need && !v.length) err(where, 'needs at least one range');
-    return v.filter((r) => goodRange(r, where));
-  };
-  const inside = (r, set) => set.some(([a, z]) => r[0] >= a && r[1] <= z);
-  const passages = list(d.passages, 'passages');
-  const connected = (d.connected ?? []).map((c, i) => (goodRange(c?.range, `connected[${i}]`) ? c.range : null)).filter(Boolean);
-  for (const [role, need] of [['reading', false], ['keyVerses', true], ['noBlank', false]]) {
-    for (const r of list(d[role], role, need)) if (!inside(r, passages)) err(role, `${ref(r[0])} lies outside the passage`);
-  }
-  const verseCount = hasText ? new Set(passages.flatMap(([a, z]) => versesOf('KJV', a, z).map((v) => v.id))).size : null;
-
-  // ---- text ----
-  const text = (v, max, where, what, min = 1) => {
-    if (typeof v !== 'string' || v.trim().length < min) { err(where, `${what} is empty`); return ''; }
-    if (v !== v.trim() || /\s\s/.test(v)) err(where, `${what} has stray spaces`);
-    if (v.length > max) err(where, `${what} is ${v.length} characters; the limit is ${max}`);
-    if (/\b\d{1,3}\s?:\s?\d{1,3}\b/.test(v)) err(where, `${what} gives a chapter and verse`);
-    if (/\b(what|which) (chapter|verse) (is|has|was|says|tells)\b/i.test(v)) err(where, `${what} asks for a chapter or verse`);
-    if (/\b(KJV|BSB|ASV|NIV|ESV|King James|translation)\b/i.test(v)) err(where, `${what} names a Bible version`);
-    if (/['"]/.test(v)) warn(where, `${what} uses a straight quote; use ’ “ ”`);
-    if (/<|&[a-z]+;/i.test(v)) err(where, `${what} holds markup`);
-    return v;
-  };
+  if (meta && JSON.stringify(d.passages) !== JSON.stringify(meta.passages)) err('passages', 'differ from badges.json');
   text(d.title, MAX.title, 'title', 'title');
-  if (d.summary !== undefined) text(d.summary, MAX.summary, 'summary', 'summary');
-
-  // ---- points, people, quotes ----
-  const seenPoints = new Set();
-  for (const p of d.points ?? []) {
-    const w = `point ${p.key}`;
-    if (!p.key || seenPoints.has(p.key)) err(w, 'key is missing or used twice');
-    seenPoints.add(p.key);
-    if (goodRange(p.range, w) && !inside(p.range, passages)) err(w, 'lies outside the passage');
-    if (p.title !== undefined) text(p.title, MAX.item, w, 'title');
-  }
-  if ((d.points ?? []).length < 3) err('points', 'at least three are needed');
-  const seenQuotes = new Set();
-  for (const q of d.quotes ?? []) {
-    const w = `quote ${q.key}`;
-    if (!q.key || seenQuotes.has(q.key)) err(w, 'key is missing or used twice');
-    seenQuotes.add(q.key);
-    const name = d.people?.[q.speaker];
-    if (!name) { err(w, `speaker "${q.speaker}" has no name in people`); continue; }
-    if (!goodRange([q.verse, q.verse], w)) continue;
-    if (!inside([q.verse, q.verse], passages)) err(w, 'lies outside the passage');
-    if (!q.whole === !q.text) err(w, 'needs either "whole": true or "text" by version, not both');
-    for (const abbr of have) {
-      const verse = versesOf(abbr, q.verse, q.verse)[0]?.text;
-      if (!verse) { err(w, `${abbr} lacks ${ref(q.verse)}`); continue; }
-      const said = q.whole ? verse : q.text?.[abbr];
-      if (!said) { warn(w, `no text for ${abbr}: not asked in that version`); continue; }
-      if (!q.whole && !words(verse).join(' ').includes(words(said).join(' '))) err(w, `${abbr} text is not word for word in the verse`);
-      if (words(said).join(' ').match(new RegExp(`\\b${words(name).join(' ')}\\b`))) err(w, `${abbr} text names the speaker`);
-      if (q.whole && /\b(said|saying|spake|spoke|answered)\b/i.test(verse)) err(w, `${abbr} verse is not spoken words alone`);
-    }
+  if (d.summary) text(d.summary, MAX.summary, 'summary', 'summary');
+  const pass = Array.isArray(d.passages) ? d.passages.filter((r) => range(r, 'passages')) : [];
+  if (!Array.isArray(d.passages) || !d.passages.length) err('passages', 'needs at least one range');
+  const conn = (d.connected ?? []).map((c, i) => (range(c?.range, `connected ${i + 1}`), c?.range)).filter(Boolean);
+  for (const role of ['keyVerses', 'noBlank', 'reading']) for (const r of d[role] ?? []) if (range(r, role) && !inside(r, pass)) err(role, `${ref(r[0])} lies outside the passage`);
+  const key = (d.keyVerses ?? []).flatMap((r) => (Array.isArray(r) && r.every(Number.isInteger) ? kjv(r[0], r[1]) : []));
+  if (hasText) {
+    if (key.length < 3 || key.length > 9) warn('keyVerses', `${key.length} verses; 3 to 6 are wanted`);
+    if (!key.some((v) => words(v.text).length <= 25)) warn('keyVerses', 'none has 25 words or fewer');
   }
 
   // ---- steps ----
   const steps = Array.isArray(d.steps) ? d.steps : [];
-  const stepBy = new Map();
-  let lastStage = 0;
+  const keys = new Set(), know = steps.filter((s) => s?.stage === 'know');
+  let last = 0;
   for (const s of steps) {
-    const w = `step ${s.key}`;
-    if (!/^[a-z0-9-]+$/.test(s.key ?? '') || stepBy.has(s.key)) err(w, 'key is missing, badly formed or used twice');
-    stepBy.set(s.key, s);
-    const at = STAGES.indexOf(s.stage);
-    if (at < 0) err(w, `unknown stage "${s.stage}"`); else if (at < lastStage) err(w, `stage "${s.stage}" comes after a later stage`); else lastStage = at;
-    text(s.title, MAX.title, w, 'title');
-    for (const r of list(s.range, w)) if (!inside(r, passages)) err(w, 'range lies outside the passage');
-    for (const f of s.fill ?? []) {
-      if (!FILL.includes(f.kind)) err(w, `unknown fill kind "${f.kind}"`);
-      if (!Number.isInteger(f.count) || f.count < 1) err(w, 'fill count must be 1 or more');
-      if (f.kind === 'blanks' && !HELP.includes(f.help)) err(w, `blanks need help: ${HELP.join(', ')}`);
-      if (f.kind === 'review' && s.stage !== 'check') err(w, 'review fill belongs in the section check');
-      if (f.kind === 'who_said' && (d.quotes ?? []).length < f.count) err(w, 'asks for more quotes than there are');
-      if (f.kind === 'who_said' && new Set((d.quotes ?? []).map((q) => q.speaker)).size < 2) err(w, 'who_said needs two or more speakers in the section');
+    const w = `step ${s?.key}`;
+    if (!/^[a-z0-9-]+$/.test(s?.key ?? '') || keys.has(s.key)) err(w, 'key missing, badly formed or used twice');
+    keys.add(s?.key);
+    const at = STAGES.indexOf(s?.stage);
+    if (at < 0) err(w, `unknown stage "${s?.stage}"`); else if (at < last) err(w, 'comes after a later stage'); else last = at;
+    if (s?.stage === 'understand' && !RECIPES.includes(s.recipe)) err(w, `recipe must be ${RECIPES.join(', ')}`);
+    if (s?.stage === 'verses' && !VERSE_RECIPES.includes(s.recipe)) err(w, 'recipe must be help or memory');
+    if (s?.stage === 'know') {
+      text(s.title, MAX.title, w, 'title');
+      if (!Array.isArray(s.range)) err(w, 'range must be a list of ranges');
+      else for (const r of s.range) if (range(r, w) && !inside(r, pass)) err(w, 'range lies outside the passage');
     }
   }
-  if (steps.filter((s) => s.stage === 'check').length !== 1 || steps.at(-1)?.stage !== 'check') err('steps', 'exactly one check step, the last one');
-  if (!steps.some((s) => s.stage === 'know')) err('steps', 'no "know" step');
-  if (steps.length !== d.target?.steps) err('steps', `${steps.length} steps, but target.steps is ${d.target?.steps}`);
-
-  // Places in the passage come from the titles of the "know" steps.
-  const know = steps.filter((s) => s.stage === 'know');
-  if (steps.some((s) => (s.fill ?? []).some((f) => f.kind === 'place')) && know.length < 3) err('steps', '"place" needs three or more know steps');
-
-  // ---- questions ----
-  const ids = new Set(), sets = [], perStep = new Map(steps.map((s) => [s.key, []]));
-  const count = {}, tiers = { 1: 0, 2: 0, 3: 0 }, covered = new Set();
-  let longest = 0, shortest = 0, choices = 0, yes = 0, tf = 0, typed = 0;
-  // Runs of six words that are in one version only tie a question to that version.
-  const grams = {};
+  if (steps.at(-1)?.stage !== 'check' || steps.filter((s) => s?.stage === 'check').length !== 1) err('steps', 'exactly one check step, the last one');
+  if (meta && steps.length !== meta.steps) warn('steps', `${steps.length} steps; badges.json says ${meta.steps}`);
+  if (new Set(know.map((s) => words(s.title ?? '').join(' '))).size !== know.length) err('steps', 'two know steps have the same title');
   if (hasText) {
-    for (const abbr of have) {
-      grams[abbr] = new Set();
-      for (const [a, z] of [...passages, ...connected]) for (const v of versesOf(abbr, a, z)) { const t = words(v.text); for (let i = 0; i + 6 <= t.length; i++) grams[abbr].add(t.slice(i, i + 6).join(' ')); }
-    }
-  }
-  const versionBound = (s) => {
-    if (!hasText) return null;
-    const t = words(s);
-    for (let i = 0; i + 6 <= t.length; i++) { const g = t.slice(i, i + 6).join(' '); const has = Object.keys(grams).filter((a) => grams[a].has(g)); if (has.length === 1) return `${has[0]} only: "${g}"`; }
-    return null;
-  };
-  for (const q of d.questions ?? []) {
-    const w = `question ${q.id}`;
-    if (!/^q\d{3}$/.test(q.id ?? '')) err(w, 'id must look like q001');
-    if (ids.has(q.id)) err(w, 'id used twice');
-    ids.add(q.id);
-    if (!stepBy.has(q.step)) err(w, `step "${q.step}" does not exist`); else perStep.get(q.step).push(q);
-    if (!KINDS.includes(q.kind)) { err(w, `unknown kind "${q.kind}"`); continue; }
-    count[q.kind] = (count[q.kind] ?? 0) + 1;
-    if (![1, 2, 3].includes(q.tier)) err(w, 'tier must be 1, 2 or 3'); else tiers[q.tier]++;
-    const stepRange = stepBy.get(q.step)?.range ?? [];
-    let anyOut = false;
-    for (const r of list(q.verses, w)) {
-      if (inside(r, passages)) {
-        if (hasText) for (const v of versesOf('KJV', r[0], r[1])) covered.add(v.id);
-      } else if (inside(r, connected)) anyOut = true;
-      else err(w, `${ref(r[0])} is neither in the passage nor marked as connected`);
-    }
-    if (stepBy.get(q.step)?.stage === 'know' && !(q.verses ?? []).some((r) => inside(r, stepRange))) err(w, 'no supporting verse lies in its step');
-    if (anyOut && !q.show) err(w, 'a question on a connected passage must "show" it');
-    if (q.show !== undefined && goodRange(q.show, w)) {
-      if (!inside(q.show, passages) && !inside(q.show, connected)) err(w, 'shown verses are neither in the passage nor connected');
-      if (hasText && versesOf('KJV', q.show[0], q.show[1]).length > 3) err(w, 'shows more than three verses');
-    }
-    if (anyOut && stepBy.get(q.step)?.stage !== 'connect') warn(w, 'a connected passage outside a connect step');
-    if (q.spare !== undefined && q.spare !== true) err(w, 'spare may only be true');
-    text(q.why, MAX.why, w, 'why', 8);
-
-    let key = '';
-    if (q.kind === 'truefalse') {
-      text(q.say, MAX.say, w, 'say');
-      if (typeof q.answer !== 'boolean') err(w, 'answer must be true or false');
-      tf++; if (q.answer) yes++;
-      if (/\b(not|never|no)\b/i.test(q.say ?? '') && /\b(not|never|no)\b.*\b(not|never|no|nothing)\b/i.test(q.say)) err(w, 'double negative');
-      key = q.say;
-    } else text(q.ask, MAX.ask, w, 'ask');
-
-    if (q.kind === 'choice') {
-      choices++;
-      text(q.right, MAX.right, w, 'right');
-      if (!Array.isArray(q.wrong) || q.wrong.length !== 3) { err(w, 'needs exactly three wrong choices'); continue; }
-      q.wrong.forEach((x) => text(x, MAX.wrong, w, 'wrong choice'));
-      const all = [q.right, ...q.wrong].map((x) => words(x).join(' '));
-      if (new Set(all).size !== 4) err(w, 'two choices are the same');
-      if ([q.right, ...q.wrong].some((x) => /\b(all|none|both) of (these|the above)\b/i.test(x))) err(w, '"all/none of these" is not allowed');
-      const lens = q.wrong.map((x) => x.length), avg = lens.reduce((a, b) => a + b, 0) / 3, r = String(q.right).length;
-      if (r > Math.max(...lens)) longest++;
-      if (r < Math.min(...lens)) shortest++;
-      if (r > 14 && r > avg * LENGTH_EDGE) err(w, `right answer (${r}) is much longer than the others (${Math.round(avg)})`);
-      if (avg > 14 && r < avg / LENGTH_EDGE) warn(w, `right answer (${r}) is much shorter than the others (${Math.round(avg)})`);
-      const inAsk = [...content(q.right)].filter((x) => content(q.ask).has(x) && !q.wrong.some((y) => content(y).has(x)));
-      if (inAsk.length) warn(w, `the question already holds a word of the right answer: ${inAsk.join(', ')}`);
-      if (q.typed !== undefined) {
-        typed++;
-        if (!Array.isArray(q.typed) || !q.typed.length) err(w, 'typed must be a list of accepted answers');
-        else {
-          if (q.typed.some((x) => words(x).length > 5)) err(w, 'a typed answer may have at most five words');
-          if (!q.typed.map((x) => words(x).join(' ')).includes(words(q.right).join(' '))) err(w, 'typed must accept the right answer as written');
-          for (const x of q.wrong) if (q.typed.map((y) => words(y).join(' ')).includes(words(x).join(' '))) err(w, `typed also accepts the wrong choice "${x}"`);
-        }
-      }
-      key = `${q.ask} ${q.right}`;
-    }
-    if (q.kind === 'sequence') {
-      const it = q.items ?? [];
-      if (it.length < 3 || it.length > 5) err(w, 'needs three to five items');
-      if (new Set(it.map((x) => words(x.text).join(' '))).size !== it.length) err(w, 'two items are the same');
-      it.forEach((x, i) => {
-        text(x.text, MAX.item, w, 'item');
-        if (!goodRange(x.verses, w)) return;
-        if (!inside(x.verses, passages) && !inside(x.verses, connected)) err(w, `item "${x.text}" lies outside the passage`);
-        if (i && it[i - 1].verses?.[0] >= x.verses[0]) (q.time ? warn : err)(w, `items "${it[i - 1].text}" and "${x.text}" are not in the order of the text (set "time": true if the text tells them out of order)`);
-      });
-      key = it.map((x) => x.text).join(' ');
-    }
-    if (q.kind === 'match') {
-      const ps = q.pairs ?? [];
-      if (ps.length < 3 || ps.length > 4) err(w, 'needs three or four pairs');
-      for (const p of ps) { if (!Array.isArray(p) || p.length !== 2) { err(w, 'a pair is [left, right]'); continue; } text(p[0], MAX.left, w, 'left side'); text(p[1], MAX.pair, w, 'right side'); }
-      for (const side of [0, 1]) if (new Set(ps.map((p) => words(p?.[side]).join(' '))).size !== ps.length) err(w, 'the same text appears twice on one side, so more than one match is right');
-      key = ps.flat().join(' ');
-    }
-    for (const s of [q.ask, q.say, q.right, ...(q.wrong ?? []), ...(q.items ?? []).map((x) => x.text), ...(q.pairs ?? []).flat()]) { const b = s && versionBound(s); if (b) warn(w, `wording tied to one version (${b})`); }
-    const set = content(key);
-    for (const o of sets) {
-      if (o.kind !== q.kind) continue;
-      const sim = overlap(set, o.set);
-      const sameAnswer = q.kind !== 'choice' || words(q.right).join(' ') === words(o.right).join(' ');
-      if (sim >= DUPLICATE && sameAnswer) err(w, `repeats question ${o.id}`);
-      else if (sim >= NEAR) warn(w, `is close to question ${o.id}`);
-    }
-    sets.push({ id: q.id, kind: q.kind, set, right: q.right });
+    const all = pass.flatMap(([a, z]) => kjv(a, z).map((v) => v.id));
+    const cover = new Map();
+    for (const s of know) for (const [a, z] of Array.isArray(s.range) ? s.range : []) for (const id of all) if (id >= a && id <= z) cover.set(id, (cover.get(id) ?? 0) + 1);
+    const gaps = all.filter((id) => !cover.has(id)), twice = all.filter((id) => cover.get(id) > 1);
+    if (gaps.length) (meta?.required ? warn : err)('steps', `no know step covers ${gaps.length} verses, from ${ref(gaps[0])}`);
+    if (twice.length) err('steps', `two know steps cover ${ref(twice[0])}`);
+    stats.verseCount = all.length;
   }
 
-  // ---- whole file ----
-  const authored = (d.questions ?? []).filter((q) => !q.spare).length; // spares are asked in replays only
-  let generated = 0, seconds = 0, madeOfBank = 0;
-  const rows = [];
-  const perStepStats = [];
-  for (const s of steps) {
-    const own = perStep.get(s.key).filter((q) => !q.spare), fill = s.fill ?? [];
-    const gen = fill.reduce((a, f) => a + (f.count || 0), 0);
-    const sec = own.reduce((a, q) => a + (SECONDS[q.kind] ?? 25), 0) + fill.reduce((a, f) => a + f.count * (SECONDS[f.kind === 'blanks' ? `blanks_${f.help}` : f.kind] ?? 25), 0);
-    generated += gen; seconds += sec;
-    madeOfBank += fill.filter((f) => f.kind !== 'review').reduce((a, f) => a + (f.count || 0), 0);
-    perStepStats.push({ key: s.key, stage: s.stage, written: own.length, made: gen, seconds: sec });
-    const n = own.length + gen, [lo, hi] = s.stage === 'verses' ? VERSE_STEP_Q : STEP_Q;
-    if (n < lo || n > hi) err(`step ${s.key}`, `${n} questions; ${lo} to ${hi} are wanted`);
-    if (sec < STEP_SECONDS[0] || sec > STEP_SECONDS[1]) warn(`step ${s.key}`, `about ${Math.round(sec / 6) / 10} minutes; 3.5 to 7 are wanted`);
-    if (s.stage !== 'verses' && own.length && new Set([...own.map((q) => q.kind), ...fill.map((f) => f.kind)]).size < 3) warn(`step ${s.key}`, 'fewer than three kinds of question');
-    // Blanks need enough different verses: each verse once per level of help.
+  // ---- list ----
+  const items = Array.isArray(d.list?.items) ? d.list.items : [], seen = new Set();
+  if (!['events', 'thoughts'].includes(d.list?.type)) err('list', 'type must be events or thoughts');
+  if (items.length < L.LIST_MIN) err('list', `${items.length} items; six or more are needed`);
+  items.forEach((e, i) => {
+    const w = `item ${e?.key}`;
+    if (!e?.key || seen.has(e.key)) err(w, 'key missing or used twice');
+    seen.add(e?.key);
+    text(e?.text, MAX.item, w, 'text');
+    if (!range(e?.verses, w)) return;
+    if (!inside(e.verses, pass)) err(w, 'lies outside the passage');
+    const p = items[i - 1];
+    if (p?.verses && !e.unordered && !p.unordered) {
+      if (e.verses[0] < p.verses[0]) err(w, `comes before ${p.key} in the text; reorder, or mark it "unordered"`);
+      else if (e.verses[0] <= p.verses[1]) warn(w, `shares verses with ${p.key}: neither is asked by verse, and they are never compared`);
+    }
+    for (const x of items.slice(0, i)) if (jaccard(content(x.text ?? ''), content(e.text ?? '')) > 0.7) warn(w, `reads much like ${x.key}`);
+  });
+
+  // ---- written questions ----
+  const ids = new Set(), questions = Array.isArray(d.questions) ? d.questions : [];
+  const limit = (meta?.minutes ?? 0) >= 65 ? 25 : 12;
+  let longest = 0;
+  for (const q of questions) {
+    const w = `question ${q?.id}`;
+    if (!/^q\d{3}$/.test(q?.id ?? '') || ids.has(q.id)) err(w, 'id must look like q001 and be used once');
+    ids.add(q?.id);
+    if (!keys.has(q?.step)) err(w, `step "${q?.step}" does not exist`);
+    if (q?.kind !== 'choice') err(w, 'only choice questions are written now');
+    if (![1, 2, 3].includes(q?.tier)) err(w, 'tier must be 1, 2 or 3');
+    for (const r of q?.verses ?? []) if (range(r, w) && !inside(r, pass) && !inside(r, conn)) err(w, `${ref(r[0])} is neither in the passage nor connected`);
+    if (!q?.verses?.length) err(w, 'no supporting verses');
+    if ((q?.verses ?? []).some((r) => !inside(r, pass)) && !q.show) err(w, 'a question on a connected passage must show it');
+    if (q?.show && range(q.show, w) && hasText) {
+      const n = kjv(q.show[0], q.show[1]).length;
+      if (n > MAX.showVerses) err(w, `shows ${n} verses`); else if (n > 3) warn(w, `shows ${n} verses; three or fewer read better`);
+    }
+    text(q?.ask, MAX.ask, w, 'ask'); text(q?.right, MAX.right, w, 'right'); text(q?.why, MAX.why, w, 'why');
+    if (!Array.isArray(q?.wrong) || q.wrong.length !== 3) { err(w, 'needs exactly three wrong choices'); continue; }
+    q.wrong.forEach((x) => text(x, MAX.wrong, w, 'wrong choice'));
+    if (new Set([q.right, ...q.wrong].map((x) => words(x).join(' '))).size !== 4) err(w, 'two choices are the same');
+    const lens = q.wrong.map((x) => String(x).length);
+    if (String(q.right).length > Math.max(...lens)) longest++;
+    if (String(q.right).length > 14 && String(q.right).length > (lens.reduce((a, b) => a + b) / 3) * 1.6) warn(w, 'right answer is much longer than the others');
+    const leak = content(q.right).filter((x) => content(q.ask ?? '').includes(x) && !q.wrong.some((y) => content(y).includes(x)));
+    if (leak.length) warn(w, `the question holds a word of the answer: ${leak.join(', ')}`);
+    for (const o of questions) if (o !== q && ids.has(o.id) && jaccard(content(`${o.ask} ${o.right}`), content(`${q.ask} ${q.right}`)) > 0.75) err(w, `repeats ${o.id}`);
+  }
+  if (questions.length > limit) warn('questions', `${questions.length} written; ${limit} at most are wanted`);
+  if (questions.length > 5 && longest / questions.length > L.LONGEST_SHARE) warn('questions', `the right choice is the longest in ${longest} of ${questions.length}`);
+
+  // ---- quotes ----
+  for (const q of d.quotes ?? []) {
+    const w = `quote ${q?.key}`;
+    if (!d.people?.[q?.speaker]) err(w, `speaker "${q?.speaker}" has no name in people`);
+    if (!inside([q?.verse, q?.verse], pass)) err(w, 'lies outside the passage');
+    if (!hasText) continue;
+    for (const v of have) {
+      const t = versesOf(v, q.verse, q.verse)[0]?.text ?? '';
+      if (/\b(said|saith|answered|spake)\b/i.test(t.split(/[,:]/)[0])) err(w, `${v} verse is not spoken words alone`);
+      if (d.people?.[q.speaker] && find(t, d.people[q.speaker], true).length) warn(w, `${v} verse names the speaker`);
+    }
+  }
+
+  const lines = [`${d.badge}/${d.section}: ${stats.verseCount ?? '?'} verses, ${steps.length} steps, ${items.length} ${d.list?.type ?? 'list items'}, ${questions.length} written`];
+  if (!hasText) lines.push('  note: no Bible text was given, so these were not checked: that verses exist, key verses, step coverage, shown verses, quote wording');
+  Object.assign(stats, { steps: steps.length, written: questions.length, listItems: items.length, minutes: meta?.minutes });
+  return { errors, warnings: [...new Set(warnings)], lines, stats };
+}
+
+export function checkCatalog(d, opts = {}) {
+  const { fileName, versesOf: provider } = opts;
+  const L = mergeLimits(opts.limits);
+  const have = provider ? (opts.bibles ?? ['KJV']).map((a) => String(a).toUpperCase()) : [];
+  const versesOf = (abbr, a, z) => provider(abbr, a, z) ?? [];
+  const { errors, warnings, err, warn, hasText } = toolkit(versesOf, have);
+  const stats = { textChecked: hasText };
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return { errors: ['file: not a JSON object'], warnings, lines: [], stats };
+  if (d.format !== 'explore-catalog/1') err('file', `format is ${JSON.stringify(d.format)}, not "explore-catalog/1"`);
+  for (const k of ['badge', 'lang']) if (typeof d[k] !== 'string' || !d[k].trim()) err('file', `"${k}" is missing`);
+  if (fileName !== undefined && typeof d.badge === 'string') {
+    const wantName = `${d.badge.replace(/^kth\./, '')}.json`;
+    if (fileName !== wantName) err('file', `name should be ${wantName}`);
+  }
+  const entries = Array.isArray(d.entries) ? d.entries : [], numbers = Array.isArray(d.numbers) ? d.numbers : [], quotes = Array.isArray(d.quotes) ? d.quotes : [];
+  const keys = new Map();
+  for (const e of [...entries, ...numbers]) { if (keys.has(e.key)) err(e.key, 'key used twice'); keys.set(e.key, e); if (!e.verses?.length) err(e.key, 'no verses'); }
+  const groups = {};
+  const textOf = (v, id) => versesOf(v, id, id)[0]?.text;
+  for (const e of entries) {
+    if (!ENTRY_TYPES.includes(e.type)) err(e.key, `unknown type ${e.type}`);
+    if (!e.group) err(e.key, 'no group');
+    if (e.same && !keys.has(e.same)) err(e.key, `same: "${e.same}" does not exist`);
+    if (e.same && keys.get(e.same)?.same) err(e.key, `same must name the main entry, not "${e.same}"`);
+    for (const k of e.kin ?? []) if (!keys.has(k)) err(e.key, `kin: "${k}" does not exist`);
     if (hasText) {
-      for (const f of fill.filter((x) => x.kind === 'blanks')) {
-        const pool = (f.from === 'key' ? d.keyVerses : s.range) ?? [];
-        const usable = new Set(pool.flatMap(([a, z]) => versesOf('KJV', a, z).filter((v) => words(v.text).length >= 6 && !(d.noBlank ?? []).some(([x, y]) => v.id >= x && v.id <= y)).map((v) => v.id))).size;
-        if (usable < f.count) err(`step ${s.key}`, `${f.count} blanks (${f.help}) but only ${usable} usable verses`);
-        if (f.help === 'verse') {
-          const short = pool.flatMap(([a, z]) => versesOf('KJV', a, z)).filter((v) => words(v.text).length <= 25).length;
-          if (short < f.count) err(`step ${s.key}`, `${f.count} whole verses but only ${short} have 25 words or fewer`);
-        }
-      }
+      const none = (e.verses ?? []).filter((id) => !have.some((v) => hits(e, textOf(v, id) ?? '', v).length));
+      if (none.length) err(e.key, `no form of it stands in ${none.slice(0, 5).map(ref).join(', ')}`);
     }
-    rows.push(`  ${String(s.key).padEnd(12)} ${String(s.stage).padEnd(10)} ${String(own.length).padStart(3)} written ${String(gen).padStart(3)} made  ${(sec / 60).toFixed(1).padStart(4)} min`);
+    for (const v of have) if (!e.forms?.[v]?.length) warn(e.key, `no form in ${v}: not asked there`);
+    if (!e.quiet) for (const g of [e.group, e.also].filter(Boolean)) (groups[`${e.type}/${g}`] ??= new Set()).add(e.same ?? e.key);
   }
-  if (choices && longest / choices > LONGEST_SHARE) err('questions', `the right choice is the longest in ${longest} of ${choices}; at most ${Math.round(LONGEST_SHARE * 100)}% is allowed`);
-  if (choices && shortest / choices > LONGEST_SHARE) warn('questions', `the right choice is the shortest in ${shortest} of ${choices}`);
-  if (tf >= 6 && (yes / tf < 0.4 || yes / tf > 0.6)) err('questions', `${yes} of ${tf} statements are true; keep it between 40% and 60%`);
-  if (authored && tf / authored > 0.35) warn('questions', `${tf} of ${authored} are true or false; keep it to a third`);
-  if (authored && typed / authored < 0.1) warn('questions', `only ${typed} questions have typed answers; aim for one in ten or more`);
-  if (authored && tiers[1] / authored > 0.65) warn('questions', 'over 65% are tier 1; add harder ones');
-  const minutes = seconds / 60; // first tries only; missed questions that return add about a tenth
-  if (d.target?.minutes && Math.abs(minutes - d.target.minutes) / d.target.minutes > 0.2) warn('target', `about ${Math.round(minutes)} minutes; the target is ${d.target.minutes}`);
-  if (hasText) {
-    const all = passages.flatMap(([a, z]) => versesOf('KJV', a, z).map((v) => v.id));
-    const bare = all.filter((id) => !covered.has(id));
-    if (bare.length && verseCount < 120) // a long passage or an overview cannot ask about every verse
-      (bare.length / all.length > 0.15 ? warn : (w, m) => rows.push(`  note: ${m}`))('coverage', `no written question on ${bare.length} of ${all.length} verses: ${bare.slice(0, 12).map(ref).join(', ')}${bare.length > 12 ? ' ...' : ''}`);
+  for (const [g, s] of Object.entries(groups)) if (s.size < L.GROUP_MIN) warn(g, `only ${s.size} different entries; four are needed${/^thing/.test(g) ? ', so none of them is asked' : ''}`);
+  for (const q of quotes) {
+    if (!keys.has(q.speaker)) err(q.key, `speaker "${q.speaker}" is not an entry`);
+    if (!hasText) continue;
+    for (const [v, t] of Object.entries(q.text ?? {})) {
+      if (!have.includes(v.toUpperCase())) continue;
+      if (!words(textOf(v.toUpperCase(), q.verse) ?? '').join(' ').includes(words(t).join(' '))) err(q.key, `${v} text is not word for word in the verse`);
+    }
   }
-
-  const lines = [
-    `${d.badge}/${d.section}: "${d.title}", ${hasText ? verseCount : '?'} verses`,
-    `  ${steps.length} steps, ${authored + generated} questions (${authored} written, ${generated} made from the Bible text), about ${Math.round(minutes)} minutes (target ${d.target?.minutes})`,
-    `  kinds: ${Object.entries(count).map(([k, n]) => `${k} ${n}`).join(', ')}; tiers: ${tiers[1]}/${tiers[2]}/${tiers[3]}; true ${yes} of ${tf}; typed ${typed}; right choice longest in ${longest}, shortest in ${shortest}, of ${choices}`,
-    ...rows,
-  ];
-  if (!hasText) lines.push('  note: no Bible text was given, so these were not checked: that verses exist, quote wording, wording tied to one version, usable verses for blanks, coverage');
-  Object.assign(stats, { steps: steps.length, written: authored, spare: (d.questions ?? []).length - authored, made: generated, madeFromBank: madeOfBank, minutes, verseCount, perStep: perStepStats });
-  return { errors, warnings, lines, stats };
+  const lines = [`${d.badge}: ${entries.length} entries, ${numbers.length} numbers, ${quotes.length} quotes`];
+  if (!hasText) lines.push('  note: no Bible text was given, so these were not checked: forms standing in their verses, quote wording');
+  Object.assign(stats, { entries: entries.length, numbers: numbers.length, quotes: quotes.length });
+  return { errors, warnings: [...new Set(warnings)], lines, stats };
 }

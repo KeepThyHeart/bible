@@ -4,10 +4,12 @@
 //   node scripts/explore/build-explore.mjs --content <folder | json> --art <dir> --out <db>
 //        [--bibles <dir> | --modules-dir <dir>] [--bible-uuid ABBR=uuid ...] [--abbreviation EXPLORE] [--uuid <uuid>]
 //        [--content-version 1] [--license SPDX] [--dev-partial] [--limits <json | file>]
+//        [--skip-make-check] [--makers <module>] [--seeds 2]
 //
-//   --content <folder>   the stepped format: badges.json + sections/<book>.<section>.json (strict: every listed
-//                        section has exactly one file and the reverse). A .json file is the older single-file format
-//                        (activities, no steps).
+//   --content <folder>   the stepped format: badges.json (explore-badges/2) + sections/<book>.<section>.json
+//                        (explore-section/3) + catalogs/<book>.json (explore-catalog/1) (strict: every listed
+//                        section has exactly one file and the reverse, and every badge has its catalog). A .json
+//                        file is the older single-file format (activities, no steps).
 //   --bibles <dir>       the folder with bible_*.db (same as --modules-dir): module uuids and verse text, so the
 //                        rules that need verse text run. Without it they are skipped and the build says so.
 //   --dev-partial        folders only; for development, never for release. Sections without a file are left out of
@@ -15,6 +17,9 @@
 //                        is printed as a note and the module's content version ends in "-partial".
 //   --check-bibles A,B   the versions the section rules check text against (default KJV,BSB,ASV; KJV is required).
 //   --limits <json|file> overrides of the section rules (a small test fixture needs fewer questions per step).
+//   --makers <module>    the question makers for the rule "every section is made in KJV, BSB and ASV with two seeds"
+//                        (default: the compiled core makers; see make-check.mjs). Without any the rule is skipped, with
+//                        a note. --skip-make-check leaves it out on purpose (small fixtures).
 //
 // Also importable: `buildExplore(options)` and `checkContent(content, options)`.
 // The schema comment block at the end of packages/core/sql/schemas/initial/Explore.sql lists the checks this
@@ -26,6 +31,7 @@ import { existsSync, readFileSync, readdirSync, renameSync, rmSync, mkdirSync, s
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assembleFolder, readContentDir, reviewMinutesFor } from './content-folder.mjs';
+import { loadMakers } from './make-check.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCHEMA_PATH = join(repoRoot, 'packages', 'core', 'sql', 'schemas', 'initial', 'Explore.sql');
@@ -99,8 +105,9 @@ export function bibleDirVerseText(bibles) {
     if (!st) { const db = openDb(b.file, { readonly: true }); st = { db, one: db.prepare('SELECT text FROM bible_verse WHERE verse_id = ?'), range: db.prepare('SELECT verse_id AS id, text FROM bible_verse WHERE verse_id BETWEEN ? AND ? ORDER BY verse_id') }; open.set(b.file, st); }
     return st[key];
   };
-  const verseText = (abbr, verseId) => stmt(abbr, null, 'one')?.get(verseId)?.text;
-  const versesOf = (abbr, a, z) => stmt(abbr, null, 'range')?.all(a, z) ?? [];
+  const clean = (t) => String(t).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+  const verseText = (abbr, verseId) => { const t = stmt(abbr, null, 'one')?.get(verseId)?.text; return t === undefined ? undefined : clean(t); };
+  const versesOf = (abbr, a, z) => (stmt(abbr, null, 'range')?.all(a, z) ?? []).map((r) => ({ id: r.id, text: clean(r.text) }));
   return { verseText, versesOf, abbrs: [...bibles.keys()], close: () => { for (const s of open.values()) s.db.close(); open.clear(); } };
 }
 
@@ -247,8 +254,16 @@ export function checkContent(content, options = {}) {
     }
     void quoteChecked;
 
+    // A catalog's forms and quotes name Bible versions: each needs a module_uuid.
+    if (b.catalog) {
+      const abbrs = new Set();
+      for (const e of b.catalog.entries ?? []) for (const a of Object.keys(e.forms ?? {})) abbrs.add(a.toUpperCase());
+      for (const q of b.catalog.quotes ?? []) for (const a of Object.keys(q.text ?? {})) abbrs.add(a.toUpperCase());
+      for (const a of abbrs) if (!uuids.has(a)) (options.devPartial ? warn : err)('bible-uuid', bk, null, `catalog: no module_uuid for Bible "${a}" (give --bible-uuid ${a}=<uuid> or --bibles with its module)${options.devPartial ? '; its forms are left out' : ''}`);
+    }
+
     // People strings that name nobody who speaks.
-    for (const spk of speakerNames.keys()) if (!usedSpeakers.has(spk)) warn('person-unused', bk, null, `person "${spk}" is named but has no quote`);
+    if (!b.catalog) for (const spk of speakerNames.keys()) if (!usedSpeakers.has(spk)) warn('person-unused', bk, null, `person "${spk}" is named but has no quote`);
     for (const s of sections) for (const q of s?.quotes ?? []) if (isStr(q?.speaker) && !speakerNames.has(q.speaker)) warn('speaker-unnamed', bk, s.key, `quote "${q.key}" speaker "${q.speaker}" has no name in any language, so it is never used`);
 
     // After / requires.
@@ -403,13 +418,17 @@ export function loadSchemaSql(file = SCHEMA_PATH, depth = 0) {
   return readFileSync(file, 'utf8').replace(/^[ \t]*--[ \t]*@include[ \t]+(\S+)[ \t]*$/gmu, (_m, p) => loadSchemaSql(resolve(dir, p), depth + 1));
 }
 
-/** Rows of one stepped section: connected ranges, steps (with titles), questions and their words. */
+/** Rows of one stepped section: connected ranges, steps (with titles of "know" steps), the list, questions and their words. */
 function writeSteps(bk, s, st) {
   const d = s.step;
   (d.connected ?? []).forEach((c, i) => st.insRange.run(bk, s.key, 'connected', i, c.range[0], c.range[1]));
   d.steps.forEach((step, i) => {
-    st.insStep.run(bk, s.key, step.key, step.stage, i + 1, JSON.stringify(step.range), step.fill?.length ? JSON.stringify(step.fill) : null);
-    st.insString.run(bk, d.lang, 'step', `${s.key}/${step.key}`, 'title', step.title);
+    st.insStep.run(bk, s.key, step.key, step.stage, i + 1, step.stage === 'know' ? JSON.stringify(step.range) : null, step.recipe ?? null);
+    if (step.stage === 'know') st.insString.run(bk, d.lang, 'step', `${s.key}/${step.key}`, 'title', step.title);
+  });
+  (d.list?.items ?? []).forEach((it, i) => {
+    st.insItem.run(bk, s.key, it.key, i + 1, it.verses[0], it.verses[1], it.unordered ? 1 : 0);
+    st.insString.run(bk, d.lang, 'item', `${s.key}/${it.key}`, 'title', it.text);
   });
   d.questions.forEach((q, i) => {
     const data = { verses: q.verses };
@@ -425,6 +444,24 @@ function writeSteps(bk, s, st) {
     body.why = q.why;
     st.insQuestionText.run(bk, s.key, q.id, d.lang, JSON.stringify(body));
   });
+}
+
+/** The catalog of a badge: entries, their forms per Bible module, and the quotes with their spoken words. */
+function writeCatalog(bk, catalog, uuids, st) {
+  const all = [...(catalog.entries ?? []), ...(catalog.numbers ?? [])];
+  for (const e of all) {
+    const data = {};
+    for (const k of ['also', 'same', 'kin', 'quiet', 'value']) if (e[k] !== undefined) data[k] = e[k];
+    st.insEntry.run(bk, e.key, e.type, e.group, JSON.stringify(data), JSON.stringify(e.verses ?? []));
+    for (const [abbr, forms] of Object.entries(e.forms ?? {})) {
+      const uuid = uuids.get(abbr.toUpperCase());
+      if (uuid && forms.length) st.insForm.run(bk, e.key, uuid, JSON.stringify(forms));
+    }
+  }
+  for (const q of catalog.quotes ?? []) {
+    st.insQuote.run(bk, '', q.key, q.verse, q.speaker, 0);
+    for (const [abbr, text] of Object.entries(q.text ?? {})) { const uuid = uuids.get(abbr.toUpperCase()); if (uuid) st.insQuoteText.run(bk, '', q.key, uuid, text); }
+  }
 }
 
 function writeDb(content, art, tmpPath, info, bibleUuids) {
@@ -449,7 +486,7 @@ function writeDb(content, art, tmpPath, info, bibleUuids) {
     const insBadge = db.prepare('INSERT INTO explore_badge (badge_key, version, sort_order, books, difficulty, art_key, review_questions, review_pass, review_status, reviewed_by) VALUES (?,?,?,?,?,?,?,?,?,?)');
     const insReq = db.prepare('INSERT INTO explore_requires (badge_key, requires_key) VALUES (?,?)');
     const insGroup = db.prepare('INSERT INTO explore_group (badge_key, group_key, sort_order) VALUES (?,?,?)');
-    const insSection = db.prepare('INSERT INTO explore_section (badge_key, section_key, group_key, sort_order, required, review_questions, review_pass, minutes, review_minutes, revision) VALUES (?,?,?,?,?,?,?,?,?,?)');
+    const insSection = db.prepare('INSERT INTO explore_section (badge_key, section_key, group_key, sort_order, required, review_questions, review_pass, minutes, review_minutes, revision, list_type) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
     const insAfter = db.prepare('INSERT INTO explore_after (badge_key, section_key, after_key, locked) VALUES (?,?,?,?)');
     const insRange = db.prepare('INSERT INTO explore_range (badge_key, section_key, role, sort_order, verse_start, verse_end) VALUES (?,?,?,?,?,?)');
     const insPoint = db.prepare('INSERT INTO explore_point (badge_key, section_key, point_key, sort_order, verse_start, verse_end) VALUES (?,?,?,?,?,?)');
@@ -458,7 +495,10 @@ function writeDb(content, art, tmpPath, info, bibleUuids) {
     const insAct = db.prepare('INSERT INTO explore_activity (badge_key, section_key, activity_key, kind, sort_order, options) VALUES (?,?,?,?,?,?)');
     const insLevel = db.prepare('INSERT INTO explore_level (badge_key, level, electives, review_questions, review_pass, emblem_art_key, emblem_x, emblem_y) VALUES (?,?,?,?,?,?,?,?)');
     const insLevelGroup = db.prepare('INSERT INTO explore_level_group (badge_key, level, group_key, minimum) VALUES (?,?,?,?)');
-    const insStep = db.prepare('INSERT INTO explore_step (badge_key, section_key, step_key, stage, sort_order, ranges, fill) VALUES (?,?,?,?,?,?,?)');
+    const insStep = db.prepare('INSERT INTO explore_step (badge_key, section_key, step_key, stage, sort_order, ranges, recipe) VALUES (?,?,?,?,?,?,?)');
+    const insItem = db.prepare('INSERT INTO explore_item (badge_key, section_key, item_key, sort_order, verse_start, verse_end, unordered) VALUES (?,?,?,?,?,?,?)');
+    const insEntry = db.prepare('INSERT INTO explore_entry (badge_key, entry_key, type, group_key, data, verses) VALUES (?,?,?,?,?,?)');
+    const insForm = db.prepare('INSERT INTO explore_entry_form (badge_key, entry_key, bible_uuid, forms) VALUES (?,?,?,?)');
     const insQuestion = db.prepare('INSERT INTO explore_question (badge_key, section_key, question_key, step_key, kind, tier, sort_order, spare, data) VALUES (?,?,?,?,?,?,?,?,?)');
     const insQuestionText = db.prepare('INSERT INTO explore_question_text (badge_key, section_key, question_key, lang, body) VALUES (?,?,?,?,?)');
     const insStage = db.prepare('INSERT INTO explore_review_stage (badge_key, level, stage, minutes, mix, help, needs_reviews, gap_days) VALUES (?,?,?,?,?,?,?,?)');
@@ -477,7 +517,7 @@ function writeDb(content, art, tmpPath, info, bibleUuids) {
         b.sections.forEach((s, si) => {
           const sd = s.step;
           insSection.run(bk, s.key, s.group, si, s.required ? 1 : 0, s.review?.questions ?? null, s.review?.pass ?? null,
-            sd ? (sd.target?.minutes ?? null) : null, sd ? (sd.target?.reviewMinutes ?? reviewMinutesFor(sd.target?.minutes ?? 0)) : null, sd ? sd.revision : 1);
+            sd ? (s.minutes ?? null) : null, sd ? (s.reviewMinutes ?? reviewMinutesFor(s.minutes ?? 0)) : null, sd ? sd.revision : 1, sd?.list?.type ?? null);
           str(bk, 'section', s.key, 'title', s.title); str(bk, 'section', s.key, 'summary', s.summary);
         });
         for (const s of b.sections) {
@@ -492,12 +532,13 @@ function writeDb(content, art, tmpPath, info, bibleUuids) {
             insAct.run(bk, s.key, n === 1 ? kind : `${kind}-${n}`, kind, i, options);
           });
           for (const a of s.after ?? []) insAfter.run(bk, s.key, isStr(a) ? a : (a.section ?? a.key), isStr(a) ? 0 : (a.locked ? 1 : 0));
-          if (s.step) writeSteps(bk, s, { insRange, insStep, insQuestion, insQuestionText, insString });
+          if (s.step) writeSteps(bk, s, { insRange, insStep, insItem, insQuestion, insQuestionText, insString });
           for (const q of s.quotes ?? []) {
             insQuote.run(bk, s.key, q.key, q.verse, q.speaker, q.whole ? 1 : 0);
             for (const [abbr, text] of Object.entries(q.text ?? {})) insQuoteText.run(bk, s.key, q.key, uuids.get(abbr.toUpperCase()), text);
           }
         }
+        if (b.catalog) writeCatalog(bk, b.catalog, uuids, { insEntry, insForm, insQuote, insQuoteText });
         for (const l of b.levels) {
           if (l.emblem) addArt(l.emblem.art, EMBLEM_SIZE);
           insLevel.run(bk, l.level, l.electives, l.review?.questions ?? null, l.review?.pass ?? null, l.emblem?.art ?? null, l.emblem?.x ?? null, l.emblem?.y ?? null);
@@ -521,7 +562,8 @@ function writeDb(content, art, tmpPath, info, bibleUuids) {
  *   default KJV, BSB, ASV, those found), bibleUuids {ABBR: uuid},
  *   verseText(abbr, verseId) and versesOf(abbr, start, end) (optional; default to reading Bible dbs in modulesDir),
  *   abbreviation, uuid, fullName, contentVersion, license,
- *   limits (overrides for the section rules, see section-checks.mjs), devPartial (folders only).
+ *   limits (overrides for the section rules, see section-checks.mjs), devPartial (folders only),
+ *   makers (from make-check.mjs loadMakers(); the rule that needs them is skipped with a note when absent), skipMakeCheck, seeds.
  * Returns `{out, warnings, counts, notes, sizes}`. Throws ExploreBuildError (and writes nothing) if any check fails.
  */
 export function buildExplore(options) {
@@ -538,9 +580,10 @@ export function buildExplore(options) {
   try {
     if (stepped) {
       const folder = options.folder ?? readContentDir(dirPath);
-      const asm = assembleFolder(folder, { versesOf, bibles: abbrs, limits: options.limits, devPartial: options.devPartial });
+      const asm = assembleFolder(folder, { versesOf, bibles: abbrs, limits: options.limits, devPartial: options.devPartial, makers: options.skipMakeCheck ? undefined : options.makers, skipMakeCheck: options.skipMakeCheck, seeds: options.seeds });
+      if (options.skipMakeCheck) asm.notes.push('The make check was skipped on purpose (--skip-make-check): not for release.');
       content = asm.content; notes = asm.notes; sizes = asm.sizes;
-      result = content.badges.length ? checkContent(content, { art, verseText, bibleUuids }) : { errors: [], warnings: [] };
+      result = content.badges.length ? checkContent(content, { art, verseText, bibleUuids, devPartial: options.devPartial }) : { errors: [], warnings: [] };
       result.errors.unshift(...asm.errors);
       result.warnings.unshift(...asm.warnings);
     } else {
@@ -568,7 +611,7 @@ export function buildExplore(options) {
   }
   const db = openDb(out, { readonly: true });
   const count = (t) => db.prepare(`SELECT count(*) FROM ${t}`).pluck().get();
-  const counts = Object.fromEntries(['explore_badge', 'explore_section', 'explore_activity', 'explore_range', 'explore_point', 'explore_quote', 'explore_quote_text', 'explore_string', 'explore_art', 'explore_step', 'explore_question', 'explore_question_text', 'explore_review_stage'].map((t) => [t, count(t)]));
+  const counts = Object.fromEntries(['explore_badge', 'explore_section', 'explore_activity', 'explore_range', 'explore_point', 'explore_quote', 'explore_quote_text', 'explore_string', 'explore_art', 'explore_step', 'explore_item', 'explore_entry', 'explore_entry_form', 'explore_question', 'explore_question_text', 'explore_review_stage'].map((t) => [t, count(t)]));
   db.close();
   return { out, warnings: result.warnings, counts, notes, sizes };
 }
@@ -579,16 +622,18 @@ export function buildExplore(options) {
 
 function parseArgs(argv) {
   const o = { bibleUuids: {} };
-  const flags = { '--content': 'contentPath', '--art': 'artDir', '--out': 'out', '--modules-dir': 'modulesDir', '--abbreviation': 'abbreviation', '--uuid': 'uuid', '--content-version': 'contentVersion', '--license': 'license', '--full-name': 'fullName', '--bibles': 'modulesDir', '--limits': 'limitsArg', '--check-bibles': 'checkBiblesArg' };
+  const flags = { '--content': 'contentPath', '--art': 'artDir', '--out': 'out', '--modules-dir': 'modulesDir', '--abbreviation': 'abbreviation', '--uuid': 'uuid', '--content-version': 'contentVersion', '--license': 'license', '--full-name': 'fullName', '--bibles': 'modulesDir', '--limits': 'limitsArg', '--check-bibles': 'checkBiblesArg', '--makers': 'makersPath', '--seeds': 'seeds' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dev-partial') o.devPartial = true;
+    else if (a === '--skip-make-check') o.skipMakeCheck = true;
     else if (a === '--bible-uuid') { const [abbr, uuid] = String(argv[++i] ?? '').split('='); if (!abbr || !uuid) throw new Error('--bible-uuid expects ABBR=uuid'); o.bibleUuids[abbr] = uuid; }
     else if (flags[a]) o[flags[a]] = argv[++i];
     else throw new Error(`unknown argument ${a}`);
   }
   if (o.checkBiblesArg) { o.checkBibles = o.checkBiblesArg.split(','); delete o.checkBiblesArg; }
   if (o.limitsArg) { o.limits = JSON.parse(o.limitsArg.trim().startsWith('{') ? o.limitsArg : readFileSync(o.limitsArg, 'utf8')); delete o.limitsArg; }
+  if (o.seeds) o.seeds = Number(o.seeds);
   for (const r of ['contentPath', 'out']) if (!o[r]) throw new Error(`missing --${r === 'contentPath' ? 'content' : r}`);
   return o;
 }
@@ -597,6 +642,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const opts = parseArgs(process.argv.slice(2));
     if (!existsSync(opts.contentPath)) throw new Error(`content not found: ${opts.contentPath}`);
+    if (!opts.skipMakeCheck) opts.makers = await loadMakers({ path: opts.makersPath });
     const res = buildExplore(opts);
     for (const n of res.notes) console.warn(`note: ${n}`);
     for (const w of res.warnings) console.warn(`warning: ${w.message}`);

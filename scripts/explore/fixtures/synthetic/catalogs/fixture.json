@@ -1,0 +1,174 @@
+{
+  "format": "explore-catalog/1",
+  "badge": "kth.fixture",
+  "lang": "en",
+  "entries": [
+    {
+      "key": "mira",
+      "type": "person",
+      "group": "Lantern people",
+      "name": "Mira",
+      "forms": {
+        "KJV": [
+          "Mira"
+        ],
+        "BSB": [
+          "Mira"
+        ]
+      },
+      "verses": [
+        1001001,
+        1001006,
+        1001010
+      ]
+    },
+    {
+      "key": "tomas",
+      "type": "person",
+      "group": "Lantern people",
+      "name": "Tomas",
+      "forms": {
+        "KJV": [
+          "Tomas"
+        ],
+        "BSB": [
+          "Tomas"
+        ]
+      },
+      "verses": [
+        1001002,
+        1001007
+      ]
+    },
+    {
+      "key": "perrin",
+      "type": "person",
+      "group": "Lantern people",
+      "name": "Perrin",
+      "forms": {
+        "KJV": [
+          "Perrin"
+        ],
+        "BSB": [
+          "Perrin"
+        ]
+      },
+      "verses": [
+        1001004,
+        1001008
+      ]
+    },
+    {
+      "key": "ola",
+      "type": "person",
+      "group": "Lantern people",
+      "name": "Ola",
+      "forms": {
+        "KJV": [
+          "Ola"
+        ],
+        "BSB": [
+          "Ola"
+        ]
+      },
+      "verses": [
+        1001005,
+        1001009
+      ]
+    },
+    {
+      "key": "lune",
+      "type": "place",
+      "group": "Places",
+      "name": "Lune",
+      "forms": {
+        "KJV": [
+          "Lune"
+        ],
+        "BSB": [
+          "Lune"
+        ]
+      },
+      "verses": [
+        1001001,
+        1001011
+      ]
+    },
+    {
+      "key": "ashford",
+      "type": "place",
+      "group": "Places",
+      "name": "Ashford",
+      "forms": {
+        "KJV": [
+          "Ashford"
+        ],
+        "BSB": [
+          "Ashford"
+        ]
+      },
+      "verses": [
+        1001002
+      ]
+    },
+    {
+      "key": "gull",
+      "type": "place",
+      "group": "Places",
+      "name": "Gull Hill",
+      "forms": {
+        "KJV": [
+          "Gull Hill"
+        ],
+        "BSB": [
+          "Gull Hill"
+        ]
+      },
+      "verses": [
+        1001004,
+        1001008,
+        1001012
+      ]
+    },
+    {
+      "key": "tarn",
+      "type": "place",
+      "group": "Places",
+      "name": "Tarn Harbor",
+      "forms": {
+        "KJV": [
+          "Tarn Harbor"
+        ],
+        "BSB": [
+          "Tarn Harbor"
+        ]
+      },
+      "verses": [
+        1001005,
+        1001009
+      ]
+    }
+  ],
+  "numbers": [
+    {
+      "key": "n-7",
+      "type": "number",
+      "group": "count",
+      "value": 7,
+      "verses": [
+        1001010
+      ]
+    }
+  ],
+  "quotes": [
+    {
+      "key": "s1001003",
+      "verse": 1001003,
+      "speaker": "mira",
+      "text": {
+        "KJV": "Bring the oil jars here now",
+        "BSB": "Bring the jars of oil here at once"
+      }
+    }
+  ]
+}

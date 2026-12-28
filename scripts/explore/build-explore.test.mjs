@@ -10,6 +10,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ExploreBuildError, buildExplore, checkContent, readArtDir } from './build-explore.mjs';
 import { readContentDir } from './content-folder.mjs';
+import { loadMakers } from './make-check.mjs';
+import { BIBLES, TEXT, verseText as fixtureVerseText, versesOf as fixtureVersesOf } from './fixtures/synthetic-bible.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..', '..');
@@ -328,18 +330,34 @@ test('CLI: quotes with no Bible text available warn and still build when a uuid 
 });
 
 // =================================================================================================================
-// The stepped format: a folder with badges.json and sections/
+// The stepped format: a folder with badges.json, sections/ and catalogs/
 // =================================================================================================================
 const SYNTHETIC = join(here, 'fixtures', 'synthetic');
-const LIMITS = JSON.parse(readFileSync(join(SYNTHETIC, 'limits.json'), 'utf8'));
 const fixtureArt = makeArtDir(['fixture-720.png', 'fixture-160.png', 'star-silver-160.png']);
+const BSB_UUID = '66666666-7777-4888-8999-000000000000';
+const UUIDS = { KJV: KJV_UUID, BSB: BSB_UUID };
+const TEXTED = { versesOf: fixtureVersesOf, verseText: fixtureVerseText, bibles: BIBLES, bibleUuids: UUIDS };
 
-/** The synthetic folder in memory: { badges, sections: [{ file, data }] }, deep-copied so a test may change it. */
+/** Stand-in makers: every step makes `perStep` questions, as `makeSection` of make-check.mjs's contract does. */
+const stubMakers = (perStep = 10, mutate) => ({
+  available: true, source: 'stub',
+  makeSection: (ctx) => {
+    const steps = ctx.section.steps.map((step) => ({ step, seconds: 100, questions: [{ maker: 'name', source: 'catalog', verses: [1001001], choices: ['a', 'b', 'c', 'd'], count: perStep }] }));
+    mutate?.(steps, ctx);
+    return { steps };
+  },
+});
+
+/** Mutations of the stand-in makers apply to one section, one version and one seed, so one error comes out. */
+const only = (ctx) => ctx.section.section === 'a' && ctx.bible.abbr === 'KJV' && ctx.seed === 1;
+
+/** The synthetic folder in memory: { badges, sections: [{ file, data }], catalogs: [{ file, data }] }, deep-copied so a test may change it. */
 function loadFolder() {
   const f = readContentDir(SYNTHETIC);
-  return JSON.parse(JSON.stringify({ badges: f.badges, sections: f.sections }));
+  return JSON.parse(JSON.stringify({ badges: f.badges, sections: f.sections, catalogs: f.catalogs }));
 }
 const sec = (folder, key) => folder.sections.find((x) => x.data.section === key).data;
+const cat = (folder) => folder.catalogs[0].data;
 let outN = 0;
 const folderOut = () => join(tmp, `folder-${++outN}`, 'e.db');
 
@@ -348,7 +366,7 @@ function buildFolder(mutate, options = {}) {
   mutate?.(folder, folder.badges.badges[0]);
   const out = folderOut();
   try {
-    const res = buildExplore({ folder, artDir: fixtureArt, out, limits: LIMITS, ...options });
+    const res = buildExplore({ folder, artDir: fixtureArt, out, ...TEXTED, ...options });
     return { res, out, errors: [] };
   } catch (e) {
     assert.ok(e instanceof ExploreBuildError, e.stack);
@@ -371,6 +389,12 @@ test('folder: the synthetic content builds with no errors and no warnings', () =
   const { res, errors } = buildFolder();
   assert.deepEqual(errors, []);
   assert.deepEqual(res.warnings, []);
+  assert.match(res.notes.join('\n'), /was not run, and stage pools were not counted \(skipped: no makers given\)/);
+});
+
+test('folder: without Bible text the rules that need it are skipped, with a note', () => {
+  const { res, errors } = buildFolder(null, { versesOf: undefined, verseText: undefined, bibles: undefined });
+  assert.deepEqual(errors, []);
   assert.match(res.notes.join('\n'), /No Bible text given/);
 });
 
@@ -378,50 +402,113 @@ test('folder: the committed synthetic content is what the generator writes', () 
   const dir = join(tmp, 'regen');
   const r = spawnSync(process.execPath, [join(here, 'fixtures', 'make-synthetic.mjs'), dir], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  for (const f of ['badges.json', 'limits.json', 'sections/fixture.a.json', 'sections/fixture.b.json'])
+  for (const f of ['badges.json', 'sections/fixture.a.json', 'sections/fixture.b.json', 'catalogs/fixture.json'])
     assert.equal(readFileSync(join(dir, f), 'utf8'), readFileSync(join(SYNTHETIC, f), 'utf8'), `${f} is out of date: run make-synthetic.mjs`);
 });
 
-test('folder: writes steps, questions, words, stages, sizes and one steps activity per section', () => {
+test('folder: writes steps, recipes, list, catalog, words, stages, sizes and one steps activity per section', () => {
   const { res, out } = buildFolder();
   const db = new Database(out, { readonly: true });
-  assert.equal(res.counts.explore_step, 6);
-  assert.equal(res.counts.explore_question, 23);
-  assert.equal(res.counts.explore_question_text, 23);
+  assert.equal(res.counts.explore_step, 10);
+  assert.equal(res.counts.explore_item, 12);
+  assert.equal(res.counts.explore_entry, 9);
+  assert.equal(res.counts.explore_entry_form, 16);
+  assert.equal(res.counts.explore_question, 6);
+  assert.equal(res.counts.explore_question_text, 6);
   assert.equal(res.counts.explore_review_stage, 4);
-  assert.deepEqual(db.prepare("SELECT step_key, stage, ranges, fill FROM explore_step WHERE section_key = 'a' ORDER BY sort_order").all().map((r) => [r.step_key, r.stage, r.ranges, r.fill]), [
-    ['lantern-path', 'know', '[[1001001,1001004]]', '[{"kind":"blanks","count":2,"help":"bank"}]'],
-    ['keys', 'verses', '[[1001001,1001006]]', '[{"kind":"blanks","count":2,"help":"bank","from":"key"},{"kind":"blanks","count":1,"help":"letters","from":"key"}]'],
-    ['check', 'check', '[[1001001,1001006]]', '[{"kind":"review","count":2}]'],
+  assert.deepEqual(db.prepare("SELECT step_key, stage, ranges, recipe FROM explore_step WHERE section_key = 'a' ORDER BY sort_order").all().map((r) => [r.step_key, r.stage, r.ranges, r.recipe]), [
+    ['lantern-path', 'know', '[[1001001,1001003]]', null],
+    ['river-night', 'know', '[[1001004,1001006]]', null],
+    ['order', 'understand', null, 'order'],
+    ['keys', 'verses', null, 'help'],
+    ['check', 'check', null, null],
   ]);
-  assert.deepEqual({ ...db.prepare("SELECT kind, tier, spare, data FROM explore_question WHERE question_key = 'q003' AND section_key = 'a'").get() },
-    { kind: 'sequence', tier: 2, spare: 0, data: '{"verses":[[1001001,1001003]],"itemVerses":[[1001001,1001001],[1001002,1001002],[1001003,1001003]]}' });
-  assert.equal(db.prepare("SELECT spare FROM explore_question WHERE section_key = 'b' AND question_key = 'q005'").pluck().get(), 1);
+  assert.equal(db.prepare("SELECT recipe FROM explore_step WHERE section_key = 'b' AND step_key = 'names'").pluck().get(), 'names');
+  assert.equal(db.prepare("SELECT count(*) FROM pragma_table_info('explore_step') WHERE name = 'fill'").pluck().get(), 0);
+  assert.deepEqual({ ...db.prepare("SELECT kind, tier, spare, data FROM explore_question WHERE question_key = 'q002' AND section_key = 'a'").get() }, { kind: 'choice', tier: 2, spare: 0, data: '{"verses":[[1001004,1001004]]}' });
   const body = JSON.parse(db.prepare("SELECT body FROM explore_question_text WHERE section_key = 'a' AND question_key = 'q001' AND lang = 'en'").pluck().get());
   assert.deepEqual(Object.keys(body), ['ask', 'right', 'wrong', 'typed', 'why']);
-  assert.deepEqual({ ...db.prepare("SELECT minutes, review_minutes, revision FROM explore_section WHERE section_key = 'a'").get() }, { minutes: 9, review_minutes: 5, revision: 1 });
+  // Minutes come from badges.json; the list and its type from the section.
+  assert.deepEqual({ ...db.prepare("SELECT minutes, review_minutes, revision, list_type FROM explore_section WHERE section_key = 'a'").get() }, { minutes: 25, review_minutes: 5, revision: 1, list_type: 'events' });
+  assert.deepEqual(db.prepare("SELECT item_key, sort_order, verse_start, verse_end, unordered FROM explore_item WHERE section_key = 'a' ORDER BY sort_order").all().map((r) => `${r.item_key}:${r.sort_order}:${r.verse_start}-${r.verse_end}:${r.unordered}`),
+    ['e01:1:1001001-1001001:0', 'e02:2:1001002-1001002:0', 'e03:3:1001003-1001003:0', 'e04:4:1001004-1001004:0', 'e05:5:1001005-1001005:0', 'e06:6:1001006-1001006:0']);
+  assert.equal(db.prepare("SELECT text FROM explore_string WHERE scope = 'item' AND item = 'a/e04' AND lang = 'en'").pluck().get(), 'Perrin climbs the hill with a lamp');
+  // Points are filled from the list: the whole list when it is six lines or fewer.
+  assert.deepEqual(db.prepare("SELECT point_key FROM explore_point WHERE section_key = 'a' ORDER BY sort_order").pluck().all(), ['e01', 'e02', 'e03', 'e04', 'e05', 'e06']);
+  // Know steps carry titles; later steps carry none.
+  assert.equal(db.prepare("SELECT text FROM explore_string WHERE scope = 'step' AND item = 'a/lantern-path' AND lang = 'en' AND field = 'title'").pluck().get(), 'The jars and the bread');
+  assert.equal(db.prepare("SELECT count(*) FROM explore_string WHERE scope = 'step' AND item = 'a/order'").pluck().get(), 0);
+  // The catalog: entries, numbers, forms by Bible module, names, and the quotes of the badge (section_key '').
+  assert.deepEqual({ ...db.prepare("SELECT type, group_key, data, verses FROM explore_entry WHERE entry_key = 'mira'").get() }, { type: 'person', group_key: 'Lantern people', data: '{}', verses: '[1001001,1001006,1001010]' });
+  assert.deepEqual({ ...db.prepare("SELECT type, group_key, data FROM explore_entry WHERE entry_key = 'n-7'").get() }, { type: 'number', group_key: 'count', data: '{"value":7}' });
+  assert.equal(db.prepare("SELECT forms FROM explore_entry_form WHERE entry_key = 'gull' AND bible_uuid = ?").pluck().get(BSB_UUID), '["Gull Hill"]');
+  assert.equal(db.prepare("SELECT text FROM explore_string WHERE scope = 'person' AND item = 'ashford'").pluck().get(), 'Ashford');
+  assert.deepEqual(db.prepare('SELECT section_key, quote_key, whole FROM explore_quote ORDER BY section_key').all().map((r) => `${JSON.stringify(r.section_key)}:${r.quote_key}:${r.whole}`), ['"":s1001003:0', '"a":s1001003:1']);
+  assert.equal(db.prepare("SELECT text FROM explore_quote_text WHERE section_key = '' AND bible_uuid = ?").pluck().get(BSB_UUID), 'Bring the jars of oil here at once');
   assert.deepEqual(db.prepare('SELECT level, stage, minutes, mix, help, needs_reviews, gap_days FROM explore_review_stage ORDER BY level, stage').all().map((r) => Object.values(r).join(',')),
     ['1,1,6,sections,bank,1,0', '1,2,8,mixed,letters,2,2', '1,3,10,book,none,3,2', '2,1,8,star,none,3,0']);
-  assert.equal(db.prepare("SELECT text FROM explore_string WHERE scope = 'step' AND item = 'a/lantern-path' AND lang = 'en' AND field = 'title'").pluck().get(), 'The lantern path');
   assert.equal(db.prepare("SELECT text FROM explore_string WHERE scope = 'section' AND item = 'b' AND field = 'title'").pluck().get(), 'The harbor at dawn');
   // An older app reads one activity of an unknown kind per section, and so shows "Needs a newer version of the app".
   assert.deepEqual(db.prepare('SELECT section_key, activity_key, kind FROM explore_activity ORDER BY section_key').all().map((r) => `${r.section_key}:${r.activity_key}:${r.kind}`), ['a:steps:steps', 'b:steps:steps']);
-  assert.equal(db.prepare("SELECT count(*) FROM explore_activity WHERE kind <> 'steps'").pluck().get(), 0);
+  assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
   db.close();
 });
 
-test('folder: connected ranges and whole quotes are stored', () => {
+test('folder: a long list gives an even choice of six points, the first and last included, none unordered', () => {
   const { out } = buildFolder((f) => {
     const a = sec(f, 'a');
-    a.connected = [{ range: [1001007, 1001008], about: 'a neighbor' }];
-    a.people = { mira: 'Mira' };
-    a.quotes = [{ key: 'say', verse: 1001003, speaker: 'mira', whole: true }];
-  });
+    a.passages = [[1001001, 1001012]]; f.badges.badges[0].sections[0].passages = [[1001001, 1001012]];
+    a.steps[1].range = [[1001004, 1001012]];
+    a.list.items = Array.from({ length: 12 }, (_, i) => ({ key: `e${String(i + 1).padStart(2, '0')}`, text: `Line ${i + 1} of the invented tale`, verses: [1001001 + i, 1001001 + i], ...(i === 5 ? { unordered: true } : {}) }));
+    a.keyVerses = [[1001001, 1001001], [1001003, 1001003], [1001012, 1001012]];
+    a.questions = a.questions.filter((q) => q.step !== 'check' && q.step !== 'river-night').concat([]);
+    a.quotes = []; a.people = {};
+  }, { versesOf: undefined, verseText: undefined, bibles: undefined });
   const db = new Database(out, { readonly: true });
-  assert.deepEqual(db.prepare("SELECT role, verse_start, verse_end FROM explore_range WHERE section_key = 'a' AND role = 'connected'").all().map((r) => ({ ...r })), [{ role: 'connected', verse_start: 1001007, verse_end: 1001008 }]);
-  assert.deepEqual({ ...db.prepare('SELECT quote_key, whole FROM explore_quote').get() }, { quote_key: 'say', whole: 1 });
-  assert.equal(db.prepare("SELECT text FROM explore_string WHERE scope = 'person' AND item = 'mira'").pluck().get(), 'Mira');
+  assert.deepEqual(db.prepare("SELECT point_key FROM explore_point WHERE section_key = 'a' ORDER BY sort_order").pluck().all(), ['e01', 'e03', 'e05', 'e08', 'e10', 'e12']);
+  assert.equal(db.prepare("SELECT unordered FROM explore_item WHERE item_key = 'e06'").pluck().get(), 1);
   db.close();
+});
+
+test('folder: the make check runs every section in each version with two seeds, through the makers given', () => {
+  const calls = [];
+  const makers = stubMakers(10, (_steps, ctx) => calls.push(`${ctx.section.section}/${ctx.bible.abbr}/${ctx.seed}`));
+  const { errors, res } = buildFolder(null, { makers });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(calls.sort(), ['a/BSB/1', 'a/BSB/2', 'a/KJV/1', 'a/KJV/2', 'b/BSB/1', 'b/BSB/2', 'b/KJV/1', 'b/KJV/2']);
+  assert.doesNotMatch(res.notes.join('\n'), /was not run/);
+});
+
+test('check: a step that yields under six questions refuses the module', () => {
+  failsWith(buildFolder(null, { makers: stubMakers(10, (steps, ctx) => { if (only(ctx)) steps[1].questions[0].count = 5; }) }), 'section-made', { section: 'a', reason: 'only 5 questions can be made' });
+});
+test('check: a made question with fewer than four different choices refuses the module', () => {
+  failsWith(buildFolder(null, { makers: stubMakers(10, (steps, ctx) => { if (only(ctx)) steps[0].questions[0].choices = ['x', 'X', 'y', 'z']; }) }), 'section-made', { reason: 'two choices are the same' });
+  failsWith(buildFolder(null, { makers: stubMakers(10, (steps, ctx) => { if (only(ctx)) steps[0].questions[0].choices = ['x', 'y', 'z']; }) }), 'section-made', { reason: 'has 3 choices' });
+});
+test('check: a thin step (6 or 7 questions) only warns', () => {
+  const { errors, res } = buildFolder(null, { makers: stubMakers(10, (steps) => { steps[1].questions[0].count = 7; }) });
+  assert.deepEqual(errors, []);
+  assert.ok(res.warnings.some((w) => w.code === 'section-made-warning' && /only 7 questions/.test(w.message)));
+});
+test('check: makers that are not built skip the rule with the reason, and the build still passes', async () => {
+  const none = await loadMakers({ path: join(tmp, 'no-such-makers.mjs') });
+  assert.equal(none.available, false);
+  assert.match(none.reason, /^skipped: no makers at /);
+  const { errors, res } = buildFolder(null, { makers: none });
+  assert.deepEqual(errors, []);
+  assert.match(res.notes.join('\n'), /skipped: no makers at/);
+});
+test('check: makers load from a module that exports makeSection', async () => {
+  const file = join(tmp, 'stub-makers.mjs');
+  writeFileSync(file, `export const makeSection = (ctx) => ({ steps: ctx.section.steps.map((step) => ({ step, seconds: 60, questions: [{ maker: 'blanks', source: 'text', verses: [1001001], count: 8 }] })) });\n`);
+  const m = await loadMakers({ path: file });
+  assert.equal(m.available, true);
+  const { errors } = buildFolder(null, { makers: m });
+  assert.deepEqual(errors, []);
+  const bad = join(tmp, 'bad-makers.mjs');
+  writeFileSync(bad, 'export const other = 1;\n');
+  assert.equal((await loadMakers({ path: bad })).available, false);
 });
 
 // --- one failing case per check -------------------------------------------------------------------------------
@@ -446,27 +533,76 @@ test('check: a file that is not JSON', () => {
   assert.equal(r.errors[0].code, 'section-json');
   assert.match(r.errors[0].message, /sections\/fixture\.x\.json: not valid JSON/);
 });
-test('check: badges.json is missing or has no badges', () => {
+test('check: badges.json is missing, has no badges or the wrong format', () => {
   const missing = join(tmp, 'empty-folder');
   mkdirSync(missing, { recursive: true });
   assert.throws(() => buildExplore({ contentPath: missing, artDir: fixtureArt, out: folderOut() }), (e) => e instanceof ExploreBuildError && /badges\.json/.test(e.message));
-  const r = buildFolder((f) => { f.badges = { badges: [] }; });
-  assert.equal(r.errors[0].code, 'content-shape');
+  assert.equal(buildFolder((f) => { f.badges = { format: 'explore-badges/2', badges: [] }; }).errors[0].code, 'content-shape');
+  assert.equal(buildFolder((f) => { f.badges.format = 'explore-badges/1'; }).errors[0].code, 'badges-format');
 });
-test('check: each section file passes the section rules, and the error names badge, section and step', () => {
-  const r = buildFolder(null, { limits: undefined });
-  assert.ok(r.errors.length >= 6, 'the default limits want 10 to 15 questions in a step');
-  assert.ok(r.errors.every((e) => e.code === 'section-file' && /badge "kth\.fixture", section "[ab]": step /.test(e.message)));
+test('check: each section file passes the section rules, and the error names badge, section and the item', () => {
   failsWith(buildFolder((f) => { sec(f, 'a').questions[0].wrong = ['x', 'y']; }), 'section-file', { section: 'a', reason: 'question q001: needs exactly three wrong choices' });
+  failsWith(buildFolder((f) => { sec(f, 'a').format = 'explore-section/2'; }), 'section-file', { section: 'a', reason: 'not "explore-section/3"' });
+  failsWith(buildFolder((f) => { sec(f, 'a').list.items = sec(f, 'a').list.items.slice(0, 3); }), 'section-file', { section: 'a', reason: 'list: 3 items; six or more are needed' });
+  failsWith(buildFolder((f) => { sec(f, 'a').list.items[3].verses = [1001002, 1001002]; }), 'section-file', { section: 'a', reason: 'comes before e03 in the text' });
+  failsWith(buildFolder((f) => { delete sec(f, 'a').steps[2].recipe; }), 'section-file', { section: 'a', reason: 'step order: recipe must be' });
+  failsWith(buildFolder((f) => { sec(f, 'b').steps[1].range = [[1001011, 1001012]]; }), 'section-file', { section: 'b', reason: 'no know step covers 1 verses, from 1:10' });
+  failsWith(buildFolder((f) => { sec(f, 'a').steps[1].range = [[1001003, 1001006]]; }), 'section-file', { section: 'a', reason: 'two know steps cover 1:3' });
+  failsWith(buildFolder((_f, b) => { b.sections[0].passages = [[1001001, 1001005]]; }), 'section-file', { section: 'a', reason: 'passages: differ from badges.json' });
+  failsWith(buildFolder((f) => { sec(f, 'a').quotes[0].speaker = 'nobody'; }), 'section-file', { section: 'a', reason: 'speaker "nobody" has no name in people' });
 });
 test('check: the file name matches badge and section', () => {
-  failsWith(buildFolder((f) => { f.sections.find((x) => x.data.section === 'a').file = 'fixture.z.json'; }), 'section-file', { section: 'a', reason: 'file name should be fixture.a.json' });
+  failsWith(buildFolder((f) => { f.sections.find((x) => x.data.section === 'a').file = 'fixture.z.json'; }), 'section-file', { section: 'a', reason: 'name should be fixture.a.json' });
 });
 test('check: a person key has one name per badge and language', () => {
-  failsWith(buildFolder((f) => { sec(f, 'a').people = { eve: 'Eve' }; sec(f, 'b').people = { eve: 'Eva' }; }), 'person-conflict', { section: 'b', reason: 'person "eve" is named "Eva"' });
-  assert.deepEqual(buildFolder((f) => { sec(f, 'a').people = { eve: 'Eve' }; sec(f, 'b').people = { eve: 'Eve' }; }).errors.filter((e) => e.code === 'person-conflict'), []);
-  assert.deepEqual(buildFolder((f) => { f.badges.badges[0].people = { en: { eve: 'Eve' } }; sec(f, 'b').people = { eve: 'Eva' }; }).errors.map((e) => e.code), ['person-conflict']);
+  failsWith(buildFolder((f) => { sec(f, 'a').people = { eve: 'Eve' }; sec(f, 'a').quotes[0].speaker = 'eve'; sec(f, 'b').people = { eve: 'Eva' }; }), 'person-conflict', { section: 'b', reason: 'person "eve" is named "Eva"' });
+  assert.deepEqual(buildFolder((f) => { sec(f, 'b').people = { mira: 'Mira' }; }).errors, []);
+  // A catalog entry names its person for the whole badge: a section that words it otherwise only gets a warning.
+  const other = buildFolder((f) => { sec(f, 'b').people = { mira: 'Mirabel' }; });
+  assert.deepEqual(other.errors, []);
+  assert.ok(other.res.warnings.some((w) => w.code === 'person-name' && /the catalog's name "Mira" is used/.test(w.message)));
+  const db = new Database(other.out, { readonly: true });
+  assert.equal(db.prepare("SELECT text FROM explore_string WHERE scope = 'person' AND item = 'mira'").pluck().get(), 'Mira');
+  db.close();
 });
+
+// --- the catalog -----------------------------------------------------------------------------------------------
+test('check: every badge has a catalog, and a catalog belongs to a listed badge', () => {
+  failsWith(buildFolder((f) => { f.catalogs = []; }), 'catalog-missing', { reason: 'has no catalog (catalogs/fixture.json)' });
+  const r = buildFolder((f) => { f.catalogs.push({ file: 'other.json', data: { ...cat(f), badge: 'kth.other' } }); });
+  assert.deepEqual(r.errors.map((e) => e.code), ['catalog-unlisted']);
+  assert.deepEqual(buildFolder((f) => { f.catalogs.push({ file: 'fixture-2.json', data: JSON.parse(JSON.stringify(cat(f))) }); }).errors.map((e) => e.code), ['catalog-duplicate']);
+  assert.deepEqual(buildFolder((f) => { f.catalogs[0] = { file: 'fixture.json', data: null, error: 'not valid JSON (x)' }; }).errors.map((e) => e.code).sort(), ['catalog-json', 'catalog-missing']);
+});
+test('check: an entry has a form in every verse it names', () => {
+  failsWith(buildFolder((f) => { cat(f).entries[0].verses.push(1001012); }), 'catalog', { reason: 'catalog: mira: no form of it stands in 1:12' });
+});
+test('check: same and kin name entries, and same names the main entry', () => {
+  failsWith(buildFolder((f) => { cat(f).entries[1].same = 'nope'; }), 'catalog', { reason: 'same: "nope" does not exist' });
+  failsWith(buildFolder((f) => { cat(f).entries[1].kin = ['nope']; }), 'catalog', { reason: 'kin: "nope" does not exist' });
+  failsWith(buildFolder((f) => { cat(f).entries[1].same = 'mira'; cat(f).entries[2].same = 'tomas'; }), 'catalog', { reason: 'same must name the main entry' });
+});
+test('check: catalog quotes are word for word and name an entry', () => {
+  failsWith(buildFolder((f) => { cat(f).quotes[0].text.KJV = 'Bring the lamp oil here now'; }), 'catalog', { reason: 'KJV text is not word for word in the verse' });
+  failsWith(buildFolder((f) => { cat(f).quotes[0].speaker = 'nobody'; }), 'catalog', { reason: 'speaker "nobody" is not an entry' });
+});
+test('check: a group of fewer than four entries is a warning; a missing form in a version is a warning', () => {
+  const { res, errors } = buildFolder((f) => { cat(f).entries = cat(f).entries.filter((e) => e.key !== 'ola'); delete cat(f).entries[0].forms.BSB; cat(f).entries[1].verses = [1001002, 1001007]; });
+  assert.deepEqual(errors, []);
+  assert.ok(res.warnings.some((w) => /Lantern people: only 3 different entries/.test(w.message)), res.warnings.map((w) => w.message).join(' | '));
+  assert.ok(res.warnings.some((w) => /mira: no form in BSB: not asked there/.test(w.message)));
+});
+test('check: a catalog version needs a Bible module uuid (a warning, its forms left out, in dev-partial)', () => {
+  const add = (f) => { cat(f).entries[0].forms.ASV = ['Mira']; };
+  failsWith(buildFolder(add), 'bible-uuid', { reason: 'no module_uuid for Bible "ASV"' });
+  const { res, out } = buildFolder(add, { devPartial: true });
+  assert.ok(res.warnings.some((w) => w.code === 'bible-uuid'));
+  const db = new Database(out, { readonly: true });
+  assert.equal(db.prepare("SELECT count(*) FROM explore_entry_form WHERE entry_key = 'mira'").pluck().get(), 2);
+  db.close();
+});
+
+// --- stages ----------------------------------------------------------------------------------------------------
 test('check: stages run 1, 2, 3 in order', () => {
   failsWith(buildFolder((_f, b) => { b.levels[0].stages[1].stage = 3; }), 'stages-order', { reason: 'position 2 says stage 3' });
 });
@@ -488,19 +624,17 @@ test('check: stage mix, help, minutes and gap are valid', () => {
   failsWith(buildFolder((_f, b) => { b.levels[0].stages[0].minutes = 0; }), 'stage-minutes', { reason: 'minutes must be a positive' });
   failsWith(buildFolder((_f, b) => { b.levels[0].stages[0].gapDays = -1; }), 'stage-gap', { reason: 'gapDays' });
 });
-test('check: enough different questions for each stage', () => {
-  // 2.4 questions a minute: 14 minutes need 34, and the two sections hold 32 (22 written + 10 made)
-  failsWith(buildFolder((_f, b) => { b.levels[0].stages[2].minutes = 14; }), 'stage-pool', { reason: '14 minutes need about 34 different questions' });
-  const ok = buildFolder((_f, b) => { b.levels[0].stages[2].minutes = 13; });
-  assert.deepEqual(ok.errors, []);
+test('check: enough different questions for each stage (counted from what the makers make)', () => {
+  // The stand-in makers make 50 questions a section; level 1 covers two sections: 100. 2.4 a minute: 42 minutes need 101.
+  failsWith(buildFolder((_f, b) => { b.levels[0].stages[2].minutes = 42; }, { makers: stubMakers(10) }), 'stage-pool', { reason: '42 minutes need about 101 different questions' });
+  assert.deepEqual(buildFolder((_f, b) => { b.levels[0].stages[2].minutes = 41; }, { makers: stubMakers(10) }).errors, []);
+  // Without makers the pools cannot be counted: skipped (with a note), never guessed.
+  assert.deepEqual(buildFolder((_f, b) => { b.levels[0].stages[2].minutes = 400; }).errors, []);
 });
-test('check: spare questions are not part of a stage pool', () => {
-  // 13 minutes need 32 questions and the sections hold exactly 32 ... until one more question is made a spare (asked in replays only)
-  failsWith(buildFolder((f, b) => { b.levels[0].stages[2].minutes = 13; sec(f, 'b').questions[0].spare = true; }, { limits: { ...LIMITS, STEP_Q: [5, 15] } }), 'stage-pool', { reason: 'level 1 stage 3: 13 minutes need about 32 different questions' });
-});
-test('check: target.reviewMinutes is a whole number from 3 to 15', () => {
-  failsWith(buildFolder((f) => { sec(f, 'a').target.reviewMinutes = 40; }), 'review-minutes', { section: 'a', reason: 'from 3 to 15' });
-  const ok = buildFolder((f) => { sec(f, 'a').target.reviewMinutes = 10; });
+test('check: reviewMinutes and minutes in badges.json are whole numbers in range', () => {
+  failsWith(buildFolder((_f, b) => { b.sections[0].reviewMinutes = 40; }), 'review-minutes', { section: 'a', reason: 'from 3 to 15' });
+  failsWith(buildFolder((_f, b) => { b.sections[0].minutes = 0; }), 'section-minutes', { section: 'a', reason: 'minutes in badges.json' });
+  const ok = buildFolder((_f, b) => { b.sections[0].reviewMinutes = 10; });
   const db = new Database(ok.out, { readonly: true });
   assert.equal(db.prepare("SELECT review_minutes FROM explore_section WHERE section_key = 'a'").pluck().get(), 10);
   db.close();
@@ -535,7 +669,13 @@ test('dev-partial: sections without a file are left out and the module still bui
   assert.equal(db.prepare('SELECT count(*) FROM explore_after').pluck().get(), 0);
   assert.equal(db.prepare('SELECT max(electives) FROM explore_level').pluck().get(), 0);
   assert.equal(db.prepare('SELECT content_version FROM module_info').pluck().get(), '1-partial');
+  assert.equal(db.prepare('SELECT count(*) FROM explore_entry').pluck().get(), 9, 'the catalog stays whole');
   db.close();
+});
+test('dev-partial: a missing catalog is a note, not an error', () => {
+  const { res, errors } = buildFolder((f) => { f.catalogs = []; }, { devPartial: true });
+  assert.deepEqual(errors, []);
+  assert.match(res.notes.join('\n'), /badge kth\.fixture: no catalog/);
 });
 test('dev-partial: an after row naming a missing section is dropped, a missing group minimum is clamped', () => {
   const { res, errors } = buildFolder((f, b) => {
@@ -546,9 +686,10 @@ test('dev-partial: an after row naming a missing section is dropped, a missing g
   assert.match(res.notes.join('\n'), /section b no longer comes after a \(not present\)/);
 });
 test('dev-partial: a stage pool the present sections cannot fill is a warning, not an error', () => {
-  const { res, errors } = buildFolder((f, b) => { f.sections = f.sections.filter((x) => x.data.section !== 'b'); b.levels[0].stages[2].minutes = 10; b.levels[0].stages[1].minutes = 9; }, { devPartial: true });
+  const { res, errors } = buildFolder((f, b) => { f.sections = f.sections.filter((x) => x.data.section !== 'b'); b.levels[0].stages[2].minutes = 30; b.levels[0].stages[1].minutes = 9; }, { devPartial: true, makers: stubMakers(10) });
   assert.deepEqual(errors, []);
-  assert.ok(res.warnings.length >= 1 && res.warnings.every((w) => w.code === 'stage-pool'), res.warnings.map((w) => w.message).join(' | '));
+  assert.ok(res.warnings.some((w) => w.code === 'stage-pool'), res.warnings.map((w) => w.message).join(' | '));
+  assert.ok(res.warnings.every((w) => w.code === 'stage-pool'), res.warnings.map((w) => w.message).join(' | '));
 });
 test('dev-partial: a badge with no section file is left out; with no badge left the build fails', () => {
   const r = buildFolder((f) => { f.sections = []; }, { devPartial: true });
@@ -561,47 +702,78 @@ test('dev-partial: only for a content folder', () => {
 });
 
 // --- the CLI on a folder ---------------------------------------------------------------------------------------
-test('CLI: builds a folder, prints the size line, exits 0', () => {
+const CLI_UUIDS = ['--bible-uuid', `KJV=${KJV_UUID}`, '--bible-uuid', `BSB=${BSB_UUID}`];
+
+/** A folder of two tiny Bible modules holding the invented verse text, as `--bibles` scans them. */
+function makeBibleDir() {
+  const dir = mkdtempSync(join(tmp, 'bibles-'));
+  for (const [abbr, uuid] of [['KJV', KJV_UUID], ['BSB', BSB_UUID]]) {
+    const db = new Database(join(dir, `bible_${abbr.toLowerCase()}.db`));
+    db.exec('CREATE TABLE module_info (info_id INTEGER PRIMARY KEY, module_uuid TEXT, abbreviation TEXT, module_type TEXT); CREATE TABLE bible_verse (verse_id INTEGER PRIMARY KEY, text TEXT);');
+    db.prepare('INSERT INTO module_info VALUES (1, ?, ?, ?)').run(uuid, abbr, 'bible');
+    const ins = db.prepare('INSERT INTO bible_verse VALUES (?, ?)');
+    for (const [id, text] of Object.entries(TEXT[abbr])) ins.run(Number(id), `<p>${text}</p>`);
+    db.close();
+  }
+  return dir;
+}
+
+test('CLI: builds a folder with no Bible text (rules that need it skipped, with a note), prints the size line, exits 0', () => {
   const out = join(tmp, 'cli-folder', 'e.db');
-  const r = spawnSync(process.execPath, [CLI, '--content', SYNTHETIC, '--art', fixtureArt, '--out', out, '--limits', join(SYNTHETIC, 'limits.json')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [CLI, '--content', SYNTHETIC, '--art', fixtureArt, '--out', out, ...CLI_UUIDS], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /size: kth\.fixture: patch \d+\.\d h \(.+\), about \d+ weeks?; silver \d+ h/);
-  assert.match(r.stdout, /"explore_step":6/);
+  assert.match(r.stdout, /"explore_step":10/);
+  assert.match(r.stderr, /No Bible text given/);
   assert.ok(existsSync(out));
 });
+test('CLI: --bibles gives Bible text and uuids, and --makers runs the make check', () => {
+  const stub = join(tmp, 'cli-makers.mjs');
+  writeFileSync(stub, [
+    'export const makeSection = (ctx) => ({ steps: ctx.section.steps.map((step, i) => ({ step, seconds: 60, questions: [{',
+    "  maker: 'name', source: 'catalog', verses: [1001001],",
+    "  count: i === 1 && ctx.bible.abbr === 'BSB' && process.env.THIN ? 3 : 9 }] })) });", ''].join('\n'));
+  const out = join(tmp, 'cli-bibles', 'e.db');
+  const args = [CLI, '--content', SYNTHETIC, '--art', fixtureArt, '--out', out, '--bibles', makeBibleDir(), '--makers', stub];
+  const ok = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.doesNotMatch(ok.stderr, /No Bible text given|was not run/);
+  assert.equal(new Database(out, { readonly: true }).prepare("SELECT count(*) FROM explore_entry_form").pluck().get(), 16);
+  const thin = spawnSync(process.execPath, args.map((x) => (x === out ? join(tmp, 'cli-bibles-thin', 'e.db') : x)), { encoding: 'utf8', env: { ...process.env, THIN: '1' } });
+  assert.notEqual(thin.status, 0);
+  assert.match(thin.stderr, /badge "kth\.fixture", section "a": BSB step river-night: only 3 questions can be made/);
+});
+test('CLI: --skip-make-check leaves the rule out on purpose and says so', () => {
+  const out = join(tmp, 'cli-skip', 'e.db');
+  const r = spawnSync(process.execPath, [CLI, '--content', SYNTHETIC, '--art', fixtureArt, '--out', out, '--bibles', makeBibleDir(), '--skip-make-check'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /make check was skipped on purpose/);
+});
 test('CLI: a failing folder exits non-zero, names badge, section and reason, and writes nothing', () => {
+  const dir = join(tmp, 'cli-folder-bad-src');
+  cpSync(SYNTHETIC, dir, { recursive: true });
+  const file = join(dir, 'sections', 'fixture.a.json');
+  const d = JSON.parse(readFileSync(file, 'utf8'));
+  d.questions[0].wrong = ['x'];
+  writeFileSync(file, JSON.stringify(d));
   const out = join(tmp, 'cli-folder-bad', 'e.db');
-  const r = spawnSync(process.execPath, [CLI, '--content', SYNTHETIC, '--art', fixtureArt, '--out', out], { encoding: 'utf8' }); // default limits: steps are too small
+  const r = spawnSync(process.execPath, [CLI, '--content', dir, '--art', fixtureArt, '--out', out, ...CLI_UUIDS], { encoding: 'utf8' });
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /badge "kth\.fixture", section "a": step lantern-path: 6 questions; 10 to 15 are wanted/);
+  assert.match(r.stderr, /badge "kth\.fixture", section "a": question q001: needs exactly three wrong choices/);
   assert.equal(existsSync(out), false);
+});
+test('CLI: a catalog naming a Bible with no uuid fails, naming the Bible', () => {
+  const out = join(tmp, 'cli-no-uuid', 'e.db');
+  const r = spawnSync(process.execPath, [CLI, '--content', SYNTHETIC, '--art', fixtureArt, '--out', out], { encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /no module_uuid for Bible "KJV"/);
 });
 test('CLI: --dev-partial is named in the output', () => {
   const dir = join(tmp, 'cli-partial-src');
   cpSync(SYNTHETIC, dir, { recursive: true });
   rmSync(join(dir, 'sections', 'fixture.b.json'));
   const out = join(tmp, 'cli-partial', 'e.db');
-  const r = spawnSync(process.execPath, [CLI, '--content', dir, '--art', fixtureArt, '--out', out, '--limits', join(SYNTHETIC, 'limits.json'), '--dev-partial'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [CLI, '--content', dir, '--art', fixtureArt, '--out', out, ...CLI_UUIDS, '--dev-partial'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, /note: DEV-PARTIAL build/);
-});
-
-// --- real content (not committed): EXPLORE_FLOOD_SECTION = the flood section file, EXPLORE_BIBLES = a folder of bible_*.db
-test('the real flood section builds (skipped without EXPLORE_FLOOD_SECTION and EXPLORE_BIBLES)', { skip: !process.env.EXPLORE_FLOOD_SECTION || !process.env.EXPLORE_BIBLES }, () => {
-  const data = JSON.parse(readFileSync(process.env.EXPLORE_FLOOD_SECTION, 'utf8'));
-  const stage = (minutes, mix, help, needsReviews, gapDays) => ({ minutes, mix, help, needsReviews, gapDays });
-  const folder = {
-    badges: { badges: [{
-      key: 'kth.genesis', version: 2, books: [1], title: { en: 'Genesis' }, difficulty: 'easy', art: 'fixture',
-      groups: [{ key: 'beginnings', title: { en: 'The beginnings' } }],
-      levels: [{ level: 1, electives: 0, stages: [stage(40, 'sections', 'bank', 1, 0), stage(40, 'mixed', 'letters', 2, 2), stage(40, 'book', 'none', 3, 2)] }],
-      sections: [{ key: 'flood', group: 'beginnings', required: true }],
-    }] },
-    sections: [{ file: 'genesis.flood.json', data }],
-  };
-  const out = folderOut();
-  const res = buildExplore({ folder, artDir: fixtureArt, out, modulesDir: process.env.EXPLORE_BIBLES, bibleUuids: { KJV: KJV_UUID } });
-  assert.equal(res.counts.explore_step, data.steps.length);
-  assert.equal(res.counts.explore_question, data.questions.length);
-  assert.equal(res.notes.some((n) => /No Bible text given/.test(n)), false);
 });

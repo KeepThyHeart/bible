@@ -47,6 +47,9 @@ describe('shipped cache rules', () => {
     expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges/kth.genesis/sections/flood?lang=en&v=2'))?.id).toBe('explore-sections');
     expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges/kth.genesis/sections/cain-abel'))?.id).toBe('explore-sections');
     expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges/kth.genesis/sections/'))).toBeUndefined();
+    expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges/kth.genesis/catalog?lang=en&v=2'))?.id).toBe('explore-catalog');
+    expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges/kth.genesis/catalog'))?.id).toBe('explore-catalog');
+    expect(cacheRuleFor(CACHE_RULES, u('/api/explore/badges/kth.genesis/catalogs'))).toBeUndefined();
     expect(cacheRuleFor(CACHE_RULES, u('/api/explore/testing'))).toBeUndefined();
     expect(cacheRuleFor(CACHE_RULES, u('/api/explore/art/genesis/720'))?.id).toBe('explore-art');
     expect(cacheRuleFor(CACHE_RULES, u('/api/explore/other'))).toBeUndefined();

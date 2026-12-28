@@ -1,4 +1,5 @@
 {
+  "format": "explore-badges/2",
   "badges": [
     {
       "key": "kth.fixture",
@@ -70,12 +71,30 @@
         {
           "key": "a",
           "group": "g1",
-          "required": true
+          "required": true,
+          "minutes": 25,
+          "steps": 5,
+          "reviewMinutes": 5,
+          "passages": [
+            [
+              1001001,
+              1001006
+            ]
+          ]
         },
         {
           "key": "b",
           "group": "g1",
           "required": false,
+          "minutes": 25,
+          "steps": 5,
+          "reviewMinutes": 5,
+          "passages": [
+            [
+              1001007,
+              1001012
+            ]
+          ],
           "after": [
             {
               "section": "a",
