@@ -14,3 +14,4 @@ export type { ExploreQuestionProps } from './shared';
 export { DEFAULT_EXPLORE_QUESTION_LABELS, EXPLORE_QUESTION_LABEL_KEYS, mergeExploreQuestionLabels } from './labels';
 export type { ExploreQuestionLabels } from './labels';
 export { typedAnswerMatches, typedWordMatches } from './typed';
+export { RichTextView, RichRun, richPlain, divineForm } from './RichText';

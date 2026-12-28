@@ -351,7 +351,51 @@
       "dragHint": "Arrastra para reordenar",
       "yourOrder": "Tu orden",
       "inPlace": "En su lugar",
-      "outOfPlace": "Fuera de lugar"
+      "outOfPlace": "Fuera de lugar",
+      "prompt": {
+        "blanks": "Completa las palabras que faltan.",
+        "next": "¿Qué viene después?",
+        "verse_order": "Pon estas líneas en el orden del pasaje.",
+        "pieces": "Pon en orden las partes de este versículo.",
+        "place": "¿De qué parte del pasaje es esto?",
+        "odd": "¿Cuál de estos es de otra parte del libro?",
+        "name": {
+          "person": "¿Qué nombre va en el espacio en blanco?",
+          "place": "¿Qué lugar va en el espacio en blanco?",
+          "people": "¿Qué pueblo va en el espacio en blanco?",
+          "thing": "¿Qué palabra va en el espacio en blanco?"
+        },
+        "number": "¿Qué número va en el espacio en blanco?",
+        "who_said": "¿Quién dijo esto?",
+        "tells": {
+          "events": "¿De qué trata este versículo?",
+          "thoughts": "¿Qué idea hay en este versículo?"
+        },
+        "which_verse": {
+          "events": "¿Qué versículo habla de esto?",
+          "thoughts": "¿Qué versículo dice esto?"
+        },
+        "after": {
+          "events": "¿Cuál de estos sucede después?",
+          "thoughts": "¿Cuál de estos viene después?"
+        },
+        "before": {
+          "events": "¿Cuál de estos sucede justo antes de esto?",
+          "thoughts": "¿Cuál de estos viene justo antes de esto?"
+        },
+        "first": {
+          "events": "¿Cuál de estos sucede primero?",
+          "thoughts": "¿Cuál de estos viene primero en el pasaje?"
+        },
+        "last": {
+          "events": "¿Cuál de estos sucede al final?",
+          "thoughts": "¿Cuál de estos viene al final del pasaje?"
+        },
+        "order": {
+          "events": "Pon esto en orden.",
+          "thoughts": "Pon esto en el orden del pasaje."
+        }
+      }
     },
     "step": {
       "back": "Volver a {section}",
@@ -398,6 +442,16 @@
         "best": "Mejor {score}%",
         "playAgain": "Jugar de nuevo",
         "close": "Cerrar"
+      },
+      "title": {
+        "order": "El orden de los hechos",
+        "orderThoughts": "El orden de las ideas",
+        "closer": "Una mirada más de cerca",
+        "names": "Nombres y números",
+        "connect": "En otras partes de la Biblia",
+        "help": "Versículos clave",
+        "memory": "Versículos clave de memoria",
+        "check": "Repaso de la sección"
       }
     },
     "stage": {

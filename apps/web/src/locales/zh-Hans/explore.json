@@ -351,7 +351,51 @@
       "dragHint": "拖动以调整顺序",
       "yourOrder": "你的顺序",
       "inPlace": "位置正确",
-      "outOfPlace": "位置不对"
+      "outOfPlace": "位置不对",
+      "prompt": {
+        "blanks": "填入缺少的词语。",
+        "next": "接下来是什么？",
+        "verse_order": "把这些句子按段落的顺序排好。",
+        "pieces": "把这节经文的各部分按顺序排好。",
+        "place": "这出自段落的哪一部分？",
+        "odd": "下面哪一项出自本书的其他部分？",
+        "name": {
+          "person": "空格里应填哪个名字？",
+          "place": "空格里应填哪个地方？",
+          "people": "空格里应填哪个民族？",
+          "thing": "空格里应填哪个词？"
+        },
+        "number": "空格里应填哪个数字？",
+        "who_said": "这是谁说的？",
+        "tells": {
+          "events": "这节经文讲的是什么？",
+          "thoughts": "这节经文里有哪个想法？"
+        },
+        "which_verse": {
+          "events": "哪一节讲的是这件事？",
+          "thoughts": "哪一节说了这句话？"
+        },
+        "after": {
+          "events": "下面哪件事接下来发生？",
+          "thoughts": "下面哪一项接下来出现？"
+        },
+        "before": {
+          "events": "下面哪件事就发生在这件事之前？",
+          "thoughts": "下面哪一项紧排在这一项之前？"
+        },
+        "first": {
+          "events": "下面哪件事最先发生？",
+          "thoughts": "下面哪一项在段落中最先出现？"
+        },
+        "last": {
+          "events": "下面哪件事最后发生？",
+          "thoughts": "下面哪一项在段落中最后出现？"
+        },
+        "order": {
+          "events": "把这些事按顺序排好。",
+          "thoughts": "把这些按段落的顺序排好。"
+        }
+      }
     },
     "step": {
       "back": "返回{section}",
@@ -398,6 +442,16 @@
         "best": "最佳 {score}%",
         "playAgain": "再玩一次",
         "close": "关闭"
+      },
+      "title": {
+        "order": "事件的顺序",
+        "orderThoughts": "想法的顺序",
+        "closer": "仔细看看",
+        "names": "名字与数字",
+        "connect": "圣经的其他地方",
+        "help": "关键经文",
+        "memory": "凭记忆背关键经文",
+        "check": "本节检查"
       }
     },
     "stage": {

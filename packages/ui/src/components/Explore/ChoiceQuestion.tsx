@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import type { Explore } from '@bible/core/browser';
 import { ChoiceList, Feedback, Shell, digitPicker, useQuestionResult } from './shared';
 import type { ExploreQuestionProps } from './shared';
+import { RichTextView } from './RichText';
 import { typedAnswerMatches } from './typed';
 
 export type ChoiceQuestionProps = ExploreQuestionProps<Explore.ChoicePlay>;
@@ -38,6 +39,9 @@ export function ChoiceQuestion({ question, labels, reference, onAnswer, autoFocu
 
   return (
     <Shell ask={question.ask} question={question} announce={announce} onKeyDown={typedMode ? undefined : digitPicker(question.choices.length, done, pick)}>
+      {question.passage && question.passage.length > 0 && (
+        <p className="kth-explore-q__passage"><RichTextView runs={question.passage} gapLabel={labels.blank} /></p>
+      )}
       {typedMode ? (
         <form className="kth-explore-q__typed" onSubmit={submit}>
           <label className="kth-explore-q__label">
@@ -59,7 +63,7 @@ export function ChoiceQuestion({ question, labels, reference, onAnswer, autoFocu
           <button type="submit" className="kth-btn kth-btn--primary" aria-disabled={done || !text.trim() || undefined}>{labels.check}</button>
         </form>
       ) : (
-        <ChoiceList labels={labels} options={question.choices.map((text) => ({ text }))} correct={question.correct} picked={picked} onPick={pick} autoFocus={autoFocus} />
+        <ChoiceList labels={labels} options={question.choices.map((text, i) => ({ text, rich: question.choicesRich?.[i] }))} correct={question.correct} picked={picked} onPick={pick} autoFocus={autoFocus} />
       )}
       {result && <Feedback labels={labels} result={result} why={question.why} reference={reference} feedbackRef={feedbackRef} />}
     </Shell>

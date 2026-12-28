@@ -6,6 +6,7 @@ import { fillLabel } from './labels';
 import type { ExploreQuestionLabels } from './labels';
 import { Feedback, Shell, useQuestionResult } from './shared';
 import type { ExploreQuestionProps } from './shared';
+import { RichRun } from './RichText';
 import { sameWord, typedWordMatches } from './typed';
 
 export type TypedBlanksQuestionProps = ExploreQuestionProps<Explore.BlanksPlay>;
@@ -34,7 +35,7 @@ function Verse({ question, render, className }: {
 }) {
   return (
     <p className={cx('kth-explore-q__verse', className)}>
-      {question.tokens.map((t, i) => ('text' in t ? <span key={i}>{t.text}</span> : render(t.blank, i)))}
+      {question.tokens.map((t, i) => ('text' in t ? <span key={i}>{t.style ? <RichRun run={{ t: t.text, s: t.style }} /> : t.text}</span> : render(t.blank, i)))}
     </p>
   );
 }

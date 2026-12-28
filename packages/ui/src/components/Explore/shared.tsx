@@ -4,6 +4,7 @@ import type { Explore } from '@bible/core/browser';
 import { cx } from '../Quiz/labels';
 import { fillLabel } from './labels';
 import type { ExploreQuestionLabels } from './labels';
+import { RichTextView } from './RichText';
 
 /** Props every Explore question component takes. Key the component by `question.id` so each question starts fresh. */
 export interface ExploreQuestionProps<Q extends Explore.PlayQuestion> {
@@ -107,7 +108,7 @@ export function Shell({ ask, question, announce, className, onKeyDown, children 
     <div className={cx('kth-explore-q', className)} role="group" aria-labelledby={ask ? `${id}-ask` : undefined} onKeyDown={onKeyDown}>
       {question.show && question.show.length > 0 && (
         <blockquote className="kth-explore-q__show">
-          {question.show.map((v) => <p key={v.id}>{v.text}</p>)}
+          {question.show.map((v) => <p key={v.id}>{v.rich ? <RichTextView runs={v.rich} /> : v.text}</p>)}
         </blockquote>
       )}
       {ask && <p id={`${id}-ask`} className="kth-explore-q__ask">{ask}</p>}
@@ -125,7 +126,7 @@ export function digitIndex(e: KeyboardEvent<HTMLElement>): number | null {
   return /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : null;
 }
 
-export interface ChoiceOption { text: string; sub?: string }
+export interface ChoiceOption { text: string; sub?: string; rich?: Explore.RichText }
 
 export interface ChoiceListProps {
   labels: ExploreQuestionLabels;
@@ -170,7 +171,7 @@ export function ChoiceList({ labels, options, correct, picked, onPick, autoFocus
           >
             <span className="kth-explore-q__key" aria-hidden="true">{i + 1}</span>
             <span className="kth-explore-q__option-text">
-              {o.text}
+              {o.rich ? <RichTextView runs={o.rich} /> : o.text}
               {answered && o.sub && <span className="kth-explore-q__option-sub">{o.sub}</span>}
             </span>
             {(right || wrong) && (

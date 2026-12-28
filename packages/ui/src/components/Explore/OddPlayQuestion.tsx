@@ -21,7 +21,7 @@ export function OddPlayQuestion({ question, labels, reference, onAnswer, autoFoc
   };
   return (
     <Shell ask={question.ask} question={question} announce={announce} onKeyDown={digitPicker(question.options.length, done, pick)}>
-      <ChoiceList labels={labels} options={question.options.map((o) => ({ text: o.text, sub: o.ref }))} correct={question.correct} picked={picked} onPick={pick} autoFocus={autoFocus} />
+      <ChoiceList labels={labels} options={question.options.map((o) => ({ text: o.text, sub: o.ref, rich: o.rich }))} correct={question.correct} picked={picked} onPick={pick} autoFocus={autoFocus} />
       {result && <Feedback labels={labels} result={result} why={question.why} reference={reference} feedbackRef={feedbackRef} />}
     </Shell>
   );

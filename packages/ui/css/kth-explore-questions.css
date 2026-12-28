@@ -69,3 +69,10 @@
 @media (prefers-reduced-motion: no-preference) {
   .kth-explore-q__option, .kth-explore-q__row, .kth-explore-q__chip { transition: background-color 0.15s ease; }
 }
+
+/* Bible text in rich runs (same looks as the Bible pane: divine name in small capitals, supplied words in italics, words of Christ in red). */
+.kth-explore-q .divine-name { font-variant-caps: small-caps; }
+.kth-explore-q .supplied { font-style: italic; }
+.kth-explore-q .christ-words { color: var(--christ-words, #b3261e); }
+.kth-explore-q__passage { margin: 0; padding-inline-start: var(--kth-space-3); border-inline-start: 3px solid var(--kth-border-strong); font-size: 1.1em; line-height: 1.7; overflow-wrap: anywhere; }
+.kth-explore-q__gap { display: inline-block; inline-size: 4.5em; block-size: 1em; margin-inline: 0.15em; border-block-end: 2px solid currentColor; vertical-align: baseline; }

@@ -365,3 +365,49 @@ describe('reduced motion', () => {
     delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate;
   });
 });
+
+describe('Rich Bible text', () => {
+  const kjv: Explore.RichText = [{ t: 'And the ' }, { t: 'Lord', s: 'divine_name' }, { t: ' said ' }, { t: 'unto', s: 'supplied' }, { t: ' _____.' }];
+  const bsb: Explore.RichText = [{ t: 'Then ' }, { t: 'LORD', s: 'divine_name' }, { t: ' spoke.' }, { t: ' Come', s: 'words_of_christ' }];
+
+  it('a passage shows the divine name in small caps, italics and red, with an accessible gap', () => {
+    const { container } = render(<ChoiceQuestion question={choice({ passage: kjv })} labels={L} onAnswer={() => {}} />);
+    const dn = container.querySelector('.kth-explore-q__passage .divine-name')!;
+    expect(dn.textContent).toBe('Lord');
+    expect(container.querySelector('.kth-explore-q__passage .supplied')!.textContent).toBe('unto');
+    expect(screen.getByRole('img', { name: L.blank })).toHaveClass('kth-explore-q__gap');
+    expect(container.querySelector('.kth-explore-q__passage')!.textContent).toBe('And the Lord said unto .');
+  });
+
+  it('BSB "LORD" is drawn as Lord (initial capital, small caps by CSS) and words of Christ get their class', () => {
+    const { container } = render(<ChoiceQuestion question={choice({ passage: bsb })} labels={L} onAnswer={() => {}} />);
+    expect(container.querySelector('.divine-name')!.textContent).toBe('Lord');
+    expect(container.querySelector('.christ-words')!.textContent).toBe(' Come');
+  });
+
+  it('choices, sequence items, odd options and blank tokens draw rich text', () => {
+    const lord: Explore.RichText = [{ t: 'The ' }, { t: 'LORD', s: 'divine_name' }, { t: ' is my shepherd' }];
+    const a = render(<ChoiceQuestion question={choice({ choicesRich: [lord, [{ t: 'B' }], [{ t: 'C' }], [{ t: 'D' }]] })} labels={L} onAnswer={() => {}} />);
+    expect(a.container.querySelector('.kth-explore-q__option .divine-name')!.textContent).toBe('Lord');
+    cleanup();
+    const b = render(<SequenceQuestion question={{ ...seq(), itemsRich: [lord, [{ t: 'x' }], [{ t: 'y' }], [{ t: 'z' }]] }} labels={L} onAnswer={() => {}} />);
+    expect(b.container.querySelector('.kth-explore-q__seq-text .divine-name')).not.toBeNull();
+    cleanup();
+    const o = odd();
+    o.options[0] = { ...o.options[0]!, rich: lord };
+    const c = render(<OddPlayQuestion question={o} labels={L} onAnswer={() => {}} />);
+    expect(c.container.querySelector('.kth-explore-q__option .divine-name')).not.toBeNull();
+    cleanup();
+    const q = blanks('bank', { tokens: [{ text: 'The ' }, { text: 'Lord', style: 'divine_name' }, { text: ' made the ' }, { blank: 0 }, { text: ' and ' }, { blank: 1 }] });
+    const d = render(<TypedBlanksQuestion question={q} labels={L} onAnswer={() => {}} />);
+    expect(d.container.querySelector('.kth-explore-q__verse .divine-name')!.textContent).toBe('Lord');
+  });
+
+  it('typed name and number questions take several forms and digits', () => {
+    expect(typedAnswerMatches('150', ['150'])).toBe(true);
+    expect(typedAnswerMatches('7th', ['7th', 'seventh'])).toBe(true);
+    expect(typedAnswerMatches('seventh', ['7th', 'seventh'])).toBe(true);
+    expect(typedAnswerMatches('Jacob', ['Israel', 'Jacob'])).toBe(true);
+    expect(typedAnswerMatches('151', ['150'])).toBe(false);
+  });
+});
