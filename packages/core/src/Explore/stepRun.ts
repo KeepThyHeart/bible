@@ -9,7 +9,8 @@ import { mulberry32, seedFrom, shuffled } from '../Exercises/rng';
 import type { Rng } from '../Exercises/rng';
 import type { ExploreBadge, SectionContent, WrittenQuestion } from './content';
 import { makeMany } from './make';
-import { regenerateBlanks } from './make';
+import { CHECK_REVIEW, regenerateBlanks } from './make';
+import { checkReview, estimateStepQuestions, isMadeSection, madeForStep, questionsByIds } from './madeRun';
 import { bestStepScore, checkStepOpen, testedScore } from './pacing';
 import type { PlayAnswer, PlayQuestion } from './play';
 import { nextStepOf } from './path';
@@ -246,7 +247,10 @@ export function stepResumeInfo(h: RunHost, badge: string, sec: SectionDef, conte
   if (!row || !sec.steps?.some((s) => s.key === row.step) || h.progress.steps.has(stepKey(badge, sec.key, row.step))) return null;
   const mine = new Set(content?.questions.filter((q) => q.step === row.step).map((q) => q.key) ?? []);
   const seen = new Set(row.done.map(([id]) => id).filter((id) => mine.has(id) || id.includes('.')));
-  const planned = content ? planStep({ written: content.questions.filter((q) => q.step === row.step), fill: (sec.steps.find((s) => s.key === row.step)!.fill).filter((f) => f.kind !== 'review') }).planned : seen.size;
+  const stepDef = sec.steps.find((s) => s.key === row.step)!;
+  const planned = !content ? seen.size
+    : isMadeSection(sec) ? estimateStepQuestions(stepDef.stage, content.questions.filter((q) => q.step === row.step && isPlayableWritten(q) && !q.spare).length)
+      : planStep({ written: content.questions.filter((q) => q.step === row.step), fill: stepDef.fill.filter((f) => f.kind !== 'review') }).planned;
   const total = Math.max(planned, seen.size);
   const verdict = content ? resumeCompat(row, { revision: content.revision, bible: h.translation(), writtenIds: content.questions.map((q) => q.key) }) : 'resume';
   return { step: row.step, position: Math.min(total, Math.max(1, seen.size)), total, verdict };
@@ -272,7 +276,8 @@ async function pickCarry(h: RunHost, b: ExploreBadge, sec: SectionDef, step: Ste
   for (const id of order) {
     if (out.length >= 3) break;
     const wq = written.get(id);
-    const q = wq ? (await playWritten(h, [wq], seedFrom(seed, hashId(id))))[0] : await makeById(h, b, sec, content, id, seed);
+    const q = wq ? (await playWritten(h, [wq], seedFrom(seed, hashId(id))))[0]
+      : isMadeSection(sec) ? (await questionsByIds(h, b, sec, content, [id], seed))[0] : await makeById(h, b, sec, content, id, seed);
     if (q) out.push(q);
   }
   return out;
@@ -323,9 +328,10 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
 
   const stepQs = content.questions.filter((q) => q.step === stepKeyName);
   const byKey = new Map(stepQs.map((q) => [q.key, q]));
+  const madeModel = isMadeSection(sec);
   const reviewSpec = step.fill.find((f) => f.kind === 'review');
   const madeFill = step.fill.filter((f) => f.kind !== 'review');
-  const reviewCount = mode === 'testout' ? 0 : reviewSpec?.count ?? 0;
+  const reviewCount = mode === 'testout' ? 0 : madeModel ? (step.stage === 'check' ? CHECK_REVIEW : 0) : reviewSpec?.count ?? 0;
   const plan = planStep({ written: stepQs, fill: madeFill, cap: MAX_STEP_QUESTIONS - reviewCount });
 
   let keys = plan.writtenKeys;
@@ -344,8 +350,15 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
     typed = harder;
   } else if (mode === 'testout') typed = new Set(keys);
   const written = await playWritten(h, keys.map((k) => byKey.get(k)!).filter(Boolean), seed, { ...(typed ? { typed } : {}), ...(harder ? { harder } : {}) });
-  const made = await makeMany(makeContext(h, b, sec, step, content, mulberry32(seedFrom(seed, 1 + variant))), plan.fill);
-  const review = reviewCount > 0 && reviewSpec ? await reviewFill(h, badgeKey, sec, step, content, reviewCount, seed) : [];
+  let made: PlayQuestion[];
+  let review: PlayQuestion[] = [];
+  if (madeModel) {
+    made = await madeForStep(h, b, sec, step, content, { seed, mode, written: written.length, room: MAX_STEP_QUESTIONS - reviewCount - written.length, runs: runRow?.n ?? 0 });
+    if (reviewCount > 0) review = await checkReview(h, b, sec, step, content, new Set([...written, ...made].map((q) => q.id)), reviewCount, seed);
+  } else {
+    made = await makeMany(makeContext(h, b, sec, step, content, mulberry32(seedFrom(seed, 1 + variant))), plan.fill);
+    review = reviewCount > 0 && reviewSpec ? await reviewFill(h, badgeKey, sec, step, content, reviewCount, seed) : [];
+  }
   const own = [...written, ...made, ...review];
 
   const meta = { revision: content.revision, bible: h.translation(), version: b.def.version, ids: own.map((q) => q.id) };
@@ -380,6 +393,12 @@ export async function probeSkippedSteps(h: RunHost, badgeKey: string, sec: Secti
     // Written questions need their shown verses too: count only those that can be made.
     const playable = written.length >= MIN_STEP_QUESTIONS ? written.length : (await playWritten(h, written, 1)).length;
     if (playable >= MIN_STEP_QUESTIONS) continue;
+    if (isMadeSection(sec)) {
+      const made = await madeForStep(h, b, sec, step, content, { seed: seedFrom(hashId(step.key), 9), mode: 'normal', written: playable, room: MAX_STEP_QUESTIONS - playable, runs: 0 }).catch(() => []);
+      if (playable + made.length + (step.stage === 'check' ? CHECK_REVIEW : 0) < MIN_STEP_QUESTIONS) h.skippedKeys(badgeKey).add(`${sec.key}/${step.key}`);
+      else h.skippedKeys(badgeKey).delete(`${sec.key}/${step.key}`);
+      continue;
+    }
     const plan = planStep({ written: written.filter((q) => !!q.body), fill: step.fill.filter((f) => f.kind !== 'review') });
     const made = await makeMany(makeContext(h, b, sec, step, content, mulberry32(seedFrom(hashId(step.key), 9))), plan.fill);
     const review = step.stage === 'check' ? step.fill.filter((f) => f.kind === 'review').reduce((n, f) => n + f.count, 0) : 0;

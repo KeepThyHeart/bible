@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
-import { QUESTION_PROMPT_IDS, STEP_TITLE_KEYS, promptKey } from './questionPrompts';
+import { EXTRA_PROMPT_IDS, QUESTION_PROMPT_IDS, STEP_TITLE_KEYS, lookupPrompt, promptKey, promptsFrom, withPrompt } from './questionPrompts';
+import { realT } from './StepTestKit';
+import type { ChoicePlay } from '../../../../../packages/core/src/Explore/play';
 
 const dir = join(__dirname, '../../locales');
 const get = (o: unknown, path: string[]): unknown => path.reduce<any>((a, k) => (a == null ? a : a[k]), o);
@@ -24,5 +26,37 @@ describe('question prompts', () => {
       for (const id of QUESTION_PROMPT_IDS) expect(typeof get(c, promptKey(id).split('.')), `${l} ${id}`).toBe('string');
       for (const k of STEP_TITLE_KEYS) expect(typeof get(c, ['explore', 'step', 'title', k]), `${l} ${k}`).toBe('string');
     }
+  });
+});
+
+describe('prompt lookup', () => {
+  it('English has the extra ids (section places, two steps after) too', () => {
+    const en = catalog('en');
+    for (const id of EXTRA_PROMPT_IDS) expect(typeof get(en, promptKey(id).split('.')), id).toBe('string');
+  });
+
+  it('every id the makers use has a sentence through the English catalog', async () => {
+    const { Explore } = await import('@bible/core/browser');
+    for (const id of Object.keys(Explore.ENGLISH_PROMPTS)) {
+      if (id.endsWith('.typed')) continue;
+      expect(lookupPrompt(realT, id), id).not.toBe('');
+    }
+  });
+
+  it('an id a language lacks falls back to the plainer sentence; an unknown id is empty', () => {
+    const t = (k: string) => (k.includes('after2') || k.includes('placeSections') ? k : realT(k));
+    expect(lookupPrompt(t, 'after2.events')).toBe(realT('explore.q.prompt.after.events'));
+    expect(lookupPrompt(t, 'place.sections')).toBe(realT('explore.q.prompt.place'));
+    expect(lookupPrompt(realT, 'nope')).toBe('');
+    expect(promptsFrom(realT)('name.person')).toBe('Which name belongs in the gap?');
+    expect(promptsFrom(realT)('nope')).toBeUndefined();
+  });
+
+  it('withPrompt words a made question from its prompt id and leaves the others alone', () => {
+    const q = { id: 'x', kind: 'choice', form: 'choice', tier: 1, verses: [], prompt: 'number', ask: '', choices: ['a', 'b'], correct: 0 } as ChoicePlay;
+    const worded = withPrompt(q, (id) => lookupPrompt(realT, id)) as ChoicePlay;
+    expect(worded.ask).toBe('Which number belongs in the gap?');
+    expect(withPrompt({ ...q, prompt: undefined }, () => 'zzz')).toEqual({ ...q, prompt: undefined });
+    expect(withPrompt(q, () => '')).toBe(q);
   });
 });

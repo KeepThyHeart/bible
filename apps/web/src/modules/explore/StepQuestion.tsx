@@ -3,6 +3,7 @@ import {
   ChoiceQuestion, MatchQuestion, OddPlayQuestion, SequenceQuestion, StatementQuestion, TypedBlanksQuestion,
 } from '@bible/ui';
 import type { ExploreQuestionLabels } from '@bible/ui';
+import { useQuestionPrompt, withPrompt } from './questionPrompts';
 
 export interface StepQuestionProps {
   question: Explore.PlayQuestion;
@@ -15,18 +16,22 @@ export interface StepQuestionProps {
 
 /** A question without its words (a content gap): the page shows a message instead of an empty control. */
 export function questionIsBlank(q: Explore.PlayQuestion): boolean {
+  // A made question may carry only the id of its prompt: the page words it from the app's strings.
+  const asks = (ask: string) => !!ask.trim() || !!q.prompt;
   switch (q.form) {
-    case 'choice': return !q.ask.trim() || (q.mode !== 'typed' && q.choices.length < 2);
+    case 'choice': return !asks(q.ask) || (q.mode !== 'typed' && q.choices.length < 2) || (q.mode === 'typed' && !(q.typed?.length));
     case 'statement': return !q.say.trim();
-    case 'sequence': return !q.ask.trim() || q.items.length < 2;
-    case 'match': return !q.ask.trim() || q.pairs.length < 2;
+    case 'sequence': return !asks(q.ask) || q.items.length < 2;
+    case 'match': return !asks(q.ask) || q.pairs.length < 2;
     case 'blanks': return q.tokens.length === 0 || q.blanks.length === 0;
-    case 'odd': return !q.ask.trim() || q.options.length < 2;
+    case 'odd': return !asks(q.ask) || q.options.length < 2;
   }
 }
 
 /** The component for a question's form. Key it by the question's id and how many were answered before. */
-export function StepQuestion({ question, labels, reference, seed, onAnswer, onFeedbackShown }: StepQuestionProps) {
+export function StepQuestion({ question: made, labels, reference, seed, onAnswer, onFeedbackShown }: StepQuestionProps) {
+  const prompt = useQuestionPrompt();
+  const question = withPrompt(made, prompt);
   const common = { labels, onAnswer, onFeedbackShown, autoFocus: true, ...(reference ? { reference } : {}) };
   switch (question.form) {
     case 'choice': return <ChoiceQuestion question={question} {...common} />;

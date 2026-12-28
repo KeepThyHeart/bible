@@ -25,6 +25,7 @@ import type { SizeLine } from './size';
 import { continueStepOf } from './stepRun';
 import { isPlayableWritten } from './runSupport';
 import { planStep } from './steps';
+import { estimateStepQuestions, isMadeSection, makeStepOf } from './madeRun';
 import { isWorkingOn } from './workingOn';
 import type { HomeLists } from './workingOn';
 import { stageKey, stepKey } from './types';
@@ -156,10 +157,23 @@ export interface BadgeModel {
   testing: boolean;
 }
 
+/** The string key of a made step's title: by stage and recipe; `order` reads `orderThoughts` for a list of thoughts. */
+export function titleKeyOf(step: { stage: StepStage; recipe?: string }, listType?: 'events' | 'thoughts'): { titleKey: NonNullable<StepItem['titleKey']> } | Record<string, never> {
+  switch (step.stage) {
+    case 'understand': return { titleKey: step.recipe === 'closer' ? 'closer' : step.recipe === 'names' ? 'names' : listType === 'thoughts' ? 'orderThoughts' : 'order' };
+    case 'connect': return { titleKey: 'connect' };
+    case 'verses': return { titleKey: step.recipe === 'memory' ? 'memory' : 'help' };
+    case 'check': return { titleKey: 'check' };
+    default: return {};
+  }
+}
+
 export interface StepItem {
   key: string;
   stage: StepStage;
   title?: string;
+  /** Steps of the app-made content model have no written title: the app's string `explore.step.title.<titleKey>`. */
+  titleKey?: 'order' | 'orderThoughts' | 'closer' | 'names' | 'connect' | 'help' | 'memory' | 'check';
   state: 'done' | 'inProgress' | 'open' | 'held' | 'afterOthers' | 'skipped';
   /** inProgress: "question 7/13". */
   resume?: { position: number; total: number };
@@ -417,9 +431,11 @@ export async function buildSectionModel(c: ExploreController, badgeKey: string, 
     else state = 'open';
     const written = content?.questions.filter((q) => q.step === s.key && isPlayableWritten(q)) ?? [];
     const review = s.fill.filter((f) => f.kind === 'review').reduce((n, f) => n + f.count, 0);
-    const planned = content ? planStep({ written, fill: s.fill.filter((f) => f.kind !== 'review'), cap: 15 - review }).planned + review : 0;
+    const madeModel = isMadeSection(sec);
+    const planned = content && madeModel ? estimateStepQuestions(s.stage, written.filter((q) => !q.spare).length) : content ? planStep({ written, fill: s.fill.filter((f) => f.kind !== 'review'), cap: 15 - review }).planned + review : 0;
     return {
       key: s.key, stage: s.stage, ...(b.strings.steps[`${sectionKeyName}/${s.key}`]?.title ? { title: b.strings.steps[`${sectionKeyName}/${s.key}`]!.title } : {}),
+      ...(madeModel && !b.strings.steps[`${sectionKeyName}/${s.key}`]?.title ? titleKeyOf(makeStepOf(s, content), content?.list?.type) : {}),
       state, ...(state === 'inProgress' && resume ? { resume: { position: resume.position, total: resume.total } } : {}),
       ...(best !== undefined ? { best } : {}), perfect: isPerfect(best), minutes: stepMinutes(sec), questions: planned,
       canTestOut: (state === 'open' || state === 'inProgress') && c.canTestOut(badgeKey, sectionKeyName, s.key),

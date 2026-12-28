@@ -24,7 +24,9 @@
  */
 import type { Rng } from '../Exercises/rng';
 import { mulberry32 } from '../Exercises/rng';
-import type { ExploreBadge, SectionContent } from './content';
+import type { BadgeCatalog, ExploreBadge, SectionContent } from './content';
+import { ENGLISH_PROMPTS, promptsFrom } from './make';
+import type { Prompts } from './make';
 import { makeExploreItem } from './generators';
 import type { ExploreItem, ExploreTextPort, GenResult } from './generators';
 import { awardFor, planReview, scoreReview } from './review';
@@ -71,6 +73,14 @@ export interface ExploreDeps {
   tz?: TzOffset;
   /** The Bible module uuid of a version (picks spoken words of a quote). Default: the version's abbreviation. */
   bibleUuid?(translation: string): string;
+  /** A badge's catalog for a language, badge version and Bible module (`bibleUuid` keeps the payload small). Null: none. Without it, no `name`, `number` or `who_said` questions. */
+  loadCatalog?(badge: string, lang: string, version: number, bibleUuid: string): Promise<BadgeCatalog | null>;
+  /** Texts of the question prompts (the app's string catalogs). Default: English. */
+  prompts?: Prompts;
+  /** The Bible version has the language of the catalog (entries without rows may try all forms). Default: false. */
+  formsFallback?(translation: string): boolean;
+  /** Small words of the language, for blanks and "alike". Default: English. */
+  smallWords?: ReadonlySet<string>;
 }
 
 export type ExploreLoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -100,6 +110,7 @@ export class ExploreController implements RunHost {
   private rngMaker: () => Rng;
   private testingOn = false;
   private readonly sectionCache = new Map<string, Promise<SectionContent | null>>();
+  private readonly catalogCache = new Map<string, Promise<BadgeCatalog | null>>();
   private readonly skips = new Map<string, Set<string>>();
   private readonly probed = new Set<string>();
   private readonly testOuts = new Map<string, string>();
@@ -115,6 +126,23 @@ export class ExploreController implements RunHost {
   get tz(): TzOffset { return this.deps.tz ?? deviceTz; }
   bookName(book: number): string { return this.deps.bookName(book); }
   bibleUuid(): string { const t = this.translation(); return this.deps.bibleUuid ? this.deps.bibleUuid(t) : t; }
+  prompts(): Prompts { return this.deps.prompts ?? promptsFrom(ENGLISH_PROMPTS); }
+  formsFallback(): boolean { return this.deps.formsFallback ? this.deps.formsFallback(this.translation()) : false; }
+  smallWords(): ReadonlySet<string> | undefined { return this.deps.smallWords; }
+  /** @internal The badge's catalog (cached per badge version, language and Bible module). */
+  catalog(badgeKey: string): Promise<BadgeCatalog | null> {
+    const b = this.badge(badgeKey);
+    if (!b || !this.deps.loadCatalog) return Promise.resolve(null);
+    const uuid = this.bibleUuid();
+    const key = `${this.language}|${b.def.version}|${badgeKey}|${uuid}`;
+    let hit = this.catalogCache.get(key);
+    if (!hit) {
+      hit = this.deps.loadCatalog(badgeKey, this.language, b.def.version, uuid);
+      hit.catch(() => this.catalogCache.delete(key));
+      this.catalogCache.set(key, hit);
+    }
+    return hit;
+  }
   newSeed(): number { return Math.floor(this.rngMaker()() * 0x100000000) >>> 0; }
   /** @internal */
   notify(): void { this.changed(); }

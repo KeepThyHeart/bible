@@ -106,9 +106,10 @@ export async function answerCurrent(q: Explore.PlayQuestion, wrong = false): Pro
         return;
       }
       for (let i = 0; i < q.blanks.length; i++) {
-        const input = screen.getByLabelText(`Word ${i + 1} of ${q.blanks.length}`) as HTMLInputElement;
+        // Inputs are labelled "Word n of m" or, inside the verse, "Blank": take them in order.
+        const input = (document.querySelectorAll('.kth-explore-q input')[i] ?? screen.getByLabelText(`Word ${i + 1} of ${q.blanks.length}`)) as HTMLInputElement;
         fireEvent.input(input, { target: { value: wrong ? 'zzzz' : q.blanks[i] } });
-        fireEvent.keyDown(input, { key: 'Enter' });
+        fireEvent.submit(input.closest('form') ?? input);
       }
       return;
     }

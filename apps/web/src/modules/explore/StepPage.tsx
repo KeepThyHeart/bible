@@ -9,6 +9,7 @@ import { PageNotFound } from './SectionPage';
 import { StepEnd } from './StepEnd';
 import { StepQuestion, questionIsBlank } from './StepQuestion';
 import { useQuestionLabelsR2 } from './questionLabelsR2';
+import { stepTitleKey } from './questionPrompts';
 import { useController } from './useController';
 import { waitingCtx, waitingText } from './waitingText';
 
@@ -43,10 +44,19 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   const labels = useQuestionLabelsR2();
   const badge = ctl.badge(badgeKey)!;
   const section = badge.def.sections.find((s) => s.key === sectionKey)!;
+  const step = section.steps!.find((s) => s.key === stepKey)!;
   const bookName = getLocalizedBookName;
   const sectionName = Explore.sectionTitle(badge, section, bookName);
   const stepIndex = (section.steps ?? []).findIndex((s) => s.key === stepKey);
-  const stepName = badge.strings.steps?.[`${sectionKey}/${stepKey}`]?.title ?? t('explore.section.stepFallback', { n: stepIndex + 1 });
+  const [listType, setListType] = useState<'events' | 'thoughts' | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void ctl.sectionContent(badgeKey, sectionKey).then((c) => { if (live) setListType(c?.list?.type); }, () => undefined);
+    return () => { live = false; };
+  }, [ctl, badgeKey, sectionKey]);
+  const madeKey = Explore.titleKeyOf({ stage: step.stage, ...(step.recipe ? { recipe: step.recipe } : {}) }, listType) as { titleKey?: string };
+  const stepName = badge.strings.steps?.[`${sectionKey}/${stepKey}`]?.title
+    ?? (section.steps?.every((s) => s.fill.length === 0) && madeKey.titleKey ? t(stepTitleKey(madeKey.titleKey)) : t('explore.section.stepFallback', { n: stepIndex + 1 }));
   const ctx = useMemo(() => waitingCtx(ctl, badgeKey, i18n?.language ?? 'en', bookName), [ctl, badgeKey, i18n?.language]);
 
   const [stage, setStage] = useState<Stage>({ kind: 'loading' });

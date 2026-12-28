@@ -18,6 +18,7 @@ import type { StagePart, StageState } from './pacing';
 import type { PlayAnswer, PlayQuestion } from './play';
 import { nextLevel, summarize } from './rules';
 import { drawSectionQuestions, questionsFor, seedOfSection, writeOpts } from './runSupport';
+import { drawMadeReview, drawMadeStage, isMadeSection } from './madeRun';
 import type { RunHost } from './runSupport';
 import type { Feedback } from './steps';
 import { hashId } from './stages';
@@ -44,7 +45,7 @@ interface QEntry { id: string; base: PlayQuestion; q: PlayQuestion; misses: numb
 function reshuffleChoice(q: PlayQuestion, rng: Rng): PlayQuestion {
   if (q.form !== 'choice' || q.mode === 'typed' || q.choices.length < 2) return q;
   const order = shuffled(q.choices.map((_, i) => i), rng);
-  return { ...q, choices: order.map((i) => q.choices[i]!), correct: order.indexOf(q.correct) };
+  return { ...q, choices: order.map((i) => q.choices[i]!), correct: order.indexOf(q.correct), ...(q.choicesRich ? { choicesRich: order.map((i) => q.choicesRich![i]!) } : {}) };
 }
 
 export interface ReviewOutcome { right: number; asked: number; score: number }
@@ -149,7 +150,9 @@ export async function openReviewRun(h: RunHost, badgeKey: string, sectionKeyName
   const minutes = sec.reviewMinutes ?? DEFAULT_REVIEW_MINUTES;
   const seed = seedFrom(seedOfSection(badgeKey, sectionKeyName), target.n);
   const help = target.n === 1 ? 'bank' : target.n === 2 ? 'letters' : 'none';
-  const qs = await drawSectionQuestions(h, b, sec, content, { count: questionsFor(minutes), madeShare: 0.25, help, seed, reviewNo: target.n, harderFirst: target.n > 1 });
+  const qs = isMadeSection(sec)
+    ? await drawMadeReview(h, b, sec, content, { count: questionsFor(minutes), minutes, help: target.n === 1 ? 'letters' : 'none', seed, reviewNo: target.n, harderFirst: true })
+    : await drawSectionQuestions(h, b, sec, content, { count: questionsFor(minutes), madeShare: 0.25, help, seed, reviewNo: target.n, harderFirst: target.n > 1 });
   if (qs.length === 0) throw new Error('No questions can be made for this review.');
   return new ReviewRun(h, badgeKey, sectionKeyName, target.n, minutes, qs, seed);
 }
@@ -371,6 +374,20 @@ export async function openStageRun(h: RunHost, badgeKey: string, level: number, 
   const seed = (resumeOk ? row!.seed : seedFrom(h.newSeed(), hashId(`${badgeKey}/${where}`), tr ? 1 : 0)) >>> 0;
   const reviewNo = (((stage - 1) % 3) + 1) as 1 | 2 | 3;
   const per = new Map<string, StageQ[]>();
+  if (chosen.length > 0 && chosen.every(isMadeSection)) {
+    // The app-made content model: one call draws the whole stage over the chosen sections.
+    const part = (reviewNo - 1) as 0 | 1 | 2;
+    const draw = (secs: SectionDef[], count: number, k: number) => drawMadeStage(h, b, secs, { mix: st.def.mix, minutes: st.def.minutes, help: st.def.help, count, seed: seedFrom(seed, 0x57a9, k), part });
+    let drawn: Array<{ q: PlayQuestion; section: string }>;
+    if (weakOnly) drawn = await draw(chosen, Math.max(WEAK_PART_MIN * chosen.length, Math.ceil((N * chosen.length) / Math.max(1, all.length))), 0);
+    else if (split) drawn = [...await draw(newOnes, Math.ceil(N / 2), 1), ...await draw(chosen.filter((s) => !newOnes.includes(s)), Math.floor(N / 2), 2)];
+    else drawn = await draw(chosen, N, 0);
+    const seen = new Set<string>();
+    const rows = drawn.filter((d) => { const id = `${d.section}/${d.q.id}`; if (seen.has(id)) return false; seen.add(id); return true; }).map((d) => ({ q: d.q, section: d.section, id: `${d.section}/${d.q.id}` }));
+    const ordered = split || st.def.mix === 'mixed' || st.def.mix === 'star' ? shuffled(rows, mulberry32(seedFrom(seed, 3))) : rows;
+    if (ordered.length === 0) throw new Error('No questions can be made for this stage.');
+    return new StageRun(h, badgeKey, level, stage, st.def.mix, st.def.minutes, [...new Set(ordered.map((x) => x.section))], ordered, seed, practise, resumeOk && row!.done.length > 0, resumeOk ? row!.done : []);
+  }
   for (const s of chosen) {
     const content: SectionContent | null = await h.sectionContent(badgeKey, s.key);
     if (!content) continue;

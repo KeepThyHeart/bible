@@ -6,12 +6,12 @@
  */
 import { mulberry32, seedFrom, shuffled } from '../Exercises/rng';
 import type { Rng } from '../Exercises/rng';
-import type { ExploreBadge, SectionContent, WrittenQuestion } from './content';
+import type { BadgeCatalog, ExploreBadge, SectionContent, WrittenQuestion } from './content';
 import { WRITTEN_KINDS } from './content';
 import type { ExploreTextPort } from './generators';
 import { makeMany, makeQuestion } from './make';
 import { chaptersFor, idsIn, one } from './make/shared';
-import type { MakeContext } from './make';
+import type { MakeContext, Prompts } from './make';
 import { pickReviewQuestions } from './pacing';
 import type { TzOffset } from './pacing';
 import type { PlayQuestion, ShownVerse } from './play';
@@ -32,6 +32,14 @@ export interface RunHost {
   badge(key: string): ExploreBadge | undefined;
   translation(): string;
   bibleUuid(): string;
+  /** Texts of the question prompts in the UI language (app string catalogs). */
+  prompts(): Prompts;
+  /** The badge's catalog in the language asked (names, numbers, spoken words); null when the server has none. Cached. */
+  catalog(badge: string): Promise<BadgeCatalog | null>;
+  /** The Bible version has the catalog's language: entries without rows may try every known form. */
+  formsFallback(): boolean;
+  /** Small words of the language, when not English. */
+  smallWords(): ReadonlySet<string> | undefined;
   bookName(book: number): string;
   nowIso(): string;
   sectionContent(badge: string, section: string): Promise<SectionContent | null>;

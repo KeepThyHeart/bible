@@ -69,7 +69,7 @@ function hashId(id: string): number {
 function reshuffle(q: PlayQuestion, rng: Rng): PlayQuestion {
   if (q.form !== 'choice' || q.mode === 'typed' || q.choices.length < 2) return q;
   const order = shuffled(q.choices.map((_, i) => i), rng);
-  return { ...q, choices: order.map((i) => q.choices[i]!), correct: order.indexOf(q.correct) };
+  return { ...q, choices: order.map((i) => q.choices[i]!), correct: order.indexOf(q.correct), ...(q.choicesRich ? { choicesRich: order.map((i) => q.choicesRich![i]!) } : {}) };
 }
 
 export class StepSession {

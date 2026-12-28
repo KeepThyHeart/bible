@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
 import { Explore } from '@bible/core/browser';
 import { getLocalizedBookName } from '../../utils/bookNames';
+import { stepTitleKey } from './questionPrompts';
 import { Crumbs } from './Crumbs';
 import { routeTo } from './routes';
 import type { ExploreNav } from './routes';
@@ -55,7 +56,13 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
     { label: badgeName, route: routeTo.badge(badgeKey) },
     { label: title },
   ];
-  const stepTitle = (key: string, n: number): string => badge.strings.steps?.[`${sectionKey}/${key}`]?.title ?? t('explore.section.stepFallback', { n });
+  // A written title first (the know steps); the later steps of the app-made model are named by the app's own strings.
+  const stepTitle = (key: string, n: number): string => {
+    const written = badge.strings.steps?.[`${sectionKey}/${key}`]?.title;
+    if (written) return written;
+    const k = model?.stages.flatMap((g) => g.steps).find((x) => x.key === key)?.titleKey;
+    return k ? t(stepTitleKey(k)) : t('explore.section.stepFallback', { n });
+  };
 
   const head = (
     <div class="explore-top">

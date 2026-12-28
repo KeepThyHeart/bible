@@ -10,6 +10,9 @@ import { bibleStore } from '../../stores/bibleStore';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { getUserData } from '../../userdata/userData';
 import { API_BASE } from '../../utils/apiUrl';
+import i18n from 'i18next';
+import { moduleStore } from '../../stores/moduleStore';
+import { promptsFrom } from './questionPrompts';
 
 const stripTags = (s: string): string => s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 
@@ -25,10 +28,14 @@ export function createExploreTextPort(source: () => ChapterSource): Explore.Expl
       const key = `${translation}|${book}|${chapter}`;
       let hit = cache.get(key);
       if (!hit) {
-        hit = source().getChapter(translation, book, chapter).then((r) => (r.verses ?? []).map((v) => ({
-          id: v.verse_id, book, chapter: v.chapter, verse: v.verse, text: stripTags(v.text),
-          paragraphStart: !!v.is_paragraph_start,
-        }))).catch((e) => { cache.delete(key); throw e; }); // a failed fetch is not remembered (Retry asks again) and is not "the passage is missing"
+        hit = source().getChapter(translation, book, chapter).then((r) => (r.verses ?? []).map((v) => {
+          // Styles of the words (divine name, supplied, words of Christ) come from the markup the Bible pane draws.
+          const spans = v.text_html && v.text_html.includes('<span') ? Explore.spansFromHtml(v.text_html) : [];
+          return {
+            id: v.verse_id, book, chapter: v.chapter, verse: v.verse, text: stripTags(v.text),
+            paragraphStart: !!v.is_paragraph_start, ...(spans.length > 0 ? { spans } : {}),
+          };
+        })).catch((e) => { cache.delete(key); throw e; }); // a failed fetch is not remembered (Retry asks again) and is not "the passage is missing"
         cache.set(key, hit);
       }
       return hit;
@@ -58,6 +65,26 @@ export function createSectionLoader(baseUrl: string = API_BASE, fetchFn: typeof 
     if (!res.ok) throw new Error(`API error ${res.status}`);
     const body = (await res.json()) as { section?: Explore.SectionContent };
     return body.section ?? null;
+  };
+}
+
+/** `bible=` takes a module uuid only (the server refuses anything else); an abbreviation asks for the forms of every Bible. */
+const BIBLE_UUID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
+
+/**
+ * A badge's catalog (names, numbers, spoken words), loaded once per badge and kept by the controller:
+ * `GET /api/explore/badges/<key>/catalog?lang=&v=&bible=<uuid>` gives `{ catalog }`; `bible` keeps the payload small.
+ * 404 means the server has none (null); any other failure throws so the caller can ask again.
+ */
+export function createCatalogLoader(baseUrl: string = API_BASE, fetchFn: typeof fetch = (...a) => fetch(...a)) {
+  return async (badge: string, lang: string, version: number, bibleUuid: string): Promise<Explore.BadgeCatalog | null> => {
+    const bible = BIBLE_UUID.test(bibleUuid) ? `&bible=${encodeURIComponent(bibleUuid)}` : '';
+    const url = `${baseUrl}/api/explore/badges/${encodeURIComponent(badge)}/catalog?lang=${encodeURIComponent(lang || 'en')}&v=${encodeURIComponent(String(version))}${bible}`;
+    const res = await fetchFn(url);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`API error ${res.status}`);
+    const body = (await res.json()) as { catalog?: Explore.BadgeCatalog };
+    return body.catalog ?? null;
   };
 }
 
@@ -120,6 +147,19 @@ export function exploreSeedFromUrl(search: string = typeof location === 'undefin
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** The module uuid of a Bible (the key of catalog forms), when the module list carries it; else its abbreviation. */
+function bibleUuidOf(translation: string): string {
+  const m = moduleStore.availableModules.find((x) => x.abbreviation === translation) as ({ module_uuid?: string } | undefined);
+  return m?.module_uuid ?? translation;
+}
+
+/** The Bible is in the language of the catalog's words: an entry without rows for it may try every known form. */
+function sameLanguageAsUi(translation: string): boolean {
+  const code = moduleStore.availableModules.find((x) => x.abbreviation === translation)?.language_code;
+  const ui = (i18n.language || 'en').split('-')[0]!.toLowerCase();
+  return !!code && code.split('-')[0]!.toLowerCase() === ui;
+}
+
 let controller: Explore.ExploreController | null = null;
 
 export function getExploreController(): Explore.ExploreController {
@@ -133,6 +173,10 @@ export function getExploreController(): Explore.ExploreController {
     bookName: getLocalizedBookName,
     readerBible: () => bibleStore.getActiveModule(),
     loadSection: createSectionLoader(),
+    loadCatalog: createCatalogLoader(),
+    prompts: promptsFrom((key) => i18n.t(key)),
+    bibleUuid: bibleUuidOf,
+    formsFallback: sameLanguageAsUi,
     verifyTestingKey: createTestingKeyVerifier(),
     testingStorage: createTestingStorage(),
     ...(seed !== undefined ? { rng: () => Explore.mulberry32(seed + n++) } : {}),
