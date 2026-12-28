@@ -135,9 +135,20 @@ export class ExploreController implements RunHost {
     return set;
   }
   /** @internal */
-  testOutLast(badge: string, section: string, step: string): string | undefined { return this.testOuts.get(`${badge}/${section}/${step}`); }
+  testOutLast(badge: string, section: string, step: string): string | undefined {
+    const key = `${badge}/${section}/${step}`;
+    const mine = this.testOuts.get(key);
+    const stored = this.progress.runs.get(key)?.testOutAt;
+    return mine && stored ? (Date.parse(mine) >= Date.parse(stored) ? mine : stored) : mine ?? stored;
+  }
   /** @internal */
-  noteTestOut(badge: string, section: string, step: string, at: string): void { this.testOuts.set(`${badge}/${section}/${step}`, at); }
+  noteTestOut(badge: string, section: string, step: string, at: string): void {
+    const key = `${badge}/${section}/${step}`;
+    this.testOuts.set(key, at);
+    const prev = this.progress.runs.get(key);
+    this.progress.runs.set(key, { at, n: prev?.n ?? 0, last: prev?.last ?? [], testOutAt: at });
+    void this.deps.store.noteTestOut(badge, section, step, at, { test: this.testing ? true : undefined }).catch(() => undefined);
+  }
 
   // ---- testing switch ----
   /** Waits and the daily limit are skipped, and rows carry `test: true`. Local to this browser or device. */

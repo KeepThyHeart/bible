@@ -155,7 +155,7 @@ export function parseResumeRow(v: unknown): ResumeRow | null {
 }
 export function parseRunRow(v: unknown): RunRow | null {
   if (!isObj(v) || !validAt(v.at) || !nonNegInt(v.n) || !strings(v.last)) return null;
-  return { at: v.at, n: v.n, last: v.last, ...testFlag(v) };
+  return { at: v.at, n: v.n, last: v.last, ...(validAt(v.testOutAt) ? { testOutAt: v.testOutAt } : {}), ...testFlag(v) };
 }
 export function parseRestartRow(v: unknown): { at: string; awards: boolean } | null {
   if (!isObj(v) || !validAt(v.at)) return null;
@@ -520,8 +520,20 @@ export class ExploreProgressStore {
 
   /** Steers variety of replays. Last write wins. */
   async saveRun(badge: string, section: string, step: string, row: { n: number; last: string[] }, o: WriteOpts = {}): Promise<void> {
-    const { table } = await this.read();
-    await this.port.put([{ collection: COLLECTION_RUNS, key: this.key(table, badge, section, step), value: { at: o.at ?? this.now(), n: row.n, last: row.last, ...tf(o) } satisfies RunRow }]);
+    const { raw, table } = await this.read();
+    const key = this.key(table, badge, section, step);
+    const old = (raw.runs ?? []).find((r) => r.key === key);
+    const keep = old ? parseRunRow(old.value)?.testOutAt : undefined;
+    await this.port.put([{ collection: COLLECTION_RUNS, key, value: { at: o.at ?? this.now(), n: row.n, last: row.last, ...(keep ? { testOutAt: keep } : {}), ...tf(o) } satisfies RunRow }]);
+  }
+
+  /** Remember an "I know this part" attempt (one a day), keeping the rest of the step's run row. */
+  async noteTestOut(badge: string, section: string, step: string, testOutAt: string, o: WriteOpts = {}): Promise<void> {
+    const { raw, table } = await this.read();
+    const key = this.key(table, badge, section, step);
+    const old = (raw.runs ?? []).find((r) => r.key === key);
+    const prev = old ? parseRunRow(old.value) : null;
+    await this.port.put([{ collection: COLLECTION_RUNS, key, value: { at: o.at ?? testOutAt, n: prev?.n ?? 0, last: prev?.last ?? [], testOutAt, ...tf(o) } satisfies RunRow }]);
   }
 
   /** Store an award unless the present round already has one for that level. Returns whether it was written. */

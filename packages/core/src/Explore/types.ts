@@ -194,7 +194,7 @@ export interface ResumeRow {
   at: string; step: string; seed: number; revision: number; bible: string; done: Array<[string, 0 | 1]>; test?: true;
 }
 /** Steers variety of replays: how many runs, and the question ids of the last one. */
-export interface RunRow { at: string; n: number; last: string[]; test?: true }
+export interface RunRow { at: string; n: number; last: string[]; /** Last "I know this part" attempt, for one attempt a day. */ testOutAt?: string; test?: true }
 /** A cleared badge starts a new round. `awards: true` removes the earned patch and stars too. */
 export interface RestartRow { at: string; awards: boolean }
 /** The round a badge is in, from its `restarts` rows. */
