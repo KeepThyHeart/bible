@@ -358,6 +358,7 @@
         "verse_order": "Coloque estas linhas na ordem da passagem.",
         "pieces": "Coloque as partes deste versículo em ordem.",
         "place": "De qual parte da passagem é isto?",
+        "placeSections": "De qual seção é isto?",
         "odd": "Qual destes é de outra parte do livro?",
         "name": {
           "person": "Qual nome vai na lacuna?",
@@ -378,6 +379,10 @@
         "after": {
           "events": "Qual destes acontece em seguida?",
           "thoughts": "Qual destes vem em seguida?"
+        },
+        "after2": {
+          "events": "Qual destes acontece dois passos depois disto?",
+          "thoughts": "Qual destes vem dois passos depois disto?"
         },
         "before": {
           "events": "Qual destes acontece logo antes disto?",

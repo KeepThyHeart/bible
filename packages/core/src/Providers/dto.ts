@@ -257,6 +257,8 @@ export interface ModuleInfo {
   name: string;
   type: string;
   language_code: string;
+  /** The module file's stable identity. */
+  module_uuid?: string;
   /**
    * Numbering a Bible is displayed in (`module_info.metadata.display_versification`): "synodal" for a
    * Russian Synodal Bible stored on KJV ids. Absent means KJV. Storage and links stay KJV either way.

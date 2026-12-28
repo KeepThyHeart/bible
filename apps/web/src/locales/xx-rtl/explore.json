@@ -358,6 +358,7 @@
         "verse_order": "‏Put these lines in the order of the passage.‏",
         "pieces": "‏Put the pieces of this verse in order.‏",
         "place": "‏Which part of the passage is this from?‏",
+        "placeSections": "‏Which section is this from?‏",
         "odd": "‏Which of these is from another part of the book?‏",
         "name": {
           "person": "‏Which name belongs in the gap?‏",
@@ -378,6 +379,10 @@
         "after": {
           "events": "‏Which of these happens next?‏",
           "thoughts": "‏Which of these comes next?‏"
+        },
+        "after2": {
+          "events": "‏Which of these happens two steps after this?‏",
+          "thoughts": "‏Which of these comes two steps after this?‏"
         },
         "before": {
           "events": "‏Which of these happens just before this?‏",

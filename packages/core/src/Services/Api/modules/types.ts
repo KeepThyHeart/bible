@@ -7,6 +7,8 @@ export interface ModuleListItem {
   name: string;
   type: string;
   language_code: string | undefined;
+  /** The module file's stable identity. */
+  module_uuid?: string;
   display_versification: DisplayVersification;
 }
 

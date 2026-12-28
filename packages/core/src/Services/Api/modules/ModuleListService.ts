@@ -49,6 +49,7 @@ export class ModuleListService {
         name: entry?.title || m.moduleName,
         type: m.moduleType,
         language_code: m.languageCode,
+        module_uuid: m.moduleUuid || undefined,
         display_versification: displayVersificationOf(m.metadata),
       };
     });
