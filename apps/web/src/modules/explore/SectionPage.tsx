@@ -7,6 +7,7 @@ import { getLocalizedBookName } from '../../utils/bookNames';
 import { ActivityPlayer } from './ActivityPlayer';
 import { Crumbs } from './Crumbs';
 import { routeTo } from './routes';
+import { SectionSteps } from './SectionSteps';
 import type { ExploreNav } from './routes';
 import { useController } from './useController';
 import { VersionPicker } from './VersionPicker';
@@ -53,6 +54,10 @@ export function SectionPage(props: SectionPageProps) {
   const badge = ctl.badge(badgeKey);
   const section = badge?.def.sections.find((s) => s.key === sectionKey);
   if (!badge || !section) return <PageNotFound nav={nav} text={t('explore.section.notFound')} />;
+  if (section.steps?.length) {
+    return <SectionSteps key={`${badgeKey}/${sectionKey}`} ctl={ctl} nav={nav} badgeKey={badgeKey} sectionKey={sectionKey} onOpenBible={() => openReadingInBible(section)} />;
+  }
+  // A module without steps keeps the old activity flow.
   return <SectionBody key={`${badgeKey}/${sectionKey}`} {...props} />;
 }
 

@@ -8,6 +8,8 @@ import { routeTo } from './routes';
 import type { ExploreNav } from './routes';
 import { useController } from './useController';
 import { useSignInOffer } from './signIn';
+import { BadgeSteppedPage } from './BadgeStepped';
+import { isStepped } from './HomeText';
 
 /** "A, B and C" in the UI language. */
 function listOf(items: string[], lang: string): string {
@@ -63,7 +65,7 @@ function buckets(b: Explore.ExploreBadge, t: (k: string, o?: Record<string, unkn
   return out;
 }
 
-export function BadgePage({ ctl, nav, badgeKey }: BadgePageProps) {
+function LegacyBadgePage({ ctl, nav, badgeKey }: BadgePageProps) {
   const { t, i18n } = useTranslation();
   useController(ctl);
   const signIn = useSignInOffer();
@@ -235,4 +237,10 @@ export function BadgePage({ ctl, nav, badgeKey }: BadgePageProps) {
       })}
     </div>
   );
+}
+
+/** A badge with steps gets the new page (size, path, stages, scores, clear); an older module keeps the page it had. */
+export function BadgePage(props: BadgePageProps) {
+  const b = props.ctl.badge(props.badgeKey);
+  return b && isStepped(b.def) ? <BadgeSteppedPage {...props} /> : <LegacyBadgePage {...props} />;
 }

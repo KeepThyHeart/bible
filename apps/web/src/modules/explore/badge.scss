@@ -1,1 +1,37 @@
 // Explore: badge pages (round 2). Tokens and logical properties only.
+
+.explore-sizes { display: grid; gap: 4px; }
+.explore-sizes p { margin: 0; }
+
+.explore-pathlist {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 6px;
+  li { display: flex; gap: 10px; align-items: baseline; }
+}
+.explore-pathlist__mark { inline-size: 1.4em; flex: none; text-align: center; }
+.explore-pathlist__done .explore-pathlist__mark { color: var(--explore-done-ink); font-weight: 700; }
+
+.explore-stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); }
+.explore-stage {
+  display: grid; gap: 4px; align-content: start; padding: 12px 14px; border: 2px solid var(--kth-border-strong); border-radius: 8px; background: var(--kth-surface);
+  &--passed { background: var(--explore-done-bg); border-color: var(--explore-done-ink); }
+}
+
+// A small solid diamond with the word: never a star.
+.explore-perfect {
+  display: inline-flex; gap: 4px; align-items: center; font-weight: 700; color: var(--explore-done-ink);
+  svg { flex: none; }
+}
+
+// Review line on a section card sits above the card's own tap area.
+.explore-sec__review { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.explore-sec__review-btn { position: relative; z-index: 1; }
+
+.explore-clear-row { padding-block-start: 12px; border-block-start: 1px solid var(--kth-border); }
+.explore-linkbtn {
+  min-block-size: 44px; padding: 0 4px; border: 0; background: none; color: var(--kth-text-muted); font: inherit; text-decoration: underline; cursor: pointer;
+  &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
+}
+
+.explore-clear__body { display: grid; gap: 12px; p, ul { margin: 0; } ul { padding-inline-start: 1.2em; } }
+.explore-clear__check { display: flex; gap: 10px; align-items: center; min-block-size: 44px; cursor: pointer; input { inline-size: 20px; block-size: 20px; flex: none; } }
+.explore-clear__error { color: var(--kth-danger, var(--kth-text)); font-weight: 600; &:empty { display: none; } }

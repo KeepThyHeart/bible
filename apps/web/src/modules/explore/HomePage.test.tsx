@@ -20,7 +20,7 @@ import { VersionPicker } from './VersionPicker';
 import { routeTo } from './routes';
 
 const vid = (b: number, c: number, v: number) => b * 1_000_000 + c * 1000 + v;
-const strings = (t: string) => ({ badge: { title: t }, groups: {}, sections: { s1: { title: 'Overview' }, s2: { title: 'Creation' }, s3: { title: 'Fall' } }, points: {}, levels: {}, people: {} });
+const strings = (t: string) => ({ badge: { title: t }, groups: {}, sections: { s1: { title: 'Overview' }, s2: { title: 'Creation' }, s3: { title: 'Fall' } }, points: {}, levels: {}, steps: {}, people: {} });
 
 function badge(key: string, title: string): Explore.ExploreBadge {
   const sections = [1, 2, 3].map((n) => ({
@@ -38,6 +38,7 @@ function memoryPort() {
   return {
     async list(c: string) { return [...rows.values()].filter((r) => r.collection === c).map((r) => ({ key: r.key, value: r.value })); },
     async put(rs: Explore.ExploreRow[]) { for (const r of rs) rows.set(`${r.collection}\n${r.key}`, JSON.parse(JSON.stringify(r))); },
+    async remove(rs: Array<{ collection: string; key: string }>) { for (const r of rs) rows.delete(`${r.collection}\n${r.key}`); },
   };
 }
 

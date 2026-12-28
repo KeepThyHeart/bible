@@ -167,3 +167,50 @@
 @media (max-width: 600px) {
   .explore-player .kth-practice__option, .explore-player .kth-practice__line { flex-direction: column; align-items: flex-start; gap: 2px; }
 }
+
+// Section page with steps (round 2).
+.explore-section__sizeline { justify-content: space-between; > span { flex: 1 1 12rem; min-inline-size: 0; } }
+.explore-section__score { margin: 0; font-weight: 600; display: flex; flex-wrap: wrap; gap: var(--kth-space-2); align-items: center; }
+
+.explore-stage { display: grid; gap: var(--kth-space-2); min-inline-size: 0;
+  &__title { margin: 0; font-size: 1.05em; color: var(--kth-text-heading, var(--kth-text)); }
+}
+.explore-steplist { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--kth-border); border-radius: var(--kth-radius); background: var(--kth-surface); overflow: hidden; }
+.explore-steprow {
+  min-inline-size: 0;
+  + .explore-steprow { border-block-start: 1px solid var(--kth-border); }
+  &__body {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    grid-template-areas: 'mark title meta' '. note note';
+    align-items: center;
+    column-gap: var(--kth-space-2);
+    row-gap: 2px;
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding: var(--kth-space-2) var(--kth-space-3);
+    box-sizing: border-box;
+    text-align: start;
+    color: var(--kth-text);
+  }
+  &__btn { border: 0; background: none; font: inherit; cursor: pointer; &:hover { background: var(--kth-bg-hover); } &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: -2px; } }
+  .explore-stepmark { grid-area: mark; text-align: center; font-weight: 700; }
+  &__title { grid-area: title; overflow-wrap: anywhere; }
+  &__meta { grid-area: meta; display: inline-flex; flex-wrap: wrap; gap: var(--kth-space-2); justify-content: flex-end; align-items: center; color: var(--kth-text-muted); font-size: 0.9em; }
+  &__best { font-weight: 600; color: var(--kth-text); }
+  &__note { grid-area: note; color: var(--kth-text-muted); font-size: 0.9em; overflow-wrap: anywhere; }
+  &--skipped, &--held, &--afterOthers { .explore-steprow__title { color: var(--kth-text-muted); } }
+}
+.explore-reviewline p { margin: 0; }
+.explore-bar {
+  position: sticky;
+  inset-block-end: calc(var(--explore-bottom-offset, 0px) - var(--explore-pad-end, 0px));
+  z-index: 2;
+  display: flex;
+  padding-block: var(--kth-space-2);
+  padding-block-end: calc(var(--kth-space-2) + env(safe-area-inset-bottom, 0px));
+  background: var(--kth-surface);
+  border-block-start: 1px solid var(--kth-border);
+  &__main { flex: 1 1 auto; min-block-size: 44px; }
+}
+@media (max-width: 420px) { .explore-steprow__body { grid-template-columns: 1.5rem minmax(0, 1fr); grid-template-areas: 'mark title' '. meta' '. note'; } .explore-steprow__meta { justify-content: flex-start; } }

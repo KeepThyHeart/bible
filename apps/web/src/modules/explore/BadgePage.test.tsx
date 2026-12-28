@@ -38,7 +38,7 @@ function makeBadge(opts: { tour?: boolean; after?: boolean } = {}): Explore.Expl
     strings: {
       badge: { title: 'Genesis' }, groups: { g2: { title: 'Fathers' } },
       sections: tour ? Object.fromEntries(sections.map((s) => [s.key, { title: `T${s.key}`, ...(s.key === 's2' ? { summary: 'Sum two' } : {}) }])) : {},
-      points: {}, levels: {}, people: {},
+      points: {}, levels: {}, steps: {}, people: {},
     },
   };
 }
@@ -48,6 +48,7 @@ function memoryPort() {
   return {
     async list(c: string) { return [...rows.values()].filter((r) => r.collection === c).map((r) => ({ key: r.key, value: r.value })); },
     async put(rs: Explore.ExploreRow[]) { for (const r of rs) rows.set(`${r.collection}\n${r.key}`, JSON.parse(JSON.stringify(r))); },
+    async remove(rs: Array<{ collection: string; key: string }>) { for (const r of rs) rows.delete(`${r.collection}\n${r.key}`); },
   };
 }
 async function make(b: Explore.ExploreBadge) {

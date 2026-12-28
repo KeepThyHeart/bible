@@ -37,7 +37,7 @@ function makeBadge(): Explore.ExploreBadge {
     points: [1, 2, 3, 4].map((n) => ({ key: `p${n}`, range: { start: 1_000_000 + (i + 1) * 1000 + n, end: 1_000_000 + (i + 1) * 1000 + n } })),
     activities: [{ key: 'order', kind: 'order' }, { key: 'blanks', kind: 'blanks' }, { key: 'odd', kind: 'odd' }],
   }));
-  return { def: badge({ sections, questions: 6, pass: 5 }), books: [1], sortOrder: 0, artKey: 'x', emblems: [], requires: [], moduleUuid: 'u', strings: { badge: {}, groups: {}, sections: {}, points: {}, levels: {}, people: {} } };
+  return { def: badge({ sections, questions: 6, pass: 5 }), books: [1], sortOrder: 0, artKey: 'x', emblems: [], requires: [], moduleUuid: 'u', strings: { badge: {}, groups: {}, sections: {}, points: {}, levels: {}, steps: {}, people: {} } };
 }
 
 async function make() {

@@ -162,3 +162,22 @@
 @media (prefers-reduced-motion: no-preference) {
   .explore-sec, .explore-pt { transition: background-color 0.15s, border-color 0.15s; }
 }
+
+// Home: due reviews line and the cards of modules with steps
+.explore-reviews {
+  display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between;
+  padding: 12px 14px; border: 1px solid var(--kth-border-strong); border-radius: 10px; background: var(--kth-surface);
+  p { display: grid; gap: 2px; }
+}
+.explore-avails {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+}
+.explore-avail {
+  display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center;
+  border: 1px solid var(--kth-border); border-radius: 10px; padding: 14px; background: var(--kth-surface);
+}
+.explore-avail__patch {
+  display: block; inline-size: 96px; block-size: 96px; padding: 0; border: 0; border-radius: 12px; background: var(--explore-felt); cursor: pointer;
+  &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
+}
+.explore-avail__body { display: grid; gap: 6px; justify-items: start; min-inline-size: 0; }

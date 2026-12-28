@@ -16,10 +16,14 @@ export interface AwardScreenProps {
   /** The review's mark, for the score line. */
   score?: number;
   questions?: number;
+  /** Badge review parts that were passed for this award (a stage award), for the plain facts line. */
+  parts?: number;
+  /** The badge is being gone through again: say so. */
+  goingAgain?: boolean;
 }
 
 /** After a passed final review: the big patch with the new level, what to do next, and the sign-in offer. */
-export function AwardScreen({ ctl, nav, badgeKey, level, score, questions }: AwardScreenProps) {
+export function AwardScreen({ ctl, nav, badgeKey, level, score, questions, parts, goingAgain }: AwardScreenProps) {
   const { t } = useTranslation();
   const offer = useSignInOffer();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -40,6 +44,12 @@ export function AwardScreen({ ctl, nav, badgeKey, level, score, questions }: Awa
         <h2 class="explore-award__title" tabIndex={-1} ref={heading}>{t(`explore.award.earned${lv}`)}</h2>
         <p class="explore-award__badge">{name}</p>
         {score !== undefined && questions !== undefined && <p>{t('explore.award.score', { score, questions })}</p>}
+        {(parts !== undefined && parts > 0) || goingAgain ? (
+          <ul class="explore-award__facts">
+            {parts !== undefined && parts > 0 && <li>{t('explore.award.parts', { count: parts })}</li>}
+            {goingAgain && <li>{t('explore.award.goingAgain')}</li>}
+          </ul>
+        ) : null}
         <div class="explore-section__row">
           {levelsLeft && <button type="button" class="kth-btn kth-btn--primary" onClick={() => { void keepWorking(); }}>{t('explore.award.keepWorking', { badge: name })}</button>}
           <button type="button" class={`kth-btn${levelsLeft ? '' : ' kth-btn--primary'}`} onClick={() => nav.go(routeTo.home())}>{t('explore.award.seeBadges')}</button>

@@ -1,1 +1,60 @@
-// Explore: step pages (round 2). Tokens and logical properties only.
+// Explore: step pages (round 2). Tokens and logical properties only; phone first.
+
+.explore-step {
+  &__head { display: flex; align-items: center; justify-content: space-between; gap: var(--kth-space-2); min-inline-size: 0; }
+  &__back { min-inline-size: 0; max-inline-size: 100%; justify-content: flex-start; text-align: start; }
+  &__backtext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-inline-size: 0; }
+  &__chev { display: inline-block; font-size: 1.3em; line-height: 1; }
+  &__count { flex: none; font-weight: 600; color: var(--kth-text-muted); font-variant-numeric: tabular-nums; }
+  &__note { font-size: 0.95em; }
+  &__phase { margin: 0; font-weight: 600; color: var(--kth-accent); }
+  &__know { display: flex; justify-content: flex-start; }
+}
+
+[dir='rtl'] .explore-step__chev { transform: scaleX(-1); }
+
+// Progress: a fill that grows along the inline axis.
+.explore-stepbar {
+  display: block;
+  block-size: 8px;
+  border-radius: 4px;
+  background: var(--kth-border-strong);
+  overflow: hidden;
+  &__fill { display: block; block-size: 100%; background: var(--kth-accent); transition: inline-size 0.2s; }
+}
+
+// End of a step.
+.explore-end {
+  display: grid;
+  gap: var(--kth-space-2);
+  p { margin: 0; }
+  &__title { margin: 0; font-size: 1.3em; line-height: 1.25; &:focus { outline: none; } }
+  &__result { font-size: 1.1em; }
+  &__best { color: var(--kth-text-muted); font-weight: 600; }
+  &__row { margin-block-start: var(--kth-space-2); }
+}
+
+// The small solid diamond and its word.
+.explore-perfect {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--kth-accent);
+  &__gem { inline-size: 0.9em; block-size: 0.9em; flex: none; }
+  &--spin &__gem { animation: explore-perfect-in 0.6s ease-out 1; }
+}
+@keyframes explore-perfect-in { from { transform: scale(0.2) rotate(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .explore-perfect--spin .explore-perfect__gem { animation: none; }
+  .explore-stepbar__fill { transition: none; }
+}
+
+// A sheet or dialog with Best and Play again.
+.explore-sheet {
+  display: grid;
+  gap: var(--kth-space-3);
+  padding: var(--kth-space-3);
+  &__best { margin: 0; font-size: 1.1em; font-weight: 600; display: flex; flex-wrap: wrap; gap: var(--kth-space-2); align-items: center; }
+  &__row { display: flex; flex-wrap: wrap; gap: var(--kth-space-2); .kth-btn { min-block-size: 44px; } }
+}

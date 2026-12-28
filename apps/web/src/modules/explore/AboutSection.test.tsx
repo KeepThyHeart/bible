@@ -31,7 +31,7 @@ function makeBadge(): Explore.ExploreBadge {
     books: [1], sortOrder: 0, artKey: 'a', emblems: [], requires: [], moduleUuid: 'u',
     strings: {
       badge: { title: 'Genesis' }, groups: {}, sections: { s1: { title: 'Noah', summary: 'The flood.' } },
-      points: { 's1/p1': { title: 'Make an ark' } }, levels: {}, people: {},
+      points: { 's1/p1': { title: 'Make an ark' } }, levels: {}, steps: {}, people: {},
     },
   };
 }
@@ -40,6 +40,7 @@ function memoryPort() {
   return {
     async list(c: string) { return [...rows.values()].filter((r) => r.collection === c).map((r) => ({ key: r.key, value: r.value })); },
     async put(rs: Explore.ExploreRow[]) { for (const r of rs) rows.set(`${r.collection}\n${r.key}`, JSON.parse(JSON.stringify(r))); },
+    async remove(rs: Array<{ collection: string; key: string }>) { for (const r of rs) rows.delete(`${r.collection}\n${r.key}`); },
   };
 }
 async function make(b = makeBadge()) {
