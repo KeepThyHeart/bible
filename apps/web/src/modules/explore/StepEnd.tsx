@@ -24,6 +24,7 @@ export function StepEnd({ outcome, hasNext, reviewLine, onNext, onPlayAgain, onS
   return (
     <div class="explore-section__card explore-end" role="status">
       <h2 class="explore-end__title" tabIndex={-1} ref={h}>{title}</h2>
+      {/* rtl-physical: "right" is a score count, not a CSS property */}
       <p class="explore-end__result">{t('explore.step.end.result', { right: outcome.right, asked: outcome.asked, score: outcome.score })}</p>
       {outcome.perfect ? <p class="explore-end__perfect"><PerfectMark animate={motionOk()} /></p> : null}
       {outcome.best !== undefined ? (

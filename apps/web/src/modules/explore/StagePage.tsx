@@ -134,6 +134,7 @@ function StageBody({ ctl, nav, badgeKey, level, stage, practise }: StagePageProp
     );
   } else if (phase.kind === 'end') {
     const o = phase.out;
+    // rtl-physical: "right" is a score count, not a CSS property
     const score = <p>{t('explore.stage.score', { right: o.right, asked: o.asked, percent: o.percent })}</p>;
     if (o.award) {
       return (

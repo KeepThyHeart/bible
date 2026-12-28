@@ -114,6 +114,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
     setStage({ kind: 'saving' });
     try {
       const outcome = await r.finish();
+      // rtl-physical: "right" is a score count, not a CSS property
       if (mode === 'testout' && r.testOutFailed) { setStage({ kind: 'testFailed', right: outcome.right, total: outcome.asked }); return; }
       const a = await after();
       if (quiet) { if (a.next) nav.replace(routeTo.step(badgeKey, sectionKey, a.next)); else nav.replace(routeTo.section(badgeKey, sectionKey)); return; }
@@ -201,6 +202,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
     case 'testFailed': return shell(
       <div class="explore-section__card" role="status">
         <h2 class="explore-end__title">{t('explore.step.testoutFailed')}</h2>
+        {/* rtl-physical: "right" is a score count, not a CSS property */}
         <p>{t('explore.step.testoutFailedNote', { right: stage.right, total: stage.total })}</p>
         <div class="explore-section__row"><button type="button" class="kth-btn kth-btn--primary" data-fk="start-step" onClick={() => nav.replace(here('play'))}>{t('explore.step.startStep')}</button></div>
       </div>,

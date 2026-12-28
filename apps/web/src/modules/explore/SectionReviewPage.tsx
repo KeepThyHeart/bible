@@ -85,6 +85,7 @@ function SectionReviewBody({ ctl, nav, badgeKey, sectionKey }: SectionReviewPage
       async (o) => {
         let next: Explore.Waiting | 'allDone' | null = null;
         try { next = await nextReviewLine(ctl, badgeKey, sectionKey); } catch { /* no line */ }
+        // rtl-physical: "right" is a score count, not a CSS property
         setPhase({ kind: 'done', right: o.right, asked: o.asked, next });
       },
       () => setPhase({ kind: 'saveFailed', run }),
@@ -123,6 +124,7 @@ function SectionReviewBody({ ctl, nav, badgeKey, sectionKey }: SectionReviewPage
     body = (
       <div class="explore-section__card">
         <h2 class="explore-section__done-title" tabIndex={-1} ref={heading}>{t('explore.review.done')}</h2>
+        {/* rtl-physical: "right" is a score count, not a CSS property */}
         <p>{t('explore.review.result', { right: phase.right, asked: phase.asked })}</p>
         {phase.next === 'allDone' ? <p>{t('explore.review.allDone')}</p> : phase.next ? <p>{waitingText(t, phase.next, wctx)}</p> : null}
         <div class="explore-section__row">{toBadge}</div>
