@@ -7,7 +7,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { ACCOUNTS_URL } from '../ports';
 import { closeDialog, mailerLogOffset, openApp, signIn, signUp, sleep, syncNow, unlockIfLocked, verificationLinkSince, withMailerLock } from '../accountsHelpers';
-import { finishSection, johnVerses, playQuestion } from '../exploreHelpers';
+import { armExplore, finishSection, playReviews } from '../exploreHelpers';
 
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(({}, testInfo) => {
@@ -26,22 +26,21 @@ test.beforeAll(async ({ browser }) => {
   ctxB = await browser.newContext({ viewport: { width: 420, height: 800 } });
   a = await ctxA.newPage();
   b = await ctxB.newPage();
+  await armExplore(a);
+  await armExplore(b);
 });
 test.afterAll(async () => { await ctxA?.close(); await ctxB?.close(); });
 
 const earned = (page: Page) => page.locator('section', { has: page.getByRole('heading', { name: 'Earned' }) }).getByText('John tour (test)');
 
-test('progress earned signed out joins the account on sign-up, and a second device sees it after sign-in', async ({ request }) => {
-  test.setTimeout(240000);
-  const vs = await johnVerses(request, ACCOUNTS_URL);
+test('progress earned signed out joins the account on sign-up, and a second device sees it after sign-in', async () => {
+  test.setTimeout(420000);
 
   // Signed out: earn the whole patch (required section, one from each group, final review).
   await a.goto(`${ACCOUNTS_URL}/#/@explore`);
   await a.getByRole('button', { name: 'Work on John tour (test)' }).click();
-  for (const key of ['overview', 'word', 'born-again']) await finishSection(a, vs, key, ACCOUNTS_URL);
-  await a.goto(`${ACCOUNTS_URL}/#/@explore/b/kth.e2e`);
-  await a.getByRole('button', { name: /Start final review/ }).click();
-  for (let q = 0; q < 4; q++) await playQuestion(a, vs);
+  for (const key of ['overview', 'word', 'born-again']) await finishSection(a, key, ACCOUNTS_URL);
+  await playReviews(a, ACCOUNTS_URL);
   await expect(a.getByRole('heading', { name: 'Patch earned' })).toBeVisible();
   // Accounts are available here and nobody is signed in: the award offers to keep the patch.
   await expect(a.getByRole('button', { name: 'Sign in to keep this badge' })).toBeVisible();
@@ -73,4 +72,32 @@ test('progress earned signed out joins the account on sign-up, and a second devi
   await b.goto(`${ACCOUNTS_URL}/#/@explore`);
   await unlockIfLocked(b);
   await expect(earned(b)).toBeVisible({ timeout: 60000 });
+});
+
+test('Clear while signed in says it reaches every device, clears here, and sync still works', async () => {
+  test.setTimeout(180000);
+  await a.goto(`${ACCOUNTS_URL}/#/@explore/b/kth.e2e`);
+  await unlockIfLocked(a);
+  const open = a.getByText('Clear progress and start again');
+  await expect(open).toBeVisible({ timeout: 30000 });
+  await open.click();
+  const dlg = a.getByRole('alertdialog');
+  await expect(dlg.getByText('On every device you are signed in on. It cannot be undone.')).toBeVisible();
+  // The patch is not removed unless asked: the box starts unchecked.
+  await expect(dlg.getByRole('checkbox', { name: 'Remove my patch and stars too' })).not.toBeChecked();
+  await dlg.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(dlg).toHaveCount(0, { timeout: 30000 });
+  // The patch stays, so the link may remain; the dialog now counts nothing left to clear.
+  await a.getByText('Clear progress and start again').click();
+  await expect(dlg.getByText('0 finished steps in 0 sections')).toBeVisible();
+  await dlg.getByRole('button', { name: 'Keep my progress' }).click();
+  await expect(dlg).toHaveCount(0);
+
+  // The patch stays, and a sync after the clear completes (a large clear may wait for the delete confirmation in
+  // the Account dialog; that path is not exercised here).
+  await openApp(a);
+  await syncNow(a);
+  await a.goto(`${ACCOUNTS_URL}/#/@explore`);
+  await unlockIfLocked(a);
+  await expect(earned(a)).toBeVisible({ timeout: 30000 });
 });

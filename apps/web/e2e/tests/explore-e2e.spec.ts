@@ -1,21 +1,20 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
-import { finishSection as finish, johnVerses, playQuestion } from '../exploreHelpers';
-
-const finishSection = (page: Page, vs: Parameters<typeof finish>[1], key: string) => finish(page, vs, key);
+import { armExplore, finishSection, playAll, playReviews } from '../exploreHelpers';
 
 /**
  * Explore, end to end on the real server and the real built bundle: signed out, at phone width, earn the
  * patch of the synthetic "John tour (test)" badge (built by e2e/exploreFixture.ts over John 1-4 of the Bible
- * fixture): work on it, finish the required section and one section from each group, pass the final review,
- * see the award, reload and still have it, then Stop and Undo. Questions are solved from the Bible text the
- * server holds, so no answer key is baked in.
+ * fixture, in the stepped format): work on it, play every step of the required section and one section from each
+ * group, pass the badge review parts, see the award, reload and still have it, then Stop and Undo; and Clear a
+ * badge's progress. The engine makes the questions from the Bible text, so the specs read each question from the
+ * app's test probe (see exploreHelpers.ts) instead of keeping an answer key.
  */
 test.use({ viewport: { width: 360, height: 740 } });
-test.setTimeout(90_000);
+test.setTimeout(420_000);
+test.beforeEach(async ({ page }) => { await armExplore(page); });
 
-test('earn the patch signed out at phone width, keep it over a reload, Stop and Undo', async ({ page, request }) => {
-  const vs = await johnVerses(request);
+test('earn the patch signed out at phone width, keep it over a reload, Stop and Undo', async ({ page }) => {
   await page.goto('/#/@explore');
   await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible({ timeout: 30_000 });
 
@@ -24,18 +23,12 @@ test('earn the patch signed out at phone width, keep it over a reload, Stop and 
   await expect(page.getByRole('button', { name: 'Stop working on John tour (test)' })).toBeVisible();
 
   // The required section and one elective from each group.
-  await finishSection(page, vs, 'overview');
-  await finishSection(page, vs, 'word');
-  await finishSection(page, vs, 'born-again');
+  await finishSection(page, 'overview');
+  await finishSection(page, 'word');
+  await finishSection(page, 'born-again');
 
   // The badge page offers the final review once the patch is within reach.
-  await page.goto('/#/@explore/b/kth.e2e');
-  await page.getByRole('button', { name: /Start final review/ }).click();
-  await expect(page.getByText(/Question 1 of 4/)).toBeVisible();
-  for (let q = 0; q < 4; q++) {
-    await expect(page.getByText(`Question ${q + 1} of 4`)).toBeVisible();
-    await playQuestion(page, vs);
-  }
+  await playReviews(page);
   await expect(page.getByRole('heading', { name: 'Patch earned' })).toBeVisible();
   // Signed out with no sign-in available here: nothing nags.
   await expect(page.getByText('Sign in to keep this badge')).toHaveCount(0);
@@ -112,4 +105,38 @@ test.describe('focus comes back to the card that opened a page', () => {
     await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible();
     await expect.poll(() => activeKey(page)).toBe('s:born-again');
   });
+});
+
+test('Clear removes the progress of one badge after a confirmation, and Keep changes nothing', async ({ page }) => {
+  await page.goto('/#/@explore/b/kth.e2e');
+  await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible({ timeout: 30_000 });
+  // Nothing to clear yet.
+  await expect(page.getByText('Clear progress and start again')).toHaveCount(0);
+
+  await finishSection(page, 'word');
+  await page.goto('/#/@explore/b/kth.e2e');
+  const open = page.getByText('Clear progress and start again');
+  await expect(open).toBeVisible({ timeout: 30_000 });
+
+  // Keep: the dialog closes and the progress stays.
+  await open.click();
+  const dlg = page.getByRole('alertdialog');
+  await expect(dlg.getByText('Clear your progress in John tour (test)?')).toBeVisible();
+  await expect(dlg.getByText('In this browser. It cannot be undone.')).toBeVisible();
+  await expect(dlg.getByRole('button', { name: 'Keep my progress' })).toBeFocused();
+  await dlg.getByRole('button', { name: 'Keep my progress' }).click();
+  await expect(dlg).toHaveCount(0);
+  await expect(open).toBeVisible();
+
+  // Clear: the rows go, the link goes, and a reload still shows nothing finished.
+  await open.click();
+  await dlg.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(dlg).toHaveCount(0);
+  await expect(page.getByText('Clear progress and start again')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Clear progress and start again')).toHaveCount(0);
+  await page.goto('/#/@explore/b/kth.e2e/s/word');
+  await expect(page.getByText(/ is done\./)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Continue: |^Start/ }).first()).toBeVisible({ timeout: 30_000 });
 });
