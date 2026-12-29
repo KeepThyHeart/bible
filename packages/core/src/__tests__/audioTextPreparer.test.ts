@@ -88,3 +88,24 @@ describe('chapterIntro', () => {
     expect(p.chapterIntro(ref(65, 1), 'Yuda', 'sw')).toBe('Yuda.');
   });
 });
+
+describe('passageReference', () => {
+  const tp = new TextPreparer();
+  const say = (p: Parameters<TextPreparer['passageReference']>[0], book = 'Job') => tp.passageReference(p, book, 'en');
+  it('names the verses of a partial chapter', () => {
+    expect(say({ book: 18, chapter: 1, verse: 1, endVerse: 12 })).toBe('Job, chapter 1, verses 1 to 12.');
+    expect(say({ book: 18, chapter: 1, verse: 5, endVerse: 5 })).toBe('Job, chapter 1, verse 5.');
+    expect(say({ book: 18, chapter: 1, verse: 5 })).toBe('Job, chapter 1, from verse 5.');
+  });
+  it('a whole chapter is the chapter intro; chapters across are named', () => {
+    expect(say({ book: 18, chapter: 1 })).toBe('Job, chapter 1.');
+    expect(say({ book: 18, chapter: 1, verse: 3, endChapter: 2, endVerse: 4 })).toBe('Job, chapter 1, verse 3, to chapter 2, verse 4.');
+  });
+  it('psalms and one-chapter books', () => {
+    expect(say({ book: 19, chapter: 23, verse: 1, endVerse: 6 }, 'Psalms')).toBe('Psalm 23, verses 1 to 6.');
+    expect(say({ book: 65, chapter: 1, verse: 3, endVerse: 5 }, 'Jude')).toBe('Jude, verses 3 to 5.');
+  });
+  it('other languages say the chapter intro', () => {
+    expect(tp.passageReference({ book: 43, chapter: 3, verse: 1, endVerse: 5 }, 'Juan', 'es')).toBe(tp.chapterIntro({ moduleAbbr: '', book: 43, chapter: 3 }, 'Juan', 'es'));
+  });
+});

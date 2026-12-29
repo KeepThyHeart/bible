@@ -457,6 +457,16 @@ export class FakeProvider implements IAudioProvider {
     return d.promise;
   }
 
+  /** Passages whose reference was asked for; set `reference` to make the provider able to say it. */
+  referenceCalls: Array<{ ref: ChapterRef; passage: { book: number; chapter: number; verse?: number } }> = [];
+  reference: 'none' | 'chapter' | 'full' = 'none';
+  referenceSegment = async (ref: ChapterRef, passage: { book: number; chapter: number; verse?: number }) => {
+    this.referenceCalls.push({ ref, passage });
+    if (this.reference === 'none') return null;
+    const seg: AudioSegment = { id: `ref:${ref.book}:${ref.chapter}:${passage.verse ?? 0}`, url: 'blob:ref', mime: 'audio/wav', offset: 0, duration: 2, verses: [] };
+    return { seg, spoken: this.reference };
+  };
+
   settleOpen(index = 0): FakeChapterAudio {
     const [entry] = this.heldOpens.splice(index, 1);
     const chapter = this.chapters.get(`${entry.ref.moduleAbbr}:${entry.ref.book}:${entry.ref.chapter}`)!;

@@ -44,6 +44,7 @@ import type {
   IAudioPlayer,
   IAudioProvider,
   IChapterAudio,
+  LeadInStep,
   LoadProgress,
   OpenChapterOptions,
   PlayerState,
@@ -200,7 +201,7 @@ export class AudioPlayer implements IAudioPlayer {
 
   // -- public transport --------------------------------------------------------
 
-  async play(from: VerseRef, provider: IAudioProvider, opts: OpenChapterOptions): Promise<void> {
+  async play(from: VerseRef, provider: IAudioProvider, opts: OpenChapterOptions, lead?: readonly LeadInStep[]): Promise<void> {
     if (this.disposed) return;
     const { g, signal } = this.begin();
     this.discardPlayback();
@@ -218,7 +219,99 @@ export class AudioPlayer implements IAudioPlayer {
       status: 'preparing', providerId: provider.id, voiceId: opts.voiceId ?? null, current: from,
       position: 0, duration: null, rate: opts.rate, progress: null, error: null,
     });
+    if (lead && lead.length > 0) {
+      // The first step is loaded right now (no await before it), and the chapter opens meanwhile.
+      this.leadQueue = [...lead];
+      this.leadFrom = from;
+      this.inLead = true;
+      this.pendingOpen = this.openChapterFor(from, g, signal);
+      this.pendingOpen.catch((e: unknown) => {
+        // The chapter cannot be opened: do not play out the pause first.
+        if (g !== this.gen || !this.inLead || isAbort(e)) return;
+        this.inLead = false;
+        this.leadQueue = [];
+        this.pendingOpen = null;
+        this.output.pause();
+        this.fail(e, g);
+      });
+      await this.nextLeadStep(g, signal);
+      return;
+    }
     await this.start(from, g, signal, true);
+  }
+
+  // -- lead-in (silence and a spoken reference before a chapter) ----------------------
+
+  private leadQueue: LeadInStep[] = [];
+  private leadFrom: VerseRef | null = null;
+  private inLead = false;
+  private pendingOpen: Promise<IChapterAudio> | null = null;
+
+  /** Play the next lead-in step, or open the chapter's first segment when none is left. */
+  private async nextLeadStep(g: number, signal: AbortSignal): Promise<void> {
+    while (g === this.gen && !this.disposed) {
+      const step = this.leadQueue.shift();
+      if (step === undefined) {
+        this.inLead = false;
+        const from = this.leadFrom;
+        if (from) await this.start(from, g, signal, true);
+        return;
+      }
+      let seg: AudioSegment | null;
+      if (typeof step === 'function') {
+        this.setState({ status: this.wantPlaying ? 'buffering' : 'paused' });
+        try { seg = await step(signal); } catch { seg = null; }
+        if (g !== this.gen) { if (seg) this.releaseOnce(seg); return; }
+      } else {
+        seg = step;
+      }
+      if (!seg) continue;
+      try {
+        await this.loadLeadSegment(seg, g);
+      } catch (e) {
+        if (g !== this.gen) return;
+        if (isAbort(e)) return;
+        continue; // a lead-in that cannot play is skipped, never fatal
+      }
+      return;
+    }
+  }
+
+  private async loadLeadSegment(seg: AudioSegment, g: number): Promise<void> {
+    const old = this.seg;
+    this.seg = seg;
+    this.segLoaded = false;
+    const loading = this.output.load(seg);
+    if (old && old !== seg) this.releaseOnce(old);
+    try { await loading; } catch (e) {
+      if (g !== this.gen) { if (this.seg !== seg) this.releaseOnce(seg); return; }
+      throw e;
+    }
+    if (g !== this.gen) { if (this.seg !== seg) this.releaseOnce(seg); return; }
+    this.segLoaded = true;
+    this.segEnded = false;
+    this.setState({ position: 0, error: null });
+    if (this.wantPlaying) this.startOutput(g); else this.setState({ status: 'paused' });
+  }
+
+  /** The isReady / prepare / openChapter part of `start`, on its own so it can run while a lead-in plays. */
+  private async openChapterFor(at: VerseRef, g: number, signal: AbortSignal): Promise<IChapterAudio> {
+    const provider = this.provider;
+    if (!provider) throw { code: 'aborted', message: 'No provider.', retryable: false } satisfies AudioError;
+    const voiceId = this.openOpts.voiceId;
+    if (!(await provider.isReady(voiceId))) {
+      if (g !== this.gen) throw { code: 'aborted', message: 'Superseded.', retryable: false } satisfies AudioError;
+      await provider.prepare(voiceId, (p: LoadProgress) => {
+        if (g === this.gen) this.setState({ progress: p });
+      }, signal);
+    }
+    const chapter = await provider.openChapter(
+      { moduleAbbr: at.moduleAbbr, book: at.book, chapter: at.chapter },
+      { ...this.openOpts, onProgress: p => { if (g === this.gen) this.setState({ progress: p }); } },
+      signal,
+    );
+    if (g !== this.gen) { chapter.dispose(); throw { code: 'aborted', message: 'Superseded.', retryable: false } satisfies AudioError; }
+    return chapter;
   }
 
   setStopAfter(ref: { book: number; chapter: number; verse: number } | null): void {
@@ -300,7 +393,7 @@ export class AudioPlayer implements IAudioPlayer {
   }
 
   async seekVerse(delta: 1 | -1): Promise<void> {
-    if (this.disposed || this._state.status === 'idle') return;
+    if (this.disposed || this._state.status === 'idle' || this.inLead) return;
     const chapter = this.chapter;
     const base = this.target ?? this._state.current;
     if (!chapter || !base) return;
@@ -336,7 +429,7 @@ export class AudioPlayer implements IAudioPlayer {
   async seekToVerse(verse: number): Promise<boolean> {
     const chapter = this.chapter;
     const base = this._state.current;
-    if (this.disposed || !chapter || !base || this._state.status === 'idle' || this._state.status === 'error') return false;
+    if (this.disposed || this.inLead || !chapter || !base || this._state.status === 'idle' || this._state.status === 'error') return false;
     if (!chapter.verses.includes(verse)) return false;
     this.wantPlaying = true;
     await this.goToVerse({ ...base, verse });
@@ -415,6 +508,9 @@ export class AudioPlayer implements IAudioPlayer {
 
   /** Drop the segment and chapter in hand (not the provider or user intent). */
   private discardPlayback(): void {
+    this.inLead = false;
+    this.leadQueue = [];
+    this.pendingOpen = null;
     this.segLoaded = false;
     this.segEnded = false;
     this.releaseOnce(this.seg);
@@ -439,7 +535,15 @@ export class AudioPlayer implements IAudioPlayer {
     this.segLoaded = false;
     this.segEnded = false;
     try {
-      if (openChapter) {
+      if (openChapter && this.pendingOpen) {
+        const opening = this.pendingOpen;
+        this.pendingOpen = null;
+        const chapter = await opening;
+        if (g !== this.gen) { chapter.dispose(); return; }
+        this.chapter?.dispose();
+        this.chapter = chapter;
+        this.chapterRef = chapter.ref;
+      } else if (openChapter) {
         const voiceId = this.openOpts.voiceId;
         if (!(await provider.isReady(voiceId))) {
           if (g !== this.gen) return;
@@ -635,6 +739,11 @@ export class AudioPlayer implements IAudioPlayer {
   private handleTime(t: number): void {
     const seg = this.seg;
     if (this.disposed || !seg || !this.segLoaded) return;
+    if (this.inLead) {
+      // A slice of a longer file ends at `end`; the output never reports an end for it.
+      if (seg.end !== undefined && t + EPSILON >= seg.end) void this.handleEnded();
+      return;
+    }
     const ref = this.chapterRef;
     // The stop verse is over: stop before the next verse can be announced or heard.
     const stop = this.stopAfter;
@@ -688,6 +797,12 @@ export class AudioPlayer implements IAudioPlayer {
   }
 
   private async handleEnded(): Promise<void> {
+    if (this.inLead) {
+      if (this.disposed || !this.seg || !this.segLoaded || this.segEnded) return;
+      this.segEnded = true;
+      void this.nextLeadStep(this.gen, this.ctrl.signal);
+      return;
+    }
     const chapter = this.chapter;
     const seg = this.seg;
     if (this.disposed || !chapter || !seg || !this.segLoaded || this.segEnded) return;

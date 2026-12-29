@@ -142,7 +142,8 @@ export function createAudioSystem(config: AudioSiteConfig, deps: AudioBootstrapD
 
   const { next, prev } = chapterNeighbours(deps.chapterCount);
   const player = new AudioPlayer((deps.createOutput ?? (() => new HtmlAudioOutput()))(), { nextChapter: next, prevChapter: prev });
-  new MediaSessionBridge().attach(player, v => {
+  const mediaSession = new MediaSessionBridge();
+  mediaSession.attach(player, v => {
     const language = deps.languageOf(v.moduleAbbr);
     return {
       title: `${deps.bookName(v.book, language)} ${v.chapter}`,
@@ -159,5 +160,5 @@ export function createAudioSystem(config: AudioSiteConfig, deps: AudioBootstrapD
     return withIds.map(v => ({ verse: v.verse, text: v.text, paragraphStart: starts.has(v.verse_id) }));
   };
 
-  return { player, resolver, config, engines, languageOf: deps.languageOf, recordings, chapterText, chapterCount: deps.chapterCount };
+  return { player, resolver, config, engines, mediaSession, languageOf: deps.languageOf, recordings, chapterText, chapterCount: deps.chapterCount };
 }

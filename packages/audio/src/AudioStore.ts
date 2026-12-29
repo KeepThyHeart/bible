@@ -31,6 +31,7 @@
  */
 
 import { Store } from './Store';
+import { AFTER_REFERENCE_PAUSE_S, SECTION_PAUSE_S, SilenceFactory } from './interlude';
 import type { AudioPrefsStorage, AudioReaderPort, AudioReaderTab, AudioModulesPort, AudioStoreHost } from './ports';
 import {
   defaultAudioPrefs, effectiveRate, loadAudioPrefs, saveAudioPrefs, sanitizeAudioPrefs, stepRate,
@@ -59,6 +60,7 @@ import type {
   IManifestSource,
   ITtsEngine,
   IAudioProvider,
+  LeadInStep,
   LoadProgress,
   PlayerState,
   PlayerStatus,
@@ -83,8 +85,21 @@ export type PendingGate =
 
 export type Availability = 'unknown' | 'none' | 'ok';
 
+/** How a list of passages is announced: `always` (a plan day), `several` (only a list of more than one), `never`. */
+export interface PlayPassagesOptions {
+  announce?: 'always' | 'several' | 'never';
+  /** What the screen and lock screen show for each passage, in the order given. */
+  labels?: readonly string[];
+  /** Marks a listening session: which passages were heard to their end is kept in `listSession`. */
+  session?: string;
+}
+
+interface ListSession { id: string; heard: Set<number>; ended: boolean; total: number }
+
 export interface AudioSystem {
   player: IAudioPlayer;
+  /** The lock-screen bridge, when the app made one: a plan day's readings become its previous / next track. */
+  mediaSession?: { setQueueControls(c: { next(): void; prev(): void; label(): string | null } | null): void };
   resolver: AudioSourceResolver;
   config: AudioSiteConfig;
   /** The on-device engines the site enabled, by engine id (for the settings screen: voices, download, remove). */
@@ -326,6 +341,7 @@ export class AudioStore extends Store {
   }
 
   dispose(): void {
+    this.silences.dispose();
     this.playSeq++;
     this.cancelGate(false);
     for (const off of this.offPlayer) off();
@@ -511,7 +527,7 @@ export class AudioStore extends Store {
    * Play a list of passages in a tab, from `startIndex`. Replaces whatever the tab was reading.
    * The tab is turned to the first passage's chapter when it shows another.
    */
-  async playPassages(tabId: string, passages: readonly AudioPassage[], startIndex = 0): Promise<void> {
+  async playPassages(tabId: string, passages: readonly AudioPassage[], startIndex = 0, opts?: PlayPassagesOptions): Promise<void> {
     this.finished = null;
     const tab = this.reader.tab(tabId);
     const list = passages.slice(0, MAX_PASSAGES);
@@ -519,11 +535,82 @@ export class AudioStore extends Store {
     if (this.availability(tab.moduleAbbr) === 'none') return;
     const index = Number.isInteger(startIndex) ? Math.min(Math.max(0, startIndex), list.length - 1) : 0;
     this.targetTabId = null; // the explicit tab was the target; it is used up
-    // Randomize: the chosen passage first, the rest in a random order.
-    const queue: PassageQueue = this.prefs.passageShuffle && list.length > 1
+    this.listOpts = { announce: opts?.announce ?? 'several', labels: opts?.labels?.slice(0, MAX_PASSAGES) };
+    this.session = opts?.session ? { id: opts.session, heard: new Set(), ended: false, total: list.length } : null;
+    this.system.mediaSession?.setQueueControls(this.session ? {
+      next: () => this.nextPassage(), prev: () => this.prevPassage(), label: () => this.passageLabel,
+    } : null);
+    // Randomize: the chosen passage first, the rest in a random order. (A plan's readings keep their order.)
+    const queue: PassageQueue = this.prefs.passageShuffle && list.length > 1 && !this.session
       ? { kind: 'list', passages: [list[index], ...shuffled(list.filter((_, i) => i !== index))], index: 0, typed: list }
       : { kind: 'list', passages: list, index };
     await this.startPassage(tab, queue);
+  }
+
+  /** How the passages of the current list are announced (see `leadFor`); reset by every other kind of play. */
+  private listOpts: { announce: 'always' | 'several' | 'never'; labels?: string[] } = { announce: 'several' };
+  private session: ListSession | null = null;
+  private readonly silences = new SilenceFactory();
+
+  /** The listening session of a plan day (or any list started with a `session`), for the confirmation at its end. */
+  get listSession(): Readonly<{ id: string; heard: readonly number[]; ended: boolean; total: number }> | null {
+    const s = this.session;
+    return s ? { id: s.id, heard: [...s.heard].sort((a, b) => a - b), ended: s.ended, total: s.total } : null;
+  }
+
+  /** The label given for the passage being read (a plan reading's reference), when the list came with labels. */
+  get passageLabel(): string | null {
+    const q = this.queue;
+    return q?.kind === 'list' ? this.listOpts.labels?.[this.typedIndexOf(q)] ?? null : null;
+  }
+
+  /** The list is in the order given (no Randomize), so the queue index is the index in `labels`. */
+  private typedIndexOf(q: PassageQueue): number { return q.index; }
+
+  private markHeard(q: PassageQueue): void {
+    const s = this.session;
+    if (s && !s.heard.has(q.index)) { s.heard.add(q.index); this.notify(); }
+  }
+
+  private markListEnded(): void {
+    const s = this.session;
+    if (s && !s.ended) { s.ended = true; this.notify(); }
+  }
+
+  /**
+   * What plays before a passage starts: a pause when it is not the very first (a new reading, or the same
+   * one again), then, when announcing, the spoken reference. A whole chapter is announced by the recording's own
+   * intro (the player opens it with `readIntro`); a partial one by the provider's `referenceSegment`, when it has
+   * one, otherwise only on screen. Returns `readIntro` too: false after a reference that already named the chapter.
+   */
+  private leadFor(passage: AudioPassage, kind: 'first' | 'next' | 'repeat'): { lead: LeadInStep[]; readIntro: boolean } {
+    const resolution = this.resolution;
+    const module = this.playingModule;
+    const lead: LeadInStep[] = [];
+    let readIntro = this.prefs.readChapterIntro;
+    if (!resolution || !module) return { lead, readIntro };
+    const rate = resolution.provider.capabilities(module).rateMode === 'player' ? this.rate : 1;
+    if (kind !== 'first') lead.push(this.silences.silence(SECTION_PAUSE_S, rate));
+    const mode = this.listOpts.announce;
+    const several = (this.queue?.kind === 'list' ? this.queue.passages.length : 1) > 1;
+    const announce = this.queue?.kind === 'list' && (mode === 'always' || (mode === 'several' && several));
+    if (!announce) return { lead, readIntro };
+    const first = passageStart(passage);
+    if (first.verse <= 1) return { lead, readIntro: true }; // the chapter intro names it
+    readIntro = false;
+    const provider = resolution.provider;
+    const ref: ChapterRef = { moduleAbbr: module, book: passage.book, chapter: passage.chapter };
+    const opts = { voiceId: resolution.voiceId, rate: this.rate, readIntro: true };
+    let spoken: 'chapter' | 'full' | null = null;
+    if (provider.referenceSegment) {
+      lead.push(async (signal) => {
+        const clip = await provider.referenceSegment!(ref, passage, opts, signal);
+        spoken = clip?.spoken ?? null;
+        return clip?.seg ?? null;
+      });
+      lead.push(async () => (spoken === 'full' ? this.silences.silence(AFTER_REFERENCE_PAUSE_S, rate) : null));
+    }
+    return { lead, readIntro };
   }
 
   /** Start the queue's current passage (turning the tab's page first when needed). */
@@ -925,11 +1012,14 @@ export class AudioStore extends Store {
     this.preparing = false;
     this.rate = effectiveRate(this.prefs.rate, caps);
     system.player.setStopAfter(this.stopAfterFor(from)); // here, so restarts, re-resolves and retries re-apply it
+    const q = this.queue;
+    const lead = q?.kind === 'list' && this.listOpts.announce !== 'never'
+      ? this.leadFor(q.passages[q.index], 'first') : { lead: [] as LeadInStep[], readIntro: this.prefs.readChapterIntro };
     await system.player.play(from, resolution.provider, {
       voiceId: resolution.voiceId,
       rate: this.rate,
-      readIntro: this.prefs.readChapterIntro,
-    });
+      readIntro: lead.readIntro,
+    }, lead.lead.length > 0 ? lead.lead : undefined);
   }
 
   private async voiceInfo(res: SourceResolution, moduleAbbr: string, language: string): Promise<AudioVoice | undefined> {
@@ -1337,7 +1427,11 @@ export class AudioStore extends Store {
       const p = q.passages[q.index];
       if (t.book === p.book && t.chapter < passageLastChapter(p) && next && next.book === t.book) {
         if (this.continueTo({ moduleAbbr: t.module, book: next.book, chapter: next.chapter, verse: 1 })) return;
-      } else if (this.afterPassage(q)) return; // also when the stop verse never existed in this chapter
+      } else {
+        this.markHeard(q);
+        if (this.afterPassage(q)) return; // also when the stop verse never existed in this chapter
+        this.markListEnded();
+      }
       this.ended = true;
       return;
     }
@@ -1361,7 +1455,8 @@ export class AudioStore extends Store {
     }
     const q = this.queue;
     if (q?.kind !== 'list') return;
-    if (!this.afterPassage(q)) this.ended = true;
+    this.markHeard(q);
+    if (!this.afterPassage(q)) { this.markListEnded(); this.ended = true; }
   }
 
   /** The current passage is done: go on to what the loop mode says. False: nothing follows (the reading ends). */
@@ -1383,7 +1478,8 @@ export class AudioStore extends Store {
     if (!module) return false;
     const prev = this.queue;
     this.queue = next;
-    if (!this.continueTo({ moduleAbbr: module, ...passageStart(next.passages[j]) })) { this.queue = prev; return false; }
+    const lead = this.leadFor(next.passages[j], j === q.index ? 'repeat' : 'next');
+    if (!this.continueTo({ moduleAbbr: module, ...passageStart(next.passages[j]) }, lead)) { this.queue = prev; return false; }
     this.notify();
     return true;
   }
@@ -1417,7 +1513,7 @@ export class AudioStore extends Store {
    * Same source and translation, so no gates or resolving. Inside the chapter already open it seeks
    * instead of reopening, so a loop has no gap.
    */
-  private continueTo(from: VerseRef): boolean {
+  private continueTo(from: VerseRef, withLead?: { lead: LeadInStep[]; readIntro: boolean }): boolean {
     const system = this.system;
     const resolution = this.resolution;
     const t = this.followTarget;
@@ -1429,10 +1525,11 @@ export class AudioStore extends Store {
     this.ended = false;
     system.player.setStopAfter(this.stopAfterFor(from));
     const play = () => system.player.play(from, resolution.provider, {
-      voiceId: resolution.voiceId, rate: this.rate, readIntro: this.prefs.readChapterIntro,
-    });
+      voiceId: resolution.voiceId, rate: this.rate, readIntro: withLead ? withLead.readIntro : this.prefs.readChapterIntro,
+    }, withLead && withLead.lead.length > 0 ? withLead.lead : undefined);
+    // A lead-in (a pause, a spoken reference) always reopens the chapter: seeking inside the open one has no gap.
     const shown = this.followTarget ? this.reader.tab(this.followTarget.tabId)?.verses.some(v => v.verse === from.verse) : false;
-    if (sameChapter && shown && system.player.state.status !== 'idle') {
+    if (sameChapter && shown && !withLead?.lead.length && system.player.state.status !== 'idle') {
       const seq = this.playSeq;
       void system.player.seekToVerse(from.verse).then(moved => {
         if (!moved && seq === this.playSeq && this.status !== 'idle') void play();
@@ -1801,6 +1898,7 @@ export class AudioStore extends Store {
 
   private resetPlayback(): void {
     this.clearTimer();
+    this.system?.mediaSession?.setQueueControls(null);
     this.lastPlayingTick = null;
     this.lastVerseHeard = null;
     this.queue = null;

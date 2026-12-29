@@ -16,7 +16,7 @@
  * announcement where the word for "chapter" is known.
  */
 
-import type { ChapterRef, ITextPreparer, VerseText } from './types';
+import type { ChapterRef, ITextPreparer, SpokenPassage, VerseText } from './types';
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '-', mdash: '-', hellip: '...',
@@ -104,6 +104,27 @@ export class TextPreparer implements ITextPreparer {
     if (SINGLE_CHAPTER_BOOKS.has(ref.book)) return `${bookName}.`;
     const word = CHAPTER_WORD[lang];
     return word ? `${bookName}, ${word(ref.chapter)}.` : `${bookName} ${ref.chapter}.`;
+  }
+
+  passageReference(p: SpokenPassage, bookName: string, language?: string): string {
+    const lang = primary(language);
+    const intro = this.chapterIntro({ moduleAbbr: '', book: p.book, chapter: p.chapter }, bookName, language);
+    if (lang !== 'en' && lang !== '') return intro;
+    const head = intro.replace(/\.$/, '');
+    const single = SINGLE_CHAPTER_BOOKS.has(p.book);
+    const lastCh = p.endChapter ?? p.chapter;
+    const crossChapter = lastCh !== p.chapter;
+    if (!crossChapter && p.verse === undefined) return intro;
+    if (!crossChapter) {
+      if (p.endVerse === undefined) return `${head}, from verse ${p.verse}.`;
+      if (p.endVerse === p.verse) return `${head}, verse ${p.verse}.`;
+      return `${head}, verses ${p.verse} to ${p.endVerse}.`;
+    }
+    const from = p.verse === undefined ? head : `${head}, verse ${p.verse}`;
+    const to = p.endVerse === undefined
+      ? (single ? '' : `chapter ${lastCh}`)
+      : `chapter ${lastCh}, verse ${p.endVerse}`;
+    return `${from}, to ${to}.`;
   }
 
   verse(raw: VerseText, language: string): string {

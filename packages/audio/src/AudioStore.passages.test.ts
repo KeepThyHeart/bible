@@ -24,6 +24,8 @@ const at = (verse: number, chapter = 1, book = 43): VerseRef => ({ moduleAbbr: '
 const cur = () => player.state.current;
 /** Let the recording play to the end of verse `v` of the chapter in hand. */
 const readTo = async (v: number) => { out.tick(v * 10); await flush(); };
+/** The pause before the next reading is real silent audio: let it play out. */
+const endPause = async () => { out.end(); await flush(); };
 const endChapter = async () => { out.end(); await flush(); };
 
 function build(providerId = 'recorded'): void {
@@ -86,6 +88,7 @@ describe('typed list', () => {
     await readTo(2);
     expect(store.queue?.index).toBe(1);
     expect(cur()).toEqual(at(4));
+    await endPause();
     await readTo(4);
     expect(store.status).toBe('idle');
     expect(store.queue).toBeNull();
@@ -99,6 +102,7 @@ describe('typed list', () => {
     await flush();
     await readTo(1);
     expect(store.queue?.index).toBe(1);
+    await endPause();
     await readTo(3);
     expect(store.queue?.index).toBe(0);
     expect(cur()).toEqual(at(1));
@@ -113,7 +117,12 @@ describe('typed list', () => {
     expect(store.queue?.index).toBe(0);
     expect(cur()).toEqual(at(2));
     expect(store.status).toBe('playing');
-    expect(out.loaded).toHaveLength(1); // looped by seeking inside the open recording, not by reopening
+    // A repeat pauses, then reopens the chapter: [chapter, silence, chapter], never a seek inside the open one.
+    expect(out.loaded.map(l => l.id.startsWith('silence'))).toEqual([false, true]);
+    expect(out.seeks).toEqual([]);
+    await endPause();
+    expect(out.loaded.map(l => l.id.startsWith('silence'))).toEqual([false, true, false]);
+    expect(store.status).toBe('playing');
   });
 
   it('a passage ending at the chapter end moves on through chapterEnd', async () => {
@@ -698,5 +707,73 @@ describe('review round 1', () => {
     expect(store.status).toBe('playing');
     await flush();
     expect(provider.openCalls.length).toBe(opened + 1); // nothing started late
+  });
+});
+
+describe('pauses and spoken references (lead-in)', () => {
+  const isSilence = (i: number) => out.loaded[i]?.id.startsWith('silence');
+
+  it('a new reading starts after a pause, then the next reading plays', async () => {
+    await store.playPassages('A', [range({ chapter: 1, verse: 1, endVerse: 1 }), range({ chapter: 2, verse: 1, endVerse: 1 })]);
+    await flush();
+    await readTo(1);
+    expect(isSilence(1)).toBe(true);
+    expect(out.loaded).toHaveLength(2);
+    await endPause();
+    expect(out.loaded).toHaveLength(3);
+    expect(cur()).toEqual(at(1, 2));
+  });
+
+  it('the pause is longer than the 2.4 s paragraph pause', async () => {
+    await store.playPassages('A', [range({ chapter: 1, verse: 1, endVerse: 1 }), range({ chapter: 2, verse: 1, endVerse: 1 })]);
+    await flush();
+    await readTo(1);
+    expect(out.loaded[1].duration).toBeGreaterThan(2.4);
+  });
+
+  it('a plan session says the reference of a partial chapter before it, and a pause after a voice-made one', async () => {
+    provider.reference = 'full';
+    await store.playPassages('A', [range({ chapter: 1, verse: 1, endVerse: 1 }), range({ chapter: 2, verse: 3, endVerse: 4 })],
+      0, { announce: 'always', labels: ['John 1:1', 'John 2:3-4'], session: 's1' });
+    await flush();
+    await readTo(1);
+    await endPause(); // the section pause
+    expect(out.loaded[2].id).toBe('ref:43:2:3');
+    expect(provider.referenceCalls).toHaveLength(1);
+    expect(store.passageLabel).toBe('John 2:3-4');
+    await endPause(); // the reference itself
+    expect(isSilence(3)).toBe(true); // a short pause after the spoken reference
+    await endPause();
+    expect(cur()).toEqual(at(3, 2));
+    expect(provider.openCalls.at(-1)?.opts.readIntro).toBe(false);
+  });
+
+  it('a provider that cannot say it leaves the reference on screen and still pauses', async () => {
+    await store.playPassages('A', [range({ chapter: 1, verse: 1, endVerse: 1 }), range({ chapter: 2, verse: 3, endVerse: 4 })],
+      0, { announce: 'always', labels: ['a', 'b'] });
+    await flush();
+    await readTo(1);
+    await endPause();
+    await flush();
+    expect(out.loaded.map(l => l.id.startsWith('silence'))).toEqual([false, true, false]);
+    expect(cur()).toEqual(at(3, 2));
+  });
+
+  it('heard-to-the-end is tracked per reading; skipping does not count', async () => {
+    await store.playPassages('A', [range({ chapter: 1, verse: 1, endVerse: 1 }), range({ chapter: 2, verse: 1, endVerse: 1 }), range({ chapter: 3, verse: 1, endVerse: 1 })],
+      0, { announce: 'always', session: 's2' });
+    await flush();
+    await readTo(1);
+    expect(store.listSession).toMatchObject({ id: 's2', heard: [0], ended: false, total: 3 });
+    store.nextPassage(); // skip the second
+    await flush();
+    await readTo(1);
+    expect(store.listSession).toMatchObject({ heard: [0, 2], ended: true });
+  });
+
+  it('a list without a session keeps no session', async () => {
+    await store.playPassages('A', [range({ chapter: 1, verse: 1, endVerse: 1 })]);
+    await flush();
+    expect(store.listSession).toBeNull();
   });
 });

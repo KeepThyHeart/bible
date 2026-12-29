@@ -120,11 +120,19 @@ export interface AudioSegment {
   mime: string;
   /** Where to start inside this segment, seconds. */
   offset: number;
+  /** Play only up to here, seconds (a lead-in slice of a longer file). Used for lead-in segments only. */
+  end?: number;
   duration?: number;
   verses: VerseTiming[];
   /** Revoke blob URLs. Called once the segment is no longer needed. */
   release?(): void;
 }
+
+/**
+ * One step played before a chapter starts: a ready segment (silence, a spoken reference) or a function that makes it
+ * (null: nothing to play, skip it). The first step is loaded before anything is awaited, so a locked phone keeps going.
+ */
+export type LeadInStep = AudioSegment | ((signal: AbortSignal) => Promise<AudioSegment | null>);
 
 export interface IChapterAudio {
   readonly ref: ChapterRef;
@@ -160,6 +168,11 @@ export interface IAudioProvider {
   prepare(voiceId: string | undefined, onProgress: (p: LoadProgress) => void, signal: AbortSignal): Promise<void>;
   openChapter(ref: ChapterRef, opts: OpenChapterOptions, signal: AbortSignal): Promise<IChapterAudio>;
   prefetch?(ref: ChapterRef, opts: OpenChapterOptions, signal: AbortSignal): Promise<void>;
+  /**
+   * The reference ("Job, chapter 1, verses 1 to 12.") as audio to play before a partial chapter, or null when this
+   * provider cannot say it (the player then shows it on screen only). Never downloads a voice.
+   */
+  referenceSegment?(ref: ChapterRef, passage: SpokenPassage, opts: OpenChapterOptions, signal: AbortSignal): Promise<ReferenceClip | null>;
 }
 
 // ---------------------------------------------------------------------------
@@ -358,6 +371,23 @@ export interface ITextPreparer {
   chapterIntro(ref: ChapterRef, bookName: string, language?: string): string;
   /** Strips notes, Strong's numbers and tags. */
   verse(raw: VerseText, language: string): string;
+  /** "Job, chapter 1, verses 1 to 12." (English; other languages fall back to the chapter intro). */
+  passageReference?(passage: SpokenPassage, bookName: string, language?: string): string;
+}
+
+/** A passage as spoken in a reference: the shape of a reading-plan range or a typed passage. */
+export interface SpokenPassage {
+  book: number;
+  chapter: number;
+  verse?: number;
+  endChapter?: number;
+  endVerse?: number;
+}
+
+/** A spoken reference made ahead of a reading: `chapter` is the chapter intro only, `full` names the verses too. */
+export interface ReferenceClip {
+  seg: AudioSegment;
+  spoken: 'chapter' | 'full';
 }
 
 // ---------------------------------------------------------------------------
@@ -381,7 +411,8 @@ export interface PlayerState {
 
 export interface IAudioPlayer {
   readonly state: PlayerState;
-  play(from: VerseRef, provider: IAudioProvider, opts: OpenChapterOptions): Promise<void>;
+  /** `lead`: steps played, in order, before the chapter (silence and a spoken reference; see `LeadInStep`). */
+  play(from: VerseRef, provider: IAudioProvider, opts: OpenChapterOptions, lead?: readonly LeadInStep[]): Promise<void>;
   pause(): void;
   resume(): void;
   stop(): void;

@@ -739,3 +739,47 @@ describe('setStopAfter / stopReached', () => {
     expect(player.state.status).toBe('idle');
   });
 });
+
+describe('lead-in (pauses and spoken references before a chapter)', () => {
+  const silence = (id: string) => mkSeg(id, []);
+
+  it('loads the first step before anything is awaited, plays the steps in order, then the chapter', async () => {
+    provider.holdOpen = true;
+    const sliceSeg = { ...silence('slice'), offset: 3, end: 5 };
+    const p = player.play(at(1), provider, { rate: 1 }, [silence('a'), sliceSeg]);
+    expect(out.loaded.map(l => l.id)).toEqual(['a']); // synchronously, with the chapter still opening
+    await p;
+    await flush();
+    expect(player.state.status).toBe('playing');
+    out.end();
+    await flush();
+    expect(out.loaded.map(l => l.id)).toEqual(['a', 'slice']);
+    out.tick(5); // a slice ends at its `end`, the output never reports it
+    await flush();
+    expect(provider.openCalls).toHaveLength(1);
+    provider.settleOpen();
+    await flush();
+    expect(out.loaded).toHaveLength(3);
+    expect(out.loaded[2].verses.length).toBeGreaterThan(0);
+  });
+
+  it('a step that makes nothing is skipped; a failure of the open ends the pause at once', async () => {
+    await player.play(at(1), provider, { rate: 1 }, [async () => null]);
+    await flush();
+    expect(out.loaded).toHaveLength(1); // straight to the chapter
+    player.stop();
+    provider.openFails = { code: 'not-found', message: 'x', retryable: false };
+    await player.play(at(1), provider, { rate: 1 }, [silence('a')]);
+    await flush();
+    expect(player.state.status).toBe('error');
+  });
+
+  it('stop during the lead-in discards it', async () => {
+    await player.play(at(1), provider, { rate: 1 }, [silence('a'), silence('b')]);
+    player.stop();
+    out.end();
+    await flush();
+    expect(out.loaded.map(l => l.id)).toEqual(['a']);
+    expect(player.state.status).toBe('idle');
+  });
+});

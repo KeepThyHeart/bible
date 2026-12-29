@@ -128,3 +128,25 @@ describe('MediaSessionBridge', () => {
     expect(session.playbackState).toBe('playing');
   });
 });
+
+describe('queue controls (a plan day)', () => {
+  it('previous / next track move between readings and the title names the reading', async () => {
+    const { player, provider, session, handlers, bridge } = rig();
+    bridge.attach(player, describeVerse);
+    const next = vi.fn(); const prev = vi.fn();
+    let label: string | null = 'Job 1:1-12';
+    bridge.setQueueControls({ next, prev, label: () => label });
+    await player.play(at(1, 1), provider, { rate: 1 });
+    await Promise.resolve();
+    expect((session.metadata as AudioMediaMetadata).title).toBe('Job 1:1-12');
+    handlers.get('nexttrack')!();
+    handlers.get('previoustrack')!();
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(prev).toHaveBeenCalledTimes(1);
+    label = 'Job 3';
+    bridge.setQueueControls({ next, prev, label: () => label });
+    expect((session.metadata as AudioMediaMetadata).title).toBe('Job 3');
+    bridge.setQueueControls(null);
+    expect((session.metadata as AudioMediaMetadata).title).toBe('Book 43 1');
+  });
+});

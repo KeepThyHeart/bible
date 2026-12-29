@@ -41,7 +41,23 @@ function defaultSession(): MediaSessionLike | null {
   return (navigator as { mediaSession?: MediaSessionLike }).mediaSession ?? null;
 }
 
+/** While a list of readings plays (a plan day), previous / next track move between readings and the title names the reading. */
+export interface QueueControls {
+  next(): void;
+  prev(): void;
+  /** What the lock screen shows as the title, or null for the chapter. */
+  label(): string | null;
+}
+
 export class MediaSessionBridge implements IMediaSessionBridge {
+  private controls: QueueControls | null = null;
+  private refresh: (() => void) | null = null;
+
+  setQueueControls(c: QueueControls | null): void {
+    this.controls = c;
+    this.refresh?.();
+  }
+
   private readonly session: MediaSessionLike | null;
   private readonly createMetadata: (init: AudioMediaMetadata) => unknown;
 
@@ -66,10 +82,14 @@ export class MediaSessionBridge implements IMediaSessionBridge {
       session.playbackState = s.status === 'playing' || s.status === 'buffering' || s.status === 'preparing' ? 'playing' : 'paused';
       // Rebuild the metadata only when the passage changes: it can flash the
       // lock screen, and the chapter, not the verse, is what it names.
-      const key = `${current.moduleAbbr}:${current.book}:${current.chapter}:${s.voiceId ?? ''}`;
+      const label = this.controls?.label() ?? null;
+      const key = `${current.moduleAbbr}:${current.book}:${current.chapter}:${s.voiceId ?? ''}:${label ?? ''}`;
       if (key !== lastKey) {
         lastKey = key;
-        try { session.metadata = this.createMetadata(describe(current)); } catch { /* metadata is decoration */ }
+        try {
+          const meta = describe(current);
+          session.metadata = this.createMetadata(label ? { ...meta, title: label } : meta);
+        } catch { /* metadata is decoration */ }
       }
       if (session.setPositionState && s.duration !== null && Number.isFinite(s.duration) && s.duration > 0) {
         try {
@@ -86,8 +106,8 @@ export class MediaSessionBridge implements IMediaSessionBridge {
       play: () => player.resume(),
       pause: () => player.pause(),
       stop: () => player.stop(),
-      previoustrack: () => { void player.seekVerse(-1); },
-      nexttrack: () => { void player.seekVerse(1); },
+      previoustrack: () => { if (this.controls) this.controls.prev(); else void player.seekVerse(-1); },
+      nexttrack: () => { if (this.controls) this.controls.next(); else void player.seekVerse(1); },
       seekbackward: () => { void player.seekVerse(-1); },
       seekforward: () => { void player.seekVerse(1); },
     };
@@ -97,9 +117,11 @@ export class MediaSessionBridge implements IMediaSessionBridge {
 
     const off = player.on('state', publish);
     publish(player.state);
+    this.refresh = () => { lastKey = ''; publish(player.state); };
 
     return () => {
       off();
+      this.refresh = null;
       for (const action of ACTIONS) {
         try { session.setActionHandler(action, null); } catch { /* ignore */ }
       }

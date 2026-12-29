@@ -29,6 +29,8 @@ import type {
   IManifestSource,
   ManifestFile,
   OpenChapterOptions,
+  ReferenceClip,
+  SpokenPassage,
   TranslationAudioIndex,
   VerseTiming,
 } from '@bible/core/browser';
@@ -130,6 +132,28 @@ export class RecordedAudioProvider implements IAudioProvider {
     const file = pickPlayableFile(manifest, this.canPlay);
     if (!file) throw err('decode', 'This browser cannot play the available recordings.');
     return new RecordedChapterAudio(ref, manifest, narrator, file, () => this.resolveFileUrl(manifest, file, signal), opts.readIntro !== false);
+  }
+
+  /**
+   * The recording's own chapter intro ("John, chapter 3.") as a slice of the chapter file, for a partial chapter.
+   * It names the chapter only, not the verses (`spoken: 'chapter'`): the recordings hold nothing else.
+   */
+  async referenceSegment(ref: ChapterRef, _passage: SpokenPassage, opts: OpenChapterOptions, signal: AbortSignal): Promise<ReferenceClip | null> {
+    const { manifest, narrator } = await this.loadManifest(ref, opts, signal);
+    const intro = manifest.intro;
+    const file = pickPlayableFile(manifest, this.canPlay);
+    if (!intro || !file) return null;
+    const first = manifestTimings(manifest)[0];
+    const { url, release } = await this.resolveFileUrl(manifest, file, signal);
+    // To the first verse, so the recording's own gap after the intro plays; never into the verse itself.
+    const end = first ? Math.max(intro[1], Math.min(first.start, intro[1] + 1.5)) : intro[1];
+    return {
+      spoken: 'chapter',
+      seg: {
+        id: `ref:${manifest.module}:${manifest.book}:${manifest.chapter}:${narrator.id}`,
+        url, mime: file.mime, offset: intro[0], end, duration: manifest.duration, verses: [], release,
+      },
+    };
   }
 
   /** Warm the cache for a chapter about to be played (the player asks for the next one). */

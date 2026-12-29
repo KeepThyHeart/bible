@@ -21,10 +21,13 @@ import type {
   LoadProgress,
   OpenChapterOptions,
   PronunciationOverlay,
+  ReferenceClip,
+  SpokenPassage,
   TtsEngineConfig,
   VerseText,
 } from '@bible/core/browser';
 import { applyPronunciation, pronunciationLocale, pronunciationVerseKey } from '@bible/core/browser';
+import { wavBlob } from '../wav';
 import { TtsChapterAudio, type LookAhead } from './TtsChapterAudio';
 import { abortedError } from './ttsErrors';
 import { documentVisibility, type PageVisibility } from './visibility';
@@ -220,6 +223,33 @@ export class TtsAudioProvider implements IAudioProvider {
 
   private chapterKey(ref: ChapterRef, opts: OpenChapterOptions): string {
     return `${ref.moduleAbbr}:${ref.book}:${ref.chapter}:${opts.voiceId ?? ''}:${this.synthRate(opts.rate)}:${opts.readIntro !== false}`;
+  }
+
+  /**
+   * The full spoken reference ("Job, chapter 1, verses 1 to 12.") made by the voice. Only with a voice that is
+   * already on the device: a reference never starts a download.
+   */
+  async referenceSegment(ref: ChapterRef, passage: SpokenPassage, opts: OpenChapterOptions, signal: AbortSignal): Promise<ReferenceClip | null> {
+    const language = this.opts.languageOf(ref.moduleAbbr);
+    let voice: AudioVoice;
+    try { voice = await this.voiceFor(language, opts.voiceId); } catch { return null; }
+    if (signal.aborted || !(await this.engine.isVoiceReady(voice.id))) return null;
+    let text = (this.text.passageReference ?? ((p, b, l) => this.text.chapterIntro({ ...ref, book: p.book, chapter: p.chapter }, b, l)))(
+      passage, this.opts.bookName(ref, language), language).trim();
+    if (!text) return null;
+    const overlay = await this.overlayFor(ref, voice);
+    if (overlay) text = applyPronunciation(text, overlay, undefined);
+    const r = await this.engine.synthesize({ text, voiceId: voice.id, rate: this.synthRate(opts.rate) }, signal);
+    if (signal.aborted) return null;
+    const url = this.createObjectURL(wavBlob(r.pcm, r.sampleRate));
+    return {
+      spoken: 'full',
+      seg: {
+        id: `ref:${ref.moduleAbbr}:${passage.book}:${passage.chapter}:${passage.verse ?? 0}`,
+        url, mime: 'audio/wav', offset: 0, duration: r.pcm.length / r.sampleRate, verses: [],
+        release: () => this.revokeObjectURL(url),
+      },
+    };
   }
 
   private synthRate(requested: number): number {
