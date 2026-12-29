@@ -1,0 +1,24 @@
+// The strip above the reader with a way back to the app that sent the person here (host/ReturnBar).
+.return-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding-inline: 8px;
+  background: var(--bg-secondary, #f4f1ea);
+  border-block-end: 1px solid var(--border-color, #d8d4c8);
+  font-size: calc(0.9rem * var(--ui-font-scale, 1));
+
+  &__back, &__dismiss {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-block-size: 44px;
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  &__back { flex: 1 1 auto; min-inline-size: 0; text-align: start; font-weight: 600; span { overflow-wrap: anywhere; } }
+  &__dismiss { flex: none; min-inline-size: 44px; justify-content: center; }
+}

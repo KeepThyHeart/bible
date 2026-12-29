@@ -14,12 +14,19 @@
 [dir='rtl'] .explore-step__chev { transform: scaleX(-1); }
 
 // Breadcrumb in a step, and Previous / Next step.
-.explore-step__crumbs { min-inline-size: 0; .kth-crumbs__link { overflow-wrap: anywhere; text-align: start; } }
+.explore-step__crumbs {
+  min-inline-size: 0;
+  .kth-crumbs__list { flex-wrap: nowrap; }
+  .kth-crumbs__item { min-inline-size: 0; }
+  .kth-crumbs__link { min-block-size: 44px; min-inline-size: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+}
+// Two lines: badge > section with the question count, then previous / where / next (chevrons: 44 px targets).
 .explore-step__steps {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--kth-space-2); flex-wrap: wrap;
-  .kth-btn { min-block-size: 44px; }
+  display: flex; align-items: center; justify-content: space-between; gap: var(--kth-space-2);
+  .kth-btn { min-block-size: 44px; min-inline-size: 44px; padding-inline: var(--kth-space-2); }
   .kth-btn:disabled { visibility: hidden; }
 }
+.explore-step__head, .explore-step__steps { scroll-margin-block-start: 72px; }
 .explore-step__where { color: var(--kth-text-muted); font-variant-numeric: tabular-nums; }
 .explore-step__resumed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kth-space-2); color: var(--kth-text-muted); }
 

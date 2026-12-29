@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
 import { Explore } from '@bible/core/browser';
-import { appRegistry, backToStudy } from '../../host/appHost';
+import { appRegistry, backToStudy, isAppActive } from '../../host/appHost';
+import { setStudyOwnsHash } from '../../host/hashGate';
+import { setReturnNote } from '../../host/returnTo';
+import i18n from 'i18next';
 import { bibleStore } from '../../stores/bibleStore';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { ActivityPlayer } from './ActivityPlayer';
@@ -34,16 +37,39 @@ type Stage = 'warm' | number | 'done' | 'none';
 type Gen = Explore.GenResult | null;
 
 /** Open the section's suggested reading in the Bible, then go back to Study. Advice only: nothing is tracked. */
-export function openReadingInBible(section: { reading?: Array<{ start: number; end: number }>; ranges: Array<{ start: number; end: number }> }): void {
+export function openReadingInBible(section: { reading?: Array<{ start: number; end: number }>; ranges: Array<{ start: number; end: number }> }, back?: { title: string }): void {
   const r = (section.reading && section.reading.length ? section.reading : section.ranges)[0];
   if (!r) return;
   const at = (id: number) => ({ book: Math.floor(id / 1_000_000), chapter: Math.floor((id % 1_000_000) / 1000), verse: id % 1000 });
   const s = at(r.start);
   const e = at(r.end);
+  // The way back: a note for the reader's return bar, and a second history entry so the browser's Back lands on
+  // this page (the hand-over to the reader rewrites the top entry's URL, not the one below it).
+  const here = window.location.hash.replace(/^#\/@explore\/?/, '');
+  if (back && /^#\/@explore/.test(window.location.hash)) {
+    setReturnNote({ appId: 'explore', route: here, label: `${i18n.t('explore.notFound.home')}: ${back.title}`, at: { book: s.book, chapter: s.chapter } });
+    try { history.pushState(null, '', window.location.href); } catch { /* Back then goes one entry further */ }
+  }
   const sameChapter = s.book === e.book && s.chapter === e.chapter;
-  void Promise.resolve(bibleStore.navigateToPreview(s.book, s.chapter, s.verse, sameChapter && r.end !== r.start ? r.end : undefined))
+  const to = () => Promise.resolve(bibleStore.navigateToPreview(s.book, s.chapter, s.verse, sameChapter && r.end !== r.start ? r.end : undefined));
+  // The reader boots on its first visit (a reload or link that opened Explore first) and can land on its own
+  // opening chapter after the first move: look once it is on screen and move again if it is elsewhere.
+  const there = () => new RegExp(`/${s.book}/${s.chapter}(/|$)`).test(window.location.hash);
+  void to()
     .catch(() => undefined)
     .then(() => backToStudy())
+    .then(() => new Promise<void>((res) => setTimeout(res, 400)))
+    .then(() => {
+      // Only while the reader is still the app on screen (the person may already have gone back).
+      if (there() || !isAppActive('study')) return undefined;
+      // Without a new history entry: the reader writes its URL itself once it owns it again.
+      setStudyOwnsHash(false);
+      return to().finally(() => {
+        if (!isAppActive('study')) return;
+        setStudyOwnsHash(true);
+        bibleStore.updateHash(true, false, r.start);
+      });
+    })
     .catch(() => undefined);
 }
 
@@ -55,7 +81,7 @@ export function SectionPage(props: SectionPageProps) {
   const section = badge?.def.sections.find((s) => s.key === sectionKey);
   if (!badge || !section) return <PageNotFound nav={nav} text={t('explore.section.notFound')} />;
   if (section.steps?.length) {
-    return <SectionSteps key={`${badgeKey}/${sectionKey}`} ctl={ctl} nav={nav} badgeKey={badgeKey} sectionKey={sectionKey} onOpenBible={() => openReadingInBible(section)} />;
+    return <SectionSteps key={`${badgeKey}/${sectionKey}`} ctl={ctl} nav={nav} badgeKey={badgeKey} sectionKey={sectionKey} onOpenBible={() => openReadingInBible(section, { title: Explore.sectionTitle(badge, section, getLocalizedBookName) })} />;
   }
   // A module without steps keeps the old activity flow.
   return <SectionBody key={`${badgeKey}/${sectionKey}`} {...props} />;
@@ -253,7 +279,7 @@ function SectionBody({ ctl, nav, badgeKey, sectionKey }: SectionPageProps) {
       </div>
       <div class="explore-advice">
         <span class="explore-advice__text"><b>{t('explore.section.suggestedReading')}</b> {Explore.readingRef(section, bookName)}</span>
-        <button type="button" class="kth-btn" onClick={() => openReadingInBible(section)}>{t('explore.section.openInBible')}</button>
+        <button type="button" class="kth-btn" onClick={() => openReadingInBible(section, { title })}>{t('explore.section.openInBible')}</button>
         <button type="button" class="kth-btn" data-fk="about" onClick={() => nav.go(routeTo.aboutOnSection(badgeKey, sectionKey))}>{t('explore.section.about')}</button>
       </div>
       {saveFailed && <p role="alert" class="explore-section__error">{t('explore.section.saveFailed')} <button type="button" class="kth-btn" onClick={() => { setSaveFailed(false); ctl.finishActivity(badgeKey, sectionKey, activityKey!).catch(() => setSaveFailed(true)); }}>{t('explore.retry')}</button></p>}

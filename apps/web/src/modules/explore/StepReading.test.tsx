@@ -1,4 +1,5 @@
 /** Round 3: browse a badge before starting (items 2) and each step's own reading (item 3). */
+import { getReturnNote } from '../../host/returnTo';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/preact';
 
@@ -79,8 +80,11 @@ describe('each step gives its own reading', () => {
     const card = await waitFor(() => { const c = document.querySelector('[data-fk="step-reading"]'); if (!c) throw new Error('no card'); return c as HTMLElement; });
     expect(card.textContent).toContain('Read B1 1:5-8');
     expect(document.querySelector('.explore-player')).toBeTruthy();
+    window.location.hash = '#/@explore/b/B/s/a/two';
     fireEvent.click(within(card).getByRole('button', { name: 'Open in Bible' }));
     await waitFor(() => expect(host.navigateToPreview).toHaveBeenCalledWith(1, 1, 5, 1001008));
+    expect(getReturnNote()).toMatchObject({ appId: 'explore', route: 'b/B/s/a/two' });
+    expect(getReturnNote()!.label).toContain('explore.notFound.home');
     await waitFor(() => expect(host.backToStudy).toHaveBeenCalled());
     const run = fx.runs[fx.runs.length - 1]!;
     await answerCurrent(run.current()!);

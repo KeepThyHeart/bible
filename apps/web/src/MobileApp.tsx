@@ -34,7 +34,8 @@ import { studyStore } from './stores/studyStore';
 import { MAX_CHAPTERS } from './constants';
 import { settingsStore, pxToRem } from './stores/settingsStore';
 import { useStore } from './hooks/useStore';
-import { studyShouldIgnoreBack } from './host/appHost';
+import { openApp, studyShouldIgnoreBack } from './host/appHost';
+import { clearReturnNote, getReturnNote } from './host/returnTo';
 import { useAppShared, noteMobileBackPress } from './hooks/useAppShared';
 import { setModalFallback } from './hooks/useModalFocus';
 import { LandscapeThemeMenu } from './LandscapeThemeMenu';
@@ -253,6 +254,18 @@ export function MobileApp({ providers }: MobileAppProps) {
         return false;
       };
       if (closeLayer()) { stayInApp(); return; }
+
+      // Sent here by another app's "open in the Bible" and the reader is still on that passage: this press is the way back
+      // (the phone's own entries sit between the reader and that app's page, so the browser alone cannot do it).
+      const sentFrom = getReturnNote();
+      const tab = bibleStore.getActiveTab();
+      const onThatPassage = !sentFrom?.at || (tab?.book === sentFrom.at.book && tab?.chapter === sentFrom.at.chapter);
+      if (sentFrom && mobileView === 'bible' && onThatPassage) {
+        stayInApp();
+        clearReturnNote();
+        void openApp(sentFrom.appId, sentFrom.route);
+        return;
+      }
 
       // Priority 4 (W-031): Back landed on a real reader entry for another passage -- a chapter
       // step pushes one browser entry per chapter while the tab's own history only replaces --

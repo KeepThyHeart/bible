@@ -19,7 +19,7 @@ export function StepReadingLine({ section, step }: { section: Section; step: Ste
  * What to read before the step's first question, with Open in Bible (the same as the section's): the step's own
  * verses, the whole section, the key verses or the passages elsewhere. Nothing for a step without verses to name.
  */
-export function StepReadingCard({ section, step }: { section: Section; step: Step }) {
+export function StepReadingCard({ section, step, title }: { section: Section; step: Step; title?: string }) {
   const { t } = useTranslation();
   const r = Explore.stepReading(section, step);
   if (!r) return null;
@@ -27,7 +27,7 @@ export function StepReadingCard({ section, step }: { section: Section; step: Ste
   return (
     <div class="explore-advice explore-step__reading" data-fk="step-reading" data-reading={r.kind}>
       <span class="explore-advice__text">{t(`explore.step.reading.card.${r.kind}`, { ref })}</span>
-      <button type="button" class="kth-btn" onClick={() => openReadingInBible({ ranges: r.ranges })}>{t('explore.section.openInBible')}</button>
+      <button type="button" class="kth-btn" onClick={() => openReadingInBible({ ranges: r.ranges }, title ? { title } : undefined)}>{t('explore.section.openInBible')}</button>
     </div>
   );
 }

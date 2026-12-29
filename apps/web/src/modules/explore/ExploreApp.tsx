@@ -101,7 +101,7 @@ export function ExploreApp() {
       }
       writeRoute(r, 'push'); s.push(r); setRoute(r); window.scrollTo?.(0, 0);
     },
-    replace(r) { writeRoute(r, 'replace'); stack.current[stack.current.length - 1] = r; setRoute(r); },
+    replace(r) { writeRoute(r, 'replace'); stack.current[stack.current.length - 1] = r; setRoute(r); window.scrollTo?.(0, 0); },
     back() { history.back(); },
   }), []);
 

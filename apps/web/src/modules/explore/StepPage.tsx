@@ -191,12 +191,12 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   );
   const stepNav = order.length > 1 && at >= 0 ? (
     <nav class="explore-step__steps" aria-label={t('explore.step.stepsNav')}>
-      <button type="button" class="kth-btn kth-btn--ghost explore-step__prev" data-fk="prev-step" disabled={!prevStep} onClick={() => prevStep && toStep(prevStep)}>
-        <span class="explore-step__chev" aria-hidden="true">{'\u2039'}</span> {t('explore.step.prevStep')}
+      <button type="button" class="kth-btn kth-btn--ghost explore-step__prev" data-fk="prev-step" disabled={!prevStep} aria-label={t('explore.step.prevStep')} title={t('explore.step.prevStep')} onClick={() => prevStep && toStep(prevStep)}>
+        <span class="explore-step__chev" aria-hidden="true">{'\u2039'}</span>
       </button>
       <span class="explore-step__where">{t('explore.step.stepOf', { n: at + 1, total: order.length })}</span>
-      <button type="button" class="kth-btn kth-btn--ghost explore-step__nextstep" data-fk="next-step" disabled={!nextStep} onClick={() => nextStep && toStep(nextStep)}>
-        {t('explore.step.nextStep')} <span class="explore-step__chev explore-step__chev--fwd" aria-hidden="true">{'\u203A'}</span>
+      <button type="button" class="kth-btn kth-btn--ghost explore-step__nextstep" data-fk="next-step" disabled={!nextStep} aria-label={t('explore.step.nextStep')} title={t('explore.step.nextStep')} onClick={() => nextStep && toStep(nextStep)}>
+        <span class="explore-step__chev explore-step__chev--fwd" aria-hidden="true">{'\u203A'}</span>
       </button>
     </nav>
   ) : null;
@@ -282,7 +282,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
         </div>
       ) : null}
       {more ? <p class="explore-step__phase" data-fk="more">{t('explore.step.moreOnPart')}</p> : null}
-      {mode !== 'testout' && counter.position === 1 && count === 0 && !answered && !r.resumed ? <StepReadingCard section={section} step={step} /> : null}
+      {mode !== 'testout' && counter.position === 1 && count === 0 && !answered && !r.resumed ? <StepReadingCard section={section} step={step} title={stepName} /> : null}
       <div class="explore-section__card explore-player">
         {blank ? (
           <div class="explore-section__missing">

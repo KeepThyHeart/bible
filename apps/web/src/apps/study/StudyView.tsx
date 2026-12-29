@@ -1,6 +1,7 @@
 import { DesktopApp } from '../../DesktopApp';
 import { MobileApp } from '../../MobileApp';
 import { SlotOutlet, studyBanners } from '../../host/slots';
+import { ReturnBar } from '../../host/ReturnBar';
 import { getShellContext } from '../../host/appHost';
 import { setStudyOwnsHash } from '../../host/hashGate';
 import { useIsMobile } from '../../host/useIsMobile';
@@ -13,6 +14,7 @@ export function StudyView() {
   const { providers } = getShellContext();
   return (
     <>
+      <ReturnBar />
       <SlotOutlet slot={studyBanners} />
       {isMobile ? <MobileApp providers={providers} /> : <DesktopApp providers={providers} />}
     </>
