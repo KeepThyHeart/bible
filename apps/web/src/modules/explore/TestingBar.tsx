@@ -38,7 +38,7 @@ export function TestingBar({ ctl, showLeftover }: TestingBarProps) {
     <div class="explore-testing-bar" role="region" aria-label={t('explore.testing.label')}>
       {on && <p class="explore-testing-bar__text">{t('explore.testing.bar')}</p>}
       {on && <button type="button" class="kth-btn explore-btn" onClick={() => { void ctl.disableTesting(); setNote(null); }}>{t('explore.testing.off')}</button>}
-      {(on || left) && <button type="button" class="kth-btn explore-btn" onClick={() => { setNote(null); setAsking(true); }}>{t('explore.testing.delete')}</button>}
+      {(on || left) && <button type="button" class="kth-btn explore-btn" aria-label={t('explore.testing.delete')} onClick={() => { setNote(null); setAsking(true); }}>{t('explore.testing.deleteShort')}</button>}
       {note && <p class="explore-testing-bar__text" role="status">{note}</p>}
       {asking && (
         <div class="explore-testing-bar__dialog" role="alertdialog" aria-modal="true" aria-label={t('explore.testing.confirmTitle')} onKeyDown={(e) => { if (e.key === 'Escape') setAsking(false); }}>

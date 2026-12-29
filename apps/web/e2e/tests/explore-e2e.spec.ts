@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
-import { armExplore, finishSection, playAll, playReviews } from '../exploreHelpers';
+import { armExplore, finishSection, playAll, playReviews, STEPS } from '../exploreHelpers';
 
 /**
  * Explore, end to end on the real server and the real built bundle: signed out, at phone width, earn the
@@ -139,4 +139,27 @@ test('Clear removes the progress of one badge after a confirmation, and Keep cha
   await page.goto('/#/@explore/b/kth.e2e/s/word');
   await expect(page.getByText(/ is done\./)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Continue: |^Start/ }).first()).toBeVisible({ timeout: 30_000 });
+});
+
+/** The widest thing on the page (visible elements only), against the window. */
+const overflow = (page: Page) => page.evaluate(() => {
+  const w = document.documentElement.clientWidth;
+  const bad: string[] = [];
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('.explore-app *'))) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && (r.right > w + 1 || r.left < -1)) bad.push(`${el.tagName}.${el.className}`);
+  }
+  return { sideways: document.documentElement.scrollWidth > w + 1, bad: bad.slice(0, 5) };
+});
+
+test('nothing is wider than the phone screen, even with a very long Continue title', async ({ page }) => {
+  await page.goto('/#/@explore/b/kth.e2e/s/overview');
+  const bar = page.locator('.explore-bar__main');
+  await expect(bar).toBeVisible({ timeout: 30_000 });
+  // The longest step title the content has, and then some.
+  await bar.evaluate((el) => { el.textContent = 'Continue: Evil on the earth, and Noah’s favor in the eyes of the Lord, and the long walk'; });
+  expect(await overflow(page)).toEqual({ sideways: false, bad: [] });
+  await page.goto(`/#/@explore/b/kth.e2e/s/overview/${STEPS.overview[0]}`);
+  await expect(page.locator('.kth-explore-q')).toBeVisible({ timeout: 30_000 });
+  expect(await overflow(page)).toEqual({ sideways: false, bad: [] });
 });

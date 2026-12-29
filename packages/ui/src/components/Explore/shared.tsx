@@ -171,7 +171,7 @@ export function ChoiceList({ labels, options, correct, picked, onPick, autoFocus
           >
             <span className="kth-explore-q__key" aria-hidden="true">{i + 1}</span>
             <span className="kth-explore-q__option-text" dir="auto">
-              {o.rich ? <RichTextView runs={o.rich} /> : o.text}
+              <span className="kth-explore-q__option-line">{o.rich ? <RichTextView runs={o.rich} /> : o.text}</span>
               {answered && o.sub && <span className="kth-explore-q__option-sub">{o.sub}</span>}
             </span>
             {(right || wrong) && (

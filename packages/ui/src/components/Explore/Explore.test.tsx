@@ -35,6 +35,17 @@ const live = (c: HTMLElement) => c.querySelector('[aria-live]')!.textContent;
 const marker = Object.fromEntries(EXPLORE_QUESTION_LABEL_KEYS.map((k) => [k, `\u27e6${k}\u27e7`])) as unknown as ExploreQuestionLabels;
 
 describe('ChoiceQuestion', () => {
+  it('a choice with supplied words is one text flow: the runs sit inline in a single line element', () => {
+    const rich = [{ t: 'And this ' }, { t: 'is', s: 'supplied' as const }, { t: ' the fashion which thou shalt make it' }];
+    const { container } = render(<ChoiceQuestion question={choice({ choicesRich: [rich, [{ t: 'B' }], [{ t: 'C' }], [{ t: 'D' }]] })} labels={L} onAnswer={() => {}} />);
+    const text = container.querySelector('.kth-explore-q__option-text')!;
+    const lines = Array.from(text.children).filter((c) => c.classList.contains('kth-explore-q__option-line'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toBe('And this is the fashion which thou shalt make it');
+    expect(lines[0]!.querySelector('.supplied')!.textContent).toBe('is');
+    // Nothing but the line (and the answer note) is a direct item of the flex column.
+    expect(Array.from(text.childNodes).every((n) => n === lines[0] || (n as Element).classList?.contains('kth-explore-q__option-sub'))).toBe(true);
+  });
   it('plays by digit key, reports once, focuses the feedback and announces', async () => {
     const onAnswer = vi.fn();
     const onShown = vi.fn();

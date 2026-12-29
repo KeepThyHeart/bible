@@ -493,6 +493,7 @@
       "bar": "Pruebas: sin esperas",
       "off": "Desactivar",
       "delete": "Borrar el progreso de prueba",
+      "deleteShort": "Borrar",
       "confirmTitle": "Borrar el progreso de prueba",
       "confirm": "¿Borrar todo lo guardado mientras las pruebas estaban activadas? El resto del progreso se queda.",
       "keep": "Conservarlo",

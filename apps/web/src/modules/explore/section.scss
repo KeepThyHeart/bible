@@ -211,6 +211,6 @@
   padding-block-end: calc(var(--kth-space-2) + env(safe-area-inset-bottom, 0px));
   background: var(--kth-surface);
   border-block-start: 1px solid var(--kth-border);
-  &__main { flex: 1 1 auto; min-block-size: 44px; }
+  &__main { flex: 1 1 auto; min-inline-size: 0; min-block-size: 44px; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; text-align: center; }
 }
 @media (max-width: 420px) { .explore-steprow__body { grid-template-columns: 1.5rem minmax(0, 1fr); grid-template-areas: 'mark title' '. meta' '. note'; } .explore-steprow__meta { justify-content: flex-start; } }

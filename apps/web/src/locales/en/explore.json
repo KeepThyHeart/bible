@@ -493,6 +493,7 @@
       "bar": "Testing: waits are off",
       "off": "Turn off",
       "delete": "Delete test progress",
+      "deleteShort": "Delete",
       "confirmTitle": "Delete test progress",
       "confirm": "Delete everything saved while testing was on? Other progress stays.",
       "keep": "Keep it",

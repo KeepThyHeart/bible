@@ -493,6 +493,7 @@
       "bar": "Teste: sem esperas",
       "off": "Desativar",
       "delete": "Apagar o progresso de teste",
+      "deleteShort": "Excluir",
       "confirmTitle": "Apagar o progresso de teste",
       "confirm": "Apagar tudo o que foi salvo com o modo de teste ativado? O restante do progresso permanece.",
       "keep": "Manter",
