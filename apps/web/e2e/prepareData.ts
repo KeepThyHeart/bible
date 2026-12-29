@@ -133,10 +133,11 @@ export function prepareAccountsData(base: E2eDataPaths, accountsDir: string, pub
     mkdirSync(accountsDir, { recursive: true });
     snapshotRegistry(join(base.dataDir, 'main.db'), main);
     const cfg = JSON.parse(readFileSync(join(packageRoot, 'e2e', 'fixtures', 'site-config.json'), 'utf-8')) as Record<string, any>;
-    cfg.features = { ...cfg.features, localUserDb: true, accounts: true };
+    cfg.features = { ...cfg.features, localUserDb: true, accounts: true, readingPlans: true };
     cfg.server = { ...cfg.server, trustProxy: false };
     cfg.accounts = { publicUrl, signupOpen: true, minAge: 16, email: { kind: 'console' } };
     writeFileSync(join(accountsDir, 'site-config.json'), JSON.stringify(cfg, null, 2));
+    writeAudioFixture(accountsDir); // plan listening: Psalms 1-8 and Proverbs 1, plus John 3
   }
   return accountsDir;
 }

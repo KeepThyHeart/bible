@@ -41,27 +41,41 @@ function wav(seconds: number): Buffer {
   return buf;
 }
 
-export function writeAudioFixture(dataDir: string): void {
-  const chapterDir = join(dataDir, 'audio', 'v1', FIXTURE_MODULE, 'fixture', 'r1', String(FIXTURE_BOOK));
+/** Short chapters for the reading-plan specs: Psalms 1-8 and Proverbs 1 (day 1 of the Psalms and Proverbs plan). */
+const PLAN_CHAPTERS: Array<{ book: number; chapter: number; verses: number }> = [
+  ...[6, 12, 8, 8, 12, 10, 17, 9].map((verses, i) => ({ book: 19, chapter: i + 1, verses })),
+  { book: 20, chapter: 1, verses: 33 },
+];
+const PLAN_VERSE_SECONDS = 0.1;
+
+function writeChapter(dataDir: string, book: number, chapter: number, verses: number, verseSeconds: number): void {
+  const chapterDir = join(dataDir, 'audio', 'v1', FIXTURE_MODULE, 'fixture', 'r1', String(book));
   mkdirSync(chapterDir, { recursive: true });
-  const duration = FIXTURE_VERSES * FIXTURE_VERSE_SECONDS;
+  const duration = verses * verseSeconds;
   const audio = wav(duration);
-  const ccc = String(FIXTURE_CHAPTER).padStart(3, '0');
+  const ccc = String(chapter).padStart(3, '0');
   writeFileSync(join(chapterDir, `${ccc}.wav`), audio);
   writeFileSync(join(chapterDir, `${ccc}.json`), JSON.stringify({
     schema: 'kth-audio-chapter/1',
     module: FIXTURE_MODULE,
-    book: FIXTURE_BOOK,
-    chapter: FIXTURE_CHAPTER,
+    book,
+    chapter,
     narrator: 'fixture',
     rev: 'r1',
     duration,
-    files: [{ codec: 'pcm', mime: 'audio/wav', path: `${FIXTURE_BOOK}/${ccc}.wav`, bytes: audio.length }],
-    verses: Array.from({ length: FIXTURE_VERSES }, (_, i) => [i + 1, i * FIXTURE_VERSE_SECONDS, (i + 1) * FIXTURE_VERSE_SECONDS]),
+    files: [{ codec: 'pcm', mime: 'audio/wav', path: `${book}/${ccc}.wav`, bytes: audio.length }],
+    verses: Array.from({ length: verses }, (_, i) => [i + 1, i * verseSeconds, (i + 1) * verseSeconds]),
   }, null, 2));
+}
+
+export function writeAudioFixture(dataDir: string): void {
+  writeChapter(dataDir, FIXTURE_BOOK, FIXTURE_CHAPTER, FIXTURE_VERSES, FIXTURE_VERSE_SECONDS);
+  for (const c of PLAN_CHAPTERS) writeChapter(dataDir, c.book, c.chapter, c.verses, PLAN_VERSE_SECONDS);
+  const chapters: Record<string, number[]> = { [String(FIXTURE_BOOK)]: [FIXTURE_CHAPTER] };
+  for (const c of PLAN_CHAPTERS) (chapters[String(c.book)] ??= []).push(c.chapter);
   writeFileSync(join(dataDir, 'audio', 'v1', FIXTURE_MODULE, 'index.json'), JSON.stringify({
     schema: 'kth-audio-index/1',
     module: FIXTURE_MODULE,
-    narrators: [{ id: 'fixture', label: 'Fixture narrator', language: 'en', rev: 'r1', books: [], chapters: { [String(FIXTURE_BOOK)]: [FIXTURE_CHAPTER] } }],
+    narrators: [{ id: 'fixture', label: 'Fixture narrator', language: 'en', rev: 'r1', books: [], chapters }],
   }, null, 2));
 }
