@@ -9,6 +9,7 @@
  */
 import { mkdirSync } from 'fs';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import { ACCOUNTS_URL } from '../ports';
 import { closeDialog, openApp, signIn, signUp, sleep, syncNow as syncStudy, verificationLink } from '../accountsHelpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -133,4 +134,22 @@ test('an untick made offline on A reaches B', async () => {
   await syncNow(a);
   await syncNow(b);
   await expect.poll(async () => { await openPlans(b); return boxes(b).nth(1).isChecked().catch(() => true); }, { timeout: 60000, intervals: [3000] }).toBe(false);
+});
+
+test('the phone link opens the player on the day, signed out, and starts only on a tap', async ({ browser }) => {
+  test.setTimeout(120000);
+  const ctx = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  await p.goto(`${ACCOUNTS_URL}/#/@listen/1/KJV/19.1,20.1/1/psalms-proverbs-31`);
+  const banner = p.getByTestId('listen-link-banner');
+  await expect(banner).toBeVisible({ timeout: 30000 });
+  await expect(banner).toContainText('Listening only');
+  expect(p.url()).not.toContain('@listen'); // taken out of the address bar
+  await shot(p, '8-phone-link-360');
+  const screen = p.getByTestId('audio-player-screen');
+  await expect(screen.getByRole('button', { name: /^Pause/ })).toHaveCount(0); // nothing plays before a tap
+  await p.getByTestId('audio-player-screen').getByRole('button', { name: /^Resume at/ }).click();
+  await expect(screen.getByRole('button', { name: /^Pause/ }).first()).toBeVisible({ timeout: 30000 });
+  expect(await p.evaluate(() => localStorage.getItem('kth.readingPlans.pendingListen'))).toBeNull();
+  await ctx.close();
 });

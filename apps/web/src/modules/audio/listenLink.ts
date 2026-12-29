@@ -4,7 +4,7 @@
  * audio is off. Nothing here imports the audio package. The link is untrusted: `listenLinkOpen.ts` (lazy) parses it
  * strictly and opens the player on its passages without sound. No account, no sign-in, no progress tracking.
  */
-import { isClientConfigMissing } from '../../utils/clientConfig';
+import { getClientConfig } from '../../utils/clientConfig';
 import { isEnabled } from '../../utils/featureFlags';
 
 /** Same as `LISTEN_LINK_PREFIX` of `@bible/audio` (kept literal so the entry chunk stays free of it). */
@@ -46,7 +46,8 @@ function watchForAudioOff(): void {
   let tries = 0;
   const tick = () => {
     if (takenHash === null) return;
-    if (!isClientConfigMissing()) {
+    // Only once the server's answer is in: before that every flag reads as its default (off).
+    if (getClientConfig().features !== undefined) {
       if (!isEnabled('audio')) { takenHash = null; void showLinkNotice('audioOff'); }
       return;
     }
