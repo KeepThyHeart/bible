@@ -43,3 +43,6 @@ export { planToIcs } from './ics';
 export type { IcsOptions } from './ics';
 export { PLAN_FILE_FORMAT, MAX_PLAN_FILE_BYTES, serializePlanFile, parsePlanFile, planFileName } from './planFile';
 export type { PlanFileV1 } from './planFile';
+
+export { readingToPassages, listenItemsFor, MAX_LISTEN_ITEMS } from './listen';
+export type { ListenPassage, ListenItem } from './listen';

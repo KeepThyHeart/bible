@@ -393,6 +393,11 @@ export class ReadingPlanService implements IReadingScopeProvider {
     await this.setReadings(enrollmentId, day, [reading], done, via);
   }
 
+  /** Tick several readings of one day together (the confirmation after listening), as one store batch. */
+  async setReadingsDone(enrollmentId: string, day: number, readings: number[], via: CompletionVia = 'manual'): Promise<void> {
+    await this.setReadings(enrollmentId, day, readings, true, via);
+  }
+
   /** Tick or untick a whole day. */
   async setDayDone(enrollmentId: string, day: number, done: boolean, via: CompletionVia = 'manual'): Promise<void> {
     const e = await this.getEnrollment(enrollmentId);
