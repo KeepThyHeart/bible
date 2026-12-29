@@ -34,7 +34,7 @@ function Verse({ question, render, className }: {
   className?: string;
 }) {
   return (
-    <p className={cx('kth-explore-q__verse', className)}>
+    <p className={cx('kth-explore-q__verse', className)} dir="auto">
       {question.tokens.map((t, i) => ('text' in t ? <span key={i}>{t.style ? <RichRun run={{ t: t.text, s: t.style }} /> : t.text}</span> : render(t.blank, i)))}
     </p>
   );

@@ -111,7 +111,7 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
               className={cx('kth-explore-q__seq-row', drag === item && 'kth-explore-q__seq-row--dragging', m === true && 'kth-explore-q__seq-row--right', m === false && 'kth-explore-q__seq-row--wrong')}
             >
               {!done && <span className="kth-explore-q__handle" aria-hidden="true" title={labels.dragHint} onPointerDown={(e) => onDown(e, item)}>⠿</span>}
-              <span className="kth-explore-q__seq-text">{rich ? <RichTextView runs={rich} /> : text}</span>
+              <span className="kth-explore-q__seq-text" dir="auto">{rich ? <RichTextView runs={rich} /> : text}</span>
               {m !== null && m !== undefined && (
                 <span className="kth-explore-q__mark">
                   <span aria-hidden="true">{m ? '✓' : '✗'}</span>
@@ -136,7 +136,7 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
           why={question.why}
           reference={reference}
           feedbackRef={feedbackRef}
-          detail={<ol className="kth-explore-q__pairs">{question.items.map((t, i) => <li key={i}>{question.itemsRich?.[i] ? <RichTextView runs={question.itemsRich[i]!} /> : t}</li>)}</ol>}
+          detail={<ol className="kth-explore-q__pairs">{question.items.map((t, i) => <li key={i} dir="auto">{question.itemsRich?.[i] ? <RichTextView runs={question.itemsRich[i]!} /> : t}</li>)}</ol>}
         />
       )}
     </Shell>

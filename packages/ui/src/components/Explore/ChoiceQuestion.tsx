@@ -40,7 +40,7 @@ export function ChoiceQuestion({ question, labels, reference, onAnswer, autoFocu
   return (
     <Shell ask={question.ask} question={question} announce={announce} onKeyDown={typedMode ? undefined : digitPicker(question.choices.length, done, pick)}>
       {question.passage && question.passage.length > 0 && (
-        <p className="kth-explore-q__passage"><RichTextView runs={question.passage} gapLabel={labels.blank} /></p>
+        <p className="kth-explore-q__passage" dir="auto"><RichTextView runs={question.passage} gapLabel={labels.blank} /></p>
       )}
       {typedMode ? (
         <form className="kth-explore-q__typed" onSubmit={submit}>

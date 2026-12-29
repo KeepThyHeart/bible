@@ -108,7 +108,7 @@ export function Shell({ ask, question, announce, className, onKeyDown, children 
     <div className={cx('kth-explore-q', className)} role="group" aria-labelledby={ask ? `${id}-ask` : undefined} onKeyDown={onKeyDown}>
       {question.show && question.show.length > 0 && (
         <blockquote className="kth-explore-q__show">
-          {question.show.map((v) => <p key={v.id}>{v.rich ? <RichTextView runs={v.rich} /> : v.text}</p>)}
+          {question.show.map((v) => <p key={v.id} dir="auto">{v.rich ? <RichTextView runs={v.rich} /> : v.text}</p>)}
         </blockquote>
       )}
       {ask && <p id={`${id}-ask`} className="kth-explore-q__ask">{ask}</p>}
@@ -170,7 +170,7 @@ export function ChoiceList({ labels, options, correct, picked, onPick, autoFocus
             onClick={() => { if (!answered) onPick(i); }}
           >
             <span className="kth-explore-q__key" aria-hidden="true">{i + 1}</span>
-            <span className="kth-explore-q__option-text">
+            <span className="kth-explore-q__option-text" dir="auto">
               {o.rich ? <RichTextView runs={o.rich} /> : o.text}
               {answered && o.sub && <span className="kth-explore-q__option-sub">{o.sub}</span>}
             </span>
