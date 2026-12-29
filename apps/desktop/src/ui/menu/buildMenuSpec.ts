@@ -46,6 +46,8 @@ export interface BuildMenuSpecDeps {
    * single app (Study alone) leaves today's menu unchanged.
    */
   apps?: ReadonlyArray<{ commandId: string; label: string }>;
+  /** Whether the app rail is shown (the checked state of View > Show App Rail). Undefined: there is no rail to show, so no entry. */
+  appRailShown?: boolean | undefined;
 }
 
 /**
@@ -199,6 +201,8 @@ export function buildMenuSpec(deps: BuildMenuSpecDeps): MenuSpec {
     commandItem(deps, 'module.openManager', 'menu.file.moduleManager'),
     commandItem(deps, 'notes.export', 'menu.file.exportNotes'),
     { type: 'separator' },
+    commandItem(deps, 'layout.reopenClosedTab', 'menu.file.reopenClosedTab'),
+    { type: 'separator' },
   ];
   if (!isMac) {
     fileSubmenu.push(
@@ -274,6 +278,13 @@ export function buildMenuSpec(deps: BuildMenuSpecDeps): MenuSpec {
         };
       }),
     });
+  }
+  if (deps.appRailShown !== undefined) {
+    viewSubmenu.push(commandItem(deps, 'app.toggleRail', 'menu.view.showAppRail', {
+      id: 'view-app-rail',
+      checkbox: true,
+      checked: deps.appRailShown,
+    }));
   }
   viewSubmenu.push(
     { type: 'separator' },

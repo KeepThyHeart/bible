@@ -3,7 +3,7 @@
   "menu.app.about": "Acerca de Biblia",
   "menu.app.preferences": "Abrir preferencias",
   "menu.file.title": "Archivo",
-  "menu.file.moduleManager": "Abrir el gestor de módulos",
+  "menu.file.moduleManager": "Abrir la Biblioteca",
   "menu.file.exportNotes": "Exportar mis notas",
   "menu.edit.title": "Editar",
   "menu.edit.speech": "Voz",
@@ -29,5 +29,7 @@
   "menu.help.about": "Acerca de Biblia",
   "menu.tools.title": "Herramientas",
   "menu.view.apps": "Aplicaciones",
-  "menu.help.sendFeedback": "Enviar comentarios…"
+  "menu.view.showAppRail": "Mostrar la barra de aplicaciones",
+  "menu.help.sendFeedback": "Enviar comentarios…",
+  "menu.file.reopenClosedTab": "Reabrir pestaña cerrada"
 }

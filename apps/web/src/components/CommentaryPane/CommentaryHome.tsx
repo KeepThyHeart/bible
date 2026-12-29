@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'preact/hooks';
+import { useRomanNumeralRefs } from '../../utils/romanRefs';
 import { useTranslation } from 'react-i18next';
 import { offlineStore } from '../../stores/offlineStore';
 import { commentaryStore } from '../../stores/commentaryStore';
@@ -225,6 +226,7 @@ export function CommentaryHome({ bibleProvider }: CommentaryHomeProps) {
   const [loadingModules, setLoadingModules] = useState<Set<string>>(new Set());
 
   const { containerProps: versePopupProps, popupJsx: versePopupJsx } = useVersePopup(bibleProvider);
+  const romanRefs = useRomanNumeralRefs(); // re-render when the setting changes
 
   // Reset expanded modules when passage changes
   useEffect(() => {
@@ -505,6 +507,8 @@ export function CommentaryHome({ bibleProvider }: CommentaryHomeProps) {
                   const linkedContent = processCommentaryLinks(htmlContent, {
                     bookNumber: entryParsed.bookNumber,
                     chapter: entryParsed.chapter,
+                    romanNumerals: romanRefs,
+                    chapterRefsUseContextBook: true,
                   });
                   return (
                     <div key={entry.entry_id} class="commentary-entry">

@@ -1,5 +1,5 @@
 {
-  "quizPane.openModuleManager": "मॉड्यूल प्रबंधक खोलें",
+  "quizPane.openModuleManager": "लाइब्रेरी खोलें",
   "quizPane.loadError": "प्रश्नोत्तरी लोड नहीं हो सकी: {message}",
   "quizPane.title": "प्रश्नोत्तरी",
   "quizPane.intro": "जाँचें कि आपको किसी खंड में से क्या याद है और क्या समझ आया है।",

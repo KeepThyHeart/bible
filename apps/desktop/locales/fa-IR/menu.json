@@ -3,7 +3,7 @@
   "menu.app.about": "درباره کتاب مقدس",
   "menu.app.preferences": "باز کردن تنظیمات",
   "menu.file.title": "پرونده",
-  "menu.file.moduleManager": "باز کردن مدیریت ماژول‌ها",
+  "menu.file.moduleManager": "باز کردن کتابخانه",
   "menu.file.exportNotes": "برون‌بری یادداشت‌های من",
   "menu.edit.title": "ویرایش",
   "menu.edit.speech": "گفتار",
@@ -29,5 +29,7 @@
   "menu.help.about": "درباره کتاب مقدس",
   "menu.tools.title": "ابزارها",
   "menu.view.apps": "برنامه‌ها",
-  "menu.help.sendFeedback": "ارسال بازخورد…"
+  "menu.view.showAppRail": "نمایش نوار برنامه‌ها",
+  "menu.help.sendFeedback": "ارسال بازخورد…",
+  "menu.file.reopenClosedTab": "بازگشایی زبانه بسته‌شده"
 }

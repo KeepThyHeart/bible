@@ -44,6 +44,23 @@ describe('installAppCommands', () => {
     expect(reg.cmds.get('app.open.b')!.title).toBe('B');
   });
 
+  it('registers app.toggleRail only while there is a rail to hide', () => {
+    usePreferencesStore.setState({ appSwitcher: 'auto', appRailCollapsed: false });
+    appRegistry.register(desc('study', 0), { kind: 'builtin', moduleId: 'study' });
+    const reg = fakeRegistry();
+    const handle = installAppCommands({ registry: reg as never, i18n: i18n as never });
+    expect(reg.cmds.has('app.toggleRail')).toBe(false);
+    appRegistry.register(desc('b', 20), { kind: 'builtin', moduleId: 'b' });
+    reg.cmds.get('app.toggleRail')!.handler();
+    expect(usePreferencesStore.getState().appRailCollapsed).toBe(true);
+    reg.cmds.get('app.toggleRail')!.handler();
+    expect(usePreferencesStore.getState().appRailCollapsed).toBe(false);
+    usePreferencesStore.setState({ appSwitcher: 'none' });
+    expect(reg.cmds.has('app.toggleRail')).toBe(false);
+    usePreferencesStore.setState({ appSwitcher: 'auto' });
+    handle.dispose();
+  });
+
   it('falls back to app.goToStudy when Study is not a listed app', () => {
     appRegistry.register(desc('b', 20), { kind: 'builtin', moduleId: 'b' });
     const reg = fakeRegistry();

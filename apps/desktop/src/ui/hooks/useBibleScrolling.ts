@@ -1,7 +1,7 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import { useBibleStore } from '../stores/useBibleStore';
 import { syncPanesWithVerse } from '../stores/syncPanesWithVerse';
-import { findVerseElement, restartArrivalFlash } from './verseScrollTarget';
+import { findVerseElement, restartArrivalFlash, pickResizeAnchor, scrollTopForAnchor, type ResizeAnchor, type RowBox } from './verseScrollTarget';
 
 /** Bounded retry budget for {@link scrollNearestOnceLaidOut} - see its doc comment. */
 const LAYOUT_NOT_READY_MAX_RETRIES = 10;
@@ -200,6 +200,58 @@ export function useBibleScrolling(
 
     return () => cancelAnimationFrame(frameId);
   }, [selectedVerseId, previewVerseId, scrollTrigger, scrollMode, currentVerses.length, isLoading, panelId, bibleTextRef, selectedVerseRef]);
+
+  // Opening the search results, splitting or dragging a divider resizes this pane.
+  // The browser keeps scrollTop, so the text under the reader slides away. Hold the
+  // selected verse (or else the first visible one) in place instead.
+  const focusVerseRef = useRef<number | null>(null);
+  focusVerseRef.current = previewVerseId ?? selectedVerseId;
+  useEffect(() => {
+    const container = bibleTextRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    let anchor: ResizeAnchor | null = null;
+    let size = { w: container.clientWidth, h: container.clientHeight };
+    const capture = () => {
+      const c = container.getBoundingClientRect();
+      if (c.height === 0 || c.width === 0) return;
+      const rows: RowBox[] = [];
+      container.querySelectorAll<HTMLElement>('[data-verse-id]').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        rows.push({ id: Number(el.dataset.verseId), top: r.top, bottom: r.bottom });
+      });
+      anchor = pickResizeAnchor(rows, c.top, c.bottom, focusVerseRef.current);
+    };
+    capture();
+    container.addEventListener('scroll', capture, { passive: true });
+    const observer = new ResizeObserver(() => {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w === 0 || h === 0) return; // hidden: keep the last anchor
+      const changed = w !== size.w || h !== size.h;
+      size = { w, h };
+      if (!changed || !anchor) { capture(); return; }
+      const el = findVerseElement(container, anchor.id);
+      if (el) {
+        const c = container.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        container.scrollTop = scrollTopForAnchor({
+          scrollTop: container.scrollTop,
+          rowTop: r.top,
+          rowHeight: r.height,
+          containerTop: c.top,
+          containerHeight: c.height,
+          offset: anchor.offset,
+          keepInside: anchor.id === focusVerseRef.current,
+        });
+      }
+      capture();
+    });
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      container.removeEventListener('scroll', capture);
+    };
+  }, [bibleTextRef, currentVerses.length]);
 
   // There was a save-before / restore-after pair of effects here, keyed off
   // `isResultsVisible`. They existed solely because showing or hiding the search

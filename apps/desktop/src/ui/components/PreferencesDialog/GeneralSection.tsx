@@ -149,6 +149,7 @@ export const GeneralSection: React.FC = () => {
     advancedPaneManagerEnabled, setAdvancedPaneManagerEnabled,
     scrollbarSize, setScrollbarSize,
     referenceNumbering, setReferenceNumbering,
+    linkRomanNumeralRefs, setLinkRomanNumeralRefs,
   } = usePreferencesStore();
 
   const localeInfos = selectableLocales(i18n.availableLocaleInfos, locale);
@@ -342,6 +343,26 @@ export const GeneralSection: React.FC = () => {
           <option value="standard">{t('preferencesDialog.scrollbarSizeStandard')}</option>
           <option value="large">{t('preferencesDialog.scrollbarSizeLarge')}</option>
         </select>
+      </div>
+
+      {/* Roman-numeral references in commentary and study text (task 0286) */}
+      <div>
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={linkRomanNumeralRefs}
+            onChange={(e) => setLinkRomanNumeralRefs(e.target.checked)}
+            className="w-4 h-4 rounded"
+            style={{ accentColor: 'var(--theme-accent-primary)' }}
+            data-testid="roman-numeral-refs-checkbox"
+          />
+          <span className="text-sm font-medium" style={{ color: 'var(--theme-text-primary)' }}>
+            {t('preferencesDialog.romanNumeralRefsLabel')}
+          </span>
+        </label>
+        <p className="text-xs mt-1" style={{ color: 'var(--theme-text-secondary)' }}>
+          {t('preferencesDialog.romanNumeralRefsDescription')}
+        </p>
       </div>
 
       {/* Advanced Pane Manager (KAN QA 4.5) */}

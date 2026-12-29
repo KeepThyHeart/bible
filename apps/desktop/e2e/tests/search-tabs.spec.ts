@@ -276,7 +276,7 @@ test.describe('Search tabs: Tab in the right pane', () => {
   test('with no right-hand pane group the search opens as the full-height column', async ({ window }) => {
     // Reading Mode collapses the study group, so there is no right-hand group to join.
     await window.evaluate(() => (globalThis as unknown as { __services: { registry: { execute(id: string): unknown } } }).__services.registry.execute('layout.applyPreset.reading-mode'));
-    await expect(window.getByText(/Show hidden panes/).first()).toBeVisible({ timeout: 10000 });
+    await expect(window.getByText(/Show the tools/).first()).toBeVisible({ timeout: 10000 });
 
     await submit(window, 'love');
     await expectResults(window, 'love');

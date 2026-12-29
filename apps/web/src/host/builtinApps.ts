@@ -1,5 +1,5 @@
 /**
- * The host's own built-in app: Study. Other apps (the Presenter) are
+ * The host's own built-in app: the Bible reader (id 'study'). Other apps (the Presenter) are
  * contributed by feature modules (`modules/<id>/manifest.ts` + `binding.ts`).
  * Descriptors are data; every chunk loads through a binding only when the app
  * is activated or prefetched.
@@ -10,7 +10,7 @@ import type { WebAppBinding } from './appHost';
 
 export const studyDescriptor: AppDescriptor = {
   id: 'study',
-  title: { key: 'apps.study.title', fallback: 'Study' },
+  title: { key: 'apps.study.title', fallback: 'Bible' },
   icon: { kind: 'builtin', name: 'fa-book-open' },
   order: 0,
   lifecycle: { keepAlive: 'always', restore: 'reopen' },

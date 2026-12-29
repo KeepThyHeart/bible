@@ -18,7 +18,7 @@ import BibleHeader from './BibleHeader';
 import ChapterEndLinks from './bible/ChapterEndLinks';
 import ReadingControls from './bible/ReadingControls';
 import { directionForLanguage, resolveVerseDecorations, resolveThemeColor } from '@bible/core/browser';
-import { isPrefaceVerse, getSectionHeading, SectionHeadingBlock, PREFACE_TEXT_CLASSNAME } from './bible/SectionHeading';
+import { isPrefaceVerse, getSectionHeading, SectionHeadingBlock, PrefaceLinkedText, prefaceHasLinks, PREFACE_TEXT_CLASSNAME } from './bible/SectionHeading';
 import PaneLoadingSkeleton from './onboarding/PaneLoadingSkeleton';
 import PaneEmptyState from './onboarding/PaneEmptyState';
 import { useCtrlWheelBibleSize } from '../hooks/useCtrlWheelBibleSize';
@@ -430,14 +430,14 @@ const BibleVerseList: React.FC = () => {
                     {displayMode === 'reading' ? (
                       // Reading mode: book-like text with no per-verse borders/boxes.
                       // By default continuous prose without verse numbers, paragraphs
-                      // indented; Typography > Reading layout (also in the toolbar gear)
+                      // indented; Typography > Reading layout (also in the toolbar's Aa panel)
                       // can add small raised verse numbers, put each verse on its own
                       // line, and separate paragraphs with a blank line instead.
                       // Paragraph starts come from `paragraphStarts` (useParagraphStarts).
                       <div
                         className={`reading-mode reading-layout-${readingLayout}`}
                         // No line-height of its own: it inherits the Bible pane's
-                        // (Typography / the toolbar gear's Line height). A fixed
+                        // (Typography / the Aa panel's Line height). A fixed
                         // 1.8 here used to override that setting in this mode.
                         style={{ textAlign: readingLayout === 'prose' ? 'justify' : 'start' }}
                       >
@@ -518,7 +518,9 @@ const BibleVerseList: React.FC = () => {
                                               {verse.verse}
                                             </bdi>
                                           )}
-                                          <HighlightedVerse
+                                          {isPreface && prefaceHasLinks(verse.text_html || verse.text)
+                                            ? <>{<PrefaceLinkedText html={verse.text_html || verse.text} />}{renderVerseIndicators(verse.verse_id, 'w-3 h-3', 'ms-0.5')}</>
+                                            : <HighlightedVerse
                                             verseId={verse.verse_id}
                                             verseHTML={verse.text_html || verse.text}
                                             moduleId={activeTab!.moduleId ?? 0}
@@ -527,7 +529,7 @@ const BibleVerseList: React.FC = () => {
                                             suffix={renderVerseIndicators(verse.verse_id, 'w-3 h-3', 'ms-0.5')}
                                             onWordMouseEnter={hoverTrigger.onWordMouseEnter}
                                             onWordMouseLeave={hoverTrigger.onWordMouseLeave}
-                                          />
+                                          />}
                                         </span>
                                         <ReaderVerseBlocks verseId={verse.verse_id} prevVerseId={prevId} nextVerseId={nextId} position="after" inParagraph />
                                         {readingLayout === 'prose' && vi < para.length - 1 && ' '}
@@ -642,7 +644,9 @@ const BibleVerseList: React.FC = () => {
                                     </bdi>
                                   </button>
                                 )}
-                                <HighlightedVerse
+                                {isPreface && prefaceHasLinks(verse.text_html || verse.text)
+                                  ? <>{<PrefaceLinkedText html={verse.text_html || verse.text} />}{renderVerseIndicators(verse.verse_id, 'w-3.5 h-3.5', 'ms-1')}</>
+                                  : <HighlightedVerse
                                   verseId={verse.verse_id}
                                   verseHTML={verse.text_html || verse.text}
                                   moduleId={activeTab!.moduleId ?? 0}
@@ -651,7 +655,7 @@ const BibleVerseList: React.FC = () => {
                                   suffix={renderVerseIndicators(verse.verse_id, 'w-3.5 h-3.5', 'ms-1')}
                                   onWordMouseEnter={hoverTrigger.onWordMouseEnter}
                                   onWordMouseLeave={hoverTrigger.onWordMouseLeave}
-                                />
+                                />}
                               </div>
                               <ReaderVerseBlocks verseId={verse.verse_id} prevVerseId={prevId} nextVerseId={nextId} position="after" inParagraph={false} />
                             </React.Fragment>

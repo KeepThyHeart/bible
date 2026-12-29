@@ -1,6 +1,6 @@
 {
-  "present.title": "Presentador",
-  "present.toolbar": "Controles del presentador",
+  "present.title": "Presentar",
+  "present.toolbar": "Controles de presentación",
   "present.openBrowser": "Abrir en el navegador",
   "present.openBrowserShort": "Navegador",
   "present.openWindow": "Abrir en una ventana nueva (en la segunda pantalla, si hay una)",

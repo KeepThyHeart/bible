@@ -45,7 +45,7 @@ export const HOST_NEW_TAB_TILES: readonly NewTabTileContribution[] = [
   tile(10, 'notes', 'newTabPage.type.notes', 'Notes', ['notes', 'note']),
   tile(15, 'prayer', 'newTabPage.type.prayer', 'Prayer', ['prayer']),
   tile(20, 'book', 'newTabPage.type.book', 'Books', ['books', 'book']),
-  tile(25, 'study', 'newTabPage.type.study', 'Study', ['study']),
+  tile(25, 'study', 'newTabPage.type.study', 'Verse study', ['study']),
   tile(30, 'commentary', 'newTabPage.type.commentary', 'Commentary', ['commentary', 'comm']),
   tile(35, 'dictionary', 'newTabPage.type.dictionary', 'Dictionary', ['dictionary', 'dict']),
   tile(40, 'topics', 'newTabPage.type.topics', 'Topics', ['topics', 'topic']),

@@ -13,7 +13,7 @@ import type { ParsedReference, SearchResult } from '@bible/core';
 import { DEFAULT_PANEL_ID } from '../stores/helpers/panelStateHelpers';
 import { tElements } from '../utils/tElements';
 import { ReferenceClassifier } from '../services/ReferenceClassifier';
-import { getLocalizedReferenceParser } from '../services/localizedReferenceParser';
+import { getLocalizedReferenceParser, normalizeSpacedReference } from '../services/localizedReferenceParser';
 import type { SearchBarMode } from '../types/SearchBarMode';
 import type { CommandQueryResult } from '../types/Command';
 import TopSearchBarDropdown from './TopSearchBarDropdown';
@@ -22,6 +22,7 @@ import SearchTypeSelector from './SearchTypeSelector';
 import { focusRegion } from '../services/regionNavigation';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { currentOs } from '../utils/platformLabels';
+import { isOutsideStudy, showStudy } from '../apps/appHost';
 
 /**
  * Focus-return rule (B-113, see services/regionNavigation.ts): leaving the
@@ -116,7 +117,7 @@ function determineMode(input: string): SearchBarMode {
  * render memoized from. See `resolveLiveQuery` below.
  */
 function parseReference(input: string): ParsedReference | undefined {
-  const parsed = getLocalizedReferenceParser().parse(stripBidiControls(input).trim());
+  const parsed = getLocalizedReferenceParser().parse(normalizeSpacedReference(stripBidiControls(input).trim()));
   if (!parsed.isValid || !parsed.book || !parsed.chapter) return undefined;
   return parsed;
 }
@@ -428,6 +429,7 @@ const TopSearchBar = forwardRef<TopSearchBarHandle>(function TopSearchBar(_props
       const endVerseId = span.endId !== undefined && (target.verse !== undefined || legacyVerseRange) ? span.endId : undefined;
 
       navigatedVerseId = verseId;
+      if (isOutsideStudy()) await showStudy();
       await navigateToVerse(verseId, endVerseId);
       // Typing a reference is the reader choosing a verse, exactly as a click
       // is. Without this the Bible pane moved on its own and the study panes
@@ -484,6 +486,7 @@ const TopSearchBar = forwardRef<TopSearchBarHandle>(function TopSearchBar(_props
     const stripped = source.startsWith('?') ? source.slice(1).trim() : source.trim();
     if (!stripped) return;
 
+    if (isOutsideStudy()) await showStudy();
     if (newTab) await performSearch(stripped, { newTab: true });
     else await performSearch(stripped);
     setIsFocused(false);
@@ -496,6 +499,7 @@ const TopSearchBar = forwardRef<TopSearchBarHandle>(function TopSearchBar(_props
   // --------------------------------------------------------------------------
   const handleSelectSuggestion = useCallback(async (result: SearchResult) => {
     try {
+      if (isOutsideStudy()) await showStudy();
       await navigateToVerse(result.verseId);
       syncPanesWithVerse(result.verseId);
       clearSearch();

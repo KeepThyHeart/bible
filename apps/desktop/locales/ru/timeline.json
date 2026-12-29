@@ -3,7 +3,7 @@
   "timeline.open.category": "Хронология",
   "timelinePane.emptyTitle": "Модуль хронологии не установлен",
   "timelinePane.emptyBody": "Хронология показывает людей, царей и события Библии на масштабируемой временной шкале. Установите модуль хронологии, чтобы пользоваться ею.",
-  "timelinePane.openModuleManager": "Открыть менеджер модулей",
+  "timelinePane.openModuleManager": "Открыть библиотеку",
   "timelinePane.loadError": "Не удалось загрузить хронологию: {message}",
   "timelinePane.followReading": "Следовать за моим чтением",
   "timelinePane.chronology": "Летосчисление",

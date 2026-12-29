@@ -6,6 +6,7 @@
  * core's context-parameter API.
  */
 
+import { usePreferencesStore } from '../stores/usePreferencesStore';
 import {
   processCommentaryLinks as coreProcessLinks,
   reprocessCommentaryLinks as coreReprocessLinks,
@@ -30,23 +31,29 @@ export function getContextBook(): number | null {
   return contextBookNumber;
 }
 
-function buildContext(contextBook?: number): LinkProcessorContext {
+export interface LinkOptions {
+  /** Link Roman-numeral chapters ("Luke xviii. 11"). Default: the user's setting (Preferences > General). */
+  roman?: boolean;
+}
+
+function buildContext(contextBook?: number, options?: LinkOptions): LinkProcessorContext {
   const bookNumber = contextBook ?? contextBookNumber ?? 0;
-  return { bookNumber, chapter: 1, matchBareChapterVerse: bookNumber > 0 };
+  const roman = options?.roman ?? usePreferencesStore.getState().linkRomanNumeralRefs; // allow-getstate: read once per render of a text, not a subscription
+  return { bookNumber, chapter: 1, matchBareChapterVerse: bookNumber > 0, romanNumerals: roman, chapterRefsUseContextBook: bookNumber > 0 };
 }
 
 /**
  * Process commentary content to add clickable verse links.
  */
-export function processCommentaryLinks(content: string, contextBook?: number): string {
+export function processCommentaryLinks(content: string, contextBook?: number, options?: LinkOptions): string {
   if (!content) return content;
-  return coreProcessLinks(content, buildContext(contextBook));
+  return coreProcessLinks(content, buildContext(contextBook, options));
 }
 
 /**
  * Remove existing links from commentary content and re-process.
  */
-export function reprocessCommentaryLinks(content: string, contextBook?: number): string {
+export function reprocessCommentaryLinks(content: string, contextBook?: number, options?: LinkOptions): string {
   if (!content) return content;
-  return coreReprocessLinks(content, buildContext(contextBook));
+  return coreReprocessLinks(content, buildContext(contextBook, options));
 }

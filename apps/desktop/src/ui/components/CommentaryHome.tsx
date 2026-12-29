@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useI18n } from '../contexts/useI18n';
 import { CommentaryHomeModuleData, CommentaryEntry, useCommentaryStore } from '../stores/useCommentaryStore';
 import { contentDirAttrs } from '../utils/contentDirection';
@@ -501,6 +502,7 @@ const HomeEntryPreview: React.FC<{
     endVerseId?: number;
     position: { x: number; y: number };
   }>({ visible: false, verseId: 0, position: { x: 0, y: 0 } });
+  const romanRefs = usePreferencesStore((s) => s.linkRomanNumeralRefs);
 
   const processedContent = useMemo(() => {
     // Modules may ship Markdown rather than HTML (e.g. the bundled SYNTHESIS
@@ -510,12 +512,12 @@ const HomeEntryPreview: React.FC<{
     const source = looksLikeMarkdown(entry.content)
       ? markdownToHtml(entry.content)
       : entry.content;
-    const linked = reprocessCommentaryLinks(source, contextBookNumber);
+    const linked = reprocessCommentaryLinks(source, contextBookNumber, { roman: romanRefs });
     return linked
       .replace(/^(\s|<br\s*\/?>|<p>\s*<\/p>|&nbsp;)+/i, '')
       .replace(/(\s|<br\s*\/?>|<p>\s*<\/p>|&nbsp;)+$/i, '')
       .replace(/^<p>\s*/i, '<p>');
-  }, [entry.content, contextBookNumber]);
+  }, [entry.content, contextBookNumber, romanRefs]);
 
   useEffect(() => {
     const element = contentRef.current;

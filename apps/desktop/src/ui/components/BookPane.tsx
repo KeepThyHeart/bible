@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { ModuleMissingNotice } from './shared/ModuleMissingNotice';
 import { useOverlayDismissal } from '../hooks/useOverlayDismissal';
 import { useDeferredLoading } from '../hooks/useDeferredLoading';
 import { useBookStore } from '../stores/useBookStore';
@@ -744,9 +745,7 @@ const BookPane: React.FC<BookPaneProps> = (props) => {
         {isLoading ? (
           <PaneLoadingSkeleton testId="book-loading-skeleton" />
         ) : error ? (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-danger">{error}</div>
-          </div>
+          <ModuleMissingNotice kind="book" detail={error} testId="book-error" />
         ) : !currentSection || !activeTab ? (
           /*
             The book's Home page - its table of contents and a search box over

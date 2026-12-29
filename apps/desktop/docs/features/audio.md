@@ -42,7 +42,7 @@ Preferences > Audio > Downloads (`downloads/AudioDownloads.tsx`, `AudioDownloads
 
 ## On-device speech (Piper)
 
-- The runtime (ONNX Runtime Web 1.22.0, piper-wasm 1.0.0, about 30 MB), three voices (en_US-amy-low, en_US-hfc_female-medium, es_ES-davefx-medium, about 63 MB each) and the pronunciation overlay (`en/KJV.json`, `en-us/lexicon.json` from bible-scripts at a pinned commit) are **AssetManager assets** with pinned sizes and sha256 (`electron/modules/audio/piperManifests.ts`), contributed only with the flag on. Mirrors: `BIBLE_PIPER_RUNTIME_BASE`, `BIBLE_PIPER_VOICES_BASE`, `BIBLE_PRONUNCIATION_BASE` (http/https).
+- The runtime (ONNX Runtime Web 1.22.0, piper-wasm 1.0.0, about 30 MB), three voices (en_US-amy-low, en_US-hfc_female-medium, es_ES-davefx-medium, about 63 MB each) and the pronunciation overlay (the files en/KJV.json and en-us/lexicon.json from bible-scripts at a pinned commit) are **AssetManager assets** with pinned sizes and sha256 (`electron/modules/audio/piperManifests.ts`), contributed only with the flag on. Mirrors: `BIBLE_PIPER_RUNTIME_BASE`, `BIBLE_PIPER_VOICES_BASE`, `BIBLE_PRONUNCIATION_BASE` (http/https).
 - Installing the runtime installs the overlay with it, so speech sounds the same offline. Nothing downloads until the reader agrees in the gate dialog, which shows the size still to download (the voice, plus the runtime while it is not installed: `pendingBytes`).
 - The worker is the shared Piper worker in `direct` storage mode: it fetches the `kth-audio:` URLs instead of using the Cache API (which cannot key a custom scheme). Main serves `piper_phonemize.js` transformed into an ES module; the installed asset stays the upstream bytes.
 

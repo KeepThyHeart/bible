@@ -14,7 +14,8 @@ import { AVAILABLE_FONTS, useTextSettingsStore } from '../../stores/useTextSetti
 import { FontOptions } from '../PreferencesDialog/FontOptions';
 import { TextWidthOptions } from '../PreferencesDialog/TypographySection';
 import { useBiblePaneContext } from '../BiblePaneContext';
-import { GearIcon } from './PassageSettingsMenu';
+import { TextSizeChooser } from '../shared/TextSizeChooser';
+import { TextSettingsIcon } from './PassageSettingsMenu';
 import ToolbarPopover from './ToolbarPopover';
 
 /** Preferences > Fonts' typography list (font id as the value) and its per-pane list (face name). */
@@ -43,7 +44,7 @@ const stepButtonClass =
   'w-8 h-8 flex items-center justify-center rounded border border-border text-base hover:bg-background-hover disabled:opacity-40 disabled:cursor-not-allowed';
 
 /**
- * The Bible toolbar's gear: a panel with everything about how the Bible text
+ * The Bible toolbar's "Aa" button: a panel with everything about how the Bible text
  * looks, changed in place while the text stays in view, plus a link to the full
  * Preferences page.
  *
@@ -61,14 +62,14 @@ const stepButtonClass =
  *   - Scrollbar size is Preferences > General (it applies app-wide; it is here
  *     because the Bible pane's scrollbar is the one most often reached for).
  *
- * Other reading panes keep the plain gear (`PassageSettingsMenu`), which opens
+ * Other reading panes have a smaller panel (`PassageSettingsMenu`), which opens
  * their font settings directly: they have nothing else to put in a panel.
  */
 const BibleSettingsMenu: React.FC = () => {
   const { t, localizer } = useI18n();
   const [open, setOpen] = React.useState(false);
   const anchorRef = React.useRef<HTMLDivElement>(null);
-  const gearRef = React.useRef<HTMLButtonElement>(null);
+  const buttonRef = React.useRef<HTMLButtonElement>(null);
   const panelId = React.useId();
   const { displayMode, isParallelViewMode } = useBiblePaneContext();
   const width = isParallelViewMode ? null : WIDTH_FOR_MODE[displayMode as DisplayMode] ?? WIDTH_FOR_MODE.standard;
@@ -84,7 +85,7 @@ const BibleSettingsMenu: React.FC = () => {
   const scrollbarSize = usePreferencesStore(s => s.scrollbarSize);
   const setScrollbarSize = usePreferencesStore(s => s.setScrollbarSize);
 
-  // A dialog-style popover: focus goes into it on open and back to the gear on
+  // A dialog-style popover: focus goes into it on open and back to the button on
   // close, unless the reader has already moved focus somewhere on purpose.
   const firstControlRef = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
@@ -93,7 +94,7 @@ const BibleSettingsMenu: React.FC = () => {
     return () => {
       cancelAnimationFrame(frame);
       const active = document.activeElement;
-      if (!active || active === document.body) gearRef.current?.focus();
+      if (!active || active === document.body) buttonRef.current?.focus();
     };
   }, [open]);
 
@@ -114,7 +115,7 @@ const BibleSettingsMenu: React.FC = () => {
   return (
     <div className="relative flex items-stretch" ref={anchorRef}>
       <button
-        ref={gearRef}
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen(o => !o)}
         // Keep the document-level dismissal from closing the panel a beat
@@ -129,7 +130,7 @@ const BibleSettingsMenu: React.FC = () => {
         aria-controls={open ? panelId : undefined}
         data-testid="passage-settings"
       >
-        <GearIcon />
+        <TextSettingsIcon />
       </button>
 
       {open && (
@@ -142,15 +143,17 @@ const BibleSettingsMenu: React.FC = () => {
           onMouseDown={(e) => e.stopPropagation()}
         >
           <div id={panelId} className="px-3 py-2 space-y-3" data-testid="bible-settings-panel">
-            {/* Text size */}
+            {/* Text size: four plain choices (the whole-app Text scale) */}
+            <TextSizeChooser firstButtonRef={firstControlRef} />
+
+            {/* Exact Bible text size */}
             <div>
               <div id={`${panelId}-size`} className={labelClass}>
-                {t('preferencesDialog.textSizeHeading')}
+                {t('biblePane.settingsPanel.exactSize')}
               </div>
               <div className="flex items-center gap-2" role="group" aria-labelledby={`${panelId}-size`}>
                 <button
-                  ref={firstControlRef}
-                  type="button"
+                    type="button"
                   className={stepButtonClass}
                   onClick={() => updateBibleText({ fontSize: Math.max(BIBLE_FONT_MIN, size - 1) })}
                   disabled={size <= BIBLE_FONT_MIN}

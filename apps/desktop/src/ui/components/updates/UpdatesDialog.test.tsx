@@ -53,6 +53,23 @@ describe('UpdatesDialog', () => {
     expect(loadInfo).toHaveBeenCalled();
   });
 
+  it.each([['appCheckError'], ['catalogError']])('never says up to date next to a failed check (%s)', (field) => {
+    setStore({ [field]: 'HTTP 403' });
+    render(<UpdatesDialog onClose={() => undefined} />);
+    expect(screen.queryByTestId('updates-up-to-date')).toBeNull();
+  });
+
+  it('shows the date of a check that was not today, and only the time for one from today', () => {
+    setStore({ checkedAt: new Date(Date.now() - 3 * 86400000).toISOString() });
+    const { unmount } = render(<UpdatesDialog onClose={() => undefined} />);
+    const old = screen.getByText(/updates\.lastChecked/).textContent ?? '';
+    unmount();
+    setStore({ checkedAt: new Date().toISOString() });
+    render(<UpdatesDialog onClose={() => undefined} />);
+    const fresh = screen.getByText(/updates\.lastChecked/).textContent ?? '';
+    expect(old.length).toBeGreaterThan(fresh.length);
+  });
+
   it('lists the app and module rows with their versions', () => {
     setStore({ app: appItem(), modules: [mod('KJV'), mod('ESV')] });
     render(<UpdatesDialog onClose={() => undefined} />);
@@ -139,5 +156,17 @@ describe('UpdatesDialog', () => {
     await userEvent.click(screen.getByText('moduleManagerDialog.turnOnNetwork'));
     expect(useNetworkStore.getState().requestAllow).toHaveBeenCalledWith(true);
     expect(checkAll).toHaveBeenCalled();
+  });
+});
+
+describe('UpdatesDialog opening re-check (task 0286 round 6.3)', () => {
+  it('re-checks a failed or old result on open when automatic checks are on', async () => {
+    const { usePreferencesStore } = await import('../../stores/usePreferencesStore');
+    usePreferencesStore.setState({ checkUpdatesAtStartup: true });
+    useNetworkStore.setState({ load: vi.fn().mockResolvedValue(undefined) });
+    setStore({ checkedAt: '2026-12-01T10:00:00Z' });
+    render(<UpdatesDialog onClose={() => undefined} />);
+    await vi.waitFor(() => expect(checkAll).toHaveBeenCalledWith({ startup: true }));
+    usePreferencesStore.setState({ checkUpdatesAtStartup: false });
   });
 });

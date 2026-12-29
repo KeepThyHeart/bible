@@ -221,6 +221,21 @@ describe('VerseRenderer', () => {
     expect(container.querySelector('.verse__section-heading')?.textContent).toBe('God so loved the world');
   });
 
+  it('links the references in a translator heading and keeps the text unchanged (task 0286 round 6.2)', () => {
+    const verse = makeVerse({ section_heading: '(Genesis 22:1\u201310; Romans 5:6\u201311)' });
+    const { container } = render(<VerseRenderer verse={verse} {...defaultProps} />);
+    const heading = container.querySelector('.verse__section-heading');
+    expect(heading?.textContent).toBe('(Genesis 22:1\u201310; Romans 5:6\u201311)');
+    const links = heading?.querySelectorAll('a.scripture-link') ?? [];
+    expect(Array.from(links).map((a) => a.getAttribute('href'))).toEqual(['#verse-1022001-1022010', '#verse-45005006-45005011']);
+  });
+
+  it('links the references in a literal verse 0 preface', () => {
+    const verse = makeVerse({ verse: 0, verse_id: 43003000, text: 'See Psalm 51:1-2', text_html: 'See Psalm 51:1-2' });
+    const { container } = render(<VerseRenderer verse={verse} {...defaultProps} />);
+    expect(container.querySelector('.verse--preface a.scripture-link')?.getAttribute('href')).toBe('#verse-19051001-19051002');
+  });
+
   it('does not render section heading element when absent', () => {
     const verse = makeVerse({ section_heading: undefined });
     const { container } = render(<VerseRenderer verse={verse} {...defaultProps} />);

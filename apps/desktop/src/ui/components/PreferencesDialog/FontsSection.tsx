@@ -21,6 +21,7 @@ import { PANE_NAME_KEYS } from '../../utils/paneNames';
 import { PaneFontSettings } from './PaneFontSettings';
 import { TextScaleSettings } from './TextScaleSettings';
 import { TypographySection } from './TypographySection';
+import { TextSizeChooser } from '../shared/TextSizeChooser';
 
 /**
  * The panes that get their own font panel, and the catalog key for each one's
@@ -73,6 +74,21 @@ export const FontsSection: React.FC<{ initialPane?: PaneType }> = ({ initialPane
 
   return (
     <div className="space-y-8">
+      <div>
+        <TextSizeChooser />
+        <p className="text-xs mt-2" style={{ color: 'var(--theme-text-secondary)' }}>
+          {t('textSize.description')}
+        </p>
+      </div>
+
+      <details className="group" data-testid="more-text-options">
+        <summary
+          className="cursor-pointer text-sm font-medium py-2"
+          style={{ color: 'var(--theme-accent-primary)' }}
+        >
+          {t('textSize.moreOptions')}
+        </summary>
+        <div className="space-y-8 pt-4">
       <TextScaleSettings />
 
       <div className="pt-6" style={divider}>
@@ -113,6 +129,8 @@ export const FontsSection: React.FC<{ initialPane?: PaneType }> = ({ initialPane
           />
         ))}
       </section>
+        </div>
+      </details>
     </div>
   );
 };

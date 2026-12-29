@@ -1,0 +1,45 @@
+{
+  "$schema": "../schemas/annotations.schema.json",
+  "annotations": {
+    "close": "Fechar",
+    "error": "Algo deu errado. Tente novamente.",
+    "bookmarkAdded": "{reference} adicionado aos marcadores",
+    "bookmarkRemoved": "Marcador removido de {reference}",
+    "colors": {
+      "yellow": "Amarelo",
+      "green": "Verde",
+      "blue": "Azul",
+      "red": "Vermelho",
+      "purple": "Roxo",
+      "orange": "Laranja"
+    },
+    "highlight": {
+      "title": "Destacar",
+      "colour": "Cor do destaque",
+      "remove": "Remover destaque"
+    },
+    "note": {
+      "heading": "Anotação em {reference}",
+      "titleLabel": "Título (opcional)",
+      "titlePlaceholder": "Adicione um título",
+      "textLabel": "Anotação",
+      "textPlaceholder": "Escreva sua anotação",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "delete": "Excluir anotação",
+      "deleteConfirm": "Excluir",
+      "confirmDelete": "Excluir esta anotação? Isso não pode ser desfeito.",
+      "previous": "Anotação anterior",
+      "next": "Próxima anotação",
+      "position": "Anotação {n} de {total}",
+      "conflict": "Cópia em conflito de outro dispositivo",
+      "unsavedSwitch": "Salve ou cancele suas alterações antes de trocar de anotação."
+    },
+    "mark": {
+      "editNote": "Editar anotação",
+      "editNoteTitled": "Editar anotação: {title}",
+      "bookmarked": "Marcado",
+      "editNotes": "Editar anotações ({count})"
+    }
+  }
+}

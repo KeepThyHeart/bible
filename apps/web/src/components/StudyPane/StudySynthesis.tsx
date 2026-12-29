@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'preact/hooks';
+import { useRomanNumeralRefs } from '../../utils/romanRefs';
 import { useTranslation } from 'react-i18next';
 import { useVersePopup } from '../../hooks/useVersePopup';
 import { commentaryStore } from '../../stores/commentaryStore';
@@ -29,6 +30,7 @@ export function StudySynthesis({ bibleProvider }: StudySynthesisProps) {
   const [loaded, setLoaded] = useState(false);
 
   const { containerProps: versePopupProps, popupJsx: versePopupJsx } = useVersePopup(bibleProvider);
+  const romanRefs = useRomanNumeralRefs(); // re-render when the setting changes
 
   // Fetch SYNTHESIS entries when verse changes
   useEffect(() => {
@@ -101,6 +103,8 @@ export function StudySynthesis({ bibleProvider }: StudySynthesisProps) {
               const linkedContent = processCommentaryLinks(htmlContent, {
                 bookNumber: book!,
                 chapter: chapter!,
+                romanNumerals: romanRefs,
+                chapterRefsUseContextBook: true,
               });
               return (
                 <div key={entry.entry_id} class="commentary-entry__text" dangerouslySetInnerHTML={{ __html: sanitizeHtml(linkedContent) }} />

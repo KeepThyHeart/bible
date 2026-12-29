@@ -114,7 +114,7 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
   useEffect(() => {
     if (view.kind !== 'home' || !focusHeading.current) return;
     focusHeading.current = false;
-    rootRef.current?.querySelector<HTMLHeadingElement>('h1')?.focus({ preventScroll: true });
+    (rootRef.current?.closest('.app-frame') ?? rootRef.current)?.querySelector<HTMLHeadingElement>('h1')?.focus({ preventScroll: true });
   }, [view]);
 
   const settingsMode: PlanSettingsMode | null = (() => {

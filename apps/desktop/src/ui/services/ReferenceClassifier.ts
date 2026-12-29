@@ -1,4 +1,4 @@
-import { getLocalizedReferenceParser } from './localizedReferenceParser';
+import { getLocalizedReferenceParser, normalizeSpacedReference } from './localizedReferenceParser';
 
 /**
  * Determines whether user input looks like a Bible reference.
@@ -11,6 +11,6 @@ import { getLocalizedReferenceParser } from './localizedReferenceParser';
 export class ReferenceClassifier {
   looksLikeReference(input: string): boolean {
     if (!/\p{Nd}/u.test(input)) return false; // any script's digits: "يوحنا ٣:١٦"
-    return getLocalizedReferenceParser().isReference(input);
+    return getLocalizedReferenceParser().isReference(normalizeSpacedReference(input));
   }
 }

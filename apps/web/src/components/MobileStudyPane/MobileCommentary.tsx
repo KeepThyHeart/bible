@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'preact/hooks';
+import { useRomanNumeralRefs } from '../../utils/romanRefs';
 import { useTranslation } from 'react-i18next';
 import { commentaryStore, HOME_TAB_ID } from '../../stores/commentaryStore';
 import { bibleStore } from '../../stores/bibleStore';
@@ -333,6 +334,7 @@ export function MobileCommentaryDetail({ moduleAbbr, bibleProvider }: DetailProp
   const [entries, setEntries] = useState<CommentaryEntryData[]>([]);
   const [loading, setLoading] = useState(true);
   const { containerProps: versePopupProps, popupJsx: versePopupJsx } = useVersePopup(bibleProvider);
+  const romanRefs = useRomanNumeralRefs(); // re-render when the setting changes
 
   const syncedBook = useStore(commentaryStore, () => commentaryStore.syncedBook);
   const syncedChapter = useStore(commentaryStore, () => commentaryStore.syncedChapter);
@@ -448,7 +450,7 @@ export function MobileCommentaryDetail({ moduleAbbr, bibleProvider }: DetailProp
               html = renderMarkdownToHtml(html);
             }
             const parsed = parseVerseId(entry.verse_id_start);
-            html = processCommentaryLinks(html, { ...parsed, matchBareVerseNumbers: isTskModule(moduleAbbr) });
+            html = processCommentaryLinks(html, { ...parsed, matchBareVerseNumbers: isTskModule(moduleAbbr), romanNumerals: romanRefs, chapterRefsUseContextBook: true });
             const isPassage = entry.verse_id_end && entry.verse_id_end !== entry.verse_id_start;
             return (
               <div key={i} class="mobile-commentary-detail__entry">

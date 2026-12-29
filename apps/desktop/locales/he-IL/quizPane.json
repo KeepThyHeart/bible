@@ -1,5 +1,5 @@
 {
-  "quizPane.openModuleManager": "פתח את מנהל המודולים",
+  "quizPane.openModuleManager": "פתח את הספרייה",
   "quizPane.loadError": "לא ניתן היה לטעון את החידון: {message}",
   "quizPane.title": "חידון",
   "quizPane.intro": "בדוק מה אתה זוכר ומבין מקטע.",

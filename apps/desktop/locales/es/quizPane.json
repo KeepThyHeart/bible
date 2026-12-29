@@ -1,5 +1,5 @@
 {
-  "quizPane.openModuleManager": "Abrir el Administrador de módulos",
+  "quizPane.openModuleManager": "Abrir la Biblioteca",
   "quizPane.loadError": "No se pudo cargar el cuestionario: {message}",
   "quizPane.title": "Cuestionario",
   "quizPane.intro": "Pon a prueba lo que recuerdas y entiendes de un pasaje.",

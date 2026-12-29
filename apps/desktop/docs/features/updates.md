@@ -14,7 +14,14 @@ or installed without the user asking; "Allow web requests" governs every check.
 - **Module Manager**: the per-module "Update available" badge, the Updates filter and the Update button work
   from the same detection; the footer of the Updates filter links to the Updates view.
 - **Startup**: the opt-in "Check for updates at startup (app and modules)" preference (default off) runs the
-  same combined check once per launch and shows a toast with the count. It never installs anything.
+  same combined check once per launch and raises the banner with the count. It never installs anything.
+  A failed check is never reported as "up to date" and never hides the banner: it is tried again after
+  30 s, 2 min and 10 min (the settings are re-read before each try, so turning web requests off stops it).
+  There is no recurring timer: an app left open for days is not checked again by itself.
+- **Opening the Updates view** with automatic checks and web requests both on re-checks (without the extension
+  blocklist) when this session has no result yet, the last one failed, or it is over an hour old
+  (`recheckWhenStale`). The view says "up to date" only after a check in which neither the app nor the
+  catalogs reported an error, and shows the date of the last check when it was not today.
 
 ## Flow
 

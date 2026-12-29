@@ -1,11 +1,15 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { AppSheet, AppSwitchButton, aggregateBadge } from '@bible/ui';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AppBadge, AppSheet, AppSwitchButton, Popover, aggregateBadge } from '@bible/ui';
 import { shouldShowRail } from '@bible/core/browser';
 import { useI18n } from '../contexts/useI18n';
 import { translateWithDefault } from '../utils/translateWithDefault';
-import { appHostStore, openApp, prefetchApp } from './appHost';
+import { appHostStore, prefetchApp } from './appHost';
+import { openChosenApp } from '../services/ensureBiblePane';
 import { useNavItems, useRailMode } from './navPrefs';
 import { toNavEntries } from './navEntries';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
+import { AppIconGlyph } from './AppIconGlyph';
+import { APP_SWITCH_CLASS, setRailCollapsedFromControl } from './railVisibility';
 
 /** Below this width (CSS px, so UI zoom counts) the rail folds into the header's app-switch button. */
 export const NARROW_APPS_QUERY = '(max-width: 599px)';
@@ -27,40 +31,96 @@ export function useNarrowApps(): boolean {
 }
 
 /**
- * The header's app-switch button for a narrow window (task 0222 R3-12). Renders nothing while the
- * window is wide (the rail does the job) or when the switcher would not show a rail at all.
+ * The header's app button, standing in for the rail while the rail is hidden by choice or the
+ * window is narrow (task 0222 R3-12). It opens the app list: a dropdown with a "Show app rail" row,
+ * or a bottom sheet in a narrow window, where the rail cannot be shown. Renders nothing while the
+ * rail is on screen or when the switcher would not show a rail at all.
  */
 export const DesktopAppSwitch: React.FC = () => {
   const { t, i18n } = useI18n();
   const narrow = useNarrowApps();
+  const collapsed = usePreferencesStore((s) => s.appRailCollapsed);
   const items = useNavItems('rail');
   const mode = useRailMode();
   const { activeId } = useSyncExternalStore(appHostStore.subscribe, appHostStore.getSnapshot);
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLSpanElement>(null);
+  const visible = (narrow || collapsed) && shouldShowRail(mode, items.length);
+  // The rail can come back from the View menu while the list is open: do not reopen it next time.
+  useEffect(() => { if (!visible) setOpen(false); }, [visible]);
 
-  if (!narrow || !shouldShowRail(mode, items.length)) return null;
+  if (!visible) return null;
   const entries = toNavEntries(items, t, i18n);
-  const active = entries.find((e) => e.id === activeId);
-  const title = translateWithDefault(t, 'apps.switcher.open', 'Switch app');
+  const listTitle = translateWithDefault(t, 'apps.rail.label', 'Apps');
+  const close = (): void => setOpen(false);
   return (
     <>
-      <AppSwitchButton
-        className="flex-shrink-0"
-        caret
-        title={title}
-        icon={active?.icon ?? null}
-        badge={aggregateBadge(entries, activeId)}
-        onClick={() => { setOpen(true); for (const e of entries) prefetchApp(e.id); }}
-      />
-      <AppSheet
-        open={open}
-        onClose={() => setOpen(false)}
-        items={entries}
-        activeId={activeId}
-        onSelect={(id) => { void openApp(id); }}
-        title={translateWithDefault(t, 'apps.rail.label', 'Apps')}
-        labels={{ close: translateWithDefault(t, 'apps.sheet.close', 'Close') }}
-      />
+      <span ref={buttonRef} className="app-switch-slot">
+        <AppSwitchButton
+          className={APP_SWITCH_CLASS}
+          title={translateWithDefault(t, 'apps.switcher.open', 'Switch app')}
+          icon={<AppIconGlyph icon={{ kind: 'builtin', name: 'grid' }} />}
+          badge={aggregateBadge(entries, activeId)}
+          expanded={open}
+          onClick={() => { setOpen(!open); if (!open) for (const e of entries) prefetchApp(e.id); }}
+        />
+      </span>
+      {narrow ? (
+        <AppSheet
+          open={open}
+          onClose={close}
+          items={entries}
+          activeId={activeId}
+          onSelect={(id) => openChosenApp(id)}
+          title={listTitle}
+          labels={{ close: translateWithDefault(t, 'apps.sheet.close', 'Close') }}
+        />
+      ) : (
+        <Popover
+          open={open}
+          anchor={open ? buttonRef.current?.getBoundingClientRect() ?? null : null}
+          onClose={close}
+          insideRefs={[buttonRef]}
+          width={260}
+          estimatedHeight={(entries.length + 1) * 48 + 24}
+          padding={8}
+          label={listTitle}
+          autoFocus
+          className="app-switch-popover"
+        >
+          <ul className="kth-app-sheet__list">
+            {entries.map((item) => {
+              const active = item.id === activeId;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className={active ? 'kth-app-sheet__row kth-app-sheet__row--active' : 'kth-app-sheet__row'}
+                    data-app-id={item.id}
+                    title={item.shortcutHint}
+                    aria-current={active ? 'page' : undefined}
+                    aria-busy={item.busy ? 'true' : undefined}
+                    onClick={() => { close(); openChosenApp(item.id); }}
+                  >
+                    <span className="kth-app-sheet__icon" aria-hidden="true">{item.icon}</span>
+                    <span className="kth-app-sheet__title">{item.title}</span>
+                    {item.badge && <AppBadge badge={item.badge} className="kth-app-sheet__badge" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="app-switch-popover__show">
+            <button
+              type="button"
+              className="kth-app-sheet__row"
+              onClick={() => { close(); setRailCollapsedFromControl(false); }}
+            >
+              {translateWithDefault(t, 'apps.rail.show', 'Show app rail')}
+            </button>
+          </div>
+        </Popover>
+      )}
     </>
   );
 };

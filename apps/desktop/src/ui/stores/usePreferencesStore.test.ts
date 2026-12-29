@@ -177,6 +177,19 @@ describe('AVAILABLE_THEMES', () => {
 });
 
 describe('usePreferencesStore - rail labels and open-in', () => {
+  it('keeps the hidden rail across sessions, and "always show the rail" brings it back', () => {
+    const s = usePreferencesStore.getState();
+    s.loadFromSession({});
+    expect(usePreferencesStore.getState().appRailCollapsed).toBe(false);
+    s.loadFromSession({ appRailCollapsed: true });
+    expect(usePreferencesStore.getState().getSessionData().appRailCollapsed).toBe(true);
+    s.setAppSwitcher('auto');
+    expect(usePreferencesStore.getState().appRailCollapsed).toBe(true);
+    s.setAppSwitcher('rail');
+    expect(usePreferencesStore.getState().appRailCollapsed).toBe(false);
+    s.loadFromSession({});
+  });
+
   it('defaults, validates and serializes', () => {
     const s = usePreferencesStore.getState();
     s.loadFromSession({});

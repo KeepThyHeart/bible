@@ -1,4 +1,5 @@
 import React, { useMemo, useRef } from 'react';
+import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import VersePreviewTooltip from '../VersePreviewTooltip';
 import { useScriptureTooltip } from '../../hooks/useScriptureTooltip';
 import { reprocessCommentaryLinks } from '../../utils/commentaryLinkProcessor';
@@ -51,17 +52,18 @@ const StudyRichText: React.FC<StudyRichTextProps> = ({
   const navigateToVerse = previewVerseInPrimary;
 
   const contextBookNumber = useMemo(() => VerseIdHelper.parse(verseId).bookNumber, [verseId]);
+  const romanRefs = usePreferencesStore((s) => s.linkRomanNumeralRefs);
 
   const html = useMemo(() => {
     if (!content) return '';
     const asHtml = looksLikeMarkdown(content) ? markdownToHtml(content) : content;
     return sanitizeHtml(
-      reprocessCommentaryLinks(asHtml, contextBookNumber)
+      reprocessCommentaryLinks(asHtml, contextBookNumber, { roman: romanRefs })
         .replace(/^(\s|<br\s*\/?>|<p>\s*<\/p>|&nbsp;)+/i, '')
         .replace(/(\s|<br\s*\/?>|<p>\s*<\/p>|&nbsp;)+$/i, '')
         .replace(/^<p>\s*/i, '<p>')
     );
-  }, [content, contextBookNumber]);
+  }, [content, contextBookNumber, romanRefs]);
 
   const { tooltipState, closeTooltip, tooltipMouseEnter } = useScriptureTooltip(contentRef, [html]);
 

@@ -570,7 +570,7 @@ async function runLocalSemanticSearch(
   if (!semanticSearchService || !semanticSearchService.isAvailable()) {
     throw new IpcKnownError(
       'unavailable',
-      'Semantic search index not available. Install the semantic search pack from Module Manager -> Features.'
+      'Semantic search index not available. Install the semantic search pack from Library -> Features.'
     );
   }
 
@@ -805,7 +805,7 @@ async function getQueryEmbedding(query: string, queryModel: SemanticQueryModel):
           if (!modelsPath) {
             throw new IpcKnownError(
               'unavailable',
-              'The semantic search embedding model is not installed. Install the Semantic Search pack from the Module Manager.'
+              'The semantic search embedding model is not installed. Install the Semantic Search pack from the Library.'
             );
           }
           env.allowRemoteModels = false;

@@ -255,8 +255,12 @@ interface PreferencesState {
   readingPlanAgendaView: ReadingPlanAgendaView;
   /** Show short app names under the rail icons (task 0222 R3-12). */
   appRailLabels: boolean;
+  /** The rail is hidden by choice; the header's app button stands in for it. Separate from `appSwitcher: 'none'`, which shows neither. */
+  appRailCollapsed: boolean;
   /** The Go to Passage picker goes on to a verse grid after the chapter ("Also choose a verse"). Default off. */
   pickerVerseStep: boolean;
+  /** Link references written with Roman-numeral chapters ("Luke xviii. 11") in commentary and other study text. Default on. */
+  linkRomanNumeralRefs: boolean;
   /** Verse numbering for typed references and labels: `auto` = Synodal when the UI is Russian, `kjv` = always KJV (task 0244). */
   referenceNumbering: ReferenceNumberingPref;
   /**
@@ -292,7 +296,9 @@ interface PreferencesState {
   setReadingPlanWeekStart: (day: ReadingPlanWeekStart) => void;
   setReadingPlanAgendaView: (view: ReadingPlanAgendaView) => void;
   setAppRailLabels: (show: boolean) => void;
+  setAppRailCollapsed: (collapsed: boolean) => void;
   setPickerVerseStep: (on: boolean) => void;
+  setLinkRomanNumeralRefs: (on: boolean) => void;
   setReferenceNumbering: (pref: ReferenceNumberingPref) => void;
   setLastParallelVersions: (versions: string[]) => void;
   setAppSwitcher: (mode: AppSwitcherMode) => void;
@@ -326,7 +332,9 @@ interface PreferencesState {
     readingPlanWeekStart?: unknown;
     readingPlanAgendaView?: unknown;
     appRailLabels?: unknown;
+    appRailCollapsed?: unknown;
     pickerVerseStep?: unknown;
+    linkRomanNumeralRefs?: unknown;
     referenceNumbering?: unknown;
     lastParallelVersions?: unknown;
     appSwitcher?: unknown;
@@ -351,7 +359,9 @@ interface PreferencesState {
     readingPlanWeekStart: ReadingPlanWeekStart;
     readingPlanAgendaView: ReadingPlanAgendaView;
     appRailLabels: boolean;
+    appRailCollapsed: boolean;
     pickerVerseStep: boolean;
+    linkRomanNumeralRefs: boolean;
     referenceNumbering: ReferenceNumberingPref;
     lastParallelVersions: string[];
     appSwitcher: AppSwitcherMode;
@@ -605,7 +615,9 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   readingPlanWeekStart: 'sunday',
   readingPlanAgendaView: 'list',
   appRailLabels: true,
+  appRailCollapsed: false,
   pickerVerseStep: false,
+  linkRomanNumeralRefs: true,
   referenceNumbering: 'auto',
   lastParallelVersions: [],
   appSwitcher: 'auto',
@@ -689,6 +701,16 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     markSessionDirty();
   },
 
+  setAppRailCollapsed: (collapsed: boolean) => {
+    set({ appRailCollapsed: collapsed });
+    markSessionDirty();
+  },
+
+  setLinkRomanNumeralRefs: (on: boolean) => {
+    set({ linkRomanNumeralRefs: on === true });
+    markSessionDirty();
+  },
+
   setPickerVerseStep: (on: boolean) => {
     set({ pickerVerseStep: on });
     markSessionDirty();
@@ -705,7 +727,9 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   },
 
   setAppSwitcher: (mode: AppSwitcherMode) => {
-    set({ appSwitcher: sanitizeAppSwitcher(mode) });
+    const appSwitcher = sanitizeAppSwitcher(mode);
+    // "Always show the rail" means it: a rail hidden earlier comes back.
+    set(appSwitcher === 'rail' ? { appSwitcher, appRailCollapsed: false } : { appSwitcher });
     markSessionDirty();
   },
 
@@ -794,7 +818,10 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const readingPlanWeekStart: ReadingPlanWeekStart = data.readingPlanWeekStart === 'monday' ? 'monday' : 'sunday';
     const readingPlanAgendaView = toAgendaView(data.readingPlanAgendaView);
     const appRailLabels = typeof data.appRailLabels === 'boolean' ? data.appRailLabels : true;
+    const appRailCollapsed = data.appRailCollapsed === true;
     const pickerVerseStep = data.pickerVerseStep === true;
+    // Absent (every session before 0286) means on.
+    const linkRomanNumeralRefs = data.linkRomanNumeralRefs !== false;
     const referenceNumbering = sanitizeReferenceNumbering(data.referenceNumbering);
     const lastParallelVersions = sanitizeIdList(data.lastParallelVersions).slice(0, 4);
 
@@ -813,7 +840,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     set({
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, appRailCollapsed, pickerVerseStep, linkRomanNumeralRefs, referenceNumbering, lastParallelVersions,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     });
     applyThemeToDOM(theme);
@@ -828,13 +855,13 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, appRailCollapsed, pickerVerseStep, linkRomanNumeralRefs, referenceNumbering, lastParallelVersions,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     } = get();
     return {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, appRailCollapsed, pickerVerseStep, linkRomanNumeralRefs, referenceNumbering, lastParallelVersions,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     };
   }

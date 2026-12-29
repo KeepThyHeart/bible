@@ -20,7 +20,8 @@ let nextId = 0;
 export const useToastStore = create<ToastState>((set) => ({
   toasts: [],
   addToast: (message, type = 'error', duration, action) => {
-    duration ??= action ? 8000 : 5000;
+    // An Undo needs time to read and reach: 15 s, not the plain 5 s.
+    duration ??= action ? 15000 : 5000;
     const id = String(++nextId);
     set((state) => ({ toasts: [...state.toasts, { id, message, type, duration, ...(action ? { action } : {}) }] }));
     if (duration > 0) {

@@ -134,7 +134,7 @@ A second engine (Kokoro, phase 2) would add a `TtsEngineFactory` to the registry
 | Cache API `audio-manifests-v1`, `audio-chapters-v1` | manifests and recorded chapter files (recently played chapters, size-limited LRU) |
 | Cache API `tts-models-v1` | engine runtimes and voices, never expired automatically |
 | Cache API `audio-downloads-v1` | books the reader downloaded for offline listening (manifests, the playable file per chapter, the translation's `index.json`). Pinned: never evicted, read before the LRU caches, kept on "Reset app cache", removed per book by the reader. Played as blob URLs, so seeking works offline without the service worker. `navigator.storage.persist()` is asked on the first download |
-| `localStorage` `bible-audio-prefs` | source (global and per translation), voice per engine and language, speed, follow-along, auto-scroll, continue, chapter intro, battery notice seen. Validated on load. The "while playing" toggles are declared in the settings registry (`audio/audioSettings.ts`, a port over `audioStore.prefs`) and drawn by `SettingsForm` in the player gear (continue is a toggle on the player instead) |
+| `localStorage` `bible-audio-prefs` | source (global and per translation), voice per engine and language, speed, follow-along, auto-scroll, continue, chapter intro, battery notice seen. Validated on load. The "while playing" toggles are declared in the settings registry (`packages/audio/src/audioSettings.ts`, a port over `audioStore.prefs`) and drawn by `SettingsForm` in the player gear (continue is a toggle on the player instead) |
 
 The Cache API is used directly from the page (not through the service worker) so recordings and voices are cached whether or not the PWA is enabled; the PWA build adds routes for the same caches so seeking in a cached chapter works offline.
 
@@ -172,12 +172,12 @@ Everything below is framework-free and shared by the web and desktop apps (task 
 |---|---|
 | `AudioStore.ts`, `Store.ts`, `ports.ts` | The framework-neutral store (preferences, gates, resolved source, player mirror, `PositionStore`, `FollowStore`) and the host ports |
 | `bootstrap.ts` | Assemble providers, resolver, player and media session from the config. The app passes its engine factories (`createPiperFactory({ assets, storage })`) and may override the caches (`caches.downloads` puts downloaded books in front of the others) |
-| `downloads/audioDownloads.ts`, `downloads/cacheDownloadStore.ts` | Per-book downloads for offline listening: `AudioDownloadsModel` (books per narrator, partial books, sizes, selection, Whole Bible warning, free-space check, run, cancel, remove), the `audio` pack installer, the app's `IAudioDownloadStore`; the web store over a pinned cache and `layeredAssetCache` |
+| `packages/audio/src/downloads/audioDownloads.ts`, `packages/audio/src/downloads/cacheDownloadStore.ts` | Per-book downloads for offline listening: `AudioDownloadsModel` (books per narrator, partial books, sizes, selection, Whole Bible warning, free-space check, run, cancel, remove), the `audio` pack installer, the app's `IAudioDownloadStore`; the web store over a pinned cache and `layeredAssetCache` |
 | `AudioPlayer.ts` | The one player: generation-guarded queue, verse events, seek, chapter end, prefetch. Rules are in its header |
 | `HtmlAudioOutput.ts` | One shared `<audio>` element behind `IAudioOutput` |
 | `RecordedAudioProvider.ts`, `HttpManifestSource.ts`, `CdnAudioLocator.ts` | The recorded channel and its URL scheme |
-| `tts/TtsAudioProvider.ts`, `tts/TtsChapterAudio.ts` | The speech channel: look-ahead queue, one WAV per verse |
-| `tts/WorkerTtsEngine.ts`, `tts/serveTtsWorker.ts`, `tts/ttsWorkerProtocol.ts`, `tts/LazyTtsEngine.ts` | Engine-independent worker plumbing and lazy loading |
+| `packages/audio/src/tts/TtsAudioProvider.ts`, `packages/audio/src/tts/TtsChapterAudio.ts` | The speech channel: look-ahead queue, one WAV per verse |
+| `packages/audio/src/tts/WorkerTtsEngine.ts`, `packages/audio/src/tts/serveTtsWorker.ts`, `packages/audio/src/tts/ttsWorkerProtocol.ts`, `packages/audio/src/tts/LazyTtsEngine.ts` | Engine-independent worker plumbing and lazy loading |
 | `tts/piper/` | `PiperEngine`, `piperFactory`, `piperWorker` (entry), `piperHandlers` (the browser wiring, dependency-injected for tests; the pure phoneme mapping is `piperPhonemes.ts` in core), `piperConfig` (file layout) |
 | `AudioSourceResolver.ts` | Which provider and voice plays a translation; `sourceStatus` |
 | `AssetCache.ts`, `cacheNames.ts`, `audioStorage.ts` | Cache API and in-memory `IAssetCache`, cache names shared with the service worker (plus `AUDIO_DOWNLOADS_CACHE`, page-only), storage usage and clearing |

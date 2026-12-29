@@ -5,7 +5,7 @@
  * the history dropdown was rendered *inside* a ~33px-tall clip rectangle and
  * never appeared (the button looked dead); and the Interlinear/Notes toggles were
  * shown in every display mode even though only Study mode renders anything they
- * control. The gear opens a panel of the Bible pane's settings.
+ * control. The "Aa" button opens a panel of the Bible pane's settings.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
@@ -127,8 +127,9 @@ describe('BibleToolbar — navigation history', () => {
     const menu = screen.getByRole('menu', { name: '[biblePane.navHistoryHeading]' });
     // The menu stays portalled even though the toolbar no longer clips: it now wraps its
     // controls onto a second row (B-105) instead of hiding the ones that do not fit.
-    expect(toolbar.className).toContain('flex-wrap');
-    expect(toolbar.className).not.toContain('overflow-hidden');
+    // Round 2: the bar never wraps; what does not fit goes into More.
+    expect(toolbar.className).not.toContain('flex-wrap');
+    expect(toolbar.className).toContain('overflow-hidden');
     expect(toolbar.contains(menu)).toBe(false);
     expect(document.body.contains(menu)).toBe(true);
   });
@@ -186,11 +187,11 @@ describe('BibleToolbar — settings panel', () => {
     window.addEventListener('open-preferences-fonts', fonts);
     render(<BibleToolbar />);
 
-    const gear = screen.getByTestId('passage-settings');
-    expect(gear.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(gear.getAttribute('aria-expanded')).toBe('false');
+    const button = screen.getByTestId('passage-settings');
+    expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
     openPanel();
-    expect(gear.getAttribute('aria-expanded')).toBe('true');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(fonts).not.toHaveBeenCalled();
     window.removeEventListener('open-preferences-fonts', fonts);
   });
@@ -359,5 +360,69 @@ describe('BibleToolbar — Back and Forward', () => {
     fireEvent.click(screen.getByTestId('bible-nav-forward'));
     expect(h.ctx.value.goBackWithScroll).toHaveBeenCalledTimes(1);
     expect(h.ctx.value.goForwardWithScroll).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('BibleToolbar — never wraps; overflow goes to More', () => {
+  const widths = (item: number, bar: number) => {
+    const off = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(item);
+    const cli = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(bar);
+    return () => { off.mockRestore(); cli.mockRestore(); };
+  };
+
+  it('has no More button and no wrapping when everything fits', () => {
+    const restore = widths(40, 2000);
+    render(<BibleToolbar />);
+    expect(screen.queryByTestId('toolbar-more')).toBeNull();
+    expect(screen.getByRole('toolbar').className).not.toContain('flex-wrap');
+    restore();
+  });
+
+  it('moves the least important controls into More when the pane is narrow', () => {
+    // 13 controls at 60 and More: just enough room once the five ordinary ones have moved.
+    const restore = widths(60, 560);
+    render(<BibleToolbar />);
+    expect(screen.getByTestId('toolbar-more')).toBeInTheDocument();
+    expect(screen.queryByTestId('parallel-toggle')).toBeNull();
+    // The reference and version stay visible longest.
+    expect(screen.getByTestId('toolbar-reference')).toBeInTheDocument();
+    expect(screen.getByTestId('prev-chapter')).toBeInTheDocument();
+    // Display mode stays in the bar at a moderately narrow width.
+    expect(screen.getByTestId('display-mode-select')).toBeInTheDocument();
+    restore();
+  });
+
+  it('shows icon buttons without words, named by their tooltips, however wide the pane is', () => {
+    const restore = widths(40, 2000);
+    render(<BibleToolbar />);
+    for (const id of ['bible-nav-back', 'bible-nav-forward', 'history-dropdown-toggle', 'bookmark-toggle', 'prev-chapter', 'next-chapter']) {
+      expect(screen.getByTestId(id).textContent).toBe('');
+      expect(screen.getByTestId(id)).toHaveAttribute('title');
+    }
+    expect(screen.getByTestId('passage-settings').textContent).toBe('Aa');
+    expect(screen.getByTestId('passage-settings')).toHaveAttribute('aria-label', '[biblePane.settingsPanelTitle]');
+    restore();
+  });
+
+  it('opens a keyboard-reachable menu, and Escape closes it', () => {
+    const restore = widths(60, 500);
+    render(<BibleToolbar />);
+    fireEvent.click(screen.getByTestId('toolbar-more'));
+    const menu = screen.getByRole('menu', { name: '[biblePane.toolbar.moreTitle]' });
+    expect(menu).toBeInTheDocument();
+    expect(screen.getByTestId('more-parallel')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: '[biblePane.toolbar.moreTitle]' })).toBeNull();
+    restore();
+  });
+
+  it('runs a moved control from the menu', () => {
+    // Really narrow: display mode is among the last controls to move.
+    const restore = widths(60, 230);
+    render(<BibleToolbar />);
+    fireEvent.click(screen.getByTestId('toolbar-more'));
+    fireEvent.click(screen.getByTestId('more-display-reading'));
+    expect(h.ctx.value.handleSetDisplayMode).toHaveBeenCalledWith('reading');
+    restore();
   });
 });

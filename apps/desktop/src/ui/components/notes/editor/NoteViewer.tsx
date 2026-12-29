@@ -55,7 +55,7 @@ const NoteViewer: React.FC<NoteViewerProps> = ({ content, defaultDirection, rich
   // Process content: auto-link verse references and sanitize HTML
   const processedContent = useMemo(() => {
     // First, auto-link any verse references in the content (no context book for user notes)
-    const linkedContent = reprocessCommentaryLinks(content);
+    const linkedContent = reprocessCommentaryLinks(content, undefined, { roman: false });
     // Then sanitize the HTML
     if (!rich) {
       return DOMPurify.sanitize(linkedContent, { ALLOWED_TAGS: BASE_TAGS, ALLOWED_ATTR: BASE_ATTRS });

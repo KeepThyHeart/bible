@@ -3,7 +3,7 @@
   "timeline.open.category": "समयरेखा",
   "timelinePane.emptyTitle": "कोई समयरेखा मॉड्यूल इंस्टॉल नहीं है",
   "timelinePane.emptyBody": "समयरेखा बाइबल के व्यक्तियों, राजाओं और घटनाओं को ज़ूम करने योग्य समयरेखा पर दिखाती है। इसे उपयोग करने के लिए कोई समयरेखा मॉड्यूल इंस्टॉल करें।",
-  "timelinePane.openModuleManager": "मॉड्यूल प्रबंधक खोलें",
+  "timelinePane.openModuleManager": "लाइब्रेरी खोलें",
   "timelinePane.loadError": "समयरेखा लोड नहीं की जा सकी: {message}",
   "timelinePane.followReading": "मेरे पठन का अनुसरण करें",
   "timelinePane.chronology": "कालक्रम",

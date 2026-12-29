@@ -5,6 +5,7 @@ import {
   defaultLinkFormatter,
   LinkProcessorContext,
 } from './CommentaryLinkProcessor';
+import { parseRomanChapter, CHAPTER_COUNTS } from '../Reference/roman';
 
 /** Helper to create a context for Romans 5 */
 function romansContext(overrides: Partial<LinkProcessorContext> = {}): LinkProcessorContext {
@@ -326,5 +327,58 @@ describe('custom LinkFormatter', () => {
     const result = processCommentaryLinks('John 3:16', ctx);
     expect(result).toContain('[John 3:16](43003016)');
     expect(result).not.toContain('scripture-link');
+  });
+});
+
+describe('Roman-numeral references (task 0286 round 6.1)', () => {
+  const ctx = { bookNumber: 0, chapter: 1 } as LinkProcessorContext;
+  const hrefs = (text: string, c: LinkProcessorContext = ctx) => linksIn(processCommentaryLinks(text, c)).map((l) => l.href);
+
+  it('links the forms older commentators use', () => {
+    expect(hrefs('See Luke xviii. 11.')).toEqual(['#verse-42018011']);
+    expect(hrefs('Ps. cxxi. 2')).toEqual(['#verse-19121002']);
+    expect(hrefs('2 Kings xxii. 20')).toEqual(['#verse-12022020']);
+    expect(hrefs('Luke xx. 34-36')).toEqual(['#verse-42020034-42020036']);
+    expect(hrefs('Isa. l. 6')).toEqual(['#verse-23050006']);
+  });
+
+  it('keeps the printed text and punctuation of a list with continuations', () => {
+    const html = processCommentaryLinks('Matt. xvi. 2, 3; xix. 4, and more', ctx);
+    expect(textOf(html)).toBe('Matt. xvi. 2, 3; xix. 4, and more');
+    expect(hrefs('Matt. xvi. 2, 3; xix. 4')).toEqual(['#verse-40016002', '#verse-40016003', '#verse-40019004']);
+    expect(hrefs('Ps. x. 17; lxxx. 3')).toEqual(['#verse-19010017', '#verse-19080003']);
+  });
+
+  it('links "ch. ix. 3" only when the entry book is known', () => {
+    expect(hrefs('see ch. ix. 3')).toEqual([]);
+    expect(hrefs('see ch. ix. 3, 4', { bookNumber: 45, chapter: 1, chapterRefsUseContextBook: true })).toEqual(['#verse-45009003', '#verse-45009004']);
+    expect(hrefs('see ch. ix. 3', { bookNumber: 1, chapter: 1 })).toEqual([]); // a placeholder book is not the entry's book
+  });
+
+  it('does not link what is not a reference', () => {
+    expect(hrefs('Mark I. 2 is a heading')).toEqual([]);          // capital numeral
+    expect(hrefs('Part ii. 5 of the work')).toEqual([]);          // not a book
+    expect(hrefs('Ant. xv. 3. and Hist. v. 9')).toEqual([]);      // classical works
+    expect(hrefs('Jude v. 5')).toEqual([]);                       // Jude has one chapter
+    expect(hrefs('Rom. xvii. 3')).toEqual([]);                    // Romans has 16
+    expect(hrefs('Ps. cli. 1')).toEqual([]);                      // above 150
+    expect(hrefs('Matt. iiii. 2')).toEqual([]);                   // not canonical
+    expect(hrefs('Gen. i. 1000')).toEqual([]);                    // no such verse
+    expect(hrefs('So v. 19 of the chapter')).toEqual([]);         // prose, not Song of Solomon 5:19
+    expect(hrefs('Am. v. 4 and Job v. 8')).toEqual(['#verse-30005004', '#verse-18005008']);
+  });
+
+  it('can be turned off, and leaves Arabic references alone', () => {
+    expect(hrefs('Luke xviii. 11', { ...ctx, romanNumerals: false })).toEqual([]);
+    expect(hrefs('Luke 18:11 and Luke xviii. 11')).toEqual(['#verse-42018011', '#verse-42018011']);
+  });
+
+  it('parses numerals i to cl and nothing else', () => {
+    expect(parseRomanChapter('iv')).toBe(4);
+    expect(parseRomanChapter('xl')).toBe(40);
+    expect(parseRomanChapter('cxix')).toBe(119);
+    expect(parseRomanChapter('cl')).toBe(150);
+    for (const bad of ['', 'cli', 'iiii', 'vx', 'IV', 'abc', 'm']) expect(parseRomanChapter(bad)).toBeNull();
+    expect(CHAPTER_COUNTS.reduce((a, b) => a + b, 0)).toBe(1189);
   });
 });

@@ -16,5 +16,5 @@
   "genealogyPane.empty": "‏No genealogy data is installed. Install a genealogy module to explore family trees.‏",
   "genealogyPane.error": "‏The family tree could not be loaded.‏",
   "genealogyPane.retry": "‏Try again‏",
-  "genealogyPane.openModuleManager": "‏Open the Module Manager‏"
+  "genealogyPane.openModuleManager": "‏Open the Library‏"
 }

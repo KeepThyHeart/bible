@@ -466,6 +466,21 @@
     color: var(--theme-link-color-hover);
   }
 
+  /* Bible references in translators' headings and prefaces */
+  .heading-ref-links a.scripture-link {
+    text-decoration: underline;
+    text-decoration-color: var(--theme-link-underline);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+    cursor: pointer;
+    color: var(--theme-link-color);
+  }
+
+  .heading-ref-links a.scripture-link:hover {
+    text-decoration-color: var(--theme-link-underline-hover);
+    color: var(--theme-link-color-hover);
+  }
+
   .pane-content-book {
     font-family: var(--pane-font-family-book, var(--study-font-family, 'Georgia, Merriweather, serif'));
     font-size: calc(var(--pane-font-size-book, var(--study-font-size, 18px)) * var(--global-font-scale, 1));

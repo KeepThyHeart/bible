@@ -25,15 +25,19 @@ export interface AppSwitchButtonProps {
   className?: string;
   /** Show a small chevron after the icon, hinting that the button opens a menu. */
   caret?: boolean;
+  /** Whether the popup this button opens is showing. Omit when the button does not open one. */
+  expanded?: boolean;
 }
 
 /** The single compact button an app puts in its own header to open the switcher. */
-export function AppSwitchButton({ title, icon, badge, onClick, className, caret }: AppSwitchButtonProps) {
+export function AppSwitchButton({ title, icon, badge, onClick, className, caret, expanded }: AppSwitchButtonProps) {
   return (
     <button
       type="button"
       className={className ? `kth-app-switch ${className}` : 'kth-app-switch'}
       title={title}
+      aria-haspopup={expanded === undefined ? undefined : 'dialog'}
+      aria-expanded={expanded}
       onClick={onClick}
     >
       <span className="kth-app-switch__icon" aria-hidden="true">{icon}</span>

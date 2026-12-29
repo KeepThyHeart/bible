@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { AppBadge } from './AppBadge';
 import type { AppNavEntry } from './types';
 
@@ -22,6 +22,8 @@ export interface AppRailProps {
   showLabels?: boolean;
   /** Right-click on the rail (the desktop opens its "Show labels" menu). */
   onContextMenu?: (e: MouseEvent<HTMLElement>) => void;
+  /** Drawn after the apps, at the end of the rail (the desktop's hide button). Its controls are their own tab stops. */
+  footer?: ReactNode;
 }
 
 export function appTooltip(item: AppNavEntry): string {
@@ -34,7 +36,7 @@ export function appTooltip(item: AppNavEntry): string {
  * move focus; Enter/Space activate. The active app carries aria-current="page" and a marker bar.
  */
 export function AppRail(props: AppRailProps) {
-  const { items, activeId, onSelect, onPrefetch, orientation = 'vertical', className, showLabels = false, onContextMenu } = props;
+  const { items, activeId, onSelect, onPrefetch, orientation = 'vertical', className, showLabels = false, onContextMenu, footer } = props;
   const l = { ...DEFAULT_APP_RAIL_LABELS, ...props.labels };
   const [focusId, setFocusId] = useState<string | null>(null);
   const tabId = items.some((i) => i.id === focusId)
@@ -88,6 +90,7 @@ export function AppRail(props: AppRailProps) {
           );
         })}
       </ul>
+      {footer && <div className="kth-app-rail__footer">{footer}</div>}
     </nav>
   );
 }

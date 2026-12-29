@@ -43,6 +43,11 @@
       "controls": "‏Game controls‏",
       "question": "‏Question‏",
       "roundOf": "‏{word} {number} of {total}‏",
+      "roundOpen": "‏{word} {number}‏",
+      "finish": "‏Finish‏",
+      "finishConfirm": "‏Finish‏",
+      "finishGame": "‏Finish this game‏",
+      "noSetLength": "‏No set length‏",
       "answerShown": "‏Answer shown‏",
       "onlyYou": "‏Only you see this‏",
       "answerIs": "‏Answer: {answer}‏",
@@ -69,8 +74,6 @@
       "restartWarning": "‏The scores for this game are cleared.‏",
       "restartConfirm": "‏Restart‏",
       "keepPlaying": "‏Keep playing‏",
-      "endGame": "‏End the game‏",
-      "endConfirm": "‏End it‏",
       "judgeLabel": "‏Adjudicate the answer‏",
       "theySaid": "‏They said‏",
       "nothingTyped": "‏(nothing typed)‏",
@@ -88,6 +91,7 @@
     },
     "screen": {
       "joinAt": "‏Join at {address}‏",
+      "roundOpen": "‏{word} {number}‏",
       "codeAria": "‏Game code {code}‏",
       "qrLabel": "‏QR code to join game {code}‏",
       "next": "‏Next: {name}‏",
@@ -119,7 +123,9 @@
         "show": "‏Show the game‏",
         "opening": "‏Opening the game…‏",
         "refused": "‏No game is using that code.‏"
-      }
+      },
+      "roundOf": "‏{word} {number} / {total}‏",
+      "roundWordShort": "‏Q‏"
     },
     "host": {
       "newRoom": "‏Run a game for a group‏",
@@ -193,6 +199,7 @@
       "menuLabel": "‏Player menu‏",
       "question": "‏Question‏",
       "roundOf": "‏{word} {n} of {total}‏",
+      "roundOpen": "‏{word} {n}‏",
       "scoreYou": "‏You:‏",
       "scoreRank": "‏· {rank}‏",
       "sent": "‏Sent‏",
@@ -207,6 +214,8 @@
     "summary": {
       "gameOver": "‏Game over‏",
       "tonight": "‏Tonight so far:‏",
+      "keepGoing": "‏Keep going‏",
+      "keepGoingHint": "‏Same game, same scores.‏",
       "playAgain": "‏Play again‏",
       "pickAnother": "‏Pick another game‏",
       "endForEveryone": "‏End for everyone‏",
@@ -678,6 +687,8 @@
       "lengthShort": "‏Short ({count})‏",
       "lengthNormal": "‏Normal ({count})‏",
       "lengthLong": "‏Long ({count})‏",
+      "lengthOpen": "‏Keep going‏",
+      "lengthOpenHint": "‏No set length. Finish whenever.‏",
       "difficultyLabel": "‏Difficulty‏",
       "difficultyWellKnown": "‏Well known‏",
       "difficultyMixed": "‏Mixed‏",

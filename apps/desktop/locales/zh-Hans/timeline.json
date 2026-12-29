@@ -3,7 +3,7 @@
   "timeline.open.category": "时间线",
   "timelinePane.emptyTitle": "未安装时间线模块",
   "timelinePane.emptyBody": "时间线以可缩放的时间轴展示圣经中的人物、君王和事件。请安装时间线模块以使用它。",
-  "timelinePane.openModuleManager": "打开模块管理器",
+  "timelinePane.openModuleManager": "打开资料库",
   "timelinePane.loadError": "无法加载时间线：{message}",
   "timelinePane.followReading": "跟随我的阅读",
   "timelinePane.chronology": "年代学",

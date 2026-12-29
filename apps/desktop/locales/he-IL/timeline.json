@@ -3,7 +3,7 @@
   "timeline.open.category": "ציר זמן",
   "timelinePane.emptyTitle": "לא מותקן מודול ציר זמן",
   "timelinePane.emptyBody": "ציר הזמן מציג את אישי המקרא, מלכיו ואירועיו על ציר זמן הניתן להגדלה. יש להתקין מודול ציר זמן כדי להשתמש בו.",
-  "timelinePane.openModuleManager": "פתח את מנהל המודולים",
+  "timelinePane.openModuleManager": "פתח את הספרייה",
   "timelinePane.loadError": "לא ניתן היה לטעון את ציר הזמן: {message}",
   "timelinePane.followReading": "עקוב אחר הקריאה שלי",
   "timelinePane.chronology": "כרונולוגיה",

@@ -34,3 +34,4 @@ export {
   type ReferenceListOptions,
   type ReferenceListResult,
 } from './list';
+export { parseRomanChapter, CHAPTER_COUNTS, MAX_VERSES_IN_CHAPTER } from './roman';

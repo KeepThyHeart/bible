@@ -1,7 +1,11 @@
 import type { DockviewApi, SerializedDockview } from 'dockview-react';
 import type { ApplyPresetOptions, ILayoutPresetService } from './ILayoutPresetService';
 import type { LayoutPreset } from '../types/LayoutPreset';
-import { BUILT_IN_PRESETS } from '../presets';
+import { BUILT_IN_PRESETS, READING_MODE, STUDY_MODE } from '../presets';
+import { FIRST_RUN_LAYOUT } from '../presets/studyMode';
+import { ensureBiblePane } from './ensureBiblePane';
+import { offerLayoutUndo } from './closedPanels';
+import { i18nService } from './I18nService';
 import {
   applyPresetLayout,
   buildPresetLayout,
@@ -124,11 +128,17 @@ export class LayoutPresetService implements ILayoutPresetService {
   }
 
   async apply(presetId: string, options?: ApplyPresetOptions): Promise<void> {
-    const preset = BUILT_IN_PRESETS.find(p => p.id === presetId);
-    if (!preset) throw new Error(`Unknown preset: ${presetId}`);
+    const builtIn = BUILT_IN_PRESETS.find(p => p.id === presetId);
+    if (!builtIn) throw new Error(`Unknown preset: ${presetId}`);
+    // "Reset to default layout" means the first-run arrangement, not Study Mode's full column.
+    const preset = options?.forceRebuild && presetId === FIRST_RUN_LAYOUT.id ? FIRST_RUN_LAYOUT : builtIn;
 
     const api = useLayoutStore.getState().dockviewApi; // allow-getstate: service - imperative dockview access outside render
     if (!api) throw new Error('Dockview API not ready');
+
+    // A preset never leaves the reader without the Bible. Study Mode (which Reset applies) and
+    // Reading Mode open it even on an empty workbench; the others only arrange what is there.
+    if (presetId === STUDY_MODE.id || presetId === READING_MODE.id || api.panels.length > 0) ensureBiblePane();
 
     let snapshot = api.toJSON();
 
@@ -175,6 +185,12 @@ export class LayoutPresetService implements ILayoutPresetService {
     this._undoSnapshot = snapshot;
     this._currentPresetId = presetId;
     recenterBiblePanesSoon();
+
+    // Rearranging many panes at once is easy to regret: offer to put everything back.
+    const said = i18nService.t('ui.layoutChanged.toast');
+    offerLayoutUndo(said === 'ui.layoutChanged.toast' || said === '[ui.layoutChanged.toast]' ? 'Layout changed.' : said, () => {
+      this.undo();
+    });
   }
 
   /**

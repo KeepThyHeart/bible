@@ -17,7 +17,7 @@ import { bibleAPI } from '../services/electronAPI';
 import { sanitizeHtml } from '../utils/sanitize';
 import { isTextSelectionActive } from '../utils/selectionUtils';
 import { getBookName } from '../utils/verseFormatting';
-import { isPrefaceVerse, getSectionHeading, SectionHeadingBlock, PREFACE_TEXT_CLASSNAME } from './bible/SectionHeading';
+import { isPrefaceVerse, getSectionHeading, SectionHeadingBlock, PrefaceLinkedText, prefaceHasLinks, PREFACE_TEXT_CLASSNAME } from './bible/SectionHeading';
 import { isInSelectedRange } from '../stores/bible/internals/verseRange';
 import { resolveParagraphStarts } from '@bible/core/browser';
 
@@ -471,17 +471,21 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId, onChange
                             {/* <bdi> rather than a bare <span>: a bare numeral is
                                 weak-directional and would otherwise be reordered
                                 out of its column in RTL scripture. */}
-                            <bdi aria-hidden="true" data-verse-label="" className="font-bold text-accent">
+                            <bdi aria-hidden="true" data-verse-label="" className="font-bold text-accent inline-block">
                               {paneVerseLabel(verseLabelMode, verse, numbering, localizer)}
                             </bdi>
                           </button>
                         )}
-                        <span
-                          className="flex-1"
-                          dangerouslySetInnerHTML={{
-                            __html: sanitizeHtml(verse.text_html || verse.text)
-                          }}
-                        />
+                        {isPreface && prefaceHasLinks(verse.text_html || verse.text) ? (
+                          <span className="flex-1"><PrefaceLinkedText html={verse.text_html || verse.text} /></span>
+                        ) : (
+                          <span
+                            className="flex-1"
+                            dangerouslySetInnerHTML={{
+                              __html: sanitizeHtml(verse.text_html || verse.text)
+                            }}
+                          />
+                        )}
                       </div>
                     </td>
                   );

@@ -12,6 +12,7 @@
  */
 
 import { ReferenceParser } from './ReferenceParser';
+import { parseRomanChapter, CHAPTER_COUNTS, MAX_VERSES_IN_CHAPTER } from '../Reference/roman';
 
 const referenceParser = new ReferenceParser();
 
@@ -58,6 +59,18 @@ export interface LinkProcessorContext {
    * Default: false
    */
   matchBareVerseNumbers?: boolean;
+  /**
+   * Link references that give the chapter as a lower-case Roman numeral, the way older
+   * commentators write them: "Luke xviii. 11", "Matt. xvi. 2, 3; xix. 4", "Ps. cxxi. 2".
+   * Needs a known book name, a canonical numeral and a chapter the book has.
+   * Default: true (the apps pass the user's setting).
+   */
+  romanNumerals?: boolean;
+  /**
+   * `bookNumber` is the real book of the entry being shown (not a placeholder), so "ch. ix. 3"
+   * can mean that book. Only used with `romanNumerals`. Default: false.
+   */
+  chapterRefsUseContextBook?: boolean;
   /**
    * Custom link formatter. If not provided, uses the default HTML anchor formatter.
    */
@@ -152,6 +165,15 @@ function processTextSegment(text: string, context: LinkProcessorContext, formatt
     }
   }
 
+  // Pattern 1R: Roman-numeral chapters: "Luke xviii. 11", "Matt. xvi. 2, 3; xix. 4", "ch. ix. 3".
+  if (context.romanNumerals !== false) {
+    for (const found of findRomanReferences(text, context, formatter)) {
+      if (overlapsExisting(matches, found.start, found.end - found.start)) continue;
+      consumedRanges.push({ start: found.start, end: found.end });
+      matches.push(found);
+    }
+  }
+
   // Pattern 2: Context-dependent chapter:verse references (no book name)
   // Matches: "1:14,18", "3:16-17", "8:9-16,26", "7:16,14:11"
   const contextReferencePattern = /(?<![A-Za-z])(\d+):(\d+(?:\s*[-–]\s*(?:\d+:)?\d+)?(?:\s*,\s*(?:\d+:)?\d+(?:\s*[-–]\s*(?:\d+:)?\d+)?)*)\b/g;
@@ -213,6 +235,89 @@ function processTextSegment(text: string, context: LinkProcessorContext, formatt
   }
 
   return buildResult(text, matches);
+}
+
+// "Luke xviii. 11", "2 Kings xxii. 20-22", "ch. ix. 3". The book is a capitalised word (with an optional
+// leading 1-3 / I-III); the numeral is lower case and followed by ". " and the verse.
+const ROMAN_HEAD = /\b(?:((?:(?:[123]\s*|I{1,3}\s+)[A-Z][A-Za-z]*|[A-Z][A-Za-z]*))\.?|(ch\.|chap\.))\s+([ivxlc]{1,7})\.\s*(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?(?!\d)/g;
+// What may follow a head: more verses of the same chapter (", 3") or another chapter of the same book ("; xix. 4").
+const ROMAN_MORE_VERSE = /^(\s*,\s*)(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?(?![\d:])/;
+const ROMAN_MORE_CHAPTER = /^(\s*;\s*)([ivxlc]{1,7})\.\s*(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?(?!\d)/;
+
+function verseId(book: number, chapter: number, verse: number): number {
+  return book * 1000000 + chapter * 1000 + verse;
+}
+
+/** Whether `chapter` and `verse`(-`end`) exist in `book`. */
+function validRomanTarget(book: number, chapter: number, verse: number, end: number | null): boolean {
+  if (chapter < 1 || chapter > (CHAPTER_COUNTS[book - 1] ?? 0)) return false;
+  // Only Psalm 119 has more than 89 verses (Numbers 7 is next, with 89).
+  const cap = book === 19 && chapter === 119 ? MAX_VERSES_IN_CHAPTER : 89;
+  if (verse < 1 || verse > cap) return false;
+  return end === null || (end > verse && end <= cap);
+}
+
+/** Find Roman-numeral references (with their continuations) in one text segment. */
+function findRomanReferences(text: string, context: LinkProcessorContext, formatter: LinkFormatter): ReferenceMatch[] {
+  const found: ReferenceMatch[] = [];
+  ROMAN_HEAD.lastIndex = 0;
+  let head: RegExpExecArray | null;
+  while ((head = ROMAN_HEAD.exec(text)) !== null) {
+    let book: number | undefined;
+    if (head[2]) {
+      // "ch. ix. 3": the book of the entry on screen.
+      if (!context.chapterRefsUseContextBook || !context.bookNumber) continue;
+      book = context.bookNumber;
+    } else {
+      // A short name needs its full stop ("Am. v. 4"): without it "So v. 19" is prose for "verse 19" and "Is", "Am"
+      // are ordinary words. Full names are longer, apart from Job.
+      const name = head[1].trim();
+      const stripped = name.replace(/^(?:[123]|I{1,3})\s*/, '');
+      const dotted = text[head.index + head[0].indexOf(name) + name.length] === '.';
+      if (!dotted && stripped.length < 4 && !/^job$/i.test(stripped)) continue;
+      book = referenceParser.getBookNumber(name);
+    }
+    const chapter = parseRomanChapter(head[3]);
+    if (!book || chapter === null) continue;
+    const verse = parseInt(head[4], 10);
+    const end = head[5] ? parseInt(head[5], 10) : null;
+    if (!validRomanTarget(book, chapter, verse, end)) continue;
+
+    const start = head.index;
+    let pos = start + head[0].length;
+    let html = formatter.formatScriptureLink(verseId(book, chapter, verse), end ? verseId(book, chapter, end) : null, head[0]);
+    let currentChapter = chapter;
+
+    for (;;) {
+      const rest = text.slice(pos);
+      const more = ROMAN_MORE_VERSE.exec(rest);
+      if (more) {
+        const v = parseInt(more[2], 10);
+        const e = more[3] ? parseInt(more[3], 10) : null;
+        if (!validRomanTarget(book, currentChapter, v, e)) break;
+        const label = more[0].slice(more[1].length);
+        html += more[1] + formatter.formatScriptureLink(verseId(book, currentChapter, v), e ? verseId(book, currentChapter, e) : null, label);
+        pos += more[0].length;
+        continue;
+      }
+      const next = ROMAN_MORE_CHAPTER.exec(rest);
+      if (next) {
+        const c = parseRomanChapter(next[2]);
+        const v = parseInt(next[3], 10);
+        const e = next[4] ? parseInt(next[4], 10) : null;
+        if (c === null || !validRomanTarget(book, c, v, e)) break;
+        const label = next[0].slice(next[1].length);
+        html += next[1] + formatter.formatScriptureLink(verseId(book, c, v), e ? verseId(book, c, e) : null, label);
+        currentChapter = c;
+        pos += next[0].length;
+        continue;
+      }
+      break;
+    }
+    found.push({ start, end: pos, html, bookNumber: book });
+    ROMAN_HEAD.lastIndex = pos;
+  }
+  return found;
 }
 
 /** Assemble final HTML from matched references and surrounding text */

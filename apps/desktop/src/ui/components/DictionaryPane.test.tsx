@@ -9,6 +9,7 @@ import { enString, enT } from '../testing/enCatalog';
 
 // Mock hooks
 const mockUseDictionaryPanel = vi.fn();
+vi.mock('./shared/TextSizeChooser', () => ({ TextSizeChooser: () => null }));
 vi.mock('../stores/hooks/useDictionaryPanel', () => ({
   useDictionaryPanel: (...args: unknown[]) => mockUseDictionaryPanel(...args),
 }));
@@ -638,7 +639,7 @@ describe('DictionaryPane', () => {
   describe('toolbar', () => {
     const OPEN = [{ abbreviation: 'strongs', name: "Strong's" }];
 
-    it('is a toolbar, with the shared settings gear rather than an Aa box', () => {
+    it('is a toolbar, with the shared text settings button rather than its own', () => {
       mockUseDictionaryPanel.mockReturnValue({ ...defaultDictPanel, openTabs: OPEN });
       renderWithProviders(<DictionaryPane />);
 

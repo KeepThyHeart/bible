@@ -49,6 +49,19 @@ async function playingVerses(window: Page): Promise<number[]> {
 
 const highestPlaying = async (window: Page) => Math.max(0, ...(await playingVerses(window)));
 
+/** These specs drive the pop-up player; the default is the bar. Keeps whatever a profile already saved. */
+async function usePopupPlayer(window: Page): Promise<void> {
+  const set = await window.evaluate(() => {
+    if (localStorage.getItem('bible-audio-prefs')) return false;
+    localStorage.setItem('bible-audio-prefs', JSON.stringify({ v: 1, playerStyle: 'popup' }));
+    return true;
+  });
+  if (!set) return;
+  await window.reload({ waitUntil: 'commit' });
+  await window.waitForSelector('[data-testid="app-loaded"]', { timeout: 30_000 });
+  await window.waitForSelector('.dockview-tab-content', { timeout: 20_000 }).catch(() => undefined);
+}
+
 test.describe.serial('Audio Bible (desktop)', () => {
   test.setTimeout(120_000);
 
@@ -91,6 +104,7 @@ test.describe.serial('Audio Bible (desktop)', () => {
     await window.waitForSelector('[data-testid="app-loaded"]', { timeout: 30_000 });
     await window.waitForSelector('.dockview-tab-content', { timeout: 20_000 }).catch(() => undefined);
     await dismissFirstRunDialog(window);
+    await usePopupPlayer(window);
   });
 
   test.afterAll(async () => {

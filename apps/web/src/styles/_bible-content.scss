@@ -626,3 +626,14 @@ button.plain-btn--text {
 [data-supplied-words="plain"] .supplied.supplied.supplied {
   font-style: inherit;
 }
+
+// Bible references in translators' headings and chapter prefaces.
+.heading-ref-links a.scripture-link {
+  color: var(--accent-color);
+  cursor: pointer;
+  text-decoration: underline;
+
+  &:hover {
+    color: var(--accent-hover, var(--accent-color));
+  }
+}

@@ -89,6 +89,19 @@ const WEB_OWN_SETTINGS = defineSettings([
     description: 'After a chapter, the Go to Passage picker offers its verses as well.',
   },
   {
+    // Set from the checkbox in Settings > Text (SettingsPanel), not from a generic group form.
+    key: 'linkRomanNumeralRefs',
+    type: 'boolean',
+    default: true,
+    scope: 'device',
+    group: 'reading',
+    order: 1,
+    labelKey: 'settings.textSize.romanNumeralRefs',
+    label: 'Link Roman-numeral references (Luke xviii. 11)',
+    descriptionKey: 'settings.textSize.romanNumeralRefsHint',
+    description: 'In commentary, dictionary and book text, link references that write the chapter in Roman numerals.',
+  },
+  {
     // Set from the Language tab (shown only when the UI is Russian); 'auto' = Synodal for a Russian UI, else KJV.
     key: 'referenceNumbering',
     type: 'enum',

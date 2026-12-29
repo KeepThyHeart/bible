@@ -14,7 +14,7 @@ export const presentManifest: FeatureModuleManifest = {
     apps: [
       {
         id: PRESENT_APP_ID,
-        title: { key: 'apps.present.title', fallback: 'Presenter' },
+        title: { key: 'apps.present.title', fallback: 'Present' },
         icon: { kind: 'builtin', name: 'presentation' },
         shortTitle: { key: 'apps.present.shortTitle', fallback: 'Present' },
         order: 40,

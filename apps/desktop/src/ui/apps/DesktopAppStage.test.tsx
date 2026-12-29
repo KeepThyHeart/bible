@@ -84,9 +84,21 @@ describe('DesktopAppStage', () => {
     expect(fxWrapper.hasAttribute('hidden')).toBe(true);
   });
 
+  it('gives every app but the Bible the shared header with Back to Bible', async () => {
+    const { container } = mount();
+    const study = container.querySelector('[data-app="study"]')!;
+    const fx = container.querySelector('[data-app="fx"]')!;
+    expect(study.querySelector('[data-testid="app-header"]')).toBeNull();
+    const header = fx.querySelector('[data-testid="app-header"]')!;
+    expect(header.querySelector('h1[tabindex="-1"]')?.textContent).toBe('Fixture');
+    await act(async () => { await appHost.activate('fx'); });
+    fireEvent.click(header.querySelector('[data-testid="app-back-to-bible"]')!);
+    await vi.waitFor(() => expect(appHost.getSnapshot().activeId).toBe('study'));
+  });
+
   describe('rail labels and the narrow fold', () => {
     const original = window.matchMedia;
-    afterEach(() => { window.matchMedia = original; usePreferencesStore.setState({ appRailLabels: true, appSwitcher: 'auto' }); });
+    afterEach(() => { window.matchMedia = original; usePreferencesStore.setState({ appRailLabels: true, appRailCollapsed: false, appSwitcher: 'auto' }); });
     const narrowWindow = (narrow: boolean) => {
       window.matchMedia = ((q: string) => ({
         matches: narrow && q.includes('599'), media: q, addEventListener: () => {}, removeEventListener: () => {},
@@ -105,6 +117,51 @@ describe('DesktopAppStage', () => {
       fireEvent.click(item);
       expect(usePreferencesStore.getState().appRailLabels).toBe(false);
       expect(container.querySelector('.kth-app-rail--labels')).toBeNull();
+    });
+
+    it('hides the rail behind the header app button, whose list switches apps or shows the rail again', async () => {
+      usePreferencesStore.setState({ appSwitcher: 'rail', appRailCollapsed: false });
+      narrowWindow(false);
+      render(
+        <ContextProvider services={services}>
+          <div className="flex"><DesktopAppSwitch /><DesktopAppStage /></div>
+        </ContextProvider>,
+      );
+      const study = screen.getByTestId('study-view');
+      const switchButton = () => screen.queryByRole('button', { name: /Switch app/ });
+      expect(switchButton()).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Hide app rail' }));
+      expect(screen.queryByRole('navigation')).toBeNull();
+      expect(screen.getByTestId('study-view')).toBe(study); // not remounted
+      await vi.waitFor(() => expect(document.activeElement).toBe(switchButton()));
+
+      // Choosing an app closes the list and leaves the rail hidden.
+      fireEvent.click(switchButton()!);
+      const list = screen.getByRole('dialog', { name: 'Apps' });
+      await act(async () => { fireEvent.click(list.querySelector('[data-app-id="fx"]')!); });
+      await vi.waitFor(() => expect(appHost.getSnapshot().activeId).toBe('fx'));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByRole('navigation')).toBeNull();
+      await act(async () => { await appHost.activate('study'); });
+
+      fireEvent.click(switchButton()!);
+      fireEvent.click(screen.getByRole('button', { name: 'Show app rail' }));
+      const rail = screen.getByRole('navigation');
+      expect(switchButton()).toBeNull();
+      await vi.waitFor(() => expect(rail.contains(document.activeElement)).toBe(true));
+    });
+
+    it('shows neither rail nor button with the switcher off, even when hidden by choice', () => {
+      usePreferencesStore.setState({ appSwitcher: 'none', appRailCollapsed: true });
+      narrowWindow(false);
+      render(
+        <ContextProvider services={services}>
+          <div className="flex"><DesktopAppSwitch /><DesktopAppStage /></div>
+        </ContextProvider>,
+      );
+      expect(screen.queryByRole('navigation')).toBeNull();
+      expect(screen.queryByRole('button', { name: /Switch app/ })).toBeNull();
     });
 
     it('folds the rail into the app-switch button below 600px', () => {

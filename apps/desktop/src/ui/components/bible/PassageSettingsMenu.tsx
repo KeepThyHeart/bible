@@ -3,29 +3,22 @@ import { useI18n } from '../../contexts/useI18n';
 import { useOverlayDismissal } from '../../hooks/useOverlayDismissal';
 import { paneFontRange, updatePaneText } from '../../hooks/useCtrlWheelBibleSize';
 import { useTextSettingsStore } from '../../stores/useTextSettingsStore';
+import { TextSizeChooser } from '../shared/TextSizeChooser';
 import ToolbarPopover from './ToolbarPopover';
 
 interface PassageSettingsMenuProps {
   /**
-   * Which pane's text settings the gear opens - the `open-preferences-fonts`
+   * Which pane's text settings the button opens - the `open-preferences-fonts`
    * detail. Defaults to the Bible pane, which is where this started.
    */
   paneKey?: 'bible' | 'dictionary' | 'book' | 'commentary';
-  /** A toolbar cell with a gear (default), or a small bordered "Aa" button for a header strip. */
+  /** A toolbar cell (default), or a small bordered button for a header strip. */
   appearance?: 'toolbar' | 'compact';
 }
 
-/** The gear the reading panes' toolbars use for their text settings. */
-export const GearIcon: React.FC = () => (
-  <svg className="w-4 h-4" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={2}
-      d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-    />
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-  </svg>
+/** "Aa", the reading panes' text settings icon (as in the web app). Not translated: it is a picture of type, not a word. */
+export const TextSettingsIcon: React.FC = () => (
+  <span aria-hidden="true" className="text-sm font-semibold leading-none">Aa</span>
 );
 
 const stepButtonClass =
@@ -107,7 +100,7 @@ const PassageSettingsMenu: React.FC<PassageSettingsMenuProps> = ({ paneKey = 'bi
           aria-expanded={open}
           data-testid="passage-settings"
         >
-          <GearIcon />
+          <TextSettingsIcon />
         </button>
       )}
 
@@ -121,12 +114,12 @@ const PassageSettingsMenu: React.FC<PassageSettingsMenuProps> = ({ paneKey = 'bi
           onMouseDown={(e) => e.stopPropagation()}
         >
           <div id={panelId} className="px-3 py-2" data-testid="pane-text-settings-panel">
-            <div id={`${panelId}-size`} className="block text-xs font-medium mb-1 text-text-secondary">
-              {t('preferencesDialog.textSizeHeading')}
+            <TextSizeChooser firstButtonRef={firstControlRef} />
+            <div id={`${panelId}-size`} className="block text-xs font-medium mt-3 mb-1 text-text-secondary">
+              {t('biblePane.settingsPanel.exactSize')}
             </div>
             <div className="flex items-center gap-2" role="group" aria-labelledby={`${panelId}-size`}>
               <button
-                ref={firstControlRef}
                 type="button"
                 className={stepButtonClass}
                 onClick={() => updatePaneText(paneKey, { fontSize: Math.max(min, size - 1) })}

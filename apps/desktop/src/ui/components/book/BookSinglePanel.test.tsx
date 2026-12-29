@@ -28,6 +28,7 @@ vi.mock('../../hooks/useCtrlWheelBibleSize', () => ({
   updatePaneText: vi.fn(),
 }));
 
+vi.mock('../shared/TextSizeChooser', () => ({ TextSizeChooser: () => null }));
 vi.mock('../../utils/sanitize', () => ({ sanitizeHtml: (html: string) => html }));
 vi.mock('../BookTreeView', () => ({ default: () => <div data-testid="book-tree-view" /> }));
 

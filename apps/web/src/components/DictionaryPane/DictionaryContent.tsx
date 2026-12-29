@@ -1,4 +1,5 @@
 import { useRef, useEffect, useMemo, useCallback, useState } from 'preact/hooks';
+import { useRomanNumeralRefs } from '../../utils/romanRefs';
 import { useTranslation } from 'react-i18next';
 import { offlineStore } from '../../stores/offlineStore';
 import { dictionaryStore } from '../../stores/dictionaryStore';
@@ -30,6 +31,7 @@ export function DictionaryContent({ tabId, bibleProvider }: DictionaryContentPro
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const { containerProps: versePopupProps, popupJsx: versePopupJsx } = useVersePopup(bibleProvider);
+  const romanRefs = useRomanNumeralRefs(); // re-render when the setting changes
 
   // Handle clicks on Strong's cross-reference links
   const handleStrongsClick = useCallback((e: Event) => {
@@ -280,7 +282,7 @@ export function DictionaryContent({ tabId, bibleProvider }: DictionaryContentPro
             // definition, before the anchors exist, keeps the HTML fallback
             // from seeing markup this code just generated.
             const breaks = resolveNewlineHandling(entry.definition, entry.newline_handling) === 'significant';
-            let linkedDef = processCommentaryLinks(entry.definition, { bookNumber: 1, chapter: 1 });
+            let linkedDef = processCommentaryLinks(entry.definition, { bookNumber: 1, chapter: 1, romanNumerals: romanRefs });
             linkedDef = linkStrongsRefs(linkedDef, tab.moduleAbbr);
             if (breaks) linkedDef = newlinesToLineBreaks(linkedDef);
             return (

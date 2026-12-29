@@ -170,3 +170,34 @@ describe('commentaryLinkProcessor', () => {
     });
   });
 });
+
+describe('Roman-numeral references and the setting (task 0286 round 6.1)', () => {
+  const text = 'See Luke xviii. 11 and ch. ix. 3.';
+
+  it('links them by default, "ch." to the entry book', async () => {
+    const { usePreferencesStore } = await import('../stores/usePreferencesStore');
+    expect(usePreferencesStore.getState().linkRomanNumeralRefs).toBe(true);
+    const html = processCommentaryLinks(text, 45);
+    expect(html).toContain('href="#verse-42018011"');
+    expect(html).toContain('href="#verse-45009003"');
+  });
+
+  it('stops when the setting is off, or when the caller says so', async () => {
+    const { usePreferencesStore } = await import('../stores/usePreferencesStore');
+    usePreferencesStore.getState().setLinkRomanNumeralRefs(false);
+    expect(processCommentaryLinks(text, 45)).not.toContain('scripture-link');
+    expect(processCommentaryLinks(text, 45, { roman: true })).toContain('href="#verse-42018011"');
+    usePreferencesStore.getState().setLinkRomanNumeralRefs(true);
+    expect(processCommentaryLinks(text, 45, { roman: false })).not.toContain('scripture-link');
+  });
+
+  it('is saved in, and read back from, the session', async () => {
+    const { usePreferencesStore } = await import('../stores/usePreferencesStore');
+    const store = usePreferencesStore.getState();
+    store.setLinkRomanNumeralRefs(false);
+    const saved = usePreferencesStore.getState().getSessionData();
+    expect(saved.linkRomanNumeralRefs).toBe(false);
+    store.loadFromSession({ ...saved, linkRomanNumeralRefs: undefined });
+    expect(usePreferencesStore.getState().linkRomanNumeralRefs).toBe(true); // absent = on
+  });
+});

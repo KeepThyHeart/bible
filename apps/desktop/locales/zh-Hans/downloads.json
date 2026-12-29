@@ -11,5 +11,5 @@
   "downloads.total": "此设备上：{size}",
   "downloads.empty": "尚未下载任何内容。",
   "downloads.unverified": "未验证",
-  "downloads.managedInModuleManager": "在模块管理器中管理"
+  "downloads.managedInModuleManager": "在资料库中管理"
 }

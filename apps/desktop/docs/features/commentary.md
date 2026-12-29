@@ -114,6 +114,19 @@ Segment 0 therefore takes only the prefix of `originalText` that precedes the ve
 
 The cases in `CommentaryLinkProcessor.test.ts` assert the **visible text** and the per-anchor targets (`textOf` / `linksIn` helpers), not merely that the right verse IDs appear somewhere in the HTML.
 
+## Roman-numeral references
+
+Older commentators write the chapter in lower-case Roman numerals ("Luke xviii. 11", "Matt. xvi. 2, 3; xix. 4", "Ps. cxxi. 2",
+"ch. ix. 3"). `processCommentaryLinks` links them (`findRomanReferences`, with `parseRomanChapter` in
+`packages/core/src/Reference/roman.ts`) when `romanNumerals` is not `false`; the apps pass the setting **Preferences > General >
+Link Roman-numeral references** (desktop `linkRomanNumeralRefs`, default on; web Settings > Text, same key). Rules: a known book
+name (a short name needs its full stop, so "So v. 19" is prose), a canonical lower-case numeral from i to cl, a chapter the book
+has, a verse of 1-89 (1-176 in Psalm 119). Continuations ", 3" and "; xix. 4" stay with the book. "ch. ix. 3" means the entry's
+book and is linked only when the caller says that book is real (`chapterRefsUseContextBook`). Capital numerals are never linked
+("Mark I. 2" is a heading). Notes, the search box and the verse pickers do not use this finder or this setting. Not handled: "v. 5" /
+"ver. 5" (a verse of the current chapter), and a chapter without a verse.
+On desktop the finder runs in commentary, the commentary home and study text; the web app also applies it to dictionary entries.
+
 ## What the pane opens on
 
 `CommentaryPane` keeps "am I showing Overview?" in component state (`overviewActive`, default `true`), because Overview is not one of the store's tabs. Intent about when to give that up is explicit rather than inferred from the tab count:

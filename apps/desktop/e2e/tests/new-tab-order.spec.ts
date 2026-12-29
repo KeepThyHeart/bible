@@ -18,11 +18,11 @@ test('New Tab page lists the pane tiles above the Apps group', async ({ window }
   for (const name of ['Quiz', 'Reading plans']) {
     await expect(tileGrid.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
-  // Study is the multi-pane workspace, not an app a tab opens: never under Apps,
+  // Verse study is the multi-pane workspace, not an app a tab opens: never under Apps,
   // and its pane tile stays in the grid as in 1.0.1.
-  await expect(tileGrid.getByRole('button', { name: 'Study', exact: true })).toHaveCount(1);
+  await expect(tileGrid.getByRole('button', { name: 'Verse study', exact: true })).toHaveCount(1);
   if (await apps.count()) {
-    await expect(apps.getByRole('button', { name: 'Study', exact: true })).toHaveCount(0);
+    await expect(apps.getByRole('button', { name: 'Verse study', exact: true })).toHaveCount(0);
   }
   if (process.env.DEMO_SHOT_DIR) {
     await window.screenshot({ path: path.join(process.env.DEMO_SHOT_DIR, '4-new-tab-order.png') });

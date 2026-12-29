@@ -17,7 +17,7 @@ They are **segregated**. `BookPane` takes a `paneKind` prop (`'book' | 'dictiona
 | `src/ui/components/BookPane.tsx` | The pane behind both content types. `paneKind` decides which it is; the tab strip, shelf, selector and empty state all filter by it |
 | `src/ui/components/BookPane/BookHome.tsx` | A book's Home page: full-text search over the book plus its table of contents inline |
 | `src/ui/components/BookPane/BookSectionTree.tsx` | The expandable contents tree, shared by `BookHome` and the `BookTreeView` dialog |
-| `src/ui/components/BookPane/BookNavigationToolbar.tsx` | The book toolbar: previous/next/up section arrows with destination-naming tooltips, and the text-settings gear |
+| `src/ui/components/BookPane/BookNavigationToolbar.tsx` | The book toolbar: previous/next/up section arrows with destination-naming tooltips, and the "Aa" text-settings button |
 | `src/ui/components/BookPane/BookModuleSelectorModal.tsx` | The "+" module picker, listing this pane's kind only |
 | `src/ui/components/shared/PaneToolbar.tsx` | The shared band of flush icon cells and its icon set, worn by the Bible, Books and Dictionary toolbars |
 | `src/ui/components/shared/PaneOverlay.tsx` | Portalled modal backdrop - see "Dialogs and the pane splitter" below |
@@ -125,7 +125,7 @@ Search runs against the module's keyword index - its own `book_section_fts` for 
 |---|---|
 | `src/ui/components/BookPane.test.tsx` | The pane: one kind per strip, the shelf's default, the tabpanel wiring, drag-reorder, pop-out, tab markers |
 | `src/ui/components/BookPane/BookHome.test.tsx` | The Home page: contents collapsed to root, expansion, full-text search (hits, no-match, rejected FTS query, the tree opening the path to each hit), retry |
-| `src/ui/components/BookPane/BookNavigationToolbar.test.tsx` | Arrow enable/disable and tooltips, the always-available Up action, the settings gear, and that the toolbar wears the shared pane toolbar |
+| `src/ui/components/BookPane/BookNavigationToolbar.test.tsx` | Arrow enable/disable and tooltips, the always-available Up action, the text-settings button, and that the toolbar wears the shared pane toolbar |
 | `src/ui/components/BookPane/BookModuleSelectorModal.test.tsx` | Lists one kind, no Books/Dictionaries switcher |
 | `src/ui/components/LibraryHome.test.tsx` | One section per pane kind, filtering, install prompts |
 | `src/ui/components/shared/PaneOverlay.test.tsx` | Portals to `<body>` and outranks dockview's sash |

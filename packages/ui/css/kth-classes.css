@@ -1406,6 +1406,7 @@
 .kth-app-rail--vertical { flex-direction: column; }
 .kth-app-rail--horizontal { flex-direction: row; }
 .kth-app-rail__list { display: flex; flex-direction: inherit; gap: var(--kth-space-1); margin: 0; padding: var(--kth-space-1); list-style: none; }
+.kth-app-rail__footer { display: flex; justify-content: center; margin-block-start: auto; padding: var(--kth-space-1); }
 .kth-app-rail__item { position: relative; display: flex; }
 .kth-app-rail__btn { position: relative; display: inline-flex; align-items: center; justify-content: center; inline-size: 2.5rem; block-size: 2.5rem; padding: 0; border: 0; border-radius: var(--kth-radius, 6px); background: transparent; color: var(--kth-text-muted); font: inherit; cursor: pointer; }
 .kth-app-rail__btn:hover { background: var(--kth-bg-hover); color: var(--kth-text); }

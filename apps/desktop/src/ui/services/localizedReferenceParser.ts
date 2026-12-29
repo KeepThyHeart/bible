@@ -49,3 +49,21 @@ export function getLocalizedReferenceParser(tag: LocaleCode = i18nService.curren
   cache.set(tag, { version, parser });
   return parser;
 }
+
+const SPACED_VERSE = /^(\d?\s*\p{L}[\p{L}. ]*?)\s*(\d{1,3})[\s.]+(\d{1,3})(\s*[-–].*)?$/u;
+
+/**
+ * Rewrites "john 3 16", "Romans 8.28" and "1 cor 13 4-7" as "john 3:16",
+ * "Romans 8:28" and "1 cor 13:4-7" when the leading words name a book.
+ * Anything else (a plain word search such as "faith 3 4", or text that is
+ * already written with a colon) comes back unchanged.
+ */
+export function normalizeSpacedReference(input: string): string {
+  const text = input.trim();
+  const m = SPACED_VERSE.exec(text);
+  if (!m) return input;
+  const bookText = m[1]!.trim();
+  const hit = getLocalizedReferenceParser().getBookNumberFuzzy(bookText);
+  if (!hit || hit.fuzzy) return input;
+  return `${bookText} ${m[2]}:${m[3]}${m[4] ?? ''}`;
+}

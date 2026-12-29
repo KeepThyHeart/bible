@@ -48,7 +48,7 @@ test.describe('Bible Pane', () => {
     await expect(red).not.toHaveCSS('color', plainColor);
   });
 
-  test('the gear panel can show supplied words plain', async ({ window }) => {
+  test('the text settings panel can show supplied words plain', async ({ window }) => {
     await window.locator('[data-testid="passage-settings"]').click({ force: true });
     const choice = window.locator('[data-testid="bible-settings-supplied"]');
     await expect(choice).toHaveValue('italic');

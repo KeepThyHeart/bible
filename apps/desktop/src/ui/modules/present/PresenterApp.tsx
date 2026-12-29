@@ -132,9 +132,9 @@ export const PresenterApp: React.FC = () => {
   };
 
   return (
-    <section className="flex h-full min-h-0 flex-col bg-background text-text-primary" data-app="present" data-testid="present-app" aria-label={tr('title', 'Presenter')}>
+    <section className="flex h-full min-h-0 flex-col bg-background text-text-primary" data-app="present" data-testid="present-app" aria-label={tr('title', 'Present')}>
       <PaneToolbar
-        ariaLabel={tr('toolbar', 'Presenter controls')}
+        ariaLabel={tr('toolbar', 'Presentation controls')}
         testId="present-toolbar"
         trailing={running ? (
           <>

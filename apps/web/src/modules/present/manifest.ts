@@ -11,7 +11,7 @@ export const PRESENT_MODULE_ID = 'present';
 
 export const presentDescriptor: AppDescriptor = {
   id: 'present',
-  title: { key: 'apps.present.title', fallback: 'Presenter' },
+  title: { key: 'apps.present.title', fallback: 'Present' },
   icon: { kind: 'builtin', name: 'fa-tv' },
   order: 10,
   platforms: ['web'],

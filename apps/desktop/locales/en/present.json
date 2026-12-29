@@ -1,6 +1,6 @@
 {
-  "present.title": "Presenter",
-  "present.toolbar": "Presenter controls",
+  "present.title": "Present",
+  "present.toolbar": "Presentation controls",
   "present.openBrowser": "Open in browser",
   "present.openBrowserShort": "Browser",
   "present.openWindow": "Open in a new window (second display if there is one)",

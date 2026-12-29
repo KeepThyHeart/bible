@@ -3,7 +3,7 @@
   "menu.app.about": "О программе «Библия»",
   "menu.app.preferences": "Открыть настройки",
   "menu.file.title": "Файл",
-  "menu.file.moduleManager": "Открыть менеджер модулей",
+  "menu.file.moduleManager": "Открыть библиотеку",
   "menu.file.exportNotes": "Экспорт моих заметок",
   "menu.edit.title": "Правка",
   "menu.edit.speech": "Речь",
@@ -29,5 +29,7 @@
   "menu.help.about": "О программе «Библия»",
   "menu.tools.title": "Инструменты",
   "menu.view.apps": "Приложения",
-  "menu.help.sendFeedback": "Отправить отзыв…"
+  "menu.view.showAppRail": "Показать панель приложений",
+  "menu.help.sendFeedback": "Отправить отзыв…",
+  "menu.file.reopenClosedTab": "Открыть закрытую вкладку снова"
 }

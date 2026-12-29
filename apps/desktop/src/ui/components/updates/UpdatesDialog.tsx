@@ -11,6 +11,8 @@ import {
   type UpdateItem,
 } from '../../stores/useUpdatesStore';
 import { activateFocusTrap } from '../../utils/focusTrap';
+import { formatCheckedAt } from '../../services/updates/formatCheckedAt';
+import { recheckWhenStale } from '../../services/startupUpdateCheck';
 
 export interface UpdatesDialogProps {
   onClose: () => void;
@@ -63,7 +65,11 @@ const UpdatesDialog: React.FC<UpdatesDialogProps> = ({ onClose }) => {
   const modules = useUpdatesStore((s) => s.modules);
 
   useEffect(() => {
-    void useUpdatesStore.getState().loadInfo(); // allow-getstate: mount effect, local info only
+    void (async () => {
+      await useUpdatesStore.getState().loadInfo(); // allow-getstate: mount effect, local info only
+      // With automatic checks on, a failed or old result is looked at again; the Updates view never claims "up to date" on a stale one.
+      await recheckWhenStale();
+    })();
   }, []);
 
   useEffect(() => {
@@ -97,7 +103,8 @@ const UpdatesDialog: React.FC<UpdatesDialogProps> = ({ onClose }) => {
   const restartPending = app?.status === 'ready-to-restart';
   const runItems = items.filter((i) => i.inRun);
   const failedCount = runItems.filter((i) => i.status === 'failed').length;
-  const upToDate = checked && !app && modules.length === 0 && !offline && phase !== 'checking';
+  // Only a check that just succeeded says so: a failed side is shown as an error, never as "up to date".
+  const upToDate = checked && !app && modules.length === 0 && !offline && phase !== 'checking' && !appCheckError && !catalogError;
 
   const turnOn = async () => {
     if (await useNetworkStore.getState().requestAllow(true)) { // allow-getstate: event handler
@@ -224,7 +231,7 @@ const UpdatesDialog: React.FC<UpdatesDialogProps> = ({ onClose }) => {
           <h2 id="updates-title" className="text-xl font-semibold text-text-heading">{t('updates.title')}</h2>
           <p className="text-xs text-text-muted">
             {checkedAt
-              ? t('updates.lastChecked', { time: new Date(checkedAt).toLocaleTimeString() })
+              ? t('updates.lastChecked', { time: formatCheckedAt(checkedAt) })
               : t('updates.notChecked')}
           </p>
         </div>

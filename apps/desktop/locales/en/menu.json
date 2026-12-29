@@ -3,7 +3,7 @@
   "menu.app.about": "About Bible",
   "menu.app.preferences": "Open Preferences",
   "menu.file.title": "File",
-  "menu.file.moduleManager": "Open Module Manager",
+  "menu.file.moduleManager": "Open Library",
   "menu.file.exportNotes": "Backup & Restore",
   "menu.edit.title": "Edit",
   "menu.edit.speech": "Speech",
@@ -29,5 +29,7 @@
   "menu.help.about": "About Bible",
   "menu.tools.title": "Tools",
   "menu.view.apps": "Apps",
-  "menu.help.sendFeedback": "Send Feedback…"
+  "menu.view.showAppRail": "Show App Rail",
+  "menu.help.sendFeedback": "Send Feedback…",
+  "menu.file.reopenClosedTab": "Reopen Closed Tab"
 }

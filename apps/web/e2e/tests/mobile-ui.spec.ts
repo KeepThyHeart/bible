@@ -88,6 +88,21 @@ test.describe('Mobile UI Tests', () => {
     await expect(backBtn).toBeDisabled();
   });
 
+  test('toolbar controls that wrap at large text stay at the right edge, on one second row', async ({ page }) => {
+    await page.locator('.mobile-nav__btn', { hasText: 'Read' }).click();
+    const bar = page.locator('.bible-toolbar');
+    await expect(bar).toBeVisible();
+    await page.setViewportSize({ width: 360, height: 800 });
+    await bar.evaluate((el: HTMLElement) => el.style.setProperty('--ui-font-scale', '2.4'));
+    const box = async (selector: string) => (await bar.locator(selector).boundingBox())!;
+    const translation = await box('.bible-toolbar__translation-btn');
+    const textSize = await box('[data-testid="text-size-btn-bible"]');
+    const more = await box('[data-testid="bible-toolbar-more"]');
+    expect(textSize.y).toBeGreaterThan(translation.y);
+    expect(more.y).toBe(textSize.y);
+    expect(Math.round(more.x + more.width)).toBe(360);
+  });
+
   test('settings panel at mobile width', async ({ page }) => {
     // Open settings
     const settingsBtn = page.locator('.header__action-btn[title="Settings"], .mobile-landscape-sidebar__action-btn[title="Settings"]').first();

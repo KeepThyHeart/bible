@@ -314,6 +314,16 @@ export function SettingsPanel({ isOpen, onClose, scrollToSection }: SettingsPane
                   <span>{t('settings.textSize.christInRed')}</span>
                 </label>
 
+                <label class="settings-panel__field settings-panel__field--checkbox" title={t('settings.textSize.romanNumeralRefsHint')}>
+                  <input
+                    type="checkbox"
+                    data-testid="settings-roman-numeral-refs"
+                    checked={registryValues.linkRomanNumeralRefs !== false}
+                    onChange={(e) => { webSettings.set('linkRomanNumeralRefs', (e.target as HTMLInputElement).checked); }}
+                  />
+                  <span>{t('settings.textSize.romanNumeralRefs')}</span>
+                </label>
+
                 <label class="settings-panel__field" title={t('settings.textSize.suppliedWordsHint')}>
                   <span>{t('settings.textSize.suppliedWords')}</span>
                   <select

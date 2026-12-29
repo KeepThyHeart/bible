@@ -311,7 +311,7 @@ export function PresenterApp() {
                 tabs={tabs}
                 value={tab}
                 onChange={selectTab}
-                label={t('present.app.rightTabs', { defaultValue: 'Presenter panels' })}
+                label={t('present.app.rightTabs', { defaultValue: 'Presentation panels' })}
                 idPrefix={TAB_PREFIX}
                 className="pz-right__tabs"
               />

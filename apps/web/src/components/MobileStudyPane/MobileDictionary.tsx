@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'preact/hooks';
+import { useRomanNumeralRefs } from '../../utils/romanRefs';
 import { useTranslation } from 'react-i18next';
 import { dictionaryStore } from '../../stores/dictionaryStore';
 import { offlineStore } from '../../stores/offlineStore';
@@ -33,6 +34,7 @@ export function MobileDictionary({ bibleProvider }: MobileDictionaryProps) {
   const [entryLoading, setEntryLoading] = useState(false);
 
   const { containerProps: versePopupProps, popupJsx: versePopupJsx } = useVersePopup(bibleProvider);
+  const romanRefs = useRomanNumeralRefs(); // re-render when the setting changes
 
   // Handle clicks on Strong's cross-reference links within definitions
   const handleStrongsClick = useCallback((e: Event) => {
@@ -202,7 +204,7 @@ export function MobileDictionary({ bibleProvider }: MobileDictionaryProps) {
             // definition and only the breaks are applied afterwards.
             const breaks =
               resolveNewlineHandling(currentEntry.definition, currentEntry.newline_handling) === 'significant';
-            let linkedDef = processCommentaryLinks(currentEntry.definition, { bookNumber: 1, chapter: 1 });
+            let linkedDef = processCommentaryLinks(currentEntry.definition, { bookNumber: 1, chapter: 1, romanNumerals: romanRefs });
             linkedDef = linkStrongsRefs(linkedDef, currentModule);
             if (breaks) linkedDef = newlinesToLineBreaks(linkedDef);
             return (

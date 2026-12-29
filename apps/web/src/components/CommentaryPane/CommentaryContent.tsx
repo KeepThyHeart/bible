@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'preact/hooks';
+import { useRomanNumeralRefs } from '../../utils/romanRefs';
 import { useTranslation } from 'react-i18next';
 import { useVersePopup } from '../../hooks/useVersePopup';
 import { commentaryStore, HOME_TAB_ID } from '../../stores/commentaryStore';
@@ -38,6 +39,7 @@ export function CommentaryContent({ bibleProvider }: CommentaryContentProps) {
   const overrideVerse = useStore(commentaryStore, () => commentaryStore.overrideVerse);
 
   const { containerProps: versePopupProps, popupJsx: versePopupJsx } = useVersePopup(bibleProvider);
+  const romanNumerals = useRomanNumeralRefs();
 
   // For pinned tabs, use the pinned book/chapter instead of the global synced values
   const activeTabForLoad = tabs.find(t => t.id === activeTabId);
@@ -162,6 +164,8 @@ export function CommentaryContent({ bibleProvider }: CommentaryContentProps) {
           bookNumber: entryParsed.bookNumber,
           chapter: entryParsed.chapter,
           matchBareVerseNumbers,
+          romanNumerals,
+          chapterRefsUseContextBook: true,
         });
         return (
           <div key={entry.entry_id} class="commentary-entry">
@@ -190,6 +194,8 @@ export function CommentaryContent({ bibleProvider }: CommentaryContentProps) {
               bookNumber: entryParsed.bookNumber,
               chapter: entryParsed.chapter,
               matchBareVerseNumbers,
+              romanNumerals,
+              chapterRefsUseContextBook: true,
             });
             return (
               <div key={entry.entry_id} class="commentary-entry">

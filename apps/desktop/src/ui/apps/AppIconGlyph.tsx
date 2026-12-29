@@ -84,6 +84,12 @@ const BUILTIN_GLYPHS: Record<string, React.ReactNode> = {
       <path d="M12 5v13" />
     </>
   ),
+  /** The app switcher: a 3x3 grid of dots. */
+  grid: (
+    <g fill="currentColor" stroke="none">
+      {[5, 12, 19].flatMap((cy) => [5, 12, 19].map((cx) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="2" />))}
+    </g>
+  ),
   /** The generic fallback: a rounded square tile. */
   app: (
     <>

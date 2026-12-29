@@ -51,6 +51,11 @@ export function currentNavItems(surface: NavSurface): NavItem[] {
   return selectDesktopNavItems(appRegistry.state.getSnapshot(), { order: appOrder, hidden: appHidden }, surface);
 }
 
+/** Non-hook read: whether the switcher setting and app count call for a rail, hidden by choice or not. */
+export function currentRailAvailable(): boolean {
+  return shouldShowRail(usePreferencesStore.getState().appSwitcher, currentNavItems('rail').length); // allow-getstate: non-hook accessor for commands/menu
+}
+
 /** One row of Preferences > Apps: an available app, hidden ones included. */
 export interface AppsPreferenceItem {
   id: string;

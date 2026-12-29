@@ -12,6 +12,7 @@
  * resolve paragraphs the same way.
  */
 import { SHARED_PARAGRAPH_DATA } from './sharedParagraphData';
+import { SUPPLEMENTAL_PARAGRAPH_DATA } from './supplementalParagraphData';
 
 /**
  * Where paragraph breaks come from.
@@ -41,17 +42,30 @@ export interface ParagraphVerse {
 
 let sharedStarts: Set<number> | null = null;
 
-/** Decode the shared data once, on first use. */
-function getSharedStarts(): Set<number> {
-  if (sharedStarts) return sharedStarts;
-  const set = new Set<number>();
-  for (const entry of SHARED_PARAGRAPH_DATA.split(';')) {
+/** `book.chapter:verse,...;` entries -> chapter key (book * 1000 + chapter) mapped to its verse ids. */
+function decodeEntries(data: string): Map<number, number[]> {
+  const chapters = new Map<number, number[]>();
+  for (const entry of data.split(';')) {
     if (!entry) continue;
     const colon = entry.indexOf(':');
     const [book, chapter] = entry.slice(0, colon).split('.').map(Number);
     const base = book * 1_000_000 + chapter * 1_000;
-    for (const verse of entry.slice(colon + 1).split(',')) set.add(base + Number(verse));
+    chapters.set(book * 1_000 + chapter, entry.slice(colon + 1).split(',').map((verse) => base + Number(verse)));
   }
+  return chapters;
+}
+
+/**
+ * Decode the shared data once, on first use: the generated WEB set, then the
+ * hand-made supplement (`supplementalParagraphData.ts`), which replaces the
+ * WEB breaks of every chapter it lists.
+ */
+function getSharedStarts(): Set<number> {
+  if (sharedStarts) return sharedStarts;
+  const chapters = decodeEntries(SHARED_PARAGRAPH_DATA);
+  for (const [key, ids] of decodeEntries(SUPPLEMENTAL_PARAGRAPH_DATA)) chapters.set(key, ids);
+  const set = new Set<number>();
+  for (const ids of chapters.values()) for (const id of ids) set.add(id);
   sharedStarts = set;
   return set;
 }

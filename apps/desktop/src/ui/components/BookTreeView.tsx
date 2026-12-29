@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { TechnicalDetails } from './shared/ModuleMissingNotice';
 import { BookSectionSummary } from '../stores/useBookStore';
 import { useI18n } from '../contexts/useI18n';
 import { useFocusTrap } from '../hooks/useFocusTrap';
@@ -82,7 +83,7 @@ const BookTreeView: React.FC<BookTreeViewProps> = ({
           ) : error ? (
             <div className="flex flex-col items-center justify-center gap-sm h-full" data-testid="book-tree-error">
               <div className="text-danger">{t('ui.bookTreeView.loadFailed')}</div>
-              <div className="text-xs text-text-secondary">{error}</div>
+              <TechnicalDetails detail={error} />
               {onRetry && (
                 <button
                   type="button"

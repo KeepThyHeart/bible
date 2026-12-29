@@ -11,5 +11,5 @@
   "downloads.total": "На этом устройстве: {size}",
   "downloads.empty": "Пока ничего не загружено.",
   "downloads.unverified": "не проверено",
-  "downloads.managedInModuleManager": "Управляется в менеджере модулей"
+  "downloads.managedInModuleManager": "Управляется в библиотеке"
 }

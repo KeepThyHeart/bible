@@ -37,7 +37,7 @@ What that means in practice:
 | Back / Forward | `goBack` / `goForward` on the pane's own lookup trail (see below) |
 | History (clock) | The `recentLookups` menu, rendered through `bible/ToolbarPopover` so it portals out of the toolbar's own overflow clip |
 | Search box | `DictionaryLiveSearch` |
-| Settings (gear) | `bible/PassageSettingsMenu` with `paneKey="dictionary"`, passed as the toolbar's `trailing` cell |
+| Text settings ("Aa") | `bible/PassageSettingsMenu` with `paneKey="dictionary"`, passed as the toolbar's `trailing` cell |
 
 The pane offers no "browse the whole dictionary" control: for a Strong's lexicon that is thousands of entries in an order nobody navigates by, and it would sit beside the search box reading as a second, competing way in. The Browse dialog itself survives as the disambiguation surface - `handleLookup` opens it when a term matches several entries. The empty state names the dictionary and points at the search box.
 
@@ -61,7 +61,7 @@ The pane offers no "browse the whole dictionary" control: for a Strong's lexicon
 | `src/ui/components/DictionaryPane.tsx` | Main dictionary display pane showing entries. A Strong's lexicon entry also carries a **Search all occurrences** button (`data-testid="dictionary-search-occurrences"`) under the entry header, calling `useSearchStore.searchStrongsNumber()`. The number comes from `strongsNumberFor(moduleAbbr, entry_key)` - Strong's keys are 5-digit zero-padded and carry no prefix (`"00025"`), so the G/H is taken from which lexicon the tab is showing; it returns null for an ordinary dictionary, which has no Bible-wide occurrences. Mirrors the web app's `apps/web/src/components/DictionaryPane/DictionaryContent.tsx` |
 | `src/ui/components/shared/PaneToolbar.tsx` | The shared reading-pane toolbar shape (band, flush icon cells, the shared icon set), exporting `PaneToolbar` and `PaneToolbarButton` |
 | `src/ui/components/shared/PaneOverlay.tsx` | Portalled modal backdrop for a dialog opened inside a dockview pane - see "Dialogs and the pane splitter" in [books.md](books.md) |
-| `src/ui/components/bible/PassageSettingsMenu.tsx` | The settings gear, taking a `paneKey` so every pane uses one component |
+| `src/ui/components/bible/PassageSettingsMenu.tsx` | The "Aa" text-settings button, taking a `paneKey` so every pane uses one component |
 | `src/ui/components/bible/ToolbarPopover.tsx` | Portalled popover used for the toolbar's history menu |
 | `src/ui/components/dictionary/DictionaryLiveSearch.tsx` | The pane's search box: one large field whose matches appear underneath it as the user types (200ms debounce, `DEBOUNCE_MS`; arrow-key/Enter selection, `role="combobox"`) |
 | `src/ui/components/dictionary/DictionarySinglePanel.tsx` | Lightweight single-dictionary panel (one module, no tab bar). Uses the submit-then-find-out lookup flow rather than `DictionaryLiveSearch` |

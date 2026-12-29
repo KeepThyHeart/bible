@@ -34,4 +34,12 @@ describe('View > Apps', () => {
       { type: 'command', commandId: 'app.open.b', label: 'B', accelerator: 'Ctrl+Shift+2' },
     ]);
   });
+
+  it('has a Show App Rail checkbox only when there is a rail to show', () => {
+    const entry = (appRailShown?: boolean) =>
+      view(buildMenuSpec({ ...deps(), appRailShown })).find((i) => i.type === 'command' && i.commandId === 'app.toggleRail');
+    expect(entry()).toBeUndefined();
+    expect(entry(true)).toMatchObject({ label: '[menu.view.showAppRail]', checkbox: true, checked: true });
+    expect(entry(false)).toMatchObject({ checked: false });
+  });
 });

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { TechnicalDetails } from '../shared/ModuleMissingNotice';
 import { BookSection, BookSectionSummary } from '../../stores/useBookStore';
 import { useI18n } from '../../contexts/useI18n';
 import { cleanModuleName } from '../../utils/verseFormatting';
@@ -204,7 +205,7 @@ const BookHome: React.FC<BookHomeProps> = ({
               <div className="text-danger">
                 {t('ui.bookTreeView.loadFailed')}
               </div>
-              <div className="text-xs text-text-secondary">{error}</div>
+              <TechnicalDetails detail={error} />
               <button
                 type="button"
                 className="px-lg py-sm bg-control text-text-primary rounded hover:bg-control-hover"

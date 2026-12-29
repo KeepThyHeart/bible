@@ -11,5 +11,5 @@
   "downloads.total": "على هذا الجهاز: {size}",
   "downloads.empty": "لم يُنزَّل شيء بعد.",
   "downloads.unverified": "غير موثَّق",
-  "downloads.managedInModuleManager": "تُدار في مدير الوحدات"
+  "downloads.managedInModuleManager": "تُدار في المكتبة"
 }

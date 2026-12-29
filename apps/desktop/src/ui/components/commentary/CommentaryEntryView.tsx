@@ -1,4 +1,5 @@
 import React, { useRef, useMemo, useEffect } from 'react';
+import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import { reprocessCommentaryLinks } from '../../utils/commentaryLinkProcessor';
 import { useScriptureTooltip } from '../../hooks/useScriptureTooltip';
 import VersePreviewTooltip from '../VersePreviewTooltip';
@@ -32,6 +33,7 @@ interface CommentaryEntryViewProps {
 const CommentaryEntryView: React.FC<CommentaryEntryViewProps> = ({ entry, showDivider, contextBookNumber, showLevelBadge = false, language }) => {
   const { t } = useI18n();
   const contentRef = useRef<HTMLDivElement>(null);
+  const romanRefs = usePreferencesStore((s) => s.linkRomanNumeralRefs);
 
   const processedContent = useMemo(() => {
     // Some commentary modules (e.g. the bundled SYNTHESIS digest) ship
@@ -41,12 +43,12 @@ const CommentaryEntryView: React.FC<CommentaryEntryViewProps> = ({ entry, showDi
     // `StudyRichText`. Rendered raw, Markdown reaches the reader as literal
     // `====` rules and asterisks.
     const asHtml = looksLikeMarkdown(entry.content) ? markdownToHtml(entry.content) : entry.content;
-    const linkedContent = reprocessCommentaryLinks(asHtml, contextBookNumber);
+    const linkedContent = reprocessCommentaryLinks(asHtml, contextBookNumber, { roman: romanRefs });
     return linkedContent
       .replace(/^(\s|<br\s*\/?>|<p>\s*<\/p>|&nbsp;)+/i, '')
       .replace(/(\s|<br\s*\/?>|<p>\s*<\/p>|&nbsp;)+$/i, '')
       .replace(/^<p>\s*/i, '<p>');
-  }, [entry.content, contextBookNumber]);
+  }, [entry.content, contextBookNumber, romanRefs]);
 
   const { tooltipState, closeTooltip, tooltipMouseEnter } = useScriptureTooltip(contentRef, [processedContent]);
 

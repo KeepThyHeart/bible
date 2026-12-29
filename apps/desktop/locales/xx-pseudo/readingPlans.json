@@ -250,7 +250,7 @@
   "readingPlans.create.splitParagraph": "⟦Þåŕåĝŕåþĥš ···⟧",
   "readingPlans.create.splitParagraphHint": "⟦Ŕéçøɱɱéñðéð ƒøŕ šĥøŕţ ðåîļý ŕéåðîñĝš. ···········⟧",
   "readingPlans.create.splitVerse": "⟦Šîñĝļé ṽéŕšéš ···⟧",
-  "readingPlans.create.splitVerseHint": "⟦Ţĥé ƒîñéšţ šþļîţ, ƒøŕ Þŕøṽéŕƀš åñð ţĥé ļîķé. ·············⟧",
+  "readingPlans.create.splitVerseHint": "⟦Ţĥé ƒîñéšţ šþļîţ, ƒøŕ éẋåɱþļé, ƒøŕ Þŕøṽéŕƀš. ·············⟧",
   "readingPlans.create.previewMore": "⟦{days, plural, one {… and # more day} other {… and # more days}} ··⟧",
   "readingPlans.create.noteFewerDays": "⟦{days, plural, one {There is only enough to read for # day.} other {There is only enough to read for # days.}} ··⟧",
   "readingPlans.create.noteSplitChapters": "⟦Ţĥéŕé åŕé ɱøŕé ðåýš ţĥåñ çĥåþţéŕš, šø šøɱé çĥåþţéŕš åŕé šþļîţ. ··················⟧",

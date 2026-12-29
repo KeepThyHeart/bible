@@ -3,7 +3,7 @@
   "menu.app.about": "⟦Åƀøüţ Ɓîƀļé ···⟧",
   "menu.app.preferences": "⟦Øþéñ Þŕéƒéŕéñçéš ····⟧",
   "menu.file.title": "⟦Ƒîļé ··⟧",
-  "menu.file.moduleManager": "⟦Øþéñ Ṁøðüļé Ṁåñåĝéŕ ·····⟧",
+  "menu.file.moduleManager": "⟦Øþéñ Ļîƀŕåŕý ···⟧",
   "menu.file.exportNotes": "⟦Ɓåçķüþ & Ŕéšţøŕé ····⟧",
   "menu.edit.title": "⟦Éðîţ ··⟧",
   "menu.edit.speech": "⟦Šþééçĥ ··⟧",
@@ -29,5 +29,7 @@
   "menu.help.about": "⟦Åƀøüţ Ɓîƀļé ···⟧",
   "menu.tools.title": "⟦Ţøøļš ··⟧",
   "menu.view.apps": "⟦Åþþš ··⟧",
-  "menu.help.sendFeedback": "⟦Šéñð Ƒééðƀåçķ… ····⟧"
+  "menu.view.showAppRail": "⟦Šĥøŵ Åþþ Ŕåîļ ···⟧",
+  "menu.help.sendFeedback": "⟦Šéñð Ƒééðƀåçķ… ····⟧",
+  "menu.file.reopenClosedTab": "⟦Ŕéøþéñ Çļøšéð Ţåƀ ·····⟧"
 }

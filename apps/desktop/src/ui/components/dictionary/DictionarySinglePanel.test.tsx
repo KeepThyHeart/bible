@@ -7,6 +7,7 @@ import { useDictionaryStore } from '../../stores/useDictionaryStore';
 import { dictionaryAPI } from '../../services/electronAPI';
 import { enT } from '../../testing/enCatalog';
 
+vi.mock('../shared/TextSizeChooser', () => ({ TextSizeChooser: () => null }));
 vi.mock('../../services/electronAPI', () => ({
   dictionaryAPI: {
     getAvailableDictionaries: vi.fn().mockResolvedValue([]),

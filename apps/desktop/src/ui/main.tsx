@@ -20,7 +20,7 @@ import { installAppCommands, APP_OPEN_PREFIX } from './apps/appCommands';
 import { installExtensionVerseActions } from './apps/verseActions';
 import { installAppSession } from './apps/appSession';
 import { publishActiveAppContext } from './apps/publishActiveApp';
-import { currentNavItems } from './apps/navPrefs';
+import { currentNavItems, currentRailAvailable } from './apps/navPrefs';
 import { resolveLabelRef } from './apps/navEntries';
 import enUi from '../../locales/en/ui.json';
 import enCommands from '../../locales/en/commands.json';
@@ -194,6 +194,7 @@ function pushMenuSpec(): void {
       keybindings: services.keybindings,
       isMac: isMacRenderer,
       allowWebRequests: useNetworkStore.getState().allowWebRequests,
+      appRailShown: currentRailAvailable() ? !usePreferencesStore.getState().appRailCollapsed : undefined,
       apps: currentNavItems('menu').map((item) => ({
         commandId: APP_OPEN_PREFIX + item.id,
         label: resolveLabelRef(item.title, (k, p) => services.i18n.t(k, p), services.i18n),
@@ -242,7 +243,10 @@ useNetworkStore.subscribe((s) => services.whenContext.set('webRequestsAllowed', 
 // View > Apps follows the registry and the user's order/hide preferences.
 appRegistry.state.subscribe(() => pushMenuSpec());
 usePreferencesStore.subscribe((s, prev) => {
-  if (s.appOrder !== prev.appOrder || s.appHidden !== prev.appHidden) pushMenuSpec();
+  if (
+    s.appOrder !== prev.appOrder || s.appHidden !== prev.appHidden ||
+    s.appSwitcher !== prev.appSwitcher || s.appRailCollapsed !== prev.appRailCollapsed
+  ) pushMenuSpec();
 });
 void useNetworkStore.getState().load();
 

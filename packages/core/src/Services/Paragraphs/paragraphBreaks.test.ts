@@ -16,9 +16,9 @@ const chapter = (book: number, ch: number, count: number, marked: number[] = [])
 const verseNumbers = (set: Set<number>) => [...set].map((id) => id % 1000).sort((a, b) => a - b);
 
 describe('shared paragraph data', () => {
-  it('has the breaks the WEB gives Proverbs 22 and 1 Corinthians 1', () => {
+  it('has the WEB breaks for 1 Corinthians 1 and the supplement for Proverbs 22', () => {
     const prov22 = chapter(20, 22, 29);
-    expect(verseNumbers(resolveParagraphStarts(prov22, 'shared'))).toEqual([17, 22, 24, 26, 28, 29]);
+    expect(verseNumbers(resolveParagraphStarts(prov22, 'shared'))).toEqual([6, 10, 13, 17, 22, 24, 26, 28, 29]);
     const cor1 = chapter(46, 1, 31);
     expect(verseNumbers(resolveParagraphStarts(cor1, 'shared'))).toEqual([4, 10, 20, 26]);
   });
@@ -42,7 +42,7 @@ describe('resolveParagraphStarts', () => {
 
   it('auto falls back to the shared set in a chapter with no markers after verse 1', () => {
     const prov22 = chapter(20, 22, 29, [1]);
-    expect(verseNumbers(resolveParagraphStarts(prov22, 'auto'))).toEqual([1, 17, 22, 24, 26, 28, 29]);
+    expect(verseNumbers(resolveParagraphStarts(prov22, 'auto'))).toEqual([1, 6, 10, 13, 17, 22, 24, 26, 28, 29]);
   });
 
   it('auto decides each chapter of a multi-chapter passage separately', () => {
@@ -55,7 +55,7 @@ describe('resolveParagraphStarts', () => {
   it('translation, shared and none', () => {
     const prov22 = chapter(20, 22, 29, [16]);
     expect(verseNumbers(resolveParagraphStarts(prov22, 'translation'))).toEqual([16]);
-    expect(verseNumbers(resolveParagraphStarts(prov22, 'shared'))).toEqual([17, 22, 24, 26, 28, 29]);
+    expect(verseNumbers(resolveParagraphStarts(prov22, 'shared'))).toEqual([6, 10, 13, 17, 22, 24, 26, 28, 29]);
     expect(resolveParagraphStarts(prov22, 'none').size).toBe(0);
   });
 });
@@ -75,5 +75,31 @@ describe('isParagraphSource', () => {
     expect(isParagraphSource('auto')).toBe(true);
     expect(isParagraphSource('bogus')).toBe(false);
     expect(isParagraphSource(undefined)).toBe(false);
+  });
+});
+
+describe('Proverbs 10-31 supplement (task 0286)', () => {
+  it('breaks Proverbs 26 where the thought changes', () => {
+    const prov26 = chapter(20, 26, 28);
+    expect(verseNumbers(resolveParagraphStarts(prov26, 'auto'))).toEqual([13, 17, 20, 23]);
+    expect(verseNumbers(resolveParagraphStarts(prov26, 'shared'))).toEqual([13, 17, 20, 23]);
+  });
+
+  it('every chapter 10-31 has at least four breaks and none at verse 1', () => {
+    for (let ch = 10; ch <= 31; ch++) {
+      const starts = [...resolveParagraphStarts(chapter(20, ch, 40), 'shared')].map((id) => id % 1000).sort((a, b) => a - b);
+      expect(starts.length, `Proverbs ${ch}`).toBeGreaterThanOrEqual(4);
+      expect(starts).not.toContain(1);
+    }
+  });
+
+  it('keeps the numerical sayings of Proverbs 30 and the acrostic couplet 31:19-20 whole', () => {
+    for (const split of [16, 19, 20, 22, 23, 25, 26, 27, 28, 30, 31]) expect(isSharedParagraphStart(vid(20, 30, split))).toBe(false);
+    expect(isSharedParagraphStart(vid(20, 31, 20))).toBe(false);
+  });
+
+  it('a translation\'s own breaks still win', () => {
+    const prov26 = chapter(20, 26, 28, [1, 5]);
+    expect(verseNumbers(resolveParagraphStarts(prov26, 'auto'))).toEqual([1, 5]);
   });
 });

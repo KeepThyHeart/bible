@@ -18,7 +18,7 @@ import { useChapterStudyData } from './useChapterStudyData';
 import { numbersNeedingLemma, resolveLemmas } from '../../services/interlinearLemma';
 import { FormattingData } from '@bible/core';
 import { HighlightedVerse } from '../highlights/HighlightRenderer';
-import { isPrefaceVerse, getSectionHeading, SectionHeadingBlock, PREFACE_TEXT_CLASSNAME } from '../bible/SectionHeading';
+import { isPrefaceVerse, getSectionHeading, SectionHeadingBlock, PrefaceLinkedText, prefaceHasLinks, PREFACE_TEXT_CLASSNAME } from '../bible/SectionHeading';
 import PaneLoadingSkeleton from '../onboarding/PaneLoadingSkeleton';
 import { useDeferredLoading } from '../../hooks/useDeferredLoading';
 import { isTextSelectionActive } from '../../utils/selectionUtils';
@@ -459,7 +459,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
                       onMouseDown={handleVerseMouseDown}
                       onClick={(e) => onVerseClick(verse.verse_id, e.shiftKey)}
                     >
-                      <span data-verse-label="">
+                      <span data-verse-label="" className="inline-block">
                         {paneVerseLabel(verseLabelMode, verse, numbering, localizer)}
                       </span>
                     </span>
@@ -514,7 +514,9 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
                       // Global Font Scale slider, which a flat `text-lg` (18px,
                       // below the pane's own 20px default) could not do.
                       <p className="study-verse-text">
-                        <HighlightedVerse
+                        {isPreface && prefaceHasLinks(verse.text_html || verse.text)
+                          ? <PrefaceLinkedText html={verse.text_html || verse.text} />
+                          : <HighlightedVerse
                           verseId={verse.verse_id}
                           verseHTML={verse.text_html || verse.text}
                           moduleId={moduleId}
@@ -522,7 +524,7 @@ const StudyModeView: React.FC<StudyModeViewProps> = ({
                           surface="study"
                           onWordMouseEnter={hoverTrigger.onWordMouseEnter}
                           onWordMouseLeave={hoverTrigger.onWordMouseLeave}
-                        />
+                        />}
                       </p>
                     )}
                     </div>

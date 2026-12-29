@@ -93,6 +93,25 @@ describe('useStudyStore', () => {
     });
   });
 
+  describe('suggestPanelsWithVerse', () => {
+    it('makes an unpinned pane follow, with no suggestion banner', () => {
+      useStudyStore.getState().initPanel(PANEL);
+      useStudyStore.getState().navigateToVerse(PANEL, GEN_1_1);
+      useStudyStore.getState().suggestPanelsWithVerse(JOHN_3_16);
+      expect(panelState().currentVerseId).toBe(JOHN_3_16);
+      expect(panelState().suggestionVerseId).toBeNull();
+    });
+
+    it('still offers the verse to a pane the user pinned', () => {
+      useStudyStore.getState().initPanel(PANEL);
+      useStudyStore.getState().navigateToVerse(PANEL, GEN_1_1);
+      useStudyStore.getState().togglePin(PANEL);
+      useStudyStore.getState().suggestPanelsWithVerse(JOHN_3_16);
+      expect(panelState().currentVerseId).toBe(GEN_1_1);
+      expect(panelState().suggestionVerseId).toBe(JOHN_3_16);
+    });
+  });
+
   describe('acceptSuggestion', () => {
     it('releases the pin and moves to the offered verse', () => {
       useStudyStore.getState().initPanel(PANEL);

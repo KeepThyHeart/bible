@@ -80,6 +80,19 @@ async function selectedIds(window: Page): Promise<number[]> {
     .map((el) => Number(el.dataset.verseId ?? '')))));
 }
 
+/** These specs drive the pop-up player; the default is the bar. Keeps whatever a profile already saved. */
+async function usePopupPlayer(window: Page): Promise<void> {
+  const set = await window.evaluate(() => {
+    if (localStorage.getItem('bible-audio-prefs')) return false;
+    localStorage.setItem('bible-audio-prefs', JSON.stringify({ v: 1, playerStyle: 'popup' }));
+    return true;
+  });
+  if (!set) return;
+  await window.reload({ waitUntil: 'commit' });
+  await window.waitForSelector('[data-testid="app-loaded"]', { timeout: 30_000 });
+  await window.waitForSelector('.dockview-tab-content', { timeout: 20_000 }).catch(() => undefined);
+}
+
 interface Rig { app: ElectronApplication; window: Page }
 
 test.describe.serial('Audio passage lists (desktop)', () => {
@@ -114,6 +127,7 @@ test.describe.serial('Audio passage lists (desktop)', () => {
     await window.waitForSelector('[data-testid="app-loaded"]', { timeout: 30_000 });
     await window.waitForSelector('.dockview-tab-content', { timeout: 20_000 }).catch(() => undefined);
     await dismissFirstRunDialog(window);
+    await usePopupPlayer(window);
     return { app, window };
   }
 

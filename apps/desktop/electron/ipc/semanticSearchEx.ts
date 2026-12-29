@@ -109,7 +109,7 @@ export async function runSemanticSearchEx(
   if (!outcome.result) {
     throw new IpcKnownError(
       'unavailable',
-      'Semantic search is not available. Install the semantic search pack from Module Manager -> Features.',
+      'Semantic search is not available. Install the semantic search pack from Library -> Features.',
     );
   }
 

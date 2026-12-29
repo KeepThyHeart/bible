@@ -4,27 +4,28 @@
 .bible-toolbar {
   display: flex;
   align-items: stretch;
-  justify-content: space-between;
-  // Large text sizes: let the button groups wrap onto a second row instead of overlapping.
+  // Narrow panes and large text sizes: wrap instead of overlapping. The controls at the start wrap one
+  // by one and the end group follows on the same row, at its inline end, so it takes a row of its own
+  // only when there is no room left beside them.
   flex-wrap: wrap;
   padding: 0;
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-color);
   flex-shrink: 0;
 
+  // No box of its own: a wrapped group would fill whole rows and push the end group below them.
   &__left {
-    display: flex;
-    align-items: stretch;
-    flex-wrap: wrap;
-    min-width: 0;
+    display: contents;
   }
 
   &__right {
     display: flex;
     align-items: stretch;
     flex-wrap: wrap;
+    justify-content: flex-end;
     flex-shrink: 0;
     max-inline-size: 100%;
+    margin-inline-start: auto;
   }
 
   &__nav {
@@ -366,9 +367,5 @@
   .bible-toolbar__right > .bible-toolbar__more > .bible-toolbar__btn {
     border-inline-end: none;
     border-inline-start: 2px solid var(--border-color);
-  }
-
-  .bible-toolbar__left {
-    flex-wrap: nowrap;
   }
 }

@@ -472,6 +472,8 @@
     "previewHeading": "‏Preview‏",
     "includeVersion": "‏Display translation (e.g., KJV)‏",
     "christInRed": "‏Words of Christ in red‏",
+    "romanNumeralRefs": "‏Link Roman-numeral references (Luke xviii. 11)‏",
+    "romanNumeralRefsHint": "‏In commentary, dictionary and book text, link references that write the chapter in Roman numerals, such as \"Luke xviii. 11\" or \"Ps. cxxi. 2\". Turn this off if it links something it should not.‏",
     "textFormat": "‏Text format‏",
     "textFormatBlockQuote": "‏Block quote‏",
     "textFormatInline": "‏Inline‏",
@@ -991,10 +993,10 @@
   },
   "apps": {
     "study": {
-      "title": "‏Study‏"
+      "title": "‏Bible‏"
     },
     "present": {
-      "title": "‏Presenter‏"
+      "title": "‏Present‏"
     },
     "games": {
       "title": "‏Games‏"

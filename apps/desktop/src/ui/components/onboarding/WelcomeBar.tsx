@@ -1,4 +1,5 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useSyncExternalStore } from 'react';
+import { appHostStore } from '../../apps/appHost';
 import { useI18n } from '../../contexts/useI18n';
 import { useOnboardingStore } from '../../stores/useOnboardingStore';
 
@@ -21,6 +22,9 @@ const WelcomeBar: React.FC = () => {
   const dismissWelcome = useOnboardingStore((s) => s.dismissWelcome);
   const startTour = useOnboardingStore((s) => s.startTour);
 
+  // The banner talks about the Bible's layout, so it waits while another app is on screen.
+  const activeApp = useSyncExternalStore(appHostStore.subscribe, () => appHostStore.getSnapshot().activeId);
+
   const handleTakeTour = useCallback(() => {
     dismissWelcome();
     startTour();
@@ -29,6 +33,7 @@ const WelcomeBar: React.FC = () => {
   // Finishing the tour is itself an answer to "what is this?", so the bar
   // retires either way rather than lingering until it is separately closed.
   if (welcomeDismissed || tourCompleted) return null;
+  if (activeApp !== null && activeApp !== 'study') return null;
 
   return (
     <div

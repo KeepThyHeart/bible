@@ -4,6 +4,7 @@ import { searchStore } from '../../stores/searchStore';
 import { commentaryStore } from '../../stores/commentaryStore';
 import { applyRedLetterSetting, tuckTrailingPunctuation } from '../../utils/verseHtml';
 import { sanitizeHtml } from '../../utils/sanitize';
+import { LinkedHeading, linkReferencesInHeading } from './LinkedHeading';
 import { buildVerseInterlinearCells } from '../../utils/interlinearRows';
 import { extractWordsWithFormatting, renderVerseWords, type ResolvedVerse } from '@bible/core/browser';
 import { StackedInterlinear, InlineInterlinear } from './InterlinearLayouts';
@@ -153,17 +154,26 @@ export function VerseRenderer({
     </div>
   ) : null;
 
+  // A literal verse 0 preface that cites references: its words are linked (no paint or interlinear on a preface).
+  const linkedPreface = isPreface && decoration?.text === undefined && !paint ? linkReferencesInHeading(textHtml) : null;
+
   // The verse's words: a module's replacement text (e.g. the Presenter's
   // tappable or highlighted words), or the verse's own markup.
   const textBody = decoration?.text !== undefined
     ? decoration.text
+    : linkedPreface
+    ? <LinkedHeading as="span" linkedHtml={linkedPreface} />
     : <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(bodyHtml()) }} />;
 
   const railEl = decoration?.rail ?? null;
 
+  const linkedHeading = sectionHeading ? linkReferencesInHeading(sectionHeading) : null;
   const headingEl = sectionHeading ? (
-    <div class="verse__section-heading">{sectionHeading}</div>
+    linkedHeading
+      ? <LinkedHeading class="verse__section-heading" linkedHtml={linkedHeading} />
+      : <div class="verse__section-heading">{sectionHeading}</div>
   ) : null;
+
 
   if (displayMode === 'study' && interlinearWords && interlinearWords.length > 0) {
     // Fail soft (and warn) when the rows cannot be trusted against this verse's

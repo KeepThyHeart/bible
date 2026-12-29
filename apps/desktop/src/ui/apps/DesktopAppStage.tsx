@@ -9,10 +9,13 @@ import { usePreferencesStore } from '../stores/usePreferencesStore';
 import PointerMenu from '../components/shared/PointerMenu';
 import { useOverlayDismissal } from '../hooks/useOverlayDismissal';
 import { useLayoutStore } from '../stores/useLayoutStore';
-import { appHostStore, getAppView, openApp, prefetchApp } from './appHost';
+import { appHostStore, appRegistry, getAppView, prefetchApp } from './appHost';
+import { AppFrame } from './AppHeader';
+import { openChosenApp } from '../services/ensureBiblePane';
 import { useNavItems, useRailMode } from './navPrefs';
 import { useNarrowApps } from './DesktopAppSwitch';
 import { resolveLabelRef, toNavEntries } from './navEntries';
+import { setRailCollapsedFromControl } from './railVisibility';
 
 /** Window event fired when the app on screen is about to be hidden, so body-level popups close. */
 export const APP_WILL_HIDE_EVENT = 'app:will-hide';
@@ -20,9 +23,19 @@ export const APP_WILL_HIDE_EVENT = 'app:will-hide';
 /** Rail icon box in px at the default UI size; the buttons are sized in app-stage.css (task 0222). */
 const RAIL_ICON_SIZE = 24;
 
+/** Every app except the Bible gets the shared header (title + "Back to Bible"). */
 const BoundView: React.FC<{ id: string }> = ({ id }) => {
+  const { t, i18n } = useI18n();
   const View = getAppView(id);
-  return View ? <View /> : null;
+  if (!View) return null;
+  if (id === 'study') return <View />;
+  const desc = appRegistry.get(id);
+  const title = desc ? resolveLabelRef(desc.title, t, i18n) : id;
+  return (
+    <AppFrame title={title} icon={desc?.icon}>
+      <View />
+    </AppFrame>
+  );
 };
 
 /**
@@ -36,7 +49,8 @@ export const DesktopAppStage: React.FC = () => {
   const railItems = useNavItems('rail');
   const mode = useRailMode();
   const narrow = useNarrowApps();
-  const showRail = !narrow && shouldShowRail(mode, railItems.length);
+  const collapsed = usePreferencesStore((s) => s.appRailCollapsed);
+  const showRail = !narrow && !collapsed && shouldShowRail(mode, railItems.length);
   const showLabels = usePreferencesStore((s) => s.appRailLabels);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const menuTrigger = useRef<HTMLElement | null>(null);
@@ -100,6 +114,7 @@ export const DesktopAppStage: React.FC = () => {
   }, [activeId]);
 
   const entries = toNavEntries(railItems, t, i18n, undefined, RAIL_ICON_SIZE);
+  const hideLabel = translateWithDefault(t, 'apps.rail.hide', 'Hide app rail');
   return (
     <>
       {showRail && (
@@ -107,11 +122,36 @@ export const DesktopAppStage: React.FC = () => {
           orientation="vertical"
           items={entries}
           activeId={activeId}
-          onSelect={(id) => { void openApp(id); }}
+          onSelect={(id) => openChosenApp(id)}
           onPrefetch={prefetchApp}
           labels={{ railLabel: translateWithDefault(t, 'apps.rail.label', 'Apps') }}
           className="app-rail"
           showLabels={showLabels}
+          footer={(
+            <button
+              type="button"
+              className="app-rail__hide"
+              title={hideLabel}
+              aria-label={hideLabel}
+              onClick={() => setRailCollapsedFromControl(true)}
+            >
+              <svg
+                className="rtl-mirror"
+                width="1.125rem"
+                height="1.125rem"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="m11 17-5-5 5-5M18 17l-5-5 5-5" />
+              </svg>
+            </button>
+          )}
           onContextMenu={(e) => { e.preventDefault(); menuTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setMenu({ x: e.clientX, y: e.clientY }); }}
         />
       )}
@@ -142,6 +182,16 @@ export const DesktopAppStage: React.FC = () => {
           >
             <span aria-hidden="true">{showLabels ? '\u2713 ' : '\u2003'}</span>
             {translateWithDefault(t, 'apps.rail.showLabels', 'Show labels')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="w-full text-start px-3 py-1 bg-transparent border-0 cursor-pointer"
+            style={{ color: 'var(--theme-text-primary)' }}
+            onClick={() => { closeMenu(); setRailCollapsedFromControl(true); }}
+          >
+            <span aria-hidden="true">{'\u2003'}</span>
+            {hideLabel}
           </button>
         </PointerMenu>
       )}

@@ -200,11 +200,15 @@ export interface ReaderToolbarItemProps {
   tabId: string;
 }
 
-export const readerToolbarItems = createSlot<ComponentType<ReaderToolbarItemProps>>();
+/** `overflowEarly`: moves into the toolbar's More menu early in a narrow pane (with History). */
+export type ReaderToolbarItem = ComponentType<ReaderToolbarItemProps> & { overflowEarly?: boolean };
 
-export function ReaderToolbarItems(props: ReaderToolbarItemProps): React.ReactElement | null {
+export const readerToolbarItems = createSlot<ReaderToolbarItem>();
+
+/** Renders the registered toolbar items of one group: the `early` ones, the rest (`false`), or all. */
+export function ReaderToolbarItems({ early, ...props }: ReaderToolbarItemProps & { early?: boolean }): React.ReactElement | null {
   useActivateOnView('bible');
-  const items = useSlot(readerToolbarItems);
+  const items = useSlot(readerToolbarItems).filter((C) => early === undefined || !!C.overflowEarly === early);
   if (items.length === 0) return null;
   return (
     <>

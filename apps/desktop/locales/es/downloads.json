@@ -11,5 +11,5 @@
   "downloads.total": "En este dispositivo: {size}",
   "downloads.empty": "Todavía no se ha descargado nada.",
   "downloads.unverified": "sin verificar",
-  "downloads.managedInModuleManager": "Se gestiona en el Administrador de módulos"
+  "downloads.managedInModuleManager": "Se gestiona en la Biblioteca"
 }

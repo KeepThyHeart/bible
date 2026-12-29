@@ -8,12 +8,15 @@ import type { IDisposable } from '../types/Command';
 import type { AppServices } from '../contexts/ContextProvider';
 import { translateWithDefault } from '../utils/translateWithDefault';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
-import { appRegistry, openApp } from './appHost';
-import { currentNavItems } from './navPrefs';
+import { appRegistry } from './appHost';
+import { openBible, openChosenApp } from '../services/ensureBiblePane';
+import { currentNavItems, currentRailAvailable } from './navPrefs';
 import { resolveLabelRef } from './navEntries';
 
 export const APP_OPEN_PREFIX = 'app.open.';
 export const APP_GO_TO_STUDY = 'app.goToStudy';
+/** Hide or show the app rail. Registered only while there is a rail to hide; no default shortcut. */
+export const APP_TOGGLE_RAIL = 'app.toggleRail';
 
 type Services = Pick<AppServices, 'registry' | 'i18n'>;
 
@@ -26,7 +29,8 @@ export function installAppCommands(services: Services): IDisposable {
 
   const rebuild = (): void => {
     const items = currentNavItems('menu');
-    const next = JSON.stringify([i18n.currentLocale, items.map((i) => [i.id, resolveLabelRef(i.title, t, i18n), i.shortcutSlot])]);
+    const hasRail = currentRailAvailable();
+    const next = JSON.stringify([i18n.currentLocale, hasRail, items.map((i) => [i.id, resolveLabelRef(i.title, t, i18n), i.shortcutSlot])]);
     if (next === signature) return;
     signature = next;
     for (const d of batch) d.dispose();
@@ -53,7 +57,20 @@ export function installAppCommands(services: Services): IDisposable {
           category,
           ...(shortcut ? { shortcut } : {}),
           handler: () => {
-            void openApp(item.id, { source: 'shortcut' });
+            openChosenApp(item.id, { source: 'shortcut' });
+          },
+        }),
+      );
+    }
+    if (hasRail) {
+      batch.push(
+        registry.register({
+          id: APP_TOGGLE_RAIL,
+          title: translateWithDefault(t, 'apps.rail.toggle', 'Show or hide the app rail'),
+          category,
+          handler: () => {
+            const { appRailCollapsed, setAppRailCollapsed } = usePreferencesStore.getState();
+            setAppRailCollapsed(!appRailCollapsed);
           },
         }),
       );
@@ -62,11 +79,11 @@ export function installAppCommands(services: Services): IDisposable {
     batch.push(
       registry.register({
         id: APP_GO_TO_STUDY,
-        title: translateWithDefault(t, 'apps.study.title', 'Study'),
+        title: translateWithDefault(t, 'apps.study.title', 'Bible'),
         category,
         shortcut: { key: 'Ctrl+Shift+0', mac: 'Cmd+Shift+0' },
         handler: () => {
-          void openApp('study', { source: 'shortcut' });
+          void openBible({ source: 'shortcut' });
         },
       }),
     );
@@ -76,7 +93,7 @@ export function installAppCommands(services: Services): IDisposable {
   const unsubs = [
     appRegistry.state.subscribe(rebuild),
     usePreferencesStore.subscribe((s, prev) => {
-      if (s.appOrder !== prev.appOrder || s.appHidden !== prev.appHidden) rebuild();
+      if (s.appOrder !== prev.appOrder || s.appHidden !== prev.appHidden || s.appSwitcher !== prev.appSwitcher) rebuild();
     }),
   ];
   const localeSub = i18n.onDidChangeLocale(rebuild);

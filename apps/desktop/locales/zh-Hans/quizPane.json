@@ -1,5 +1,5 @@
 {
-  "quizPane.openModuleManager": "打开模块管理器",
+  "quizPane.openModuleManager": "打开资料库",
   "quizPane.loadError": "无法加载测验：{message}",
   "quizPane.title": "测验",
   "quizPane.intro": "检验你对经文段落的记忆与理解。",

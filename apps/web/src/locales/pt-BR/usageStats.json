@@ -1,0 +1,11 @@
+{
+  "$schema": "../schemas/usageStats.schema.json",
+  "usageStats": {
+    "title": "Estatísticas de uso anônimas",
+    "count": "Contar minhas visitas nas estatísticas de uso anônimas",
+    "browserOptOut": "Seu navegador pede para não ser rastreado, então nada é contado.",
+    "counted": "O que é contado: visualizações de página, capítulos lidos (com a tradução), o tipo de busca, recursos abertos, tipo de dispositivo, idioma, o domínio do site de origem e país, região e cidade de visitantes da maioria dos países, tudo em totais diários.",
+    "never": "O que nunca é contado: endereços IP, texto de buscas, anotações ou destaques, contas, ou qualquer ID ou cookie. Locais com menos de um número mínimo de visitantes por dia (10 por padrão) são agrupados antes de qualquer coisa ser armazenada. O aplicativo para computador nunca envia nada.",
+    "attribution": "Dados de localização:"
+  }
+}

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import { LinkedReferenceText, linkReferencesInHeading } from './LinkedReferenceText';
 
 /**
  * Chapter prefaces and section headings (Psalm superscriptions, "The
@@ -40,6 +41,25 @@ interface SectionHeadingBlockProps {
  * verse (or paragraph) it rides on. `className` lets each call site control
  * its own spacing without affecting the shared italic/secondary look.
  */
-export const SectionHeadingBlock: React.FC<SectionHeadingBlockProps> = ({ text, className = '' }) => (
-  <div className={`text-sm italic text-text-secondary ${className}`.trim()}>{text}</div>
-);
+export const SectionHeadingBlock: React.FC<SectionHeadingBlockProps> = ({ text, className = '' }) => {
+  const classes = `text-sm italic text-text-secondary ${className}`.trim();
+  // Bible references in the heading ("(Genesis 22:1-10; Romans 5:6-11)") are links.
+  const linked = useMemo(() => linkReferencesInHeading(text), [text]);
+  return linked
+    ? <LinkedReferenceText html={text} linkedHtml={linked} className={classes} />
+    : <div className={classes}>{text}</div>;
+};
+
+/**
+ * The text of a literal verse 0 preface with its Bible references linked, or null when it has none
+ * (the caller then renders the verse as before, with highlights and indicators).
+ */
+export const PrefaceLinkedText: React.FC<{ html: string }> = ({ html }) => {
+  const linked = useMemo(() => linkReferencesInHeading(html), [html]);
+  return linked ? <LinkedReferenceText html={html} linkedHtml={linked} as="span" /> : null;
+};
+
+/** Whether a preface verse's text holds a Bible reference to link. */
+export function prefaceHasLinks(html: string): boolean {
+  return linkReferencesInHeading(html) !== null;
+}

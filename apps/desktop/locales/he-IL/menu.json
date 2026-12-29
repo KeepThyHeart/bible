@@ -3,7 +3,7 @@
   "menu.app.about": "אודות מקרא",
   "menu.app.preferences": "פתח העדפות",
   "menu.file.title": "קובץ",
-  "menu.file.moduleManager": "פתח את מנהל המודולים",
+  "menu.file.moduleManager": "פתח את הספרייה",
   "menu.file.exportNotes": "ייצא את ההערות שלי",
   "menu.edit.title": "עריכה",
   "menu.edit.speech": "דיבור",
@@ -29,5 +29,7 @@
   "menu.help.about": "אודות מקרא",
   "menu.tools.title": "כלים",
   "menu.view.apps": "אפליקציות",
-  "menu.help.sendFeedback": "שליחת משוב…"
+  "menu.view.showAppRail": "הצג את סרגל האפליקציות",
+  "menu.help.sendFeedback": "שליחת משוב…",
+  "menu.file.reopenClosedTab": "פתיחה מחדש של הכרטיסייה שנסגרה"
 }
