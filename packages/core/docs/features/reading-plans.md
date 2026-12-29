@@ -85,8 +85,34 @@ Owner `app:reading-plans` in `user_data_item`: `plans` (user plans), `snapshots`
 sync are a union). No new table; backups already cover `user_data_item`. The legacy `reading_plan*` tables in
 `UserDatabase.sql` are not used.
 
-**Web:** web is read-only for personal content until web accounts (0063) exist, so the web app does not offer
-plan progress yet; the engine is browser-safe and ready for it.
+**Web:** the web app has a Reading plans app behind the `readingPlans` flag (default off; it needs `localUserDb`, the only
+store that syncs). Stock plans only; no custom builder. Progress is the same `user_data_item` rows, so signing in to the
+same account shows the same ticks on desktop and web, and ticks made offline merge as a union when the device is back
+online. To try it, turn on `audio`, `localUserDb`, `accounts` and `readingPlans` in the site config `features`
+(or, in development, `localStorage['kth.flags'] = 'audio,localUserDb,accounts,readingPlans'`). Signed out, the plans
+still work on the device and simply do not sync.
+
+## Listen to today's reading
+
+"Listen to today's reading" (web and desktop) plays today's unread readings in order through the audio player
+(`PlanListenController` in `packages/audio`). Nothing is ticked by listening. A small device-local record
+(`kth.readingPlans.pendingListen`, never synced) keeps which readings were heard to their end; the app then asks
+"Mark today's reading as done?" with the heard readings already selected, and ticks (via `audio`) only what the user
+confirms. The question is still there after a lock, a reload or a dropped connection.
+
+Each reading starts after a pause of real silent audio (3 s, a little longer than the 2.4 s paragraph pause in the
+recordings), then its reference is spoken: a whole chapter by the recording's own intro ("John, chapter 3."), a partial
+one by the same intro with the recorded voice (the recordings hold nothing more) or the full reference
+("Job, chapter 1, verses 1 to 12.") with an on-device voice that is already downloaded. The pause is part of the played
+stream, so a locked phone keeps going. A repeated chapter or passage pauses the same way before it starts again.
+
+### Listen on your phone (QR code)
+
+On desktop, "Listen on your phone" shows a QR code made on the computer (no request is made). The link is
+`<web app>/#/@listen/1/<translation>/<passages>[/<day>[/<stock plan>]]`; everything is after the `#`, which browsers do not
+send to a server. It holds no account, name, device or enrollment id. The web app parses it strictly, caps it at 12
+passages, opens the player without sound and starts only on a tap. Progress is not tracked. The web app address comes from
+the setting `readingPlanListenWebUrl`, else the accounts server address; with neither, the pop-up says so.
 
 ## Events and scope
 
