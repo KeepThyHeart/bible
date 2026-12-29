@@ -299,7 +299,8 @@
       "keep": "Manter meu progresso",
       "clear": "Apagar",
       "clearing": "Apagando",
-      "failed": "Não foi possível apagar. Nada foi alterado. Tente de novo."
+      "failed": "Não foi possível apagar. Nada foi alterado. Tente de novo.",
+      "syncNote": "Se muitos itens forem apagados, a janela da conta pode pedir que você confirme antes de chegar aos seus outros dispositivos."
     },
     "waiting": {
       "dayToday": "hoje",
@@ -390,11 +391,11 @@
         },
         "first": {
           "events": "Qual destes acontece primeiro?",
-          "thoughts": "Qual destes vem primeiro na passagem?"
+          "thoughts": "Qual destes vem primeiro?"
         },
         "last": {
           "events": "Qual destes acontece por último?",
-          "thoughts": "Qual destes vem por último na passagem?"
+          "thoughts": "Qual destes vem por último?"
         },
         "order": {
           "events": "Coloque estes itens em ordem.",

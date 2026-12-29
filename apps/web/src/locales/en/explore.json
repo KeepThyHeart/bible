@@ -299,7 +299,8 @@
       "keep": "Keep my progress",
       "clear": "Clear",
       "clearing": "Clearing",
-      "failed": "Could not clear. Nothing was changed. Try again."
+      "failed": "Could not clear. Nothing was changed. Try again.",
+      "syncNote": "A large clear may ask you to confirm the delete in the Account dialog before it reaches your other devices."
     },
     "waiting": {
       "dayToday": "today",

@@ -82,6 +82,7 @@ describe('BadgePage with steps', () => {
     expect(document.activeElement).toBe(within(dlg).getByRole('button', { name: 'Keep my progress' }));
     expect(within(dlg).queryByLabelText('Remove my patch and stars too')).toBeNull(); // no award
     expect(dlg.textContent).toContain('In this browser. It cannot be undone.');
+    expect(dlg.textContent).not.toContain('Account dialog'); // the sync note is for signed-in users only
     fireEvent.click(within(dlg).getByRole('button', { name: 'Keep my progress' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(h.ctl.progress.steps.size).toBeGreaterThan(0);
@@ -95,6 +96,7 @@ describe('BadgePage with steps', () => {
     fireEvent.click(await screen.findByText('Clear progress and start again'));
     const dlg = await screen.findByRole('alertdialog');
     expect(dlg.textContent).toContain('On every device you are signed in on. It cannot be undone.');
+    expect(dlg.textContent).toContain('confirm the delete in the Account dialog');
     expect(dlg.textContent).toContain('Your patch stays.');
     expect(within(dlg).getByLabelText('Remove my patch and stars too')).toBeTruthy();
     expect(dlg.textContent).toMatch(/\d+ finished steps? in 1 section/);

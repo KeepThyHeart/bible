@@ -83,6 +83,7 @@ export function ClearDialog({ open, name, summary, signedIn, onClear, onClose }:
           <li>{t('explore.clear.reviews')}</li>
         </ul>
         <p>{t(signedIn ? 'explore.clear.whereAccount' : 'explore.clear.whereBrowser')}</p>
+        {signedIn ? <p class="explore-clear__sync">{t('explore.clear.syncNote')}</p> : null}
         {summary.hasAwards ? (
           <>
             <p>{stays}</p>

@@ -299,7 +299,8 @@
       "keep": "‏Keep my progress‏",
       "clear": "‏Clear‏",
       "clearing": "‏Clearing‏",
-      "failed": "‏Could not clear. Nothing was changed. Try again.‏"
+      "failed": "‏Could not clear. Nothing was changed. Try again.‏",
+      "syncNote": "‏A large clear may ask you to confirm the delete in the Account dialog before it reaches your other devices.‏"
     },
     "waiting": {
       "dayToday": "‏today‏",
@@ -390,11 +391,11 @@
         },
         "first": {
           "events": "‏Which of these happens first?‏",
-          "thoughts": "‏Which of these comes first in the passage?‏"
+          "thoughts": "‏Which of these comes first?‏"
         },
         "last": {
           "events": "‏Which of these happens last?‏",
-          "thoughts": "‏Which of these comes last in the passage?‏"
+          "thoughts": "‏Which of these comes last?‏"
         },
         "order": {
           "events": "‏Put these in order.‏",

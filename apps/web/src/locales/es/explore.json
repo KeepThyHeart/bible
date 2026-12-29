@@ -299,7 +299,8 @@
       "keep": "Conservar mi progreso",
       "clear": "Borrar",
       "clearing": "Borrando",
-      "failed": "No se pudo borrar. No se cambió nada. Inténtalo de nuevo."
+      "failed": "No se pudo borrar. No se cambió nada. Inténtalo de nuevo.",
+      "syncNote": "Si se borran muchos elementos, el cuadro de la cuenta puede pedirte que confirmes antes de que llegue a tus otros dispositivos."
     },
     "waiting": {
       "dayToday": "hoy",
@@ -390,11 +391,11 @@
         },
         "first": {
           "events": "¿Cuál de estos sucede primero?",
-          "thoughts": "¿Cuál de estos viene primero en el pasaje?"
+          "thoughts": "¿Cuál de estos viene primero?"
         },
         "last": {
           "events": "¿Cuál de estos sucede al final?",
-          "thoughts": "¿Cuál de estos viene al final del pasaje?"
+          "thoughts": "¿Cuál de estos viene al final?"
         },
         "order": {
           "events": "Pon esto en orden.",
