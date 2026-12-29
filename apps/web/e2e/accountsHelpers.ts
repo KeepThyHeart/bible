@@ -61,6 +61,8 @@ export async function signUp(page: Page, email: string): Promise<string> {
   await d.getByLabel(/Confirm/i).fill(PASSWORD);
   await d.locator('input[type=checkbox]').nth(0).check();
   await d.locator('input[type=checkbox]').nth(1).check();
+  // Notes, journal and prayers stay on the device unless "Sync my writing" is on (0235); the scenarios sync notes.
+  await d.getByLabel(/Sync my writing/).check();
   await d.getByRole('button', { name: /Create account|Sign up/i }).click();
   await d.locator('.kth-account__code-group').first().waitFor({ timeout: 90000 });
   const code = (await d.locator('.kth-account__code-group').allInnerTexts()).join('');
@@ -79,7 +81,10 @@ export async function signUp(page: Page, email: string): Promise<string> {
 /** Sign in from the dialog ("Keep me signed in" by default). */
 export async function signIn(page: Page, email: string, remember = true): Promise<void> {
   const d = await openAccount(page);
-  await d.getByLabel('Email address').fill(email);
+  // The dialog opens on the two entry points; the form is behind "Sign in".
+  const entry = d.getByRole('button', { name: 'Sign in', exact: true });
+  if (await entry.isVisible().catch(() => false) && !(await d.getByLabel(/^Email/).isVisible().catch(() => false))) await entry.click();
+  await d.getByLabel(/^Email/).fill(email);
   await d.getByLabel('Password', { exact: true }).fill(PASSWORD);
   if (remember) await d.getByLabel(/Keep me signed in/).check();
   await d.getByRole('button', { name: 'Sign in', exact: true }).click();
