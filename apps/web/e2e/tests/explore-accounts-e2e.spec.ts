@@ -6,7 +6,7 @@
  */
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { ACCOUNTS_URL } from '../ports';
-import { closeDialog, mailerLogOffset, openApp, signIn, signUp, sleep, syncNow, unlockIfLocked, verificationLinkSince, withMailerLock } from '../accountsHelpers';
+import { closeDialog, mailerLogOffset, openAccount, openApp, signIn, signUp, sleep, syncNow, unlockIfLocked, verificationLinkSince, withMailerLock } from '../accountsHelpers';
 import { armExplore, finishSection, playReviews } from '../exploreHelpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -93,10 +93,15 @@ test('Clear while signed in says it reaches every device, clears here, and sync 
   await dlg.getByRole('button', { name: 'Keep my progress' }).click();
   await expect(dlg).toHaveCount(0);
 
-  // The patch stays, and a sync after the clear completes (a large clear may wait for the delete confirmation in
-  // the Account dialog; that path is not exercised here).
+  // A clear of many rows trips the sync mass-delete brake: a sync pauses and the Account dialog asks before it
+  // deletes on the server (the clear dialog says so). The confirmation itself is not exercised here.
   await openApp(a);
-  await syncNow(a);
+  await unlockIfLocked(a);
+  const acct = await openAccount(a);
+  await acct.getByRole('button', { name: 'Sync now' }).click();
+  await expect(acct.getByText('Sync paused: many deletions')).toBeVisible({ timeout: 30000 });
+  await expect(acct.getByRole('button', { name: 'Continue' })).toBeVisible();
+  await closeDialog(a);
   await a.goto(`${ACCOUNTS_URL}/#/@explore`);
   await unlockIfLocked(a);
   await expect(earned(a)).toBeVisible({ timeout: 30000 });
