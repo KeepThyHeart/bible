@@ -253,3 +253,8 @@
 .kth-rpcal__cell[data-state="due"] { --_kth-rpcal-mark-color: var(--kth-accent); }
 .kth-rpcal__cell[data-state="upcoming"] { --_kth-rpcal-mark-color: var(--kth-border-strong); }
 .kth-rpcal__cell[data-state="rest"] { --_kth-rpcal-mark-color: var(--kth-border-strong); }
+
+.kth-rp-card__listen { display: flex; flex-wrap: wrap; gap: var(--kth-space-2); margin-block-end: var(--kth-space-2); }
+.kth-rp-listen-confirm { display: flex; flex-direction: column; gap: var(--kth-space-2); padding: var(--kth-space-3); border: 1px solid var(--kth-border); border-radius: var(--kth-radius-md, 8px); }
+.kth-rp-listen-confirm__title { margin: 0; }
+.kth-rp-listen-confirm__sub, .kth-rp-listen-confirm__intro { margin: 0; color: var(--kth-text-muted); }

@@ -33,6 +33,10 @@ export interface ReadingPlanTodayCardLabels {
   openReading: (reading: string) => string;
   /** Accessible name of the readings list. */
   readings: string;
+  /** "Listen to today's reading" (shown when `onListen` is given). */
+  listen: string;
+  /** "Listen on your phone" (shown when `onListenOnPhone` is given). */
+  listenOnPhone: string;
 }
 
 export const DEFAULT_READING_PLAN_TODAY_CARD_LABELS: ReadingPlanTodayCardLabels = {
@@ -58,6 +62,8 @@ export const DEFAULT_READING_PLAN_TODAY_CARD_LABELS: ReadingPlanTodayCardLabels 
   cancel: 'Cancel',
   openReading: (r) => `Open ${r}`,
   readings: 'Readings',
+  listen: "Listen to today's reading",
+  listenOnPhone: 'Listen on your phone',
 };
 
 const MAX_MISSED_SHOWN = 10;
@@ -74,13 +80,17 @@ export interface ReadingPlanTodayCardProps {
   onOpenPlan?: () => void;
   onShift?: () => void;
   onSwitchToFlexible?: () => void;
+  /** Listen to today's unread readings; the button shows only while one is unread. */
+  onListen?: () => void;
+  /** Open the "listen on your phone" code for today's reading. */
+  onListenOnPhone?: () => void;
   labels?: Partial<ReadingPlanTodayCardLabels>;
   dir?: 'ltr' | 'rtl';
 }
 
 export function ReadingPlanTodayCard({
   view, formatReading, trackName, percent, catchUp, onToggleReading, onToggleDay, onOpenReading, onOpenPlan, onShift,
-  onSwitchToFlexible, labels, dir,
+  onSwitchToFlexible, onListen, onListenOnPhone, labels, dir,
 }: ReadingPlanTodayCardProps) {
   const L = { ...DEFAULT_READING_PLAN_TODAY_CARD_LABELS, ...labels };
   const [confirming, setConfirming] = useState(false);
@@ -151,6 +161,12 @@ export function ReadingPlanTodayCard({
             })}
           </ul>
           <div className="kth-rp-card__footer">
+            {(onListen || onListenOnPhone) && !view.dayDone && view.readings.some((r) => !r.done) ? (
+              <div className="kth-rp-card__listen">
+                {onListen ? <button type="button" className="kth-btn kth-btn--sm kth-btn--primary" onClick={onListen}>{L.listen}</button> : null}
+                {onListenOnPhone ? <button type="button" className="kth-btn kth-btn--sm" onClick={onListenOnPhone}>{L.listenOnPhone}</button> : null}
+              </div>
+            ) : null}
             {confirmingDay ? (
               <div role="group" aria-label={L.markDayRead}>
                 <p className="kth-rp-behind__hint">{L.markDayConfirmText}</p>

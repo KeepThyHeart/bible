@@ -140,6 +140,8 @@ export type { QuizPanelProps, QuizLabels } from './components/Quiz/types';
 
 export { ReadingPlanTodayCard, DEFAULT_READING_PLAN_TODAY_CARD_LABELS } from './components/ReadingPlans/ReadingPlanTodayCard';
 export type { ReadingPlanTodayCardProps, ReadingPlanTodayCardLabels } from './components/ReadingPlans/ReadingPlanTodayCard';
+export { ReadingPlanListenConfirm, DEFAULT_READING_PLAN_LISTEN_CONFIRM_LABELS } from './components/ReadingPlans/ReadingPlanListenConfirm';
+export type { ReadingPlanListenConfirmProps, ReadingPlanListenConfirmLabels, ReadingPlanListenConfirmItem } from './components/ReadingPlans/ReadingPlanListenConfirm';
 export { ReadingPlanWeekStrip, DEFAULT_READING_PLAN_WEEK_STRIP_LABELS } from './components/ReadingPlans/ReadingPlanWeekStrip';
 export type { ReadingPlanWeekStripProps, ReadingPlanWeekStripLabels } from './components/ReadingPlans/ReadingPlanWeekStrip';
 export { ReadingPlanMonthCalendar, DEFAULT_READING_PLAN_MONTH_CALENDAR_LABELS } from './components/ReadingPlans/ReadingPlanMonthCalendar';
