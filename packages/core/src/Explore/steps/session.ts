@@ -57,7 +57,7 @@ export interface StepResult {
 
 export interface Snapshot { done: Array<[string, 0 | 1]>; position: number }
 
-interface Entry { id: string; own: boolean; base: PlayQuestion; q: PlayQuestion; misses: number; seen: boolean }
+interface Entry { id: string; own: boolean; base: PlayQuestion; q: PlayQuestion; misses: number; seen: boolean; /** The remade question for the return, shown only once it comes up again (not while the miss is on screen). */ next?: PlayQuestion }
 
 function hashId(id: string): number {
   let h = 0;
@@ -135,7 +135,7 @@ export class StepSession {
     }
     e.misses++;
     if (e.misses > MAX_RETURNS) return { right: false, returnsLater: false };
-    e.q = this.refresh(e);
+    e.next = this.refresh(e);
     this.queue.splice(Math.min(RETURN_GAP, this.queue.length), 0, e);
     return { right: false, returnsLater: true };
   }
@@ -193,6 +193,7 @@ export class StepSession {
     }
     this.cur = this.queue.shift() ?? null;
     if (!this.cur) { this._phase = 'done'; return; }
+    if (this.cur.next) { this.cur.q = this.cur.next; delete this.cur.next; }
   }
 
   private replayAnswer(id: string, right: boolean): void {
@@ -203,6 +204,7 @@ export class StepSession {
       const e = this.queue.splice(at, 1)[0]!;
       if (this.cur) this.queue.unshift(this.cur);
       this.cur = e;
+      if (e.next) { e.q = e.next; delete e.next; }
     }
     this.answer({ firstTry: right });
     this.next();

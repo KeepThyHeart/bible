@@ -203,6 +203,12 @@ describe('session', () => {
     expect(seen).toEqual([`${first.id}:1`]);
     expect(asked.find((q) => q.id === first.id)).toMatchObject({ ask: 'again 1' });
   });
+  it('the question on screen does not change under a miss: the remade one comes with the return', () => {
+    const s = mk({ own: many(8), regenerate: (q, attempt) => ({ ...q, ask: `again ${attempt}` } as PlayQuestion) });
+    const first = s.current()!;
+    s.answer({ firstTry: false });
+    expect(s.current()).toBe(first);
+  });
   it('without regenerate a choice is reshuffled and still correct', () => {
     const s = mk({ own: [playChoice('only', { choices: ['w', 'x', 'y', 'z'], correct: 2 })] });
     s.answer({ firstTry: false }); s.next();

@@ -40,7 +40,7 @@ export class StageNotOpenError extends Error {
 
 // ---------- section reviews ----------
 
-interface QEntry { id: string; base: PlayQuestion; q: PlayQuestion; misses: number }
+interface QEntry { id: string; base: PlayQuestion; q: PlayQuestion; misses: number; /** The remade question for the return: shown when it comes up again, not while the miss is on screen. */ next?: PlayQuestion }
 
 function reshuffleChoice(q: PlayQuestion, rng: Rng): PlayQuestion {
   if (q.form !== 'choice' || q.mode === 'typed' || q.choices.length < 2) return q;
@@ -85,13 +85,16 @@ export class ReviewRun {
     if (a.firstTry) { this.rightOnce.add(e.id); return { right: true, returnsLater: false }; }
     e.misses++;
     const rng = mulberry32(seedFrom(this.seed, hashId(e.id), e.misses));
-    e.q = (e.base.form === 'blanks' ? regenerateBlanks(e.base, e.misses, rng, new Lexicon(this.host.smallWords())) : null) ?? reshuffleChoice(e.base, rng);
+    e.next = (e.base.form === 'blanks' ? regenerateBlanks(e.base, e.misses, rng, new Lexicon(this.host.smallWords())) : null) ?? reshuffleChoice(e.base, rng);
     this.queue.push(e);
     return { right: false, returnsLater: true };
   }
 
   next(): PlayQuestion | null {
-    if (this.answered) { this.cur = this.queue.shift() ?? null; this.answered = false; }
+    if (this.answered) {
+      this.cur = this.queue.shift() ?? null; this.answered = false;
+      if (this.cur?.next) { this.cur.q = this.cur.next; delete this.cur.next; }
+    }
     return this.current();
   }
 
