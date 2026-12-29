@@ -229,11 +229,11 @@ const SYNONYMS: string[][] = [
   ['blessed', 'sanctified', 'hallowed', 'consecrated'],
   ['created', 'create', 'made', 'make', 'formed', 'form', 'fashioned', 'fashion'],
   ['judgment', 'justice', 'righteousness', 'equity', 'uprightness'],
-  ['forgive', 'pardon', 'spare', 'spared', 'remit'], ['preserved', 'preserve', 'saved', 'save', 'rescued', 'rescue', 'delivered', 'deliver', 'redeemed'],
+  ['forgive', 'pardon', 'spare', 'spared', 'remit'], ['preserved', 'preserve', 'saved', 'save', 'spared', 'spare', 'rescued', 'rescue', 'delivered', 'deliver', 'redeemed'],
   ['yield', 'yielding', 'bear', 'bearing', 'bringing', 'produce'],
   ['lived', 'live', 'resided', 'reside', 'dwell', 'dwelt', 'dwelling', 'inhabit', 'abode', 'sojourn'],
   ['kindness', 'favor', 'favour', 'grace', 'mercy', 'lovingkindness', 'goodness'],
-  ['anger', 'wrath', 'fury', 'rage', 'indignation'], ['lips', 'lip', 'mouth', 'tongue'],
+  ['anger', 'wrath', 'fury', 'rage', 'indignation'], ['lips', 'lip', 'mouth', 'tongue', 'tongues', 'knee', 'knees'],
   ['happen', 'happeneth', 'befall', 'occur', 'come', 'cometh', 'came', 'approach', 'goeth', 'went', 'turneth', 'returneth', 'return'],
   ['take', 'took', 'taken', 'carry', 'carried', 'carrieth', 'report', 'brought'],
   ['know', 'knew', 'known', 'perceive', 'perceived', 'see', 'saw', 'seen', 'learn', 'learned', 'hear', 'heard', 'hearken', 'heed', 'listen', 'listened', 'receive', 'received', 'understood'],
@@ -249,9 +249,11 @@ const SYNONYMS: string[][] = [
   ['sickly', 'thin', 'lean', 'gaunt', 'feeble'], ['cedars', 'cedar', 'oaks', 'oak', 'trees', 'tree', 'olive', 'olives'], ['day', 'days', 'daytime', 'daylight'],
   ['persecuted', 'persecute', 'destroy', 'destroyed', 'destroyeth', 'oppress', 'oppressed', 'oppression'],
   ['cattle', 'livestock', 'beasts', 'beast', 'creeping', 'fowl'],
+  ['truth', 'word', 'words', 'saying', 'sayings'], ['womb', 'bowels', 'belly'], ['voice', 'matter', 'report', 'tidings', 'news'],
 ];
-const GROUP_OF = new Map<string, number>();
-SYNONYMS.forEach((g, i) => g.forEach((w) => GROUP_OF.set(w, i)));
+/** A word may stand in more than one group (spare: forgive and save). */
+const GROUP_OF = new Map<string, number[]>();
+SYNONYMS.forEach((g, i) => g.forEach((w) => GROUP_OF.set(w, [...(GROUP_OF.get(w) ?? []), i])));
 const base = (w: string): string => words(w).join('');
 /** Two words that mean the same or the same kind of thing: one stem (vanity/vanities) or one synonym group. */
 export function related(a: string, b: string): boolean {
@@ -263,7 +265,7 @@ export function related(a: string, b: string): boolean {
   while (k < n && x[k] === y[k]) k++;
   if (k >= 5 || (k >= 4 && n <= 5)) return true;
   const gx = GROUP_OF.get(x), gy = GROUP_OF.get(y);
-  return gx !== undefined && gx === gy;
+  return !!gx && !!gy && gx.some((g) => gy.includes(g));
 }
 
 /** A word that holds the other (floodwaters/water, homeland/land, Gentiles/nations by group): too close to be a distractor. */
@@ -304,10 +306,15 @@ export class Phrases {
     const la = a1 !== undefined && this.two.has(`${c} ${a1}`);
     const tb = b1 !== undefined && b2 !== undefined && this.three.has(`${b1} ${b2} ${c}`);
     const ta = a1 !== undefined && a2 !== undefined && this.three.has(`${c} ${a1} ${a2}`);
-    return (lb && la && (tb || ta)) || (ta && !FUNCTION_WORDS.has(a2!)) || (tb && !FUNCTION_WORDS.has(b1!));
+    // Both neighbours attested, and one of them a content word ("every knee" / "knee should": every tongue should confess).
+    return (lb && la && (tb || ta || !FUNCTION_WORDS.has(b2!) || !FUNCTION_WORDS.has(a1!))) || (ta && !FUNCTION_WORDS.has(a2!)) || (tb && !FUNCTION_WORDS.has(b1!));
   }
 }
 const phrasesOf = new WeakMap<object, { n: number; p: Phrases }>();
+
+/** Words that may stand in a list item beside the item itself ("and your vineyards"). */
+const LIST_DET = new Set(['the', 'a', 'an', 'your', 'his', 'her', 'thy', 'thine', 'my', 'mine', 'their', 'our', 'its', 'all', 'every']);
+const POSSESSIVE = new Set(['his', 'her', 'thy', 'thine', 'your', 'my', 'their', 'our']);
 
 /** Hidden words are at least this many words apart (design-content.md: "at least 4 words apart"). */
 export const MIN_BLANK_DISTANCE = 4;
@@ -327,7 +334,7 @@ const styleAtOffset = (rich: ReturnType<typeof richOf>, pos: number) => {
 function pickMadeHidden(
   toks: Token[], text: string, rich: ReturnType<typeof richOf>, lx: { isContent(w: string): boolean }, rng: Rng, help: BlankHelp, count: number,
   o: { n?: number; avoid?: ReadonlySet<string> } = {},
-): { hidden: number[]; offs: number[] } | null {
+): { hidden: number[]; offs: number[]; all: number[] } | null {
   let off = 0;
   const offs = toks.map((t) => { const o = off; off += t.text.length; return o; });
   let ord = 0;
@@ -351,11 +358,22 @@ function pickMadeHidden(
     const gap = ordinal[y]! - ordinal[x]!;
     const between = words(text.slice(offs[x]! + toks[x]!.text.length, offs[y]!));
     if (gap <= 7 && between.some((w) => w === 'and' || w === 'nor' || w === 'or')) return true;
-    return gap <= 5 && /,/.test(text.slice(offs[x]! + toks[x]!.text.length, offs[y]!));
+    const raw = text.slice(offs[x]! + toks[x]!.text.length, offs[y]!);
+    if (gap <= 5 && /,/.test(raw)) return true;
+    // One list, however long: only links (and, nor, or, commas) and items of one or two words between the two
+    // ("seedtime and harvest, and cold and heat, ... and day and night"; "gardens and your vineyards and your fig-trees and your olive-trees").
+    const segs = raw.split(/,|\b(?:and|nor|or)\b/i);
+    return segs.length >= 3 && !/[;:.!?]/.test(raw) && segs.every((g) => words(g).filter((w) => !LIST_DET.has(w)).length <= 2);
   };
+  const prev = (i: number): string => words(text.slice(0, offs[i]!)).slice(-1)[0] ?? '';
+  const name = (i: number): boolean => /^\p{Lu}/u.test(toks[i]!.word!);
   const paired = (a: number, b: number): boolean => related(toks[a]!.word!, toks[b]!.word!)
-    || (frame(a) !== '' && frame(a) === frame(b)) || (after(a) !== '' && after(a) === after(b)) || joined(a, b);
-  if (help === 'verse') return all.length < 3 ? null : { hidden: all, offs };
+    || (frame(a) !== '' && frame(a) === frame(b)) || (after(a) !== '' && after(a) === after(b)) || joined(a, b)
+    // "the fellowship of his [sufferings] ... unto his [death]": two gaps after the same possessive swap.
+    || (POSSESSIVE.has(prev(a)) && prev(a) === prev(b))
+    // Two names in one verse often swap (Israel / Isaac as the nation): at most one name is hidden.
+    || (name(a) && name(b));
+  if (help === 'verse') return all.length < 3 ? null : { hidden: all, offs, all };
   const avoidKeys = o.avoid ?? new Set<string>();
   for (const useAvoid of avoidKeys.size ? [true, false] : [false]) {
     const cand = useAvoid ? all.filter((i) => !avoidKeys.has(base(toks[i]!.word!))) : all;
@@ -372,7 +390,7 @@ function pickMadeHidden(
       }
     }
     if (hidden.length < 2) continue;
-    return { hidden: hidden.sort((a, b) => a - b), offs };
+    return { hidden: hidden.sort((a, b) => a - b), offs, all };
   }
   return null;
 }
@@ -386,7 +404,8 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, help: Bla
   const ask = m.prompt('blanks');
   if (!ask) return null;
   for (const v of pool) {
-    if (m.used.has(`blanks-${help}:${v.id}`) || m.glued.has(v.id)) continue;
+    // Key and connected verses are handed over directly: the section's noBlank still holds for them.
+    if (m.used.has(`blanks-${help}:${v.id}`) || !m.pickable(v.id)) continue;
     const count = m.countWords(v.text);
     if (help === 'verse' && count > VERSE_HELP_MAX_WORDS) continue;
     const toks = cleanTokens(help === 'verse' ? everyWordTokens(v.text) : tokens(v.text));
@@ -406,9 +425,11 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, help: Bla
       let cached = phrasesOf.get(m.store);
       if (!cached || cached.n !== all.length) phrasesOf.set(m.store, (cached = { n: all.length, p: new Phrases(all.map((x) => x.text)) }));
       const phrases = cached.p;
-      // The words around each gap, to test what an extra would make with them.
-      const around = [...set].map((i) => ({ before: words(v.text.slice(0, offs[i]!)), after: words(v.text.slice(offs[i]! + toks[i]!.text.length)) }));
-      const bad = (w: string): boolean => answers.some((a) => sameWord(a, w) || overlaps(a, w)) || around.some((g) => phrases.fits(g.before, w, g.after));
+      // Every word that may be hidden, now or when the question is asked again after a miss (the bank keeps its
+      // extras then): an extra must not answer any of them, nor fit around any of them.
+      const fairWords = picked.all.map((i) => toks[i]!.word!);
+      const around = picked.all.map((i) => ({ before: words(v.text.slice(0, offs[i]!)), after: words(v.text.slice(offs[i]! + toks[i]!.text.length)) }));
+      const bad = (w: string): boolean => fairWords.some((a) => sameWord(a, w) || overlaps(a, w)) || around.some((g) => phrases.fits(g.before, w, g.after));
       const extra: string[] = [];
       for (const x of shuffled(near.length ? near : m.verses.filter((y) => y.id !== v.id), m.rng)) {
         if (extra.length === 2) break;
