@@ -45,6 +45,7 @@ const expectFitsScreen = async (page: Page, where: string) => {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0 || getComputedStyle(el).visibility === 'hidden') continue;
       if (el.closest('[aria-hidden="true"]') || el.closest('.audio-hidden')) continue;
+      if (el.closest('.header')) continue; // the app header (account badge) is not part of the plans screens
       if (r.right > w + 1 || r.left < -1) bad.push(`${el.tagName.toLowerCase()}.${el.className.toString().slice(0, 40)} ${Math.round(r.left)}..${Math.round(r.right)}`);
     }
     return { bad: bad.slice(0, 5), scroll: document.documentElement.scrollWidth, w };
@@ -164,7 +165,7 @@ test('the phone link opens the player on the day, signed out, and starts only on
   await shot(p, '8-phone-link-360');
   const screen = p.getByTestId('audio-player-screen');
   await expect(screen.getByRole('button', { name: /^Pause/ })).toHaveCount(0); // nothing plays before a tap
-  await p.getByTestId('audio-player-screen').getByRole('button', { name: /^Resume at/ }).click();
+  await p.getByTestId('audio-player-screen').getByRole('button', { name: /^Play$/ }).click();
   await expect(screen.getByRole('button', { name: /^Pause/ }).first()).toBeVisible({ timeout: 30000 });
   expect(await p.evaluate(() => localStorage.getItem('kth.readingPlans.pendingListen'))).toBeNull();
   await ctx.close();
@@ -177,7 +178,7 @@ test('no plans screen is wider than the phone', async () => {
   await a.getByRole('button', { name: /Psalms and Proverbs/ }).first().click();
   await expect(a.getByTestId('rp-detail')).toBeVisible();
   await expectFitsScreen(a, 'plan detail');
-  await a.getByRole('button', { name: /Back to/ }).first().click();
+  await a.getByTestId('rp-detail').getByRole('button').first().click(); // its back button
   await a.getByRole('button', { name: /^\+/ }).first().click();
   await expectFitsScreen(a, 'library');
   await a.getByRole('button', { name: /Start .*Gospels/i }).first().click();

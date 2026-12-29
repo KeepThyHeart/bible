@@ -14,6 +14,7 @@ import { AudioQuickSettings } from './AudioQuickSettings';
 import { AudioSpeedControl } from './AudioSpeedControl';
 import { AudioStatusLine } from './AudioStatusLine';
 import { AudioProgress } from './AudioProgress';
+import { AudioUpNext } from './AudioUpNext';
 import { AudioTransportButtons } from './AudioTransportButtons';
 import { AudioIcon } from './AudioIcons';
 import { AudioPassageProgress, AudioPlaylist } from './AudioPlaylist';
@@ -137,6 +138,7 @@ export const AudioPlayerPopup: React.FC = () => {
           </button>
         )}
       </div>
+      {!full && <AudioUpNext />}
       {full && (
         <>
           <div className="audio-popup__pane" ref={paneRef}>

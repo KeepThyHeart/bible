@@ -53,6 +53,7 @@ describe('listen link', () => {
     expect(audioStore.status).toBe('idle');
     expect(rig.out.loaded).toEqual([]);
     expect(audioStore.resumeOffer).not.toBeNull();
+    expect(audioStore.resumeOffer?.reason).toBe('linked'); // the player says Play, not Resume
     const bookmark = audioStore.bookmarkFor(audioStore.resumeOffer!.tabId);
     expect(bookmark?.queue).toMatchObject({ kind: 'list', passages: [{ book: 43, chapter: 3 }, { book: 19, chapter: 23 }] });
     expect(linkedListen.current).toEqual({ day: 12, plan: 'chronological-1y' });

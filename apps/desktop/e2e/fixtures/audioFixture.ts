@@ -40,6 +40,9 @@ export const FIXTURE_CHAPTERS: ReadonlyArray<{ book: number; chapter: number; ve
   { book: FIXTURE_BOOK, chapter: FIXTURE_CHAPTER, verses: FIXTURE_VERSES },
   { book: 43, chapter: 4, verses: 54 },
   { book: 19, chapter: 23, verses: 6 },
+  // Psalms 1-8 and Proverbs 1: day 1 of the "Psalms and Proverbs in a month" plan (reading-plans-listen spec).
+  ...[[1, 6], [2, 12], [3, 8], [4, 8], [5, 12], [6, 10], [7, 17], [8, 9]].map(([chapter, verses]) => ({ book: 19, chapter, verses })),
+  { book: 20, chapter: 1, verses: 33 },
 ];
 
 export function writeAudioFixture(dataDir: string): void {

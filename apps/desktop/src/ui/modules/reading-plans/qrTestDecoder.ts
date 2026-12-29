@@ -181,3 +181,8 @@ export function decodeQrSvg(svg: string, quiet = 4): string {
   }
   return decode({ version, size, modules }).text;
 }
+
+/** Reads the text out of a grid of modules (1 = dark), `size` modules a side, quiet zone not included. */
+export function decodeQrModules(size: number, modules: Uint8Array): string {
+  return decode({ version: (size - 17) / 4, size, modules }).text;
+}

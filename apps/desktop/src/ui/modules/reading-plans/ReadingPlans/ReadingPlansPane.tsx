@@ -215,7 +215,8 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
           setListenNote(null);
           void startListening(v, labels.formatReading).then(
             (r) => {
-              if (r === 'noTab') setListenNote(rpTextWith(t, 'readingPlans.listen.noTab', 'Open a Bible tab first, then listen.'));
+              if (r === 'started') audioStore.openPlayer(); // the player shows what is coming and the pauses
+              else if (r === 'noTab') setListenNote(rpTextWith(t, 'readingPlans.listen.noTab', 'Open a Bible tab first, then listen.'));
               else if (r === 'pending') {
                 setListenNote(rpTextWith(t, 'readingPlans.listen.answerFirst', 'Answer the question about your last listening first.'));
                 if (audioStore.listSession) audioStore.stop(); // paused or playing: stopping brings the question up
