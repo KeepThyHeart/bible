@@ -30,7 +30,12 @@ import { isOutsideStudy, showStudy } from '../apps/appHost';
  * to the heading of what replaced it, else the Bible pane region.
  */
 export function focusAfterSearch(kind: 'bible' | 'results' | 'back', verseId?: number): void {
+  // One chain at a time: a newer call (or the search bar going away) cancels the older one,
+  // so an old retry can never steal focus after a newer search or navigation.
+  cancelFocusAfterSearch();
+  const generation = focusChain.generation;
   const run = (attempt = 0): void => {
+    if (generation !== focusChain.generation || typeof document === 'undefined') return;
     const active = document.activeElement;
     // The action already put focus somewhere real (a dialog, another pane): leave it.
     // (Focus the region-rescue code parked on a pane while the results pane was still opening is not "real".)
@@ -44,7 +49,7 @@ export function focusAfterSearch(kind: 'bible' | 'results' | 'back', verseId?: n
         document.querySelector<HTMLElement>('[data-tour-pane="search"] [data-pane-focus]');
       // The results panel opens a moment after the search resolves.
       if (!target && attempt < 30) {
-        window.setTimeout(() => run(attempt + 1), 100);
+        focusChain.timer = window.setTimeout(() => run(attempt + 1), 100);
         return;
       }
     }
@@ -74,7 +79,21 @@ export function focusAfterSearch(kind: 'bible' | 'results' | 'back', verseId?: n
     const region = document.querySelector<HTMLElement>('[data-kth-region="pane"]');
     if (region) focusRegion(region, kind !== 'results');
   };
-  requestAnimationFrame(() => requestAnimationFrame(() => run()));
+  focusChain.frame = requestAnimationFrame(() => {
+    focusChain.frame = requestAnimationFrame(() => run());
+  });
+}
+
+/** The one running focus-return chain (see `focusAfterSearch`). */
+const focusChain: { generation: number; timer?: number; frame?: number } = { generation: 0 };
+
+/** Stops the running focus-return chain, if any. */
+export function cancelFocusAfterSearch(): void {
+  focusChain.generation++;
+  if (focusChain.timer !== undefined && typeof window !== 'undefined') window.clearTimeout(focusChain.timer);
+  if (focusChain.frame !== undefined && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(focusChain.frame);
+  focusChain.timer = undefined;
+  focusChain.frame = undefined;
 }
 
 // ============================================================================
@@ -271,6 +290,9 @@ const TopSearchBar = forwardRef<TopSearchBarHandle>(function TopSearchBar(_props
       liveSearchTimerRef.current = null;
     }
   }, []);
+
+  // The search bar going away ends any focus-return chain it started.
+  useEffect(() => cancelFocusAfterSearch, []);
 
   useEffect(() => {
     if (mode === 'search' && query.trim().length >= 3) {
