@@ -6,6 +6,7 @@
  */
 import type { WebFeatureModule } from '../moduleHost';
 import { audioManifest } from './manifest';
+import { takeListenUrl } from './listenLink';
 
 export const audioModule: WebFeatureModule = {
   manifest: audioManifest,
@@ -13,4 +14,6 @@ export const audioModule: WebFeatureModule = {
     id: 'audio',
     load: () => import('./module'),
   },
+  // The "listen on your phone" link leaves the address bar before anything else runs (see `listenLink.ts`).
+  takeUrl: takeListenUrl,
 };

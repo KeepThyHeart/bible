@@ -250,7 +250,14 @@ export class DesktopSyncService {
   private closed = false;
   /** A key rotation asked for every record to be re-encrypted; drained once the engine runs. */
   private pendingReencrypt = false;
+  private readonly appliedListeners = new Set<(changed: Sync.ChangedRow[]) => void>();
   private readonly bnWarnings = new Map<string, { path: string; reason: string }>();
+
+  /** Called after a pull committed remote changes (the UI refreshes). Returns the unsubscribe. */
+  onDataApplied(listener: (changed: Sync.ChangedRow[]) => void): () => void {
+    this.appliedListeners.add(listener);
+    return () => { this.appliedListeners.delete(listener); };
+  }
 
   constructor(private readonly d: DesktopSyncDeps) {
     this.persistent = new SafeStorageSecretStore(d.safeStorage, d.secretDir);
@@ -368,7 +375,9 @@ export class DesktopSyncService {
       status: this.status, modules: this.d.moduleResolver, adapters: [bn],
       pageSize: this.d.pageSize ?? DEFAULT_PAGE_SIZE, now: this.d.now, random: this.d.random,
       timers: this.d.engineTimers, debounceMs: this.d.debounceMs,
-      onApplied: () => { /* the UI refreshes through the app's own change events */ },
+      onApplied: (changed) => {
+        for (const l of [...this.appliedListeners]) { try { l(changed); } catch { /* a listener never breaks sync */ } }
+      },
       syncWritingDefault: false,
       onBackup: this.d.createBackup && this.d.backupsDir ? () => this.autoBackup('event') : undefined,
     });

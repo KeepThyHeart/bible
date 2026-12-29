@@ -206,6 +206,13 @@ describe('feature flags', () => {
     expect(createFeatureFlags({ site: { genealogy: true, tagGraph: true } }).isEnabled('genealogy')).toBe(true);
   });
 
+  it('readingPlans is off by default and needs localUserDb', () => {
+    expect(createFeatureFlags().isEnabled('readingPlans')).toBe(false);
+    expect(createFeatureFlags({ site: { readingPlans: true } }).isEnabled('readingPlans')).toBe(false);
+    expect(createFeatureFlags({ site: { readingPlans: true, localUserDb: true } }).isEnabled('readingPlans')).toBe(true);
+    expect(createFeatureFlags({ site: { localUserDb: true } }).isEnabled('readingPlans')).toBe(false);
+  });
+
   it('reads getters lazily', () => {
     let site: Record<string, unknown> = {};
     const flags = createFeatureFlags({ site: () => site });

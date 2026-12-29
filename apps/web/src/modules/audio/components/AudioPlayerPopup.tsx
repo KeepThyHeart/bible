@@ -25,6 +25,7 @@ import { AudioPlaylist, PlaylistButton } from './AudioPlaylist';
 import { PlaybackToggles } from './PlaybackToggles';
 import { AudioPassageProgress } from './AudioPassageProgress';
 import { AudioElsewhere } from './AudioElsewhere';
+import { ListenLinkBanner } from './ListenLinkBanner';
 import { useSources } from './useSources';
 import { sourceChipText } from './sourceChip';
 import { setAudioPlayerFocuser } from '@bible/audio';
@@ -121,6 +122,7 @@ export function AudioPlayerPopup() {
           <i class="fa-solid fa-xmark" aria-hidden="true" />
         </button>
       </div>
+      <ListenLinkBanner />
       {!idle && <AudioElsewhere />}
       <AudioStatusLine />
       {!idle && <AudioProgress />}

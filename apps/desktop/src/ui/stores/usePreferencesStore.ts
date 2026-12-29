@@ -253,6 +253,8 @@ interface PreferencesState {
   readingPlanWeekStart: ReadingPlanWeekStart;
   /** The Reading plans Agenda view last chosen (List, Week or Month); it opens there next time. */
   readingPlanAgendaView: ReadingPlanAgendaView;
+  /** The web app address used for the "Listen on your phone" code; '' means use the accounts server address. */
+  readingPlanListenWebUrl: string;
   /** Show short app names under the rail icons (task 0222 R3-12). */
   appRailLabels: boolean;
   /** The Go to Passage picker goes on to a verse grid after the chapter ("Also choose a verse"). Default off. */
@@ -291,6 +293,7 @@ interface PreferencesState {
   setReadingPlanOpenIn: (where: ReadingPlanOpenIn) => void;
   setReadingPlanWeekStart: (day: ReadingPlanWeekStart) => void;
   setReadingPlanAgendaView: (view: ReadingPlanAgendaView) => void;
+  setReadingPlanListenWebUrl: (url: string) => void;
   setAppRailLabels: (show: boolean) => void;
   setPickerVerseStep: (on: boolean) => void;
   setReferenceNumbering: (pref: ReferenceNumberingPref) => void;
@@ -325,6 +328,7 @@ interface PreferencesState {
     readingPlanOpenIn?: unknown;
     readingPlanWeekStart?: unknown;
     readingPlanAgendaView?: unknown;
+    readingPlanListenWebUrl?: unknown;
     appRailLabels?: unknown;
     pickerVerseStep?: unknown;
     referenceNumbering?: unknown;
@@ -350,6 +354,7 @@ interface PreferencesState {
     readingPlanOpenIn: ReadingPlanOpenIn;
     readingPlanWeekStart: ReadingPlanWeekStart;
     readingPlanAgendaView: ReadingPlanAgendaView;
+    readingPlanListenWebUrl: string;
     appRailLabels: boolean;
     pickerVerseStep: boolean;
     referenceNumbering: ReferenceNumberingPref;
@@ -604,6 +609,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   readingPlanOpenIn: 'tab',
   readingPlanWeekStart: 'sunday',
   readingPlanAgendaView: 'list',
+  readingPlanListenWebUrl: '',
   appRailLabels: true,
   pickerVerseStep: false,
   referenceNumbering: 'auto',
@@ -676,6 +682,11 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setReadingPlanAgendaView: (view: ReadingPlanAgendaView) => {
     set({ readingPlanAgendaView: toAgendaView(view) });
+    markSessionDirty();
+  },
+
+  setReadingPlanListenWebUrl: (url: string) => {
+    set({ readingPlanListenWebUrl: typeof url === 'string' ? url.trim().slice(0, 300) : '' });
     markSessionDirty();
   },
 
@@ -793,6 +804,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const readingPlanOpenIn: ReadingPlanOpenIn = data.readingPlanOpenIn === 'current' ? 'current' : 'tab';
     const readingPlanWeekStart: ReadingPlanWeekStart = data.readingPlanWeekStart === 'monday' ? 'monday' : 'sunday';
     const readingPlanAgendaView = toAgendaView(data.readingPlanAgendaView);
+    const readingPlanListenWebUrl = typeof data.readingPlanListenWebUrl === 'string' ? data.readingPlanListenWebUrl.trim().slice(0, 300) : '';
     const appRailLabels = typeof data.appRailLabels === 'boolean' ? data.appRailLabels : true;
     const pickerVerseStep = data.pickerVerseStep === true;
     const referenceNumbering = sanitizeReferenceNumbering(data.referenceNumbering);
@@ -813,7 +825,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     set({
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, readingPlanListenWebUrl, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     });
     applyThemeToDOM(theme);
@@ -828,13 +840,13 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, readingPlanListenWebUrl, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     } = get();
     return {
       theme, globalFontScale, uiControlFontSize, typography, advancedPaneManagerEnabled,
       searchResultsPlacement, reopenSearchTabs, rememberReadingHistory, checkUpdatesAtStartup,
-      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
+      readingPlanRolloverHour, readingPlanShowStreak, readingPlanOpenIn, readingPlanWeekStart, readingPlanAgendaView, readingPlanListenWebUrl, appRailLabels, pickerVerseStep, referenceNumbering, lastParallelVersions,
       appSwitcher, scrollbarSize, appOrder, appHidden, recentBibleVersions,
     };
   }

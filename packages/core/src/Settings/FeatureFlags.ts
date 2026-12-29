@@ -44,6 +44,10 @@ export const FEATURE_FLAGS = {
   recite: { default: true, description: 'Recite aloud and hands-free mode in Memory (on-device speech engine). On in 1.0 on desktop; the web hosts turn it off (read-only for personal content).' },
   localUserDb: { default: false, description: 'Web: keep personal content (notes, highlights, bookmarks) in a local browser database.' },
   accounts: { default: false, description: 'Accounts with end-to-end encrypted sync. Needs the web local user database.', requires: ['localUserDb'] },
+  // Web reading plans (task 0289). Trial setup: turn on `audio`, `localUserDb`, `accounts` and `readingPlans` together
+  // (site-config.json `features`, or dev `localStorage['kth.flags'] = 'audio,localUserDb,accounts,readingPlans'`).
+  // `localUserDb` is required: it is the only web store that syncs, and plans are personal content.
+  readingPlans: { default: false, description: 'Web: reading plans (today, listen, sync). Needs the web local user database; for the full trial also turn on audio and accounts.', requires: ['localUserDb'] },
   chapterNotes: { default: false, description: 'Chapter mode in the desktop notes pane (whole-chapter verse-note study). Off until reviewed.' },
   measureDrafts: { default: false, description: 'Show unreviewed (draft) weights-and-measures notes (review/dev only).' },
   usageStats: { default: false, description: 'Web only: privacy-first usage stats (daily aggregates, operator dashboard at /stats). Never used by the desktop app.' },

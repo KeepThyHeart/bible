@@ -15,3 +15,16 @@
 .verse--playing {
   background: var(--highlight-bg);
 }
+
+// The banner of a "listen on your phone" link (the player says progress is not saved).
+.audio-linked {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 3px solid var(--kth-accent, currentColor);
+  border-radius: 4px;
+  background: var(--kth-bg-subtle, rgba(127, 127, 127, 0.12));
+  font-size: 0.9em;
+}

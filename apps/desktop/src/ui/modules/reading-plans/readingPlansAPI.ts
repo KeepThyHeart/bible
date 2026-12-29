@@ -52,3 +52,17 @@ export function getReadingPlanService(): ReadingPlans.ReadingPlanService {
 export function setReadingPlanServiceForTests(s: ReadingPlans.ReadingPlanService | null): void {
   service = s;
 }
+
+/** The accounts server address saved on this computer ('' if none). Read from a local file; no network. */
+export function listenAddressFromAccounts(): Promise<string> {
+  qrClient ??= createModuleClient<ReadingPlansApi>('reading-plans');
+  return qrClient.listenAddress();
+}
+
+let qrClient: ModuleClient<ReadingPlansApi> | null = null;
+
+/** The SVG of a QR code for `text`, made by the main process. Nothing leaves the computer. */
+export function makeQrSvg(text: string): Promise<string> {
+  qrClient ??= createModuleClient<ReadingPlansApi>('reading-plans');
+  return qrClient.qr(text);
+}

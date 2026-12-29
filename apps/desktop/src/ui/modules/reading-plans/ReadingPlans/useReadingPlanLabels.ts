@@ -139,6 +139,8 @@ export function useReadingPlanLabels(): ReadingPlanLabelSet {
     cancel: t('readingPlans.card.cancel'),
     openReading: (reading) => t('readingPlans.card.openReading', { reading }),
     readings: t('readingPlans.card.readings'),
+    listen: rpTextWith(t, 'readingPlans.listen.button', "Listen to today's reading"),
+    listenOnPhone: rpTextWith(t, 'readingPlans.listen.phone.button', 'Listen on your phone'),
   }), [t]);
 
   const dayGrid = useMemo<ReadingPlanDayGridLabels>(() => {

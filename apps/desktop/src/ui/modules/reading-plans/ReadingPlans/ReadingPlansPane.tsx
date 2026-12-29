@@ -20,6 +20,10 @@ import { SettingsGroupSection } from '../../../components/PreferencesDialog/Sett
 import { usePreferencesStore } from '../../../stores/usePreferencesStore';
 import AddPlanView from './AddPlanView';
 import PlanSettingsDialog from './PlanSettingsDialog';
+import ListenConfirmHost from './ListenConfirmHost';
+import ListenQrDialog from '../ListenQrDialog';
+import { startListening } from '../planListenSession';
+import { desktopReaderPort } from '../../audio/desktopPorts';
 import type { PlanSettingsMode } from './PlanSettingsDialog';
 
 /** `APP_WILL_HIDE_EVENT` of `apps/DesktopAppStage` (not imported: the stage imports the app views). */
@@ -68,6 +72,13 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
   const [settings, setSettings] = useState<SettingsTarget>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [removeId, setRemoveId] = useState<string | null>(null);
+  const [phoneId, setPhoneId] = useState<string | null>(null);
+  const [listenNote, setListenNote] = useState<string | null>(null);
+  const todays = useReadingPlanStore((s) => s.todays);
+  const listenable = useMemo(
+    () => new Set(todays.filter((v) => ReadingPlans.listenItemsFor(v).length > 0).map((v) => v.enrollmentId)),
+    [todays],
+  );
   const focusHeading = useRef(false);
 
   const ordered = useMemo(
@@ -94,7 +105,7 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const [epoch, setEpoch] = useState(0);
   useEffect(() => {
-    const onHide = () => { setSettings(null); setRescheduleId(null); setRemoveId(null); setShowSettings(false); setView({ kind: 'home' }); setEpoch((n) => n + 1); };
+    const onHide = () => { setSettings(null); setRescheduleId(null); setRemoveId(null); setPhoneId(null); setShowSettings(false); setView({ kind: 'home' }); setEpoch((n) => n + 1); };
     window.addEventListener(APP_WILL_HIDE_EVENT, onHide);
     return () => window.removeEventListener(APP_WILL_HIDE_EVENT, onHide);
   }, []);
@@ -196,6 +207,20 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
         onAdd={() => go({ kind: 'add' })}
         onOpenSettings={openSettings}
         onRemove={setRemoveId}
+        listenable={listenable}
+        onListen={(id) => {
+          const v = todays.find((x) => x.enrollmentId === id);
+          if (!v) return;
+          setListenNote(null);
+          void startListening(v, labels.formatReading).then(
+            (r) => {
+              if (r === 'noTab') setListenNote(rpTextWith(t, 'readingPlans.listen.noTab', 'Open a Bible tab first, then listen.'));
+              else if (r === 'nothing') setListenNote(rpTextWith(t, 'readingPlans.listen.nothing', 'There is nothing left to listen to today.'));
+            },
+            (err: unknown) => setActionError(err instanceof Error ? err.message : String(err)),
+          );
+        }}
+        onListenOnPhone={setPhoneId}
       />
     );
   };
@@ -264,6 +289,8 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
         )}
       >
         {error ? <Notice tone="error">{t('readingPlans.error', { message: error })}</Notice> : null}
+        {listenNote ? <Notice tone="info" role="status">{listenNote}</Notice> : null}
+        <ListenConfirmHost />
         {undoNotice}
         {content()}
       </AppPage>
@@ -302,6 +329,14 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
             });
           }}
           onSwitchToFlexible={() => { void run(() => service.switchToFlexible(rescheduling.enrollment.id)); }}
+        />
+      ) : null}
+      {phoneId && todays.find((v) => v.enrollmentId === phoneId) ? (
+        <ListenQrDialog
+          open
+          onClose={() => setPhoneId(null)}
+          view={todays.find((v) => v.enrollmentId === phoneId)!}
+          translation={desktopReaderPort.activeTab()?.moduleAbbr ?? 'KJV'}
         />
       ) : null}
       <MessageBox

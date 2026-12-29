@@ -17,4 +17,8 @@ export interface ReadingPlansApi {
   removeEnrollment(id: string): void;
   listCompletions(enrollmentId?: string): ReadingPlans.Completion[];
   setCompletions(changes: unknown): void;
+  /** The SVG of a QR code for `text` (made here, in this process; no network). Fails when the text is too long. */
+  qr(text: string): string;
+  /** The accounts server address saved on this computer ('' if none), read from the local settings file. No network. */
+  listenAddress(): string;
 }

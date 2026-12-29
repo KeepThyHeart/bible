@@ -61,6 +61,7 @@ export function createAccountsMainModule(envOverrides: Partial<AccountsMainEnv> 
   let servicePromise: Promise<DesktopSyncService> | null = null;
   let service: DesktopSyncService | null = null;
   let unsubscribeStatus: (() => void) | null = null;
+  let unsubscribeApplied: (() => void) | null = null;
   const cleanups: Array<() => void> = [];
   let closed = false;
 
@@ -76,6 +77,9 @@ export function createAccountsMainModule(envOverrides: Partial<AccountsMainEnv> 
             }
             service = svc;
             unsubscribeStatus = svc.status.subscribe(() => ipc.send('statusChanged', svc.status.getSnapshot()));
+            unsubscribeApplied = svc.onDataApplied?.((changed) => {
+              ipc.send('dataApplied', { kinds: [...new Set(changed.map((c) => c.kind))].slice(0, 20), count: changed.length });
+            }) ?? null;
             return svc;
           })
           .catch((err: unknown) => {
@@ -126,6 +130,8 @@ export function createAccountsMainModule(envOverrides: Partial<AccountsMainEnv> 
     for (const c of cleanups.splice(0)) c();
     unsubscribeStatus?.();
     unsubscribeStatus = null;
+    unsubscribeApplied?.();
+    unsubscribeApplied = null;
     service?.close();
     service = null;
     servicePromise = null;

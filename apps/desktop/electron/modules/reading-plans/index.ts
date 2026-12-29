@@ -6,10 +6,14 @@
  * snapshots cross this boundary. Every payload is validated here. Replies use the `Result<T>`
  * envelope (added by `ModuleIpc.handle`).
  */
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { UserDataRepository, ReadingPlans } from '@bible/core';
 import { getSharedUserDb } from '../../services/sharedUserDb';
 import { initializeUserSchema } from '../../schema/userSchema';
 import { IpcKnownError } from '../../ipc/result';
+import { MAX_QR_BYTES, qrSvg } from '../../../../web/src/modules/present/lib/qr';
+import { normalizeServerUrl } from '../../services/sync/syncSettings';
 import type { FeatureMainModule } from '../FeatureMainModule';
 import type { ReadingPlansApi } from './types';
 
@@ -50,10 +54,20 @@ function key(raw: unknown, what = 'key'): string {
   return raw;
 }
 
+/** The accounts server address saved in `<userData>/sync/accounts.json`, or ''. Reads the file only; never creates it. */
+export function readAccountsServerUrl(userDataPath: string): string {
+  try {
+    const o = JSON.parse(readFileSync(join(userDataPath, 'sync', 'accounts.json'), 'utf8')) as { serverUrl?: unknown };
+    return normalizeServerUrl(o.serverUrl) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 const readingPlansModule: FeatureMainModule = {
   id: 'reading-plans',
 
-  registerIpc(ipc) {
+  registerIpc(ipc, deps) {
     const handle = <K extends keyof ReadingPlansApi>(
       method: K,
       fn: (...args: Parameters<ReadingPlansApi[K]>) => ReturnType<ReadingPlansApi[K]> | Promise<ReturnType<ReadingPlansApi[K]>>,
@@ -106,6 +120,15 @@ const readingPlansModule: FeatureMainModule = {
         return { completion: check(() => ReadingPlans.validateCompletion((c as { completion: unknown }).completion)), done: (c as { done: boolean }).done };
       });
       await (await getStore()).setCompletions(changes);
+    });
+
+    handle('listenAddress', () => readAccountsServerUrl(deps.userDataPath));
+
+    handle('qr', (text) => {
+      if (typeof text !== 'string' || text.length === 0 || new TextEncoder().encode(text).length > MAX_QR_BYTES) {
+        throw new IpcKnownError('invalid_input', 'The text is too long for a code.');
+      }
+      return qrSvg(text, { title: 'QR code to listen on your phone' });
     });
   },
 

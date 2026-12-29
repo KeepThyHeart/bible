@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import type { ReadingPlans } from '@bible/core/browser';
 import { currentRolloverHour, getReadingPlanService } from './readingPlansAPI';
 import { watchReadingDay } from './readingDayWatcher';
+import { onSyncApplied } from './syncApplied';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
 
 interface ReadingPlanState {
@@ -25,6 +26,7 @@ let unsubscribeService: (() => void) | null = null;
 let subscribedService: ReadingPlans.ReadingPlanService | null = null;
 let prefsSubscribed = false;
 let stopWatching: (() => void) | null = null;
+let stopSyncApplied: (() => void) | null = null;
 
 function subscribeOnce(refresh: () => Promise<void>): void {
   const service = getReadingPlanService();
@@ -44,6 +46,8 @@ function subscribeOnce(refresh: () => Promise<void>): void {
       void refresh();
     });
   }
+  // Ticks that arrive from account sync (another device) show up without a restart.
+  stopSyncApplied ??= onSyncApplied(() => { void refresh(); });
   // Keeps "today" fresh: refresh at the day rollover and when the window regains focus.
   stopWatching ??= watchReadingDay(() => { void refresh(); }, currentRolloverHour);
 }
@@ -76,5 +80,7 @@ export function resetReadingPlanStoreForTests(): void {
   subscribedService = null;
   stopWatching?.();
   stopWatching = null;
+  stopSyncApplied?.();
+  stopSyncApplied = null;
   useReadingPlanStore.setState({ todays: [], loading: false, loaded: false, error: null });
 }

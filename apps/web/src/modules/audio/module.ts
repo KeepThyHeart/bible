@@ -102,4 +102,6 @@ export async function activate(ctx: FeatureModuleContext): Promise<void> {
   subscriptions.push({ dispose: undo });
   // Then the saved player and places (or a marked URL), and saving from here on.
   subscriptions.push({ dispose: installAudioSession() });
+  // A "listen on your phone" link opens the player on its passages (no sound until Play is tapped).
+  void import('./listenLinkOpen').then((m) => m.openTakenListenLink()).catch((e) => console.warn('[Audio] listen link failed', e));
 }

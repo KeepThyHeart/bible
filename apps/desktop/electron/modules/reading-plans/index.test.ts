@@ -10,7 +10,10 @@ vi.mock('electron-log', () => ({ default: { info: vi.fn(), warn: vi.fn(), error:
 const db = new Database(':memory:');
 vi.mock('../../services/sharedUserDb', () => ({ getSharedUserDb: async () => makeSql(db) }));
 
-import readingPlansModule from './index';
+import readingPlansModule, { readAccountsServerUrl } from './index';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { readingPlansMainManifest } from './manifest';
 import { createModuleIpc } from '../moduleIpc';
 import { registerMainModules, closeMainModules, type MainModuleEntry } from '../mainModules';
@@ -77,11 +80,20 @@ describe('reading-plans main module', () => {
 });
 
 describe('reading-plans main module registration', () => {
-  it('registers the ten operations under module:reading-plans:*', () => {
+  it('registers the twelve operations under module:reading-plans:*', () => {
     expect([...handlers.keys()].filter((c) => c.startsWith('module:reading-plans:')).sort()).toEqual(
-      ['getPlan', 'listCompletions', 'listEnrollments', 'listPlans', 'putEnrollment', 'putPlan', 'putSnapshot', 'removeEnrollment', 'removePlan', 'setCompletions']
+      ['getPlan', 'listCompletions', 'listEnrollments', 'listenAddress', 'listPlans', 'putEnrollment', 'putPlan', 'putSnapshot', 'qr', 'removeEnrollment', 'removePlan', 'setCompletions']
         .map((m) => `module:reading-plans:${m}`),
     );
+  });
+
+  it('qr returns an SVG for short text and refuses too long or empty text', async () => {
+    const ok = await call('qr', 'https://example.org/#/@listen/1/KJV/18.1');
+    expect(ok.ok).toBe(true);
+    expect(String(ok.value)).toContain('<svg');
+    expect((await call('qr', 'x'.repeat(400))).error?.code).toBe('invalid_input');
+    expect((await call('qr', '')).error?.code).toBe('invalid_input');
+    expect((await call('qr', 42)).error?.code).toBe('invalid_input');
   });
 
   it('close() forgets the cached store', async () => {
@@ -106,5 +118,21 @@ describe('reading-plans main module registration', () => {
     const off = await run('-reading-plans');
     expect(off.load).not.toHaveBeenCalled();
     expect(off.channels).toEqual([]);
+  });
+});
+
+describe('readAccountsServerUrl', () => {
+  it('reads the saved address, and gives "" for no file, a bad file or a bad address', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rp-addr-'));
+    try {
+      expect(readAccountsServerUrl(dir)).toBe('');
+      mkdirSync(join(dir, 'sync'));
+      writeFileSync(join(dir, 'sync', 'accounts.json'), JSON.stringify({ serverUrl: 'https://bible.example.org/' }));
+      expect(readAccountsServerUrl(dir)).toBe('https://bible.example.org');
+      writeFileSync(join(dir, 'sync', 'accounts.json'), JSON.stringify({ serverUrl: 'http://example.org' }));
+      expect(readAccountsServerUrl(dir)).toBe('');
+      writeFileSync(join(dir, 'sync', 'accounts.json'), 'not json');
+      expect(readAccountsServerUrl(dir)).toBe('');
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });

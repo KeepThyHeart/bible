@@ -2,6 +2,7 @@
  * Data hook shared by the Reading plans pane views (task 0073): the user's enrollments, their
  * detail (plan, stats, statuses) and the plan library, reloaded whenever the service reports a change.
  */
+import { onSyncApplied } from '../syncApplied';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ReadingPlans } from '@bible/core/browser';
 import { currentRolloverHour, getReadingPlanService } from '../readingPlansAPI';
@@ -66,7 +67,9 @@ export function useReadingPlanData(): { data: ReadingPlanData; loaded: boolean; 
       if (event.type === 'changed') void reload();
     });
     const stopWatching = watchReadingDay(() => { void reload(); }, currentRolloverHour);
+    const stopSync = onSyncApplied(() => { void reload(); });
     return () => {
+      stopSync();
       alive.current = false;
       unsubscribe();
       stopWatching();

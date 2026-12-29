@@ -131,6 +131,11 @@
           "description": "Accounts with end-to-end encrypted sync (the sync server at /api/sync/v1 and the account screens). Needs localUserDb. Settings live in the accounts block; see docs/accounts/operator.md.",
           "default": false
         },
+        "readingPlans": {
+          "type": "boolean",
+          "description": "Web: reading plans (today's reading, Listen to today's reading, progress that syncs through accounts). Needs localUserDb. For the full trial also turn on audio and accounts.",
+          "default": false
+        },
         "usageStats": {
           "type": "boolean",
           "description": "Privacy-first usage statistics (web only; the desktop app never sends any): daily aggregate counts by country, region and city (only where at least k visitors were seen), chapters, searches and features, kept in <app state dir>/usage-stats/stats.db and shown on the operator dashboard at /stats. See the usageStats block. Needs usageStats.operatorToken and usageStats.allowIps for the dashboard.",

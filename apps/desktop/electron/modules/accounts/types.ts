@@ -125,6 +125,8 @@ export interface AccountsApi {
 
 export interface AccountsEvents {
   statusChanged: [status: Sync.SyncStatus];
+  /** A pull committed remote changes (kinds of the changed rows, at most 20, and how many). Lets screens refetch. */
+  dataApplied: [info: { kinds: string[]; count: number }];
 }
 
 /** Failure classes a handler can raise (the old `SyncIpcResult` codes). */

@@ -27,6 +27,7 @@ const deps = { userDataPath: '/tmp/x', getWindows: () => [], log: { info() {}, w
 function fakeService() {
   const status = Sync.createSyncStatusStore({ state: 'signed-out' });
   const calls: Array<[string, unknown[]]> = [];
+  const appliedListeners: Array<(c: unknown[]) => void> = [];
   const svc: Record<string, unknown> = {
     status,
     getStatus: async () => status.getSnapshot(),
@@ -34,6 +35,7 @@ function fakeService() {
     pause: vi.fn(async () => undefined),
     resume: vi.fn(),
     close: vi.fn(),
+    onDataApplied: (l: (c: unknown[]) => void) => { appliedListeners.push(l); return () => undefined; },
     fail: undefined,
   };
   for (const m of ACCOUNTS_API_METHODS) {
@@ -44,7 +46,7 @@ function fakeService() {
       return { ok: m };
     };
   }
-  return { svc: svc as unknown as DesktopSyncService & { fail?: unknown }, calls, status };
+  return { svc: svc as unknown as DesktopSyncService & { fail?: unknown }, calls, status, appliedListeners };
 }
 
 function setup(over: Partial<Parameters<typeof createAccountsMainModule>[0]> = {}) {
@@ -85,6 +87,15 @@ describe('accounts main module', () => {
     expect(await s.handlers.get('status')!()).toEqual({ state: 'signed-out', pending: 0, opaque: 0 });
     await s.handlers.get('info')!();
     expect(s.createService).toHaveBeenCalledTimes(1);
+    s.mod.close?.();
+  });
+
+  it('pushes dataApplied to the window when a pull applied rows', async () => {
+    const s = setup({ resumeDelayMs: 60_000 });
+    await s.handlers.get('status')!();
+    s.appliedListeners[0]([{ kind: 'user_data_item', localKey: 'a', deleted: false }, { kind: 'user_data_item', localKey: 'b', deleted: false }]);
+    const sent = s.sent.find((m) => m.name === 'dataApplied');
+    expect(sent?.args[0]).toEqual({ kinds: ['user_data_item'], count: 2 });
     s.mod.close?.();
   });
 

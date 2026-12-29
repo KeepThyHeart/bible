@@ -25,6 +25,7 @@ import { annotationsModule } from './annotations/binding';
 import { memoryWebModule } from './memory/binding';
 import { accountsModule } from './accounts/binding';
 import { usageStatsModule } from './usage-stats/binding';
+import { readingPlansModule } from './reading-plans/binding';
 
 const plain = ([manifest, binding]: readonly [FeatureModuleManifest, FeatureModuleBinding?]): WebFeatureModule => ({ manifest, binding });
 
@@ -48,6 +49,7 @@ export const BUILTIN_MODULES: readonly WebFeatureModule[] = [
   usageStatsModule,
   memoryWebModule, // flag `localUserDb` (off by default): web Memory needs the local user database
   accountsModule,
+  readingPlansModule, // flag `readingPlans` (off by default; needs `localUserDb`): reading plans and Listen to today's reading
 ];
 
 /** Let modules take handoff secrets out of the URL before anything else runs (see `WebFeatureModule.takeUrl`). */

@@ -28,6 +28,7 @@ import { AudioPlaylist, PlaylistButton } from './AudioPlaylist';
 import { PlaybackToggles } from './PlaybackToggles';
 import { AudioPassageProgress } from './AudioPassageProgress';
 import { AudioElsewhere } from './AudioElsewhere';
+import { ListenLinkBanner } from './ListenLinkBanner';
 import { AudioSpeedControl } from './AudioSpeedControl';
 import { AudioTimerButton } from './AudioTimer';
 import { AudioOfferPanel, useOfferTitle } from './AudioOfferPanel';
@@ -91,6 +92,7 @@ export function AudioPlayerScreen() {
         <span class="audio-screen__top-spacer" aria-hidden="true" />
       </div>
 
+      <ListenLinkBanner />
       {!idle && <AudioElsewhere />}
       {!idle && <AudioVersePane variant="phone" />}
       <AudioStatusLine />

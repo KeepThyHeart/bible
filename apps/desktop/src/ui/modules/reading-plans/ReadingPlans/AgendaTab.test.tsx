@@ -27,7 +27,7 @@ const onOpenSettings = vi.fn();
 const onRemove = vi.fn();
 
 /** The Agenda tab over the real service: data from `useReadingPlanData`, ticks written through the service. */
-function Harness(props: { weekStart?: 0 | 1 }) {
+function Harness(props: { weekStart?: 0 | 1; listen?: { onListen: (id: string) => void; onListenOnPhone: (id: string) => void } }) {
   const labels = useReadingPlanLabels();
   const { data, loaded } = useReadingPlanData();
   const service = getReadingPlanService();
@@ -53,6 +53,9 @@ function Harness(props: { weekStart?: 0 | 1 }) {
       onAdd={onAdd}
       onOpenSettings={onOpenSettings}
       onRemove={onRemove}
+      listenable={props.listen ? new Set(data.enrollments.map((e) => e.id)) : undefined}
+      onListen={props.listen?.onListen}
+      onListenOnPhone={props.listen?.onListenOnPhone}
     />
   );
 }
@@ -109,6 +112,29 @@ describe('AgendaTab', () => {
     onAdd.mockClear(); onOpenSettings.mockClear(); onRemove.mockClear();
   });
   afterEach(() => { uninstallTestService(); window.localStorage.clear(); });
+
+  describe('listen buttons', () => {
+    it('show Listen and Listen on your phone for a plan with something to hear, and call back with its id', async () => {
+      const { service } = installTestService();
+      const a = await service.startPlan('stock:gospels-30', { pacing: 'fixed' });
+      const onListen = vi.fn(); const onListenOnPhone = vi.fn();
+      const user = userEvent.setup();
+      render(<Harness listen={{ onListen, onListenOnPhone }} />);
+      await screen.findByTestId('agenda-plans');
+      await user.click(within(panel(GOSPELS)).getByRole('button', { name: "Listen to today's reading" }));
+      await user.click(within(panel(GOSPELS)).getByRole('button', { name: 'Listen on your phone' }));
+      expect(onListen).toHaveBeenCalledWith(a.id);
+      expect(onListenOnPhone).toHaveBeenCalledWith(a.id);
+    });
+
+    it('are absent without the callbacks', async () => {
+      const { service } = installTestService();
+      await service.startPlan('stock:gospels-30', { pacing: 'fixed' });
+      render(<Harness />);
+      await screen.findByTestId('agenda-plans');
+      expect(screen.queryByTestId('agenda-listen')).toBeNull();
+    });
+  });
 
   describe('plan panels', () => {
     it('one panel per plan: a progress ring, the plan name (opens it) and how it stands', async () => {

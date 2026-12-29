@@ -1,0 +1,32 @@
+// Reading plans page (`#/@reading-plans`): one column, phone first (360 px), no fixed widths.
+.rp-app {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  background: var(--kth-bg, transparent);
+  color: var(--kth-text, inherit);
+}
+
+.rp-list, .rp-add, .rp-detail, .rp-confirm, .rp-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kth-space-3, 0.75rem);
+  min-width: 0;
+}
+
+.rp-empty { align-items: center; text-align: center; padding-block: var(--kth-space-6, 1.5rem); }
+.rp-back { align-self: flex-start; }
+.rp-other { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kth-space-2, 0.5rem); }
+.rp-other__status { color: var(--kth-text-muted, inherit); font-size: 0.9em; }
+.rp-detail__title, .rp-detail__day { margin: 0; }
+.rp-stats { margin: 0; padding: 0; list-style: none; color: var(--kth-text-muted, inherit); font-size: 0.9em; }
+.rp-actions { display: flex; flex-wrap: wrap; gap: var(--kth-space-2, 0.5rem); }
+.rp-sheet__body { display: flex; flex-direction: column; gap: var(--kth-space-3, 0.75rem); padding: var(--kth-space-3, 0.75rem); }
+.rp-choices { display: flex; flex-direction: column; gap: var(--kth-space-3, 0.75rem); margin: 0; padding: 0; list-style: none; }
+.rp-choice { display: flex; flex-direction: column; align-items: flex-start; gap: var(--kth-space-1, 0.25rem); }
+.rp-choice__hint { color: var(--kth-text-muted, inherit); font-size: 0.9em; }
+.rp-pacing { display: flex; flex-direction: column; gap: var(--kth-space-2, 0.5rem); border: 0; margin: 0; padding: 0; }
+.rp-pacing__opt { display: flex; align-items: flex-start; gap: var(--kth-space-2, 0.5rem); }

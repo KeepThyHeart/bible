@@ -428,5 +428,6 @@
   "readingPlans.listen.player.headingDay": "Day {day}",
   "readingPlans.listen.player.start": "Tap Play to start.",
   "readingPlans.listen.link.invalid": "This listening link is not valid.",
-  "readingPlans.listen.link.audioOff": "Audio is not turned on for this site."
+  "readingPlans.listen.link.audioOff": "Audio is not turned on for this site.",
+  "readingPlans.listen.link.translation": "This translation is not available here. Playing {translation} instead."
 }

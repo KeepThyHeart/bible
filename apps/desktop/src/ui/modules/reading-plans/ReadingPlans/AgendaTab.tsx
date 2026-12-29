@@ -47,6 +47,11 @@ export interface AgendaTabProps {
   onOpenSettings: (enrollmentId: string) => void;
   /** Remove the plan (the caller asks first). */
   onRemove: (enrollmentId: string) => void;
+  /** Plans with an unread reading today that can be listened to (the Listen buttons show for these only). */
+  listenable?: ReadonlySet<string>;
+  /** Listen to today's reading (given with `onListenOnPhone` and `listenable`). */
+  onListen?: (enrollmentId: string) => void;
+  onListenOnPhone?: (enrollmentId: string) => void;
 }
 
 type AgendaView = ReadingPlanAgendaView;
@@ -112,7 +117,7 @@ function dayReadings(s: Shared, p: AgendaPlan, day: number, opts: { compact?: bo
 }
 
 const AgendaTab: React.FC<AgendaTabProps> = (props) => {
-  const { plans, labels, todayDate, onToggleReading, onOpenReading, onViewPlan, onReschedule, onAdd, onOpenSettings, onRemove } = props;
+  const { plans, labels, todayDate, onToggleReading, onOpenReading, onViewPlan, onReschedule, onAdd, onOpenSettings, onRemove, listenable, onListen, onListenOnPhone } = props;
   const { t } = useI18n();
   const tx: Tx = (key, fallback, params = {}) => rpTextWith(t, key, fallback, params);
   // Days ticked on a panel lately (`enrollmentId:day` -> until when they stay shown), so they do not vanish at once.
@@ -277,6 +282,20 @@ const AgendaTab: React.FC<AgendaTabProps> = (props) => {
               </>
             ))}
           </section>
+        ) : null}
+        {listenable?.has(id) && (onListen || onListenOnPhone) ? (
+          <div className="flex flex-wrap gap-sm" data-testid="agenda-listen">
+            {onListen ? (
+              <button type="button" className="kth-btn kth-btn--sm" onClick={() => onListen(id)}>
+                {tx('readingPlans.listen.button', "Listen to today's reading")}
+              </button>
+            ) : null}
+            {onListenOnPhone ? (
+              <button type="button" className="kth-btn kth-btn--sm" onClick={() => onListenOnPhone(id)}>
+                {tx('readingPlans.listen.phone.button', 'Listen on your phone')}
+              </button>
+            ) : null}
+          </div>
         ) : null}
         {ahead.length > 0 ? (
           <div className="flex flex-col gap-sm" data-testid="agenda-ahead">
