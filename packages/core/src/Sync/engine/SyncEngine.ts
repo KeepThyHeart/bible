@@ -726,9 +726,11 @@ export class SyncEngine {
 
   /** The user confirmed the held deletes: the next run (started now) skips that direction's brake. */
   async confirmDeletes(direction: 'send' | 'receive'): Promise<SyncResult> {
-    if (this.running) await this.running;
+    // Set the override first: a run queued behind the one in flight (`again`) starts the moment that one ends, and
+    // must take the confirmation, or it trips the brake again and the alert comes back.
     if (direction === 'send') this.next.sendOk = true; else { this.next.recvMode = 'confirm'; this.clearRecvPause(); }
     this.o.status.set({ paused: undefined });
+    if (this.running) await this.running;
     return this.syncNow();
   }
 
@@ -739,10 +741,10 @@ export class SyncEngine {
 
   /** Receive brake: apply the held page but keep my copies of the braked rows (pushed again next, resurrecting them). */
   async keepMine(): Promise<SyncResult> {
-    if (this.running) await this.running;
     this.next.recvMode = 'keepMine';
     this.clearRecvPause();
     this.o.status.set({ paused: undefined });
+    if (this.running) await this.running;
     return this.syncNow();
   }
 

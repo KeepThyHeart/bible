@@ -280,6 +280,22 @@ describe('SyncEngine 0235: mass-delete brake (section 5, 14 B1)', () => {
     expect(a.status.getSnapshot().paused).toBeUndefined();
   });
 
+  it('send: Continue pressed while a queued rerun is about to start still lets the held deletes through', async () => {
+    const { server, a } = await synced(30);
+    a.db.execute('DELETE FROM user_cross_reference WHERE user_xref_id <= 26');
+    await a.engine.syncNow();
+    expect(a.status.getSnapshot().paused).toMatchObject({ direction: 'send', deletes: 26 });
+    // A run is in flight and a local edit queued a rerun (`again`) behind it.
+    const inflight = a.engine.syncNow();
+    (a.engine as unknown as { again: boolean }).again = true;
+    await a.engine.confirmDeletes('send');
+    await inflight;
+    expect([...server.rows.values()].filter((r) => r.deleted)).toHaveLength(26);
+    expect(a.status.getSnapshot().paused).toBeUndefined();
+    await a.engine.syncNow();                     // a second sync does not bring the alert back
+    expect(a.status.getSnapshot().paused).toBeUndefined();
+  });
+
   it('send: >= 5 and > 10 % of a kind trips; keepDeleted rebuilds the held roots and their children, clean', async () => {
     const { server, a } = pair();
     const ids: number[] = [];
