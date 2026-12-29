@@ -18,8 +18,10 @@ test('earn the patch signed out at phone width, keep it over a reload, Stop and 
   await page.goto('/#/@explore');
   await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible({ timeout: 30_000 });
 
-  // Work on it: the card moves to "Working on".
+  // Work on it: the badge page opens (to look through the sections first), and Home lists it under "Working on".
   await page.getByRole('button', { name: 'Work on John tour (test)' }).click();
+  await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible();
+  await page.goBack();
   await expect(page.getByRole('button', { name: 'Stop working on John tour (test)' })).toBeVisible();
 
   // The required section and one elective from each group.
@@ -42,6 +44,8 @@ test('earn the patch signed out at phone width, keep it over a reload, Stop and 
 
   // Work on it again for the silver star, then Stop and Undo.
   await earned.getByRole('button', { name: 'Work on John tour (test)' }).click();
+  await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible();
+  await page.goBack();
   await page.getByRole('button', { name: 'Stop working on John tour (test)' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Stopped working on' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();

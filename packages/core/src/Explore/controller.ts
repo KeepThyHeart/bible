@@ -31,7 +31,7 @@ import { makeExploreItem } from './generators';
 import type { ExploreItem, ExploreTextPort, GenResult } from './generators';
 import { awardFor, planReview, scoreReview } from './review';
 import type { ReviewPlan, ReviewResult } from './review';
-import { badgeAction, nextLevel, playableActivities, readyLevel, sectionStatus } from './rules';
+import { badgeAction, nextLevel, playableActivities, readyLevel, sectionRowsWithoutSteps, sectionStatus } from './rules';
 import type { BadgeAction } from './rules';
 import type { ExploreProgressStore } from './store';
 import { activityKey, awardKey, emptyProgress, isKnownKind, sectionKey, stageKey } from './types';
@@ -43,7 +43,8 @@ import type { HomeLists } from './workingOn';
 import type { RoundedProgress } from './rounds';
 import { buildBadgeModel, buildHomeModel, buildSectionModel } from './models';
 import type { BadgeModel, HomeModel, SectionModel } from './models';
-import { canTestOutStep, openStepRun, probeSkippedSteps, stepResumeInfo } from './stepRun';
+import { canTestOutStep, forgetStepPlace, openStepRun, probeSkippedSteps, stepPlacesInfo, stepResumeInfo } from './stepRun';
+import type { StepPlaceInfo } from './stepRun';
 import type { StepRun, StepRunOptions } from './stepRun';
 import { ReviewSitting, awardFromStages, dueReviews, openReviewRun, openStageRun } from './reviewRun';
 import type { DueReview, ReviewRun, StageRun } from './reviewRun';
@@ -150,6 +151,8 @@ export class ExploreController implements RunHost {
   /** @internal Re-read the progress from the store. */
   async refresh(): Promise<void> {
     this.progress = await this.deps.store.load();
+    // A synced-in section row of the older activity flow is not a completion (see `sectionRowsWithoutSteps`; the row is only ignored, never deleted).
+    for (const k of sectionRowsWithoutSteps(this.badges.map((b) => b.def), this.progress)) this.progress.sections.delete(k);
     this.changed();
   }
   /** @internal */
@@ -225,6 +228,7 @@ export class ExploreController implements RunHost {
         this.deps.loadBadges(language), this.deps.store.load(), this.deps.store.loadSettings(),
       ]);
       this.badges = badges; this.progress = progress; this.settings = settings;
+      for (const k of sectionRowsWithoutSteps(badges.map((b) => b.def), progress)) progress.sections.delete(k);
       await this.repairAwards().catch(() => undefined);
       this.state = 'ready';
     } catch (e) {
@@ -455,6 +459,16 @@ export class ExploreController implements RunHost {
     const sec = this.badge(badgeKey)?.def.sections.find((s) => s.key === sectionKeyName);
     if (!sec?.steps?.length) return null;
     return stepResumeInfo(this, badgeKey, sec, await this.sectionContent(badgeKey, sectionKeyName).catch(() => null));
+  }
+  /** Every step of a section left part-way ("8 of 20"), newest first. */
+  async stepPlaces(badgeKey: string, sectionKeyName: string): Promise<StepPlaceInfo[]> {
+    const sec = this.badge(badgeKey)?.def.sections.find((s) => s.key === sectionKeyName);
+    if (!sec?.steps?.length) return [];
+    return stepPlacesInfo(this, badgeKey, sec, await this.sectionContent(badgeKey, sectionKeyName).catch(() => null));
+  }
+  /** "Start over" in a half-finished step: its kept place is forgotten. Open the step again for a fresh run. */
+  async startStepOver(badgeKey: string, sectionKeyName: string, stepKeyName: string): Promise<void> {
+    await forgetStepPlace(this, badgeKey, sectionKeyName, stepKeyName);
   }
 
   // ---- reviews and stages ----

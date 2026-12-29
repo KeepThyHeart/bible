@@ -56,9 +56,18 @@
 
 .kth-explore-q__slot-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--kth-space-2); }
 .kth-explore-q__seq-row { display: flex; align-items: center; gap: var(--kth-space-2); min-block-size: 3rem; padding-block: 3px; padding-inline: var(--kth-space-1); border: 1px solid var(--kth-border-strong); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); }
-.kth-explore-q__seq-row--dragging { z-index: 1; opacity: 0.85; box-shadow: var(--kth-shadow); }
-.kth-explore-q__seq-text { flex: 1 1 auto; overflow-wrap: anywhere; }
-.kth-explore-q__handle { flex: none; padding-inline: var(--kth-space-1); color: var(--kth-text-muted); cursor: grab; touch-action: none; user-select: none; }
+.kth-explore-q__seq-list { position: relative; }
+.kth-explore-q__seq-list--dragging { user-select: none; -webkit-user-select: none; }
+.kth-explore-q__seq-row--dragging { position: relative; z-index: 2; background: var(--kth-surface); box-shadow: var(--kth-shadow); cursor: grabbing; }
+@media (pointer: fine) { .kth-explore-q__seq-row--movable { cursor: grab; } .kth-explore-q__seq-row--movable :is(button) { cursor: pointer; } }
+.kth-explore-q__seq-body { flex: 1 1 auto; min-inline-size: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.kth-explore-q__seq-text { overflow-wrap: anywhere; line-height: 1.45; }
+.kth-explore-q__more { padding: 2px 0; border: 0; background: none; color: var(--kth-accent); font: inherit; font-size: 0.875em; text-decoration: underline; cursor: pointer; min-block-size: 1.75rem; }
+.kth-explore-q__more:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: 2px; border-radius: 2px; }
+/* The handle: a full-height strip, wide enough for a finger; only it stops the page from scrolling on touch. */
+.kth-explore-q__handle { flex: none; align-self: stretch; display: flex; align-items: center; justify-content: center; min-inline-size: 2rem; margin-block: -3px; color: var(--kth-text-muted); font-size: 1.15em; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.kth-explore-q__arrows { flex: none; display: flex; gap: var(--kth-space-1); }
+.kth-explore-q__seq-list--tall .kth-explore-q__arrows { flex-direction: column; }
 .kth-explore-q__arrow { flex: none; min-inline-size: 2.5rem; min-block-size: 2.5rem; }
 
 .kth-explore-q__feedback { padding: var(--kth-space-3); border-radius: var(--kth-radius); border: 1px solid var(--kth-border-strong); }

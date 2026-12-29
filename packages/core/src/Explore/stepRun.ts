@@ -26,6 +26,7 @@ import { dayIndex } from './pacing';
 import { sectionKey, stepKey } from './types';
 import type { ResumeRow, SectionDef, StepDef } from './types';
 import { hashId } from './stages';
+import { dropStepPlace, sectionPlaces, stepPlace, stepPlaceKey } from './places';
 
 export type StepMode = 'normal' | 'replay' | 'testout';
 export interface StepRunOptions {
@@ -74,7 +75,7 @@ class SetSession {
   get phase(): StepPhase { return this.i >= this.qs.length ? 'done' : 'main'; }
   current(): PlayQuestion | null { return this.qs[this.i] ?? null; }
   info(): { own: boolean; returning: boolean; carry: boolean } | null { return this.current() ? { own: true, returning: false, carry: false } : null; }
-  counter(): { position: number; total: number } { return { position: Math.min(this.qs.length, this.i + 1), total: this.qs.length }; }
+  counter(): { position: number; total: number; done: number } { return { position: Math.min(this.qs.length, this.i + 1), total: this.qs.length, done: Math.min(this.qs.length, this.i + (this.answered ? 1 : 0)) }; }
   answer(a: PlayAnswer): Feedback {
     if (this.answered || !this.current()) return { right: false, returnsLater: false };
     this.answered = true;
@@ -131,8 +132,8 @@ export class StepRun {
   current(): PlayQuestion | null { return this.session.current(); }
   /** Own question, carry-in or one coming back. */
   info(): { own: boolean; returning: boolean; carry: boolean } | null { return this.session.info(); }
-  /** "question 7 of 13": own questions only; returns and carry-ins do not move it. */
-  counter(): { position: number; total: number } { return this.session.counter(); }
+  /** "question 7 of 13": the total is fixed at open (carry-ins included); returns do not move it. `done`: distinct questions answered. */
+  counter(): { position: number; total: number; done: number } { return this.session.counter(); }
   result(): StepResult { return this.session.result(); }
 
   /** Report the current question. The resume row of a normal run is written in the background. */
@@ -148,11 +149,11 @@ export class StepRun {
 
   private queueResume(s: StepSession): void {
     const row = s.toResumeRow({ at: this.host.nowIso(), revision: this.meta.revision, bible: this.meta.bible, ...(this.host.testing ? { test: true as const } : {}) });
-    const key = sectionKey(this.badge, this.section);
-    this.host.progress.resume.set(key, row);
+    // One place per step, so leaving this step for another keeps both.
+    this.host.progress.resume.set(stepPlaceKey(this.badge, this.section, this.step), row);
     const { at: _at, test: _test, ...rest } = row;
     void _at; void _test;
-    this.chain = this.chain.then(() => this.host.store.saveResume(this.badge, this.section, rest, writeOpts(this.host))).catch(() => { /* best effort: the run goes on */ });
+    this.chain = this.chain.then(() => this.host.store.saveResume(this.badge, `${this.section}/${this.step}`, rest, writeOpts(this.host))).catch(() => { /* best effort: the run goes on */ });
   }
 
   /** Write what this run earned. Needs a finished run (a skipped run is always finished). Safe to call twice. */
@@ -210,8 +211,8 @@ export class StepRun {
       await this.once.run('run', () => h.store.saveRun(this.badge, this.section, this.step, { n: (prev?.n ?? 0) + 1, last: this.meta.ids }, wo));
       if (this.mode === 'normal') {
         await this.recordMisses(r);
-        await h.store.deleteResume(this.badge, this.section);
-        h.progress.resume.delete(sectionKey(this.badge, this.section));
+        await h.store.deleteStepResume(this.badge, this.section, this.step);
+        dropStepPlace(h.progress, this.badge, this.section, this.step);
       }
     }
     await h.refresh();
@@ -243,22 +244,69 @@ export function canTestOutStep(h: RunHost, badge: string, sec: SectionDef, step:
   return testOutAllowed(h.testOutLast(badge, sec.key, step.key), h.nowIso(), (iso) => dayIndex(iso, h.tz)) || h.testing;
 }
 
-/** The half-finished step of a section, for "Continue step 4, question 7 of 13". Null when there is none. */
-export function stepResumeInfo(h: RunHost, badge: string, sec: SectionDef, content: SectionContent | null): { step: string; position: number; total: number; verdict: ResumeVerdict } | null {
-  const row = h.progress.resume.get(sectionKey(badge, sec.key));
-  if (!row || !sec.steps?.some((s) => s.key === row.step) || h.progress.steps.has(stepKey(badge, sec.key, row.step))) return null;
+export interface StepPlaceInfo { step: string; position: number; total: number; verdict: ResumeVerdict }
+
+/** The steps of a section left part-way, newest first: "8 of 20" each. Finished steps are left out. */
+export function stepPlacesInfo(h: RunHost, badge: string, sec: SectionDef, content: SectionContent | null): StepPlaceInfo[] {
+  const open = (sec.steps ?? []).map((s) => s.key).filter((k) => !h.progress.steps.has(stepKey(badge, sec.key, k)));
+  return sectionPlaces(h.progress, badge, sec.key, open).map(({ row }) => placeInfo(h, sec, content, row));
+}
+
+/** The latest half-finished step of a section, for "Continue step 4, question 7 of 13". Null when there is none. */
+export function stepResumeInfo(h: RunHost, badge: string, sec: SectionDef, content: SectionContent | null): StepPlaceInfo | null {
+  return stepPlacesInfo(h, badge, sec, content)[0] ?? null;
+}
+
+function placeInfo(h: RunHost, sec: SectionDef, content: SectionContent | null, row: ResumeRow): StepPlaceInfo {
+  const verdict = content ? resumeCompat(row, { revision: content.revision, bible: h.translation(), writtenIds: content.questions.map((q) => q.key) }) : 'resume';
+  if (row.total !== undefined && row.ids && verdict === 'resume') {
+    // Rows written since round 3 know the run's own and carry-in ids and its fixed total.
+    const inRun = new Set([...row.ids, ...(row.carry ?? [])]);
+    const answered = new Set(row.done.map(([id]) => id).filter((id) => inRun.has(id))).size;
+    return { step: row.step, position: Math.min(row.total, answered), total: row.total, verdict };
+  }
   const mine = new Set(content?.questions.filter((q) => q.step === row.step).map((q) => q.key) ?? []);
   const seen = new Set(row.done.map(([id]) => id).filter((id) => mine.has(id) || id.includes('.')));
-  const stepDef = sec.steps.find((s) => s.key === row.step)!;
+  const stepDef = sec.steps!.find((s) => s.key === row.step)!;
   const planned = !content ? seen.size
     : isMadeSection(sec) ? estimateStepQuestions(stepDef.stage, content.questions.filter((q) => q.step === row.step && isPlayableWritten(q) && !q.spare).length)
       : planStep({ written: content.questions.filter((q) => q.step === row.step), fill: stepDef.fill.filter((f) => f.kind !== 'review') }).planned;
   const total = Math.max(planned, seen.size);
-  const verdict = content ? resumeCompat(row, { revision: content.revision, bible: h.translation(), writtenIds: content.questions.map((q) => q.key) }) : 'resume';
   return { step: row.step, position: Math.min(total, Math.max(1, seen.size)), total, verdict };
 }
 
-async function pickCarry(h: RunHost, b: ExploreBadge, sec: SectionDef, step: StepDef, content: SectionContent, own: PlayQuestion[], seed: number, doneIds: string[]): Promise<PlayQuestion[]> {
+/** "Start over": forget the place kept in a half-finished step. The next open is a fresh run. */
+export async function forgetStepPlace(h: RunHost, badge: string, section: string, step: string): Promise<void> {
+  await h.store.deleteStepResume(badge, section, step);
+  dropStepPlace(h.progress, badge, section, step);
+  h.notify();
+}
+
+/** Questions by id: written ones from the content, made ones rebuilt (as for the carry-ins). Ids that cannot be made are left out. */
+async function questionsOf(h: RunHost, b: ExploreBadge, sec: SectionDef, content: SectionContent, ids: readonly string[], seed: number): Promise<PlayQuestion[]> {
+  const written = new Map(content.questions.map((q) => [q.key, q]));
+  const out: PlayQuestion[] = [];
+  for (const id of ids) {
+    const wq = written.get(id);
+    const q = wq ? (await playWritten(h, [wq], seedFrom(seed, hashId(id))))[0]
+      : isMadeSection(sec) ? (await questionsByIds(h, b, sec, content, [id], seed))[0] : await makeById(h, b, sec, content, id, seed);
+    if (q) out.push(q);
+  }
+  return out;
+}
+
+/**
+ * A resumed run asks exactly the questions of the run it continues, in the same order: questions built now
+ * are kept when their id is in the stored list, the others are rebuilt by id. Finishing another step in between
+ * changes the misses and the other steps' last runs, which would otherwise change this run.
+ */
+async function sameRun(h: RunHost, b: ExploreBadge, sec: SectionDef, content: SectionContent, built: PlayQuestion[], ids: readonly string[], seed: number): Promise<PlayQuestion[]> {
+  const by = new Map(built.map((q) => [q.id, q]));
+  for (const q of await questionsOf(h, b, sec, content, ids.filter((id) => !by.has(id)), seed)) by.set(q.id, q);
+  return ids.map((id) => by.get(id)).filter((q): q is PlayQuestion => !!q);
+}
+
+async function pickCarry(h: RunHost, b: ExploreBadge, sec: SectionDef, step: StepDef, content: SectionContent, own: PlayQuestion[], seed: number, doneIds: string[], fixed?: readonly string[]): Promise<PlayQuestion[]> {
   const misses = sectionMisses(h, b.def.key, sec.key);
   const ownIds = new Set(own.map((q) => q.id));
   const written = new Map(content.questions.map((q) => [q.key, q]));
@@ -273,13 +321,12 @@ async function pickCarry(h: RunHost, b: ExploreBadge, sec: SectionDef, step: Ste
     .sort((a, c) => (c[1].wrong - c[1].right) - (a[1].wrong - a[1].right) || Date.parse(c[1].at) - Date.parse(a[1].at) || (a[0] < c[0] ? -1 : 1)).map(([id]) => id);
   // A resumed run keeps the carry-ins it already showed, first, so the run is the same one.
   const shown = doneIds.filter((id, i, a) => !ownIds.has(id) && a.indexOf(id) === i && (written.has(id) || id.includes('.')));
-  const order = [...shown, ...ranked.filter((id) => !shown.includes(id))];
+  // A run resumed from a row that lists its carry-ins takes exactly those.
+  const order = fixed ? fixed.filter((id) => !ownIds.has(id)) : [...shown, ...ranked.filter((id) => !shown.includes(id))];
   const out: PlayQuestion[] = [];
   for (const id of order) {
     if (out.length >= 3) break;
-    const wq = written.get(id);
-    const q = wq ? (await playWritten(h, [wq], seedFrom(seed, hashId(id))))[0]
-      : isMadeSection(sec) ? (await questionsByIds(h, b, sec, content, [id], seed))[0] : await makeById(h, b, sec, content, id, seed);
+    const q = (await questionsOf(h, b, sec, content, [id], seed))[0];
     if (q) out.push(q);
   }
   return out;
@@ -318,13 +365,15 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
 
   // The seed: a half-finished run keeps its own.
   const runRow = h.progress.runs.get(keyOf(badgeKey, sectionKeyName, stepKeyName));
-  const resumeRow: ResumeRow | undefined = mode === 'normal' ? h.progress.resume.get(sectionKey(badgeKey, sectionKeyName)) : undefined;
+  const resumeRow: ResumeRow | undefined = mode === 'normal' ? stepPlace(h.progress, badgeKey, sectionKeyName, stepKeyName) : undefined;
   let resumed = false;
   let seed: number;
   let restore: Array<[string, 0 | 1]> | undefined;
-  if (resumeRow && resumeRow.step === stepKeyName) {
+  /** The row lists the run's question ids and nothing changed: rebuild that very run. */
+  let exact: ResumeRow | undefined;
+  if (resumeRow) {
     const verdict = resumeCompat(resumeRow, { revision: content.revision, bible: h.translation(), writtenIds: content.questions.map((q) => q.key) });
-    if (verdict !== 'restart') { resumed = true; seed = resumeRow.seed; restore = resumeRow.done; } else seed = seedFrom(h.newSeed(), runRow?.n ?? 0);
+    if (verdict !== 'restart') { resumed = true; seed = resumeRow.seed; restore = resumeRow.done; if (verdict === 'resume' && resumeRow.ids?.length) exact = resumeRow; } else seed = seedFrom(h.newSeed(), runRow?.n ?? 0);
   } else seed = seedFrom(h.newSeed(), runRow?.n ?? 0, hashId(stepKeyName));
   seed = seed >>> 0;
 
@@ -361,7 +410,8 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
     made = await makeMany(makeContext(h, b, sec, step, content, mulberry32(seedFrom(seed, 1 + variant))), plan.fill);
     review = reviewCount > 0 && reviewSpec ? await reviewFill(h, badgeKey, sec, step, content, reviewCount, seed) : [];
   }
-  const own = [...written, ...made, ...review];
+  let own = [...written, ...made, ...review];
+  if (exact?.ids) own = await sameRun(h, b, sec, content, own, exact.ids, seed);
 
   const meta = { revision: content.revision, bible: h.translation(), version: b.def.version, ids: own.map((q) => q.id) };
   const finishBuild = (session: Session, skipped: boolean): StepRun => {
@@ -376,7 +426,7 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
     await h.noteTestOut(badgeKey, sectionKeyName, stepKeyName, h.nowIso());
     return finishBuild(new SetSession(set), false);
   }
-  const carry = mode === 'normal' ? await pickCarry(h, b, sec, step, content, own, seed, (restore ?? []).map(([id]) => id)) : [];
+  const carry = mode === 'normal' ? await pickCarry(h, b, sec, step, content, own, seed, (restore ?? []).map(([id]) => id), exact?.carry) : [];
   const session = new StepSession({
     stepKey: stepKeyName, seed, own, carry, replay: mode === 'replay', ...(restore ? { restore } : {}),
     regenerate: (q, attempt, rng: Rng) => (q.form === 'blanks' ? regenerateBlanks(q, attempt, rng, new Lexicon(h.smallWords())) : null),
@@ -419,8 +469,9 @@ export async function probeSkippedSteps(h: RunHost, badgeKey: string, sec: Secti
 
 /** The step a Continue button opens in a section: a half-finished one, else the next one. */
 export function continueStepOf(h: RunHost, badge: string, sec: SectionDef): { step: string; resume: boolean } | null {
-  const r = h.progress.resume.get(sectionKey(badge, sec.key));
-  if (r && sec.steps?.some((s) => s.key === r.step) && !h.progress.steps.has(stepKey(badge, sec.key, r.step))) return { step: r.step, resume: true };
+  const open = (sec.steps ?? []).map((s) => s.key).filter((k) => !h.progress.steps.has(stepKey(badge, sec.key, k)));
+  const r = sectionPlaces(h.progress, badge, sec.key, open)[0];
+  if (r) return { step: r.step, resume: true };
   const next = nextStepOf(badge, sec, h.progress, h.skippedKeys(badge));
   return next ? { step: next.key, resume: false } : null;
 }

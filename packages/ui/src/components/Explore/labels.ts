@@ -71,6 +71,9 @@ export interface ExploreQuestionLabels {
   /** `{n}`, `{total}` */
   movedTo: string;
   dragHint: string;
+  /** The button that opens a long item that is shown shortened, and closes it again. */
+  showWhole: string;
+  showLess: string;
   /** Names the list. */
   yourOrder: string;
   inPlace: string;
@@ -113,6 +116,8 @@ export const DEFAULT_EXPLORE_QUESTION_LABELS: ExploreQuestionLabels = {
   moveDown: 'Move down: {text}',
   movedTo: 'Moved to {n} of {total}',
   dragHint: 'Drag to reorder',
+  showWhole: 'Show whole',
+  showLess: 'Show less',
   yourOrder: 'Your order',
   inPlace: 'In place',
   outOfPlace: 'Out of place',

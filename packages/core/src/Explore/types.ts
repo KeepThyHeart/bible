@@ -198,6 +198,8 @@ export interface MissRow { at: string; wrong: number; right: number; test?: true
 /** The place in a half-finished step or review stage. `done` = [question id, 1 right on the first try or 0]. */
 export interface ResumeRow {
   at: string; step: string; seed: number; revision: number; bible: string; done: Array<[string, 0 | 1]>; test?: true;
+  /** A step's own question ids in run order, its carry-in ids and its fixed total: a resume rebuilds the same run. Absent in older rows. */
+  ids?: string[]; carry?: string[]; total?: number;
 }
 /** Steers variety of replays: how many runs, and the question ids of the last one. */
 export interface RunRow { at: string; n: number; last: string[]; /** Last "I know this part" attempt, for one attempt a day. */ testOutAt?: string; test?: true }

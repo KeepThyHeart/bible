@@ -73,6 +73,7 @@
       "earnedSr": " (ganado)",
       "notEarnedSr": " (aún no ganado)",
       "continue": "Continuar: {title}",
+      "startWith": "Empezar con {title}",
       "next": "Siguiente: {title}",
       "startReview": "Empezar el repaso final",
       "reviewReady": "Listo para el repaso final: {questions} preguntas, {pass} correctas para ganar: {level}.",
@@ -216,6 +217,7 @@
         "skipped": "Aún no disponible en este idioma"
       },
       "questionOf": "pregunta {n}/{total}",
+      "partDone": "{n} de {total} hechas",
       "bestScore": "{score}%",
       "perfect": "Perfecto",
       "bestSoFar": "Mejor hasta ahora",
@@ -350,6 +352,8 @@
       "moveDown": "Bajar: {text}",
       "movedTo": "Movido a la posición {n} de {total}",
       "dragHint": "Arrastra para reordenar",
+      "showWhole": "Ver completo",
+      "showLess": "Ver menos",
       "yourOrder": "Tu orden",
       "inPlace": "En su lugar",
       "outOfPlace": "Fuera de lugar",
@@ -423,6 +427,12 @@
       "heldTitle": "Este paso se abre más tarde",
       "afterOthersTitle": "Este paso se abre después de los otros",
       "toSection": "Volver a la sección",
+      "stepsNav": "Pasos",
+      "prevStep": "Paso anterior",
+      "nextStep": "Paso siguiente",
+      "stepOf": "Paso {n} de {total}",
+      "resumedNote": "Sigue donde lo dejaste.",
+      "startOver": "Empezar de nuevo",
       "testoutBlocked": "La comprobación rápida ya se usó hoy. Haz el paso completo.",
       "playStep": "Hacer el paso",
       "testoutFailed": "Hacer el paso completo",
@@ -458,6 +468,20 @@
         "help": "Versículos clave",
         "memory": "Versículos clave de memoria",
         "check": "Repaso de la sección"
+      },
+      "reading": {
+        "line": {
+          "own": "{ref}",
+          "whole": "Toda la sección",
+          "key": "Versículos clave: {ref}",
+          "elsewhere": "En otras partes: {ref}"
+        },
+        "card": {
+          "own": "Lee {ref}",
+          "whole": "Este paso abarca toda la sección: {ref}",
+          "key": "Lee los versículos clave: {ref}",
+          "elsewhere": "Lee estos pasajes de otras partes de la Biblia: {ref}"
+        }
       }
     },
     "stage": {

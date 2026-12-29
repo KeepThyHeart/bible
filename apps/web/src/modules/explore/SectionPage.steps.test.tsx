@@ -49,7 +49,7 @@ describe('SectionPage with steps', () => {
     expect(within(one!).getByText(/^\d+%$/)).toBeTruthy();
     expect(within(two!).getByText('In progress')).toBeTruthy();
     const seen = (await fx.ctl.resumeInfo(B, 'a'))!;
-    expect(within(two!).getByText(`question ${seen.position + 1}/${seen.total}`)).toBeTruthy();
+    expect(within(two!).getByText(`${seen.position} of ${seen.total} done`)).toBeTruthy();
     expect(within(check!).getByText('Opens after the other steps')).toBeTruthy();
     expect(within(check!).getByText('The section check opens after the other steps.')).toBeTruthy();
     expect(check!.querySelector('button')).toBeNull();

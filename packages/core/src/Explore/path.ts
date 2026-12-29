@@ -28,8 +28,9 @@
 import { checkStepOpen, deviceTz, sectionReviewsDue, stageStatus } from './pacing';
 import type { Clock, TzOffset } from './pacing';
 import { continueSection, nextLevel, nextSections, playableSteps, sortedLevels, summarize } from './rules';
-import { sectionKey, stepKey } from './types';
+import { stepKey } from './types';
 import type { BadgeDef, ExploreProgress, LevelDef, LevelNo, SectionDef, StepDef } from './types';
+import { sectionPlaces, stepPlace } from './places';
 
 export type PathState = 'done' | 'partial' | 'todo';
 export type PathItem =
@@ -106,20 +107,17 @@ export function badgePath(def: BadgeDef, progress: ExploreProgress, now: Clock, 
     if (!s.steps?.length) return { type: 'section', section: s.key };
     const step = nextStepOf(def.key, s, progress, o.skipped);
     if (!step || heldCheck(s, step)) return null;
-    const r = progress.resume.get(sectionKey(def.key, s.key));
-    return { type: 'step', section: s.key, step: step.key, resume: r?.step === step.key };
+    return { type: 'step', section: s.key, step: step.key, resume: !!stepPlace(progress, def.key, s.key, step.key) };
   };
   let target: ContinueTarget | null = null;
   // a half-finished step
-  const resumes = def.sections.filter((s) => s.steps?.length && progress.resume.has(sectionKey(def.key, s.key)) && status(s).state !== 'done')
-    .sort((a, b) => Date.parse(progress.resume.get(sectionKey(def.key, b.key))!.at) - Date.parse(progress.resume.get(sectionKey(def.key, a.key))!.at));
-  for (const s of resumes) {
-    const r = progress.resume.get(sectionKey(def.key, s.key))!;
-    if (playableSteps(s, o.skipped).some((st) => st.key === r.step) && !progress.steps.has(stepKey(def.key, s.key, r.step))) {
-      target = { type: 'step', section: s.key, step: r.step, resume: true };
-      break;
-    }
-  }
+  // The newest place left part-way in any open step of a section that is not done.
+  const places = def.sections.filter((s) => s.steps?.length && status(s).state !== 'done')
+    .flatMap((s) => sectionPlaces(progress, def.key, s.key, playableSteps(s, o.skipped).map((st) => st.key).filter((k) => !progress.steps.has(stepKey(def.key, s.key, k))))
+      .map((p) => ({ section: s.key, ...p })))
+    .sort((a, b) => Date.parse(b.row.at) - Date.parse(a.row.at));
+  const latest = places[0];
+  if (latest) target = { type: 'step', section: latest.section, step: latest.step, resume: true };
   if (!target) {
     const cur = continueSection(def, sum);
     target = cur ? targetIn(cur) : null;

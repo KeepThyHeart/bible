@@ -68,6 +68,8 @@ export interface SequencePlay extends PlayBase {
   items: string[];
   /** `items[i]` as rich text, when it is Bible text. */
   itemsRich?: RichText[];
+  /** `verse_order`: a short form of a long item (null for the others), shown until the person opens the whole item. */
+  itemsShort?: Array<RichText | null>;
   /** `pieces`: the verse the pieces come from (shown after the answer). */
 }
 

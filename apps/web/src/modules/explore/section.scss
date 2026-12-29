@@ -182,7 +182,7 @@
   &__body {
     display: grid;
     grid-template-columns: 1.5rem minmax(0, 1fr) auto;
-    grid-template-areas: 'mark title meta' '. note note';
+    grid-template-areas: 'mark title meta' '. ref ref' '. note note';
     align-items: center;
     column-gap: var(--kth-space-2);
     row-gap: 2px;
@@ -213,4 +213,8 @@
   border-block-start: 1px solid var(--kth-border);
   &__main { flex: 1 1 auto; min-inline-size: 0; min-block-size: 44px; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; text-align: center; }
 }
-@media (max-width: 420px) { .explore-steprow__body { grid-template-columns: 1.5rem minmax(0, 1fr); grid-template-areas: 'mark title' '. meta' '. note'; } .explore-steprow__meta { justify-content: flex-start; } }
+@media (max-width: 420px) { .explore-steprow__body { grid-template-columns: 1.5rem minmax(0, 1fr); grid-template-areas: 'mark title' '. ref' '. meta' '. note'; } .explore-steprow__meta { justify-content: flex-start; } }
+
+// Round 3: a step's own reading, under its title in the list and as a card before its first question.
+.explore-steprow__ref { grid-area: ref; color: var(--kth-text-muted); font-size: 0.85em; font-weight: 400; overflow-wrap: anywhere; }
+.explore-step__reading { margin-block-end: var(--kth-space-2); }

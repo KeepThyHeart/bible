@@ -73,6 +73,7 @@
       "earnedSr": "（已获得）",
       "notEarnedSr": "（尚未获得）",
       "continue": "继续：{title}",
+      "startWith": "从{title}开始",
       "next": "下一步：{title}",
       "startReview": "开始最终复习",
       "reviewReady": "可以开始最终复习了：共 {questions} 道题，答对 {pass} 道即可获得{level}。",
@@ -216,6 +217,7 @@
         "skipped": "此语言暂不提供"
       },
       "questionOf": "第 {n}/{total} 题",
+      "partDone": "已完成 {n}/{total}",
       "bestScore": "{score}%",
       "perfect": "满分",
       "bestSoFar": "目前最佳",
@@ -350,6 +352,8 @@
       "moveDown": "下移：{text}",
       "movedTo": "已移到第 {n}/{total} 位",
       "dragHint": "拖动以调整顺序",
+      "showWhole": "显示全文",
+      "showLess": "收起",
       "yourOrder": "你的顺序",
       "inPlace": "位置正确",
       "outOfPlace": "位置不对",
@@ -423,6 +427,12 @@
       "heldTitle": "此步骤稍后开放",
       "afterOthersTitle": "此步骤在其他步骤之后开放",
       "toSection": "返回小节",
+      "stepsNav": "步骤",
+      "prevStep": "上一步",
+      "nextStep": "下一步",
+      "stepOf": "第 {n} 步，共 {total} 步",
+      "resumedNote": "从上次停下的地方继续。",
+      "startOver": "重新开始",
       "testoutBlocked": "今天的快速检查已用过。请完整进行此步骤。",
       "playStep": "进行此步骤",
       "testoutFailed": "完整进行此步骤",
@@ -458,6 +468,20 @@
         "help": "关键经文",
         "memory": "凭记忆背关键经文",
         "check": "本节检查"
+      },
+      "reading": {
+        "line": {
+          "own": "{ref}",
+          "whole": "整个小节",
+          "key": "关键经文：{ref}",
+          "elsewhere": "其他经文：{ref}"
+        },
+        "card": {
+          "own": "阅读{ref}",
+          "whole": "这一步涵盖整个小节：{ref}",
+          "key": "阅读关键经文：{ref}",
+          "elsewhere": "阅读圣经其他地方的这些经文：{ref}"
+        }
       }
     },
     "stage": {

@@ -40,14 +40,15 @@ export async function answerQuestion(page: Page, right = true): Promise<string |
     const n = q.options!.length;
     await page.locator('.kth-explore-q__option').nth(right ? q.correct! : (q.correct! + 1) % n).click();
   } else if (q.form === 'sequence') {
-    const want = right ? q.items! : [...q.items!].reverse();
-    const sq = (s: string) => s.replace(/\s+/g, '');
-    const rows = () => page.$$eval('.kth-explore-q__seq-text', (e) => e.map((x) => x.textContent ?? ''));
+    // Rows carry the index of their item in the right order (data-item); a long one may show a short form.
+    const want = q.items!.map((_, i) => i);
+    if (!right) want.reverse();
+    const rows = () => sequenceOrder(page);
     for (let t = 0; t < want.length; t++) {
       for (let g = 0; g < 12; g++) {
-        const at = (await rows()).findIndex((x) => sq(x) === sq(want[t]));
+        const at = (await rows()).indexOf(want[t]!);
         if (at <= t) break;
-        await page.locator('.kth-explore-q__seq-row').nth(at).locator('button').first().click();
+        await page.locator('.kth-explore-q__seq-row').nth(at).locator('.kth-explore-q__arrow').first().click();
       }
     }
     await page.locator('.kth-explore-q__check').click();
@@ -68,6 +69,11 @@ export async function answerQuestion(page: Page, right = true): Promise<string |
     throw new Error(`unknown question form ${q.form}`);
   }
   return q.form;
+}
+
+/** The rows of the ordering question on screen, as the indexes of their items in the right order. */
+export async function sequenceOrder(page: Page): Promise<number[]> {
+  return page.$$eval('.kth-explore-q__seq-row', (e) => e.map((x) => Number((x as HTMLElement).dataset.item)));
 }
 
 /** Answers every question until none is on screen (steps and review stages), pressing Next after each. */
@@ -145,4 +151,26 @@ export async function playReviews(page: Page, base = ''): Promise<void> {
     await playAll(page);
     if (await award.count()) return;
   }
+}
+
+/** The form of the question on screen ('choice', 'blanks', ...), or null when none. */
+export async function questionForm(page: Page): Promise<string | null> {
+  return (await currentQuestion(page))?.form ?? null;
+}
+
+/** The step page's counter ("4 of 12") as numbers, and the progress bar's value. */
+export async function stepCounter(page: Page): Promise<{ n: number; total: number; bar: number }> {
+  const text = (await page.locator('.explore-step__count').textContent()) ?? '';
+  const m = /(\d+)\D+(\d+)/.exec(text);
+  const bar = Number(await page.locator('.explore-stepbar').getAttribute('aria-valuenow'));
+  return { n: Number(m?.[1] ?? NaN), total: Number(m?.[2] ?? NaN), bar };
+}
+
+/** Answer one question (wrong only when it is a choice: other forms are answered right) and press Next. */
+export async function answerAndNext(page: Page, right = true): Promise<void> {
+  const form = await questionForm(page);
+  await answerQuestion(page, right || (form !== 'choice' && form !== 'odd'));
+  await page.waitForTimeout(150);
+  await page.getByRole('button', { name: /^Next$/ }).first().click();
+  await page.waitForTimeout(100);
 }

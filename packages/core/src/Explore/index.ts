@@ -17,5 +17,6 @@ export * from './steps';
 export * from './pacing';
 export * from './rounds';
 export * from './size';
+export * from './places';
 export { mulberry32, shuffled } from '../Exercises/rng';
 export type { Rng } from '../Exercises/rng';

@@ -45,10 +45,11 @@ describe('BadgePage with steps', () => {
     expect(screen.getByText(/^About \d+ hours? for the gold star$/)).toBeTruthy();
     const path = screen.getByRole('heading', { name: 'To earn the patch' }).closest('section')!;
     expect(within(path).getByText(/^0 of 2 sections/)).toBeTruthy();
-    const go = within(path).getByRole('button', { name: /^Continue:/ });
+    // Nothing played yet: the main button opens the first section's page to look through, not its first step.
+    const go = within(path).getByRole('button', { name: /^Start with / });
     fireEvent.click(go);
     expect(n.go).toHaveBeenCalledTimes(1);
-    expect(n.go.mock.calls[0]![0]).toMatch(/^b\/kth\.test\/s\/a\//);
+    expect(n.go.mock.calls[0]![0]).toBe('b/kth.test/s/a');
   });
 
   it('marks a finished section with its best score and the word Perfect, and offers the review', async () => {

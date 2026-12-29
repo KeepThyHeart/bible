@@ -38,8 +38,9 @@ export function HomePage({ ctl, nav }: HomePageProps) {
     setNotice({ name: nameOf(b), key: b.def.key });
     timer.current = setTimeout(() => setNotice(null), NOTICE_MS);
   };
-  const workOn = (key: string) => { clearNotice(); void ctl.workOn(key); };
   const open = (key: string) => nav.go(routeTo.badge(key));
+  // Starting a badge lands on its page with the list of sections: nothing is played until a section is chosen.
+  const workOn = (key: string) => { clearNotice(); void ctl.workOn(key); open(key); };
 
   const workingOn = lists.workingOn.map((d) => byKey.get(d.key)).filter((b): b is Explore.ExploreBadge => !!b);
   const earned = lists.earned.map((d) => byKey.get(d.key)).filter((b): b is Explore.ExploreBadge => !!b);
@@ -77,6 +78,7 @@ export function HomePage({ ctl, nav }: HomePageProps) {
     const u = c.useful;
     const fresh = u.kind === 'start' || (c.percent === 0 && c.sectionsBegun === 0 && c.sectionsDone === 0);
     const go = () => {
+      if (fresh) return open(b.def.key);
       if (u.kind === 'continue') return nav.go(routeForTarget(b.def.key, u.target));
       if (u.kind === 'review') return nav.go(routeTo.dueReviews());
       return open(b.def.key);
@@ -166,7 +168,7 @@ export function HomePage({ ctl, nav }: HomePageProps) {
         {notice ? (
           <>
             <span>{t('explore.home.stopped', { name: notice.name })}</span>{' '}
-            <button type="button" class="kth-btn kth-btn--ghost explore-btn" onClick={() => workOn(notice.key)}>{t('explore.home.undo')}</button>
+            <button type="button" class="kth-btn kth-btn--ghost explore-btn" onClick={() => { clearNotice(); void ctl.workOn(notice.key); }}>{t('explore.home.undo')}</button>
           </>
         ) : null}
       </p>

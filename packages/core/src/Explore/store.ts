@@ -12,7 +12,7 @@
  * | `stages` | `B/level/stage` | `{ at, version, right, asked, sections }` | union |
  * | `tries` | `B/level/stage` | `{ at, weak, scores }` | last write |
  * | `misses` | `B/section/questionId` | `{ at, wrong, right }` | last write |
- * | `resume` | `B/section` or `B/level/stage` | `{ at, step, seed, revision, bible, done }` | last write |
+ * | `resume` | `B/section/step` (older rows `B/section`) or `B/level/stage` | `{ at, step, seed, revision, bible, done, ids?, carry?, total? }` | last write |
  * | `runs` | `B/section/step` | `{ at, n, last }` | last write |
  * | `restarts` | `badge/round` | `{ at, awards }` | highest round wins |
  * | `badges` | `badge` | `{ on, at }` | last write |
@@ -151,7 +151,11 @@ export function parseResumeRow(v: unknown): ResumeRow | null {
     if (!Array.isArray(d) || d.length !== 2 || typeof d[0] !== 'string' || (d[1] !== 0 && d[1] !== 1)) return null;
     done.push([d[0], d[1]]);
   }
-  return { at: v.at, step: v.step, seed: v.seed as number, revision: v.revision, bible: v.bible, done, ...testFlag(v) };
+  return {
+    at: v.at, step: v.step, seed: v.seed as number, revision: v.revision, bible: v.bible, done, ...testFlag(v),
+    ...(strings(v.ids) ? { ids: v.ids } : {}), ...(strings(v.carry) ? { carry: v.carry } : {}),
+    ...(nonNegInt(v.total) ? { total: v.total } : {}),
+  };
 }
 export function parseRunRow(v: unknown): RunRow | null {
   if (!isObj(v) || !validAt(v.at) || !nonNegInt(v.n) || !strings(v.last)) return null;
@@ -569,6 +573,12 @@ export class ExploreProgressStore {
   }
   async deleteResume(badge: string, where: string): Promise<void> {
     await this.deletePlain(COLLECTION_RESUME, badge, where.split('/'));
+  }
+  /** Forget the place in one step: its own row `B/section/step`, and an older `B/section` row when it holds that step. */
+  async deleteStepResume(badge: string, section: string, step: string): Promise<void> {
+    await this.deletePlain(COLLECTION_RESUME, badge, [section, step]);
+    const old = (await this.port.list(COLLECTION_RESUME)).filter((r) => splitKey(COLLECTION_RESUME, r.key)?.plain === `${badge}/${section}` && parseResumeRow(r.value)?.step === step);
+    if (old.length) await this.port.remove(old.map((r) => ({ collection: COLLECTION_RESUME, key: r.key })));
   }
 
   /** Steers variety of replays. Last write wins. */

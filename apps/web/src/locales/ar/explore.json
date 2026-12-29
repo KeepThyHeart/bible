@@ -73,6 +73,7 @@
       "earnedSr": " (مكتسبة)",
       "notEarnedSr": " (لم تُكتسب بعد)",
       "continue": "متابعة: {title}",
+      "startWith": "ابدأ بـ{title}",
       "next": "التالي: {title}",
       "startReview": "ابدأ المراجعة النهائية",
       "reviewReady": "جاهز للمراجعة النهائية: {questions} أسئلة، والإجابات الصحيحة المطلوبة {pass} لكسب: {level}.",
@@ -216,6 +217,7 @@
         "skipped": "غير متاحة بهذه اللغة بعد"
       },
       "questionOf": "السؤال {n}/{total}",
+      "partDone": "تم {n} من {total}",
       "bestScore": "{score}%",
       "perfect": "ممتاز",
       "bestSoFar": "الأفضل حتى الآن",
@@ -350,6 +352,8 @@
       "moveDown": "انقل لأسفل: {text}",
       "movedTo": "نُقل إلى الموضع {n} من {total}",
       "dragHint": "اسحب لإعادة الترتيب",
+      "showWhole": "عرض الكل",
+      "showLess": "عرض أقل",
       "yourOrder": "ترتيبك",
       "inPlace": "في موضعه",
       "outOfPlace": "ليس في موضعه",
@@ -423,6 +427,12 @@
       "heldTitle": "تُفتح هذه الخطوة لاحقًا",
       "afterOthersTitle": "تُفتح هذه الخطوة بعد الأخريات",
       "toSection": "العودة إلى القسم",
+      "stepsNav": "الخطوات",
+      "prevStep": "الخطوة السابقة",
+      "nextStep": "الخطوة التالية",
+      "stepOf": "الخطوة {n} من {total}",
+      "resumedNote": "تابع من حيث توقفت.",
+      "startOver": "البدء من جديد",
       "testoutBlocked": "استُخدم الاختبار السريع اليوم. أكمل الخطوة كاملة.",
       "playStep": "العب الخطوة",
       "testoutFailed": "أكمل الخطوة كاملة",
@@ -458,6 +468,20 @@
         "help": "آيات أساسية",
         "memory": "آيات أساسية من الذاكرة",
         "check": "مراجعة القسم"
+      },
+      "reading": {
+        "line": {
+          "own": "{ref}",
+          "whole": "القسم كله",
+          "key": "الآيات الرئيسية: {ref}",
+          "elsewhere": "في مواضع أخرى: {ref}"
+        },
+        "card": {
+          "own": "اقرأ {ref}",
+          "whole": "تشمل هذه الخطوة القسم كله: {ref}",
+          "key": "اقرأ الآيات الرئيسية: {ref}",
+          "elsewhere": "اقرأ هذه المقاطع من مواضع أخرى في الكتاب المقدس: {ref}"
+        }
       }
     },
     "stage": {

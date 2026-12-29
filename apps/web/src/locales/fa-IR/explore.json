@@ -73,6 +73,7 @@
       "earnedSr": " (به‌دست‌آمده)",
       "notEarnedSr": " (هنوز به‌دست نیامده)",
       "continue": "ادامه: {title}",
+      "startWith": "شروع با {title}",
       "next": "بعدی: {title}",
       "startReview": "شروع مرور نهایی",
       "reviewReady": "آماده مرور نهایی: {questions} پرسش، برای به‌دست‌آوردن {level} باید {pass} پاسخ درست بدهید.",
@@ -216,6 +217,7 @@
         "skipped": "هنوز به این زبان موجود نیست"
       },
       "questionOf": "پرسش {n}/{total}",
+      "partDone": "{n} از {total} انجام شد",
       "bestScore": "{score}%",
       "perfect": "کامل",
       "bestSoFar": "بهترین تاکنون",
@@ -350,6 +352,8 @@
       "moveDown": "انتقال به پایین: {text}",
       "movedTo": "به جایگاه {n} از {total} منتقل شد",
       "dragHint": "برای تغییر ترتیب بکشید",
+      "showWhole": "نمایش کامل",
+      "showLess": "نمایش کمتر",
       "yourOrder": "ترتیب شما",
       "inPlace": "سر جای خود",
       "outOfPlace": "در جای نادرست",
@@ -423,6 +427,12 @@
       "heldTitle": "این گام بعداً باز می‌شود",
       "afterOthersTitle": "این گام پس از گام‌های دیگر باز می‌شود",
       "toSection": "بازگشت به بخش",
+      "stepsNav": "گام‌ها",
+      "prevStep": "گام قبلی",
+      "nextStep": "گام بعدی",
+      "stepOf": "گام {n} از {total}",
+      "resumedNote": "از همان جایی که ماندید ادامه دهید.",
+      "startOver": "شروع دوباره",
       "testoutBlocked": "بررسی سریع امروز استفاده شده است. گام را کامل انجام دهید.",
       "playStep": "انجام گام",
       "testoutFailed": "انجام کامل گام",
@@ -458,6 +468,20 @@
         "help": "آیه‌های کلیدی",
         "memory": "آیه‌های کلیدی از حفظ",
         "check": "مرور بخش"
+      },
+      "reading": {
+        "line": {
+          "own": "{ref}",
+          "whole": "کل بخش",
+          "key": "آیه‌های کلیدی: {ref}",
+          "elsewhere": "جاهای دیگر: {ref}"
+        },
+        "card": {
+          "own": "{ref} را بخوانید",
+          "whole": "این گام کل بخش را در بر می‌گیرد: {ref}",
+          "key": "آیه‌های کلیدی را بخوانید: {ref}",
+          "elsewhere": "این بخش‌ها را از جاهای دیگر کتاب مقدس بخوانید: {ref}"
+        }
       }
     },
     "stage": {

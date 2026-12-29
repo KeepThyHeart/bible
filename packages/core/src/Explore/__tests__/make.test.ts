@@ -139,7 +139,7 @@ describe.each([['version one', V1], ['version two', V2]])('made questions in %s'
     expect([...seen].sort()).toEqual(['who_said.q.text', 'who_said.q.whole']); // q.third has no text for uuid-a
   });
 
-  it('verse_order has consecutive verse openings', async () => {
+  it('verse_order has consecutive whole verses', async () => {
     const ctx = ctxOf(port(vocab));
     const q = (await makeQuestion(ctx, { kind: 'verse_order' })) as SequencePlay;
     expect(q.form).toBe('sequence');
@@ -147,7 +147,7 @@ describe.each([['version one', V1], ['version two', V2]])('made questions in %s'
     expect(q.items.length).toBeLessThanOrEqual(5);
     const first = Number(q.id.split('.')[1]);
     const chapter = await port(vocab).getChapter('T', 1, 1);
-    q.items.forEach((it, i) => expect(chapter[first - 1001001 + i]!.text.startsWith(it.replace('\u2026', '').trim().slice(0, 12))).toBe(true));
+    q.items.forEach((it, i) => expect(it).toBe(chapter[first - 1001001 + i]!.text.replace(/\s+/g, ' ').trim()));
     expect(q.verses).toEqual([rg(first, first + q.items.length - 1)]);
   });
 

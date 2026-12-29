@@ -415,7 +415,9 @@ export async function buildSectionModel(c: ExploreController, badgeKey: string, 
   const sum = summarize(def, c.progress, { skipped });
   const rev = sectionReviewsDue(def, c.progress, c.nowIso(), c.testing, c.tz);
   const card = sectionCard(c, def, sec, sum, rev);
-  const resume = await c.resumeInfo(badgeKey, sectionKeyName);
+  const places = await c.stepPlaces(badgeKey, sectionKeyName);
+  const resume = places[0] ?? null;
+  const placeOf = (key: string) => places.find((p) => p.step === key);
   const steps = [...(sec.steps ?? [])].sort((a, z) => a.sortOrder - z.sortOrder);
   const open = checkStepOpen(c.progress, c.nowIso(), c.testing, c.tz, { badge: badgeKey, section: sectionKeyName });
   const othersDone = playableSteps(sec, skipped).filter((s) => s.stage !== 'check').every((s) => c.progress.steps.has(stepKey(badgeKey, sectionKeyName, s.key)));
@@ -425,7 +427,7 @@ export async function buildSectionModel(c: ExploreController, badgeKey: string, 
     let state: StepItem['state'];
     if (skipped.has(`${sectionKeyName}/${s.key}`) || skipped.has(s.key)) state = 'skipped';
     else if (done) state = 'done';
-    else if (resume?.step === s.key) state = 'inProgress';
+    else if (placeOf(s.key)) state = 'inProgress';
     else if (s.stage === 'check' && !othersDone) state = 'afterOthers';
     else if (s.stage === 'check' && !open.open) state = 'held';
     else state = 'open';
@@ -436,7 +438,7 @@ export async function buildSectionModel(c: ExploreController, badgeKey: string, 
     return {
       key: s.key, stage: s.stage, ...(b.strings.steps[`${sectionKeyName}/${s.key}`]?.title ? { title: b.strings.steps[`${sectionKeyName}/${s.key}`]!.title } : {}),
       ...(madeModel && !b.strings.steps[`${sectionKeyName}/${s.key}`]?.title ? titleKeyOf(makeStepOf(s, content), content?.list?.type) : {}),
-      state, ...(state === 'inProgress' && resume ? { resume: { position: resume.position, total: resume.total } } : {}),
+      state, ...(state === 'inProgress' && placeOf(s.key) ? { resume: { position: placeOf(s.key)!.position, total: placeOf(s.key)!.total } } : {}),
       ...(best !== undefined ? { best } : {}), perfect: isPerfect(best), minutes: stepMinutes(sec), questions: planned,
       canTestOut: (state === 'open' || state === 'inProgress') && c.canTestOut(badgeKey, sectionKeyName, s.key),
       ...(state === 'held' && open.opensDay !== undefined ? { opens: dayRef(c, open.opensDay) } : {}),

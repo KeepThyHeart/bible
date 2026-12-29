@@ -6,7 +6,8 @@
  */
 import type { ExploreBadge } from './content';
 import { openingWords, sectionReference } from './generators';
-import type { SectionDef } from './types';
+import { normalizeRanges } from './ranges';
+import type { SectionDef, StepDef, VerseRange } from './types';
 import { fullLabel } from '../Quiz/Practice/book';
 
 export type BookName = (book: number) => string;
@@ -42,6 +43,46 @@ export function sectionRef(s: SectionDef, bookName: BookName): string {
 export function readingRef(s: SectionDef, bookName: BookName): string {
   const r = s.reading && s.reading.length ? s.reading : s.ranges;
   return r.map((x) => fullLabel(x, bookName)).join('; ');
+}
+
+/**
+ * What to read before a step, from what its questions use (round 3):
+ * - `own`: a know step (or any step stored with verses) asks about its own verses;
+ * - `whole`: understand and check steps (and a verses step without key verses) ask about the whole passage;
+ * - `key`: a verses step works on the section's key verses;
+ * - `elsewhere`: a connect step shows passages outside the section.
+ * Null when the step uses no verses that can be named (a connect step without connected passages).
+ */
+export type StepReadingKind = 'own' | 'whole' | 'key' | 'elsewhere';
+export interface StepReading { kind: StepReadingKind; ranges: VerseRange[] }
+
+export function stepReading(section: Pick<SectionDef, 'ranges' | 'reading' | 'keyVerses' | 'connected'>, step: Pick<StepDef, 'stage' | 'ranges'>): StepReading | null {
+  const whole = (): StepReading | null => {
+    const r = normalizeRanges(section.reading && section.reading.length ? section.reading : section.ranges);
+    return r.length ? { kind: 'whole', ranges: r } : null;
+  };
+  if (step.stage === 'verses') return section.keyVerses.length ? { kind: 'key', ranges: normalizeRanges(section.keyVerses) } : whole();
+  if (step.stage === 'connect') {
+    const c = section.connected ?? [];
+    return c.length ? { kind: 'elsewhere', ranges: normalizeRanges(c) } : null;
+  }
+  // The loader gives a step stored without verses the section's passages: that is the whole section, not its own part.
+  const own = normalizeRanges(step.ranges);
+  const passage = normalizeRanges(section.ranges);
+  const same = own.length === passage.length && own.every((r, i) => r.start === passage[i]!.start && r.end === passage[i]!.end);
+  if (own.length && (step.stage === 'know' || !same)) return { kind: 'own', ranges: own };
+  return whole();
+}
+
+/** References joined with "; ", the book name given once per run of the same book ("Genesis 1:1; 1:27; John 1:1"). */
+export function rangesRef(ranges: readonly VerseRange[], bookName: BookName): string {
+  let book = -1;
+  return ranges.map((r) => {
+    const b = Math.floor(r.start / 1_000_000);
+    const same = b === book;
+    book = b;
+    return same ? fullLabel(r, () => '').trim() : fullLabel(r, bookName);
+  }).join('; ');
 }
 
 /** A point's label, else the opening words of its verse (given when known), else its reference. */

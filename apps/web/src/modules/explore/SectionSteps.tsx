@@ -8,6 +8,7 @@ import { routeTo } from './routes';
 import type { ExploreNav } from './routes';
 import { PerfectMark, StepStateMark } from './StepMarks';
 import { StepSheet } from './StepSheet';
+import { StepReadingLine } from './StepReading';
 import { useController } from './useController';
 import { VersionPicker } from './VersionPicker';
 import { waitingCtx, waitingText } from './waitingText';
@@ -98,6 +99,11 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
   const waitReview = model.waiting && (model.waiting.kind === 'reviewNotDue' || model.waiting.kind === 'reviewReady') ? model.waiting : null;
   const sheetItem = sheet ? flat.find((s) => s.key === sheet) : undefined;
 
+  // A section that opens after another can still be looked through; its steps wait, and the page says why.
+  const sum = Explore.summarize(badge.def, ctl.progress);
+  const lockedBy = Explore.isLocked(badge.def, section, sum) ? section.after.find((a) => a.locked && sum.sections.get(a.section)?.state !== 'done') : undefined;
+  const stepDef = (key: string) => section.steps?.find((x) => x.key === key);
+
   const open = (s: Explore.StepItem) => {
     if (s.state === 'done') setSheet(s.key); else nav.go(routeTo.step(badgeKey, sectionKey, s.key));
   };
@@ -106,7 +112,7 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
     const name = stepTitle(s.key, numberOf(s.key));
     const meta = (
       <span class="explore-steprow__meta">
-        {s.state === 'inProgress' && s.resume ? <span>{t('explore.section.questionOf', { n: Math.min(s.resume.total, s.resume.position + 1), total: s.resume.total })}</span> : null}
+        {s.state === 'inProgress' && s.resume ? <span class="explore-steprow__part" data-part={`${s.resume.position}/${s.resume.total}`}>{t('explore.section.partDone', { n: s.resume.position, total: s.resume.total })}</span> : null}
         {s.best !== undefined ? <span class="explore-steprow__best">{t('explore.section.bestScore', { score: s.best })}</span> : null}
         {s.perfect ? <PerfectMark /> : null}
       </span>
@@ -118,11 +124,12 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
       <>
         <StepStateMark state={s.state} />
         <span class="explore-steprow__title">{name}</span>
+        {stepDef(s.key) ? <StepReadingLine section={section} step={stepDef(s.key)!} /> : null}
         {meta}
         {note ? <span class="explore-steprow__note">{note}</span> : null}
       </>
     );
-    const idle = s.state === 'skipped' || s.state === 'afterOthers' || s.state === 'held';
+    const idle = !!lockedBy || s.state === 'skipped' || s.state === 'afterOthers' || s.state === 'held';
     return (
       <li key={s.key} class={`explore-steprow explore-steprow--${s.state}`}>
         {idle
@@ -175,7 +182,8 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
         </div>
       ) : null}
       {continueLabel === null && model.state === 'done' ? <p class="explore-section__note">{t('explore.section.allDone')}</p> : null}
-      {continueLabel !== null && cont ? (
+      {lockedBy ? <p class="explore-section__note" role="status" data-fk="locked">{t('explore.badge.opensAfter', { section: ctx.sectionName(lockedBy.section) })}</p> : null}
+      {continueLabel !== null && cont && !lockedBy ? (
         <div class="explore-bar">
           <button type="button" class="kth-btn kth-btn--primary explore-bar__main" data-fk="continue" onClick={() => nav.go(routeTo.step(badgeKey, sectionKey, cont.key))}>{continueLabel}</button>
         </div>

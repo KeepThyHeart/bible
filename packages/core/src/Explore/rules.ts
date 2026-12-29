@@ -7,6 +7,7 @@
 import { earnedThisRound } from './rounds';
 import { LEVEL_NUMBERS, activityKey, awardKey, isKnownKind, reviewKey, sectionKey, stepKey } from './types';
 import type { AwardRow, BadgeDef, ExploreProgress, LevelDef, LevelNo, SectionDef, StepDef } from './types';
+import { sectionPlaces } from './places';
 
 export type SectionState = 'done' | 'inProgress' | 'notStarted';
 
@@ -94,7 +95,8 @@ export function sectionStatus(badge: string, section: SectionDef, progress: Expl
 /**
  * A section with steps. Done: a section row exists (written when every playable step has a row; a
  * short-version row stays done) or every playable step has a row. In progress: one step row or a
- * `resume` row. `finished` and `total` count steps.
+ * `resume` row. `finished` and `total` count steps. The controller drops section rows without a single
+ * step row before they get here (`sectionRowsWithoutSteps`).
  */
 function steppedStatus(badge: string, section: SectionDef, progress: ExploreProgress, opts: StatusOpts): SectionStatus {
   const steps = playableSteps(section, opts.skipped);
@@ -108,7 +110,8 @@ function steppedStatus(badge: string, section: SectionDef, progress: ExploreProg
     bump(row.at);
   }
   const anyStepRow = (section.steps ?? []).some((st) => progress.steps.has(stepKey(badge, section.key, st.key)));
-  const resume = progress.resume.get(sectionKey(badge, section.key));
+  // A step left part-way (one place per step; older rows one per section).
+  const resume = sectionPlaces(progress, badge, section.key, (section.steps ?? []).map((st) => st.key))[0]?.row;
   if (resume) bump(resume.at);
   const row = progress.sections.get(sectionKey(badge, section.key));
   const derivedDone = steps.length > 0 && finished === steps.length;
@@ -123,6 +126,24 @@ function steppedStatus(badge: string, section: SectionDef, progress: ExploreProg
     ...(done ? { doneAt: row?.at ?? last } : {}),
     ...(row && !anyStepRow ? { newStepsReady: true } : {}),
   };
+}
+
+/**
+ * Section rows that are not a stepped completion: the section has steps now, but not one step row of it exists.
+ * Only the older activity flow wrote such rows (a section was finished by one question per activity, or by
+ * skipping activities the Bible version could not make); `finishStep` always writes the step rows first.
+ * Returns plain `badge/section` keys.
+ */
+export function sectionRowsWithoutSteps(defs: readonly BadgeDef[], progress: ExploreProgress): string[] {
+  const out: string[] = [];
+  for (const def of defs) {
+    for (const s of def.sections) {
+      if (!s.steps?.length || !progress.sections.has(sectionKey(def.key, s.key))) continue;
+      const prefix = `${sectionKey(def.key, s.key)}/`;
+      if (![...progress.steps.keys()].some((k) => k.startsWith(prefix))) out.push(sectionKey(def.key, s.key));
+    }
+  }
+  return out;
 }
 
 export interface BadgeSummary {

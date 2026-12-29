@@ -119,20 +119,55 @@ describe('clear and start again', () => {
   });
 });
 
-describe('progress written by the short version', () => {
-  it('a section row stays done, new steps are ready, its reviews are due from its date, the award stays', async () => {
+describe('progress written by the older activity flow', () => {
+  const shortRows = (port: ReturnType<typeof memoryPort>) => port.put([
+    { collection: 'sections', key: `${B}/a`, value: { at: '2026-02-20T10:00:00Z', version: 1 } },
+    { collection: 'activities', key: `${B}/a/order`, value: { at: '2026-02-20T10:00:00Z', version: 1 } },
+    { collection: 'awards', key: `${B}/1`, value: { at: '2026-02-21T10:00:00Z', version: 1, sections: ['a'], score: 9, questions: 10, pass: 8 } },
+  ]);
+  const card = (h: Awaited<ReturnType<typeof harness>>, key: string) => {
+    const model = h.ctl.badgeModel(B)!;
+    return model.loose.concat(...model.groups.map((g) => g.sections)).find((s) => s.key === key)!;
+  };
+
+  it('a section row without a single step row is not a completion: not done, but the row is still stored; the award stays', async () => {
+    const port = memoryPort();
+    await shortRows(port);
+    const h = await harness({ port, clock: makeClock() });
+    expect(card(h, 'a')).toMatchObject({ state: 'notStarted', stepsDone: 0, newStepsReady: false, review: { kind: 'none' } });
+    expect(h.ctl.progress.sections.has(`${B}/a`)).toBe(false);
+    expect(port.rows.has(`sections\n${B}/a`)).toBe(true); // ignored, never deleted
+    expect(port.rows.has(`activities\n${B}/a/order`)).toBe(true);
+    expect(h.ctl.progress.awards.has(`${B}/1`)).toBe(true);
+    expect(h.ctl.dueReviews()).toEqual([]);
+  });
+
+  it('a row synced in later is ignored too; a section row with step rows stays', async () => {
+    const port = memoryPort();
+    const h = await harness({ port, clock: makeClock() });
+    await shortRows(port);
+    await h.ctl.refresh();
+    expect(card(h, 'a').state).toBe('notStarted');
+    await port.put([
+      { collection: 'sections', key: `${B}/b`, value: { at: '2026-02-20T10:00:00Z', version: 1 } },
+      { collection: 'steps', key: `${B}/b/one`, value: { at: '2026-02-20T10:00:00Z', version: 1, how: 'played' } },
+    ]);
+    await h.ctl.load();
+    expect(card(h, 'b').state).not.toBe('notStarted');
+    expect(h.ctl.progress.sections.has(`${B}/b`)).toBe(true);
+    expect(port.rows.has(`sections\n${B}/b`)).toBe(true);
+  });
+
+  it('with the testing switch on, a testing row of a played section stays, and an old-style row is only ignored', async () => {
     const port = memoryPort();
     await port.put([
-      { collection: 'sections', key: `${B}/a`, value: { at: '2026-02-20T10:00:00Z', version: 1 } },
-      { collection: 'activities', key: `${B}/a/order`, value: { at: '2026-02-20T10:00:00Z', version: 1 } },
-      { collection: 'awards', key: `${B}/1`, value: { at: '2026-02-21T10:00:00Z', version: 1, sections: ['a'], score: 9, questions: 10, pass: 8 } },
+      { collection: 'test~sections', key: `${B}/a`, value: { at: '2026-02-20T10:00:00Z', version: 1, test: true } },
+      { collection: 'test~steps', key: `${B}/a/one`, value: { at: '2026-02-20T10:00:00Z', version: 1, how: 'played', test: true } },
+      { collection: 'sections', key: `${B}/b`, value: { at: '2026-02-20T10:00:00Z', version: 1 } },
     ]);
-    const h = await harness({ port, clock: makeClock() });
-    const model = h.ctl.badgeModel(B)!;
-    const a = model.loose.concat(...model.groups.map((g) => g.sections)).find((s) => s.key === 'a')!;
-    expect(a).toMatchObject({ state: 'done', newStepsReady: true, review: { kind: 'ready', n: 1 } });
-    expect(h.ctl.progress.awards.has(`${B}/1`)).toBe(true);
-    expect(h.ctl.dueReviews().map((d) => `${d.section}${d.n}`)).toEqual(['a1']); // level 2 is still to earn
+    await harness({ port, clock: makeClock(), extra: { testingStorage: { get: () => true, set: () => undefined } } });
+    expect(port.rows.has(`test~sections\n${B}/a`)).toBe(true);
+    expect(port.rows.has(`sections\n${B}/b`)).toBe(true); // stored, though not shown as done
   });
 });
 

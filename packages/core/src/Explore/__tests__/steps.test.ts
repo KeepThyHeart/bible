@@ -260,7 +260,8 @@ describe('session', () => {
     expect(r).toMatchObject({ ownAsked: 8, ownRight: 8, score: 100, perfect: true, carryAnswered: expect.arrayContaining(['k1', 'k2']) });
     expect(r.missedIds).toEqual(['k1']);
     expect(updateCarryList(['k1', 'k2', 'z9'], r)).toEqual(['k1', 'z9']);
-    expect(s.counter().total).toBe(8);
+    // The total holds the carry-ins (review questions) from the start.
+    expect(s.counter().total).toBe(10);
   });
   it('score counts first tries only, with returns', () => {
     const s = mk({ own: many(10) });
@@ -316,7 +317,9 @@ describe('session', () => {
   });
   it('resume row has the stored fields', () => {
     const s = mk(); s.answer({ firstTry: true });
-    expect(s.toResumeRow({ at: 't', revision: 1, bible: 'kjv' })).toEqual({ at: 't', step: 'one', seed: 7, revision: 1, bible: 'kjv', done: [[expect.any(String), 1]] });
+    expect(s.toResumeRow({ at: 't', revision: 1, bible: 'kjv' })).toEqual({
+      at: 't', step: 'one', seed: 7, revision: 1, bible: 'kjv', done: [[expect.any(String), 1]], ids: expect.any(Array), carry: [], total: s.counter().total,
+    });
   });
 });
 

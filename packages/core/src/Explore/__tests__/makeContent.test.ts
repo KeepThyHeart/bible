@@ -229,6 +229,30 @@ describe('guards of the text makers', () => {
     for (const q of hard) { expect(q.items).toHaveLength(5); expect(q.id).toMatch(/^verse_order\.(\d+-){4}\d+$/); }
   });
 
+  it('verse_order: cards show the whole verse; only a verse over 40 words also gets a short form', async () => {
+    const qs = await ask((m) => verseOrderQ(m, rg(1, 12)));
+    expect(qs.length).toBeGreaterThan(5);
+    for (const q of qs) {
+      // Whole (the divine name is drawn as "Lord" in small capitals, so compare without case).
+      q.verses.forEach((v, i) => expect(q.items[i]!.toLowerCase()).toBe(TEXT[v.start % 1000]!.toLowerCase()));
+      expect(q.items.some((t) => t.endsWith('\u2026'))).toBe(false);
+      expect(q.itemsShort).toBeUndefined();
+      expect(q.itemsRich!.map(plain)).toEqual(q.items);
+    }
+    const long = 'And it came to pass ' + Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ') + ' and the ark went on.';
+    const withLong = await ask((m) => verseOrderQ(m, rg(1, 12)), { text: textPort({ [id(6)]: { text: long } }) });
+    const hit = withLong.filter((q) => q.verses.some((v) => v.start === id(6)));
+    expect(hit.length).toBeGreaterThan(0);
+    for (const q of hit) {
+      const at = q.verses.findIndex((v) => v.start === id(6));
+      expect(q.items[at]).toBe(long);
+      const short = plain(q.itemsShort![at]!);
+      expect(short.endsWith('\u2026')).toBe(true);
+      expect(short.split(' ').length).toBeLessThanOrEqual(27);
+      q.itemsShort!.forEach((x, i) => { if (i !== at) expect(x).toBeNull(); });
+    }
+  });
+
   it('odd: three verses of the section and one from another section, not alike', async () => {
     const e = env();
     const other = { ...e, badge: { def: { sections: [{ key: 'one', required: false, sortOrder: 1, ranges: rg(1, 12) }, { key: 'far', required: false, sortOrder: 2, ranges: [{ start: 1005001, end: 1005003 }] }] } } as never };

@@ -7,10 +7,11 @@
  * right with no wrong pick or word on the way; `false` means it was missed (a blanks verse with a
  * wrong word counts as missed). A miss returns the question later, reshuffled.
  *
- * Counter: `counter()` = { position, total }. `total` is the number of own questions of the step;
- * `position` is how many distinct own questions have been shown so far, including the current one
- * when it is an own question being shown the first time. Returns, carry-ins and "a few more"
- * repeats do not move it, so "question 7 of 13" never goes backwards.
+ * Counter: `counter()` = { position, total, done }. `total` is fixed when the run opens: the step's own
+ * questions plus its carry-ins (the mixed-in review questions). `position` is how many distinct questions
+ * have been shown so far, including the current one when it is shown the first time; `done` how many
+ * distinct questions were answered. Returns and "a few more" repeats move neither, so "7 of 13" and
+ * the bar never go backwards and the total never grows.
  */
 import type { PlayAnswer, PlayQuestion } from '../play';
 import type { ResumeRow } from '../types';
@@ -79,6 +80,7 @@ export class StepSession {
   private regenerate?: SessionOptions['regenerate'];
   private entries = new Map<string, Entry>();
   private order: Entry[] = []; // own entries in composed order
+  private carried: Entry[] = []; // carry-in entries
   private queue: Entry[] = [];
   private cur: Entry | null = null;
   private answered = false;
@@ -87,18 +89,20 @@ export class StepSession {
   private rightOnce = new Set<string>();
   private first = new Map<string, boolean>();
   private done: Array<[string, 0 | 1]> = [];
+  private ownInput: string[];
 
   constructor(o: SessionOptions) {
     this.stepKey = o.stepKey;
     this.seed = o.seed;
     this.replay = !!o.replay;
     this.regenerate = o.regenerate;
+    this.ownInput = o.own.map((q) => q.id);
     const run = composeRun({ own: o.own, carry: o.carry, seed: o.seed });
     for (const it of run) {
       const e: Entry = { id: it.q.id, own: !it.carry, base: it.q, q: it.q, misses: 0, seen: false };
       this.entries.set(e.id, e);
       this.queue.push(e);
-      if (e.own) this.order.push(e);
+      if (e.own) this.order.push(e); else this.carried.push(e);
     }
     this.need = Math.ceil(PASS_SHARE * this.order.length);
     this.advance();
@@ -115,10 +119,13 @@ export class StepSession {
     return this.cur ? { own: this.cur.own, returning: this.cur.misses > 0, carry: !this.cur.own } : null;
   }
 
-  counter(): { position: number; total: number } {
-    const seen = this.order.filter((e) => e.seen).length;
-    return { position: seen + (this.cur && this.cur.own && !this.cur.seen ? 1 : 0), total: this.order.length };
+  counter(): { position: number; total: number; done: number } {
+    const seen = this.order.filter((e) => e.seen).length + this.carried.filter((e) => e.seen).length;
+    return { position: seen + (this.cur && !this.cur.seen ? 1 : 0), total: this.order.length + this.carried.length, done: seen };
   }
+
+  /** Own question ids in the order given, and the carry-in ids: stored so a resume rebuilds the same run. */
+  runIds(): { ids: string[]; carry: string[] } { return { ids: this.ownInput.slice(), carry: this.carried.map((e) => e.id) }; }
 
   answer(a: PlayAnswer): Feedback {
     const e = this.cur;
@@ -171,7 +178,11 @@ export class StepSession {
 
   /** The row to store after each answer. */
   toResumeRow(meta: { at: string; revision: number; bible: string; test?: true }): ResumeRow {
-    return { at: meta.at, step: this.stepKey, seed: this.seed, revision: meta.revision, bible: meta.bible, done: this.snapshot().done, ...(meta.test ? { test: true as const } : {}) };
+    const { ids, carry } = this.runIds();
+    return {
+      at: meta.at, step: this.stepKey, seed: this.seed, revision: meta.revision, bible: meta.bible, done: this.snapshot().done, ...(meta.test ? { test: true as const } : {}),
+      ids, carry, total: this.counter().total,
+    };
   }
 
   // ---------- internals ----------

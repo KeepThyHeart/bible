@@ -73,6 +73,7 @@
       "earnedSr": "‏ (earned)‏",
       "notEarnedSr": "‏ (not earned yet)‏",
       "continue": "‏Continue: {title}‏",
+      "startWith": "‏Start with {title}‏",
       "next": "‏Next: {title}‏",
       "startReview": "‏Start final review‏",
       "reviewReady": "‏Ready for the final review: {questions} questions, {pass} right to earn the {level}.‏",
@@ -216,6 +217,7 @@
         "skipped": "‏Not available in this language yet‏"
       },
       "questionOf": "‏question {n}/{total}‏",
+      "partDone": "‏{n} of {total} done‏",
       "bestScore": "‏{score}%‏",
       "perfect": "‏Perfect‏",
       "bestSoFar": "‏Best so far‏",
@@ -350,6 +352,8 @@
       "moveDown": "‏Move down: {text}‏",
       "movedTo": "‏Moved to {n} of {total}‏",
       "dragHint": "‏Drag to reorder‏",
+      "showWhole": "‏Show whole‏",
+      "showLess": "‏Show less‏",
       "yourOrder": "‏Your order‏",
       "inPlace": "‏In place‏",
       "outOfPlace": "‏Out of place‏",
@@ -423,6 +427,12 @@
       "heldTitle": "‏This step opens later‏",
       "afterOthersTitle": "‏This step opens after the others‏",
       "toSection": "‏Back to the section‏",
+      "stepsNav": "‏Steps‏",
+      "prevStep": "‏Previous step‏",
+      "nextStep": "‏Next step‏",
+      "stepOf": "‏Step {n} of {total}‏",
+      "resumedNote": "‏Picked up where you left off.‏",
+      "startOver": "‏Start over‏",
       "testoutBlocked": "‏The quick check is used for today. Play the step instead.‏",
       "playStep": "‏Play the step‏",
       "testoutFailed": "‏Let's go through it‏",
@@ -458,6 +468,20 @@
         "help": "‏Key verses‏",
         "memory": "‏Key verses from memory‏",
         "check": "‏Section check‏"
+      },
+      "reading": {
+        "line": {
+          "own": "‏{ref}‏",
+          "whole": "‏Whole section‏",
+          "key": "‏Key verses: {ref}‏",
+          "elsewhere": "‏Elsewhere: {ref}‏"
+        },
+        "card": {
+          "own": "‏Read {ref}‏",
+          "whole": "‏This step covers the whole section: {ref}‏",
+          "key": "‏Read the key verses: {ref}‏",
+          "elsewhere": "‏Read these passages from elsewhere in the Bible: {ref}‏"
+        }
       }
     },
     "stage": {

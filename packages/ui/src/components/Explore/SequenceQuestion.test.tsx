@@ -1,0 +1,147 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { vi } from 'vitest';
+import type { Explore } from '@bible/core/browser';
+import { DEFAULT_EXPLORE_QUESTION_LABELS as L, SequenceQuestion } from './index';
+import { startOrder } from './SequenceQuestion';
+
+afterEach(cleanup);
+
+const items = ['First event', 'Second event', 'Third event', 'Fourth event'];
+const seq = (over: Partial<Explore.SequencePlay> = {}): Explore.SequencePlay => ({
+  tier: 2, verses: [], id: 'o1', kind: 'sequence', form: 'sequence', ask: 'Put in order', items, ...over,
+});
+/** The rows as indexes into `items` (the right order is 0, 1, 2, ...). */
+const rowOrder = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('.kth-explore-q__seq-row')).map((e) => Number(e.dataset.item));
+const live = (c: HTMLElement) => c.querySelector('[aria-live]')?.textContent ?? '';
+
+describe('start order', () => {
+  it('is never the right order, for any seed and length', () => {
+    for (let n = 2; n <= 6; n++) for (let s = 0; s < 400; s++) {
+      const o = startOrder(n, s);
+      expect(o.slice().sort()).toEqual(o.map((_, i) => i));
+      expect(o.every((v, i) => v === i)).toBe(false);
+    }
+  });
+
+  it('is the same for the same seed', () => {
+    const a = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={11} />);
+    const first = rowOrder(a.container);
+    cleanup();
+    const b = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={11} />);
+    expect(rowOrder(b.container)).toEqual(first);
+  });
+
+  it('without a seed, differs between showings of the same question and is never right', () => {
+    const seen = new Set<string>();
+    for (let k = 0; k < 10; k++) {
+      const { container } = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} />);
+      const o = rowOrder(container);
+      expect(o).not.toEqual([0, 1, 2, 3]);
+      seen.add(o.join(','));
+      cleanup();
+    }
+    expect(seen.size).toBeGreaterThan(2);
+  });
+});
+
+describe('long items', () => {
+  const long = Array.from({ length: 45 }, (_, i) => `w${i}`).join(' ');
+  const q = () => seq({ items: [items[0]!, long, items[2]!], itemsShort: [null, [{ t: 'w0 w1 w2 \u2026' }], null] });
+
+  it('show a short form with Show whole, which opens and closes it', () => {
+    const { container } = render(<SequenceQuestion question={q()} labels={L} onAnswer={() => {}} seed={2} />);
+    const row = container.querySelector<HTMLElement>('[data-item="1"]')!;
+    expect(row.querySelector('.kth-explore-q__seq-text')!.textContent).toBe('w0 w1 w2 \u2026');
+    const btn = screen.getByRole('button', { name: L.showWhole });
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(btn);
+    expect(row.querySelector('.kth-explore-q__seq-text')!.textContent).toBe(long);
+    expect(screen.getByRole('button', { name: L.showLess }).getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: L.showLess }));
+    expect(row.querySelector('.kth-explore-q__seq-text')!.textContent).toBe('w0 w1 w2 \u2026');
+    // Only the long item has the button; the move buttons still name the whole item.
+    expect(screen.getAllByRole('button', { name: L.showWhole })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: `Move down: ${long}` })).toBeTruthy();
+  });
+
+  it('pressing Show whole with a mouse does not start a drag', () => {
+    const { container } = render(<SequenceQuestion question={q()} labels={L} onAnswer={() => {}} seed={2} />);
+    fireEvent.pointerDown(screen.getByRole('button', { name: L.showWhole }), { pointerId: 1, pointerType: 'mouse', button: 0, clientY: 10 });
+    expect(container.querySelector('.kth-explore-q__seq-row--dragging')).toBeNull();
+  });
+});
+
+describe('drag', () => {
+  // jsdom has no layout: rows are 50 px tall with 10 px between them, the list starts at y = 100.
+  const ROW = 50, GAP = 10, TOP = 100;
+  const idx = (el: HTMLElement) => Array.from(el.parentElement!.children).indexOf(el);
+  const isRow = (el: HTMLElement) => el.classList?.contains('kth-explore-q__seq-row');
+  let restore: Array<() => void> = [];
+  const stub = <K extends keyof HTMLElement>(key: K, get: (el: HTMLElement) => unknown) => {
+    const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key);
+    Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get() { return get(this as HTMLElement); } });
+    restore.push(() => { if (d) Object.defineProperty(HTMLElement.prototype, key, d); });
+  };
+  beforeEach(() => {
+    stub('offsetTop', (el) => (isRow(el) ? idx(el) * (ROW + GAP) : 0));
+    stub('offsetHeight', (el) => (isRow(el) ? ROW : 0));
+    const rect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const top = this.tagName === 'OL' ? TOP : isRow(this) ? TOP + idx(this) * (ROW + GAP) : 0;
+      return { top, bottom: top + ROW, left: 0, right: 300, width: 300, height: ROW, x: 0, y: top, toJSON() {} } as DOMRect;
+    };
+    restore.push(() => { Element.prototype.getBoundingClientRect = rect; });
+  });
+  afterEach(() => { restore.forEach((r) => r()); restore = []; });
+
+  const handle = (c: HTMLElement, item: number) => c.querySelector<HTMLElement>(`[data-item="${item}"] .kth-explore-q__handle`)!;
+  const moveTo = (y: number, pointerType: string) => act(() => { fireEvent.pointerMove(window, { pointerId: 1, pointerType, clientY: y }); });
+
+  for (const pointerType of ['touch', 'mouse']) {
+    it(`by the handle (${pointerType}): the row goes where it is dropped, without flipping back, and the move is announced`, () => {
+      const { container } = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={5} />);
+      const start = rowOrder(container);
+      const item = start[0]!;
+      // Grab the first row 20 px below its top, then drag down in small steps to the third place.
+      fireEvent.pointerDown(handle(container, item), { pointerId: 1, pointerType, button: 0, clientY: TOP + 20 });
+      expect(container.querySelector(`[data-item="${item}"]`)!.className).toContain('--dragging');
+      for (let y = TOP + 20; y <= TOP + 20 + 2 * (ROW + GAP); y += 7) moveTo(y, pointerType);
+      // Hovering in place does not move it back and forth.
+      for (let k = 0; k < 5; k++) moveTo(TOP + 20 + 2 * (ROW + GAP), pointerType);
+      act(() => { fireEvent.pointerUp(window, { pointerId: 1, pointerType, clientY: TOP + 20 + 2 * (ROW + GAP) }); });
+      const want = start.slice(1, 3).concat(item, start.slice(3));
+      expect(rowOrder(container)).toEqual(want);
+      expect(container.querySelector('.kth-explore-q__seq-row--dragging')).toBeNull();
+      expect(live(container)).toBe('Moved to 3 of 4');
+      // And back up to the top.
+      fireEvent.pointerDown(handle(container, item), { pointerId: 1, pointerType, button: 0, clientY: TOP + 2 * (ROW + GAP) + 20 });
+      for (let y = TOP + 2 * (ROW + GAP) + 20; y >= TOP; y -= 9) moveTo(y, pointerType);
+      act(() => { fireEvent.pointerUp(window, { pointerId: 1, pointerType, clientY: TOP }); });
+      expect(rowOrder(container)[0]).toBe(item);
+    });
+  }
+
+  it('touch on the text of a row does not drag (the page scrolls there); a mouse drags from anywhere on the row', () => {
+    const { container } = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={5} />);
+    const item = rowOrder(container)[0]!;
+    const text = container.querySelector<HTMLElement>(`[data-item="${item}"] .kth-explore-q__seq-text`)!;
+    fireEvent.pointerDown(text, { pointerId: 1, pointerType: 'touch', clientY: TOP + 20 });
+    expect(container.querySelector('.kth-explore-q__seq-row--dragging')).toBeNull();
+    fireEvent.pointerDown(text, { pointerId: 2, pointerType: 'mouse', button: 0, clientY: TOP + 20 });
+    expect(container.querySelector('.kth-explore-q__seq-row--dragging')).not.toBeNull();
+    act(() => { fireEvent.pointerUp(window, { pointerId: 2, pointerType: 'mouse' }); });
+    expect(container.querySelector('.kth-explore-q__seq-row--dragging')).toBeNull();
+  });
+
+  it('a Check right after a drag counts the dragged order', () => {
+    const onAnswer = vi.fn();
+    const { container } = render(<SequenceQuestion question={seq({ items: ['A one', 'B two'] })} labels={L} onAnswer={onAnswer} seed={1} />);
+    expect(rowOrder(container)).toEqual([1, 0]);
+    fireEvent.pointerDown(handle(container, 1), { pointerId: 1, pointerType: 'touch', clientY: TOP + 10 });
+    moveTo(TOP + 10 + ROW, 'touch');
+    act(() => { fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'touch' }); });
+    expect(rowOrder(container)).toEqual([0, 1]);
+    fireEvent.click(screen.getByRole('button', { name: L.check }));
+    expect(onAnswer).toHaveBeenCalledWith({ firstTry: true });
+  });
+});

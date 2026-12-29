@@ -8,14 +8,18 @@ import { kjvVerseIndex, bookOf } from '../ranges';
 import type { VerseId, VerseRange } from '../types';
 import { fold, jaccard, words } from './lex';
 import type { Maker } from './maker';
-import { openingRich, plain, richOf } from './rich';
+import { capFirst, openingRich, plain, plainRich, richOf } from './rich';
 import { chaptersFor, countWords, one, sourceRanges } from './shared';
 import type { MakeContext, MakeOptions, MakeSpec } from './types';
 
 export const ORDER_OPENING_WORDS = 8;
+/** A verse card longer than this (in words) also gets a short form, shown until the person opens the whole verse. */
+export const ORDER_LONG_WORDS = 40;
+/** The words of that short form. */
+export const ORDER_SHORT_WORDS = 25;
 export const ODD_MAX_WORDS = 25;
 
-/** Four or five consecutive verses of the step's range, shown as their openings, to put in order. */
+/** Four or five consecutive verses of the step's range, shown whole (a long one also has a short form), to put in order. */
 export async function makeVerseOrder(ctx: MakeContext, spec: MakeSpec): Promise<SequencePlay | null> {
   const rs = sourceRanges(ctx, spec);
   const index = kjvVerseIndex([...new Set(rs.flatMap((r) => [bookOf(r.start), bookOf(r.end)]))]);
@@ -27,16 +31,21 @@ export async function makeVerseOrder(ctx: MakeContext, spec: MakeSpec): Promise<
       const win = ids.slice(s, s + size);
       if (win.length < size || ctx.used.has(`verse_order:${win[0]}`)) continue;
       if (win.some((id, i) => i > 0 && index.ordinal(id)! - index.ordinal(win[i - 1]!)! !== 1)) continue;
-      const items: string[] = [];
+      const items: string[] = [], openings: string[] = [];
       for (const id of win) {
         const v = await chapters.verse(id);
         if (!v || countWords(v.text) < 3) break;
-        items.push(openingWords(v.text, ORDER_OPENING_WORDS));
+        items.push(v.text.replace(/\s+/g, ' ').trim());
+        openings.push(openingWords(v.text, ORDER_OPENING_WORDS));
       }
-      if (items.length !== size || new Set(items).size !== size) continue;
+      if (items.length !== size || new Set(openings).size !== size) continue;
       ctx.used.add(`verse_order:${win[0]}`);
       const verses: VerseRange[] = [{ start: win[0]!, end: win[win.length - 1]! }];
-      return { id: `verse_order.${win[0]}`, kind: 'verse_order', form: 'sequence', tier: 2, verses, ask: 'Put these verses in order.', items };
+      const short = items.map((t) => (countWords(t) > ORDER_LONG_WORDS ? plainRich(openingWords(t, ORDER_SHORT_WORDS)) : null));
+      return {
+        id: `verse_order.${win[0]}`, kind: 'verse_order', form: 'sequence', tier: 2, verses, ask: 'Put these verses in order.', items,
+        ...(short.some(Boolean) ? { itemsShort: short } : {}),
+      };
     }
   }
   return null;
@@ -74,8 +83,8 @@ export async function makeOdd(ctx: MakeContext, _spec: MakeSpec, opts: MakeOptio
 // The app-made content model (design-content.md section 2): synchronous, over the verses a `Maker` has loaded.
 
 /**
- * `verse_order`: the openings of four verses (five when harder) of the range, to put in the order of the passage.
- * No two read alike. The id is `verse_order.<verse>-<verse>-...`.
+ * `verse_order`: four verses (five when harder) of the range, shown whole, to put in the order of the passage. No two
+ * open alike. A verse over `ORDER_LONG_WORDS` words also gets a short form (`itemsShort`) that the card shows first. The id is `verse_order.<verse>-<verse>-...`.
  */
 export function verseOrderQ(m: Maker, range: readonly VerseRange[]): SequencePlay | null {
   const ask = m.prompt('verse_order');
@@ -104,11 +113,14 @@ export function verseOrderOf(m: Maker, picked: Array<{ id: number }>, strict = f
   const ask = m.prompt('verse_order');
   if (!ask) return null;
   const open = (v: { id: number }) => openingRich(richOf(v as never), 9, m.lx.isContent);
-  const rich = picked.map(open), text = rich.map(plain);
-  if (strict && text.some((a, i) => text.some((b, j) => j < i && jaccard(words(a), words(b)) > 0.4))) return null;
+  const openings = picked.map(open).map(plain);
+  if (strict && openings.some((a, i) => openings.some((b, j) => j < i && jaccard(words(a), words(b)) > 0.4))) return null;
+  const rich = picked.map((v) => capFirst(richOf(v as never))), text = rich.map(plain);
+  const short = rich.map((r, i) => (m.countWords(text[i]!) > ORDER_LONG_WORDS ? openingRich(r, ORDER_SHORT_WORDS, m.lx.isContent) : null));
   return {
     id: `verse_order.${picked.map((v) => v.id).join('-')}`, kind: 'verse_order', form: 'sequence', tier: 2, maker: 'verse_order', prompt: 'verse_order', ask,
-    items: text, itemsRich: rich, verses: picked.map((v) => ({ start: v.id, end: v.id })), ...(m.harder ? { harder: true } : {}),
+    items: text, itemsRich: rich, ...(short.some(Boolean) ? { itemsShort: short } : {}),
+    verses: picked.map((v) => ({ start: v.id, end: v.id })), ...(m.harder ? { harder: true } : {}),
   };
 }
 

@@ -8,6 +8,7 @@ import type { ExploreNav } from './routes';
 import { PageNotFound } from './SectionPage';
 import { StepEnd } from './StepEnd';
 import { StepQuestion, questionIsBlank } from './StepQuestion';
+import { StepReadingCard } from './StepReading';
 import { useQuestionLabelsR2 } from './questionLabelsR2';
 import { stepTitleKey } from './questionPrompts';
 import { useController } from './useController';
@@ -70,7 +71,20 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   const [announce, setAnnounce] = useState('');
 
   const toSection = () => nav.go(routeTo.section(badgeKey, sectionKey));
+  const toBadge = () => nav.go(routeTo.badge(badgeKey));
   const here = (m: StepPageProps['mode']) => routeTo.step(badgeKey, sectionKey, stepKey, m);
+  // The section's steps in order, without those this language or Bible version cannot make: Previous / Next step.
+  const skipped = ctl.skippedKeys(badgeKey);
+  const order = [...(section.steps ?? [])].sort((a, z) => a.sortOrder - z.sortOrder).filter((s) => s.key === stepKey || !(skipped.has(`${sectionKey}/${s.key}`) || skipped.has(s.key)));
+  const at = order.findIndex((s) => s.key === stepKey);
+  const prevStep = at > 0 ? order[at - 1]!.key : null;
+  const nextStep = at >= 0 && at < order.length - 1 ? order[at + 1]!.key : null;
+  // A sibling step replaces this entry, so Back still goes to the page that opened the step.
+  const toStep = (key: string) => nav.replace(routeTo.step(badgeKey, sectionKey, key));
+  const startOver = async () => {
+    try { await ctl.startStepOver(badgeKey, sectionKey, stepKey); } catch { /* the place stays; the run goes on */ return; }
+    setAttempt((n) => n + 1);
+  };
 
   // What comes after a step: the next open step of the section (or none), and the section's waiting line.
   const after = async (): Promise<{ next: string | null; waiting: Explore.Waiting | null }> => {
@@ -165,15 +179,32 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   };
   const skipBroken = () => { if (!r) return; r.answer({ firstTry: false }); advance(); };
 
+  // One tap to the badge's sections or the section's steps, from anywhere in the step.
   const crumbBack = (
-    <button type="button" class="kth-btn kth-btn--ghost explore-step__back" onClick={toSection} aria-label={t('explore.step.back', { section: sectionName })}>
-      <span class="explore-step__chev" aria-hidden="true">{'\u2039'}</span> <span class="explore-step__backtext">{sectionName}</span>
-    </button>
+    <nav class="kth-crumbs explore-step__crumbs" aria-label={t('explore.crumbs.label')}>
+      <ol class="kth-crumbs__list">
+        <li class="kth-crumbs__item"><button type="button" class="kth-crumbs__link" data-fk="step-badge" onClick={toBadge}>{Explore.badgeTitle(badge, bookName)}</button></li>
+        <li class="kth-crumbs__item kth-crumbs__sep" aria-hidden="true">{'\u203A'}</li>
+        <li class="kth-crumbs__item"><button type="button" class="kth-crumbs__link explore-step__back" data-fk="step-section" onClick={toSection} aria-label={t('explore.step.back', { section: sectionName })}>{sectionName}</button></li>
+      </ol>
+    </nav>
   );
+  const stepNav = order.length > 1 && at >= 0 ? (
+    <nav class="explore-step__steps" aria-label={t('explore.step.stepsNav')}>
+      <button type="button" class="kth-btn kth-btn--ghost explore-step__prev" data-fk="prev-step" disabled={!prevStep} onClick={() => prevStep && toStep(prevStep)}>
+        <span class="explore-step__chev" aria-hidden="true">{'\u2039'}</span> {t('explore.step.prevStep')}
+      </button>
+      <span class="explore-step__where">{t('explore.step.stepOf', { n: at + 1, total: order.length })}</span>
+      <button type="button" class="kth-btn kth-btn--ghost explore-step__nextstep" data-fk="next-step" disabled={!nextStep} onClick={() => nextStep && toStep(nextStep)}>
+        {t('explore.step.nextStep')} <span class="explore-step__chev explore-step__chev--fwd" aria-hidden="true">{'\u203A'}</span>
+      </button>
+    </nav>
+  ) : null;
   const heading = <h1 class="kth-visually-hidden" tabIndex={-1}>{stepName}</h1>;
-  const shell = (body: preact.ComponentChildren) => (
+  const shell = (body: preact.ComponentChildren, withSteps = true) => (
     <div class="explore-section explore-step">
       <div class="explore-step__head">{crumbBack}</div>
+      {withSteps ? stepNav : null}
       {heading}
       {body}
     </div>
@@ -217,13 +248,15 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
           onPlayAgain={() => (mode === 'replay' ? setAttempt((n) => n + 1) : nav.replace(here('replay')))}
           onSection={toSection}
         />,
+        false,
       );
     }
     case 'play': break;
   }
 
   if (!r || !q || !counter) return shell(<p role="status" class="explore-section__note">{t('explore.step.loading')}</p>);
-  const pct = Math.max(0, Math.min(100, Math.round((100 * (counter.position - (answered ? 0 : 1))) / Math.max(1, counter.total))));
+  // Distinct questions answered over the fixed total: a returning question never moves the bar back.
+  const pct = Math.max(0, Math.min(100, Math.round((100 * counter.done) / Math.max(1, counter.total))));
   const info = r.info();
   const canKnow = mode === 'play' && counter.position === 1 && !answered && !!info?.own && !r.resumed && count === 0 && ctl.canTestOut(badgeKey, sectionKey, stepKey);
   const blank = questionIsBlank(q);
@@ -234,6 +267,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
         {crumbBack}
         <span class="explore-step__count">{t('explore.step.of', { n: counter.position, total: counter.total })}</span>
       </div>
+      {stepNav}
       {heading}
       <div class="explore-stepbar" role="progressbar" aria-label={t('explore.step.barLabel', { n: counter.position, total: counter.total })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
         <span class="explore-stepbar__fill" style={{ inlineSize: `${pct}%` }} />
@@ -241,7 +275,14 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
       <p class="kth-visually-hidden" role="status" aria-live="polite">{announce}</p>
       {mode === 'replay' ? <p class="explore-section__note explore-step__note">{t('explore.step.replayNote')}</p> : null}
       {mode === 'testout' ? <p class="explore-section__note explore-step__note">{t('explore.step.testoutNote')}</p> : null}
+      {mode === 'play' && r.resumed && count === 0 ? (
+        <div class="explore-step__resumed" role="status">
+          <span>{t('explore.step.resumedNote')}</span>
+          <button type="button" class="kth-btn kth-btn--ghost" data-fk="start-over" onClick={() => void startOver()}>{t('explore.step.startOver')}</button>
+        </div>
+      ) : null}
       {more ? <p class="explore-step__phase" data-fk="more">{t('explore.step.moreOnPart')}</p> : null}
+      {mode !== 'testout' && counter.position === 1 && count === 0 && !answered && !r.resumed ? <StepReadingCard section={section} step={step} /> : null}
       <div class="explore-section__card explore-player">
         {blank ? (
           <div class="explore-section__missing">

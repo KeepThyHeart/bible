@@ -60,7 +60,8 @@ describe('step runs', () => {
     expect(carry).toBe(3);
     expect(two.counter().total).toBe(total);
     const out = await two.finish();
-    expect(out.asked).toBe(total);
+    // The total holds the carry-ins; the score counts own questions only.
+    expect(out.asked).toBe(total - carry);
     // Carried questions answered right count their miss down.
     const left = [...h.ctl.progress.misses.values()];
     expect(left.length).toBeLessThan(misses.length + 1);
@@ -74,7 +75,7 @@ describe('step runs', () => {
       await a.settled();
       const expectId = a.current()?.id;
       const expectCounter = a.counter();
-      expect(h.port.rows.has(`resume\n${B}/a`)).toBe(true);
+      expect(h.port.rows.has(`resume\n${B}/a/two`)).toBe(true);
       const info = await h.ctl.resumeInfo(B, 'a');
       expect(info).toMatchObject({ step: 'two', verdict: 'resume' });
       const c2 = await h.another();
@@ -85,7 +86,7 @@ describe('step runs', () => {
       // And it ends the same way.
       await playOut(b);
       expect((await b.finish()).passed).toBe(true);
-      expect(h.port.rows.has(`resume\n${B}/a`)).toBe(false);
+      expect(h.port.rows.has(`resume\n${B}/a/two`)).toBe(false);
     }
   });
 

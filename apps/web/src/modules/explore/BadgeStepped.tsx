@@ -80,7 +80,11 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
     return parts.join(', ');
   };
 
+  // Nothing played yet: the main button opens the first section's page (its steps and readings), never a step.
+  const fresh = !m.clear.anything;
+  const continueRoute = (c: Explore.ContinueTarget) => (fresh && c.type === 'step' ? routeTo.section(def.key, c.section) : routeForTarget(def.key, c));
   const continueLabel = (c: Explore.ContinueTarget) => {
+    if (fresh && (c.type === 'step' || c.type === 'section')) return t('explore.badge.startWith', { title: sectionName(c.section) });
     if (c.type === 'review') return t('explore.badge.continueReview', { title: sectionName(c.section) });
     if (c.type === 'stage') return c.level > 1 ? t('explore.badge.continueStar') : t('explore.badge.continueStage', { stage: c.stage });
     return t('explore.badge.continue', { title: sectionName(c.section) });
@@ -145,9 +149,9 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
         {!locked && c.bestAfter.length > 0 ? <span class="explore-small explore-muted" id={`${id}-l`}>{t('explore.badge.bestAfter', { section: sectionName(c.bestAfter[0]!) })}</span> : null}
         {reviewLine(c, title)}
         <button
-          type="button" class="explore-sec__go" data-fk={`s:${s.key}`} aria-disabled={locked ? 'true' : undefined}
+          type="button" class="explore-sec__go" data-fk={`s:${s.key}`}
           aria-labelledby={`${id}-t`} aria-describedby={`${id}-s${lockedBy || c.bestAfter.length ? ` ${id}-l` : ''}`}
-          onClick={() => { if (!locked) nav.go(routeTo.section(def.key, s.key)); }}
+          onClick={() => nav.go(routeTo.section(def.key, s.key))}
         />
         <button type="button" class="explore-sec__info" data-fk={`i:${s.key}`} aria-label={t('explore.badge.aboutAria', { title })} onClick={() => nav.go(routeTo.aboutOnBadge(def.key, s.key))}>
           <span aria-hidden="true">i</span>
@@ -229,7 +233,7 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
         </ul>
         <div class="explore-row">
           {m.continue
-            ? <button type="button" class="kth-btn kth-btn--primary explore-btn" data-fk="act1" onClick={() => nav.go(routeForTarget(def.key, m.continue!))}>{continueLabel(m.continue)}</button>
+            ? <button type="button" class="kth-btn kth-btn--primary explore-btn" data-fk="act1" onClick={() => nav.go(continueRoute(m.continue!))}>{continueLabel(m.continue)}</button>
             : !m.waiting ? <p class="explore-ok">{t('explore.badge.allDone')}</p> : null}
         </div>
         {m.waiting ? <p role="status" aria-live="polite">{waitingText(t, m.waiting, wctx)}</p> : null}

@@ -73,6 +73,7 @@
       "earnedSr": " (הושג)",
       "notEarnedSr": " (עוד לא הושג)",
       "continue": "המשך: {title}",
+      "startWith": "להתחיל עם {title}",
       "next": "הבא: {title}",
       "startReview": "התחלת החזרה הסופית",
       "reviewReady": "מוכנים לחזרה הסופית: {questions} שאלות, {pass} תשובות נכונות להשגת {level}.",
@@ -216,6 +217,7 @@
         "skipped": "עדיין לא זמין בשפה הזו"
       },
       "questionOf": "שאלה {n}/{total}",
+      "partDone": "{n} מתוך {total} הושלמו",
       "bestScore": "{score}%",
       "perfect": "מושלם",
       "bestSoFar": "הטוב ביותר עד כה",
@@ -350,6 +352,8 @@
       "moveDown": "הזזה למטה: {text}",
       "movedTo": "הועבר למקום {n} מתוך {total}",
       "dragHint": "גררו כדי לשנות את הסדר",
+      "showWhole": "הצג הכול",
+      "showLess": "הצג פחות",
       "yourOrder": "הסדר שלכם",
       "inPlace": "במקום",
       "outOfPlace": "לא במקום",
@@ -423,6 +427,12 @@
       "heldTitle": "השלב הזה ייפתח מאוחר יותר",
       "afterOthersTitle": "השלב הזה ייפתח אחרי האחרים",
       "toSection": "חזרה למקטע",
+      "stepsNav": "שלבים",
+      "prevStep": "השלב הקודם",
+      "nextStep": "השלב הבא",
+      "stepOf": "שלב {n} מתוך {total}",
+      "resumedNote": "ממשיכים מהמקום שבו עצרת.",
+      "startOver": "להתחיל מחדש",
       "testoutBlocked": "הבדיקה המהירה כבר נוצלה היום. עברו על השלב במלואו.",
       "playStep": "לשלב",
       "testoutFailed": "לעבור על השלב במלואו",
@@ -458,6 +468,20 @@
         "help": "פסוקי מפתח",
         "memory": "פסוקי מפתח בעל פה",
         "check": "חזרה על הקטע"
+      },
+      "reading": {
+        "line": {
+          "own": "{ref}",
+          "whole": "כל המקטע",
+          "key": "פסוקי מפתח: {ref}",
+          "elsewhere": "במקומות אחרים: {ref}"
+        },
+        "card": {
+          "own": "קראו את {ref}",
+          "whole": "השלב הזה מכסה את כל המקטע: {ref}",
+          "key": "קראו את פסוקי המפתח: {ref}",
+          "elsewhere": "קראו את הקטעים האלה ממקומות אחרים במקרא: {ref}"
+        }
       }
     },
     "stage": {

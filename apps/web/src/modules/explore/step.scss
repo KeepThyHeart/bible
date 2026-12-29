@@ -13,6 +13,16 @@
 
 [dir='rtl'] .explore-step__chev { transform: scaleX(-1); }
 
+// Breadcrumb in a step, and Previous / Next step.
+.explore-step__crumbs { min-inline-size: 0; .kth-crumbs__link { overflow-wrap: anywhere; text-align: start; } }
+.explore-step__steps {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--kth-space-2); flex-wrap: wrap;
+  .kth-btn { min-block-size: 44px; }
+  .kth-btn:disabled { visibility: hidden; }
+}
+.explore-step__where { color: var(--kth-text-muted); font-variant-numeric: tabular-nums; }
+.explore-step__resumed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kth-space-2); color: var(--kth-text-muted); }
+
 // Progress: a fill that grows along the inline axis.
 .explore-stepbar {
   display: block;
