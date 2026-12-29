@@ -178,6 +178,7 @@
     "loop": {
       "playlist": "Repetir a lista",
       "shuffle": "Ordem aleatória"
-    }
+    },
+    "upNext": "A seguir"
   }
 }

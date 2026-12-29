@@ -181,5 +181,6 @@
   "audio.elsewhere.goto": "Перейти",
   "audio.live.passage": "Сейчас читается {ref}, {index} из {count}",
   "audio.live.retarget": "Теперь читается эта вкладка. Другая сохраняет своё место.",
-  "audio.notice.passageSkipped": "Этого отрывка нет в этом переводе, поэтому воспроизводится следующий."
+  "audio.notice.passageSkipped": "Этого отрывка нет в этом переводе, поэтому воспроизводится следующий.",
+  "audio.upNext": "Далее"
 }

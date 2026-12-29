@@ -335,5 +335,10 @@
   "readingPlans.listen.player.start": "Нажмите «Воспроизвести», чтобы начать.",
   "readingPlans.listen.link.invalid": "Эта ссылка для прослушивания недействительна.",
   "readingPlans.listen.link.audioOff": "Аудио не включено для этого сайта.",
-  "readingPlans.listen.link.translation": "Этот перевод здесь недоступен. Воспроизводится {translation}."
+  "readingPlans.listen.link.translation": "Этот перевод здесь недоступен. Воспроизводится {translation}.",
+  "readingPlans.listen.answerFirst": "Сначала ответьте на вопрос о вашем последнем прослушивании.",
+  "readingPlans.listen.pendingNotice": "В планах чтения есть чтение, которое нужно отметить как выполненное.",
+  "readingPlans.listen.pendingOpen": "Открыть",
+  "readingPlans.settings.listenWebUrl": "Адрес веб-приложения для ссылок прослушивания",
+  "readingPlans.settings.listenWebUrlDescription": "Адрес веб-приложения с включённым звуком. «Слушать на телефоне» создаёт из него QR-код. Оставьте пустым, чтобы использовать адрес синхронизации."
 }

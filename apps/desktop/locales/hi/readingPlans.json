@@ -335,5 +335,10 @@
   "readingPlans.listen.player.start": "शुरू करने के लिए चलाएँ दबाएँ।",
   "readingPlans.listen.link.invalid": "यह सुनने का लिंक मान्य नहीं है।",
   "readingPlans.listen.link.audioOff": "इस साइट के लिए ऑडियो चालू नहीं है।",
-  "readingPlans.listen.link.translation": "यह अनुवाद यहाँ उपलब्ध नहीं है। इसके बजाय {translation} चलाया जा रहा है।"
+  "readingPlans.listen.link.translation": "यह अनुवाद यहाँ उपलब्ध नहीं है। इसके बजाय {translation} चलाया जा रहा है।",
+  "readingPlans.listen.answerFirst": "पहले अपने पिछले सुनने के बारे में सवाल का जवाब दें।",
+  "readingPlans.listen.pendingNotice": "पठन योजनाओं में आपका एक पठन पूरा चिह्नित करने के लिए बाकी है।",
+  "readingPlans.listen.pendingOpen": "खोलें",
+  "readingPlans.settings.listenWebUrl": "सुनने के लिंक के लिए वेब ऐप का पता",
+  "readingPlans.settings.listenWebUrlDescription": "उस वेब ऐप का पता जिसमें ऑडियो चालू है। \"फ़ोन पर सुनें\" इसी से अपना QR कोड बनाता है। सिंक पता उपयोग करने के लिए इसे खाली छोड़ें।"
 }

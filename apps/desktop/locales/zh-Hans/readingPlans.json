@@ -335,5 +335,10 @@
   "readingPlans.listen.player.start": "点击播放开始。",
   "readingPlans.listen.link.invalid": "此收听链接无效。",
   "readingPlans.listen.link.audioOff": "此网站未开启音频功能。",
-  "readingPlans.listen.link.translation": "此译本在此处不可用，改为播放{translation}。"
+  "readingPlans.listen.link.translation": "此译本在此处不可用，改为播放{translation}。",
+  "readingPlans.listen.answerFirst": "请先回答关于您上次收听的问题。",
+  "readingPlans.listen.pendingNotice": "阅读计划中有一项阅读等待标记为已完成。",
+  "readingPlans.listen.pendingOpen": "打开",
+  "readingPlans.settings.listenWebUrl": "收听链接的网页应用地址",
+  "readingPlans.settings.listenWebUrlDescription": "已开启音频的网页应用地址。“在手机上收听”用它生成二维码。留空则使用同步地址。"
 }

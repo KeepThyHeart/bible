@@ -20,6 +20,7 @@ import { bibleStore } from '../../../stores/bibleStore';
 import { useNowPlaying } from '../hooks/useNowPlaying';
 import { useSourceChip } from './useSourceChip';
 import { AudioProgress } from './AudioProgress';
+import { AudioUpNext } from './AudioUpNext';
 import { AudioStatusLine } from './AudioStatusLine';
 import { AudioTransportButtons } from './AudioTransportButtons';
 import { AudioVersePane } from './AudioVersePane';
@@ -96,6 +97,7 @@ export function AudioPlayerScreen() {
       {!idle && <AudioElsewhere />}
       {!idle && <AudioVersePane variant="phone" />}
       <AudioStatusLine />
+      {!idle && <AudioUpNext />}
       {!idle && <AudioProgress />}
       {!idle && <AudioTransportButtons large />}
 

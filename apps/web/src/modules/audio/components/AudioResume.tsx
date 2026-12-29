@@ -24,11 +24,13 @@ export function resumeTexts(r: ResumeOffer, t: (k: string, o?: Record<string, un
       button: t('audio.resume.playAt', { ref: verseRef(r.book, r.chapter, r.verse) }),
     };
   }
+  if (r.reason === 'linked') return { text: verseRef(r.book, r.chapter, r.verse), button: t('audio.play') };
   return { text: verseRef(r.book, r.chapter, r.verse), button: t('audio.resume.play') };
 }
 
 /** The full player's button names the verse: "Resume at Isaiah 1:3". */
 export function resumeButtonText(r: ResumeOffer, t: (k: string, o?: Record<string, unknown>) => string): string {
+  if (r.reason === 'linked') return t('audio.play'); // a link opened here: nothing was left off
   return t('audio.resume.playAt', { ref: verseRef(r.book, r.chapter, r.verse) });
 }
 

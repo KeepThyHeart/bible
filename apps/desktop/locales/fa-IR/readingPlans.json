@@ -335,5 +335,10 @@
   "readingPlans.listen.player.start": "برای شروع، پخش را بزنید.",
   "readingPlans.listen.link.invalid": "این پیوند شنیداری معتبر نیست.",
   "readingPlans.listen.link.audioOff": "صدا برای این سایت روشن نشده است.",
-  "readingPlans.listen.link.translation": "این ترجمه اینجا در دسترس نیست. به جای آن {translation} پخش می‌شود."
+  "readingPlans.listen.link.translation": "این ترجمه اینجا در دسترس نیست. به جای آن {translation} پخش می‌شود.",
+  "readingPlans.listen.answerFirst": "ابتدا به پرسش درباره آخرین گوش دادن خود پاسخ دهید.",
+  "readingPlans.listen.pendingNotice": "در برنامه‌های مطالعه یک مطالعه دارید که باید انجام‌شده علامت بخورد.",
+  "readingPlans.listen.pendingOpen": "باز کردن",
+  "readingPlans.settings.listenWebUrl": "نشانی برنامه وب برای پیوندهای گوش دادن",
+  "readingPlans.settings.listenWebUrlDescription": "نشانی یک برنامه وب که صدا در آن روشن است. «گوش دادن روی تلفن» کد QR خود را از آن می‌سازد. برای استفاده از نشانی همگام‌سازی آن را خالی بگذارید."
 }

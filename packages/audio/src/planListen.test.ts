@@ -46,7 +46,7 @@ describe('PlanListenController', () => {
   it('records what was heard to the end and ticks nothing; the record survives the controller', async () => {
     const pending = new PendingListenStore(mem);
     const c = new PlanListenController(store, pending, () => new Date('2026-12-29T10:00:00Z'));
-    expect(await c.start({ tabId: 'A', view: view(), formatReading: r => `R${r.start}` })).toBe(true);
+    expect(await c.start({ tabId: 'A', view: view(), formatReading: r => `R${r.start}` })).toBe('started');
     await flush();
     expect(pending.load()?.readings.map(r => r.heard)).toEqual([false, false]);
     out.tick(10); // reading 1 (verse 1) ends
@@ -73,9 +73,24 @@ describe('PlanListenController', () => {
     c.dispose();
   });
 
+  it('an unanswered question blocks a new listening and is not overwritten', async () => {
+    const pending = new PendingListenStore(mem);
+    const c = new PlanListenController(store, pending);
+    expect(await c.start({ tabId: 'A', view: view(), formatReading: () => 'x' })).toBe('started');
+    await flush();
+    out.tick(10); await flush();
+    const before = JSON.stringify(pending.load());
+    expect(pending.load()?.readings.some(r => r.heard)).toBe(true);
+    expect(await c.start({ tabId: 'A', view: view(), formatReading: () => 'y' })).toBe('pending');
+    expect(JSON.stringify(pending.load())).toBe(before);
+    pending.clear();
+    expect(await c.start({ tabId: 'A', view: view(), formatReading: () => 'y' })).toBe('started');
+    c.dispose();
+  });
+
   it('starts nothing on a rest day', async () => {
     const c = new PlanListenController(store, new PendingListenStore(mem));
-    expect(await c.start({ tabId: 'A', view: { ...view(), restDay: true }, formatReading: () => 'x' })).toBe(false);
+    expect(await c.start({ tabId: 'A', view: { ...view(), restDay: true }, formatReading: () => 'x' })).toBe('nothing');
     expect(mem.m.size).toBe(0);
   });
 });

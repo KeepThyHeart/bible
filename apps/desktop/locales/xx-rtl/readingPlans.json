@@ -429,5 +429,10 @@
   "readingPlans.listen.player.start": "‏Tap Play to start.‏",
   "readingPlans.listen.link.invalid": "‏This listening link is not valid.‏",
   "readingPlans.listen.link.audioOff": "‏Audio is not turned on for this site.‏",
-  "readingPlans.listen.link.translation": "‏This translation is not available here. Playing {translation} instead.‏"
+  "readingPlans.listen.link.translation": "‏This translation is not available here. Playing {translation} instead.‏",
+  "readingPlans.listen.answerFirst": "‏Answer the question about your last listening first.‏",
+  "readingPlans.listen.pendingNotice": "‏You have a reading to mark as done in Reading plans.‏",
+  "readingPlans.listen.pendingOpen": "‏Open‏",
+  "readingPlans.settings.listenWebUrl": "‏Web app address for listening links‏",
+  "readingPlans.settings.listenWebUrlDescription": "‏The address of a web app that has audio turned on. \"Listen on your phone\" makes its QR code from it. Leave it empty to use the sync address.‏"
 }

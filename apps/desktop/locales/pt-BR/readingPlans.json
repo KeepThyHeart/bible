@@ -335,5 +335,10 @@
   "readingPlans.listen.player.start": "Toque em Reproduzir para começar.",
   "readingPlans.listen.link.invalid": "Este link de áudio não é válido.",
   "readingPlans.listen.link.audioOff": "O áudio não está ativado para este site.",
-  "readingPlans.listen.link.translation": "Esta tradução não está disponível aqui. Reproduzindo {translation}."
+  "readingPlans.listen.link.translation": "Esta tradução não está disponível aqui. Reproduzindo {translation}.",
+  "readingPlans.listen.answerFirst": "Responda primeiro à pergunta sobre sua última audição.",
+  "readingPlans.listen.pendingNotice": "Você tem uma leitura para marcar como feita em Planos de leitura.",
+  "readingPlans.listen.pendingOpen": "Abrir",
+  "readingPlans.settings.listenWebUrl": "Endereço do aplicativo web para links de escuta",
+  "readingPlans.settings.listenWebUrlDescription": "O endereço de um aplicativo web com o áudio ativado. \"Ouvir no celular\" cria o código QR a partir dele. Deixe vazio para usar o endereço de sincronização."
 }

@@ -23,6 +23,7 @@ import {
 } from '@bible/core/browser';
 import { usePreferencesStore, type ReadingPlanOpenIn, type ReadingPlanWeekStart } from '../stores/usePreferencesStore';
 import { modulePoints } from '../modules/moduleHost';
+import { normalizeListenWebUrl } from '../modules/reading-plans/listenAddress';
 
 const DESKTOP_OWN_SETTINGS = defineSettings([
   {
@@ -106,6 +107,18 @@ const DESKTOP_OWN_SETTINGS = defineSettings([
     },
   },
   {
+    key: 'readingPlanListenWebUrl',
+    type: 'string',
+    default: '',
+    scope: 'device',
+    group: 'readingPlans',
+    labelKey: 'readingPlans.settings.listenWebUrl',
+    label: 'Web app address for listening links',
+    descriptionKey: 'readingPlans.settings.listenWebUrlDescription',
+    description: 'The address of a web app that has audio turned on. "Listen on your phone" makes its QR code from it. Leave it empty to use the sync address.',
+    validate: (v: string) => v === '' || normalizeListenWebUrl(v) !== null,
+  },
+  {
     key: 'appRailLabels',
     type: 'boolean',
     default: true,
@@ -177,6 +190,7 @@ export const preferencesStoragePort: SettingsStoragePort = {
     readingPlanShowStreak: usePreferencesStore.getState().readingPlanShowStreak,
     readingPlanOpenIn: usePreferencesStore.getState().readingPlanOpenIn,
     readingPlanWeekStart: usePreferencesStore.getState().readingPlanWeekStart,
+    readingPlanListenWebUrl: usePreferencesStore.getState().readingPlanListenWebUrl,
     appRailLabels: usePreferencesStore.getState().appRailLabels,
     referenceNumbering: usePreferencesStore.getState().referenceNumbering,
     appSwitcher: usePreferencesStore.getState().appSwitcher,
@@ -224,6 +238,9 @@ export const preferencesStoragePort: SettingsStoragePort = {
       if (change.key === 'readingPlanWeekStart' && usePreferencesStore.getState().readingPlanWeekStart !== change.value) {
         usePreferencesStore.getState().setReadingPlanWeekStart(change.value as ReadingPlanWeekStart);
       }
+      if (change.key === 'readingPlanListenWebUrl' && usePreferencesStore.getState().readingPlanListenWebUrl !== change.value) {
+        usePreferencesStore.getState().setReadingPlanListenWebUrl(change.value as string);
+      }
       if (change.key === 'appRailLabels' && usePreferencesStore.getState().appRailLabels !== change.value) {
         usePreferencesStore.getState().setAppRailLabels(change.value as boolean);
       }
@@ -245,6 +262,7 @@ export function getDesktopSettingsStore(): SettingsStore {
       store!.set('readingPlanShowStreak', state.readingPlanShowStreak);
       store!.set('readingPlanOpenIn', state.readingPlanOpenIn);
       store!.set('readingPlanWeekStart', state.readingPlanWeekStart);
+      store!.set('readingPlanListenWebUrl', state.readingPlanListenWebUrl);
       store!.set('appRailLabels', state.appRailLabels);
       store!.set('referenceNumbering', state.referenceNumbering);
       store!.set('appSwitcher', state.appSwitcher);

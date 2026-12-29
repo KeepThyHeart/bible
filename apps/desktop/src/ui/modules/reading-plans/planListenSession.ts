@@ -35,7 +35,7 @@ export function defaultListenDeps(store: AudioStore = audioStore): ListenDeps {
   return { controller, tabId: () => desktopReaderPort.activeTab()?.id ?? null };
 }
 
-export type StartResult = 'started' | 'nothing' | 'noTab';
+export type StartResult = 'started' | 'nothing' | 'noTab' | 'pending';
 
 export async function startListening(
   view: ReadingPlans.TodayView,
@@ -45,7 +45,7 @@ export async function startListening(
   if (ReadingPlans.listenItemsFor(view).length === 0) return 'nothing';
   const tabId = deps.tabId();
   if (!tabId) return 'noTab';
-  return (await deps.controller.start({ tabId, view, formatReading })) ? 'started' : 'nothing';
+  return deps.controller.start({ tabId, view, formatReading });
 }
 
 export interface Confirmation {

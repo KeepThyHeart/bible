@@ -101,7 +101,12 @@ export function PlansScreen({ t, locale, service, initialError = null }: PlansSc
     const tabId = bibleStore.activeTabId;
     if (!tabId) { setNotice(t('readingPlans.listen.noTab')); return; }
     const started = await listenController().start({ tabId, view, formatReading: labels.formatReading });
-    if (!started) { setNotice(t('readingPlans.listen.nothing')); return; }
+    if (started === 'pending') {
+      setNotice(t('readingPlans.listen.answerFirst'));
+      if (audioStore.listSession) audioStore.stop(); // paused or playing: stopping brings the question up
+      return;
+    }
+    if (started === 'nothing') { setNotice(t('readingPlans.listen.nothing')); return; }
     audioStore.openPlayer();
     await backToStudy();
   };

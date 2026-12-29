@@ -185,7 +185,7 @@ export class AudioPlayer implements IAudioPlayer {
   }
 
   private setState(patch: Partial<PlayerState>): void {
-    this._state = { ...this._state, ...patch };
+    this._state = { ...this._state, ...patch, leadIn: this.inLead };
     for (const cb of [...this.stateListeners]) {
       try { cb(this._state); } catch (err) { console.error('[audio] state listener failed', err); }
     }
@@ -203,6 +203,9 @@ export class AudioPlayer implements IAudioPlayer {
 
   async play(from: VerseRef, provider: IAudioProvider, opts: OpenChapterOptions, lead?: readonly LeadInStep[]): Promise<void> {
     if (this.disposed) return;
+    // Only a play() made from inside the end-of-chapter callback follows what was just heard.
+    this.leadCredit = this.playedTail;
+    this.playedTail = 0;
     const { g, signal } = this.begin();
     this.discardPlayback();
     // Keep a prefetch that is fetching the very chapter we are about to play.
@@ -245,6 +248,9 @@ export class AudioPlayer implements IAudioPlayer {
   private leadQueue: LeadInStep[] = [];
   private leadFrom: VerseRef | null = null;
   private inLead = false;
+  /** Seconds of silence heard at the end of the last chapter played to its file's end (credited to a section pause). */
+  private playedTail = 0;
+  private leadCredit = 0;
   private pendingOpen: Promise<IChapterAudio> | null = null;
 
   /** Play the next lead-in step, or open the chapter's first segment when none is left. */
@@ -266,6 +272,13 @@ export class AudioPlayer implements IAudioPlayer {
         seg = step;
       }
       if (!seg) continue;
+      if (seg.creditTail) {
+        const credit = this.leadCredit;
+        this.leadCredit = 0;
+        const left = (seg.end ?? seg.duration ?? 0) - credit;
+        if (left < 0.15) { this.releaseOnce(seg); continue; }
+        if (credit > 0) seg = { ...seg, end: left };
+      }
       try {
         await this.loadLeadSegment(seg, g);
       } catch (e) {
@@ -868,10 +881,15 @@ export class AudioPlayer implements IAudioPlayer {
 
     // End of the chapter.
     const nextRef = this.opts.nextChapter(chapter.ref);
+    // The recording's own trailing silence (the paragraph pause after the last verse) was just heard.
+    const played = this.seg;
+    const lastEnd = played?.verses.length ? Math.max(...played.verses.map(v => v.end)) : null;
+    this.playedTail = played?.duration !== undefined && lastEnd !== null ? Math.max(0, played.duration - lastEnd) : 0;
     this.setState({ status: 'buffering' });
     for (const cb of [...this.endListeners]) {
       try { cb(nextRef); } catch (err) { console.error('[audio] chapterEnd listener failed', err); }
     }
+    this.playedTail = 0;
     if (g === this.gen && !this.disposed) {
       // Nobody continued: stop, keeping the last verse as the place we finished.
       this.begin();
@@ -922,6 +940,7 @@ export class AudioPlayer implements IAudioPlayer {
     if (g !== this.gen || !this.stopAfter) return;
     this.clearStopTimer();
     this.stopAfter = null; // fires once; a listener that continues sets a new one
+    this.playedTail = 0; // stopped at the end of a verse: nothing trailing was heard
     this.output.pause();
     if (!sameVerse(this._state.current, at)) this.setState({ current: at });
     this.emitVerse(at);

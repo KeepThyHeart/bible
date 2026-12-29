@@ -202,6 +202,17 @@ describe('RecordedAudioProvider', () => {
     expect(await chapter.segmentAfter(seg, signal())).toBeNull();
   });
 
+  it('says only the chapter intro before a reading that starts mid-chapter (Job 1:6-12), never into verse 1', async () => {
+    const job = { ...ref, book: 18, chapter: 1 };
+    const src = FakeManifestSource.withChapters('KJV', [{ book: 18, chapter: 1, verseCount: 22, secondsPerVerse: 6, intro: 2 }]);
+    const clip = await provider(src).referenceSegment!(job, { book: 18, chapter: 1, verse: 6, endVerse: 12 }, { rate: 1 }, signal());
+    expect(clip?.spoken).toBe('chapter');
+    expect(clip!.seg.offset).toBe(0);
+    expect(clip!.seg.end).toBeGreaterThanOrEqual(2); // the whole intro
+    expect(clip!.seg.end).toBeLessThanOrEqual(2); // not into verse 1, which starts at 2
+    expect(clip!.seg.verses).toEqual([]);
+  });
+
   it('starts at the intro for the first verse, unless the intro is switched off', async () => {
     const p = provider();
     const withIntro = await p.openChapter(ref, { rate: 1 }, signal());

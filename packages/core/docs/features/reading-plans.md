@@ -109,7 +109,7 @@ stream, so a locked phone keeps going. A repeated chapter or passage pauses the 
 ### Listen on your phone (QR code)
 
 On desktop, "Listen on your phone" shows a QR code made on the computer (no request is made). The link is
-`<web app>/#/@listen/1/<translation>/<passages>[/<day>[/<stock plan>]]`; everything is after the `#`, which browsers do not
+`<web app>/#/@listen/1/<translation>/<passages>[/<day>[/<stock plan number>]]` (passages are packed bytes in base64url, up to 30, so that every day of every stock plan fits a code); everything is after the `#`, which browsers do not
 send to a server. It holds no account, name, device or enrollment id. The web app parses it strictly, caps it at 12
 passages, opens the player without sound and starts only on a tap. Progress is not tracked. The web app address comes from
 the setting `readingPlanListenWebUrl`, else the accounts server address; with neither, the pop-up says so.

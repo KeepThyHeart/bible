@@ -50,7 +50,7 @@ export async function openListenLink(link: ListenLink): Promise<boolean> {
     audioStore.offerResume(
       tab.id,
       { moduleAbbr, book: first.book, chapter: first.chapter, verse: first.verse ?? 1 },
-      { reason: 'restored', open: true, queue: { kind: 'list', passages: link.passages, index: 0 } },
+      { reason: 'linked', open: true, queue: { kind: 'list', passages: link.passages, index: 0 } },
     );
     linkedListen.set({ day: link.day, plan: link.plan });
     // The banner ends with the linked listening: once the player is closed and idle, or the list is replaced.

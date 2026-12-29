@@ -429,5 +429,10 @@
   "readingPlans.listen.player.start": "⟦Ţåþ Þļåý ţø šţåŕţ. ·····⟧",
   "readingPlans.listen.link.invalid": "⟦Ţĥîš ļîšţéñîñĝ ļîñķ îš ñøţ ṽåļîð. ·········⟧",
   "readingPlans.listen.link.audioOff": "⟦Åüðîø îš ñøţ ţüŕñéð øñ ƒøŕ ţĥîš šîţé. ···········⟧",
-  "readingPlans.listen.link.translation": "⟦Ţĥîš ţŕåñšļåţîøñ îš ñøţ åṽåîļåƀļé ĥéŕé. Þļåýîñĝ {translation} îñšţéåð. ·················⟧"
+  "readingPlans.listen.link.translation": "⟦Ţĥîš ţŕåñšļåţîøñ îš ñøţ åṽåîļåƀļé ĥéŕé. Þļåýîñĝ {translation} îñšţéåð. ·················⟧",
+  "readingPlans.listen.answerFirst": "⟦Åñšŵéŕ ţĥé ǫüéšţîøñ åƀøüţ ýøüŕ ļåšţ ļîšţéñîñĝ ƒîŕšţ. ···············⟧",
+  "readingPlans.listen.pendingNotice": "⟦Ýøü ĥåṽé å ŕéåðîñĝ ţø ɱåŕķ åš ðøñé îñ Ŕéåðîñĝ þļåñš. ···············⟧",
+  "readingPlans.listen.pendingOpen": "⟦Øþéñ ··⟧",
+  "readingPlans.settings.listenWebUrl": "⟦Ŵéƀ åþþ åððŕéšš ƒøŕ ļîšţéñîñĝ ļîñķš ··········⟧",
+  "readingPlans.settings.listenWebUrlDescription": "⟦Ţĥé åððŕéšš øƒ å ŵéƀ åþþ ţĥåţ ĥåš åüðîø ţüŕñéð øñ. \"Ļîšţéñ øñ ýøüŕ þĥøñé\" ɱåķéš îţš ǪŔ çøðé ƒŕøɱ îţ. Ļéåṽé îţ éɱþţý ţø üšé ţĥé šýñç åððŕéšš. ··········································⟧"
 }

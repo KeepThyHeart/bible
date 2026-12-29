@@ -335,5 +335,10 @@
   "readingPlans.listen.player.start": "לחצו על ניגון כדי להתחיל.",
   "readingPlans.listen.link.invalid": "קישור ההאזנה אינו תקין.",
   "readingPlans.listen.link.audioOff": "האודיו אינו מופעל באתר זה.",
-  "readingPlans.listen.link.translation": "תרגום זה אינו זמין כאן. מושמע במקום {translation}."
+  "readingPlans.listen.link.translation": "תרגום זה אינו זמין כאן. מושמע במקום {translation}.",
+  "readingPlans.listen.answerFirst": "קודם ענו על השאלה לגבי ההאזנה האחרונה שלכם.",
+  "readingPlans.listen.pendingNotice": "יש לכם קריאה לסמן כהושלמה בתוכניות קריאה.",
+  "readingPlans.listen.pendingOpen": "פתיחה",
+  "readingPlans.settings.listenWebUrl": "כתובת אפליקציית הרשת לקישורי האזנה",
+  "readingPlans.settings.listenWebUrlDescription": "הכתובת של אפליקציית רשת שהשמע מופעל בה. \"האזנה בטלפון\" יוצרת ממנה את קוד ה-QR. השאירו ריק כדי להשתמש בכתובת הסנכרון."
 }

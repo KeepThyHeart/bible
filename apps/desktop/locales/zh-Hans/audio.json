@@ -181,5 +181,6 @@
   "audio.elsewhere.goto": "前往",
   "audio.live.passage": "正在朗读 {ref}，第 {index} 段，共 {count} 段",
   "audio.live.retarget": "现在朗读此标签页。另一个标签页保留其位置。",
-  "audio.notice.passageSkipped": "此译本中没有该段经文，因此播放下一段。"
+  "audio.notice.passageSkipped": "此译本中没有该段经文，因此播放下一段。",
+  "audio.upNext": "接下来"
 }

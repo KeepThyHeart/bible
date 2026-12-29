@@ -122,6 +122,8 @@ export interface AudioSegment {
   offset: number;
   /** Play only up to here, seconds (a lead-in slice of a longer file). Used for lead-in segments only. */
   end?: number;
+  /** A pause between sections: the silence already at the end of what just played counts toward it. */
+  creditTail?: boolean;
   duration?: number;
   verses: VerseTiming[];
   /** Revoke blob URLs. Called once the segment is no longer needed. */
@@ -407,6 +409,8 @@ export interface PlayerState {
   rate: number;
   progress: LoadProgress | null;
   error: AudioError | null;
+  /** True while a pause or a spoken reference plays before a chapter (the position then means nothing). */
+  leadIn?: boolean;
 }
 
 export interface IAudioPlayer {

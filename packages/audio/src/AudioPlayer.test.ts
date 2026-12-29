@@ -783,3 +783,62 @@ describe('lead-in (pauses and spoken references before a chapter)', () => {
     expect(player.state.status).toBe('idle');
   });
 });
+
+// The pause between two readings should be about SECTION_PAUSE_S of silence in all, counting the silence the
+// recording already ends with. Real chapter manifests (read-only recordings), skipped where they are not present.
+import { existsSync, readFileSync } from 'node:fs';
+import { SECTION_PAUSE_S } from './interlude';
+import type { AudioSegment } from '@bible/core/browser';
+
+const REC = '/media/sf_Tasks/output/AudioBibles/audio/v1/KJV/harrell60/r1';
+describe.skipIf(!existsSync(REC))('the pause between readings counts the recording\'s trailing silence (real manifests)', () => {
+  const real = (book: number, chapter: number): AudioSegment => {
+    const m = JSON.parse(readFileSync(`${REC}/${book}/${String(chapter).padStart(3, '0')}.json`, 'utf8'));
+    return {
+      id: `r${book}:${chapter}`, url: `blob:r${book}:${chapter}`, mime: 'audio/ogg', offset: m.intro ? m.intro[0] : 0, duration: m.duration,
+      verses: m.verses.map((v: number[]) => ({ verse: v[0], start: v[1], end: v[2] })),
+    };
+  };
+  const sil = (): AudioSegment => ({ ...mkSeg('sil', [], { duration: SECTION_PAUSE_S }), creditTail: true });
+  const prep = (book: number, chapter: number, nextBook: number, nextChapter: number) => {
+    const seg = real(book, chapter);
+    provider.factory = (ref) => {
+      const c = new FakeChapterAudio(ref, seg.verses.map(v => v.verse), 'whole');
+      c.segmentFor = async () => seg;
+      return c;
+    };
+    player.on('chapterEnd', () => { void player.play({ moduleAbbr: 'KJV', book: nextBook, chapter: nextChapter, verse: 1 }, provider, { rate: 1 }, [sil()]); });
+    player.on('stopReached', () => { void player.play({ moduleAbbr: 'KJV', book: nextBook, chapter: nextChapter, verse: 1 }, provider, { rate: 1 }, [sil()]); });
+    return seg;
+  };
+  const heard = (seg: AudioSegment, loaded: AudioSegment | undefined, played: 'end' | number) => {
+    const tail = played === 'end' ? seg.duration! - Math.max(...seg.verses.map(v => v.end)) : 0;
+    return tail + (loaded ? (loaded.end ?? loaded.duration!) : 0);
+  };
+
+  for (const [book, chapter] of [[19, 1], [18, 1], [43, 3], [19, 23], [1, 1]] as const) {
+    it(`whole chapter ${book}:${chapter} ends and the next reading follows after about ${SECTION_PAUSE_S} s of silence in all`, async () => {
+      const seg = prep(book, chapter, 20, 1);
+      await player.play({ moduleAbbr: 'KJV', book, chapter, verse: 1 }, provider, { rate: 1 });
+      out.end();
+      await flush();
+      const silence = out.loaded.find(l => l.id === 'sil');
+      const total = heard(seg, silence, 'end');
+      if (!silence) expect(seg.duration! - Math.max(...seg.verses.map(v => v.end))).toBeGreaterThan(SECTION_PAUSE_S - 0.2);
+      else expect(total).toBeCloseTo(SECTION_PAUSE_S, 1);
+    });
+
+    it(`a range ending in the middle of ${book}:${chapter} is followed by the whole ${SECTION_PAUSE_S} s`, async () => {
+      const seg = prep(book, chapter, 20, 1);
+      await player.play({ moduleAbbr: 'KJV', book, chapter, verse: 1 }, provider, { rate: 1 });
+      const stopVerse = seg.verses[Math.max(0, seg.verses.length - 2)].verse;
+      player.setStopAfter({ book, chapter, verse: stopVerse });
+      const stop = seg.verses.find(v => v.verse === stopVerse)!;
+      out.tick(stop.end + 0.1);
+      out.tick(stop.end + 0.2);
+      await flush();
+      const silence = out.loaded.find(l => l.id === 'sil');
+      expect(heard(seg, silence, 0)).toBeCloseTo(SECTION_PAUSE_S, 1);
+    });
+  }
+});

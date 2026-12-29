@@ -181,5 +181,6 @@
   "audio.elsewhere.goto": "Ir para ela",
   "audio.live.passage": "Lendo agora {ref}, {index} de {count}",
   "audio.live.retarget": "Agora esta aba está sendo lida. A outra mantém seu lugar.",
-  "audio.notice.passageSkipped": "Essa passagem não está nesta tradução, então a próxima está tocando."
+  "audio.notice.passageSkipped": "Essa passagem não está nesta tradução, então a próxima está tocando.",
+  "audio.upNext": "A seguir"
 }

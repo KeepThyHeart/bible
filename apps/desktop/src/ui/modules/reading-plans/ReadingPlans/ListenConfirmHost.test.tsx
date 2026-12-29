@@ -109,13 +109,15 @@ describe('startListening', () => {
     const { service } = installTestService();
     await service.startPlan('stock:gospels-30');
     const view = (await service.todayViews())[0];
-    const start = vi.fn().mockResolvedValue(true);
+    const start = vi.fn().mockResolvedValue('started');
     const fmt = (r: ReadingPlans.Reading) => String(r.start);
     expect(await startListening(view, fmt, { controller: { start }, tabId: () => null })).toBe('noTab');
     expect(start).not.toHaveBeenCalled();
     expect(await startListening(view, fmt, { controller: { start }, tabId: () => 'tab1' })).toBe('started');
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ tabId: 'tab1', view }));
-    start.mockResolvedValue(false);
+    start.mockResolvedValue('nothing');
     expect(await startListening(view, fmt, { controller: { start }, tabId: () => 'tab1' })).toBe('nothing');
+    start.mockResolvedValue('pending');
+    expect(await startListening(view, fmt, { controller: { start }, tabId: () => 'tab1' })).toBe('pending');
   });
 });

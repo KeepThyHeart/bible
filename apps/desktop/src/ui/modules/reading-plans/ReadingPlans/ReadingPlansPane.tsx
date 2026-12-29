@@ -24,6 +24,7 @@ import ListenConfirmHost from './ListenConfirmHost';
 import ListenQrDialog from '../ListenQrDialog';
 import { startListening } from '../planListenSession';
 import { desktopReaderPort } from '../../audio/desktopPorts';
+import { audioStore } from '../../audio/audioState';
 import type { PlanSettingsMode } from './PlanSettingsDialog';
 
 /** `APP_WILL_HIDE_EVENT` of `apps/DesktopAppStage` (not imported: the stage imports the app views). */
@@ -215,7 +216,10 @@ const ReadingPlansPane: React.FC<{ asApp?: boolean }> = ({ asApp = false }) => {
           void startListening(v, labels.formatReading).then(
             (r) => {
               if (r === 'noTab') setListenNote(rpTextWith(t, 'readingPlans.listen.noTab', 'Open a Bible tab first, then listen.'));
-              else if (r === 'nothing') setListenNote(rpTextWith(t, 'readingPlans.listen.nothing', 'There is nothing left to listen to today.'));
+              else if (r === 'pending') {
+                setListenNote(rpTextWith(t, 'readingPlans.listen.answerFirst', 'Answer the question about your last listening first.'));
+                if (audioStore.listSession) audioStore.stop(); // paused or playing: stopping brings the question up
+              } else if (r === 'nothing') setListenNote(rpTextWith(t, 'readingPlans.listen.nothing', 'There is nothing left to listen to today.'));
             },
             (err: unknown) => setActionError(err instanceof Error ? err.message : String(err)),
           );

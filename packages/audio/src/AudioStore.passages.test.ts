@@ -748,6 +748,20 @@ describe('pauses and spoken references (lead-in)', () => {
     expect(provider.openCalls.at(-1)?.opts.readIntro).toBe(false);
   });
 
+  it('a single reading from the middle of a chapter, recordings only: the recorded chapter intro is heard first, never silence alone, and the screen names it', async () => {
+    provider.reference = 'chapter'; // what a recording can say: "Book, chapter N."
+    await store.playPassages('A', [range({ chapter: 2, verse: 6, endVerse: 12 })], 0, { announce: 'always', labels: ['John 2:6-12'], session: 's9' });
+    await flush();
+    expect(out.loaded.map(l => l.id)).toEqual(['ref:43:2:6']); // the first sound is the intro clip, not a pause
+    expect(store.upNextPassage).toMatchObject({ book: 43, chapter: 2, verse: 6, endVerse: 12 });
+    expect(store.passageLabel).toBe('John 2:6-12'); // what the lock screen shows
+    await endPause(); // the clip ends: the reading follows
+    await flush();
+    expect(out.loaded).toHaveLength(2);
+    expect(out.loaded[1].id).not.toMatch(/^silence/);
+    expect(store.upNextPassage).toBeNull();
+  });
+
   it('a provider that cannot say it leaves the reference on screen and still pauses', async () => {
     await store.playPassages('A', [range({ chapter: 1, verse: 1, endVerse: 1 }), range({ chapter: 2, verse: 3, endVerse: 4 })],
       0, { announce: 'always', labels: ['a', 'b'] });

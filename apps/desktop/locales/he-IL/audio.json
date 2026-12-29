@@ -181,5 +181,6 @@
   "audio.elsewhere.goto": "Go to it",
   "audio.live.passage": "Now reading {ref}, {index} of {count}",
   "audio.live.retarget": "Now reading this tab. The other tab keeps its place.",
-  "audio.notice.passageSkipped": "That passage is not in this translation, so the next one is playing."
+  "audio.notice.passageSkipped": "That passage is not in this translation, so the next one is playing.",
+  "audio.upNext": "הבא"
 }

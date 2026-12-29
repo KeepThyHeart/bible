@@ -7,6 +7,7 @@ vi.mock('react-i18next', async (importOriginal) => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
 
+import { encodePassages } from '@bible/audio';
 import { audioStore } from './audioStore';
 import { setListenHashForTests, takeListenHash, takeListenUrl } from './listenLink';
 import { linkedListen, openTakenListenLink } from './listenLinkOpen';
@@ -14,7 +15,7 @@ import { ListenLinkBanner } from './components/ListenLinkBanner';
 import { buildUiRig, flush, openChapter } from './lib/uiRig';
 import type { UiRig } from './lib/uiRig';
 
-const VALID = '#/@listen/1/KJV/43.3,19.23/12/chronological-1y';
+const VALID = `#/@listen/1/KJV/${encodePassages([{ book: 43, chapter: 3 }, { book: 19, chapter: 23 }])}/12/3`; // plan 3: chronological-1y
 
 describe('listen link', () => {
   let rig: UiRig;

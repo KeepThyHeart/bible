@@ -14,7 +14,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { createServer } from 'net';
 import { randomBytes } from 'crypto';
 import { join, resolve } from 'path';
-import { homedir, tmpdir } from 'os';
+import { tmpdir } from 'os';
 import Database from 'better-sqlite3';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createUserSchema, UserDataRepository, ReadingPlans, type ISql, type SqlParameter, type SqlResult } from '@bible/core';
@@ -23,8 +23,8 @@ import { createSyncSettingsStore } from '../syncSettings';
 
 const REPO = resolve(__dirname, '..', '..', '..', '..', '..', '..');
 const WEB = join(REPO, 'apps', 'web');
-// The data folder holding main.db: KTH_DATA_DIR, else this checkout's `data/`, else the registered checkout's.
-const DATA_DIR = [process.env.KTH_DATA_DIR, join(REPO, 'data'), join(homedir(), 'Git', 'KeepThyHeart', 'bible', 'data')]
+// The data folder holding main.db: KTH_DATA_DIR, else this checkout's `data/`.
+const DATA_DIR = [process.env.KTH_DATA_DIR, join(REPO, 'data')]
   .find((d): d is string => !!d && existsSync(join(d, 'main.db'))) ?? join(REPO, 'data');
 const SCRATCH_ROOT = process.env.KTH_INTEROP_SCRATCH ?? join(tmpdir(), 'kth-interop');
 const PASSWORD = 'violet-Lantern-quietly-7291';

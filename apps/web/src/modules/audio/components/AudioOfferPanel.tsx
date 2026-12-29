@@ -34,10 +34,10 @@ export function AudioOfferPanel({ variant }: { variant: 'phone' | 'desktop' }) {
   if (offer) {
     const { text } = resumeTexts(offer, t);
     const button = resumeButtonText(offer, t);
-    const sub = offer.reason === 'timer' && offer.stoppedAfter ? text : t('audio.resume.title');
+    const sub = offer.reason === 'linked' ? null : offer.reason === 'timer' && offer.stoppedAfter ? text : t('audio.resume.title');
     return (
       <div class={`audio-offer audio-offer--${variant}`} data-testid="audio-offer">
-        <p class="audio-offer__sub">{sub}</p>
+        {sub && <p class="audio-offer__sub">{sub}</p>}
         <button type="button" class="audio-btn audio-btn--primary audio-offer__main" onClick={() => { void audioStore.resumeFromOffer(); }} data-testid="audio-offer-resume">
           <i class="fa-solid fa-play" aria-hidden="true" />
           <span>{button}</span>

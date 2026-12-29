@@ -8,6 +8,7 @@ import { audioStore, usePosition } from '../audioState';
 import { useI18n } from '../../../contexts/useI18n';
 import { useNowPlaying } from './useNowPlaying';
 import { useAudio } from '../audioState';
+import { AudioUpNext } from './AudioUpNext';
 import './audio.css';
 
 /** Dense chapters (Psalm 119) would smear the ticks into a solid bar. */
@@ -20,7 +21,9 @@ export const AudioProgress: React.FC<{ showTime?: boolean }> = ({ showTime = tru
   const dead = useAudio((s) => s.status === 'error');
   const [dragging, setDragging] = useState<number | null>(null);
 
+  const leadIn = useAudio((s) => s.upNextPassage !== null);
   const count = now.verses.length;
+  if (leadIn) return <AudioUpNext />; // stands in for the bar while a pause or reference plays
   if (count === 0) return <div className="audio-progress audio-progress--empty" />;
 
   const index = dragging ?? Math.max(0, now.verseIndex);

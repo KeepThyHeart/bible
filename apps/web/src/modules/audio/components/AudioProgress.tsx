@@ -24,7 +24,9 @@ export function AudioProgress({ showTime = true }: { showTime?: boolean }) {
   const dead = useStore(audioStore, () => audioStore.status === 'error');
   const [dragging, setDragging] = useState<number | null>(null);
 
+  const leadIn = useStore(audioStore, () => audioStore.upNextPassage !== null);
   const count = now.verses.length;
+  if (leadIn) return null; // the up-next line stands in for it
   if (count === 0) return <div class="audio-progress audio-progress--empty" />;
 
   const index = dragging ?? Math.max(0, now.verseIndex);

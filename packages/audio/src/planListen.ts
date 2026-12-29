@@ -110,10 +110,14 @@ export class PlanListenController {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  /** False when there is nothing to listen to today. */
-  async start(o: PlanListenStart): Promise<boolean> {
+  /**
+   * `nothing`: nothing to listen to today. `pending`: an earlier listening still has an unanswered "Mark as done?"
+   * question; nothing starts (and nothing is overwritten) until it is answered or dismissed.
+   */
+  async start(o: PlanListenStart): Promise<'started' | 'nothing' | 'pending'> {
     const items = ReadingPlans.listenItemsFor(o.view);
-    if (items.length === 0) return false;
+    if (items.length === 0) return 'nothing';
+    if (worthAsking(this.pending.load())) return 'pending';
     const passages: AudioPassage[] = [];
     const labels: string[] = [];
     const owner: number[] = []; // list index -> index in `items`
@@ -145,7 +149,7 @@ export class PlanListenController {
       if (JSON.stringify(next) !== JSON.stringify(last)) { last = next; this.pending.save(next); }
     });
     await this.audio.playPassages(o.tabId, passages, 0, { announce: 'always', labels, session });
-    return true;
+    return 'started';
   }
 
   dispose(): void {

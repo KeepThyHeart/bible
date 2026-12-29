@@ -20,6 +20,7 @@ import { AudioTimerButton } from './AudioTimer';
 import { AudioOfferPanel, useOfferTitle } from './AudioOfferPanel';
 import { AudioStatusLine } from './AudioStatusLine';
 import { AudioProgress } from './AudioProgress';
+import { AudioUpNext } from './AudioUpNext';
 import { AudioTransportButtons } from './AudioTransportButtons';
 import { AudioPlaylist, PlaylistButton } from './AudioPlaylist';
 import { PlaybackToggles } from './PlaybackToggles';
@@ -125,6 +126,7 @@ export function AudioPlayerPopup() {
       <ListenLinkBanner />
       {!idle && <AudioElsewhere />}
       <AudioStatusLine />
+      {!idle && <AudioUpNext />}
       {!idle && <AudioProgress />}
       {!idle && (
         <div class="audio-popup__controls">

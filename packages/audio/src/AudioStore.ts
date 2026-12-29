@@ -191,7 +191,7 @@ export interface FinishedOffer { tabId: string; moduleAbbr: string; book: number
  * reload or a marked link; `moved`: the reader left the chapter while paused; `timer`: the stop timer
  * ended the reading after `stoppedAfter` (a verse number of the same chapter).
  */
-export interface ResumeOffer extends AudioPlace { tabId: string; reason: 'restored' | 'moved' | 'timer'; stoppedAfter?: number }
+export interface ResumeOffer extends AudioPlace { tabId: string; reason: 'restored' | 'moved' | 'timer' | 'linked'; stoppedAfter?: number }
 
 /** What a session saves about the player, beside the bookmarks (see `playerSnapshot`). */
 export type SavedPlayer =
@@ -564,6 +564,13 @@ export class AudioStore extends Store {
     return q?.kind === 'list' && q.passages === this.listOpts.passages ? this.listOpts.labels?.[this.typedIndexOf(q)] ?? null : null;
   }
 
+  /** While a pause or spoken reference plays before a reading of a list: the passage that is coming (a stable object). */
+  get upNextPassage(): AudioPassage | null {
+    const q = this.queue;
+    if (!this.system?.player.state.leadIn || q?.kind !== 'list') return null;
+    return q.passages[q.index] ?? null;
+  }
+
   /** The list is in the order given (no Randomize), so the queue index is the index in `labels`. */
   private typedIndexOf(q: PassageQueue): number { return q.index; }
 
@@ -590,7 +597,7 @@ export class AudioStore extends Store {
     let readIntro = this.prefs.readChapterIntro;
     if (!resolution || !module) return { lead, readIntro };
     const rate = resolution.provider.capabilities(module).rateMode === 'player' ? this.rate : 1;
-    if (kind !== 'first') lead.push(this.silences.silence(SECTION_PAUSE_S, rate));
+    if (kind !== 'first') lead.push({ ...this.silences.silence(SECTION_PAUSE_S, rate), creditTail: true });
     const mode = this.queue?.passages === this.listOpts.passages ? this.listOpts.announce : 'several';
     const several = (this.queue?.kind === 'list' ? this.queue.passages.length : 1) > 1;
     const announce = this.queue?.kind === 'list' && (mode === 'always' || (mode === 'several' && several));
@@ -787,6 +794,9 @@ export class AudioStore extends Store {
     if (!r || !this.system) return;
     const tab = this.reader.tab(r.tabId);
     if (!tab || tab.loading) return;
+    // A listening link: every reading is announced (a partial chapter would otherwise start with no word of what it is).
+    const linked = this.bookmarks.get(tab.id)?.queue;
+    if (r.reason === 'linked' && linked?.kind === 'list') this.listOpts = { announce: 'always', passages: linked.passages };
     if (tab.book === r.book && tab.chapter === r.chapter) { await this.play(tab.id); return; } // honours a verse picked since
     if (this.availability(tab.moduleAbbr) === 'none') return;
     const queue = this.bookmarks.get(tab.id)?.queue ?? chapterQueueOf(r.book, r.chapter);

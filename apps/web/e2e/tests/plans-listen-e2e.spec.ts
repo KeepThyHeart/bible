@@ -36,7 +36,23 @@ test.beforeAll(async ({ browser }) => {
 });
 test.afterAll(async () => { await ctxA?.close(); await ctxB?.close(); });
 
-const shot = async (page: Page, name: string) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
+/** Nothing on the page (a button, a sheet) is wider than the phone's screen. */
+const expectFitsScreen = async (page: Page, where: string) => {
+  const wide = await page.evaluate(() => {
+    const w = window.innerWidth;
+    const bad: string[] = [];
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || getComputedStyle(el).visibility === 'hidden') continue;
+      if (el.closest('[aria-hidden="true"]') || el.closest('.audio-hidden')) continue;
+      if (r.right > w + 1 || r.left < -1) bad.push(`${el.tagName.toLowerCase()}.${el.className.toString().slice(0, 40)} ${Math.round(r.left)}..${Math.round(r.right)}`);
+    }
+    return { bad: bad.slice(0, 5), scroll: document.documentElement.scrollWidth, w };
+  });
+  expect(wide.bad, `${where}: elements outside the ${wide.w} px screen`).toEqual([]);
+  expect(wide.scroll, `${where}: the page scrolls sideways`).toBeLessThanOrEqual(wide.w);
+};
+const shot = async (page: Page, name: string) => { await expectFitsScreen(page, name); if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
 
 async function openPlans(page: Page): Promise<void> {
   await page.evaluate(() => { location.hash = '#/@reading-plans'; });
@@ -140,7 +156,7 @@ test('the phone link opens the player on the day, signed out, and starts only on
   test.setTimeout(120000);
   const ctx = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
   const p = await ctx.newPage();
-  await p.goto(`${ACCOUNTS_URL}/#/@listen/1/KJV/19.1,20.1/1/psalms-proverbs-31`);
+  await p.goto(`${ACCOUNTS_URL}/#/@listen/1/KJV/ABMBABQB/1/7`);
   const banner = p.getByTestId('listen-link-banner');
   await expect(banner).toBeVisible({ timeout: 30000 });
   await expect(banner).toContainText('Listening only');
@@ -152,4 +168,18 @@ test('the phone link opens the player on the day, signed out, and starts only on
   await expect(screen.getByRole('button', { name: /^Pause/ }).first()).toBeVisible({ timeout: 30000 });
   expect(await p.evaluate(() => localStorage.getItem('kth.readingPlans.pendingListen'))).toBeNull();
   await ctx.close();
+});
+
+test('no plans screen is wider than the phone', async () => {
+  test.setTimeout(120000);
+  await openPlans(a);
+  await expectFitsScreen(a, 'today');
+  await a.getByRole('button', { name: /Psalms and Proverbs/ }).first().click();
+  await expect(a.getByTestId('rp-detail')).toBeVisible();
+  await expectFitsScreen(a, 'plan detail');
+  await a.getByRole('button', { name: /Back to/ }).first().click();
+  await a.getByRole('button', { name: /^\+/ }).first().click();
+  await expectFitsScreen(a, 'library');
+  await a.getByRole('button', { name: /Start .*Gospels/i }).first().click();
+  await expectFitsScreen(a, 'start sheet (long name)');
 });

@@ -428,3 +428,8 @@
 }
 .audio-elsewhere__text { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .audio-btn--text.audio-btn--primary { border-radius: 6px; }
+
+/* Which reference is coming, while a pause or the spoken reference plays before a reading. */
+.audio-upnext { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 1rem 0.75rem; text-align: center; }
+.audio-upnext__cap { font-size: 0.9rem; color: var(--kth-text-muted, inherit); }
+.audio-upnext__ref { font-size: 1.75rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }

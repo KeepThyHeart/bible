@@ -335,5 +335,10 @@
   "readingPlans.listen.player.start": "اضغط تشغيل للبدء.",
   "readingPlans.listen.link.invalid": "رابط الاستماع هذا غير صالح.",
   "readingPlans.listen.link.audioOff": "الصوت غير مفعّل لهذا الموقع.",
-  "readingPlans.listen.link.translation": "هذه الترجمة غير متوفرة هنا. يتم تشغيل {translation} بدلاً منها."
+  "readingPlans.listen.link.translation": "هذه الترجمة غير متوفرة هنا. يتم تشغيل {translation} بدلاً منها.",
+  "readingPlans.listen.answerFirst": "أجب أولاً عن السؤال حول آخر استماع لك.",
+  "readingPlans.listen.pendingNotice": "لديك قراءة لتحديدها كمكتملة في خطط القراءة.",
+  "readingPlans.listen.pendingOpen": "فتح",
+  "readingPlans.settings.listenWebUrl": "عنوان تطبيق الويب لروابط الاستماع",
+  "readingPlans.settings.listenWebUrlDescription": "عنوان تطبيق ويب تم تشغيل الصوت فيه. يصنع \"استمع على هاتفك\" رمز QR منه. اتركه فارغًا لاستخدام عنوان المزامنة."
 }
