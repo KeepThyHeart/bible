@@ -57,7 +57,8 @@ describe.skipIf(process.env.KTH_UI_RUNTIME !== 'preact')('kit bundle', () => {
 
   it('stays within the size budget', () => {
     expect(gzipSync(built.js).length).toBeLessThan(60 * 1024);
-    expect(gzipSync(built.css).length).toBeLessThan(20 * 1024);
+    // Raised from 20 KB: the Explore question components (task 0288) add about 1 KB gzipped.
+    expect(gzipSync(built.css).length).toBeLessThan(22 * 1024);
   });
 
   it('bundles only packages/ui, core and preact', () => {

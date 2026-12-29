@@ -290,6 +290,7 @@ CREATE TABLE explore_string (
 --     than four different choices, refuses the module (scripts/explore/make-check.mjs)
 --   * every explore_string item, art_key and emblem_art_key names something that exists; a badge's picture has both sizes, an emblem's has 160
 
+-- @include ../shared/module_feature.sql
 -- @include ../shared/schema_version.sql
 INSERT INTO schema_version (version_number, notes)
 VALUES ('0.2.0', 'Steps with recipes, written questions, ordered lists, catalogs, review stages, section sizes and best scores (Explore is unreleased: changed in place).');

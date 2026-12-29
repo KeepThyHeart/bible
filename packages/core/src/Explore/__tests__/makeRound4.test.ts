@@ -1,7 +1,6 @@
 /** Round-4 maker fixes (task 0288): glued words, blanks pairs, bank extras, place giveaways. Small invented texts. */
 import { describe, expect, it } from 'vitest';
 import type { ExploreTextPort } from '../generators';
-import type { ChoicePlay } from '../play';
 import { blanksQ, overlaps, related } from '../make/blanks';
 import { placeQ } from '../make/choice';
 import { Maker } from '../make/maker';

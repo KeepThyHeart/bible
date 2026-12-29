@@ -146,7 +146,8 @@ describe('@bible/core/browser barrel', { timeout: 60_000 }, () => {
     // modules and the pure-JS codec files (task 0279). The graph reached 429 files then.
     // Raised by 70 (B1): all Services/Api groups, registry and their type edges (the graph reached ~495 files).
     // Raised by 15: Quiz Practice (task 0284: `Quiz/Practice`, 12 files, plus the `Exercises` rng it uses).
-    expect(files.size).toBeLessThan(525);
+    // Raised by 50: Explore (task 0288: `Explore/**` steps, makers and progress, plus its repository and types).
+    expect(files.size).toBeLessThan(575);
   });
 
   it('exports the highlight palette helpers the shared UI needs', async () => {
