@@ -5,7 +5,7 @@
  *
  * SLOW and spawns a server, so it is skipped unless KTH_INTEROP=1:
  *   cd apps/desktop && KTH_INTEROP=1 npx vitest run electron/services/sync/__tests__/webInterop.e2e.test.ts
- * It needs apps/web's dependencies and the registered checkout's data/main.db. The server runs on a free loopback port
+ * It needs apps/web's dependencies and the data/main.db (KTH_DATA_DIR overrides). The server runs on a free loopback port
  * from a scratch BIBLE_DATA_DIR (removed afterwards); it needs no built client. Nothing is written to apps/*\/data.
  * Only fake credentials and made-up notes are used; the server's console mail (verify link) is read from its stdout.
  */
@@ -13,16 +13,20 @@ import { spawn, type ChildProcess } from 'child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { createServer } from 'net';
 import { randomBytes } from 'crypto';
-import { join } from 'path';
+import { join, resolve } from 'path';
+import { homedir, tmpdir } from 'os';
 import Database from 'better-sqlite3';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createUserSchema, type ISql, type SqlParameter, type SqlResult } from '@bible/core';
 import { DesktopSyncService } from '../DesktopSyncService';
 import { createSyncSettingsStore } from '../syncSettings';
 
-const REPO = '/home/psran/Git/KeepThyHeart/bible';
+const REPO = resolve(__dirname, '..', '..', '..', '..', '..', '..');
 const WEB = join(REPO, 'apps', 'web');
-const SCRATCH_ROOT = '/home/psran/Documents/Tasks/work/0235-accounts-ready/interop';
+// The data folder holding main.db: KTH_DATA_DIR, else this checkout's `data/`, else the registered checkout's.
+const DATA_DIR = [process.env.KTH_DATA_DIR, join(REPO, 'data'), join(homedir(), 'Git', 'KeepThyHeart', 'bible', 'data')]
+  .find((d): d is string => !!d && existsSync(join(d, 'main.db'))) ?? join(REPO, 'data');
+const SCRATCH_ROOT = process.env.KTH_INTEROP_SCRATCH ?? join(tmpdir(), 'kth-interop');
 const PASSWORD = 'violet-Lantern-quietly-7291';
 const CONSENT = { terms: true, ageConfirmed: true } as const;
 const FLOOR = { m: 19456, t: 2, p: 1 };
@@ -85,7 +89,7 @@ async function startServer(): Promise<void> {
   scratch = mkdtempSync(join(SCRATCH_ROOT, 'run-'));
   const dataDir = join(scratch, 'data');
   mkdirSync(dataDir, { recursive: true });
-  copyFileSync(join(REPO, 'data', 'main.db'), join(dataDir, 'main.db'));
+  copyFileSync(join(DATA_DIR, 'main.db'), join(dataDir, 'main.db'));
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
   const cfg = JSON.parse(readFileSync(join(WEB, 'e2e', 'fixtures', 'site-config.json'), 'utf8'));
@@ -102,7 +106,7 @@ async function startServer(): Promise<void> {
     cwd: WEB, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env, PORT: String(port), NO_AUTH: '1', DISABLE_RATE_LIMIT: '1', BIBLE_DATA_DIR: dataDir,
-      BIBLE_MODULES_DIR: join(REPO, 'data'), BIBLE_APP_STATE_DIR: dataDir,
+      BIBLE_MODULES_DIR: DATA_DIR, BIBLE_APP_STATE_DIR: dataDir,
       KTH_ACCOUNTS_MASTER_KEY: randomBytes(32).toString('base64'),
     },
   });
