@@ -1023,6 +1023,9 @@
     },
     "memory": {
       "title": "背诵"
+    },
+    "readingPlans": {
+      "title": "阅读计划"
     }
   },
   "remoteSemantic": {

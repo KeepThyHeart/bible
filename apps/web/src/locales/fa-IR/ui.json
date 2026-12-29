@@ -1023,6 +1023,9 @@
     },
     "memory": {
       "title": "حفظ"
+    },
+    "readingPlans": {
+      "title": "برنامه‌های مطالعه"
     }
   },
   "remoteSemantic": {

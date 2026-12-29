@@ -17,7 +17,7 @@ import { join, resolve } from 'path';
 import { homedir, tmpdir } from 'os';
 import Database from 'better-sqlite3';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createUserSchema, type ISql, type SqlParameter, type SqlResult } from '@bible/core';
+import { createUserSchema, UserDataRepository, ReadingPlans, type ISql, type SqlParameter, type SqlResult } from '@bible/core';
 import { DesktopSyncService } from '../DesktopSyncService';
 import { createSyncSettingsStore } from '../syncSettings';
 
@@ -302,6 +302,29 @@ describe.skipIf(process.env.KTH_INTEROP !== '1')('desktop sync service against t
     expect(titles(E2.db)).toEqual(['email-note', 'pre-verify']);
     expect((await E2.svc.profile()).email).toBe(email);
   }, 120_000);
+
+  it('reading plans: a day ticked by audio on A (the web app does the same) shows on B, and a tick on B shows on A, in both directions', async () => {
+    const plans = (d: { db: TestSql }) => new ReadingPlans.ReadingPlanService(new ReadingPlans.UserDataReadingPlanStore(new UserDataRepository(d.db)));
+    const pa = plans(A);
+    const pb = plans(B);
+    const e = await pa.startPlan('stock:psalms-proverbs-31');
+    await pa.setReadingsDone(e.id, 1, [0, 1], 'audio');
+    await A.svc.syncNow();
+    await B.svc.syncNow();
+    const onB = (await pb.enrollments()).find((x) => x.id === e.id);
+    expect(onB).toBeTruthy();
+    expect((await pb.todayViews()).find((v) => v.enrollmentId === e.id)).toMatchObject({ day: 1, dayDone: true });
+    // B unticks one reading and syncs; A sees it.
+    await pb.setReadingDone(e.id, 1, 0, false);
+    await B.svc.syncNow();
+    await A.svc.syncNow();
+    expect((await pa.todayViews()).find((v) => v.enrollmentId === e.id)!.readings.map((r) => r.done)).toEqual([false, true]);
+    // A ticks it again while B has not synced; B catches up afterwards.
+    await pa.setReadingDone(e.id, 1, 0, true);
+    await A.svc.syncNow();
+    await B.svc.syncNow();
+    expect((await pb.todayViews()).find((v) => v.enrollmentId === e.id)!.readings.map((r) => r.done)).toEqual([true, true]);
+  }, 60_000);
 
   it('the server log never holds a username, password or email', () => {
     expect(log).not.toContain(user);

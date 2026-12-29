@@ -1023,6 +1023,9 @@
     },
     "memory": {
       "title": "Memory"
+    },
+    "readingPlans": {
+      "title": "Reading plans"
     }
   },
   "remoteSemantic": {
