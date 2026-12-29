@@ -94,7 +94,7 @@ export interface PlayPassagesOptions {
   session?: string;
 }
 
-interface ListSession { id: string; heard: Set<number>; ended: boolean; total: number }
+interface ListSession { id: string; heard: Set<number>; ended: boolean; total: number; passages: readonly AudioPassage[] }
 
 export interface AudioSystem {
   player: IAudioPlayer;
@@ -535,8 +535,8 @@ export class AudioStore extends Store {
     if (this.availability(tab.moduleAbbr) === 'none') return;
     const index = Number.isInteger(startIndex) ? Math.min(Math.max(0, startIndex), list.length - 1) : 0;
     this.targetTabId = null; // the explicit tab was the target; it is used up
-    this.listOpts = { announce: opts?.announce ?? 'several', labels: opts?.labels?.slice(0, MAX_PASSAGES) };
-    this.session = opts?.session ? { id: opts.session, heard: new Set(), ended: false, total: list.length } : null;
+    this.listOpts = { announce: opts?.announce ?? 'several', labels: opts?.labels?.slice(0, MAX_PASSAGES), passages: list };
+    this.session = opts?.session ? { id: opts.session, heard: new Set(), ended: false, total: list.length, passages: list } : null;
     this.system.mediaSession?.setQueueControls(this.session ? {
       next: () => this.nextPassage(), prev: () => this.prevPassage(), label: () => this.passageLabel,
     } : null);
@@ -548,7 +548,7 @@ export class AudioStore extends Store {
   }
 
   /** How the passages of the current list are announced (see `leadFor`); reset by every other kind of play. */
-  private listOpts: { announce: 'always' | 'several' | 'never'; labels?: string[] } = { announce: 'several' };
+  private listOpts: { announce: 'always' | 'several' | 'never'; labels?: string[]; passages?: readonly AudioPassage[] } = { announce: 'several' };
   private session: ListSession | null = null;
   private readonly silences = new SilenceFactory();
 
@@ -561,7 +561,7 @@ export class AudioStore extends Store {
   /** The label given for the passage being read (a plan reading's reference), when the list came with labels. */
   get passageLabel(): string | null {
     const q = this.queue;
-    return q?.kind === 'list' ? this.listOpts.labels?.[this.typedIndexOf(q)] ?? null : null;
+    return q?.kind === 'list' && q.passages === this.listOpts.passages ? this.listOpts.labels?.[this.typedIndexOf(q)] ?? null : null;
   }
 
   /** The list is in the order given (no Randomize), so the queue index is the index in `labels`. */
@@ -569,12 +569,12 @@ export class AudioStore extends Store {
 
   private markHeard(q: PassageQueue): void {
     const s = this.session;
-    if (s && !s.heard.has(q.index)) { s.heard.add(q.index); this.notify(); }
+    if (s && q.passages === s.passages && !s.heard.has(q.index)) { s.heard.add(q.index); this.notify(); }
   }
 
   private markListEnded(): void {
     const s = this.session;
-    if (s && !s.ended) { s.ended = true; this.notify(); }
+    if (s && this.queue?.passages === s.passages && !s.ended) { s.ended = true; this.notify(); }
   }
 
   /**
@@ -591,7 +591,7 @@ export class AudioStore extends Store {
     if (!resolution || !module) return { lead, readIntro };
     const rate = resolution.provider.capabilities(module).rateMode === 'player' ? this.rate : 1;
     if (kind !== 'first') lead.push(this.silences.silence(SECTION_PAUSE_S, rate));
-    const mode = this.listOpts.announce;
+    const mode = this.queue?.passages === this.listOpts.passages ? this.listOpts.announce : 'several';
     const several = (this.queue?.kind === 'list' ? this.queue.passages.length : 1) > 1;
     const announce = this.queue?.kind === 'list' && (mode === 'always' || (mode === 'several' && several));
     if (!announce) return { lead, readIntro };
@@ -1461,7 +1461,7 @@ export class AudioStore extends Store {
 
   /** The current passage is done: go on to what the loop mode says. False: nothing follows (the reading ends). */
   private afterPassage(q: PassageQueue): boolean {
-    const j = nextIndex(q, this.prefs.passageLoop);
+    const j = nextIndex(q, this.session && q.passages === this.session.passages ? 'once' : this.prefs.passageLoop);
     if (j === null) return false;
     // Repeat with Randomize: each time round the list comes in a new order.
     if (j === 0 && q.index > 0 && q.typed && this.prefs.passageShuffle) {
@@ -1491,7 +1491,7 @@ export class AudioStore extends Store {
   private skipPassage(): boolean {
     const q = this.queue;
     if (!this.system || !q || q.kind !== 'list') return false;
-    const j = nextIndex(q, this.prefs.passageLoop);
+    const j = nextIndex(q, this.session && q.passages === this.session.passages ? 'once' : this.prefs.passageLoop);
     const notice: AudioNotice = { key: 'audio.notice.passageSkipped', tone: 'info', actions: [] };
     if (j === null || j === q.index || !this.goToPassage(q, j)) {
       // Nothing else to read (end of the list, loop "passage", or a whole cycle of missing passages):

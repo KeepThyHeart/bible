@@ -13,7 +13,7 @@ import { getReadingPlanService } from '../readingPlansAPI';
 import { rpTextWith } from '../rpText';
 import { getPendingListenStore, loadConfirmation, type Confirmation } from '../planListenSession';
 
-const ACTIVE = new Set(['playing', 'buffering', 'preparing', 'resolving']);
+const ACTIVE = new Set(['playing', 'paused', 'buffering', 'preparing', 'resolving']);
 
 export interface ListenConfirmHostProps {
   service?: ReadingPlans.ReadingPlanService;

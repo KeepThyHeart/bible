@@ -261,7 +261,7 @@ export class AudioPlayer implements IAudioPlayer {
       if (typeof step === 'function') {
         this.setState({ status: this.wantPlaying ? 'buffering' : 'paused' });
         try { seg = await step(signal); } catch { seg = null; }
-        if (g !== this.gen) { if (seg) this.releaseOnce(seg); return; }
+        if (g !== this.gen || !this.inLead) { if (seg) this.releaseOnce(seg); return; }
       } else {
         seg = step;
       }
@@ -363,6 +363,7 @@ export class AudioPlayer implements IAudioPlayer {
 
   /** Try again after a retryable error, from where the failure left us. */
   private retry(): void {
+    if (this.inLead) this.discardPlayback(); // an error during a lead-in: start the passage afresh, without the stale lead
     const { g, signal } = this.begin();
     this.setState({ status: 'buffering', error: null });
     if (this.chapterMove) {
@@ -510,6 +511,8 @@ export class AudioPlayer implements IAudioPlayer {
   private discardPlayback(): void {
     this.inLead = false;
     this.leadQueue = [];
+    // A chapter that finished opening during a lead-in the user then left must not leak (blob URL, worker state).
+    this.pendingOpen?.then((c) => { try { c.dispose(); } catch { /* ignore */ } }, () => {});
     this.pendingOpen = null;
     this.segLoaded = false;
     this.segEnded = false;

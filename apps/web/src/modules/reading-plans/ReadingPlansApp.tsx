@@ -217,6 +217,7 @@ export function PlansScreen({ t, locale, service, initialError = null }: PlansSc
           <div class="rp-confirm" data-testid="rp-listen-confirm">
             {confirmFailed ? <Notice tone="error">{t('readingPlans.listen.confirm.failed')}</Notice> : null}
             <ReadingPlanListenConfirm
+              key={`${confirm.enrollmentId}:${confirm.day}`}
               planName={labels.planName(data.enrollments.find((e) => e.id === confirm.enrollmentId)?.planKey ?? '', confirm.planName)}
               day={confirm.day}
               items={confirm.items}

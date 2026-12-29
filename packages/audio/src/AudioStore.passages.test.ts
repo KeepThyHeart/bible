@@ -771,6 +771,18 @@ describe('pauses and spoken references (lead-in)', () => {
     expect(store.listSession).toMatchObject({ heard: [0, 2], ended: true });
   });
 
+  it('the saved Repeat setting does not repeat a plan day: the day ends once and asks', async () => {
+    store.setPassageLoop('list');
+    await store.playPassages('A', [range({ chapter: 1, verse: 1, endVerse: 1 }), range({ chapter: 2, verse: 1, endVerse: 1 })],
+      0, { announce: 'always', session: 's3' });
+    await flush();
+    await readTo(1);
+    await endPause();
+    await flush();
+    await readTo(1);
+    expect(store.listSession).toMatchObject({ heard: [0, 1], ended: true });
+  });
+
   it('a list without a session keeps no session', async () => {
     await store.playPassages('A', [range({ chapter: 1, verse: 1, endVerse: 1 })]);
     await flush();

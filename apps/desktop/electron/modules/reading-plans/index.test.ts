@@ -82,7 +82,7 @@ describe('reading-plans main module', () => {
 describe('reading-plans main module registration', () => {
   it('registers the twelve operations under module:reading-plans:*', () => {
     expect([...handlers.keys()].filter((c) => c.startsWith('module:reading-plans:')).sort()).toEqual(
-      ['getPlan', 'listCompletions', 'listEnrollments', 'listenAddress', 'listPlans', 'putEnrollment', 'putPlan', 'putSnapshot', 'qr', 'removeEnrollment', 'removePlan', 'setCompletions']
+      ['getPlan', 'listCompletions', 'listEnrollments', 'listPlans', 'listenAddress', 'putEnrollment', 'putPlan', 'putSnapshot', 'qr', 'removeEnrollment', 'removePlan', 'setCompletions']
         .map((m) => `module:reading-plans:${m}`),
     );
   });
