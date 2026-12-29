@@ -224,6 +224,21 @@ describe('TypedBlanksQuestion', () => {
     expect(container.querySelector('.kth-explore-q__verse')!.textContent).toContain('In the beginning');
   });
 
+  it('bank: the same question id with other hidden words (after a miss) starts clean and does not crash', async () => {
+    const q1 = blanks('bank');
+    const q2 = blanks('bank', {
+      tokens: [{ text: 'God made the ' }, { blank: 0 }, { text: '.' }], blanks: ['heaven'], bank: ['earth', 'light', 'heaven'],
+    });
+    const { rerender } = render(<TypedBlanksQuestion question={q1} labels={L} onAnswer={() => {}} />);
+    const u = userEvent.setup();
+    await u.click(screen.getByRole('button', { name: 'Use: earth' }));
+    await u.click(screen.getByRole('button', { name: 'Use: heaven' }));
+    rerender(<TypedBlanksQuestion question={q2} labels={L} onAnswer={() => {}} />);
+    await u.click(screen.getByRole('button', { name: 'Use: heaven' }));
+    await u.click(screen.getByRole('button', { name: L.check }));
+    expect(screen.queryByRole('button', { name: 'Use: heaven' })).toBeNull();
+  });
+
   it('letters: one input at a time, Enter moves on, slip and accents accepted', async () => {
     const onAnswer = vi.fn();
     const { container } = render(<TypedBlanksQuestion question={blanks('letters')} labels={L} onAnswer={onAnswer} autoFocus />);

@@ -23,7 +23,9 @@ const NO_DETAIL = <></>;
  * (case, punctuation and accents aside).
  */
 export function TypedBlanksQuestion(props: TypedBlanksQuestionProps) {
-  return props.question.help === 'bank' ? <BankBlanks {...props} /> : <TypedBlanks {...props} />;
+  // After a miss the same question id comes back with other words hidden: start the inner state afresh.
+  const sig = `${props.question.blanks.join('|')}#${(props.question.bank ?? []).join('|')}`;
+  return props.question.help === 'bank' ? <BankBlanks key={sig} {...props} /> : <TypedBlanks key={sig} {...props} />;
 }
 
 type Mark = boolean | null;
