@@ -467,15 +467,22 @@ function wanted(help: BlankHelp, n: number, rng: Rng): { lo: number; t: number }
 export function chooseGaps(verseId: number, ws: readonly RawWord[], marks: readonly BlankMark[], help: BlankHelp, variant: number): number[] | null {
   const n = ws.length;
   if (marks.length === 0) return null;
+  // The same word, or its stem ("threshed" beside "threshing"): one standing open tells the other.
+  const stem = (w: string) => { const f = fold(w).replace(/['\u2019].*$/, ''); return f.length > 5 ? f.slice(0, 5) : f; };
   const occ = new Map<string, number[]>();
-  ws.forEach((w, i) => { if (w.core) occ.set(fold(w.core), [...(occ.get(fold(w.core)) ?? []), i]); });
+  ws.forEach((w, i) => { if (w.core) occ.set(stem(w.core), [...(occ.get(stem(w.core)) ?? []), i]); });
+  const altsAt = new Map(marks.map((mk) => [mk.at, mk.alts ?? '']));
+  const letterAt = (i: number) => firstKey(ws[i]!.core);
+  // The letter of one gap must not be that of another version's word at the other gap.
+  const clash = (a: number, b: number) => letterAt(a) !== letterAt(b) && ((altsAt.get(a) ?? '').includes(letterAt(b)) || (altsAt.get(b) ?? '').includes(letterAt(a)));
+  const earlier: number[][] = [];
   let avoid = new Set<number>();
   let result: number[] | null = null;
   const run3 = (set: Set<number>): boolean => { for (const x of set) if (set.has(x + 1) && set.has(x + 2)) return true; return false; };
   for (let k = 1; k <= variant; k++) {
     const rng = mulberry32(seedFrom(verseId, HELP_CODE[help] ?? 9, k));
     const { lo, t } = wanted(help, n, rng);
-    const cands = marks.map((mk) => ({ i: mk.at, w: mk.weight, others: (occ.get(fold(ws[mk.at]!.core)) ?? []).filter((x) => x !== mk.at), r: rng() }));
+    const cands = marks.map((mk) => ({ i: mk.at, w: mk.weight, others: (occ.get(stem(ws[mk.at]!.core)) ?? []).filter((x) => x !== mk.at), r: rng() }));
     const hidden = new Set<number>();
     for (let guard = 0; hidden.size < t && guard < 40; guard++) {
       let best: { c: (typeof cands)[number]; score: number } | null = null;
@@ -483,6 +490,9 @@ export function chooseGaps(verseId: number, ws: readonly RawWord[], marks: reado
         if (hidden.has(c.i)) continue;
         const group = c.w === 3 ? [c.i, ...c.others] : [c.i];
         if (run3(new Set([...hidden, ...group]))) continue;
+        if (group.some((x) => [...hidden].some((h) => clash(x, h)))) continue;
+        // A word that stands open elsewhere only when there is nothing else to ask.
+        if (c.others.length && c.w < 3 && hidden.size >= lo) continue;
         let dist = n;
         for (const h of hidden) dist = Math.min(dist, Math.abs(h - c.i));
         const spread = hidden.size ? (Math.min(dist, 8) / 8) * 8 : 0;
@@ -494,13 +504,17 @@ export function chooseGaps(verseId: number, ws: readonly RawWord[], marks: reado
     }
     if (hidden.size < lo) return null;
     result = [...hidden].sort((a, b) => a - b);
+    // Mostly the same gaps as an earlier variant is the same question again.
+    const same = result;
+    if (earlier.some((e) => same.filter((x) => e.includes(x)).length * 2 > Math.min(e.length, same.length) + 1)) return null;
+    earlier.push(same);
     avoid = new Set([...avoid, ...result]);
   }
   return result;
 }
 
-/** The buttons: one per distinct first letter of the gaps (a capital when a gap word is a name), plus 1-2 letters that fit no gap. */
-export function lettersFor(ws: readonly RawWord[], gaps: readonly number[], near: ReadonlyArray<readonly RawWord[]>, isContent: (w: string) => boolean, rng: Rng, names?: ReadonlySet<string>): string[] {
+/** The buttons: one per distinct first letter of the gaps (a capital when a gap word is a name), plus 1-2 letters that fit no gap (up to 3 when that leaves fewer than four buttons). */
+export function lettersFor(ws: readonly RawWord[], gaps: readonly number[], near: ReadonlyArray<readonly RawWord[]>, isContent: (w: string) => boolean, rng: Rng, names?: ReadonlySet<string>, alts = ''): string[] {
   const own = new Map<string, string>();
   for (const i of gaps) {
     const key = firstKey(ws[i]!.core);
@@ -509,7 +523,7 @@ export function lettersFor(ws: readonly RawWord[], gaps: readonly number[], near
     if (!own.has(key) || proper) own.set(key, proper ? ch.toUpperCase() : ch.toLowerCase());
   }
   // A letter that would also fit a gap: another word of a synonym group of a gap word, or the other divine name.
-  const banned = new Set(own.keys());
+  const banned = new Set([...own.keys(), ...alts]);
   for (const i of gaps) {
     const b = base(ws[i]!.core);
     for (const g of GROUP_OF.get(b) ?? []) for (const w of SYNONYMS[g]!) banned.add(firstKey(w));
@@ -527,7 +541,8 @@ export function lettersFor(ws: readonly RawWord[], gaps: readonly number[], near
     });
   }
   const out = [...own.values()];
-  const extra = 1 + Math.floor(rng() * 2);
+  // Few letters of its own ("Vanity of vanities"): more extras, so a tap is still a choice.
+  const extra = Math.max(1 + Math.floor(rng() * 2), Math.min(3, 4 - own.size));
   const taken = new Set<string>();
   for (const c of shuffled(pool, rng)) {
     if (taken.size >= extra) break;
@@ -566,7 +581,8 @@ function contextOf(m: Maker, src: Source, hiddenWords: readonly string[]): { bef
   const prev = store.get(src.verse.id - 1), next = store.get(src.verse.id + 1);
   if (countWords(src.verse.text) >= 9 && prev && endsSentence(prev.text)) return {};
   const hidden = new Set(hiddenWords.map((w) => words(w).join('')));
-  const clean = (v: Verse | undefined) => (v && !words(v.text).some((w) => hidden.has(w)) ? v : undefined);
+  // Not a verse this step asks about: the context would give its answer.
+  const clean = (v: Verse | undefined) => (v && !(m.stepShown.get(v.id) ?? 0) && !words(v.text).some((w) => hidden.has(w)) ? v : undefined);
   const shown = (v: Verse): ShownVerse => ({ id: v.id, text: v.text, rich: richOf(v) });
   const b = clean(prev);
   if (b) return { before: shown(b) };
@@ -648,7 +664,8 @@ function buildBlanks(m: Maker, id: number, help: BlankHelp, variant: number): Bl
     const { tokens: out, answers } = tokensWithGaps(v, ws, new Set(gaps));
     const ctx = contextOf(m, src, answers);
     const q = { ...head, tier: TIER[help], tokens: out, blanks: answers, help, ...ctx, ...harder };
-    return help === 'none' ? q : { ...q, letters: lettersFor(ws, gaps, nearWords(m, src), (w) => m.lx.isContent(w), rng, m.names) };
+    const alts = marks.filter((k) => gaps.includes(k.at)).map((k) => k.alts ?? '').join('');
+    return help === 'none' ? q : { ...q, letters: lettersFor(ws, gaps, nearWords(m, src), (w) => m.lx.isContent(w), rng, m.names, alts) };
   }
 
   // The open version: words picked by the older rules, other words in each variant.
@@ -689,6 +706,7 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, helpIn: B
   const order = pool ? candidates : shuffled(candidates, m.rng).sort((a, b) =>
     names(a.id) - names(b.id) || free(b.id).length - free(a.id).length || ((m.stepShown.get(a.id) ?? 0) - (m.stepShown.get(b.id) ?? 0)) || ((m.shown.get(a.id) ?? 0) - (m.shown.get(b.id) ?? 0)));
   for (const v of order) {
+    if (m.stepContext.has(v.id) && !m.want) continue;
     const open = free(v.id);
     for (const n of wantVariant ? [wantVariant] : open) {
       if (!multi && n !== 1) continue;
@@ -697,6 +715,7 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, helpIn: B
       const q = buildBlanks(m, v.id, help, n);
       if (!q) continue;
       m.used.add(usedKey(help, v.id, n));
+      for (const c of [q.before, q.after]) if (c) m.stepContext.add(c.id);
       m.shown.set(v.id, (m.shown.get(v.id) ?? 0) + 1);
       m.stepShown.set(v.id, (m.stepShown.get(v.id) ?? 0) + 1);
       return q;

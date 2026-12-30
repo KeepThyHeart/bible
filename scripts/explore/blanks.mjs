@@ -53,6 +53,41 @@ export function parseBlanks(text) {
   return { lines, errors };
 }
 
+const SMALL = new Set(`a an the and or but of to in on at by for from with as is are was were be been it its that this these those which who will would shall should have has had do did not so then there`.split(' '));
+const foldWord = (w) => bare(w).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+
+/**
+ * For each marked word, the first letters of what other versions have in its place: the two texts are lined up on the words
+ * they share, and what stands between the same two shared words answers one another ("replenish" / "fill").
+ */
+export function altLetters(tokens, marks, otherTexts) {
+  const a = tokens.map(foldWord);
+  const out = marks.map(() => new Set());
+  for (const text of otherTexts) {
+    const b = tokensOf(String(text).replace(/[\u2014\u2013]/g, ' ')).map(foldWord);
+    const n = a.length, k = b.length, t = Array.from({ length: n + 1 }, () => new Uint16Array(k + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = k - 1; j >= 0; j--) t[i][j] = a[i] && a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+    const pairs = [[-1, -1]];
+    for (let i = 0, j = 0; i < n && j < k;) { if (a[i] && a[i] === b[j]) { pairs.push([i, j]); i++; j++; } else if (t[i + 1][j] >= t[i][j + 1]) i++; else j++; }
+    pairs.push([n, k]);
+    marks.forEach((m, x) => {
+      const at = pairs.findIndex(([i]) => i >= m.at);
+      if (pairs[at][0] === m.at) return;
+      const [i0, j0] = pairs[at - 1], [i1, j1] = pairs[at];
+      // In a long stretch only the words at about the same place count.
+      const mid = j0 + ((m.at - i0) / (i1 - i0)) * (j1 - j0), near = Math.max(3, (j1 - j0) / 4);
+      for (let j = j0 + 1; j < j1; j++) if (b[j] && !SMALL.has(b[j]) && Math.abs(j - mid) <= near && b[j][0] !== a[m.at][0]) out[x].add(b[j][0]);
+    });
+  }
+  return out.map((s) => [...s].sort().join(''));
+}
+
+/** The rows of a blanks line as the module holds them: [at, word, weight] and, when there are any, the letters to keep away. */
+export function markRows(line, otherTexts = []) {
+  const alts = altLetters(line.tokens, line.marks, otherTexts);
+  return line.marks.map((m, i) => [m.at, m.word, m.weight, ...(alts[i] ? [alts[i]] : [])]);
+}
+
 /** One blanks line written back out: the verse tokens with the marks in brackets. */
 export function writeBlanksLine(id, tokens, marks) {
   const at = new Map(marks.map((m) => [m.at, m]));
@@ -67,6 +102,7 @@ export function writeBlanksLine(id, tokens, marks) {
 
 /** Parses "a b | c d | e": `{ pieces: [[token]], tokens, cuts }`, `cuts` = the places of the words that begin a new slip (not the first). */
 export function parseSlips(s) {
+  if (String(s).trim() === '') return { pieces: [], tokens: [], cuts: [] };
   const pieces = String(s).split('|').map((p) => tokensOf(p));
   const cuts = [];
   let n = 0;

@@ -66,6 +66,13 @@ export class Maker {
   readonly anchors: Map<string, Verse | undefined>;
   readonly noBlank: readonly VerseRange[];
   readonly noPlace: readonly VerseRange[];
+  readonly noOrder: readonly VerseRange[];
+  /** Verses printed as context in this step: not asked in the same step. */
+  stepContext = new Set<number>();
+  /** Verses the step's written questions teach: no topic on them. */
+  told: readonly VerseRange[] = [];
+  /** Numbers the step's title tells: not asked in it. */
+  titleNumbers: ReadonlySet<number> = new Set();
   /** Verses with words run together at a supplied span: no text maker uses them. */
   readonly glued: ReadonlySet<number>;
   /** The same for the official version's text. */
@@ -99,6 +106,7 @@ export class Maker {
     this.byId = new Map(this.verses.map((v) => [v.id, v]));
     this.noBlank = env.section.noBlank ?? [];
     this.noPlace = env.section.noPlace ?? [];
+    this.noOrder = env.section.noOrder ?? [];
     // The vocabulary is every verse the store holds (the whole badge once `prepare` ran), not this section's alone.
     const every = store.all();
     const known = vocabulary(every);
@@ -168,7 +176,7 @@ export class Maker {
     this.shown.set(id, (this.shown.get(id) ?? 0) + 1);
     this.stepShown.set(id, (this.stepShown.get(id) ?? 0) + 1);
   }
-  startStep(): void { this.stepShown = new Map(); this.stepAnswers = new Set(); this.stepEvents = new Set(); }
+  startStep(): void { this.stepShown = new Map(); this.stepAnswers = new Set(); this.stepEvents = new Set(); this.stepContext = new Set(); }
 
   // ---- catalog ----
   root(e: { key: string; same?: string }): string { return e.same ?? e.key; }

@@ -93,7 +93,7 @@ describe('guards of the text makers', () => {
     // "The ark rests upon the mountain" shares ark + mountain with verse 6.
     const overlap = await ask((m) => placeQ(m, rg(6)), { stepTitles: { a: 'The ark is built', b: 'The warning', c: 'The ark rests upon the mountain', d: 'The end' } });
     expect(overlap).toEqual([]);
-    expect((await ask((m) => placeQ(m, rg(6)))).length).toBeGreaterThan(0);
+    expect((await ask((m) => placeQ(m, rg(6)), { stepTitles: { a: 'The first part', b: 'The second part', c: 'The third part', d: 'The last part' } })).length).toBeGreaterThan(0);
   });
 
   it('who_said: the words do not name the speaker; another name for the same person is never a wrong choice', async () => {

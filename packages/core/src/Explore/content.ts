@@ -187,6 +187,11 @@ export interface BlankMark {
   word: string;
   /** 3 = first choice, 2 = good, 1 = only when much is hidden. */
   weight: 1 | 2 | 3;
+  /**
+   * First letters of the words other versions have in its place ("mf" for "replenish": multiply, fill). None of them is offered
+   * while this word is the gap, for a person who knows the other version would tap it.
+   */
+  alts?: string;
 }
 
 /** The blankable words of a section in the official Bible version of a language. Blanks are asked from that version. */
@@ -197,7 +202,10 @@ export interface SectionBlanks {
   bible: string;
   /** By verse id. A verse without marks is never asked as a blank. */
   verses: Record<number, BlankMark[]>;
-  /** Hand-made slips of long key verses: the places of the words that begin a new slip (the first word left out). */
+  /**
+   * Hand-made slips of long key verses: the places of the words that begin a new slip (the first word left out).
+   * Empty: the verse is never cut (its parts could change places).
+   */
   slips?: Record<number, number[]>;
 }
 

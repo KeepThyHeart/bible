@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkCatalog, checkSection, hits } from './section-checks.mjs';
 import { BIBLES, versesOf } from './fixtures/synthetic-bible.mjs';
+import { markRows, parseBlanks, parseSlips } from './blanks.mjs';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'synthetic');
 const load = (f) => JSON.parse(readFileSync(join(dir, f), 'utf8'));
@@ -255,7 +256,7 @@ test('blanks: the synthetic files pass and give the marks the builder writes', (
   const r = runB(a(), blankText('a'));
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.warnings, []);
-  assert.deepEqual(r.blanks.verses[1001004], [[0, 'Perrin', 2], [3, 'walked', 2], [6, 'Hill', 3]]);
+  assert.deepEqual(r.blanks.verses[1001004], [[0, 'Perrin', 2], [3, 'walked', 2, 'c'], [6, 'Hill', 3]]);
   assert.deepEqual(r.blanks.slips[1001005], [3, 6, 9, 12, 16]);
   assert.equal(r.stats.blankLines, 6);
   assert.ok(has(runB(a(), null).warnings, /has no blanks file/));
@@ -339,4 +340,14 @@ test('topics: a topic that every eligible verse gives away is refused, one that 
   assert.ok(has(run(d).warnings, /topic t01: 1:1 shares two or more words with the topic/));
   d = a(); d.topics[0].text = 'The keeper fills oil jars'; d.topics[0].verses = [1001004]; d.topics[0].also = [1001001];
   assert.deepEqual(run(d).errors, []);
+});
+
+test('blanks: letters of other versions\' words are kept with the mark, by lining the texts up on the words they share', () => {
+  const line = parseBlanks('1001028 Be [fruitful], and [multiply], and [replenish] the [earth].').lines[0];
+  assert.deepEqual(markRows(line, ['Be fruitful and multiply, and fill the earth.']), [[1, 'fruitful', 2], [3, 'multiply', 2], [5, 'replenish', 2, 'f'], [7, 'earth', 2]]);
+  assert.deepEqual(markRows(line, []).map((r) => r.length), [3, 3, 3, 3]);
+});
+
+test('slips: an empty text keeps a verse from being cut', () => {
+  assert.deepEqual(parseSlips('').cuts, []);
 });

@@ -84,7 +84,7 @@ function BankBlanks({ question, labels, reference, onAnswer, autoFocus, onFeedba
     finish({ right: ok, firstTry: ok, answerText: question.blanks.join(', ') });
   };
   return (
-    <Shell ask="" question={question} announce={announce}>
+    <Shell ask={question.ask ?? ''} question={question} announce={announce}>
       <Verse
         question={question}
         render={(b, key) => {
@@ -145,7 +145,7 @@ function TypedBlanks({ question, labels, reference, onAnswer, autoFocus, onFeedb
   };
 
   return (
-    <Shell ask="" question={question} announce={announce}>
+    <Shell ask={question.ask ?? ''} question={question} announce={announce}>
       <Verse
         question={question}
         className="kth-explore-q__verse--sticky"

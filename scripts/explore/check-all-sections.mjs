@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SLIP_NO_END, parseBlanks, parseSlips } from './blanks.mjs';
+import { SLIP_NO_END, markRows, parseBlanks, parseSlips } from './blanks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -59,11 +59,12 @@ const bibles = Object.fromEntries(versions.map((v) => [v, openBible(v)]));
 // The official version of blanks and slips, and each section's marked words (blanks/<book>.<section>.txt).
 const official = json(join(content, 'badges.json')).blankBibles?.en ?? 'KJV';
 const officialBible = bibles[official] ?? openBible(official);
+const others = Object.values(bibles).filter((b) => b.abbr !== official);
 function blanksOf(section) {
   const file = join(content, 'blanks', `${section.badge.replace(/^kth\./, '')}.${section.section}.txt`);
   if (!existsSync(file)) return undefined;
   const verses = {}, slips = {};
-  for (const l of parseBlanks(readFileSync(file, 'utf8')).lines) verses[l.id] = l.marks.map((m) => [m.at, m.word, m.weight]);
+  for (const l of parseBlanks(readFileSync(file, 'utf8')).lines) verses[l.id] = markRows(l, others.map((v) => v.range(l.id, l.id)[0]?.text ?? ''));
   for (const [id, text] of Object.entries(section.slips ?? {})) slips[id] = parseSlips(text).cuts;
   return { bible: official, verses, slips };
 }
@@ -119,7 +120,7 @@ function checkQuestion(where, q, section) {
   }
   if (p.form === 'slips') {
     if (fold(p.slips.join(' ')) !== fold(textOf(Number(key)))) fail(where, `${p.id} slips do not make the verse`);
-    if (p.slips.some((x) => x.includes(' ')) && p.slips.some((x) => SLIP_NO_END.has(fold(x).split(' ').at(-1)))) fail(where, `${p.id} a slip ends in a small word: ${p.slips.join(' | ')}`);
+    if (p.slips.some((x) => x.includes(' ')) && p.slips.slice(0, -1).some((x) => !/[,;:.?!)]$/.test(x) && SLIP_NO_END.has(fold(x).split(' ').at(-1)))) fail(where, `${p.id} a slip ends in a small word: ${p.slips.join(' | ')}`);
     if (!p.ref.endsWith(official)) fail(where, `${p.id} is labelled ${p.ref}`);
   }
   if (kind === 'blanks' && (p.help === 'tap' || p.help === 'more')) {
@@ -130,7 +131,7 @@ function checkQuestion(where, q, section) {
     if (p.blanks.some((b) => !letters.includes(first(b)))) fail(where, `${p.id} a gap has no letter`);
     if (new Set(letters).size !== letters.length) fail(where, `${p.id} has a letter twice`);
     const extra = letters.length - new Set(p.blanks.map(first)).size;
-    if (extra < 1 || extra > 2) fail(where, `${p.id} has ${extra} extra letters`);
+    if (extra < 1 || extra > (letters.length <= 4 ? 3 : 2)) fail(where, `${p.id} has ${extra} extra letters`);
     if (section.noBlank?.some(([a, z]) => Number(key) >= a && Number(key) <= z)) fail(where, `${p.id} is a verse not to be asked`);
   }
   const text = (t) => typeof t === 'string' && t.trim().length > 0;

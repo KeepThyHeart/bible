@@ -21,6 +21,7 @@ import type { MakerOptions } from './maker';
 import { verseOrderQ } from './order';
 import { VerseStore } from './rich';
 import type { Verse } from './rich';
+import { numbersIn } from './lex';
 import { slipsQ } from './slips';
 import { topicQ } from './topic';
 
@@ -97,6 +98,8 @@ export interface ForStepInput {
   kinds?: readonly MakerName[];
   /** Written questions the step already has: they take room and time before made ones. */
   written?: number;
+  /** What the step's written questions teach: no topic is asked on these verses. */
+  told?: readonly VerseRange[];
   /** The harder forms. */
   harder?: boolean;
   /** Section review: only the third of the verses, lines and entries that hash to this. */
@@ -144,6 +147,8 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
   const idx = Math.max(0, (env.section.steps ?? []).findIndex((s) => s.key === step.key));
   const m = new Maker(env, store, { seed: seedFrom(i.seed, strHash(step.key)), exclude: i.exclude, harder: i.harder, part: i.part, fillStore: i.fillStore, namesFirst: recipe?.namesFirst } satisfies MakerOptions);
   m.startStep();
+  m.told = (i.told ?? []).filter((r) => r.end - r.start < 3);
+  m.titleNumbers = new Set(numbersIn(env.stepTitles[step.key] ?? '').map((x) => x.value));
   const out: PlayQuestion[] = [];
   const written = i.written ?? 0;
   const limit = i.count ?? Infinity;
@@ -180,11 +185,17 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
     const count: Partial<Record<MakerName, number>> = {};
     const help = i.help ?? recipe.help ?? 'tap';
     const review = step.stage === 'check' ? (recipe.review ?? 0) : 0;
+    const before = (env.section.steps ?? []).slice(0, idx).filter((s) => s.stage === 'know').flatMap((s) => s.ranges);
     let dry = 0;
     for (let k = 0; dry < recipe.turn.length && k < 200 && time() + review * SECONDS.review! < STEP.seconds + (review ? 60 : 0) && size() + review < STEP.most + (review ? 1 : 0) && !full(); k++) {
       const n = recipe.turn[(k + idx * 3) % recipe.turn.length]!;
       if (!allowed(n) || (count[n] ?? 0) >= (recipe.max[n] ?? 0)) { dry++; continue; }
-      const q = MAKERS[n](m, range, help);
+      // While the passage is still being read: where a verse stands is asked of the parts read before this one, and the three
+      // verses that stand together come from what has been read.
+      let q: PlayQuestion | null;
+      if (step.stage === 'know' && n === 'place') q = before.length ? placeQ(m, before) : null;
+      else if (step.stage === 'know' && n === 'furthest') q = furthestQ(m, range, [...before, ...range]);
+      else q = MAKERS[n](m, range, help);
       if (q && add(q)) { count[n] = (count[n] ?? 0) + 1; dry = 0; } else dry++;
     }
   }

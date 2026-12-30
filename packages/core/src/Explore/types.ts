@@ -126,6 +126,8 @@ export interface SectionDef {
   noBlank?: VerseRange[];
   /** `no_place` ranges: never shown by the `place` question; other questions may use them. */
   noPlace?: VerseRange[];
+  /** `no_order` ranges: never among the verses to put in order (near repeats, verses that look back). */
+  noOrder?: VerseRange[];
   points: PointDef[];
   activities: ActivityDef[];
   after: AfterDef[];

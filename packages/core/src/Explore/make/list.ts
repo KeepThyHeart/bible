@@ -26,6 +26,8 @@ function some(m: Maker, range: readonly VerseRange[], n: number): Line[] | null 
 }
 
 export function order(m: Maker, range: readonly VerseRange[]): SequencePlay | null {
+  // Each order asked tells part of the next one: a short list is soon used up.
+  if ([...m.used].filter((k) => k.startsWith('order:')).length >= Math.max(2, Math.ceil(m.list.length / 2))) return null;
   const got = (m.harder ? some(m, range, 5) : null) ?? some(m, range, 4) ?? some(m, range, 3);
   return got ? orderOf(m, got) : null;
 }

@@ -16,7 +16,9 @@ export function number(m: Maker, range: readonly VerseRange[]): ChoicePlay | nul
     for (const n of shuffled(here, m.rng)) {
       const key = numberKey(n.value, n.ordinal);
       const own = m.numbers.find((x) => x.key === key);
-      if (!own?.verses.includes(v.id) || !m.inPart(key) || (m.want?.number && key !== m.want.number) || (m.answers.get(key) ?? 0) >= 2 || m.stepAnswers.has(key) || (n.value < 4 && !n.ordinal)) continue;
+      if (!own?.verses.includes(v.id) || !m.inPart(key) || (m.want?.number && key !== m.want.number) || (m.answers.get(key) ?? 0) >= 2 || m.stepAnswers.has(key) || (n.value < 4 && !n.ordinal) || m.titleNumbers.has(n.value)) continue;
+      // A number of a formula ("for three transgressions, and for four") is no fact worth asking.
+      if (own.verses.filter((id) => m.byId.has(id)).length >= 4) continue;
       const same = here.filter((x) => x.value === n.value && x.ordinal === n.ordinal);
       if (same.length > 2) continue;
       const seen = new Set(here.map((x) => x.value));

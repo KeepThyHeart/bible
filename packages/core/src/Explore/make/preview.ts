@@ -42,7 +42,7 @@ export interface PreviewCtx {
   sectionTitles?: Record<string, string>;
   prompts?: Prompts;
   /** The section's blanks file: marks by verse and hand-made slips (word indexes). */
-  blanks?: { bible?: string; verses?: Record<string, ReadonlyArray<readonly [number, string, number]>>; slips?: Record<string, readonly number[]> };
+  blanks?: { bible?: string; verses?: Record<string, ReadonlyArray<readonly [number, string, number, string?]>>; slips?: Record<string, readonly number[]> };
   /** The official version the blanks file is in (the same shape as `bible`). */
   fillBible?: Bible;
   /** Book names for references; English when absent. */
@@ -76,7 +76,7 @@ export function envFromRaw(ctx: PreviewCtx, store: VerseStore): MakeEnv {
   const steps: StepDef[] = (s.steps ?? []).map((x: Raw, i: number) => ({ key: x.key, stage: x.stage, sortOrder: i, ranges: rng(x.range), fill: [] }));
   const own = bs.find((x) => x.key === s.section);
   const section: SectionDef = {
-    key: s.section, required: !!own?.required, sortOrder: 0, ranges: rng(s.passages), keyVerses: rng(s.keyVerses), noBlank: rng(s.noBlank), noPlace: rng(s.noPlace),
+    key: s.section, required: !!own?.required, sortOrder: 0, ranges: rng(s.passages), keyVerses: rng(s.keyVerses), noBlank: rng(s.noBlank), noPlace: rng(s.noPlace), noOrder: rng(s.noOrder),
     connected: (s.connected ?? []).map((c: Raw) => ({ start: c.range[0], end: c.range[1] })), points: [], activities: [], after: [], steps,
     reviewMinutes: own?.reviewMinutes,
   };
@@ -93,7 +93,7 @@ export function envFromRaw(ctx: PreviewCtx, store: VerseStore): MakeEnv {
   let blanks: SectionBlanks | undefined;
   if (ctx.blanks && ctx.fillBible) {
     const verses: Record<number, BlankMark[]> = {};
-    for (const [id, marks] of Object.entries(ctx.blanks.verses ?? {})) verses[Number(id)] = marks.map(([at, word, weight]) => ({ at, word, weight: weight as 1 | 2 | 3 }));
+    for (const [id, marks] of Object.entries(ctx.blanks.verses ?? {})) verses[Number(id)] = marks.map(([at, word, weight, alts]) => ({ at, word, weight: weight as 1 | 2 | 3, ...(alts ? { alts } : {}) }));
     const hand = handSlips(s);
     const slips: Record<number, number[]> = { ...hand };
     for (const [id, cuts] of Object.entries(ctx.blanks.slips ?? {})) slips[Number(id)] = [...cuts];
@@ -177,7 +177,7 @@ export function makeSection(ctx: PreviewCtx): { steps: Array<{ step: Raw; questi
   for (const raw of ctx.section.steps as Raw[]) {
     const step: MakeStep = { key: raw.key, stage: raw.stage, ranges: rng(raw.range), ...(raw.recipe ? { recipe: raw.recipe } : {}) };
     const written = (ctx.section.questions ?? []).filter((q: Raw) => q.step === raw.key && !q.spare);
-    const made = makeStepFrom(store, { ctx: env, step, seed: seedFrom(seed), exclude, written: written.length, fillStore });
+    const made = makeStepFrom(store, { ctx: env, step, seed: seedFrom(seed), exclude, written: written.length, fillStore, told: written.filter((q: Raw) => q.kind !== 'match').flatMap((q: Raw) => rng(q.verses)) });
     for (const q of made) exclude.push(q.id);
     const questions: Raw[] = [
       ...written.map((q: Raw) => writtenReference(q, seed, prompts)),

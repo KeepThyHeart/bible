@@ -1,7 +1,7 @@
-/** The round-5 design rules of the made questions, each with a small invented case (marks, slips, topic, furthest, verse_order, ids). */
+/** The design rules of the made questions, each with a small invented case (marks, slips, topic, furthest, verse_order, ids). */
 import { describe, expect, it } from 'vitest';
 import type { BlanksPlay, ChoicePlay, OddPlay, PlayQuestion, SequencePlay, SlipsPlay } from '../play';
-import { blanksQ, chooseGaps, validMarks } from '../make/blanks';
+import { blanksQ, chooseGaps, lettersFor, validMarks } from '../make/blanks';
 import { DEFAULT_SLIPS, cutSlips, slipsQ } from '../make/slips';
 import { topicQ } from '../make/topic';
 import { furthestHolds, furthestOf, furthestQ } from '../make/furthest';
@@ -11,7 +11,8 @@ import type { MakeStep } from '../make/env';
 import { makeForStep } from '../make/recipes';
 import { makeBadgeReview, makeSectionReview } from '../make/reviews';
 import { MARKS, STEPS, TEXT, env, id, maker, makerFill } from './makeFixture';
-import { kjvVerseIndex } from '../ranges';
+import { kjvVerseIndex, rangesContain } from '../ranges';
+import { mulberry32 } from '../../Exercises/rng';
 
 const rg = (a: number, z = a) => [{ start: id(a), end: id(z) }];
 const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
@@ -24,7 +25,7 @@ describe('blanks from marks', () => {
     const m = await makerFill();
     const v = await verseOf(m, 4);
     expect(blanksQ(m, null, 'tap', [v], 1)!.id).toBe(`blanks.${id(4)}.tap.1`);
-    expect(blanksQ(m, null, 'more', [v], 2)!.id).toBe(`blanks.${id(4)}.more.2`);
+    expect(blanksQ(m, null, 'more', [v], 1)!.id).toBe(`blanks.${id(4)}.more.1`);
     expect(blanksQ(m, null, 'none', [v])!.id).toBe(`blanks.${id(4)}.none`);
     expect(blanksQ(await makerFill(), null, 'verse', [v])!.id).toBe(`blanks.${id(4)}.verse`);
   });
@@ -94,19 +95,41 @@ describe('blanks from marks', () => {
     expect(blanksQ(plain, null, 'tap', [await verseOf(plain, 9)], 1)).toBeTruthy();
   });
 
+  // Enough marks for a second set of gaps.
+  const MANY: typeof MARKS = { 8: TEXT[8]!.split(/\s+/).map((w, i): [number, string, number] => [i, w.replace(/[^\p{L}]/gu, ''), 2]).filter(([, w]) => w.length > 2) };
+
   it('variants are fixed by the verse: the same gaps for any seed or run, other gaps for another variant', async () => {
     const gapsOf = async (seed: number, variant: number) => {
-      const m = await makerFill(MARKS, {}, { seed });
+      const m = await makerFill(MANY, {}, { seed });
       return (blanksQ(m, null, 'tap', [await verseOf(m, 8)], variant) as BlanksPlay).blanks.join('|');
     };
     expect(await gapsOf(1, 1)).toBe(await gapsOf(99, 1));
     expect(await gapsOf(3, 2)).toBe(await gapsOf(77, 2));
     expect(await gapsOf(1, 1)).not.toBe(await gapsOf(1, 2));
     // Rebuilding from the id gives the same question.
-    const m = await makerFill();
+    const m = await makerFill(MANY);
     const q = blanksQ(m, null, 'tap', [await verseOf(m, 8)], 2)!;
-    const m2 = await makerFill(MARKS, {}, { seed: 500 });
+    const m2 = await makerFill(MANY, {}, { seed: 500 });
     expect(blanksQ(m2, null, 'tap', [await verseOf(m2, 8)], 2)!.tokens).toEqual(q.tokens);
+  });
+
+  it('a second variant that would hide mostly the same words is not made', async () => {
+    const m = await makerFill({ 8: MANY[8]!.filter((_, i) => i % 2 === 0).slice(0, 3) });
+    const v = await verseOf(m, 8);
+    expect(blanksQ(m, null, 'tap', [v], 1)).not.toBeNull();
+    expect(blanksQ(m, null, 'tap', [v], 2)).toBeNull();
+  });
+
+  it('letters of another version\'s word are never offered with its gap, nor hidden beside it', () => {
+    const raw = (t: string) => t.split(' ').map((w, at) => ({ at, start: 0, end: 0, pre: '', core: w.replace(/\W/g, ''), post: '' }));
+    const ws = raw('And God blessed them, and said, replenish the fields and meadows with food');
+    const marks = [{ at: 6, word: 'replenish', weight: 3 as const, alts: 'f' }, { at: 8, word: 'fields', weight: 2 as const }, { at: 10, word: 'meadows', weight: 2 as const }, { at: 2, word: 'blessed', weight: 2 as const }];
+    for (let v = 1; v < 30; v++) for (const n of [1, 2]) {
+      const gaps = chooseGaps(v, ws, marks, 'tap', n);
+      if (gaps?.includes(6)) expect(gaps).not.toContain(8);
+    }
+    const near = [raw('fruit forest garden seven')];
+    for (let seed = 1; seed < 20; seed++) expect(lettersFor(ws, [6, 2], near, () => true, mulberry32(seed), undefined, 'f')).not.toContain('f');
   });
 
   it('never hides three words side by side; heavier marks first; a word that stands twice is hidden last', () => {
@@ -317,5 +340,24 @@ describe('names at the start of a sentence', () => {
   it('keep their capital on the slip', () => {
     expect(cutSlips('Jesus wept.', { names: new Set(['jesus']) })).toEqual(['Jesus', 'wept']);
     expect(cutSlips('Then he wept.', { names: new Set(['jesus']) })).toEqual(['then', 'he', 'wept']);
+  });
+});
+
+describe('what one question tells about another', () => {
+  it('place in a know step asks of the parts read before it', async () => {
+    const know = STEPS.filter((s) => s.stage === 'know');
+    for (const seed of seeds) for (const [i, s] of know.entries()) {
+      const qs = await makeForStep({ ctx: env(), step: stepOf(s.key), seed });
+      for (const q of qs.filter((x) => x.maker === 'place')) {
+        const at = q.verses[0]!.start;
+        expect(know.slice(0, i).some((k) => rangesContain(k.ranges, at)) || !rangesContain(s.ranges, at)).toBe(true);
+      }
+    }
+  });
+
+  it('noOrder verses are never put in order; a topic is never asked on a verse a written question teaches', async () => {
+    const e = env();
+    const m = await maker({ section: { ...e.section, noOrder: [{ start: id(3), end: id(5) }] } });
+    for (let k = 0; k < 6; k++) for (const v of verseOrderQ(m, e.section.ranges)?.verses ?? []) expect([id(3), id(4), id(5)]).not.toContain(v.start);
   });
 });

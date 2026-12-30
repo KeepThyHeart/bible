@@ -30,12 +30,13 @@ export function topicQ(m: Maker, range: readonly VerseRange[]): ChoicePlay | nul
     if (want && t.key !== want.key) continue;
     for (const id of t.verses) {
       const v = m.byId.get(id);
-      if (!ok(v) || (want ? id !== want.verse : !rangesContain(range, id) || !m.inPart(id) || m.used.has(`topic:${t.key}.${id}`))) continue;
+      if (!ok(v) || (want ? id !== want.verse : !rangesContain(range, id) || rangesContain(m.told, id) || !m.inPart(id) || m.used.has(`topic:${t.key}.${id}`))) continue;
       cand.push({ t, v });
     }
   }
   const cap = (key: string) => m.answers.get(`topic:${key}`) ?? 0;
-  const ranked = cand.map((c) => ({ ...c, n: cap(c.t.key) * 3 + (m.stepShown.get(c.v.id) ?? 0) * 3 + (m.shown.get(c.v.id) ?? 0) + (m.stepAnswers.has(`topic:${c.t.key}`) ? 4 : 0) + m.rng() * 2.5 })).sort((a, b) => a.n - b.n);
+  // One topic once a step: the first answer would give the second.
+  const ranked = cand.filter((c) => want || !m.stepAnswers.has(`topic:${c.t.key}`)).map((c) => ({ ...c, n: cap(c.t.key) * 3 + (m.stepShown.get(c.v.id) ?? 0) * 3 + (m.shown.get(c.v.id) ?? 0) + m.rng() * 2.5 })).sort((a, b) => a.n - b.n);
   const others = (t: (typeof topics)[number]) => new Set(topics.filter((x) => x !== t).flatMap((x) => [...x.verses, ...x.also]));
   for (const { t, v } of ranked) {
     const mine = new Set([...t.verses, ...t.also]);

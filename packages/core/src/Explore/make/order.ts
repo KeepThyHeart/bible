@@ -3,7 +3,7 @@ import { shuffled } from '../../Exercises/rng';
 import type { ExploreGenContext } from '../generators';
 import { makeExploreOdd, openingWords } from '../generators';
 import type { OddPlay, SequencePlay } from '../play';
-import { kjvVerseIndex, bookOf } from '../ranges';
+import { kjvVerseIndex, bookOf, rangesContain } from '../ranges';
 import type { VerseId, VerseRange } from '../types';
 import { jaccard, words } from './lex';
 import type { Maker } from './maker';
@@ -14,6 +14,8 @@ import type { MakeContext, MakeOptions, MakeSpec } from './types';
 
 export const ORDER_OPENING_WORDS = 8;
 /** A verse card longer than this (in words) also gets a short form, shown until the person opens the whole verse. */
+/** Verses sharing more than this of their content words are too near a repeat to be told apart by order. */
+export const ORDER_ALIKE = 0.38;
 export const ORDER_LONG_WORDS = 40;
 /** The words of that short form. */
 export const ORDER_SHORT_WORDS = 25;
@@ -93,7 +95,7 @@ export function verseOrderQ(m: Maker, range: readonly VerseRange[]): SequencePla
   if (!ask) return null;
   const size = m.harder ? 5 : 4;
   const open = (v: { id: number }) => openingRich(richOf(v as never), 9, m.lx.isContent);
-  const fit = (v: Verse) => m.pickable(v.id) && m.inPart(v.id) && words(plain(open(v))).length >= 4;
+  const fit = (v: Verse) => m.pickable(v.id) && !rangesContain(m.noOrder, v.id) && m.inPart(v.id) && words(plain(open(v))).length >= 4;
   let pool = m.in(range).filter(fit);
   if (pool.length < size + 3) {
     // Few verses here: the nearest verses of the section around the range, at most four.
@@ -128,7 +130,7 @@ export function verseOrderOf(m: Maker, picked: Array<{ id: number }>, strict = f
   const openings = picked.map(open).map(plain);
   if (strict && openings.some((a, i) => openings.some((b, j) => j < i && jaccard(words(a), words(b)) > 0.4))) return null;
   const full = picked.map((v) => ((v as Partial<Verse>).text ?? ''));
-  if (strict && full.some((a, i) => full.some((b, j) => j < i && a && b && m.lx.alike(a, b)))) return null;
+  if (strict && full.some((a, i) => full.some((b, j) => j < i && a && b && jaccard(m.lx.content(a), m.lx.content(b)) > ORDER_ALIKE))) return null;
   const rich = picked.map((v) => capFirst(richOf(v as never))), text = rich.map(plain);
   const short = rich.map((r, i) => (m.countWords(text[i]!) > ORDER_LONG_WORDS ? openingRich(r, ORDER_SHORT_WORDS, m.lx.isContent) : null));
   return {

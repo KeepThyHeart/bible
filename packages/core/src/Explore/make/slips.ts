@@ -132,10 +132,13 @@ export function slipsQ(m: Maker, range: readonly VerseRange[] | null, pool?: Ver
   const order = pool ? candidates : [...candidates].sort((a, b) => free(b.id).length - free(a.id).length || ((m.shown.get(a.id) ?? 0) - (m.shown.get(b.id) ?? 0)));
   for (const v of order) {
     const src = m.source(v.id);
-    if (!src || !m.pickableIn(src) || countWords(src.verse.text) > SLIPS_MAX_WORDS) continue;
+    if (!src || (m.stepContext.has(v.id) && !m.want) || !m.pickableIn(src) || countWords(src.verse.text) > SLIPS_MAX_WORDS) continue;
     for (const n of (variant ?? m.want?.variant) ? [(variant ?? m.want?.variant)!] : free(v.id)) {
       if (variant !== undefined && m.used.has(`slips:${v.id}:${n}`)) continue;
       const cuts = src.official ? m.env.fill?.blanks.slips?.[v.id] : undefined;
+      if (cuts && cuts.length === 0) break;
+      // A long verse outside the passage is cut by hand or not at all: cuts by rule read badly in long sentences.
+      if (!cuts && src.official && !m.byId.has(v.id) && countWords(src.verse.text) > (m.env.slips ?? DEFAULT_SLIPS).single) break;
       const slips = cutSlips(src.verse.text, { size: m.env.slips ?? DEFAULT_SLIPS, ...(cuts ? { cuts } : {}), small: m.lx.small, names: m.names, variant: n });
       if (!slips) continue;
       m.used.add(`slips:${v.id}:${n}`);

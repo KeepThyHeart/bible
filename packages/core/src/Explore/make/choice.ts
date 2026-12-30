@@ -152,8 +152,9 @@ export function placeQ(m: Maker, range: readonly VerseRange[], from: 'steps' | '
     if (wrong.length < wanted - 1 && wrong.length < 3) continue;
     // A title that alone shares a word with the verse gives the answer away.
     const vwords = titleWords(m, v.text);
-    const shares = (t: string) => titleWords(m, t).some((w) => vwords.includes(w));
-    if (shares(know[i]!.title) && !wrong.some(shares)) continue;
+    const shared = (t: string) => titleWords(m, t).filter((w) => vwords.includes(w)).length;
+    const mine = shared(know[i]!.title);
+    if (mine > 0 && !wrong.some((t) => shared(t) >= mine)) continue;
     const shown = excerptRich(richOf(v), 0, 38);
     const q = m.choice({
       maker: 'place', kind: 'place', tier: 2, prompt: from === 'sections' ? 'place.sections' : 'place', id: `place.${v.id}`, verses: [v.id],

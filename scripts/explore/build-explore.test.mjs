@@ -520,7 +520,7 @@ test('folder: writes the official version, blanks with slips, topics with their 
   const { out } = buildFolder();
   const db = new Database(out, { readonly: true });
   assert.deepEqual(db.prepare('SELECT badge_key, lang, sort_order, bible_uuid, abbreviation FROM explore_blank_bible').all().map((r) => Object.values(r)), [['kth.fixture', 'en', 0, KJV_UUID, 'KJV']]);
-  assert.deepEqual({ ...db.prepare("SELECT marks, slips, bible_uuid FROM explore_blank WHERE section_key = 'a' AND verse_id = 1001004").get() }, { marks: '[[0,"Perrin",2],[3,"walked",2],[6,"Hill",3]]', slips: null, bible_uuid: KJV_UUID });
+  assert.deepEqual({ ...db.prepare("SELECT marks, slips, bible_uuid FROM explore_blank WHERE section_key = 'a' AND verse_id = 1001004").get() }, { marks: '[[0,"Perrin",2],[3,"walked",2,"c"],[6,"Hill",3]]', slips: null, bible_uuid: KJV_UUID });
   assert.equal(db.prepare("SELECT slips FROM explore_blank WHERE section_key = 'a' AND verse_id = 1001005").pluck().get(), '[3,6,9,12,16]');
   assert.equal(db.prepare("SELECT slips FROM explore_blank WHERE section_key = 'b' AND verse_id = 1001009").pluck().get(), '[4,7,10,12,15,19]');
   assert.deepEqual(db.prepare("SELECT topic_key, sort_order, verses, also FROM explore_topic WHERE section_key = 'a' ORDER BY sort_order").all().map((r) => Object.values(r).join(' ')),
@@ -583,7 +583,7 @@ test('make check: the makers get the blanks and the official version as fillBibl
   assert.equal(a.fill, 'KJV'); // the official version, whatever version is open
   assert.equal(a.text, TEXT.KJV[1001001]);
   assert.equal(a.blanks.bible, 'KJV');
-  assert.deepEqual(a.blanks.verses[1001004], [[0, 'Perrin', 2], [3, 'walked', 2], [6, 'Hill', 3]]);
+  assert.deepEqual(a.blanks.verses[1001004], [[0, 'Perrin', 2], [3, 'walked', 2, 'c'], [6, 'Hill', 3]]);
   assert.deepEqual(a.blanks.slips, { 1001005: [3, 6, 9, 12, 16] });
   for (const kind of ['next', 'after', 'name', 'odd']) {
     failsWith(buildFolder(null, { makers: stubMakers(10, (steps, ctx) => { if (only(ctx)) steps[0].questions[0].maker = kind; }) }), 'section-made', { section: 'a', reason: `a "${kind}" question was made: that kind no longer exists` });

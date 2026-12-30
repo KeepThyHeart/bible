@@ -68,7 +68,7 @@ function toMarks(raw: string): BlankMark[] {
   const out: BlankMark[] = [];
   for (const m of v) {
     if (Array.isArray(m) && typeof m[0] === 'number' && Number.isInteger(m[0]) && m[0] >= 0 && typeof m[1] === 'string' && m[1] !== '' && (m[2] === 1 || m[2] === 2 || m[2] === 3)) {
-      out.push({ at: m[0], word: m[1], weight: m[2] });
+      out.push({ at: m[0], word: m[1], weight: m[2], ...(typeof m[3] === 'string' && m[3] !== '' ? { alts: m[3] } : {}) });
     }
   }
   return out;
@@ -245,8 +245,7 @@ export class ExploreRepository implements IExploreRepository {
         'SELECT verse_id, marks, slips FROM explore_blank WHERE badge_key = ? AND section_key = ? AND bible_uuid = ? ORDER BY verse_id', [badgeKey, sectionKey, bible.bible_uuid])) {
         const marks = toMarks(r.marks);
         if (marks.length) verses[r.verse_id] = marks;
-        const cuts = r.slips === null ? [] : toIds(r.slips).filter((n) => Number.isInteger(n) && n > 0);
-        if (cuts.length) slips[r.verse_id] = cuts;
+        if (r.slips !== null) slips[r.verse_id] = toIds(r.slips).filter((n) => Number.isInteger(n) && n > 0);
       }
       if (Object.keys(verses).length === 0 && Object.keys(slips).length === 0) return undefined;
       return { bibleUuid: bible.bible_uuid, bible: bible.abbreviation, verses, ...(Object.keys(slips).length ? { slips } : {}) };
@@ -400,6 +399,7 @@ export class ExploreRepository implements IExploreRepository {
       const reading = ranges('reading');
       const noBlank = ranges('no_blank');
       const noPlace = ranges('no_place');
+      const noOrder = ranges('no_order');
       const connected = ranges('connected');
       // A step with no ranges (NULL) covers the whole passage.
       const steps: StepDef[] = stepRows.filter((x) => x.section_key === s.section_key && (STEP_STAGES as readonly string[]).includes(x.stage)).map((x) => ({
@@ -409,7 +409,7 @@ export class ExploreRepository implements IExploreRepository {
       return {
         key: s.section_key, required: s.required === 1, group: s.group_key, sortOrder: s.sort_order,
         ranges: ranges('passage'), keyVerses: ranges('key'),
-        ...(reading.length ? { reading } : {}), ...(noBlank.length ? { noBlank } : {}), ...(noPlace.length ? { noPlace } : {}),
+        ...(reading.length ? { reading } : {}), ...(noBlank.length ? { noBlank } : {}), ...(noPlace.length ? { noPlace } : {}), ...(noOrder.length ? { noOrder } : {}),
         points, after,
         activities: activityRows.filter((a) => a.section_key === s.section_key).map((a) => {
           const options = parseOptions(a.options);

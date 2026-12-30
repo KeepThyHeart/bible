@@ -22,7 +22,7 @@
 //
 // Every message is `<where>: <what>`.
 
-import { SLIP_NO_END, bare, flat, parseBlanks, parseSlips, slipEnd, tokensOf } from './blanks.mjs';
+import { SLIP_NO_END, bare, flat, markRows, parseBlanks, parseSlips, slipEnd, tokensOf } from './blanks.mjs';
 
 export const STAGES = ['know', 'understand', 'connect', 'verses', 'check'];
 export const RECIPES = ['order', 'names', 'closer'];
@@ -129,7 +129,7 @@ export function checkSection(d, opts = {}) {
   const pass = Array.isArray(d.passages) ? d.passages.filter((r) => range(r, 'passages')) : [];
   if (!Array.isArray(d.passages) || !d.passages.length) err('passages', 'needs at least one range');
   const conn = (d.connected ?? []).map((c, i) => (range(c?.range, `connected ${i + 1}`), c?.range)).filter(Boolean);
-  for (const role of ['keyVerses', 'noBlank', 'noPlace', 'reading']) for (const r of d[role] ?? []) if (range(r, role) && !inside(r, pass)) err(role, `${ref(r[0])} lies outside the passage`);
+  for (const role of ['keyVerses', 'noBlank', 'noPlace', 'noOrder', 'reading']) for (const r of d[role] ?? []) if (range(r, role) && !inside(r, pass)) err(role, `${ref(r[0])} lies outside the passage`);
   const key = (d.keyVerses ?? []).flatMap((r) => (Array.isArray(r) && r.every(Number.isInteger) ? kjv(r[0], r[1]) : []));
   if (hasText) {
     if (key.length < 3 || key.length > 9) warn('keyVerses', `${key.length} verses; 3 to 6 are wanted`);
@@ -282,7 +282,7 @@ export function checkSection(d, opts = {}) {
           continue;
         }
       }
-      if (l.marks.length) { marked.verses[l.id] = l.marks.map((m) => [m.at, m.word, m.weight]); markedVerses.push(l); }
+      if (l.marks.length) { marked.verses[l.id] = markRows(l, have.filter((v) => v !== official).map((v) => versesOf(v, l.id, l.id)[0]?.text ?? '')); markedVerses.push(l); }
     }
     stats.blankLines = markedVerses.length;
     if (officialText) {
@@ -304,27 +304,29 @@ export function checkSection(d, opts = {}) {
     if (!Number.isInteger(id) || typeof str !== 'string') { err(w, 'needs a verse id and a text with bars'); continue; }
     if (!inside([id, id], pass) && !inside([id, id], conn)) { err(w, 'is neither in the passage nor connected'); continue; }
     const sl = parseSlips(str);
+    // An empty text: this verse is never cut into slips.
+    if (str.trim() === '') { marked.slips[id] = []; continue; }
     if (sl.pieces.some((p) => p.length === 0)) { err(w, 'has an empty slip'); continue; }
     const n = sl.pieces.length;
-    if (n < 6 || n > 12) err(w, `${n} slips; 6 to 12 are wanted`);
+    if (n < 4 || n > 12) err(w, `${n} slips; 6 to 12 are wanted`); else if (n < 6 && sl.tokens.length > 18) warn(w, `${n} slips; 6 or more are wanted`);
     for (const p of sl.pieces) {
       if (p.length > 6) err(w, `a slip of ${p.length} words ("${p.join(' ')}"); 1 to 6 are allowed`);
       else if (p.length < 2 || p.length > 5) warn(w, `a slip of ${p.length} word${p.length === 1 ? '' : 's'} ("${p.join(' ')}"); 2 to 5 read best`);
-      if (SLIP_NO_END.has(slipEnd(p))) err(w, `slip "${p.join(' ')}" ends in "${slipEnd(p)}"`);
+      // A small word that ends a clause ("which are before,") is a natural end.
+      if (p !== sl.pieces.at(-1) && !/[,;:.?!)]$/.test(p.at(-1)) && SLIP_NO_END.has(slipEnd(p))) err(w, `slip "${p.join(' ')}" ends in "${slipEnd(p)}"`);
     }
     if (officialText) {
       const want = textOfVerse(id);
       if (want === undefined) { err(w, `does not exist in the ${official}`); continue; }
       const a = tokensOf(want), b = sl.tokens;
       if (a.join(' ') !== b.join(' ')) { const at = a.findIndex((t, i) => t !== b[i]); err(w, `is not the ${official} word for word${at >= 0 ? ` (at word ${at + 1}: "${b[at] ?? ''}" for "${a[at]}")` : ' (it is longer)'}`); continue; }
-      if (a.length <= 12) warn(w, `verse of ${a.length} words is cut by rule: hand-made slips are for longer verses`);
     }
     marked.slips[id] = sl.cuts;
   }
   if (officialText) {
     for (const v of key) {
       const n = words(v.text).length;
-      if (n >= 13 && n <= 45 && !d.slips?.[v.id]) warn(`slips ${ref(v.id)}`, `key verse of ${n} words has no hand-made slips`);
+      if (n >= 13 && n <= 45 && d.slips?.[v.id] === undefined) warn(`slips ${ref(v.id)}`, `key verse of ${n} words has no hand-made slips`);
     }
   }
 

@@ -202,9 +202,10 @@ export async function madeForStep(h: RunHost, b: ExploreBadge, sec: SectionDef, 
   if (i.room <= 0) return [];
   const env = await makeEnvFor(h, b, sec, content);
   const harder = i.mode !== 'normal';
+  const told = (content?.questions ?? []).filter((q) => q.step === step.key && q.kind === 'choice' && !q.spare).flatMap((q) => q.data.verses);
   return makeForStep({
     ctx: env, step: makeStepOf(step, content), seed: i.mode === 'replay' ? replaySeed(i.seed, i.runs) : i.seed,
-    exclude: excludeFor(h, b.def.key, sec, step, i.mode === 'replay'), count: i.room, written: i.written, harder,
+    exclude: excludeFor(h, b.def.key, sec, step, i.mode === 'replay'), count: i.room, written: i.written, told, harder,
   });
 }
 

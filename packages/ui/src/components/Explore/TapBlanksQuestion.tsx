@@ -92,7 +92,7 @@ function TapBlanks({ question, labels, reference, onAnswer, autoFocus, onFeedbac
   };
 
   return (
-    <Shell ask="" question={question} announce={result ? announce : said} onKeyDown={keys}>
+    <Shell ask={question.ask ?? ''} question={question} announce={result ? announce : said} onKeyDown={keys}>
       {question.before && <p className="kth-explore-q__context" dir="auto">{question.before.rich ? <RichTextView runs={question.before.rich} /> : question.before.text}</p>}
       <p className="kth-explore-q__verse" dir="auto" data-testid="verse">
         {question.ref && <span className="kth-explore-q__verse-ref">({question.ref}) </span>}

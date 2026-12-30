@@ -98,7 +98,8 @@ CREATE TABLE explore_range (
                                                     -- 'reading'  suggested reading; none = the passages
                                                     -- 'key'      key verses, favored in activities and review
                                                     -- 'no_blank' no question is made from these verses (lists, near repeats, distressing verses)
-                                                    -- 'no_place' the place question never shows these verses (other questions may)
+                                                    -- 'no_place' the place question never shows these verses (other questions may), nor 'furthest'
+                                                    -- 'no_order' never among the verses to put in order (near repeats, verses that look back)
                                                     -- 'connected' passages outside the section that a written question may show (their verses may carry blanks and slips)
     sort_order  INTEGER NOT NULL,
     verse_start INTEGER NOT NULL,
@@ -246,8 +247,9 @@ CREATE TABLE explore_blank (
     marks        TEXT NOT NULL,                     -- JSON [[at, "word", weight], ...]: at = place of the word among the verse's words (split at
                                                     -- spaces, from 0); word = it without punctuation around; weight 3 = first choice, 2 = good, 1 = only
                                                     -- when much is hidden. A reader ignores a mark whose word is not at that place.
+                                                    -- A fourth item "mf": first letters of other versions' words there, not offered with this gap
     slips        TEXT,                              -- JSON [at, ...]: hand-made cuts of a long key verse = the words that begin a new slip (the first
-                                                    -- word is left out); NULL = cut by rule
+                                                    -- word is left out); NULL = cut by rule; [] = never cut
     PRIMARY KEY (badge_key, section_key, bible_uuid, verse_id),
     FOREIGN KEY (badge_key, section_key) REFERENCES explore_section(badge_key, section_key)
 );
