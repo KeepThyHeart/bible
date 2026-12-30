@@ -233,14 +233,16 @@ export function updateCarryList(prev: string[], r: StepResult): string[] {
 export type ResumeVerdict = 'resume' | 'remake-made' | 'restart';
 
 /**
- * Can a stored half-finished step be continued? Written ids look like 'q058'; made ids contain a dot.
- * More than three written questions gone: restart. Revision or Bible version changed: keep the written
- * results and make the made questions anew. Otherwise resume as it was.
+ * Can a stored half-finished step be continued? Written ids look like 'q058'; made ids contain a dot. The content revision
+ * changed, a written question is gone, or a stored made id can no longer be made (`madeOk`: its maker is gone): restart,
+ * a fresh run with nothing taken from the old one. Only the Bible version changed: keep the written results and make the
+ * made questions anew. Otherwise resume as it was.
  */
-export function resumeCompat(row: Pick<ResumeRow, 'revision' | 'bible' | 'done'>, now: { revision: number; bible: string; writtenIds: Iterable<string> }): ResumeVerdict {
+export function resumeCompat(row: Pick<ResumeRow, 'revision' | 'bible' | 'done'> & { ids?: readonly string[] }, now: { revision: number; bible: string; writtenIds: Iterable<string>; madeOk?: (id: string) => boolean }): ResumeVerdict {
   const have = new Set(now.writtenIds);
-  const gone = new Set(row.done.map(([id]) => id).filter((id) => !id.includes('.') && !have.has(id)));
-  if (gone.size > 3) return 'restart';
-  if (row.revision !== now.revision || row.bible !== now.bible || gone.size > 0) return 'remake-made';
+  const ids = [...new Set([...(row.ids ?? []), ...row.done.map(([id]) => id)])];
+  if (row.revision !== now.revision) return 'restart';
+  if (ids.some((id) => (id.includes('.') ? now.madeOk && !now.madeOk(id) : !have.has(id)))) return 'restart';
+  if (row.bible !== now.bible) return 'remake-made';
   return 'resume';
 }

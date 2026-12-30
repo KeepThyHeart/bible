@@ -325,15 +325,22 @@ describe('session', () => {
 
 describe('resumeCompat', () => {
   const row = { revision: 1, bible: 'kjv', done: [['q001', 1], ['q002', 0], ['blanks.1', 1]] as Array<[string, 0 | 1]> };
-  it('same content: resume; changed revision or Bible: made anew; more than three written gone: restart', () => {
+  it('same content: resume; a changed revision or a missing written question: restart; only the Bible changed: made anew', () => {
     const base = { revision: 1, bible: 'kjv', writtenIds: ['q001', 'q002', 'q003'] };
     expect(resumeCompat(row, base)).toBe('resume');
-    expect(resumeCompat(row, { ...base, revision: 2 })).toBe('remake-made');
+    expect(resumeCompat(row, { ...base, revision: 2 })).toBe('restart');
     expect(resumeCompat(row, { ...base, bible: 'web' })).toBe('remake-made');
-    expect(resumeCompat(row, { ...base, writtenIds: ['q002'] })).toBe('remake-made');
-    const big = { ...row, done: ['q1', 'q2', 'q3', 'q4', 'q5'].map((k) => [k, 1] as [string, 0 | 1]) };
-    expect(resumeCompat(big, { ...base, writtenIds: ['q1'] })).toBe('restart');
-    expect(resumeCompat(big, { ...base, writtenIds: ['q1', 'q2'] })).toBe('remake-made');
+    expect(resumeCompat(row, { ...base, writtenIds: ['q002'] })).toBe('restart');
+  });
+
+  it('a stored made id that can no longer be made restarts the step', () => {
+    const base = { revision: 1, bible: 'kjv', writtenIds: ['q001', 'q002'] };
+    expect(resumeCompat(row, { ...base, madeOk: () => true })).toBe('resume');
+    expect(resumeCompat(row, { ...base, madeOk: (id) => !id.startsWith('blanks.1') })).toBe('restart');
+    const old = { ...row, done: [['next.1008004', 1], ['q001', 1]] as Array<[string, 0 | 1]> };
+    expect(resumeCompat(old, { ...base, madeOk: (id) => !id.startsWith('next.') })).toBe('restart');
+    // The stored ids of the run count too, not only the answered ones.
+    expect(resumeCompat({ ...row, ids: ['q001', 'tells.e11'] }, { ...base, madeOk: (id) => !id.startsWith('tells.') })).toBe('restart');
   });
 });
 

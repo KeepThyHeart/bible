@@ -1,5 +1,5 @@
 {
-  "format": "explore-section/3",
+  "format": "explore-section/4",
   "badge": "kth.fixture",
   "section": "a",
   "lang": "en",
@@ -131,6 +131,51 @@
       }
     ]
   },
+  "topics": [
+    {
+      "key": "t01",
+      "text": "Mira begins her work",
+      "verses": [
+        1001001
+      ],
+      "also": []
+    },
+    {
+      "key": "t02",
+      "text": "An errand for the baker",
+      "verses": [
+        1001002
+      ],
+      "also": []
+    },
+    {
+      "key": "t03",
+      "text": "A request for more",
+      "verses": [
+        1001003
+      ],
+      "also": []
+    },
+    {
+      "key": "t04",
+      "text": "Climbing the hill",
+      "verses": [
+        1001004
+      ],
+      "also": []
+    },
+    {
+      "key": "t05",
+      "text": "Tying up for the night",
+      "verses": [
+        1001005
+      ],
+      "also": []
+    }
+  ],
+  "slips": {
+    "1001005": "Ola the sailor | tied the boat | at Tarn Harbor | and waited there | while the tide rose | under the bridge lights"
+  },
   "questions": [
     {
       "id": "q001",
@@ -195,6 +240,33 @@
         "The keeper"
       ],
       "why": "Tomas the baker carried bread there."
+    },
+    {
+      "id": "m01",
+      "step": "lantern-path",
+      "kind": "match",
+      "tier": 1,
+      "verses": [
+        [
+          1001001,
+          1001004
+        ]
+      ],
+      "pairs": [
+        [
+          "Mira",
+          "Fills the oil jars"
+        ],
+        [
+          "Tomas",
+          "Carries bread"
+        ],
+        [
+          "Perrin",
+          "Climbs the hill"
+        ]
+      ],
+      "why": "Each one has a task."
     }
   ]
 }

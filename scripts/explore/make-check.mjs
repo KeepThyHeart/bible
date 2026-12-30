@@ -6,12 +6,14 @@
 // compiled core when they are there and says "skipped" when they are not, so the builder works before and after.
 //
 //   loadMakers({ path? })  -> Promise<{ available: true, makeSection, source } | { available: false, reason }>
-//   checkMade({ makers, section, badge, catalog, versesOf, bibles, seeds? })
+//   checkMade({ makers, section, badge, catalog, versesOf, bibles, seeds?, blanks? })
 //                          -> { errors, warnings, lines, stats: { perVersion: { KJV: { questions, seconds, perStep } } } }
 //
 // Contract with the makers module: it exports `makeSection(ctx)` like round2/lib/makers.mjs does, where
-//   ctx = { section, badge, catalog, bible: { abbr, text(id), range(a, z) -> [{ id, text }] }, seed }
-// and the result is `{ steps: [{ step, questions, seconds }] }`; each question has `maker`, `source`, `verses`, an
+//   ctx = { section, badge, catalog, bible: { abbr, text(id), range(a, z) -> [{ id, text }] }, seed, blanks?, fillBible? }
+// `bible` is the version the reader has open. `blanks` = { bible: 'KJV', verses: { [verseId]: [[at, word, weight], ...] },
+// slips: { [verseId]: [word index, ...] } } is the section's blanks file and `fillBible` the official version it is in
+// (same shape as `bible`); both are absent when the section has no blanks file. The result is `{ steps: [{ step, questions, seconds }] }`; each question has `maker`, `source`, `verses`, an
 // optional `count` (a "review" entry stands for that many questions made elsewhere) and, when it is a choice,
 // `choices`. Set EXPLORE_MAKERS (or pass `path`) to load another module, such as the reference makers in the
 // content folder's round2/lib/makers.mjs.
@@ -40,6 +42,9 @@ export async function loadMakers(options = {}) {
   return { available: false, reason: explicit ? `skipped: no makers at ${paths[0]}` : 'skipped: makers not built (no makeSection in packages/core/dist/Explore/make)' };
 }
 
+/** Question makers that no longer exist; a question of one of these is an error. */
+export const REMOVED_MAKERS = new Set(['next', 'tells', 'which_verse', 'after', 'before', 'first', 'last', 'pieces', 'name', 'odd']);
+
 const clean = (t) => String(t).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 const norm = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const ref = (id) => `${Math.floor(id / 1000) % 1000}:${id % 1000}`;
@@ -54,7 +59,7 @@ function bibleOf(abbr, versesOf) {
   };
 }
 
-export function checkMade({ makers, section, badge, catalog, versesOf, bibles, seeds = 2 }) {
+export function checkMade({ makers, section, badge, catalog, versesOf, bibles, seeds = 2, blanks }) {
   const errors = [], warnings = [], lines = [];
   const perVersion = {};
   const where = (v, seed, step) => `${v} seed ${seed} ${step}`;
@@ -64,7 +69,8 @@ export function checkMade({ makers, section, badge, catalog, versesOf, bibles, s
     const bible = bibleOf(v, versesOf);
     for (let seed = 1; seed <= seeds; seed++) {
       let result;
-      try { result = makers.makeSection({ section, badge, catalog, bible, seed }); } catch (e) { err(where(v, seed, section.section), `the makers failed (${e.message})`); continue; }
+      const extra = blanks ? { blanks: { bible: blanks.abbr, verses: blanks.verses ?? {}, slips: blanks.slips ?? {} }, fillBible: bibleOf(blanks.abbr, versesOf) } : {};
+      try { result = makers.makeSection({ section, badge, catalog, bible, seed, ...extra }); } catch (e) { err(where(v, seed, section.section), `the makers failed (${e.message})`); continue; }
       let n = 0, sec = 0;
       const perStep = {};
       for (const { step, questions, seconds } of result.steps) {
@@ -72,6 +78,8 @@ export function checkMade({ makers, section, badge, catalog, versesOf, bibles, s
         sec += seconds;
         for (const q of questions) {
           size += q.count ?? 1;
+          const kind = [q.maker, String(q.id ?? '').split('.')[0]].find((k) => REMOVED_MAKERS.has(k));
+          if (kind) err(where(v, seed, step.key), `a "${kind}" question was made: that kind no longer exists`);
           if (q.choices) {
             if (new Set(q.choices.map((c) => norm(c))).size !== q.choices.length) err(where(v, seed, step.key), `${q.maker} at ${ref(q.verses[0])}: two choices are the same`);
             if (q.choices.length !== 4) err(where(v, seed, step.key), `${q.maker} has ${q.choices.length} choices`);

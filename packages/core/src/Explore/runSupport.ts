@@ -36,6 +36,13 @@ export interface RunHost {
   prompts(): Prompts;
   /** The badge's catalog in the language asked (names, numbers, spoken words); null when the server has none. Cached. */
   catalog(badge: string): Promise<BadgeCatalog | null>;
+  /**
+   * The official Bible version of the language by module uuid (blanks, slips and numbers are asked from it): its translation id
+   * and label, or null when it is not installed. The open version itself when the uuid is its own.
+   */
+  officialBible(uuid: string): { translation: string; label: string } | null;
+  /** Label of the open version ("KJV"), printed with its verses. */
+  versionLabel(): string;
   /** The Bible version has the catalog's language: entries without rows may try every known form. */
   formsFallback(): boolean;
   /** Small words of the language, when not English. */

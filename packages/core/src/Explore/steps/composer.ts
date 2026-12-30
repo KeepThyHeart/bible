@@ -14,10 +14,10 @@ export const CARRY_POSITIONS = [2, 6, 10]; // zero-based: positions 3, 7 and 11
 export const MAX_CARRY = 3;
 export const MAX_STEP_QUESTIONS = 15;
 
-/** Typed answers: a typed choice, or blanks without a word bank. */
+/** Typed answers: a typed choice, or blanks typed out (tap and more are buttons, not typing). */
 export function isTyped(q: PlayQuestion): boolean {
   if (q.form === 'choice') return q.mode === 'typed';
-  if (q.form === 'blanks') return q.help === 'none' || q.help === 'letters' || q.help === 'verse';
+  if (q.form === 'blanks') return q.help === 'none' || q.help === 'verse' || q.help === 'letters';
   return false;
 }
 

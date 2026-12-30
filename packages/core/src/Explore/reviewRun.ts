@@ -158,7 +158,7 @@ export async function openReviewRun(h: RunHost, badgeKey: string, sectionKeyName
   const seed = seedFrom(seedOfSection(badgeKey, sectionKeyName), target.n);
   const help = target.n === 1 ? 'bank' : target.n === 2 ? 'letters' : 'none';
   const qs = isMadeSection(sec)
-    ? await drawMadeReview(h, b, sec, content, { count: questionsFor(minutes), minutes, help: target.n === 1 ? 'letters' : 'none', seed, reviewNo: target.n, harderFirst: true })
+    ? await drawMadeReview(h, b, sec, content, { count: questionsFor(minutes), minutes, help: 'more', seed, reviewNo: target.n, harderFirst: true })
     : await drawSectionQuestions(h, b, sec, content, { count: questionsFor(minutes), madeShare: 0.25, help, seed, reviewNo: target.n, harderFirst: target.n > 1 });
   if (qs.length === 0) throw new Error('No questions can be made for this review.');
   return new ReviewRun(h, badgeKey, sectionKeyName, target.n, minutes, qs, seed);

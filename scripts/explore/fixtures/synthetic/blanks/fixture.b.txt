@@ -1,0 +1,7 @@
+# Marks of the official version (the synthetic KJV): [word+] weight 3, [word] weight 2.
+1001007 [Tomas] lit the [second] [lantern] at the bridge
+1001008 [Perrin] sang while the [lanterns] burned on [Gull+] Hill
+1001009 Ola [raised] the sails at [Tarn+] Harbor and the [boat] slipped [away] from the pier toward the [open] water at dawn
+1001010 [Mira] poured [seven] jars of oil [into] the lamps
+1001011 The [baker] and the [singer] [rested] beside the Lune
+1001012 [Everyone] [gathered] on [Gull+] Hill at the end of the night

@@ -1,4 +1,5 @@
-// Reads an Explore content folder (`badges.json`, `sections/<book>.<section>.json` and `catalogs/<book>.json`) and turns
+// Reads an Explore content folder (`badges.json`, `sections/<book>.<section>.json`, `blanks/<book>.<section>.txt` and
+// `catalogs/<book>.json`) and turns
 // it into the content shape build-explore.mjs checks and writes. Nothing here opens a database or writes a file.
 //
 //   readContentDir(dir)                      -> { badges, sections: [{ file, data | null, error? }], catalogs: [{ file, data | null, error? }] }
@@ -27,7 +28,9 @@ const isInt = (v) => Number.isInteger(v);
  */
 export const STAGE_QUESTIONS_PER_MINUTE = 2.4;
 const MIXES_PATCH = ['sections', 'mixed', 'book'];
-const HELPS = ['bank', 'letters', 'none'];
+const HELPS = ['tap', 'more', 'none', 'bank', 'letters'];
+/** The older names of the help are written as the new ones. */
+const HELP_NOW = { bank: 'tap', letters: 'more' };
 export const MAX_STAGES = 3;
 
 /** Review minutes by section minutes (design section 9): up to 35 -> 5, up to 60 -> 8, more -> 10. */
@@ -35,7 +38,7 @@ export const reviewMinutesFor = (minutes) => (minutes <= 35 ? 5 : minutes <= 60 
 
 export function readContentDir(dir) {
   const badgesFile = join(dir, 'badges.json');
-  const out = { badges: null, badgesError: null, sections: [], catalogs: [] };
+  const out = { badges: null, badgesError: null, sections: [], catalogs: [], blanks: [] };
   if (!existsSync(badgesFile)) out.badgesError = `${badgesFile} does not exist`;
   else { try { out.badges = JSON.parse(readFileSync(badgesFile, 'utf8')); } catch (e) { out.badgesError = `badges.json is not valid JSON (${e.message})`; } }
   const sdir = join(dir, 'sections');
@@ -43,6 +46,8 @@ export function readContentDir(dir) {
     try { out.sections.push({ file, data: JSON.parse(readFileSync(join(sdir, file), 'utf8')) }); }
     catch (e) { out.sections.push({ file, data: null, error: `not valid JSON (${e.message})` }); }
   }
+  const bdir = join(dir, 'blanks');
+  for (const file of existsSync(bdir) ? readdirSync(bdir).filter((f) => f.endsWith('.txt')).sort() : []) out.blanks.push({ file, text: readFileSync(join(bdir, file), 'utf8') });
   const cdir = join(dir, 'catalogs');
   for (const file of existsSync(cdir) ? readdirSync(cdir).filter((f) => f.endsWith('.json')).sort() : []) {
     try { out.catalogs.push({ file, data: JSON.parse(readFileSync(join(cdir, file), 'utf8')) }); }
@@ -76,6 +81,14 @@ export function assembleFolder(folder, options = {}) {
     if (!listed.find((b) => b.key === bk).sections?.some((s) => s?.key === sk)) { err('section-file-unlisted', bk, sk, `sections/${f.file} is not in the badge's section list in badges.json`); continue; }
     if (files.has(id)) { err('section-file-duplicate', bk, sk, `has two files: sections/${files.get(id).file} and sections/${f.file}`); continue; }
     files.set(id, f);
+  }
+
+  // ---- which blanks file belongs to which listed section ----
+  const blankFiles = new Map(); // "badge/section" -> { file, text }
+  for (const f of folder.blanks ?? []) {
+    const hit = listed.flatMap((b) => (b?.sections ?? []).map((s) => ({ bk: b.key, sk: s?.key }))).find((x) => `${String(x.bk).replace(/^kth\./, '')}.${x.sk}.txt` === f.file);
+    if (!hit) { errors.push({ code: 'blanks-file-unlisted', badge: null, section: null, message: `blanks/${f.file} is not for a section that badges.json lists (name it <book>.<section>.txt)` }); continue; }
+    blankFiles.set(`${hit.bk}/${hit.sk}`, f);
   }
 
   // ---- which catalog belongs to which badge ----
@@ -128,9 +141,18 @@ export function assembleFolder(folder, options = {}) {
     for (const [lang, m] of Object.entries(b.people ?? {})) people[lang] = { ...m };
     if (catalog) for (const e of catalog.entries ?? []) if (isStr(e.name) && e.name !== '') (people[catalog.lang] ??= {})[e.key] = e.name;
     const outSections = [], stats = new Map();
+    const blankBibles = { en: 'KJV', ...(folder.badges.blankBibles ?? {}), ...(b.blankBibles ?? {}) };
+    for (const [lang, abbr] of Object.entries(blankBibles)) if (!isStr(abbr) || abbr === '') err('blank-bible', bk, null, `blankBibles "${lang}" must name a Bible version`);
+    const slipSize = b.slips;
+    if (slipSize !== undefined && !(isInt(slipSize?.single) && slipSize.single >= 1 && isInt(slipSize?.words) && slipSize.words >= 1 && slipSize.words <= 6)) err('slips-size', bk, null, 'slips must be { single, words }: whole numbers, words from 1 to 6');
     for (const s of present) {
       const f = files.get(`${bk}/${s.key}`), d = f.data;
-      const res = checkSection(d, { fileName: f.file, versesOf: options.versesOf, bibles: options.bibles, limits: options.limits, meta: s });
+      const lang0 = String(d.lang);
+      const official = isStr(blankBibles[lang0]) ? blankBibles[lang0].toUpperCase() : undefined;
+      const bf = blankFiles.get(`${bk}/${s.key}`);
+      if (bf && !official) err('blanks-no-bible', bk, s.key, `has a blanks file but "${lang0}" has no official Bible version (set "blankBibles" in badges.json)`);
+      if (official && options.versesOf && options.bibles && !options.bibles.includes(official)) notes.push(`badge ${bk}, section ${s.key}: the official version ${official} has no text here, so its blanks and slips were not checked against it`);
+      const res = checkSection(d, { fileName: f.file, versesOf: options.versesOf, bibles: options.bibles, limits: options.limits, meta: s, blanks: bf ? bf.text : null, blankBible: official });
       for (const m of res.errors) err('section-file', bk, s.key, m);
       for (const m of res.warnings) warn('section-warning', bk, s.key, m);
       const st = { ...res.stats };
@@ -149,7 +171,7 @@ export function assembleFolder(folder, options = {}) {
       // Every section is made in KJV, BSB and ASV with two seeds (section-checks cannot do this: it needs the makers).
       if (!res.errors.length && catalog && options.versesOf) {
         if (canMake) {
-          const made = checkMade({ makers, section: d, badge: b, catalog, versesOf: options.versesOf, bibles: options.bibles ?? ['KJV'], seeds });
+          const made = checkMade({ makers, section: d, badge: b, catalog, versesOf: options.versesOf, bibles: options.bibles ?? ['KJV'], seeds, blanks: official && bf ? { abbr: official, ...res.blanks } : undefined });
           for (const m of made.errors) err('section-made', bk, s.key, m);
           for (const m of made.warnings) warn('section-made-warning', bk, s.key, m);
           const first = Object.values(made.stats.perVersion)[0];
@@ -163,12 +185,15 @@ export function assembleFolder(folder, options = {}) {
         points: pointsFromList(d.list, lang),
         quotes: (Array.isArray(d.quotes) ? d.quotes : []).filter((q) => q && typeof q === 'object'),
         activities: ['steps'], // one row of an unknown kind: an older app then says "Needs a newer version of the app"
+        blanks: bf && official ? { abbr: official, ...res.blanks } : undefined,
         stepped: true, step: d, minutes: s.minutes, reviewMinutes: s.reviewMinutes ?? reviewMinutesFor(s.minutes ?? 0),
       });
     }
 
     // ---- badge-level rules for stages ----
-    const levels = (b.levels ?? []).map((l) => ({ ...l }));
+    const levels = (b.levels ?? []).map((l) => ({ ...l, ...(Array.isArray(l.stages) ? { stages: l.stages.map((st) => ({ ...st, ...(HELP_NOW[st?.help] ? { help: HELP_NOW[st.help] } : {}) })) } : {}) }));
+    const helpOld = (b.levels ?? []).flatMap((l) => (Array.isArray(l.stages) ? l.stages : [])).some((st) => HELP_NOW[st?.help]);
+    if (helpOld) notes.push(`badge ${bk}: stage help "bank" and "letters" are written as "tap" and "more"`);
     const poolOf = (key) => stats.get(key)?.made ?? 0;
     const stageOk = checkStages(bk, levels, err);
     // A badge with a listed section missing is reported by that and by its section files only: the rest would be
@@ -192,6 +217,7 @@ export function assembleFolder(folder, options = {}) {
       key: bk, version: b.version, books: b.books, title: b.title, ...(b.summary ? { summary: b.summary } : {}), difficulty: b.difficulty, art: b.art,
       ...(b.requires ? { requires: b.requires } : {}), ...(b.reviewStatus ? { reviewStatus: b.reviewStatus } : {}), ...(b.reviewedBy ? { reviewedBy: b.reviewedBy } : {}),
       groups: b.groups ?? [], levels, people, stepped: true, sections: outSections, ...(catalog ? { catalog } : {}),
+      blankBibles, ...(slipSize ? { slips: slipSize } : {}),
     };
     if (partial && missing.length) clamp(outBadge, kept, notes, bk);
     badges.push(outBadge);
@@ -235,7 +261,7 @@ function checkStages(bk, levels, err) {
       if (!isInt(s?.minutes) || s.minutes < 1) bad('stage-minutes', `stage ${n}: minutes must be a positive whole number`);
       const mixes = l.level === 1 ? MIXES_PATCH : ['star'];
       if (!mixes.includes(s?.mix)) bad('stage-mix', `stage ${n}: mix "${s?.mix}" is not one of ${mixes.join(', ')}`);
-      if (!HELPS.includes(s?.help)) bad('stage-help', `stage ${n}: help "${s?.help}" is not one of ${HELPS.join(', ')}`);
+      if (!HELPS.includes(s?.help)) bad('stage-help', `stage ${n}: help "${s?.help}" is not one of tap, more, none`);
       if (!isInt(s?.needsReviews) || s.needsReviews < 0 || s.needsReviews > 3) bad('stage-reviews', `stage ${n}: needsReviews must be 0 to 3`);
       else { if (s.needsReviews < prev) bad('stage-reviews-fall', `stage ${n}: needsReviews ${s.needsReviews} is lower than the stage before (${prev}); it never falls`); prev = Math.max(prev, s.needsReviews); }
       if (!isInt(s?.gapDays) || s.gapDays < 0) bad('stage-gap', `stage ${n}: gapDays must be a whole number, 0 or more`);

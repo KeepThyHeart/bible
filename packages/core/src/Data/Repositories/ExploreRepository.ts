@@ -1,13 +1,15 @@
 import type { ISql } from '../Core/ISql';
-import type { BadgeCatalog, CatalogEntry, EntryType, ExploreArt, ExploreBadge, ExploreEmblem, ExploreQuote, ExploreStrings, ListItem, SectionContent, SectionList, StepRecipe, WrittenBody, WrittenData, WrittenQuestion } from '../../Explore/content';
+import type { BadgeCatalog, BlankMark, CatalogEntry, EntryType, ExploreArt, ExploreBadge, ExploreEmblem, ExploreQuote, ExploreStrings, ListItem, SectionBlanks, SectionContent, SectionList, SectionTopic, StepRecipe, WrittenBody, WrittenData, WrittenQuestion } from '../../Explore/content';
 import { ENTRY_TYPES, STEP_RECIPES } from '../../Explore/content';
-import type { AfterDef, BadgeDef, GroupDef, LevelNo, PointDef, SectionDef, StageDef, StepDef, VerseRange } from '../../Explore/types';
+import type { AfterDef, BadgeDef, GroupDef, LevelNo, PointDef, SectionDef, SlipSize, StageDef, StepDef, VerseRange } from '../../Explore/types';
 import { STEP_STAGES } from '../../Explore/types';
 import type { ExploreModuleInfo, IExploreRepository } from './IExploreRepository';
 
 interface BadgeRow {
   badge_key: string; version: number; sort_order: number; books: string; difficulty: string | null; art_key: string;
   review_questions: number; review_pass: number;
+  /** Only in a module of schema 0.3.0 or later. */
+  options?: string | null;
 }
 
 function parseJson(raw: string | null): unknown {
@@ -46,7 +48,35 @@ function toData(raw: string): WrittenData {
     ...(typeof o.answer === 'boolean' ? { answer: o.answer } : {}),
     ...(itemVerses ? { itemVerses } : {}),
     ...(o.time === true ? { time: true } : {}),
+    ...(o.explain === true ? { explain: true } : {}),
   };
+}
+
+const posInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
+
+/** `options.slips` of a badge: a whole size or none (the app's default). */
+function toSlipSize(raw: string | null | undefined): SlipSize | undefined {
+  const o = parseOptions(raw ?? null);
+  const s = o?.slips as { single?: unknown; words?: unknown } | undefined;
+  return s && posInt(s.single) && posInt(s.words) ? { single: s.single, words: s.words } : undefined;
+}
+
+/** Marks stored as `[at, "word", weight]`; anything else is dropped. */
+function toMarks(raw: string): BlankMark[] {
+  const v = parseJson(raw);
+  if (!Array.isArray(v)) return [];
+  const out: BlankMark[] = [];
+  for (const m of v) {
+    if (Array.isArray(m) && typeof m[0] === 'number' && Number.isInteger(m[0]) && m[0] >= 0 && typeof m[1] === 'string' && m[1] !== '' && (m[2] === 1 || m[2] === 2 || m[2] === 3)) {
+      out.push({ at: m[0], word: m[1], weight: m[2] });
+    }
+  }
+  return out;
+}
+
+function toIds(raw: string | null): number[] {
+  const v = parseJson(raw);
+  return Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number') : [];
 }
 
 function toBody(raw: string): WrittenBody | undefined {
@@ -67,6 +97,12 @@ interface Capabilities {
   list: boolean;
   /** `explore_entry` and `explore_entry_form`. */
   catalog: boolean;
+  /** `explore_badge.options`. */
+  badgeOptions: boolean;
+  /** `explore_blank_bible` and `explore_blank`. */
+  blanks: boolean;
+  /** `explore_topic`. */
+  topics: boolean;
 }
 
 /** `lang`, then its base language ('pt-BR' -> 'pt'). Lower-cased compare; never another language. */
@@ -98,6 +134,9 @@ export class ExploreRepository implements IExploreRepository {
       recipe: stepCols.has('recipe'),
       list: tables.has('explore_item') && sec.has('list_type'),
       catalog: tables.has('explore_entry') && tables.has('explore_entry_form'),
+      badgeOptions: tables.has('explore_badge') && columns('explore_badge').has('options'),
+      blanks: tables.has('explore_blank_bible') && tables.has('explore_blank'),
+      topics: tables.has('explore_topic'),
     };
     return this.caps;
   }
@@ -182,7 +221,60 @@ export class ExploreRepository implements IExploreRepository {
         });
       }
     }
-    return { badge: badgeKey, section: sectionKey, revision: sec.revision ?? 1, steps, ...(list ? { list } : {}), questions, quotes: this.quotesOf(badgeKey, sectionKey) };
+    const blanks = this.blanksOf(badgeKey, sectionKey, lang);
+    const topics = this.topicsOf(badgeKey, sectionKey, lang);
+    return {
+      badge: badgeKey, section: sectionKey, revision: sec.revision ?? 1, steps, ...(list ? { list } : {}), questions, quotes: this.quotesOf(badgeKey, sectionKey),
+      ...(blanks ? { blanks } : {}), ...(topics ? { topics } : {}),
+    };
+  }
+
+  /**
+   * The section's blankable words in the official Bible version of `lang` (else of its base language): the first
+   * `explore_blank_bible` row. Absent when the language has no official version or the section has no marks in it.
+   */
+  private blanksOf(badgeKey: string, sectionKey: string, lang: string): SectionBlanks | undefined {
+    if (!this.capabilities().blanks) return undefined;
+    for (const l of languageChain(lang)) {
+      const bible = this.sql.queryOne<{ bible_uuid: string; abbreviation: string }>(
+        'SELECT bible_uuid, abbreviation FROM explore_blank_bible WHERE badge_key = ? AND lower(lang) = lower(?) ORDER BY sort_order, bible_uuid LIMIT 1', [badgeKey, l]);
+      if (!bible) continue;
+      const verses: Record<number, BlankMark[]> = {};
+      const slips: Record<number, number[]> = {};
+      for (const r of this.sql.queryAll<{ verse_id: number; marks: string; slips: string | null }>(
+        'SELECT verse_id, marks, slips FROM explore_blank WHERE badge_key = ? AND section_key = ? AND bible_uuid = ? ORDER BY verse_id', [badgeKey, sectionKey, bible.bible_uuid])) {
+        const marks = toMarks(r.marks);
+        if (marks.length) verses[r.verse_id] = marks;
+        const cuts = r.slips === null ? [] : toIds(r.slips).filter((n) => Number.isInteger(n) && n > 0);
+        if (cuts.length) slips[r.verse_id] = cuts;
+      }
+      if (Object.keys(verses).length === 0 && Object.keys(slips).length === 0) return undefined;
+      return { bibleUuid: bible.bible_uuid, bible: bible.abbreviation, verses, ...(Object.keys(slips).length ? { slips } : {}) };
+    }
+    return undefined;
+  }
+
+  /** The section's topics; a topic's text is the language asked, then its base language, else absent (the topic is then not used). */
+  private topicsOf(badgeKey: string, sectionKey: string, lang: string): SectionTopic[] | undefined {
+    if (!this.capabilities().topics) return undefined;
+    const rows = this.sql.queryAll<{ topic_key: string; sort_order: number; verses: string; also: string }>(
+      'SELECT topic_key, sort_order, verses, also FROM explore_topic WHERE badge_key = ? AND section_key = ? ORDER BY sort_order, topic_key', [badgeKey, sectionKey]);
+    if (rows.length === 0) return undefined;
+    const chain = languageChain(lang);
+    const rank = (l: string) => chain.findIndex((c) => c.toLowerCase() === l.toLowerCase());
+    const prefix = `${sectionKey}/`;
+    const best = new Map<string, { rank: number; text: string }>();
+    for (const t of this.sql.queryAll<{ item: string; lang: string; text: string }>(
+      "SELECT item, lang, text FROM explore_string WHERE badge_key = ? AND scope = 'topic' AND field = 'title' AND item LIKE ?", [badgeKey, `${prefix}%`])) {
+      const k = rank(t.lang);
+      const key = t.item.startsWith(prefix) ? t.item.slice(prefix.length) : '';
+      const cur = best.get(key);
+      if (k >= 0 && key !== '' && (!cur || k < cur.rank)) best.set(key, { rank: k, text: t.text });
+    }
+    return rows.map((r) => {
+      const text = best.get(r.topic_key)?.text;
+      return { key: r.topic_key, sortOrder: r.sort_order, ...(text !== undefined ? { text } : {}), verses: toIds(r.verses), also: toIds(r.also) };
+    });
   }
 
   /** The section's ordered list with its words in the language asked (then its base language); absent when any line has none. */
@@ -331,8 +423,10 @@ export class ExploreRepository implements IExploreRepository {
         ...(connected.length ? { connected } : {}),
       };
     });
+    const slipSize = caps.badgeOptions ? toSlipSize(r.options) : undefined;
     const def: BadgeDef = {
       key, version: r.version, questions: r.review_questions, pass: r.review_pass, groups, sections,
+      ...(slipSize ? { slips: slipSize } : {}),
       levels: levelRows.map((l) => {
         const stages: StageDef[] = stageRows.filter((x) => x.level === l.level).map((x) => ({
           stage: x.stage, minutes: x.minutes, mix: x.mix as StageDef['mix'], help: x.help as StageDef['help'], needsReviews: x.needs_reviews, gapDays: x.gap_days,

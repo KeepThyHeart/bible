@@ -1,5 +1,5 @@
 {
-  "format": "explore-section/3",
+  "format": "explore-section/4",
   "badge": "kth.fixture",
   "section": "b",
   "lang": "en",
@@ -122,6 +122,51 @@
       }
     ]
   },
+  "topics": [
+    {
+      "key": "t01",
+      "text": "Tomas takes a turn",
+      "verses": [
+        1001007
+      ],
+      "also": []
+    },
+    {
+      "key": "t02",
+      "text": "A song on the hill",
+      "verses": [
+        1001008
+      ],
+      "also": []
+    },
+    {
+      "key": "t03",
+      "text": "The boat sets out",
+      "verses": [
+        1001009
+      ],
+      "also": []
+    },
+    {
+      "key": "t04",
+      "text": "Pouring for the night",
+      "verses": [
+        1001010
+      ],
+      "also": []
+    },
+    {
+      "key": "t05",
+      "text": "The night ends",
+      "verses": [
+        1001012
+      ],
+      "also": []
+    }
+  ],
+  "slips": {
+    "1001009": "Ola raised the sails | at Tarn Harbor | and the boat | slipped away | from the pier | toward the open water | at dawn"
+  },
   "questions": [
     {
       "id": "q001",
@@ -161,7 +206,8 @@
         "They baked",
         "They sailed"
       ],
-      "why": "Both rested beside the river."
+      "why": "Both rested beside the river.",
+      "explain": true
     },
     {
       "id": "q003",

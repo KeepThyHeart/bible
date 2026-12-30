@@ -5,7 +5,6 @@ import { mulberry32 } from '../../Exercises/rng';
 import { blanksQ, overlaps, Phrases, regenerateBlanks, related } from '../make/blanks';
 import { placeQ } from '../make/choice';
 import { Maker } from '../make/maker';
-import { pieces } from '../make/pieces';
 import { VerseStore } from '../make/rich';
 import { env, id, maker, textPort } from './makeFixture';
 
@@ -37,16 +36,6 @@ describe('M1 glued words', () => {
     expect(new Maker(e, store, { seed: 1 }).glued.has(id(1))).toBe(true);
   });
 
-  it('blanks and pieces skip a glued verse even when it is handed over directly (key verses)', async () => {
-    const e = env({ text: textPort(only(1, glued, spans)) });
-    const store = new VerseStore(e.text, e.translation);
-    await store.ensure(e.section.ranges);
-    store.add([{ id: 2001001, text: 'The lantern was lit and the keeper slept beside it.' }]);
-    const m = new Maker(e, store, { seed: 1 });
-    const v = store.get(id(1))!;
-    expect(blanksQ(m, null, 'letters', [v])).toBeNull();
-    expect(pieces(m, null, [v])).toBeNull();
-  });
 });
 
 describe('M2 blanks pairs', () => {
@@ -58,7 +47,7 @@ describe('M2 blanks pairs', () => {
 
   it('at most one gap among words joined by and within about six words', async () => {
     const text = 'The weaver gathered copper from the hills and mended lanterns beneath the crooked bridge.';
-    const qs = await ask((m) => blanksQ(m, rg(1), 'bank'), { text: textPort(only(1, text)) });
+    const qs = await ask((m) => blanksQ(m, rg(1), 'tap'), { text: textPort(only(1, text)) });
     expect(qs.length).toBeGreaterThan(0);
     const ws = text.replace(/[.,]/g, '').split(' ');
     const at = (w: string) => ws.indexOf(w);
@@ -72,7 +61,7 @@ describe('M2 blanks pairs', () => {
   it('never two gaps in one long list ("seedtime and harvest, and cold and heat, ... and day and night")', async () => {
     const text = 'While the earth remaineth, seedtime and harvest, and cold and heat, and summer and winter, and day and night shall not cease.';
     const items = new Set(['seedtime', 'harvest', 'cold', 'heat', 'summer', 'winter', 'day', 'night']);
-    for (const help of ['bank', 'letters', 'none'] as const) {
+    for (const help of ['tap', 'more', 'none'] as const) {
       for (const q of await ask((m) => blanksQ(m, rg(1), help), { text: textPort(only(1, text)) })) {
         expect(q.blanks.filter((b) => items.has(b)).length).toBeLessThan(2);
       }
@@ -85,7 +74,7 @@ describe('M2 blanks pairs', () => {
       expect(q.blanks.filter((b) => ['resurrection', 'sufferings', 'death'].includes(b)).length).toBeLessThan(2);
     }
     const b = 'Now therefore hear thou the word: Thou sayest, Prophesy not against Israel, and drop not thy word against the house of Isaac.';
-    for (const q of await ask((m) => blanksQ(m, rg(1), 'letters'), { text: textPort(only(1, b)) })) {
+    for (const q of await ask((m) => blanksQ(m, rg(1), 'more'), { text: textPort(only(1, b)) })) {
       expect(q.blanks.includes('Israel') && q.blanks.includes('Isaac')).toBe(false);
     }
   });
@@ -96,11 +85,11 @@ describe('M2 blanks pairs', () => {
     const store = new VerseStore(e.text, e.translation);
     await store.ensure(e.section.ranges);
     const m = new Maker(e, store, { seed: 1 });
-    expect(blanksQ(m, null, 'bank', [store.get(id(1))!])).toBeNull();
+    expect(blanksQ(m, null, 'tap', [store.get(id(1))!])).toBeNull();
   });
 
   it('a verse with no way to gap fairly gives no question (another verse is taken)', async () => {
-    const qs = await ask((m) => blanksQ(m, rg(1), 'bank'), { text: textPort(only(1, 'God blessed the seventh day, and sanctified it.')) });
+    const qs = await ask((m) => blanksQ(m, rg(1), 'tap'), { text: textPort(only(1, 'God blessed the seventh day, and sanctified it.')) });
     for (const q of qs) expect(q.blanks.includes('blessed') && q.blanks.includes('sanctified')).toBe(false);
   });
 });
@@ -113,31 +102,6 @@ describe('M3 bank extras', () => {
     expect(overlaps('tree', 'river')).toBe(false);
   });
 
-  it('never offers floodwaters in a verse that may gap water (a retry after a miss keeps the extras)', async () => {
-    const t = port('The water jar stood beside the quiet harbor wall tonight.', 'Then the floodwaters and then the floodwaters.', 'A lantern glowed over the sleeping harbor.');
-    let withWater = 0;
-    for (const seed of seeds) {
-      const q = blanksQ(await maker({ text: t }, { seed }), rg(1), 'bank');
-      if (!q) continue;
-      if (q.blanks.includes('water')) withWater++;
-      expect(q.bank).not.toContain('floodwaters');
-    }
-    expect(withWater).toBeGreaterThan(0);
-  });
-
-  it('never offers a word the passage uses in the same place ("O Lord Jehovah, cease, I beseech thee")', async () => {
-    const t = port('O Lord Jehovah, forgive, I beseech thee: how shall Jacob stand? for he is small.', 'O Lord Jehovah, cease, I beseech thee: this shall not be.');
-    let forgive = 0;
-    for (const seed of seeds) {
-      const q = blanksQ(await maker({ text: t }, { seed }), rg(1), 'bank');
-      if (!q) continue;
-      if (q.blanks.includes('forgive')) forgive++;
-      // Not even when forgive is shown: asked again after a miss, forgive may be the gap and the bank keeps cease.
-      expect(q.bank).not.toContain('cease');
-    }
-    expect(forgive).toBeGreaterThan(0);
-  });
-
   it('an extra attested on both sides of a gap with a content word beside it fits ("every knee should" for "every tongue should confess")', () => {
     const p = new Phrases(['That at the name of Jesus every knee should bow, of things in heaven.']);
     expect(p.fits(['and', 'that', 'every'], 'knee', ['should', 'confess'])).toBe(true);
@@ -147,7 +111,7 @@ describe('M3 bank extras', () => {
   it('asked again after a miss, the kept extras still never fit a new gap', async () => {
     const t = port('O Lord Jehovah, forgive, I beseech thee: how shall Jacob stand? for he is small.', 'O Lord Jehovah, cease, I beseech thee: this shall not be.', 'The herdsman gathered figs beside the river.');
     for (const seed of seeds) {
-      let q = blanksQ(await maker({ text: t }, { seed }), rg(1), 'bank');
+      let q = blanksQ(await maker({ text: t }, { seed }), rg(1), 'tap');
       for (let k = 1; q && k <= 4; k++) {
         expect(q.blanks.includes('forgive') && q.bank?.includes('cease')).toBe(false);
         q = regenerateBlanks(q, k, mulberry32(seed * 31 + k));

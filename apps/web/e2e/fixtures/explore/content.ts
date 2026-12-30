@@ -2,7 +2,7 @@
  * The content of the synthetic "John tour (test)" badge of the e2e data directory, in the stepped format the module
  * builder reads (`scripts/explore/build-explore.mjs`: badges.json, sections/ and catalogs/). It lies over John 1-4, the
  * chapters the committed Bible fixture holds; the lines of the lists are invented plain words, not Bible text. The
- * catalog is empty (no names, no forms), so only the makers that need none are used. Built with `--skip-make-check`.
+ * catalog is empty (no names, no forms), so only the makers that need none are used; no blanks files, so blanks are picked from the open version, and no topics or hand-made slips. Built with `--skip-make-check`.
  */
 type Range = [number, number];
 
@@ -68,8 +68,8 @@ export function exploreFixtureContent() {
       meta: { key: s.key, group: s.group, required: s.required, minutes: steps.length * 5, steps: steps.length, reviewMinutes: 5, passages: [s.passage] },
       file: `kth.e2e.${s.key}.json`.replace('kth.', ''),
       data: {
-        format: 'explore-section/3', badge: 'kth.e2e', section: s.key, lang: 'en', revision: 1, title: s.title, summary: s.summary,
-        passages: [s.passage], keyVerses: s.keyVerses.map((v) => [v, v]), noBlank: [], connected: [], people: {}, quotes: [], steps,
+        format: 'explore-section/4', badge: 'kth.e2e', section: s.key, lang: 'en', revision: 1, title: s.title, summary: s.summary,
+        passages: [s.passage], keyVerses: s.keyVerses.map((v) => [v, v]), noBlank: [], connected: [], people: {}, quotes: [], steps, topics: [], slips: {},
         list: { type: 'events', items: s.lines.map(([text, v], i) => ({ key: `e${String(i + 1).padStart(2, '0')}`, text, verses: [v, v] })) },
         questions: [],
       },
@@ -81,7 +81,7 @@ export function exploreFixtureContent() {
       key: 'kth.e2e', version: 1, books: [43], title: { en: 'John tour (test)' }, art: 'e2e',
       groups: [{ key: 'overview', title: { en: 'Overview' } }, { key: 'early', title: { en: 'Early chapters' } }, { key: 'later', title: { en: 'Later chapters' } }],
       levels: [
-        { level: 1, electives: 2, groupMinimums: { early: 1, later: 1 }, stages: [stage(5, 'sections', 'bank', 1), stage(5, 'mixed', 'letters', 2), stage(5, 'book', 'none', 3)] },
+        { level: 1, electives: 2, groupMinimums: { early: 1, later: 1 }, stages: [stage(5, 'sections', 'tap', 1), stage(5, 'mixed', 'more', 2), stage(5, 'book', 'none', 3)] },
         { level: 2, electives: 4, stages: [stage(5, 'star', 'none', 3)] },
       ],
       sections: sections.map((s) => s.meta),

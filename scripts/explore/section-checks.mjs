@@ -1,4 +1,4 @@
-// The content rules for Explore section files (format "explore-section/3") and catalogs ("explore-catalog/1"),
+// The content rules for Explore section files (format "explore-section/4") and catalogs ("explore-catalog/1"),
 // see content-format.md and design-content.md section 6.
 //
 // One module, used by the module builder (build-explore.mjs), the standalone checker (validate-section.mjs) and
@@ -6,7 +6,8 @@
 // works with any SQLite binding. Its rules are those of round2/validate-content.mjs, which stays a standalone
 // copy; scripts/explore/make-check.mjs adds the rules that need the question makers.
 //
-//   checkSection(data, { fileName?, versesOf?, bibles?, meta?, limits? }) -> { errors, warnings, lines, stats }
+//   checkSection(data, { fileName?, versesOf?, bibles?, meta?, limits?, blanks?, blankBible? })
+//                                                                  -> { errors, warnings, lines, stats, blanks }
 //   checkCatalog(data, { fileName?, versesOf?, bibles?, limits? })        -> { errors, warnings, lines, stats }
 //
 //   versesOf  (abbr, start, end) -> [{ id, text }] in verse order, for the Bible versions in `bibles`.
@@ -15,8 +16,13 @@
 //   meta      the section's entry in badges.json: `passages` must equal it; `steps` is the planned step count;
 //             `minutes` (65 or more = a long section) and `required` set limits.
 //   limits    overrides of DEFAULT_LIMITS (shallow; `MAX` merges key by key).
+//   blanks    the text of the section's blanks file; null = it was looked for and is missing (a warning); absent = not looked for.
+//   blankBible the official Bible version the blanks and slips are in (default KJV); its text must be given by `versesOf`.
+//   `blanks` of the result: { verses: { id: [[at, word, weight]] }, slips: { id: [at] } }, what the builder writes.
 //
 // Every message is `<where>: <what>`.
+
+import { SLIP_NO_END, bare, flat, parseBlanks, parseSlips, slipEnd, tokensOf } from './blanks.mjs';
 
 export const STAGES = ['know', 'understand', 'connect', 'verses', 'check'];
 export const RECIPES = ['order', 'names', 'closer'];
@@ -28,6 +34,10 @@ export const DEFAULT_LIMITS = {
   LIST_MIN: 6,
   GROUP_MIN: 4,
   LONGEST_SHARE: 0.45,
+  TOPIC_MIN: 4,
+  TOPIC_TEXT: 60,
+  MATCH_LEFT: 30,
+  MATCH_RIGHT: 60,
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -38,6 +48,9 @@ export const fold = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[\
 export const words = (s) => fold(s).replace(/'/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const STOP = new Set(`between thus whatsoever whosoever upward also all after again among any because been behold being cannot every furthermore however indeed many much neither now thereby therefore thereof therein though until while wherefore wherein whereof whether within without yes a an and are art as at be been before but by did do does doth even every for forth from go had has hast hath have he her here him himself his how i in into is it its let like may me mine more my neither no nor not now o of off on one only or our out over own saith saying said say shall shalt she so spake spoke such than that the thee their them then there thereof these they thine thing things this those thou through thy to unto up upon us very was we were what when where which who whom whose whoso why will with ye yea yet you your`.split(' '));
 export const content = (s) => words(s).filter((w) => !STOP.has(w));
+/** A crude stem, enough to tell that "creates", "created" and "creating" are one word. */
+export const stem = (w) => { let x = w.length > 4 ? w.replace(/(ing|eth|est|ed|es|s)$/, '') : w; if (x.length > 3) x = x.replace(/e$/, ''); return x; };
+export const stems = (s) => new Set(content(s).map(stem));
 export const jaccard = (a, b) => { a = new Set(a); b = new Set(b); if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return n / (a.size + b.size - n); };
 export const ref = (id) => `${Math.floor(id / 1000) % 1000}:${id % 1000}`;
 
@@ -101,7 +114,7 @@ export function checkSection(d, opts = {}) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return { errors: ['file: not a JSON object'], warnings, lines: [], stats };
 
   // ---- head ----
-  if (d.format !== 'explore-section/3') err('file', `format is ${JSON.stringify(d.format)}, not "explore-section/3"`);
+  if (d.format !== 'explore-section/4') err('file', `format is ${JSON.stringify(d.format)}, not "explore-section/4"`);
   for (const k of ['badge', 'section', 'title', 'lang']) if (typeof d[k] !== 'string' || !d[k].trim()) err('file', `"${k}" is missing`);
   if (!/^[a-z0-9-]+$/.test(d.section ?? '')) err('file', 'section key may hold only a-z, 0-9 and "-"');
   if (!/^[a-z0-9.-]+$/.test(d.badge ?? '')) err('file', 'badge key may hold only a-z, 0-9, "." and "-"');
@@ -166,24 +179,29 @@ export function checkSection(d, opts = {}) {
     if (!range(e?.verses, w)) return;
     if (!inside(e.verses, pass)) err(w, 'lies outside the passage');
     const p = items[i - 1];
-    if (p?.verses && !e.unordered && !p.unordered) {
-      if (e.verses[0] < p.verses[0]) err(w, `comes before ${p.key} in the text; reorder, or mark it "unordered"`);
-      else if (e.verses[0] <= p.verses[1]) warn(w, `shares verses with ${p.key}: neither is asked by verse, and they are never compared`);
+    if (p?.verses && !e.unordered && !p.unordered && e.verses[0] < p.verses[0]) err(w, `comes before ${p.key} in the text; reorder, or mark it "unordered"`);
+    for (const x of items.slice(0, i)) {
+      if (!x?.verses || !e.verses) continue;
+      if (!e.unordered && !x.unordered && e.verses[0] <= x.verses[1] && x.verses[0] <= e.verses[1]) err(w, `shares verses with ${x.key}: lines of the list must not overlap`);
+      const a = new Set(content(x.text ?? '')), b = new Set(content(e.text ?? ''));
+      if (a.size && b.size && ([...a].every((t) => b.has(t)) || [...b].every((t) => a.has(t)))) err(w, `its words are all in ${x.key} ("${x.text}" / "${e.text}"): the lines overlap`);
+      else if (jaccard(a, b) > 0.7) warn(w, `reads much like ${x.key}`);
     }
-    for (const x of items.slice(0, i)) if (jaccard(content(x.text ?? ''), content(e.text ?? '')) > 0.7) warn(w, `reads much like ${x.key}`);
   });
 
   // ---- written questions ----
   const ids = new Set(), questions = Array.isArray(d.questions) ? d.questions : [];
   const limit = (meta?.minutes ?? 0) >= 65 ? 25 : 12;
-  let longest = 0;
+  let longest = 0, choices = 0;
   for (const q of questions) {
     const w = `question ${q?.id}`;
-    if (!/^q\d{3}$/.test(q?.id ?? '') || ids.has(q.id)) err(w, 'id must look like q001 and be used once');
+    const isMatch = q?.kind === 'match';
+    if (!(isMatch ? /^m\d\d$/ : /^q\d{3}$/).test(q?.id ?? '') || ids.has(q.id)) err(w, `id must look like ${isMatch ? 'm01' : 'q001'} and be used once`);
     ids.add(q?.id);
     if (!keys.has(q?.step)) err(w, `step "${q?.step}" does not exist`);
-    if (q?.kind !== 'choice') err(w, 'only choice questions are written now');
+    if (q?.kind !== 'choice' && !isMatch) err(w, 'only choice and match questions are written');
     if (![1, 2, 3].includes(q?.tier)) err(w, 'tier must be 1, 2 or 3');
+    if (q?.explain !== undefined && typeof q.explain !== 'boolean') err(w, '"explain" must be true or false');
     for (const r of q?.verses ?? []) if (range(r, w) && !inside(r, pass) && !inside(r, conn)) err(w, `${ref(r[0])} is neither in the passage nor connected`);
     if (!q?.verses?.length) err(w, 'no supporting verses');
     if ((q?.verses ?? []).some((r) => !inside(r, pass)) && !q.show) err(w, 'a question on a connected passage must show it');
@@ -191,6 +209,23 @@ export function checkSection(d, opts = {}) {
       const n = kjv(q.show[0], q.show[1]).length;
       if (n > MAX.showVerses) err(w, `shows ${n} verses`); else if (n > 3) warn(w, `shows ${n} verses; three or fewer read better`);
     }
+    if (isMatch) {
+      if (q.ask !== undefined) text(q.ask, MAX.ask, w, 'ask');
+      if (q.why !== undefined) text(q.why, MAX.why, w, 'why');
+      const pairs = Array.isArray(q.pairs) ? q.pairs : [];
+      if (pairs.length < 3 || pairs.length > 5 || !pairs.every((x) => Array.isArray(x) && x.length === 2)) { err(w, 'needs 3 to 5 pairs of [left, right]'); continue; }
+      pairs.forEach(([l, r]) => { text(l, 999, w, 'left side'); text(r, 999, w, 'right side'); });
+      if (pairs.some(([l, r]) => typeof l !== 'string' || typeof r !== 'string')) continue;
+      if (new Set(pairs.map(([l]) => words(l).join(' '))).size !== pairs.length) err(w, 'two left sides are the same');
+      if (new Set(pairs.map(([, r]) => words(r).join(' '))).size !== pairs.length) err(w, 'two right sides are the same');
+      pairs.forEach(([, r], i) => pairs.slice(0, i).forEach(([, o]) => { if (jaccard(content(o), content(r)) > 0.7) err(w, `right sides "${o}" and "${r}" are alike`); }));
+      for (const [l, r] of pairs) {
+        if (r.length > L.MATCH_RIGHT) err(w, `right side "${r}" is over ${L.MATCH_RIGHT} characters`);
+        if (l.length > L.MATCH_LEFT) err(w, `left side "${l}" is over ${L.MATCH_LEFT} characters`);
+      }
+      continue;
+    }
+    choices++;
     text(q?.ask, MAX.ask, w, 'ask'); text(q?.right, MAX.right, w, 'right'); text(q?.why, MAX.why, w, 'why');
     if (!Array.isArray(q?.wrong) || q.wrong.length !== 3) { err(w, 'needs exactly three wrong choices'); continue; }
     q.wrong.forEach((x) => text(x, MAX.wrong, w, 'wrong choice'));
@@ -200,10 +235,10 @@ export function checkSection(d, opts = {}) {
     if (String(q.right).length > 14 && String(q.right).length > (lens.reduce((a, b) => a + b) / 3) * 1.6) warn(w, 'right answer is much longer than the others');
     const leak = content(q.right).filter((x) => content(q.ask ?? '').includes(x) && !q.wrong.some((y) => content(y).includes(x)));
     if (leak.length) warn(w, `the question holds a word of the answer: ${leak.join(', ')}`);
-    for (const o of questions) if (o !== q && ids.has(o.id) && jaccard(content(`${o.ask} ${o.right}`), content(`${q.ask} ${q.right}`)) > 0.75) err(w, `repeats ${o.id}`);
+    for (const o of questions) if (o !== q && o.kind === 'choice' && ids.has(o.id) && jaccard(content(`${o.ask} ${o.right}`), content(`${q.ask} ${q.right}`)) > 0.75) err(w, `repeats ${o.id}`);
   }
   if (questions.length > limit) warn('questions', `${questions.length} written; ${limit} at most are wanted`);
-  if (questions.length > 5 && longest / questions.length > L.LONGEST_SHARE) warn('questions', `the right choice is the longest in ${longest} of ${questions.length}`);
+  if (choices > 5 && longest / choices > L.LONGEST_SHARE) warn('questions', `the right choice is the longest in ${longest} of ${choices}`);
 
   // ---- quotes ----
   for (const q of d.quotes ?? []) {
@@ -218,10 +253,133 @@ export function checkSection(d, opts = {}) {
     }
   }
 
+  // ---- blanks (the official version's blankable words) ----
+  const official = String(opts.blankBible ?? 'KJV').toUpperCase();
+  const officialText = have.includes(official);
+  const officialVerses = (a, z) => (officialText ? versesOf(official, a, z) : []);
+  const noBlank = (d.noBlank ?? []).filter((r) => Array.isArray(r) && r.length === 2);
+  const marked = { verses: {}, slips: {} };
+  const verseTexts = new Map(); // id -> official text, for the verses of the passage and the connected ranges
+  const textOfVerse = (id) => { if (!verseTexts.has(id)) verseTexts.set(id, officialVerses(id, id)[0]?.text); return verseTexts.get(id); };
+  const passageVerses = hasText || officialText ? pass.flatMap(([a, z]) => officialVerses(a, z)) : [];
+  if (opts.blanks === null) warn('blanks', 'has no blanks file: words to hide are picked from the open version, not from the official one');
+  if (typeof opts.blanks === 'string') {
+    const parsed = parseBlanks(opts.blanks);
+    for (const e of parsed.errors) err(`blanks line ${e.line}${e.id ? ` (${ref(e.id)})` : ''}`, e.message);
+    const markedVerses = [];
+    for (const l of parsed.lines) {
+      const w = `blanks ${ref(l.id)}`;
+      if (!inside([l.id, l.id], pass) && !inside([l.id, l.id], conn)) { err(w, 'is neither in the passage nor connected'); continue; }
+      if (inside([l.id, l.id], noBlank)) { if (l.marks.length) err(w, 'has marks in a noBlank verse'); continue; }
+      if (officialText) {
+        const want = textOfVerse(l.id);
+        const got = l.tokens.join(' ');
+        if (want === undefined) { err(w, `does not exist in the ${official}`); continue; }
+        if (flat(want) !== got) {
+          const a = tokensOf(want), b = l.tokens;
+          const at = a.findIndex((t, i) => t !== b[i]);
+          err(w, `text is not the ${official} word for word${at >= 0 ? ` (at word ${at + 1}: "${b[at] ?? ''}" for "${a[at]}")` : ' (it is longer)'}`);
+          continue;
+        }
+      }
+      if (l.marks.length) { marked.verses[l.id] = l.marks.map((m) => [m.at, m.word, m.weight]); markedVerses.push(l); }
+    }
+    stats.blankLines = markedVerses.length;
+    if (officialText) {
+      const required = meta?.required === true, big = passageVerses.length > 150;
+      const keyIds = new Set(key.map((v) => v.id));
+      for (const v of passageVerses) {
+        const n = words(v.text).length, got = marked.verses[v.id]?.length ?? 0;
+        if (keyIds.has(v.id)) { if (n >= 12 && got < 5) warn(`blanks ${ref(v.id)}`, `key verse of ${n} words has ${got} marks; 5 or more are wanted`); continue; }
+        if (!required && !big && n >= 8 && got < 3 && !inside([v.id, v.id], noBlank)) warn(`blanks ${ref(v.id)}`, `verse of ${n} words has ${got} marks; 3 or more are wanted`);
+      }
+      if (big && markedVerses.length < 60) warn('blanks', `${markedVerses.length} verses are marked; 60 or more are wanted in a section of ${passageVerses.length} verses`);
+    }
+  }
+
+  // ---- slips (hand-made cuts of long verses) ----
+  if (d.slips !== undefined && (!d.slips || typeof d.slips !== 'object' || Array.isArray(d.slips))) err('slips', 'must be an object of verse id to text');
+  for (const [vid, str] of Object.entries(d.slips && typeof d.slips === 'object' && !Array.isArray(d.slips) ? d.slips : {})) {
+    const id = Number(vid), w = `slips ${Number.isInteger(id) ? ref(id) : vid}`;
+    if (!Number.isInteger(id) || typeof str !== 'string') { err(w, 'needs a verse id and a text with bars'); continue; }
+    if (!inside([id, id], pass) && !inside([id, id], conn)) { err(w, 'is neither in the passage nor connected'); continue; }
+    const sl = parseSlips(str);
+    if (sl.pieces.some((p) => p.length === 0)) { err(w, 'has an empty slip'); continue; }
+    const n = sl.pieces.length;
+    if (n < 6 || n > 12) err(w, `${n} slips; 6 to 12 are wanted`);
+    for (const p of sl.pieces) {
+      if (p.length > 6) err(w, `a slip of ${p.length} words ("${p.join(' ')}"); 1 to 6 are allowed`);
+      else if (p.length < 2 || p.length > 5) warn(w, `a slip of ${p.length} word${p.length === 1 ? '' : 's'} ("${p.join(' ')}"); 2 to 5 read best`);
+      if (SLIP_NO_END.has(slipEnd(p))) err(w, `slip "${p.join(' ')}" ends in "${slipEnd(p)}"`);
+    }
+    if (officialText) {
+      const want = textOfVerse(id);
+      if (want === undefined) { err(w, `does not exist in the ${official}`); continue; }
+      const a = tokensOf(want), b = sl.tokens;
+      if (a.join(' ') !== b.join(' ')) { const at = a.findIndex((t, i) => t !== b[i]); err(w, `is not the ${official} word for word${at >= 0 ? ` (at word ${at + 1}: "${b[at] ?? ''}" for "${a[at]}")` : ' (it is longer)'}`); continue; }
+      if (a.length <= 12) warn(w, `verse of ${a.length} words is cut by rule: hand-made slips are for longer verses`);
+    }
+    marked.slips[id] = sl.cuts;
+  }
+  if (officialText) {
+    for (const v of key) {
+      const n = words(v.text).length;
+      if (n >= 13 && n <= 45 && !d.slips?.[v.id]) warn(`slips ${ref(v.id)}`, `key verse of ${n} words has no hand-made slips`);
+    }
+  }
+
+  // ---- topics ----
+  const topics = Array.isArray(d.topics) ? d.topics : [];
+  if (d.topics !== undefined && !Array.isArray(d.topics)) err('topics', 'must be a list');
+  if (topics.length < L.TOPIC_MIN) warn('topics', `${topics.length} topics; ${L.TOPIC_MIN} or more are wanted`);
+  const topicKeys = new Set(), topicTexts = [];
+  const passIds = officialText || hasText ? new Set(pass.flatMap(([a, z]) => (officialText ? officialVerses(a, z) : kjv(a, z)).map((v) => v.id))) : null;
+  for (const t of topics) {
+    const w = `topic ${t?.key}`;
+    if (!/^t\d\d$/.test(t?.key ?? '') || topicKeys.has(t.key)) err(w, 'key must look like t01 and be used once');
+    topicKeys.add(t?.key);
+    if (typeof t?.text !== 'string' || !t.text.trim()) err(w, 'text is empty');
+    else {
+      text(t.text, 999, w, 'text');
+      if (t.text.length > L.TOPIC_TEXT) err(w, `text is ${t.text.length} characters; the limit is ${L.TOPIC_TEXT}`);
+      for (const o of topicTexts) if (words(o.text).join(' ') === words(t.text).join(' ') || jaccard(content(o.text), content(t.text)) > 0.7) err(w, `reads like ${o.key}: "${o.text}"`);
+      topicTexts.push({ key: t.key, text: t.text });
+    }
+    const idList = (name, min) => {
+      const v = t?.[name];
+      if (!Array.isArray(v) || !v.every(Number.isInteger)) { err(w, `"${name}" must be a list of verse ids`); return []; }
+      if (v.length < min) err(w, `"${name}" needs ${min} or more verses`);
+      if (new Set(v).size !== v.length) err(w, `"${name}" names a verse twice`);
+      for (const id of v) {
+        if (!inside([id, id], pass)) err(w, `${ref(id)} in "${name}" lies outside the passage`);
+        else if (passIds && !passIds.has(id)) err(w, `${ref(id)} in "${name}" does not exist`);
+      }
+      return v;
+    };
+    const eligible = idList('verses', 1), also = idList('also', 0);
+    for (const id of eligible) {
+      if (inside([id, id], noBlank)) err(w, `${ref(id)} is a noBlank verse: it cannot be the answer`);
+      if (also.includes(id)) err(w, `${ref(id)} is in both "verses" and "also"`);
+    }
+    if (!officialText && !hasText) continue;
+    const textOf = (id) => (officialText ? textOfVerse(id) : kjv(id, id)[0]?.text);
+    const mine = stems(t.text ?? '');
+    const shares = (id) => { const vs = stems(textOf(id) ?? ''); return [...mine].filter((x) => vs.has(x)).length >= 2; };
+    const usable = eligible.filter((id) => textOf(id) !== undefined);
+    if (usable.length && usable.every(shares)) err(w, `every verse that may be the answer shares two or more words with the topic ("${t.text}"): the answer is given away; put the obvious verses in "also"`);
+    else for (const id of usable) if (shares(id)) warn(w, `${ref(id)} shares two or more words with the topic: it gives the answer away`);
+    for (const id of usable) { const n = words(textOf(id)).length; if (n > 45) warn(w, `${ref(id)} has ${n} words; a verse of 45 or fewer reads better as a choice`); }
+    if (passIds) {
+      const skip = new Set([...eligible, ...also]);
+      const spare = [...passIds].filter((id) => !skip.has(id) && !inside([id, id], noBlank) && (() => { const n = words(textOf(id) ?? '').length; return n >= 3 && n <= 45; })());
+      if (spare.length < 3) err(w, `only ${spare.length} other verses can be wrong choices; 3 are needed`);
+    }
+  }
+
   const lines = [`${d.badge}/${d.section}: ${stats.verseCount ?? '?'} verses, ${steps.length} steps, ${items.length} ${d.list?.type ?? 'list items'}, ${questions.length} written`];
   if (!hasText) lines.push('  note: no Bible text was given, so these were not checked: that verses exist, key verses, step coverage, shown verses, quote wording');
-  Object.assign(stats, { steps: steps.length, written: questions.length, listItems: items.length, minutes: meta?.minutes });
-  return { errors, warnings: [...new Set(warnings)], lines, stats };
+  Object.assign(stats, { steps: steps.length, written: questions.length, listItems: items.length, minutes: meta?.minutes, topics: topics.length });
+  return { errors, warnings: [...new Set(warnings)], lines, stats, blanks: marked };
 }
 
 export function checkCatalog(d, opts = {}) {

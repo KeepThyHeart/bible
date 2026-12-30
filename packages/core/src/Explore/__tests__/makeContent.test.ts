@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ChoicePlay, PlayQuestion, SequencePlay } from '../play';
-import { after, before, first, last, order, tells, which_verse } from '../make/list';
-import { name, number } from '../make/gap';
-import { next } from '../make/next';
-import { pieces } from '../make/pieces';
+import { order } from '../make/list';
+import { number } from '../make/gap';
 import { placeQ, whoSaidQ } from '../make/choice';
 import { blanksQ } from '../make/blanks';
-import { oddQ, verseOrderQ } from '../make/order';
-import { fold, hash3, numbersIn } from '../make/lex';
+import { verseOrderQ } from '../make/order';
+import { hash3, numbersIn } from '../make/lex';
 import { promptsFrom, ENGLISH_PROMPTS } from '../make/prompts';
 import { makeForStep } from '../make/recipes';
 import { makeBadgeReview, makeSectionReview, replaySeed } from '../make/reviews';
@@ -31,52 +29,6 @@ async function ask<T>(f: (m: Awaited<ReturnType<typeof maker>>) => T | null, o: 
 }
 
 describe('guards of the gap makers (name, number)', () => {
-  it('never offers the same person under another name (alias)', async () => {
-    const qs = await ask((m) => name(m, rg(7), ['person']));
-    expect(qs.length).toBeGreaterThan(5);
-    for (const q of qs) { expect(right(q)).toBe('Dorik'); expect(wrongs(q)).not.toContain('Arkon'); }
-  });
-
-  it('never offers a kin entry (rain / flood)', async () => {
-    const qs = await ask((m) => name(m, rg(3), ['thing']));
-    expect(qs.length).toBeGreaterThan(5);
-    for (const q of qs) { expect(right(q)).toBe('rain'); expect(wrongs(q)).not.toContain('flood'); expect(q.id).toBe(`name.${id(3)}.rain`); }
-  });
-
-  it('never offers an entry that also stands in the verse', async () => {
-    const qs = await ask((m) => name(m, rg(5), ['thing']));
-    expect(qs.length).toBeGreaterThan(5);
-    for (const q of qs) for (const w of wrongs(q)) expect(['flood', 'sea']).not.toContain(w);
-  });
-
-  it('keeps grammar: plural answers get plural choices only', async () => {
-    const qs = (await ask((m) => name(m, rg(2), ['thing']))).filter((q) => right(q) === 'sons');
-    expect(qs.length).toBeGreaterThan(3);
-    for (const q of qs) expect([...wrongs(q)].sort()).toEqual(['brethren', 'daughters', 'servants']);
-  });
-
-  it('keeps grammar: after "an" only words that fit, after "a" none that start with a vowel', async () => {
-    const an = (await ask((m) => name(m, rg(9), ['thing']))).filter((q) => right(q) === 'axe');
-    expect(an.length).toBeGreaterThan(3);
-    for (const q of an) for (const w of wrongs(q)) expect(w).toMatch(/^[aeiou]/);
-    const a = (await ask((m) => name(m, rg(7), ['thing']))).filter((q) => right(q) === 'window');
-    expect(a.length).toBeGreaterThan(3);
-    for (const q of a) for (const w of wrongs(q)) expect(w).not.toMatch(/^[aeiou]/);
-  });
-
-  it('never makes a gap of a word with a capital inside the sentence (a title of God)', async () => {
-    expect(await ask((m) => name(m, rg(10), ['thing']))).toEqual([]);
-  });
-
-  it('hides all copies of the form and shows one gap per copy', async () => {
-    const q = (await ask((m) => name(m, rg(3), ['thing'])))[0]!;
-    expect(passageText(q)).toContain('on the earth');
-    const n = (await ask((m) => number(m, rg(3))))[0]!;
-    expect(passageText(n).match(/_____/g)).toHaveLength(2);
-    expect(right(n)).toBe('40');
-    expect(wrongs(n)).not.toContain('40');
-  });
-
   it('numbers: always digits, wrong ones near and never in the verse', async () => {
     const qs = await ask((m) => number(m, rg(8)));
     expect(qs.length).toBeGreaterThan(5);
@@ -97,11 +49,6 @@ describe('guards of the gap makers (name, number)', () => {
     expect(q.typed).toEqual(expect.arrayContaining(['150', 'an hundred and fifty']));
   });
 
-  it('names: typed form accepts every form of the entry', async () => {
-    const q = (await ask((m) => name(m, rg(11), ['thing', 'person']), {}, { harder: true })).find((x) => x.id.endsWith('.corad')) as ChoicePlay;
-    expect(q.mode).toBe('typed');
-    expect(q.typed).toEqual(['Corad']);
-  });
 });
 
 describe('numbers are read from the text', () => {
@@ -119,37 +66,6 @@ describe('numbers are read from the text', () => {
 });
 
 describe('guards of the text makers', () => {
-  it('alike verses are never offered against each other (next)', async () => {
-    const qs = await ask((m) => next(m, rg(3)));
-    expect(qs.length).toBeGreaterThan(5);
-    for (const q of qs) {
-      expect(right(q)).toMatch(/^Corad said/);
-      for (const w of wrongs(q)) expect(w).not.toMatch(/^Make ready/); // verse 5 repeats verse 4
-      expect(q.id).toBe(`next.${id(3)}`);
-    }
-  });
-
-  it('the right answer of next is the very next verse and openings stop at punctuation', async () => {
-    const qs = await ask((m) => next(m, rg(1, 12)));
-    for (const q of qs) {
-      const at = Number(q.id.split('.')[1]) - id(0);
-      const opening = right(q).replace(/ …$/, '');
-      expect(TEXT[at + 1]!.toLowerCase().startsWith(opening.toLowerCase().slice(0, 12))).toBe(true);
-      expect(wrongs(q).every((w) => !/\b(of the|of a|and the)$/i.test(w.replace(/ …$/, '')))).toBe(true);
-    }
-  });
-
-  it('pieces: 3-5 pieces cut at punctuation, none under 3 words joined to their neighbor', async () => {
-    const qs = await ask((m) => pieces(m, rg(4)));
-    expect(qs.length).toBeGreaterThan(0);
-    for (const q of qs) {
-      expect(q.items.length).toBeGreaterThanOrEqual(3);
-      expect(q.items.length).toBeLessThanOrEqual(5);
-      expect(q.items.join(' ').replace(/[,]/g, '')).toBe(TEXT[4]!.replace(/[,.]/g, ''));
-      expect(q.items.every((p) => p.split(' ').length >= 3)).toBe(true);
-    }
-  });
-
   it('place: never shows a noPlace verse; blanks still may', async () => {
     const base = env();
     const section = { ...base.section, noPlace: rg(1, 6) };
@@ -193,19 +109,6 @@ describe('guards of the text makers', () => {
     // A quote that names its speaker is skipped.
     const named = await ask((m) => whoSaidQ(m, rg(1, 12)), { quotes: [{ key: 's1', section: 'one', verseId: id(5), speaker: 'corad', texts: { [UUID]: 'Corad, make ready the ark' } }] });
     expect(named).toEqual([]);
-  });
-
-  it('blanks: 2-4 content words, far apart, none twice, bank words from nearby verses and not from the verse', async () => {
-    const qs = await ask((m) => blanksQ(m, rg(1, 12), 'bank'));
-    expect(qs.length).toBeGreaterThan(10);
-    for (const q of qs) {
-      expect(q.blanks.length).toBeGreaterThanOrEqual(2);
-      expect(q.blanks.length).toBeLessThanOrEqual(4);
-      expect(new Set(q.blanks.map(fold)).size).toBe(q.blanks.length);
-      const verse = TEXT[Number(q.id.split('.')[1]) - id(0)]!.toLowerCase();
-      for (const extra of (q.bank ?? []).filter((w) => !q.blanks.includes(w))) expect(verse).not.toContain(extra.toLowerCase());
-      expect(q.id).toMatch(/^blanks\.\d+\.bank$/);
-    }
   });
 
   it('blanks: the verse help hides every word and only in verses of 25 words or fewer', async () => {
@@ -253,25 +156,6 @@ describe('guards of the text makers', () => {
     }
   });
 
-  it('odd: three verses of the section and one from another section, not alike', async () => {
-    const e = env();
-    const other = { ...e, badge: { def: { sections: [{ key: 'one', required: false, sortOrder: 1, ranges: rg(1, 12) }, { key: 'far', required: false, sortOrder: 2, ranges: [{ start: 1005001, end: 1005003 }] }] } } as never };
-    const port = {
-      async getChapter(t: string, b: number, c: number) {
-        if (c === 5) return [1, 2, 3].map((v) => ({ id: 1005000 + v, book: 1, chapter: 5, verse: v, text: `Far away the herdsmen of the hills gathered stones for a wall number ${v} beside the valley road` }));
-        return textPort().getChapter(t, b, c);
-      },
-    };
-    const { VerseStore } = await import('../make/rich');
-    const { Maker } = await import('../make/maker');
-    const store = new VerseStore(port, 'TEST');
-    await store.ensure([...other.section.ranges, { start: 1005001, end: 1005003 }]);
-    const q = oddQ(new Maker({ ...other, text: port }, store, { seed: 3 }), rg(1, 12));
-    expect(q).not.toBeNull();
-    expect(q!.options).toHaveLength(4);
-    expect(q!.options.filter((o) => o.text.startsWith('Far away'))).toHaveLength(1);
-    expect(q!.options[q!.correct]!.text).toMatch(/^Far away/);
-  });
 });
 
 describe('list makers', () => {
@@ -281,65 +165,10 @@ describe('list makers', () => {
 
   it('never compares lines that share verses', async () => {
     const run = async (f: (m: Awaited<ReturnType<typeof maker>>) => PlayQuestion | null) => ask(f, { items: overlapping });
-    const subjects = new Map(overlapping.map((x) => [x[0], x]));
-    for (const q of await run((m) => tells(m, rg(1, 12)))) {
-      const s = subjects.get(q.id.split('.')[1]!)!;
-      for (const w of wrongs(q)) expect(apartFrom(s, byText.get(w)!)).toBe(true);
-    }
-    for (const maker of [after, before]) {
-      const qs = await run((m) => maker(m, rg(1, 12)));
-      expect(qs.length).toBeGreaterThan(5);
-      for (const q of qs) {
-        const s = subjects.get(q.id.split('.')[1]!)!;
-        const r = byText.get(right(q))!;
-        for (const w of wrongs(q)) { const x = byText.get(w)!; expect(apartFrom(s, x)).toBe(true); expect(apartFrom(r, x)).toBe(true); }
-        expect(apartFrom(s, r)).toBe(true);
-      }
-    }
     for (const q of await run((m) => order(m, rg(1, 12)))) {
       const lines = (q as SequencePlay).items.map((t) => byText.get(t)!);
       lines.forEach((l, i) => { if (i) expect(apartFrom(lines[i - 1]!, l)).toBe(true); });
     }
-  });
-
-  it('anchors belong to no other line; tells and which_verse show the verse and the line', async () => {
-    const qs = await ask((m) => tells(m, rg(1, 12)));
-    expect(qs.length).toBeGreaterThan(5);
-    for (const q of qs) {
-      expect(q.id).toMatch(/^tells\.e\d\d$/);
-      expect(choices(q)).toHaveLength(4);
-      expect(right(q)).toBe(ITEMS.find((x) => x[0] === q.id.split('.')[1])![1]);
-    }
-    const wv = await ask((m) => which_verse(m, rg(1, 12)));
-    for (const q of wv) {
-      const [, , a] = ITEMS.find((x) => x[0] === q.id.split('.')[1])!;
-      expect(TEXT[a]!.startsWith(right(q).slice(0, 15))).toBe(true);
-      expect(q.choicesRich).toHaveLength(4);
-      for (const w of choices(q)) expect(w.split(' ').length).toBeLessThanOrEqual(28);
-    }
-  });
-
-  it('after asks once per pair in one direction; harder asks "two after" and keeps the line in between as a wrong choice', async () => {
-    const m = await maker();
-    const q1 = after(m, rg(1, 12));
-    expect(q1!.id).toMatch(/^after\.e\d\d$/);
-    const two = await ask((x) => after(x, rg(1, 12)), {}, { harder: true });
-    expect(two.length).toBeGreaterThan(5);
-    for (const q of two) {
-      expect(q.id).toMatch(/^after\.e\d\d\.two$/);
-      expect(q.prompt).toBe('after2.events');
-      const i = ITEMS.findIndex((x) => x[0] === q.id.split('.')[1]);
-      expect(right(q)).toBe(ITEMS[i + 2]![1]);
-      expect(wrongs(q)).toContain(ITEMS[i + 1]![1]);
-    }
-  });
-
-  it('first and last together stay at a third of the list per section', async () => {
-    const m = await maker();
-    const got: PlayQuestion[] = [];
-    for (let k = 0; k < 12; k++) { m.startStep(); const q = k % 2 ? first(m, rg(1, 12)) : last(m, rg(1, 12)); if (q) got.push(q); }
-    expect(got.length).toBeLessThanOrEqual(Math.max(2, Math.ceil(ITEMS.length / 3)));
-    expect(got.length).toBeGreaterThan(0);
   });
 
   it('order: 3-4 lines in list order, 5 cards when harder', async () => {
@@ -349,13 +178,11 @@ describe('list makers', () => {
   });
 
   it('thoughts use the thoughts prompts; lines the language lacks make no list questions', async () => {
-    const q = tells(await maker({ list: list(ITEMS, 'thoughts') }), rg(1, 12));
-    expect(q!.prompt).toBe('tells.thoughts');
-    expect(q!.ask).toBe(ENGLISH_PROMPTS['tells.thoughts']);
+    const q = order(await maker({ list: list(ITEMS, 'thoughts') }), rg(1, 12));
+    expect(q!.prompt).toBe('order.thoughts');
+    expect(q!.ask).toBe(ENGLISH_PROMPTS['order.thoughts']);
     const untranslated = { type: 'events' as const, items: list().items.map((x, i) => ({ ...x, text: i === 2 ? undefined : x.text })) };
-    const m = await maker({ list: untranslated });
-    expect(tells(m, rg(1, 12))).toBeNull();
-    expect(after(m, rg(1, 12))).toBeNull();
+    expect(order(await maker({ list: untranslated }), rg(1, 12))).toBeNull();
   });
 });
 
@@ -377,11 +204,6 @@ describe('divine name in rich text', () => {
     expect(plain(runs)).toBe(TEXT[11]);
     expect(runs.find((r) => r.s === 'divine_name')?.t).toBe('Lord');
     expect(runs.filter((r) => !r.s).map((r) => r.t).join('')).not.toMatch(/Lord/);
-    // Through a question that shows the verse.
-    const port = textPort({ [id(11)]: { spans } });
-    const q = (await ask((m) => name(m, rg(11), ['person']), { text: port })).find((x) => x.id.endsWith('.corad'))!;
-    expect((q as ChoicePlay).passage!.some((r) => r.s === 'divine_name' && r.t === 'Lord')).toBe(true);
-    expect((q as ChoicePlay).passage!.filter((r) => !r.s).map((r) => r.t).join('')).not.toMatch(/Lord|LORD/);
   });
 
   it('BSB: LORD in capitals with no span is marked too', () => {
@@ -416,9 +238,9 @@ describe('a step', () => {
     const all: PlayQuestion[] = [];
     for (const s of STEPS) all.push(...(await makeForStep({ ctx: env(), step: s as MakeStep, seed: 2 })));
     for (const q of all) {
-      expect(q.id).toMatch(/^(name\.\d+\.[a-z]+|number\.\d+\.n-\d+(th)?|next\.\d+|tells\.e\d+|which_verse\.e\d+|after\.e\d+(\.two)?|before\.e\d+|first\.e\d+|last\.e\d+|order\.(e\d+-)*e\d+|blanks\.\d+\.(bank|letters|none|verse)|pieces\.\d+|place\.\d+|who_said\.s\d+|verse_order\.(\d+-)*\d+|odd\.[a-z]+\.\d+)$/);
+      expect(q.id).toMatch(/^(number\.\d+\.n-\d+(th)?|order\.(e\d+-)*e\d+|blanks\.\d+\.(tap|more)\.[123]|blanks\.\d+\.(none|verse)|slips\.\d+\.[12]|topic\.[\w-]+\.\d+|furthest\.(\d+-){3}\d+|place\.\d+|who_said\.s\d+|verse_order\.(\d+-)*\d+)$/);
     }
-    expect(new Set(all.map((q) => q.maker)).size).toBeGreaterThan(8);
+    expect(new Set(all.map((q) => q.maker)).size).toBeGreaterThan(3);
   });
 
   it('fills a know step with 8 or more questions (written ones count first)', async () => {
@@ -453,43 +275,39 @@ describe('a step', () => {
     for (const n of answers.values()) expect(n).toBeLessThanOrEqual(3);
   });
 
-  it('a version without forms makes no name questions and still fills its steps', async () => {
+  it('a version without forms makes no number or who_said gaps and still fills its steps', async () => {
     const bare = ENTRIES.map((e) => ({ ...e, forms: e.forms[UUID] ? { 'other-bible': e.forms[UUID] } : {} }));
     const ctx = env({ entries: bare as never, formsFallback: false });
     for (const s of ['a', 'b', 'c', 'd', 'order', 'check']) {
       const qs = await makeForStep({ ctx, step: stepOf(s), seed: 3 });
-      expect(qs.some((q) => q.maker === 'name'), s).toBe(false);
       expect(qs.length, s).toBeGreaterThanOrEqual(6);
     }
-    // A version of the catalog's language with no rows tries every known form.
-    const tried = await makeForStep({ ctx: env({ entries: bare as never, formsFallback: true }), step: stepOf('a'), seed: 3 });
-    expect(tried.some((q) => q.maker === 'name')).toBe(true);
   });
 
   it('a section with no list text makes no list questions; with no catalog no name or number questions', async () => {
     const noList = await makeForStep({ ctx: env({ list: undefined }), step: stepOf('c'), seed: 1 });
     expect(noList.length).toBeGreaterThan(4);
-    expect(noList.every((q) => !['tells', 'which_verse', 'after', 'before', 'first', 'last', 'order'].includes(q.maker!))).toBe(true);
+    expect(noList.every((q) => !['order'].includes(q.maker!))).toBe(true);
     const noCatalog = await makeForStep({ ctx: env({ catalog: undefined }), step: stepOf('c'), seed: 1 });
-    expect(noCatalog.every((q) => !['name', 'number', 'who_said'].includes(q.maker!))).toBe(true);
+    expect(noCatalog.every((q) => !['number', 'who_said'].includes(q.maker!))).toBe(true);
   });
 
-  it('verses steps use the key verses: help (bank, pieces, letters) and memory (letters, none, whole verse)', async () => {
-    const help = await makeForStep({ ctx: env(), step: stepOf('verses'), seed: 1 });
+  it('verses steps use the key verses: help (tap, slips) and memory (more, slips, none)', async () => {
+    const help = await makeForStep({ ctx: env(), step: { ...stepOf('verses'), recipe: 'help' }, seed: 1 });
     expect(help.length).toBeGreaterThan(2);
     expect(help[0]!.maker).toBe('blanks');
-    const memory = await makeForStep({ ctx: env(), step: stepOf('memory'), seed: 1 });
+    const memory = await makeForStep({ ctx: env(), step: { ...stepOf('memory'), recipe: 'memory' }, seed: 1 });
     const helps = memory.filter((q) => q.form === 'blanks').map((q) => (q as { help: string }).help);
-    expect(helps).toEqual(expect.arrayContaining(['letters']));
-    expect(helps.indexOf('letters')).toBeLessThan(helps.indexOf('none') === -1 ? 99 : helps.indexOf('none'));
+    expect(helps).toEqual(expect.arrayContaining(['more']));
+    expect(helps.indexOf('more')).toBeLessThan(helps.indexOf('none') === -1 ? 99 : helps.indexOf('none'));
   });
 
-  it('harder questions ask typed names, two after, five cards, wrong choices from the four nearest', async () => {
+  it('harder questions ask five cards and typed numbers', async () => {
     const hard = [...(await makeForStep({ ctx: env(), step: stepOf('a'), seed: 1, harder: true })), ...(await makeForStep({ ctx: env(), step: stepOf('order'), seed: 1, harder: true }))];
     expect(hard.length).toBeGreaterThan(8);
     expect(hard.some((q) => q.maker === 'order' && (q as SequencePlay).items.length === 5)).toBe(true);
     for (const q of hard) {
-      if (q.maker === 'name' || q.maker === 'number') expect((q as ChoicePlay).mode).toBe('typed');
+      if (q.maker === 'number') expect((q as ChoicePlay).mode).toBe('typed');
       if (q.maker === 'order') expect((q as SequencePlay).items.length).toBeGreaterThanOrEqual(3);
       if (q.form === 'choice' || q.form === 'blanks') expect(q.harder).toBe(true);
     }
@@ -504,22 +322,19 @@ describe('reviews and replays', () => {
       expect(qs.length, `part ${part}`).toBeGreaterThan(4);
       for (const q of qs) {
         const [m, a, b] = q.id.split('.');
-        if (['name', 'blanks', 'number', 'next', 'pieces', 'place'].includes(m!)) {
-          expect(hash3(a!), q.id).toBe(part);
-          if (m === 'name') expect(hash3(b!), q.id).toBe(part);
-        }
-        if (['tells', 'which_verse', 'after', 'before', 'first', 'last'].includes(m!)) expect(hash3(a!), q.id).toBe(part);
+        if (['blanks', 'slips', 'number', 'place'].includes(m!)) expect(hash3(a!), q.id).toBe(part);
+        void b;
         if (m === 'order') for (const k of a!.split('-')) expect(hash3(k), q.id).toBe(part);
-        seen[part]!.push(q.id);
+        if (m !== 'furthest') seen[part]!.push(q.id);
       }
     }
     expect(seen[0]!.filter((i) => seen[1]!.includes(i) || seen[2]!.includes(i))).toEqual([]);
     expect(seen[1]!.filter((i) => seen[2]!.includes(i))).toEqual([]);
   });
 
-  it('a section review is harder: typed names, blanks without help', async () => {
+  it('a section review is harder: blanks with the more help or none', async () => {
     const qs = await makeSectionReview({ ctx: env(), seed: 7, part: 0, seconds: 600 });
-    for (const q of qs) { expect(q.harder).toBe(true); if (q.form === 'blanks') expect(q.help).toBe('none'); }
+    for (const q of qs) { expect(q.harder).toBe(true); if (q.form === 'blanks') expect(['more', 'none']).toContain(q.help); }
   });
 
   it('a replay is a new seed and asks other things', async () => {
@@ -529,18 +344,18 @@ describe('reviews and replays', () => {
     expect(a.map((q) => q.id)).not.toEqual(b.map((q) => q.id));
   });
 
-  it('badge reviews: sections (word bank), mixed (first letters), book (no help, lines of different sections)', async () => {
+  it('badge reviews: sections (tap), mixed (more), book (more or none, lines of different sections)', async () => {
     // Five sections of the badge, each with its own two lines, so lines of different sections do not share verses.
     const sections = ['one', 'two', 'three', 'four', 'five'].map((key, k) => env({ section: { ...env().section, key }, items: ITEMS.slice(k * 2, k * 2 + 2) }));
     const s = await makeBadgeReview({ stage: 'sections', sections, seed: 1, seconds: 900 });
-    expect(s.some((q) => q.form === 'blanks' && q.help === 'bank')).toBe(true);
+    expect(s.some((q) => q.form === 'blanks' && q.help === 'tap')).toBe(true);
     const mixed = await makeBadgeReview({ stage: 'mixed', sections, seed: 1, seconds: 900 });
-    expect(mixed.filter((q) => q.form === 'blanks').every((q) => q.form === 'blanks' && q.help === 'letters')).toBe(true);
-    expect(new Set(mixed.map((q) => q.maker)).size).toBeGreaterThan(5);
+    expect(mixed.filter((q) => q.form === 'blanks').every((q) => q.form === 'blanks' && q.help === 'more')).toBe(true);
+    expect(new Set(mixed.map((q) => q.maker)).size).toBeGreaterThan(3);
     const book = await makeBadgeReview({ stage: 'book', sections, seed: 1, seconds: 900 });
-    expect(book.filter((q) => q.form === 'blanks').every((q) => q.form === 'blanks' && q.help === 'none')).toBe(true);
-    for (const q of book.filter((x) => x.maker === 'name' || x.maker === 'number')) expect((q as ChoicePlay).mode).toBe('typed');
-    const lines = book.filter((q) => q.id.startsWith('order.') || q.id.startsWith('first.') || q.id.startsWith('last.'));
+    expect(book.filter((q) => q.form === 'blanks').every((q) => ['more', 'none'].includes(q.help))).toBe(true);
+    for (const q of book.filter((x) => x.maker === 'number')) expect((q as ChoicePlay).mode).toBe('typed');
+    const lines = book.filter((q) => q.id.startsWith('order.'));
     expect(lines.length).toBeGreaterThan(0);
     for (const q of lines.filter((x) => x.id.startsWith('order.'))) {
       const keys = q.id.slice(6).split('-');

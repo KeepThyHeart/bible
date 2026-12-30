@@ -43,6 +43,7 @@ export function materialize(q: WrittenQuestion, ctx: MaterializeContext): PlayQu
     tier: q.tier,
     verses: q.data.verses,
     ...(b.why ? { why: b.why } : {}),
+    ...(q.data.explain ? { explain: true as const } : {}),
     ...(ctx.shown && ctx.shown.length > 0 ? { show: ctx.shown } : {}),
   };
   switch (q.kind) {
@@ -76,9 +77,10 @@ export function materialize(q: WrittenQuestion, ctx: MaterializeContext): PlayQu
       return out;
     }
     case 'match': {
-      if (!b.ask || !b.pairs || b.pairs.length < 2) return null;
+      // The made model has no written ask: the page words it from the prompt id.
+      if (!b.pairs || b.pairs.length < 2) return null;
       const pairs = b.pairs.map((p) => [p[0], p[1]] as [string, string]);
-      const out: MatchPlay = { ...base, form: 'match', kind: 'match', ask: b.ask, pairs: shuffled(pairs, ctx.rng) };
+      const out: MatchPlay = { ...base, form: 'match', kind: 'match', ask: b.ask ?? '', ...(b.ask ? {} : { prompt: 'match' }), pairs: shuffled(pairs, ctx.rng) };
       if (ctx.help === 'spareRight') {
         const own = new Set(pairs.map((p) => p[1]));
         const pool = [...new Set(ctx.rightPool ?? [])].filter((t) => !own.has(t));

@@ -48,7 +48,10 @@ export const STEP_STAGES = ['know', 'understand', 'connect', 'verses', 'check'] 
 export type StepStage = (typeof STEP_STAGES)[number];
 
 /** Help given in a made question: a word bank, first letters, nothing, or a whole verse from first letters. */
-export type BlankHelp = 'bank' | 'letters' | 'none' | 'verse';
+export type BlankHelp = 'tap' | 'more' | 'bank' | 'letters' | 'none' | 'verse';
+
+/** How a verse is cut into slips: up to `single` words one word a slip, longer verses into phrases of about `words` words. */
+export interface SlipSize { single: number; words: number }
 
 /** Kinds made from the open Bible version (design section 2), plus `review` (the section check's review fill). */
 export type FillKind = 'blanks' | 'place' | 'odd' | 'who_said' | 'verse_order' | 'review';
@@ -81,7 +84,8 @@ export interface StageDef {
   stage: number;
   minutes: number;
   mix: 'sections' | 'mixed' | 'book' | 'star';
-  help: 'bank' | 'letters' | 'none';
+  /** `bank` and `letters` are the older words for `tap` and `more`. */
+  help: 'tap' | 'more' | 'bank' | 'letters' | 'none';
   /** Section reviews each section needs before this stage opens. */
   needsReviews: number;
   /** Days after the previous stage. */
@@ -163,6 +167,8 @@ export interface BadgeDef {
   levels: LevelDef[];
   groups: GroupDef[];
   sections: SectionDef[];
+  /** Slip size of this pack; the app's default when absent. */
+  slips?: SlipSize;
 }
 
 // ---------- stored progress, validated (spec section 7) ----------

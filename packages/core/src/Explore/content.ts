@@ -83,6 +83,8 @@ export interface WrittenData {
   answer?: boolean;
   /** `sequence`: verse range of each item, in the right order. */
   itemVerses?: VerseRange[];
+  /** Stop for the explanation after a right answer too. */
+  explain?: boolean;
   /** `sequence`: the text tells the events out of order. */
   time?: boolean;
 }
@@ -177,6 +179,41 @@ export interface BadgeCatalog {
   quotes: ExploreQuote[];
 }
 
+// ---------- blankable words and topics (round 5) ----------
+
+/** A word of a verse that may be hidden: its place among the words of the verse (split at spaces) and the word itself, as a check. */
+export interface BlankMark {
+  at: number;
+  word: string;
+  /** 3 = first choice, 2 = good, 1 = only when much is hidden. */
+  weight: 1 | 2 | 3;
+}
+
+/** The blankable words of a section in the official Bible version of a language. Blanks are asked from that version. */
+export interface SectionBlanks {
+  /** `module_info.module_uuid` of the Bible. */
+  bibleUuid: string;
+  /** Its abbreviation ("KJV"): the label when the module list has none. */
+  bible: string;
+  /** By verse id. A verse without marks is never asked as a blank. */
+  verses: Record<number, BlankMark[]>;
+  /** Hand-made slips of long key verses: the places of the words that begin a new slip (the first word left out). */
+  slips?: Record<number, number[]>;
+}
+
+/** A topic and the verses that may be the answer to "Which verse has to do most closely with the following topic?" */
+export interface SectionTopic {
+  /** 't01'. Stored in progress. */
+  key: string;
+  sortOrder: number;
+  /** Words for the language asked; absent when not translated (the topic is not used). */
+  text?: string;
+  /** Verses that may be the right answer. */
+  verses: number[];
+  /** Verses that also fit, or state the topic outright: never the answer and never a wrong choice. */
+  also: number[];
+}
+
 /** What `GET .../sections/:section` gives and `IExploreRepository.getSection` reads. */
 export interface SectionContent {
   badge: string;
@@ -187,6 +224,9 @@ export interface SectionContent {
   list?: SectionList;
   questions: WrittenQuestion[];
   quotes: ExploreQuote[];
+  /** Absent when the language has no official version: words are then picked from the open version. */
+  blanks?: SectionBlanks;
+  topics?: SectionTopic[];
 }
 
 export type { VerseRange };

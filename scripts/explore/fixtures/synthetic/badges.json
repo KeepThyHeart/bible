@@ -1,5 +1,8 @@
 {
   "format": "explore-badges/2",
+  "blankBibles": {
+    "en": "KJV"
+  },
   "badges": [
     {
       "key": "kth.fixture",
@@ -12,6 +15,10 @@
       },
       "difficulty": "easy",
       "art": "fixture",
+      "slips": {
+        "single": 12,
+        "words": 4
+      },
       "groups": [
         {
           "key": "g1",
@@ -28,14 +35,14 @@
             {
               "minutes": 6,
               "mix": "sections",
-              "help": "bank",
+              "help": "tap",
               "needsReviews": 1,
               "gapDays": 0
             },
             {
               "minutes": 8,
               "mix": "mixed",
-              "help": "letters",
+              "help": "more",
               "needsReviews": 2,
               "gapDays": 2
             },

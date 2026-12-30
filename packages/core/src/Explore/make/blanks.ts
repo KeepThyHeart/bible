@@ -1,14 +1,15 @@
 /** Made `blanks` questions (design section 2): a verse with words hidden, helped by a bank, first letters, nothing, or the whole verse. */
-import { shuffled, weightedPick } from '../../Exercises/rng';
+import { mulberry32, seedFrom, shuffled, weightedPick } from '../../Exercises/rng';
 import type { Rng } from '../../Exercises/rng';
 import { normalizeWord } from '../../Exercises/words';
 import { tokens, wordKey } from '../../Quiz/Practice/textSplit';
 import type { Token } from '../../Quiz/Practice/textSplit';
-import type { BlanksPlay, BlankToken } from '../play';
+import type { BlanksPlay, BlankToken, ShownVerse } from '../play';
+import type { BlankMark } from '../content';
 import { rangesContain } from '../ranges';
-import { Lexicon, words } from './lex';
+import { Lexicon, fold, words } from './lex';
 import type { BlankHelp, VerseId, VerseRange } from '../types';
-import type { Maker } from './maker';
+import type { Maker, Source } from './maker';
 import { richOf } from './rich';
 import type { Verse } from './rich';
 import { chaptersFor, countWords, idsIn, keyFirst, one, sourceRanges } from './shared';
@@ -32,6 +33,7 @@ function weightOf(word: string): number {
 
 /** Hidden words of a help level: bank 3-5; typed helps about a third of the verse, 3-7. */
 export function blankCount(help: BlankHelp, words: number, rng: Rng): number {
+  help = legacyHelp(help);
   if (help === 'verse') return words;
   if (help === 'bank') return Math.min(words - 1, 3 + Math.floor(rng() * 3));
   return Math.min(words - 1, Math.max(3, Math.min(7, Math.round(words * 0.35))));
@@ -93,7 +95,12 @@ function assemble(toks: readonly Token[], hidden: readonly number[]): { tokens: 
   return { tokens: out, blanks };
 }
 
-const TIER: Record<BlankHelp, number> = { bank: 1, letters: 2, none: 3, verse: 3 };
+const TIER: Record<BlankHelp, number> = { bank: 1, tap: 1, letters: 2, more: 2, none: 3, verse: 3 };
+
+/** Old stage data says `bank` and `letters`: they are `tap` and `more` now. */
+export const normHelp = (h: BlankHelp | undefined): BlankHelp => (h === undefined || h === 'bank' ? 'tap' : h === 'letters' ? 'more' : h);
+/** The older modules' forms (word bank, first letters) for a help of the new model. */
+const legacyHelp = (h: BlankHelp): BlankHelp => (h === 'tap' ? 'bank' : h === 'more' ? 'letters' : h);
 
 /** The id of a blanks question: `blanks.<verseId>`; with the help appended when that id is already taken in this run. */
 export function blanksId(ctx: Pick<MakeContext, 'used'>, verseId: VerseId, help: BlankHelp): string {
@@ -102,7 +109,7 @@ export function blanksId(ctx: Pick<MakeContext, 'used'>, verseId: VerseId, help:
 }
 
 export async function makeBlanks(ctx: MakeContext, spec: MakeSpec): Promise<BlanksPlay | null> {
-  const help: BlankHelp = spec.help ?? 'bank';
+  const help: BlankHelp = legacyHelp(spec.help ?? 'bank');
   const chapters = chaptersFor(ctx);
   const ids = idsIn(sourceRanges(ctx, spec)).filter((id) => !rangesContain(ctx.section.noBlank ?? [], id) && !ctx.used.has(`blanks:${id}:${help}`));
   for (const id of keyFirst(ctx, ids, ctx.rng)) {
@@ -152,6 +159,8 @@ export async function makeBlanks(ctx: MakeContext, spec: MakeSpec): Promise<Blan
  */
 export function regenerateBlanks(q: BlanksPlay, attempt: number, rng: Rng, lx: { isContent(w: string): boolean } = new Lexicon()): BlanksPlay | null {
   if (q.help === 'verse') return null;
+  // Tap and more come back with the same gaps: the person missed a letter, not the words.
+  if (q.help === 'tap' || q.help === 'more') return null;
   if (q.maker === 'blanks') return regenerateMade(q, rng, lx);
   const full: Token[] = [];
   const hiddenBefore = new Set<string>();
@@ -395,59 +404,303 @@ function pickMadeHidden(
   return null;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// The made blanks: `tap` and `more` hide words from the marks of the official version; first letters are the buttons.
+
+const HELP_CODE: Partial<Record<BlankHelp, number>> = { tap: 1, more: 2, none: 3, verse: 4 };
+
+/** A word of a verse, split at whitespace, with the punctuation around it. */
+export interface RawWord { at: number; start: number; end: number; pre: string; core: string; post: string }
+
+/** The words of a verse as the marks count them: split at whitespace; `core` is the word without punctuation around it. */
+export function rawWords(text: string): RawWord[] {
+  const out: RawWord[] = [];
+  let at = 0;
+  for (const m of text.matchAll(/\S+/g)) {
+    const raw = m[0];
+    const pre = /^[^\p{L}\p{N}]*/u.exec(raw)![0];
+    const rest = raw.slice(pre.length);
+    let post = /[^\p{L}\p{N}]*$/u.exec(rest)![0];
+    let core = rest.slice(0, rest.length - post.length);
+    // A plural possessive keeps its apostrophe (sons').
+    if (core && /s$/i.test(core) && /^['\u2019]/.test(post) && post.length === 1) { core += post; post = ''; }
+    out.push({ at: at++, start: m.index!, end: m.index! + raw.length, pre: core ? pre : raw, core, post: core ? post : '' });
+  }
+  return out;
+}
+
+const sentenceStart = (ws: readonly RawWord[], i: number): boolean => {
+  if (i === 0) return true;
+  const prev = ws[i - 1]!;
+  return /[.!?:][\u201d\u2019"')\]]*$/.test(prev.pre + prev.core + prev.post);
+};
+/** A capital that is not only due to a sentence start: a name. */
+const properAt = (ws: readonly RawWord[], i: number): boolean => /^\p{Lu}/u.test(ws[i]!.core) && !sentenceStart(ws, i);
+const firstKey = (w: string): string => fold(Array.from(w)[0] ?? '').charAt(0);
+
+/** The marks that stand: the word at `at` in this text is the marked word. Others are ignored. */
+export function validMarks(ws: readonly RawWord[], marks: readonly BlankMark[] | undefined): BlankMark[] {
+  const seen = new Set<number>();
+  const out: BlankMark[] = [];
+  for (const k of marks ?? []) {
+    const w = ws[k.at];
+    if (!w || !w.core || seen.has(k.at) || fold(w.core) !== fold(k.word)) continue;
+    seen.add(k.at);
+    out.push(k);
+  }
+  return out;
+}
+
+/** How many gaps a help wants (`lo` at least), decided by the seeded rng. */
+function wanted(help: BlankHelp, n: number, rng: Rng): { lo: number; t: number } {
+  const lo = n < 10 ? 2 : 3;
+  if (help === 'more') return { lo, t: Math.min(5 + Math.floor(rng() * 4), Math.max(lo, Math.floor(n / 2))) };
+  if (n < 10) return { lo, t: 2 + Math.floor(rng() * 2) };
+  return { lo, t: 3 + Math.floor(rng() * 3) };
+}
+
 /**
- * One `blanks` question on a verse: 2-4 content words hidden, one from each part of the verse, far apart, none twice.
- * Two extra words in the bank come from nearby verses, never from the verse itself. Each verse once per help.
- * `verse` help hides every word (25 words or fewer). The id is `blanks.<verse>.<help>`.
+ * The gaps of variant `variant` of a verse: heavier marks first, spread over the verse, never three side by side, a word
+ * that stands twice last (weight 3: both are hidden). Variant k avoids the words of the variants before it. Fixed by the
+ * verse, the help and the variant, so the same id is the same question. Null when too few marks stand.
  */
-export function blanksQ(m: Maker, range: readonly VerseRange[] | null, help: BlankHelp = 'bank', pool: Verse[] = m.pool(range ?? [], `blanks-${help}`, help === 'verse' ? 5 : 8)): BlanksPlay | null {
+export function chooseGaps(verseId: number, ws: readonly RawWord[], marks: readonly BlankMark[], help: BlankHelp, variant: number): number[] | null {
+  const n = ws.length;
+  if (marks.length === 0) return null;
+  const occ = new Map<string, number[]>();
+  ws.forEach((w, i) => { if (w.core) occ.set(fold(w.core), [...(occ.get(fold(w.core)) ?? []), i]); });
+  let avoid = new Set<number>();
+  let result: number[] | null = null;
+  const run3 = (set: Set<number>): boolean => { for (const x of set) if (set.has(x + 1) && set.has(x + 2)) return true; return false; };
+  for (let k = 1; k <= variant; k++) {
+    const rng = mulberry32(seedFrom(verseId, HELP_CODE[help] ?? 9, k));
+    const { lo, t } = wanted(help, n, rng);
+    const cands = marks.map((mk) => ({ i: mk.at, w: mk.weight, others: (occ.get(fold(ws[mk.at]!.core)) ?? []).filter((x) => x !== mk.at), r: rng() }));
+    const hidden = new Set<number>();
+    for (let guard = 0; hidden.size < t && guard < 40; guard++) {
+      let best: { c: (typeof cands)[number]; score: number } | null = null;
+      for (const c of cands) {
+        if (hidden.has(c.i)) continue;
+        const group = c.w === 3 ? [c.i, ...c.others] : [c.i];
+        if (run3(new Set([...hidden, ...group]))) continue;
+        let dist = n;
+        for (const h of hidden) dist = Math.min(dist, Math.abs(h - c.i));
+        const spread = hidden.size ? (Math.min(dist, 8) / 8) * 8 : 0;
+        const score = c.w * 10 + c.r * 4 + spread - (c.others.length && c.w < 3 ? 60 : 0) - (avoid.has(c.i) ? 12 : 0);
+        if (!best || score > best.score) best = { c, score };
+      }
+      if (!best) break;
+      for (const x of (best.c.w === 3 ? [best.c.i, ...best.c.others] : [best.c.i])) hidden.add(x);
+    }
+    if (hidden.size < lo) return null;
+    result = [...hidden].sort((a, b) => a - b);
+    avoid = new Set([...avoid, ...result]);
+  }
+  return result;
+}
+
+/** The buttons: one per distinct first letter of the gaps (a capital when a gap word is a name), plus 1-2 letters that fit no gap. */
+export function lettersFor(ws: readonly RawWord[], gaps: readonly number[], near: ReadonlyArray<readonly RawWord[]>, isContent: (w: string) => boolean, rng: Rng, names?: ReadonlySet<string>): string[] {
+  const own = new Map<string, string>();
+  for (const i of gaps) {
+    const key = firstKey(ws[i]!.core);
+    const ch = Array.from(ws[i]!.core)[0]!;
+    const proper = properAt(ws, i) || (/^\p{Lu}/u.test(ws[i]!.core) && !!names?.has(fold(ws[i]!.core)));
+    if (!own.has(key) || proper) own.set(key, proper ? ch.toUpperCase() : ch.toLowerCase());
+  }
+  // A letter that would also fit a gap: another word of a synonym group of a gap word, or the other divine name.
+  const banned = new Set(own.keys());
+  for (const i of gaps) {
+    const b = base(ws[i]!.core);
+    for (const g of GROUP_OF.get(b) ?? []) for (const w of SYNONYMS[g]!) banned.add(firstKey(w));
+    if (b === 'god') banned.add('l');
+    if (b === 'lord' || b === 'jehovah') banned.add('g');
+  }
+  const pool: Array<{ key: string; ch: string }> = [];
+  for (const v of near) {
+    v.forEach((w, i) => {
+      if (!w.core || /[^\p{L}'\u2019]/u.test(w.core) || Array.from(w.core).length < 3 || !isContent(w.core)) return;
+      const key = firstKey(w.core);
+      if (!key || banned.has(key)) return;
+      const ch = Array.from(w.core)[0]!;
+      pool.push({ key, ch: properAt(v, i) ? ch.toUpperCase() : ch.toLowerCase() });
+    });
+  }
+  const out = [...own.values()];
+  const extra = 1 + Math.floor(rng() * 2);
+  const taken = new Set<string>();
+  for (const c of shuffled(pool, rng)) {
+    if (taken.size >= extra) break;
+    if (taken.has(c.key)) continue;
+    taken.add(c.key);
+    out.push(c.ch);
+  }
+  return shuffled(out, rng);
+}
+
+const endsSentence = (t: string): boolean => /[.?!:][\u201d\u2019"')\]]*\s*$/.test(t);
+
+/** Tokens of a verse with the words `gaps` (indexes of its whitespace words) hidden, and the answers in order. */
+function tokensWithGaps(v: Verse, ws: readonly RawWord[], gaps: ReadonlySet<number>): { tokens: BlankToken[]; answers: string[] } {
+  const rich = richOf(v);
+  const out: BlankToken[] = [];
+  const answers: string[] = [];
+  let at = 0;
+  for (const w of ws) {
+    if (w.start > at) out.push({ text: v.text.slice(at, w.start) });
+    if (w.pre) out.push({ text: w.pre });
+    if (w.core) {
+      if (gaps.has(w.at)) out.push({ blank: answers.push(w.core) - 1 });
+      else { const st = styleAtOffset(rich, w.start + w.pre.length); out.push({ text: w.core, ...(st ? { style: st } : {}) }); }
+    }
+    if (w.post) out.push({ text: w.post });
+    at = w.end;
+  }
+  if (at < v.text.length) out.push({ text: v.text.slice(at) });
+  return { tokens: out, answers };
+}
+
+/** The neighbouring verse shown for context: the verse is short or starts mid-sentence, and the neighbour shows no hidden word. */
+function contextOf(m: Maker, src: Source, hiddenWords: readonly string[]): { before?: ShownVerse; after?: ShownVerse } {
+  const store = src.official ? m.fillStore : m.store;
+  const prev = store.get(src.verse.id - 1), next = store.get(src.verse.id + 1);
+  if (countWords(src.verse.text) >= 9 && prev && endsSentence(prev.text)) return {};
+  const hidden = new Set(hiddenWords.map((w) => words(w).join('')));
+  const clean = (v: Verse | undefined) => (v && !words(v.text).some((w) => hidden.has(w)) ? v : undefined);
+  const shown = (v: Verse): ShownVerse => ({ id: v.id, text: v.text, rich: richOf(v) });
+  const b = clean(prev);
+  if (b) return { before: shown(b) };
+  const a = clean(next);
+  return a ? { after: shown(a) } : {};
+}
+
+/** Words of the verses around `src`, for the extra letters. */
+function nearWords(m: Maker, src: Source): RawWord[][] {
+  const all = (src.official ? m.fillStore : m.store).all();
+  const at = all.findIndex((x) => x.id === src.verse.id);
+  const glued = src.official ? m.gluedFill : m.glued;
+  return all.filter((x, k) => x.id !== src.verse.id && Math.abs(k - at) <= 12 && !glued.has(x.id)).map((x) => rawWords(x.text));
+}
+
+/** `blanks.<verse>.<help>.<n>` for tap and more; `blanks.<verse>.none` and `.verse` for the typed forms. */
+export const blanksIdOf = (verse: number, help: BlankHelp, variant: number): string => (help === 'tap' || help === 'more' ? `blanks.${verse}.${help}.${variant}` : `blanks.${verse}.${help}`);
+const usedKey = (help: BlankHelp, verse: number, variant: number): string => (help === 'tap' || help === 'more' ? `blanks-${help}:${verse}:${variant}` : `blanks-${help}:${verse}`);
+
+/** The word bank of the unspaced scripts: the hidden words plus two from nearby verses that answer no gap. */
+function bankFor(m: Maker, v: Verse, toks: Token[], answers: string[], all: number[], offs: number[], rng: Rng): string[] {
+  const own = new Set(words(v.text));
+  const at = m.index(v.id);
+  const near = m.verses.filter((x) => x.id !== v.id && Math.abs(m.verses.indexOf(x) - at) < 25);
+  const every = m.store.all();
+  let cached = phrasesOf.get(m.store);
+  if (!cached || cached.n !== every.length) phrasesOf.set(m.store, (cached = { n: every.length, p: new Phrases(every.map((x) => x.text)) }));
+  const phrases = cached.p;
+  const fairWords = all.map((i) => toks[i]!.word!);
+  const around = all.map((i) => ({ before: words(v.text.slice(0, offs[i]!)), after: words(v.text.slice(offs[i]! + toks[i]!.text.length)) }));
+  const bad = (w: string): boolean => fairWords.some((a) => sameWord(a, w) || overlaps(a, w)) || around.some((g) => phrases.fits(g.before, w, g.after));
+  const extra: string[] = [];
+  for (const x of shuffled(near.length ? near : m.verses.filter((y) => y.id !== v.id), rng)) {
+    if (extra.length === 2) break;
+    if (m.glued.has(x.id)) continue;
+    for (const w of shuffled(cleanTokens(tokens(x.text)).map((t) => t.word).filter((t): t is string => !!t && m.lx.isContent(t) && t.length > 3 && /^\p{Ll}/u.test(t) && !own.has(words(t)[0] ?? '')), rng)) {
+      if (extra.includes(w) || bad(w) || extra.some((e) => overlaps(e, w)) || DIVINE_WORD.test(w) || /^(god|lord|jehovah)$/i.test(w)) continue;
+      extra.push(w);
+      break;
+    }
+  }
+  return shuffled([...answers, ...extra], rng);
+}
+
+/** One `blanks` question on a verse: gaps from the official version's marks, else words picked from the open version. */
+function buildBlanks(m: Maker, id: number, help: BlankHelp, variant: number): BlanksPlay | null {
   const ask = m.prompt('blanks');
-  if (!ask) return null;
-  for (const v of pool) {
-    // Key and connected verses are handed over directly: the section's noBlank still holds for them.
-    if (m.used.has(`blanks-${help}:${v.id}`) || !m.pickable(v.id)) continue;
-    const count = m.countWords(v.text);
-    if (help === 'verse' && count > VERSE_HELP_MAX_WORDS) continue;
-    const toks = cleanTokens(help === 'verse' ? everyWordTokens(v.text) : tokens(v.text));
-    const rich = richOf(v);
-    const picked = pickMadeHidden(toks, v.text, rich, m.lx, m.rng, help, count);
-    if (!picked) continue;
-    const { hidden, offs } = picked;
+  const src = m.source(id);
+  if (!ask || !src || !m.pickableIn(src)) return null;
+  const v = src.verse;
+  const text = v.text.replace(/\s+/g, ' ').trim();
+  const spaced = /\s/.test(text);
+  const rich = richOf(v);
+  const head = { id: blanksIdOf(id, help, variant), kind: 'blanks' as const, form: 'blanks' as const, maker: 'blanks', prompt: 'blanks', ask, verses: [one(id)], ref: m.refOf(id, src.label) };
+  const rng = mulberry32(seedFrom(id, HELP_CODE[help] ?? 9, variant, 77));
+  const harder = help !== 'tap' || m.harder ? { harder: true as const } : {};
+  const pickedTokens = (toks: Token[], hidden: readonly number[], offs: readonly number[]): { tokens: BlankToken[]; answers: string[] } => {
     const set = new Set(hidden);
     const answers: string[] = [];
     const out: BlankToken[] = toks.map((t, i) => (set.has(i) ? { blank: answers.push(t.word!) - 1 } : { text: t.text, ...(styleAtOffset(rich, offs[i]!) ? { style: styleAtOffset(rich, offs[i]!) } : {}) }));
-    let bank: string[] | undefined;
-    if (help === 'bank') {
-      const own = new Set(words(v.text));
-      const at = m.index(v.id);
-      const near = m.verses.filter((x) => x.id !== v.id && Math.abs(m.verses.indexOf(x) - at) < 25);
-      const all = m.store.all();
-      let cached = phrasesOf.get(m.store);
-      if (!cached || cached.n !== all.length) phrasesOf.set(m.store, (cached = { n: all.length, p: new Phrases(all.map((x) => x.text)) }));
-      const phrases = cached.p;
-      // Every word that may be hidden, now or when the question is asked again after a miss (the bank keeps its
-      // extras then): an extra must not answer any of them, nor fit around any of them.
-      const fairWords = picked.all.map((i) => toks[i]!.word!);
-      const around = picked.all.map((i) => ({ before: words(v.text.slice(0, offs[i]!)), after: words(v.text.slice(offs[i]! + toks[i]!.text.length)) }));
-      const bad = (w: string): boolean => fairWords.some((a) => sameWord(a, w) || overlaps(a, w)) || around.some((g) => phrases.fits(g.before, w, g.after));
-      const extra: string[] = [];
-      for (const x of shuffled(near.length ? near : m.verses.filter((y) => y.id !== v.id), m.rng)) {
-        if (extra.length === 2) break;
-        if (m.glued.has(x.id)) continue;
-        for (const w of shuffled(cleanTokens(tokens(x.text)).map((t) => t.word).filter((t): t is string => !!t && m.lx.isContent(t) && t.length > 3 && /^\p{Ll}/u.test(t) && !own.has(words(t)[0] ?? '')), m.rng)) {
-          if (extra.includes(w) || bad(w) || extra.some((e) => overlaps(e, w)) || DIVINE_WORD.test(w) || /^(god|lord|jehovah)$/i.test(w)) continue;
-          extra.push(w);
-          break;
-        }
-      }
-      bank = shuffled([...answers, ...extra], m.rng);
+    return { tokens: out, answers };
+  };
+
+  if (help === 'verse') {
+    if (!spaced || countWords(text) > VERSE_HELP_MAX_WORDS) return null;
+    const toks = cleanTokens(everyWordTokens(v.text));
+    const picked = pickMadeHidden(toks, v.text, rich, m.lx, rng, 'verse', countWords(text));
+    if (!picked) return null;
+    const { tokens: out, answers } = pickedTokens(toks, picked.hidden, picked.offs);
+    return { ...head, tier: TIER.verse, tokens: out, blanks: answers, help, ...harder };
+  }
+
+  const ws = rawWords(v.text);
+  if (src.official) {
+    // A verse without marks is not asked; marks that no longer match the text are ignored.
+    const marks = validMarks(ws, m.env.fill!.blanks.verses[id]);
+    const gaps = chooseGaps(id, ws, marks, help, variant);
+    if (!gaps) return null;
+    const { tokens: out, answers } = tokensWithGaps(v, ws, new Set(gaps));
+    const ctx = contextOf(m, src, answers);
+    const q = { ...head, tier: TIER[help], tokens: out, blanks: answers, help, ...ctx, ...harder };
+    return help === 'none' ? q : { ...q, letters: lettersFor(ws, gaps, nearWords(m, src), (w) => m.lx.isContent(w), rng, m.names) };
+  }
+
+  // The open version: words picked by the older rules, other words in each variant.
+  const toks = cleanTokens(tokens(v.text));
+  const avoid = new Set<string>();
+  let picked: ReturnType<typeof pickMadeHidden> = null;
+  for (let k = 1; k <= variant; k++) {
+    picked = pickMadeHidden(toks, v.text, rich, m.lx, mulberry32(seedFrom(id, HELP_CODE[help] ?? 9, k, 78)), help, countWords(text), { n: help === 'more' ? 6 : undefined, avoid });
+    if (!picked) return null;
+    for (const i of picked.hidden) avoid.add(base(toks[i]!.word!));
+  }
+  if (!picked) return null;
+  const { tokens: out, answers } = pickedTokens(toks, picked.hidden, picked.offs);
+  if (!spaced) return { ...head, tier: TIER.bank, tokens: out, blanks: answers, help: 'bank', bank: bankFor(m, v, toks, answers, picked.all, picked.offs, rng), ...harder };
+  const ctx = contextOf(m, src, answers);
+  const q = { ...head, tier: TIER[help], tokens: out, blanks: answers, help, ...ctx, ...harder };
+  if (help === 'none') return q;
+  const gapWords = picked.hidden.map((i) => ws.find((w) => w.start <= picked!.offs[i]! && picked!.offs[i]! < w.end)?.at).filter((x): x is number => x !== undefined);
+  return { ...q, letters: lettersFor(ws, gapWords, nearWords(m, src), (w) => m.lx.isContent(w), rng, m.names) };
+}
+
+/**
+ * One `blanks` question: `help` is tap, more, none or verse (`bank` and `letters` of older stage data read as tap and more).
+ * `variant` (1-3) picks another choice of hidden words in tap and more; without it the first not yet asked is taken.
+ * The verses come from `pool` (key and connected verses are handed over) or from the range, least asked first.
+ */
+export function blanksQ(m: Maker, range: readonly VerseRange[] | null, helpIn: BlankHelp = 'tap', pool?: Verse[], variant?: number): BlanksPlay | null {
+  const help = normHelp(helpIn);
+  const multi = help === 'tap' || help === 'more';
+  const free = (id: number): number[] => (multi ? [1, 2, 3].filter((n) => !m.used.has(usedKey(help, id, n))) : m.used.has(usedKey(help, id, 1)) ? [] : [1]);
+  const wantVariant = variant ?? m.want?.variant;
+  const candidates = (pool ?? m.in(range ?? []).filter((v) => m.inPart(v.id) && (m.shown.get(v.id) ?? 0) < m.maxShown && (m.stepShown.get(v.id) ?? 0) < 2));
+  const names = (id: number): number => {
+    if (!m.namesFirst) return 0;
+    const marks = m.env.fill?.blanks.verses[id] ?? [];
+    return marks.some((k) => k.weight === 3 && /^\p{Lu}/u.test(k.word)) ? 0 : 1;
+  };
+  const order = pool ? candidates : shuffled(candidates, m.rng).sort((a, b) =>
+    names(a.id) - names(b.id) || free(b.id).length - free(a.id).length || ((m.stepShown.get(a.id) ?? 0) - (m.stepShown.get(b.id) ?? 0)) || ((m.shown.get(a.id) ?? 0) - (m.shown.get(b.id) ?? 0)));
+  for (const v of order) {
+    const open = free(v.id);
+    for (const n of wantVariant ? [wantVariant] : open) {
+      if (!multi && n !== 1) continue;
+      // A variant asked for by the caller is skipped when it was made before; one named by a rebuild is made as it is.
+      if (variant !== undefined && m.used.has(usedKey(help, v.id, n))) continue;
+      const q = buildBlanks(m, v.id, help, n);
+      if (!q) continue;
+      m.used.add(usedKey(help, v.id, n));
+      m.shown.set(v.id, (m.shown.get(v.id) ?? 0) + 1);
+      m.stepShown.set(v.id, (m.stepShown.get(v.id) ?? 0) + 1);
+      return q;
     }
-    m.saw(v.id, `blanks-${help}`);
-    return {
-      id: `blanks.${v.id}.${help}`, kind: 'blanks', form: 'blanks', tier: TIER[help], maker: 'blanks', prompt: 'blanks', ask,
-      verses: [{ start: v.id, end: v.id }], tokens: out, blanks: answers, help, ...(bank ? { bank } : {}),
-      ...(help !== 'bank' || m.harder ? { harder: true } : {}),
-    };
   }
   return null;
 }

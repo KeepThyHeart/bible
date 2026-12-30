@@ -6,12 +6,14 @@
  */
 import { mulberry32, seedFrom, shuffled } from '../Exercises/rng';
 import type { BadgeCatalog, ExploreBadge, SectionContent, WrittenQuestion } from './content';
-import { CHECK_REVIEW, MAKERS, Maker, STEP, makeBadgeReview, makeForStep, makeSectionReview, prepare, replaySeed } from './make';
+import { CHECK_REVIEW, MAKERS, Maker, STEP, makeBadgeReview, makeForStep, makeSectionReview, prepare, replaySeed, storesFor } from './make';
 import type { MakeEnv, MakeStep, MakerName } from './make';
 import { orderOf } from './make/list';
 import type { Line } from './make/maker';
-import { VerseStore } from './make/rich';
+import { blanksQ } from './make/blanks';
+import { furthestOf } from './make/furthest';
 import { verseOrderOf } from './make/order';
+import { slipsQ } from './make/slips';
 import { one } from './make/shared';
 import { pickReviewQuestions } from './pacing';
 import type { PlayQuestion } from './play';
@@ -42,11 +44,16 @@ function stepTitleMap(b: ExploreBadge, section: string): Record<string, string> 
 /** What the makers read for one section: its text, list, catalog, quotes, people and prompts. */
 export async function makeEnvFor(h: RunHost, b: ExploreBadge, sec: SectionDef, content: SectionContent | null): Promise<MakeEnv> {
   const catalog: BadgeCatalog | null = await h.catalog(b.def.key).catch(() => null);
+  // The official version of the language, when it is installed; else blanks are made from the open version.
+  const official = content?.blanks ? h.officialBible(content.blanks.bibleUuid) : null;
   return {
     badge: b, section: sec, text: h.text, translation: h.translation(), bibleUuid: h.bibleUuid(), formsFallback: h.formsFallback(),
     ...(content?.list ? { list: content.list } : {}), ...(catalog ? { catalog } : {}), quotes: content?.quotes ?? [], people: b.strings.people,
     stepTitles: stepTitleMap(b, sec.key), sectionTitles: sectionTitleMap(b), prompts: h.prompts(), bookName: (n) => h.bookName(n),
     ...(h.smallWords() ? { smallWords: h.smallWords()! } : {}), lang: h.language,
+    ...(content?.topics ? { topics: content.topics } : {}),
+    ...(content?.blanks && official ? { fill: { translation: official.translation, label: official.label || content.blanks.bible, uuid: content.blanks.bibleUuid, blanks: content.blanks } } : {}),
+    versionLabel: h.versionLabel(), ...(b.def.slips ? { slips: b.def.slips } : {}),
   };
 }
 
@@ -77,38 +84,63 @@ export function estimateStepQuestions(stage: StepDef['stage'], written: number):
 
 // ---------- rebuilding a made question from its stored id ----------
 
-const HELPS = ['bank', 'letters', 'none', 'verse'];
+/**
+ * Can a stored made id still be made at all? A check of its shape and of what it names, with no text fetched: ids of makers
+ * that no longer exist (`next`, `tells`, `name`, `blanks.<verse>.bank`, ...) and topics the content lacks say no.
+ */
+export function madeIdOk(content: SectionContent | null): (id: string) => boolean {
+  const topics = new Set((content?.topics ?? []).filter((t) => t.text).map((t) => t.key));
+  const num = (x?: string) => !!x && /^\d+$/.test(x);
+  return (id) => {
+    const p = id.split('.');
+    switch (p[0]) {
+      case 'blanks': return num(p[1]) && (((p[2] === 'tap' || p[2] === 'more') && /^[123]$/.test(p[3] ?? '') && p.length === 4) || ((p[2] === 'none' || p[2] === 'verse') && p.length === 3));
+      case 'slips': return num(p[1]) && /^[12]$/.test(p[2] ?? '') && p.length === 3;
+      case 'topic': return !!p[1] && topics.has(p[1]) && num(p[2]) && p.length === 3;
+      case 'furthest': return /^\d+-\d+-\d+-\d+$/.test(p[1] ?? '') && p.length === 2;
+      case 'order': case 'verse_order': return !!p[1] && p.length === 2;
+      case 'place': return num(p[1]) && p.length === 2;
+      case 'who_said': return !!p[1] && p.length === 2;
+      case 'number': return num(p[1]) && p.length >= 3;
+      default: return false;
+    }
+  };
+}
 
 /** What it takes to ask a made id's maker again: where it looked, and what it must land on. */
 interface IdPlan { maker: MakerName; range: VerseRange[]; help?: BlankHelp; harder?: boolean; want?: Maker['want']; direct?: () => PlayQuestion | null }
 
-/** The verses a made id is about, to ask its maker again: null for ids that cannot be rebuilt. */
+/** The verses a made id is about, to ask its maker again: null for ids that cannot be rebuilt (also ids of makers that no longer exist). */
 function rangeOfId(m: Maker, id: string): IdPlan | null {
   const [name, a] = id.split('.') as [string, string | undefined];
   const rest = id.split('.').slice(2);
-  const b = rest[0];
+  const b = rest[0], c = rest[1];
   if (!(MAKER_NAMES as readonly string[]).includes(name)) return null;
   const maker = name as MakerName;
   const verse = a && /^\d+$/.test(a) ? Number(a) : undefined;
   switch (maker) {
-    case 'blanks': return verse !== undefined && b && HELPS.includes(b) ? { maker, range: [one(verse)], help: b as BlankHelp } : null;
-    case 'pieces': case 'place': case 'next': return verse !== undefined ? { maker, range: [one(verse)] } : null;
-    case 'name': return verse !== undefined && rest.length ? { maker, range: [one(verse)], want: { entry: rest.join('.') } } : null;
+    case 'blanks': {
+      const v = verse === undefined ? undefined : m.store.get(verse);
+      if (!v) return null;
+      if ((b === 'tap' || b === 'more') && /^[123]$/.test(c ?? '') && rest.length === 2) return { maker, range: [one(v.id)], direct: () => blanksQ(m, null, b, [v], Number(c)) };
+      if ((b === 'none' || b === 'verse') && rest.length === 1) return { maker, range: [one(v.id)], direct: () => blanksQ(m, null, b, [v], 1) };
+      return null;
+    }
+    case 'slips': {
+      const v = verse === undefined ? undefined : m.store.get(verse);
+      return v && /^[12]$/.test(b ?? '') && rest.length === 1 ? { maker, range: [one(v.id)], direct: () => slipsQ(m, null, [v], Number(b)) } : null;
+    }
+    case 'topic': {
+      const v = b && /^\d+$/.test(b) ? Number(b) : undefined;
+      return a && v !== undefined && m.env.topics?.some((t) => t.key === a && t.text) ? { maker, range: [one(v)], want: { topic: { key: a, verse: v } } } : null;
+    }
+    case 'furthest': {
+      const ids = (a ?? '').split('-').map((x) => (/^\d+$/.test(x) ? Number(x) : NaN));
+      return ids.length === 4 && ids.every(Number.isFinite) && rest.length === 0 ? { maker, range: [], direct: () => furthestOf(m, ids) } : null;
+    }
+    case 'place': return verse !== undefined ? { maker, range: [one(verse)] } : null;
     case 'number': return verse !== undefined && rest.length ? { maker, range: [one(verse)], want: { number: rest.join('.') } } : null;
     case 'who_said': { const q = m.quotes.find((x) => x.key === a); return q ? { maker, range: [one(q.verseId)] } : null; }
-    case 'tells': case 'which_verse': case 'before': {
-      const line = m.list.find((e) => e.key === a);
-      return line ? { maker, range: [{ start: m.anchorId(line), end: m.anchorId(line) }] } : null;
-    }
-    case 'after': {
-      // `after.<line>.two` is the harder "two after".
-      const line = m.list.find((e) => e.key === a);
-      return line ? { maker, range: [{ start: m.anchorId(line), end: m.anchorId(line) }], ...(b === 'two' ? { harder: true } : {}) } : null;
-    }
-    case 'first': case 'last': {
-      const line = m.list.find((e) => e.key === a);
-      return line ? { maker, range: [{ start: m.anchorId(line), end: m.anchorId(line) }], want: { line: line.key } } : null;
-    }
     case 'order': {
       const lines = (a ?? '').split('-').map((k) => m.list.find((e) => e.key === k));
       return lines.length >= 3 && lines.every((x) => !!x) ? { maker, range: [], direct: () => orderOf(m, lines as Line[]) } : null;
@@ -123,22 +155,22 @@ function rangeOfId(m: Maker, id: string): IdPlan | null {
 
 /**
  * Made questions rebuilt from ids (carry-ins, the missed ones of a review): the same id comes back or the id is left
- * out. `order`, `verse_order` and `odd` ids cannot be rebuilt. Skips ids in `skip`.
+ * out. Ids of makers that no longer exist, and ids whose verses or lines cannot be had, are left out. Skips ids in `skip`.
  */
 export async function rebuildMade(h: RunHost, b: ExploreBadge, sec: SectionDef, content: SectionContent | null, ids: readonly string[], seed: number, o: { harder?: boolean; skip?: ReadonlySet<string> } = {}): Promise<PlayQuestion[]> {
   const todo = ids.filter((id) => id.includes('.') && !o.skip?.has(id));
   if (todo.length === 0) return [];
   const env = await makeEnvFor(h, b, sec, content);
-  const store = new VerseStore(env.text, env.translation);
-  await prepare(env, store, {});
+  const { store, fillStore } = storesFor(env);
+  await prepare(env, store, { connected: true }, fillStore);
   const out: PlayQuestion[] = [];
   for (const id of todo) {
-    const m = new Maker(env, store, { seed: seedFrom(seed, hashId(id)), harder: o.harder || id.endsWith('.two') });
+    const m = new Maker(env, store, { seed: seedFrom(seed, hashId(id)), harder: o.harder, fillStore });
     const r = rangeOfId(m, id);
     if (!r) continue;
     m.startStep();
     if (r.want) m.want = r.want;
-    const q = r.direct ? r.direct() : MAKERS[r.maker](m, r.range, r.help ?? 'bank');
+    const q = r.direct ? r.direct() : MAKERS[r.maker](m, r.range, r.help ?? 'tap');
     if (q && q.id === id) out.push(q);
   }
   return out;
@@ -186,7 +218,7 @@ export async function checkReview(h: RunHost, b: ExploreBadge, sec: SectionDef, 
   const earlier = (sec.steps ?? []).filter((s) => s.key !== step.key).flatMap((s) => h.progress.runs.get(stepKey(b.def.key, sec.key, s.key))?.last ?? []);
   const writtenAll = content.questions.filter((q) => q.step !== step.key && !q.spare && isPlayableWritten(q)).map((q) => q.key);
   const rest = shuffled([...new Set([...earlier, ...writtenAll])].filter((id) => !misses.has(id) && !own.has(id)), mulberry32(seedFrom(seed, 31)));
-  const order = [...[...misses.keys()].filter((id) => !own.has(id)), ...rest];
+  const order = [...rankedMisses(misses).filter((id) => !own.has(id)), ...rest];
   const out: PlayQuestion[] = [];
   // Rebuild in slices so a long pool is not made whole.
   for (let at = 0; at < order.length && out.length < count; at += count * 2) {
@@ -198,28 +230,38 @@ export async function checkReview(h: RunHost, b: ExploreBadge, sec: SectionDef, 
 
 // ---------- section reviews and badge stages ----------
 
-/** One section review: missed questions first, written ones, then made ones of this review's third of the section. */
+/** Misses of a section, the worst and the newest first. */
+export function rankedMisses(misses: ReadonlyMap<string, { at: string; wrong: number; right: number }>): string[] {
+  return [...misses.entries()].sort((a, c) => (c[1].wrong - c[1].right) - (a[1].wrong - a[1].right) || Date.parse(c[1].at) - Date.parse(a[1].at) || (a[0] < c[0] ? -1 : 1)).map(([id]) => id);
+}
+
+/** Share of a section review that missed questions may fill (all of them, up to this much). */
+export const REVIEW_MISS_SHARE = 0.4;
+
+/** One section review: the missed questions first (all of them, up to 40% of the review), written ones, then made ones of this review's third of the section. */
 export async function drawMadeReview(h: RunHost, b: ExploreBadge, sec: SectionDef, content: SectionContent, o: { count: number; minutes: number; help: BlankHelp; seed: number; reviewNo: 1 | 2 | 3; harderFirst: boolean }): Promise<PlayQuestion[]> {
   const misses = sectionMisses(h, b.def.key, sec.key);
   const written = content.questions.filter((q) => !q.spare && isPlayableWritten(q));
-  const wantWritten = Math.min(Math.round(o.count * 0.2), written.length);
+  const cap = Math.max(0, Math.ceil(o.count * REVIEW_MISS_SHARE));
+  // Some ids cannot come back (a changed list, Bible or maker): ask for more than the cap and keep the first ones that do.
+  const ranked = rankedMisses(misses);
+  const back = cap > 0 ? await questionsByIds(h, b, sec, content, ranked.slice(0, cap * 2 + 4), seedFrom(o.seed, 6), { harder: o.harderFirst }) : [];
+  const missed = back.slice(0, cap);
+  const taken = new Set(missed.map((q) => q.id));
+  const wantWritten = Math.max(0, Math.min(Math.round(o.count * 0.2), written.length) - missed.filter((q) => !q.id.includes('.')).length);
   const picked = pickReviewQuestions({
-    pool: written.map((q) => ({ id: q.key, tier: q.tier, harder: hasHarder(q) })), misses: new Set([...misses.keys()]), reviewNo: o.reviewNo, count: wantWritten,
+    pool: written.filter((q) => !taken.has(q.key)).map((q) => ({ id: q.key, tier: q.tier, harder: hasHarder(q) })), misses: new Set<string>(), reviewNo: o.reviewNo, count: wantWritten,
   });
   const byKey = new Map<string, WrittenQuestion>(written.map((q) => [q.key, q]));
   const chosen = picked.map((k) => byKey.get(k)!);
-  const out = await playWritten(h, chosen, o.seed, o.harderFirst ? { typed: new Set(chosen.filter(hasHarder).map((q) => q.key)) } : {});
-  const taken = new Set(out.map((q) => q.id));
-  // Some ids cannot come back (a changed list or Bible): ask for a few more and keep the first two that do.
-  const missed = await rebuildMade(h, b, sec, content, [...misses.keys()].filter((id) => id.includes('.')).slice(0, 6), seedFrom(o.seed, 6), { harder: o.harderFirst });
-  let back = 0;
-  for (const q of missed) if (back < 2 && !taken.has(q.id)) { out.push(q); taken.add(q.id); back++; }
+  const rest = await playWritten(h, chosen, o.seed, o.harderFirst ? { typed: new Set(chosen.filter(hasHarder).map((q) => q.key)) } : {});
+  for (const q of rest) taken.add(q.id);
   const env = await makeEnvFor(h, b, sec, content);
   const made = await makeSectionReview({
-    ctx: env, seed: o.seed, part: (o.reviewNo - 1) as 0 | 1 | 2, exclude: [...taken], seconds: o.minutes * 60, count: Math.max(0, o.count - out.length), help: o.help, harder: o.harderFirst,
+    ctx: env, seed: o.seed, part: (o.reviewNo - 1) as 0 | 1 | 2, exclude: [...taken], seconds: o.minutes * 60, count: Math.max(0, o.count - missed.length - rest.length), help: o.help, harder: o.harderFirst,
   });
-  for (const q of made) if (!taken.has(q.id)) { out.push(q); taken.add(q.id); }
-  return shuffled(out, mulberry32(seedFrom(o.seed, 5)));
+  for (const q of made) if (!taken.has(q.id)) { rest.push(q); taken.add(q.id); }
+  return [...missed, ...shuffled(rest, mulberry32(seedFrom(o.seed, 5)))];
 }
 
 /** The section a question of a stage is about: by its first verse, else by the section key an id carries. */

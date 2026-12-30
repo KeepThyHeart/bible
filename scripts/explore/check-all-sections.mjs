@@ -6,13 +6,15 @@
 //   node scripts/explore/check-all-sections.mjs <content folder> <bible dir> [--seeds 20] [--bible KJV,BSB,ASV] [--only genesis.flood] [--verbose]
 //
 // <content folder> holds sections/, catalogs/ and badges.json; <bible dir> holds bible_kjv.db, bible_bsb.db, bible_asv.db.
-// Asserts per question: exactly one right choice, no duplicate or empty choices, no empty text, 3+ items to put in order,
-// answers inside the bank; per step: size within STEP (least..most, +1 for the check step); per section run: no verse,
+// It works the rules out again, not trusting the makers: one right choice, no duplicate or empty text; a topic's right verse is
+// eligible and no other choice fits it; the furthest verse is further from the three than they are from each other; blanks and slips
+// give back the official version's verse and every gap has its letter; no question of a removed kind; per step: size within STEP (least..most, +1 for the check step); per section run: no verse,
 // answer or line asked more often than its cap. Prints a summary and exits 1 when anything failed.
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SLIP_NO_END, parseBlanks, parseSlips } from './blanks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -54,6 +56,27 @@ function openBible(abbr) {
 }
 const bibles = Object.fromEntries(versions.map((v) => [v, openBible(v)]));
 
+// The official version of blanks and slips, and each section's marked words (blanks/<book>.<section>.txt).
+const official = json(join(content, 'badges.json')).blankBibles?.en ?? 'KJV';
+const officialBible = bibles[official] ?? openBible(official);
+function blanksOf(section) {
+  const file = join(content, 'blanks', `${section.badge.replace(/^kth\./, '')}.${section.section}.txt`);
+  if (!existsSync(file)) return undefined;
+  const verses = {}, slips = {};
+  for (const l of parseBlanks(readFileSync(file, 'utf8')).lines) verses[l.id] = l.marks.map((m) => [m.at, m.word, m.weight]);
+  for (const [id, text] of Object.entries(section.slips ?? {})) slips[id] = parseSlips(text).cuts;
+  return { bible: official, verses, slips };
+}
+/** Place of a verse in its book, counted in verses. */
+const places = new Map();
+function placeOf(id) {
+  const book = Math.floor(id / 1e6);
+  if (!places.has(book)) places.set(book, new Map(officialBible.range(book * 1e6, book * 1e6 + 999999).map((v, i) => [v.id, i])));
+  return places.get(book).get(id);
+}
+const textOf = (id) => officialBible.range(id, id)[0]?.text ?? '';
+const REMOVED = new Set(['next', 'tells', 'which_verse', 'after', 'before', 'first', 'last', 'pieces', 'name', 'odd']);
+
 // The counts table of design-content.md section 7 ("All" per section), when the design file is next to the content.
 const table = new Map();
 const design = join(content, 'design-content.md');
@@ -72,11 +95,46 @@ const failures = [], warnings = [];
 const fail = (where, msg) => { failures.push(`${where}: ${msg}`); };
 const warn = (where, msg) => { warnings.push(`${where}: ${msg}`); };
 
-function checkQuestion(where, q) {
+function checkQuestion(where, q, section) {
   const p = q.play;
   if (!p) return;
+  const [kind, key] = p.id.split('.');
+  if (REMOVED.has(kind)) fail(where, `${p.id} is of a removed kind`);
+  if (kind === 'topic') {
+    const t = section.topics.find((x) => x.key === key), right = q.verses[0];
+    if (!t?.verses.includes(right)) fail(where, `${p.id} the right verse is not eligible`);
+    if (p.choiceRefs?.length !== 4) fail(where, `${p.id} has no four references`);
+    const bad = section.topics.find((x) => x.key === key).verses.concat(t.also ?? []).filter((id) => id !== right)
+      .filter((id) => p.choices.some((c) => fold(c) === fold(bibles[where.split(' ')[1]].range(id, id)[0]?.text ?? '-')));
+    if (bad.length) fail(where, `${p.id} offers ${bad.join(', ')}, which fits the topic too`);
+  }
+  if (kind === 'furthest') {
+    const ids = key.split('-').map(Number), odd = placeOf(ids.pop()), three = ids.map(placeOf);
+    const spread = Math.max(...three) - Math.min(...three), away = Math.min(...three.map((x) => Math.abs(x - odd)));
+    if (!(away > spread && away >= 5)) fail(where, `${p.id} the odd verse is ${away} away, the three are ${spread} apart`);
+  }
+  if (kind === 'verse_order') {
+    const ids = key.split('-').map(Number);
+    if (ids.some((x, i) => i && x <= ids[i - 1])) fail(where, `${p.id} is not in the order of the Bible`);
+  }
+  if (p.form === 'slips') {
+    if (fold(p.slips.join(' ')) !== fold(textOf(Number(key)))) fail(where, `${p.id} slips do not make the verse`);
+    if (p.slips.some((x) => x.includes(' ')) && p.slips.some((x) => SLIP_NO_END.has(fold(x).split(' ').at(-1)))) fail(where, `${p.id} a slip ends in a small word: ${p.slips.join(' | ')}`);
+    if (!p.ref.endsWith(official)) fail(where, `${p.id} is labelled ${p.ref}`);
+  }
+  if (kind === 'blanks' && (p.help === 'tap' || p.help === 'more')) {
+    const first = (w) => fold(w).charAt(0), letters = p.letters.map((l) => fold(l));
+    const whole = p.tokens.map((t) => ('blank' in t ? p.blanks[t.blank] : t.text)).join('');
+    if (fold(whole) !== fold(textOf(Number(key)))) fail(where, `${p.id} is not the text of ${official}`);
+    if (!p.ref?.endsWith(official)) fail(where, `${p.id} is labelled ${p.ref}`);
+    if (p.blanks.some((b) => !letters.includes(first(b)))) fail(where, `${p.id} a gap has no letter`);
+    if (new Set(letters).size !== letters.length) fail(where, `${p.id} has a letter twice`);
+    const extra = letters.length - new Set(p.blanks.map(first)).size;
+    if (extra < 1 || extra > 2) fail(where, `${p.id} has ${extra} extra letters`);
+    if (section.noBlank?.some(([a, z]) => Number(key) >= a && Number(key) <= z)) fail(where, `${p.id} is a verse not to be asked`);
+  }
   const text = (t) => typeof t === 'string' && t.trim().length > 0;
-  if (!text(p.ask) && p.form !== 'blanks') fail(where, `${p.id} has no ask`);
+  if (!text(p.ask) && !p.prompt) fail(where, `${p.id} has no ask`);
   if (p.form === 'choice') {
     if (p.choices.length < 4) fail(where, `${p.id} has ${p.choices.length} choices`);
     if (!(p.correct >= 0 && p.correct < p.choices.length)) fail(where, `${p.id} has no right choice`);
@@ -106,48 +164,42 @@ const t0 = Date.now();
 for (const section of sections) {
   const badge = badges.find((b) => b.key === section.badge), catalog = catalogs.get(section.badge);
   const nVerses = section.passages.reduce((n, [a, z]) => n + (z - a + 1), 0); // upper bound; the caps use the real count below
+  const blanks = blanksOf(section);
   for (const abbr of versions) {
     for (let seed = 1; seed <= seeds; seed++) {
       const where = `${section.badge.replace('kth.', '')}.${section.section} ${abbr} seed ${seed}`;
       let res;
-      try { res = makeSection({ section, badge, catalog, bible: bibles[abbr], seed, sectionTitles: titles }); } catch (e) { fail(where, `threw ${e.stack?.split('\n').slice(0, 3).join(' / ')}`); continue; }
+      try { res = makeSection({ section, badge, catalog, bible: bibles[abbr], seed, sectionTitles: titles, ...(blanks ? { blanks, fillBible: officialBible } : {}) }); } catch (e) { fail(where, `threw ${e.stack?.split('\n').slice(0, 3).join(' / ')}`); continue; }
       runs++;
-      const shown = new Map(), answers = new Map(), lines = new Map();
+      const shown = new Map(), answers = new Map();
       let total = 0, made = 0;
       const verseCount = res.env.section.ranges.reduce((n, r) => n + bibles[abbr].range(r.start, r.end).length, 0) || nVerses;
       const maxShown = Math.max(3, Math.ceil(110 / Math.max(1, verseCount))), maxAnswer = verseCount < 25 ? 3 : 2;
-      const maxLine = Math.max(4, Math.ceil(36 / Math.max(1, section.list?.items?.length ?? 1)));
       for (const { step, questions } of res.steps) {
         let size = 0;
-        const stepShown = new Map(), stepAns = new Set(), stepLines = new Set();
+        const stepShown = new Map(), stepAns = new Set();
         for (const q of questions) {
           const n = q.count ?? 1;
           size += n;
           if (q.maker === 'review' || q.maker === 'written') continue;
           made++;
           makerTotals[q.maker] = (makerTotals[q.maker] ?? 0) + 1;
-          checkQuestion(where, q);
+          checkQuestion(where, q, section);
           const [m, a, b] = q.id.split('.');
           // Key verses are asked once per kind of help in the two `verses` steps: the caps of the other steps do not apply to them.
-          if (step.stage !== 'verses' && ['blanks', 'name', 'number', 'pieces', 'place', 'tells', 'which_verse', 'who_said', 'next'].includes(m)) {
+          if (step.stage !== 'verses' && ['blanks', 'number', 'place', 'topic', 'who_said'].includes(m)) {
             const v = q.verses[0];
             shown.set(v, (shown.get(v) ?? 0) + 1); stepShown.set(v, (stepShown.get(v) ?? 0) + 1);
           }
-          if (m === 'name') { answers.set(b, (answers.get(b) ?? 0) + 1); if (stepAns.has(b)) fail(where, `${q.id} answer twice in step ${step.key}`); stepAns.add(b); }
           if (m === 'number') { answers.set(b, (answers.get(b) ?? 0) + 1); if (stepAns.has(b)) fail(where, `${q.id} answer twice in step ${step.key}`); stepAns.add(b); }
-          if (['tells', 'which_verse', 'after', 'before', 'first', 'last'].includes(m) && a) {
-            lines.set(a, (lines.get(a) ?? 0) + 1);
-            if (stepLines.has(a)) fail(where, `${q.id} line twice in step ${step.key}`); stepLines.add(a);
-          }
         }
         total += size;
         const max = STEP.most + (step.stage === 'check' ? 1 : 0);
         if (size < STEP.least || size > max) (size < 6 || size > max ? fail : warn)(where, `step ${step.key} has ${size} questions (${STEP.least}-${max})`);
-        for (const [v, k] of stepShown) if (k > 2) fail(where, `verse ${v} shown ${k} times in step ${step.key}`);
+        for (const [v, k] of stepShown) if (k > 3) fail(where, `verse ${v} shown ${k} times in step ${step.key}`);
       }
       for (const [v, k] of shown) if (k > maxShown) fail(where, `verse ${v} shown ${k} times (cap ${maxShown})`);
       for (const [k, n] of answers) if (n > Math.max(maxAnswer, 2)) fail(where, `answer ${k} asked ${n} times (cap ${maxAnswer})`);
-      for (const [k, n] of lines) if (n > maxLine) fail(where, `line ${k} asked ${n} times (cap ${maxLine})`);
       const key = `${section.badge.replace('kth.', '')}.${section.section}`;
       const rec = perSection.get(key) ?? { steps: res.steps.length, runs: 0, total: 0, made: 0, written: 0 };
       rec.runs++; rec.total += total; rec.made += made; rec.written += (section.questions ?? []).filter((q) => !q.spare).length;

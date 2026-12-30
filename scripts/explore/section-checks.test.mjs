@@ -16,7 +16,9 @@ const catalog = () => load('catalogs/fixture.json');
 const badges = () => load('badges.json').badges[0];
 const meta = (key) => badges().sections.find((s) => s.key === key);
 const withText = { versesOf, bibles: BIBLES };
+const blankText = (key) => readFileSync(join(dir, 'blanks', `fixture.${key}.txt`), 'utf8');
 const run = (d, key = 'a', o = withText) => checkSection(d, { ...o, fileName: `fixture.${key}.json`, meta: meta(key) });
+const runB = (d, blanks, key = 'a') => checkSection(d, { ...withText, fileName: `fixture.${key}.json`, meta: meta(key), blanks });
 const has = (list, re) => list.some((m) => re.test(m));
 
 test('the synthetic sections and catalog pass, with and without Bible text', () => {
@@ -48,7 +50,7 @@ test('the format, the name, the keys and the revision', () => {
   const d = a();
   d.format = 'explore-section/2'; d.revision = 0; d.section = 'A b';
   const r = run(d);
-  assert.ok(has(r.errors, /file: format is "explore-section\/2", not "explore-section\/3"/));
+  assert.ok(has(r.errors, /file: format is "explore-section\/2", not "explore-section\/4"/));
   assert.ok(has(r.errors, /revision must be 1 or more/));
   assert.ok(has(r.errors, /section key may hold only/));
   assert.ok(has(checkSection(a(), { fileName: 'x.json' }).errors, /name should be fixture\.a\.json/));
@@ -96,11 +98,19 @@ test('list: six or more lines, in verse order, inside the passage, with a type',
   assert.ok(has(run(d).errors, /item e02: text is empty/));
 });
 
-test('list: shared verses and near-repeats are warnings', () => {
+test('list: lines must not overlap, in verses or in words', () => {
   let d = a(); d.list.items[1].verses = [1001001, 1001002];
-  assert.ok(has(run(d).warnings, /item e02: shares verses with e01/));
-  d = a(); d.list.items[1].text = 'Mira fills the oil jars again';
+  assert.ok(has(run(d).errors, /item e02: shares verses with e01: lines of the list must not overlap/));
+  d.list.items[1].unordered = true; // a line told out of order is never compared with the others
+  assert.equal(has(run(d).errors, /shares verses/), false);
+  d = a(); d.list.items[3].verses = [1001002, 1001004];
+  assert.ok(has(run(d).errors, /item e04: shares verses with e02/)); // not only the line before
+  d = a(); d.list.items[0].text = 'Mira fills oil jars lamps bread'; d.list.items[1].text = 'Mira fills oil jars lamps wicks';
   assert.ok(has(run(d).warnings, /item e02: reads much like e01/));
+  d = a(); d.list.items[1].text = 'Mira fills the oil jars again';
+  assert.ok(has(run(d).errors, /item e02: its words are all in e01/));
+  d = a(); d.list.items[0].text = 'God creates man'; d.list.items[1].text = 'God creates land animals and man';
+  assert.ok(has(run(d).errors, /item e02: its words are all in e01/));
 });
 
 test('written: one right and three different wrong choices, support verses inside the passage or shown', () => {
@@ -109,7 +119,11 @@ test('written: one right and three different wrong choices, support verses insid
   d = a(); d.questions[0].wrong[0] = d.questions[0].right;
   assert.ok(has(run(d).errors, /two choices are the same/));
   d = a(); d.questions[0].kind = 'truefalse';
-  assert.ok(has(run(d).errors, /only choice questions are written now/));
+  assert.ok(has(run(d).errors, /only choice and match questions are written/));
+  d = a(); d.questions[0].explain = 'yes';
+  assert.ok(has(run(d).errors, /"explain" must be true or false/));
+  d = a(); d.questions[0].explain = true;
+  assert.deepEqual(run(d).errors, []);
   d = a(); d.questions[0].verses = [[1001009, 1001009]];
   assert.ok(has(run(d).errors, /neither in the passage nor connected/));
   d = a(); d.connected = [{ range: [1001009, 1001010], about: 'elsewhere' }]; d.questions[0].verses = [[1001009, 1001009]];
@@ -210,4 +224,119 @@ test('catalog: quotes are word for word in the verse of each version and name an
   const c = catalog(); c.quotes[0].text.BSB = 'Bring the lamps at once';
   assert.ok(has(checkCatalog(c, withText).errors, /s1001003: BSB text is not word for word in the verse/));
   assert.ok(has(checkCatalog({ ...catalog(), quotes: [{ ...catalog().quotes[0], speaker: 'nobody' }] }, withText).errors, /speaker "nobody" is not an entry/));
+});
+
+// ---- match questions ----------------------------------------------------------------------------------------------
+test('match: 3 to 5 pairs, different sides, short sides, rights not alike', () => {
+  const m = () => { const d = a(); return [d, d.questions.find((q) => q.kind === 'match')]; };
+  assert.deepEqual(run(a()).errors, []);
+  let [d, q] = m(); q.pairs = q.pairs.slice(0, 2);
+  assert.ok(has(run(d).errors, /question m01: needs 3 to 5 pairs/));
+  [d, q] = m(); q.pairs = [...q.pairs, ['Ola', 'Ties up the boat'], ['Mira', 'Lights the lantern'], ['Tomas', 'Sings on the hill']];
+  assert.ok(has(run(d).errors, /needs 3 to 5 pairs/));
+  [d, q] = m(); q.pairs[1][0] = 'mira';
+  assert.ok(has(run(d).errors, /two left sides are the same/));
+  [d, q] = m(); q.pairs[1][1] = 'Fills the oil jars';
+  assert.ok(has(run(d).errors, /two right sides are the same/));
+  [d, q] = m(); q.pairs[1][1] = 'Fills the jars with oil';
+  assert.ok(has(run(d).errors, /right sides .* are alike/));
+  [d, q] = m(); q.pairs[0][0] = 'A name that is much too long to be a left side';
+  assert.ok(has(run(d).errors, /left side .* is over 30 characters/));
+  [d, q] = m(); q.pairs[0][1] = 'A right side that goes on and on and on and on and on and on and on';
+  assert.ok(has(run(d).errors, /right side .* is over 60 characters/));
+  [d, q] = m(); q.id = 'q009';
+  assert.ok(has(run(d).errors, /id must look like m01/));
+  [d, q] = m(); q.ask = 'Which one goes with which?'; q.why = '';
+  assert.ok(has(run(d).errors, /why is empty/));
+});
+
+// ---- blanks ------------------------------------------------------------------------------------------------------
+test('blanks: the synthetic files pass and give the marks the builder writes', () => {
+  const r = runB(a(), blankText('a'));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.warnings, []);
+  assert.deepEqual(r.blanks.verses[1001004], [[0, 'Perrin', 2], [3, 'walked', 2], [6, 'Hill', 3]]);
+  assert.deepEqual(r.blanks.slips[1001005], [3, 6, 9, 12, 16]);
+  assert.equal(r.stats.blankLines, 6);
+  assert.ok(has(runB(a(), null).warnings, /has no blanks file/));
+});
+
+test('blanks: the text must be the KJV when the brackets are removed, a mark one whole word', () => {
+  const t = blankText('a');
+  assert.ok(has(runB(a(), t.replace('[Mira] the keeper', '[Mira] a keeper')).errors, /blanks 1:1: text is not the KJV word for word \(at word 2: "a" for "the"\)/));
+  assert.ok(has(runB(a(), t.replace('[Tomas] the baker', '[Tomas the baker]')).errors, /not one whole word in brackets/));
+  assert.ok(has(runB(a(), t.replace('[Tomas]', 'To[mas]')).errors, /must hold one whole word/));
+  assert.ok(has(runB(a(), t.replace('1001002', 'x1001002')).errors, /a line is the verse id/));
+  assert.ok(has(runB(a(), `${t}1001001 Mira\n`).errors, /verse appears twice/));
+});
+
+test('blanks: verses inside the passage or connected, none marked in a noBlank verse', () => {
+  const t = blankText('a');
+  assert.ok(has(runB(a(), `${t}1001007 [Tomas] lit the second lantern at the bridge\n`).errors, /blanks 1:7: is neither in the passage nor connected/));
+  const d = a(); d.connected = [{ range: [1001007, 1001007], about: 'elsewhere' }];
+  assert.equal(has(runB(d, `${t}1001007 [Tomas] lit the second lantern at the bridge\n`).errors, /blanks 1:7/), false);
+  const n = a(); n.noBlank = [[1001002, 1001002]];
+  assert.ok(has(runB(n, t).errors, /blanks 1:2: has marks in a noBlank verse/));
+});
+
+test('blanks: warnings for thin marks (8+ words under 3, a long key verse under 5; none for a required overview)', () => {
+  const t = blankText('a');
+  const tb = blankText('b');
+  assert.ok(has(runB(b(), tb.replace('[Perrin] sang while the [lanterns] burned on [Gull+] Hill', 'Perrin sang while the [lanterns] burned on Gull Hill'), 'b').warnings, /blanks 1:8: verse of 9 words has 1 marks; 3 or more are wanted/));
+  assert.ok(has(runB(a(), t.replace(/\[(sailor|boat|tide)\]/g, '$1')).warnings, /blanks 1:5: key verse of 20 words has 2 marks; 5 or more are wanted/));
+  // an overview that is required is not held to the per-verse number
+  const req = checkSection(a(), { ...withText, fileName: 'fixture.a.json', meta: { ...meta('a'), required: true }, blanks: t.replace('[Tomas] the baker [carried] bread to the [bridge]', '[Tomas] the baker carried bread to the bridge') });
+  assert.equal(has(req.warnings, /blanks 1:2/), false);
+});
+
+// ---- slips -------------------------------------------------------------------------------------------------------
+test('slips: word for word, 6 to 12 slips of 1 to 6 words, none ends in a small word', () => {
+  const at = (d, text) => { d.slips[1001005] = text; return run(d); };
+  assert.ok(has(at(a(), 'Ola the sailor | tied the boat | at Tarn Harbor | and waited there | while the tide rose | under the bridge').errors, /is not the KJV word for word \(at word 20: "bridge" for "bridge"|is not the KJV word for word/));
+  assert.ok(has(at(a(), 'Ola the sailor tied the boat | at Tarn Harbor | and waited there').errors, /3 slips; 6 to 12 are wanted/));
+  assert.ok(has(at(a(), 'Ola the sailor | tied the boat | at Tarn Harbor and | waited there | while the tide rose | under the bridge lights').errors, /ends in "and"/));
+  assert.ok(has(at(a(), 'Ola the sailor | tied the boat | at Tarn | Harbor | and waited there | while the tide rose under | the bridge lights').errors, /ends in "under"/));
+  assert.ok(has(at(a(), 'Ola the sailor tied the boat at | Tarn Harbor | and waited there | while the tide | rose under the | bridge lights').errors, /a slip of 7 words|ends in "at"/));
+  // 1 word or 6 words: allowed, but a warning
+  const w = at(a(), 'Ola | the sailor | tied the boat | at Tarn Harbor | and waited there | while the tide rose | under the bridge lights');
+  assert.deepEqual(w.errors, []);
+  assert.ok(has(w.warnings, /a slip of 1 word \("Ola"\); 2 to 5 read best/));
+  const d = a(); d.slips[1001012] = 'x';
+  assert.ok(has(run(d).errors, /slips 1:12: is neither in the passage nor connected/));
+  assert.ok(has(runB(a(), blankText('a')).warnings.concat(run(Object.assign(a(), { slips: {} })).warnings), /key verse of 20 words has no hand-made slips/));
+});
+
+// ---- topics ------------------------------------------------------------------------------------------------------
+test('topics: keys, text, verses, and enough other verses for wrong choices', () => {
+  const t = (d, i) => d.topics[i];
+  let d = a(); d.topics = d.topics.slice(0, 3);
+  assert.ok(has(run(d).warnings, /topics: 3 topics; 4 or more are wanted/));
+  d = a(); t(d, 1).key = 't01';
+  assert.ok(has(run(d).errors, /topic t01: key must look like t01 and be used once/));
+  d = a(); t(d, 0).key = 'topic-1';
+  assert.ok(has(run(d).errors, /key must look like t01/));
+  d = a(); t(d, 0).text = 'x'.repeat(61);
+  assert.ok(has(run(d).errors, /text is 61 characters; the limit is 60/));
+  d = a(); t(d, 1).text = 'Mira begins her work again';
+  assert.ok(has(run(d).errors, /topic t02: reads like t01/));
+  d = a(); t(d, 0).verses = [];
+  assert.ok(has(run(d).errors, /"verses" needs 1 or more verses/));
+  d = a(); t(d, 0).verses = [1001009];
+  assert.ok(has(run(d).errors, /1:9 in "verses" lies outside the passage/));
+  d = a(); t(d, 0).also = [1001001];
+  assert.ok(has(run(d).errors, /1:1 is in both "verses" and "also"/));
+  d = a(); d.noBlank = [[1001001, 1001001]];
+  assert.ok(has(run(d).errors, /topic t01: 1:1 is a noBlank verse/));
+  d = a(); t(d, 0).verses = [1001001, 1001002, 1001003]; t(d, 0).also = [1001004, 1001005];
+  assert.ok(has(run(d).errors, /only 1 other verses can be wrong choices; 3 are needed/));
+});
+
+test('topics: a topic that every eligible verse gives away is refused, one that does so alone is a warning', () => {
+  let d = a(); d.topics[0].text = 'The keeper fills oil jars';
+  assert.ok(has(run(d).errors, /every verse that may be the answer shares two or more words with the topic/));
+  d.topics[0].verses = [1001001, 1001004]; // 1:4 does not give it away: asking with it is fine, 1:1 is a warning
+  assert.deepEqual(run(d).errors, []);
+  assert.ok(has(run(d).warnings, /topic t01: 1:1 shares two or more words with the topic/));
+  d = a(); d.topics[0].text = 'The keeper fills oil jars'; d.topics[0].verses = [1001004]; d.topics[0].also = [1001001];
+  assert.deepEqual(run(d).errors, []);
 });

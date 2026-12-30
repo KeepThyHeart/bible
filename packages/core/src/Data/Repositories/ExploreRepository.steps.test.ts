@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ExploreRepository } from './ExploreRepository';
@@ -66,7 +66,7 @@ describe('a stepped module', () => {
     expect(a).toMatchObject({ minutes: 25, reviewMinutes: 5, revision: 1, required: true });
     expect(a.activities).toEqual([{ key: 'steps', kind: 'steps', sortOrder: 0 }]);
     expect(badge!.def.levels[0]!.stages!.map((s) => [s.stage, s.minutes, s.mix, s.help, s.needsReviews, s.gapDays])).toEqual([
-      [1, 6, 'sections', 'bank', 1, 0], [2, 8, 'mixed', 'letters', 2, 2], [3, 10, 'book', 'none', 3, 2]]);
+      [1, 6, 'sections', 'tap', 1, 0], [2, 8, 'mixed', 'more', 2, 2], [3, 10, 'book', 'none', 3, 2]]);
     expect(badge!.def.levels[1]!.stages).toEqual([{ stage: 1, minutes: 8, mix: 'star', help: 'none', needsReviews: 3, gapDays: 0 }]);
     expect(badge!.strings.steps['a/lantern-path']).toEqual({ title: 'The jars and the bread' });
     expect(badge!.strings.steps['a/order']).toBeUndefined();
@@ -89,18 +89,60 @@ describe('a stepped module', () => {
     expect(en.list!.items).toHaveLength(6);
     expect(en.list!.items[0]).toEqual({ key: 'e01', sortOrder: 1, verseStart: 1001001, verseEnd: 1001001, unordered: false, text: 'Mira fills the oil jars' });
     expect(en.quotes).toEqual([{ key: 's1001003', section: 'a', verseId: 1001003, speaker: 'mira', texts: {}, whole: true }]);
-    expect(en.questions).toHaveLength(3);
+    expect(en.questions).toHaveLength(4);
+    expect(en.questions[3]).toMatchObject({ key: 'm01', kind: 'match', data: { verses: [{ start: 1001001, end: 1001004 }] }, body: { why: 'Each one has a task.', pairs: [['Mira', 'Fills the oil jars'], ['Tomas', 'Carries bread'], ['Perrin', 'Climbs the hill']] } });
     const q1 = en.questions[0]!;
     expect(q1).toMatchObject({ key: 'q001', step: 'lantern-path', kind: 'choice', tier: 1, spare: false, data: { verses: [{ start: 1001001, end: 1001001 }] } });
     expect(q1.body).toMatchObject({ ask: 'What did Mira fill before the night began?', right: 'The oil jars', typed: ['oil jars', 'the oil jars'] });
     expect(repo.getSection('kth.fixture', 'a', 'en-GB')!.questions[0]!.body!.right).toBe('The oil jars');
     expect(repo.getSection('kth.fixture', 'a', 'en-GB')!.list!.items).toHaveLength(6);
     const de = repo.getSection('kth.fixture', 'a', 'de')!;
-    expect(de.questions).toHaveLength(3);
+    expect(de.questions).toHaveLength(4);
     expect(de.questions.every((q) => q.body === undefined)).toBe(true);
     expect(de.steps).toHaveLength(5);
     expect(de.list).toBeUndefined(); // a list that is not translated is not used
     expect(repo.getSection('kth.fixture', 'b', 'en')!.quotes).toEqual([]);
+  });
+
+  it('gives the blanks of the official version with their slips, and the topics, for this section only', () => {
+    const repo = repoOf(join(tmp, 'out', 'steps.db'));
+    const a = repo.getSection('kth.fixture', 'a', 'en')!;
+    expect(a.blanks).toMatchObject({ bibleUuid: KJV, bible: 'KJV' });
+    expect(Object.keys(a.blanks!.verses).map(Number)).toEqual([1001001, 1001002, 1001003, 1001004, 1001005, 1001006]);
+    expect(a.blanks!.verses[1001004]).toEqual([{ at: 0, word: 'Perrin', weight: 2 }, { at: 3, word: 'walked', weight: 2 }, { at: 6, word: 'Hill', weight: 3 }]);
+    expect(a.blanks!.slips).toEqual({ 1001005: [3, 6, 9, 12, 16] });
+    expect(Object.keys(repo.getSection('kth.fixture', 'b', 'en')!.blanks!.verses).map(Number)[0]).toBe(1001007);
+    expect(a.topics!.map((t) => [t.key, t.sortOrder, t.text, t.verses, t.also])).toEqual([
+      ['t01', 1, 'Mira begins her work', [1001001], []], ['t02', 2, 'An errand for the baker', [1001002], []], ['t03', 3, 'A request for more', [1001003], []],
+      ['t04', 4, 'Climbing the hill', [1001004], []], ['t05', 5, 'Tying up for the night', [1001005], []]]);
+    // The language chain reaches the official version of its base language; a language with none has none.
+    expect(repo.getSection('kth.fixture', 'a', 'en-GB')!.blanks!.bible).toBe('KJV');
+    const de = repo.getSection('kth.fixture', 'a', 'de')!;
+    expect(de.blanks).toBeUndefined();
+    // Topics without words in the language come without text (the reader leaves them out).
+    expect(de.topics).toHaveLength(5);
+    expect(de.topics!.every((t) => t.text === undefined)).toBe(true);
+    expect(repo.getBadges('en')[0]!.def.slips).toEqual({ single: 12, words: 4 });
+  });
+
+  it('the first official version of a language is the one used; marks that are not valid are dropped; explain is read', () => {
+    const file = join(tmp, 'out', 'two-bibles.db');
+    copyFileSync(join(tmp, 'out', 'steps.db'), file);
+    const sql = new TestSqliteProvider(file);
+    open.push(sql);
+    sql.exec(`INSERT INTO explore_blank_bible (badge_key, lang, sort_order, bible_uuid, abbreviation) VALUES ('kth.fixture', 'en', -1, '${BSB}', 'BSB');
+      INSERT INTO explore_blank (badge_key, section_key, bible_uuid, verse_id, marks, slips) VALUES
+        ('kth.fixture', 'a', '${BSB}', 1001001, '[[0,"Mira",3],[2,"keeper",9],["x","y",1],[4,"",2]]', '[2,"z"]'),
+        ('kth.fixture', 'a', '${BSB}', 1001002, '[]', NULL);
+      UPDATE explore_badge SET options = '{"slips":{"single":0,"words":4}}';`);
+    sql.close();
+    open.pop();
+    const repo = repoOf(file);
+    const a = repo.getSection('kth.fixture', 'a', 'en')!;
+    expect(a.blanks).toEqual({ bibleUuid: BSB, bible: 'BSB', verses: { 1001001: [{ at: 0, word: 'Mira', weight: 3 }] }, slips: { 1001001: [2] } });
+    expect(repo.getBadges('en')[0]!.def.slips).toBeUndefined(); // not a whole size: the app's default
+    const q = repo.getSection('kth.fixture', 'b', 'en')!.questions.find((x) => x.key === 'q002')!;
+    expect(q.data.explain).toBe(true);
   });
 
   it('a list translated in part is no list', () => {
@@ -172,6 +214,26 @@ describe('a stepped module', () => {
 });
 
 describe('a module without steps', () => {
+  it('a module of schema 0.2.0 (no blanks, topics or badge options) still opens and plays', () => {
+    const file = join(tmp, 'out', 'v020.db');
+    copyFileSync(join(tmp, 'out', 'steps.db'), file);
+    const sql = new TestSqliteProvider(file);
+    open.push(sql);
+    sql.exec("DROP TABLE explore_blank; DROP TABLE explore_blank_bible; DROP TABLE explore_topic; ALTER TABLE explore_badge DROP COLUMN options; UPDATE explore_review_stage SET help = 'bank' WHERE stage = 1;");
+    sql.close();
+    open.pop();
+    const repo = repoOf(file);
+    const badge = repo.getBadges('en')[0]!;
+    expect(badge.def.slips).toBeUndefined();
+    expect(badge.def.sections.find((s) => s.key === 'a')!.steps).toHaveLength(5);
+    expect(badge.def.levels[0]!.stages![0]!.help).toBe('bank'); // the older name stays in the data: the player reads it as tap
+    const a = repo.getSection('kth.fixture', 'a', 'en')!;
+    expect(a.blanks).toBeUndefined();
+    expect(a.topics).toBeUndefined();
+    expect(a.questions).toHaveLength(4);
+    expect(a.list!.items).toHaveLength(6);
+  });
+
   it('built from the older format: no steps, activities as before', () => {
     const repo = repoOf(join(tmp, 'out', 'old-format.db'));
     expect(repo.hasSteps()).toBe(false);

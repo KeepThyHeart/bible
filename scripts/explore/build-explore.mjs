@@ -7,7 +7,7 @@
 //        [--skip-make-check] [--makers <module>] [--seeds 2]
 //
 //   --content <folder>   the stepped format: badges.json (explore-badges/2) + sections/<book>.<section>.json
-//                        (explore-section/3) + catalogs/<book>.json (explore-catalog/1) (strict: every listed
+//                        (explore-section/4) + blanks/<book>.<section>.txt + catalogs/<book>.json (explore-catalog/1) (strict: every listed
 //                        section has exactly one file and the reverse, and every badge has its catalog). A .json
 //                        file is the older single-file format (activities, no steps).
 //   --bibles <dir>       the folder with bible_*.db (same as --modules-dir): module uuids and verse text, so the
@@ -15,6 +15,8 @@
 //   --dev-partial        folders only; for development, never for release. Sections without a file are left out of
 //                        the module, and `after` rows, level electives and group minimums are clamped; every change
 //                        is printed as a note and the module's content version ends in "-partial".
+//                        The official Bible version of a language (badges.json "blankBibles", default en: KJV) needs a
+//                        module uuid like any version named in a catalog; blanks and slips are written for it.
 //   --check-bibles A,B   the versions the section rules check text against (default KJV,BSB,ASV; KJV is required).
 //   --limits <json|file> overrides of the section rules (a small test fixture needs fewer questions per step).
 //   --makers <module>    the question makers for the rule "every section is made in KJV, BSB and ASV with two seeds"
@@ -254,6 +256,12 @@ export function checkContent(content, options = {}) {
     }
     void quoteChecked;
 
+    // The official version of the blanks needs a module_uuid.
+    {
+      const need = new Set(b.sections.filter((x) => x?.blanks).map((x) => String(x.blanks.abbr).toUpperCase()));
+      for (const a of need) if (!uuids.has(a)) (options.devPartial ? warn : err)('bible-uuid', bk, null, `blanks: no module_uuid for Bible "${a}" (give --bible-uuid ${a}=<uuid> or --bibles with its module)${options.devPartial ? '; its blanks are left out' : ''}`);
+    }
+
     // A catalog's forms and quotes name Bible versions: each needs a module_uuid.
     if (b.catalog) {
       const abbrs = new Set();
@@ -430,20 +438,42 @@ function writeSteps(bk, s, st) {
     st.insItem.run(bk, s.key, it.key, i + 1, it.verses[0], it.verses[1], it.unordered ? 1 : 0);
     st.insString.run(bk, d.lang, 'item', `${s.key}/${it.key}`, 'title', it.text);
   });
+  (d.topics ?? []).forEach((t, i) => {
+    st.insTopic.run(bk, s.key, t.key, i + 1, JSON.stringify(t.verses), JSON.stringify(t.also ?? []));
+    st.insString.run(bk, d.lang, 'topic', `${s.key}/${t.key}`, 'title', t.text);
+  });
   d.questions.forEach((q, i) => {
     const data = { verses: q.verses };
     if (q.show) data.show = q.show;
+    if (q.explain) data.explain = true;
     if (q.kind === 'truefalse') data.answer = q.answer;
     if (q.kind === 'sequence') { data.itemVerses = q.items.map((x) => x.verses); if (q.time) data.time = true; }
     st.insQuestion.run(bk, s.key, q.id, q.step, q.kind, q.tier, i + 1, q.spare ? 1 : 0, JSON.stringify(data));
     const body = {};
-    if (q.kind === 'truefalse') body.say = q.say; else body.ask = q.ask;
+    if (q.kind === 'truefalse') body.say = q.say; else if (q.kind !== 'match') body.ask = q.ask;
     if (q.kind === 'choice') { body.right = q.right; body.wrong = q.wrong; if (q.typed) body.typed = q.typed; }
     if (q.kind === 'sequence') body.items = q.items.map((x) => x.text);
-    if (q.kind === 'match') body.pairs = q.pairs;
-    body.why = q.why;
+    if (q.kind === 'match') { body.pairs = q.pairs; if (q.ask) body.ask = q.ask; }
+    body.why = q.why ?? '';
     st.insQuestionText.run(bk, s.key, q.id, d.lang, JSON.stringify(body));
   });
+}
+
+/** The official version of each language that has blanks in this badge (the first of a language is the one used). */
+function writeBlankBibles(bk, b, uuids, insBlankBible) {
+  const used = new Set(b.sections.filter((s) => s.blanks).map((s) => s.blanks.abbr.toUpperCase()));
+  let n = 0;
+  for (const [lang, abbr] of Object.entries(b.blankBibles ?? {})) {
+    const uuid = uuids.get(String(abbr).toUpperCase());
+    if (uuid && used.has(String(abbr).toUpperCase())) insBlankBible.run(bk, lang, n++, uuid, abbr);
+  }
+}
+
+/** The rows of a section's blanks file and hand-made slips: one per verse with marks or slips. */
+function writeBlanks(bk, s, uuid, insBlank) {
+  const { verses, slips } = s.blanks;
+  const ids = [...new Set([...Object.keys(verses), ...Object.keys(slips)].map(Number))].sort((a, b) => a - b);
+  for (const id of ids) insBlank.run(bk, s.key, uuid, id, JSON.stringify(verses[id] ?? []), slips[id] ? JSON.stringify(slips[id]) : null);
 }
 
 /** The catalog of a badge: entries, their forms per Bible module, and the quotes with their spoken words. */
@@ -483,7 +513,10 @@ function writeDb(content, art, tmpPath, info, bibleUuids) {
       const a = art.get(id);
       insArt.run(a.artKey, a.size, a.mime, a.data);
     };
-    const insBadge = db.prepare('INSERT INTO explore_badge (badge_key, version, sort_order, books, difficulty, art_key, review_questions, review_pass, review_status, reviewed_by) VALUES (?,?,?,?,?,?,?,?,?,?)');
+    const insBadge = db.prepare('INSERT INTO explore_badge (badge_key, version, sort_order, books, difficulty, art_key, review_questions, review_pass, review_status, reviewed_by, options) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+    const insBlankBible = db.prepare('INSERT INTO explore_blank_bible (badge_key, lang, sort_order, bible_uuid, abbreviation) VALUES (?,?,?,?,?)');
+    const insBlank = db.prepare('INSERT INTO explore_blank (badge_key, section_key, bible_uuid, verse_id, marks, slips) VALUES (?,?,?,?,?,?)');
+    const insTopic = db.prepare('INSERT INTO explore_topic (badge_key, section_key, topic_key, sort_order, verses, also) VALUES (?,?,?,?,?,?)');
     const insReq = db.prepare('INSERT INTO explore_requires (badge_key, requires_key) VALUES (?,?)');
     const insGroup = db.prepare('INSERT INTO explore_group (badge_key, group_key, sort_order) VALUES (?,?,?)');
     const insSection = db.prepare('INSERT INTO explore_section (badge_key, section_key, group_key, sort_order, required, review_questions, review_pass, minutes, review_minutes, revision, list_type) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
@@ -509,7 +542,8 @@ function writeDb(content, art, tmpPath, info, bibleUuids) {
       content.badges.forEach((b, bi) => {
         const bk = b.key;
         addArt(b.art, 720); addArt(b.art, 160);
-        insBadge.run(bk, b.version, bi, JSON.stringify(b.books), b.difficulty ?? null, b.art, b.review?.questions ?? 10, b.review?.pass ?? 8, b.reviewStatus ?? 'unreviewed', b.reviewedBy ?? null);
+        insBadge.run(bk, b.version, bi, JSON.stringify(b.books), b.difficulty ?? null, b.art, b.review?.questions ?? 10, b.review?.pass ?? 8, b.reviewStatus ?? 'unreviewed', b.reviewedBy ?? null, b.slips ? JSON.stringify({ slips: { single: b.slips.single, words: b.slips.words } }) : null);
+        writeBlankBibles(bk, b, uuids, insBlankBible);
         for (const r of b.requires ?? []) insReq.run(bk, r);
         str(bk, 'badge', '', 'title', b.title); str(bk, 'badge', '', 'summary', b.summary);
         (b.groups ?? []).forEach((g, gi) => { insGroup.run(bk, g.key, gi); str(bk, 'group', g.key, 'title', g.title); str(bk, 'group', g.key, 'summary', g.summary); });
@@ -532,7 +566,8 @@ function writeDb(content, art, tmpPath, info, bibleUuids) {
             insAct.run(bk, s.key, n === 1 ? kind : `${kind}-${n}`, kind, i, options);
           });
           for (const a of s.after ?? []) insAfter.run(bk, s.key, isStr(a) ? a : (a.section ?? a.key), isStr(a) ? 0 : (a.locked ? 1 : 0));
-          if (s.step) writeSteps(bk, s, { insRange, insStep, insItem, insQuestion, insQuestionText, insString });
+          if (s.step) writeSteps(bk, s, { insRange, insStep, insItem, insQuestion, insQuestionText, insString, insTopic });
+          if (s.blanks && uuids.has(s.blanks.abbr.toUpperCase())) writeBlanks(bk, s, uuids.get(s.blanks.abbr.toUpperCase()), insBlank);
           for (const q of s.quotes ?? []) {
             insQuote.run(bk, s.key, q.key, q.verse, q.speaker, q.whole ? 1 : 0);
             for (const [abbr, text] of Object.entries(q.text ?? {})) insQuoteText.run(bk, s.key, q.key, uuids.get(abbr.toUpperCase()), text);
@@ -611,7 +646,7 @@ export function buildExplore(options) {
   }
   const db = openDb(out, { readonly: true });
   const count = (t) => db.prepare(`SELECT count(*) FROM ${t}`).pluck().get();
-  const counts = Object.fromEntries(['explore_badge', 'explore_section', 'explore_activity', 'explore_range', 'explore_point', 'explore_quote', 'explore_quote_text', 'explore_string', 'explore_art', 'explore_step', 'explore_item', 'explore_entry', 'explore_entry_form', 'explore_question', 'explore_question_text', 'explore_review_stage'].map((t) => [t, count(t)]));
+  const counts = Object.fromEntries(['explore_badge', 'explore_section', 'explore_activity', 'explore_range', 'explore_point', 'explore_quote', 'explore_quote_text', 'explore_string', 'explore_art', 'explore_step', 'explore_item', 'explore_entry', 'explore_entry_form', 'explore_question', 'explore_question_text', 'explore_review_stage', 'explore_blank_bible', 'explore_blank', 'explore_topic'].map((t) => [t, count(t)]));
   db.close();
   return { out, warnings: result.warnings, counts, notes, sizes };
 }

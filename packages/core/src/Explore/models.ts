@@ -446,7 +446,7 @@ export async function buildSectionModel(c: ExploreController, badgeKey: string, 
   });
   const byStage = new Map<StepStage, StepItem[]>();
   for (const it of items) byStage.set(it.stage, [...(byStage.get(it.stage) ?? []), it]);
-  const cont = continueStepOf(c, badgeKey, sec);
+  const cont = continueStepOf(c, badgeKey, sec, content);
   const held = items.find((i) => i.state === 'held');
   const waiting: Waiting | null = held?.opens
     ? { kind: 'thirdSection', section: sectionKeyName, opens: held.opens }

@@ -1,14 +1,12 @@
 /**
  * The state every maker of one section run shares (design-content.md section 2, "Every maker"): which verses, lines
- * and answers were used, the caps on them, the rng, and the builders of choice questions. Ported from `Maker` in
- * `round2/lib/makers.mjs`. The makers themselves are functions in gap.ts, list.ts, next.ts, pieces.ts, blanks.ts,
- * choice.ts and order.ts that take a `Maker`.
+ * and answers were used, the caps on them, the rng, and the builders of choice questions. The makers themselves are
+ * functions in blanks.ts, slips.ts, topic.ts, furthest.ts, order.ts, list.ts, choice.ts and gap.ts that take a `Maker`.
  *
- * Question ids: `name.1008004.ararat`, `number.1006015.n-50`, `next.1008004`, `tells.e11`, `which_verse.e11`,
- * `after.e11`, `before.e11`, `first.e03`, `last.e19`, `order.e02-e07-e11-e19`, `blanks.1008022.letters`,
- * `pieces.1008004`, `place.1008004`, `who_said.s1009013`, `verse_order.1008004-1008006-...`, `odd.flood.1004001`.
- * `absorb` reads them back, so a later step (or a review) of the same section starts with the counts the earlier
- * ones left.
+ * Question ids: `blanks.1008022.tap.2`, `blanks.1008022.none`, `slips.1012003.1`, `topic.t01.1001002`,
+ * `furthest.1001003-1001004-1001006-1007002`, `order.e02-e07-e11`, `verse_order.1008004-1008006-...`,
+ * `who_said.s1009013`, `place.1008004`, `number.1006015.n-50`. `absorb` reads them back, so a later step (or a review)
+ * of the same section starts with the counts the earlier ones left. Ids of makers that no longer exist are ignored.
  */
 import { mulberry32, shuffled } from '../../Exercises/rng';
 import type { Rng } from '../../Exercises/rng';
@@ -17,14 +15,15 @@ import type { ChoicePlay, RichText, ShownVerse } from '../play';
 import { rangesContain } from '../ranges';
 import type { VerseRange } from '../types';
 import type { MakeEnv, MakerName } from './env';
+import { fullLabel } from '../../Quiz/Practice/book';
 import { Lexicon, fold, formsFor, hash3, hits as formHits } from './lex';
 import type { FormHit } from './lex';
-import { capFirst } from './rich';
+import { bare, capFirst } from './rich';
 import type { Verse, VerseStore } from './rich';
 import { countWords, one } from './shared';
 import { hasGluedWords, vocabulary } from './glue';
 
-export interface Opt { text: string; rich?: RichText }
+export interface Opt { text: string; rich?: RichText; /** `topic`: the reference printed before the choice. */ ref?: string }
 
 /** A list line with its words. */
 export type Line = ListItem & { text: string };
@@ -37,7 +36,14 @@ export interface MakerOptions {
   harder?: boolean;
   /** Section reviews: only the third of the verses, lines and entries whose id hashes to this. */
   part?: 0 | 1 | 2;
+  /** Verses of the official version (`env.fill`); omitted when it is the open version's store. */
+  fillStore?: VerseStore;
+  /** `blanks` takes verses with weight-3 names first (the names recipe). */
+  namesFirst?: boolean;
 }
+
+/** Where the words of a blank, slip or number come from: the official version, or the open one when that is not at hand. */
+export interface Source { verse: Verse; label: string; official: boolean }
 
 export class Maker {
   readonly rng: Rng;
@@ -62,9 +68,16 @@ export class Maker {
   readonly noPlace: readonly VerseRange[];
   /** Verses with words run together at a supplied span: no text maker uses them. */
   readonly glued: ReadonlySet<number>;
+  /** The same for the official version's text. */
+  readonly gluedFill: ReadonlySet<number>;
 
-  /** Rebuilding a question from its id: the entry, number or line it was made on (the makers take only that one). */
-  want?: { entry?: string; number?: string; line?: string };
+  /** Rebuilding a question from its id: the number or topic it was made on, the blanks or slips variant (the makers take only that one). */
+  want?: { number?: string; variant?: number; topic?: { key: string; verse: number } };
+  /** The store of the official version (the open one's when they are the same). */
+  readonly fillStore: VerseStore;
+  readonly namesFirst: boolean;
+  /** Verse sets of the `verse_order` questions made so far in this section. */
+  readonly sets: number[][] = [];
 
   used = new Set<string>();
   shown = new Map<number, number>();
@@ -79,6 +92,8 @@ export class Maker {
     this.lx = new Lexicon(env.smallWords);
     this.harder = !!o.harder;
     this.part = o.part;
+    this.fillStore = o.fillStore ?? store;
+    this.namesFirst = !!o.namesFirst;
     this.uuid = env.bibleUuid;
     this.verses = store.list(env.section.ranges);
     this.byId = new Map(this.verses.map((v) => [v.id, v]));
@@ -88,6 +103,11 @@ export class Maker {
     const every = store.all();
     const known = vocabulary(every);
     this.glued = new Set(every.filter((v) => hasGluedWords(v, known)).map((v) => v.id));
+    if (env.fill && this.fillStore !== store) {
+      const fillAll = this.fillStore.all();
+      const fillKnown = vocabulary(fillAll);
+      this.gluedFill = new Set(fillAll.filter((v) => hasGluedWords(v, fillKnown)).map((v) => v.id));
+    } else this.gluedFill = this.glued;
     const items = env.list?.items ?? [];
     // A list is used only when every line has words in the language asked.
     this.list = items.every((i) => !!i.text?.trim()) ? (items as Line[]) : [];
@@ -104,12 +124,33 @@ export class Maker {
     for (const id of o.exclude ?? []) this.absorb(id);
   }
 
+  private namesCache?: { n: number; names: ReadonlySet<string> };
+  /** Names of the text the blanks and slips are asked from (folded): capital inside a sentence, never seen in lower case. */
+  get names(): ReadonlySet<string> {
+    const all = this.fillStore.all();
+    if (this.namesCache?.n === all.length) return this.namesCache.names;
+    const names = new Set<string>(), lower = new Set<string>();
+    for (const v of all) {
+      const ws = v.text.split(/\s+/);
+      ws.forEach((w, i) => {
+        const core = bare(w);
+        if (/^\p{Ll}/u.test(core)) lower.add(fold(core));
+        else if (i > 0 && /[\p{L}\p{N}]$/u.test(ws[i - 1]!) && /^\p{Lu}/u.test(core) && !this.lx.small.has(fold(core))) names.add(fold(core));
+      });
+    }
+    for (const w of lower) names.delete(w);
+    this.namesCache = { n: all.length, names };
+    return names;
+  }
+
   // ---- section helpers ----
   /** The ranges a step asks about; empty = the whole passage. */
   range(r: readonly VerseRange[]): readonly VerseRange[] { return r.length ? r : this.env.section.ranges; }
   /** A verse may be shown again: under the section's cap and not twice in this step. */
   room(id: number): boolean { return (this.shown.get(id) ?? 0) < this.maxShown && (this.stepShown.get(id) ?? 0) < 2; }
   pickable(id: number): boolean { return !rangesContain(this.noBlank, id) && !this.glued.has(id); }
+  /** `pickable` for a verse as `source` gives it. */
+  pickableIn(src: Source): boolean { return !rangesContain(this.noBlank, src.verse.id) && !(src.official ? this.gluedFill : this.glued).has(src.verse.id); }
   inPart(key: string | number): boolean { return this.part === undefined || hash3(key) === this.part; }
   in(range: readonly VerseRange[]): Verse[] { return this.verses.filter((v) => rangesContain(range, v.id)); }
   index(id: number): number { return this.verses.findIndex((v) => v.id === id); }
@@ -146,65 +187,60 @@ export class Maker {
   ordered(): Line[] { return this.list.filter((e) => !e.unordered); }
 
   // ---- ids read back ----
-  /** Counts a question id of this section made earlier. Unknown ids are ignored. */
+  /** Counts a question id of this section made earlier. Ids of removed makers and unknown ids are ignored. */
   absorb(id: string): void {
-    const [maker, a, b] = id.split('.') as [string, string | undefined, string | undefined];
+    const [maker, a, b, c] = id.split('.') as [string, string | undefined, string | undefined, string | undefined];
     const verse = (s?: string) => (s && /^\d+$/.test(s) ? Number(s) : undefined);
     const bump = <K>(m: Map<K, number>, k: K, n = 1) => m.set(k, (m.get(k) ?? 0) + n);
     const sawVerse = (v: number | undefined, m: string) => { if (v !== undefined) { this.used.add(`${m}:${v}`); bump(this.shown, v); } };
     switch (maker as MakerName) {
-      case 'name': { sawVerse(verse(a), 'name'); const e = b ? this.entry(b) : undefined; if (e) bump(this.answers, this.root(e)); else if (b) bump(this.answers, b); break; }
-      case 'number': sawVerse(verse(a), 'number'); if (b) bump(this.answers, b); break;
-      case 'next': { const v = verse(a); sawVerse(v, 'next'); const i = v === undefined ? -1 : this.index(v); const r = this.verses[i + 1]; if (r) this.used.add(`next-right:${r.id}`); break; }
-      case 'blanks': { const v = verse(a); if (v !== undefined) { this.used.add(`blanks-${b}:${v}`); bump(this.shown, v); } break; }
-      case 'pieces': case 'place': sawVerse(verse(a), maker); break;
-      case 'who_said': if (a) { const q = this.quotes.find((x) => x.key === a); this.used.add('who_said'); this.used.add(`who:${q?.verseId}`); if (q) { bump(this.answers, `said:${q.speaker}`); bump(this.shown, q.verseId); } } break;
-      case 'verse_order': for (const part of (a ?? '').split('-')) { const v = verse(part); if (v !== undefined) { this.used.add(`vo:${v}`); bump(this.shown, v, 0); } } break;
-      case 'odd': this.used.add('odd'); break;
-      case 'tells': case 'which_verse': if (a) { this.used.add(`${maker}:${a}`); bump(this.events, a); const x = this.anchors.get(a); if (x) bump(this.shown, x.id); } break;
-      case 'after': case 'before': {
-        if (!a) break;
-        this.used.add(`${maker}:${a}`); bump(this.events, a);
-        const list = this.ordered(), i = list.findIndex((e) => e.key === a);
-        if (i >= 0) this.used.add(b === 'two' ? `pair2:${i}` : `pair:${maker === 'after' ? i : i - 1}`);
+      case 'blanks': {
+        const v = verse(a);
+        if (v === undefined) break;
+        if ((b === 'tap' || b === 'more') && /^[123]$/.test(c ?? '')) { this.used.add(`blanks-${b}:${v}:${c}`); bump(this.shown, v); } else if (b === 'none' || b === 'verse') { this.used.add(`blanks-${b}:${v}`); bump(this.shown, v); }
         break;
       }
-      case 'first': case 'last': if (a) { this.used.add(`${maker}:${a}`); bump(this.events, a); bump(this.answers, 'ends'); } break;
+      case 'slips': { const v = verse(a); if (v !== undefined && /^[12]$/.test(b ?? '')) { this.used.add(`slips:${v}:${b}`); bump(this.shown, v); } break; }
+      case 'topic': { const v = verse(b); if (a && v !== undefined) { this.used.add(`topic:${a}.${v}`); bump(this.answers, `topic:${a}`); bump(this.shown, v); } break; }
+      case 'furthest': {
+        const ids = (a ?? '').split('-').map(Number);
+        if (ids.length === 4 && ids.every((x) => Number.isInteger(x) && x > 0)) { this.used.add(`furthest:${ids.slice(0, 3).join('-')}`); ids.forEach((x) => bump(this.shown, x, 0.5)); }
+        break;
+      }
+      case 'number': sawVerse(verse(a), 'number'); if (b) bump(this.answers, b); break;
+      case 'place': sawVerse(verse(a), 'place'); break;
+      case 'who_said': if (a) { const q = this.quotes.find((x) => x.key === a); this.used.add('who_said'); this.used.add(`who:${q?.verseId}`); if (q) { bump(this.answers, `said:${q.speaker}`); bump(this.shown, q.verseId); } } break;
+      case 'verse_order': {
+        const ids = (a ?? '').split('-').map(verse).filter((x): x is number => x !== undefined);
+        if (ids.length >= 3) { this.sets.push(ids); for (const v of ids) bump(this.shown, v, 0); }
+        break;
+      }
       case 'order': for (const k of (a ?? '').split('-')) bump(this.events, k, 0.5); if (a) this.used.add(`order:${a.split('-').join()}`); break;
       default: break;
     }
   }
-  // ---- list subjects ----
-  subject(range: readonly VerseRange[], maker: string): Line[] {
-    return shuffled(this.list.filter((e) => { const a = this.anchors.get(e.key); return a && rangesContain(range, a.id) && this.inPart(e.key); }), this.rng)
-      .filter((e) => !this.used.has(`${maker}:${e.key}`) && !this.stepEvents.has(e.key) && (this.events.get(e.key) ?? 0) < this.maxEvent)
-      .sort((a, b) => (this.events.get(a.key) ?? 0) - (this.events.get(b.key) ?? 0));
+
+  // ---- where words come from ----
+  get label(): string { return this.env.versionLabel ?? this.env.translation; }
+  /** The verse as `blanks`, `slips` and `number` ask it: the official version's text when it has the verse, else the open version's. */
+  source(id: number): Source | undefined {
+    const f = this.env.fill ? this.fillStore.get(id) : undefined;
+    if (f) return { verse: f, label: this.env.fill!.label, official: true };
+    const v = this.byId.get(id) ?? this.store.get(id);
+    return v ? { verse: v, label: this.label, official: false } : undefined;
   }
-  took(e: Line, maker: string): void {
-    this.used.add(`${maker}:${e.key}`); this.stepEvents.add(e.key); this.events.set(e.key, (this.events.get(e.key) ?? 0) + 1);
-  }
-  /** Other lines, nearest in the list first (they are the tempting ones). In the harder form only the four nearest are kept. */
-  neighbors(e: Line, ok: (x: Line) => boolean = () => true): Line[] {
-    const i = this.list.indexOf(e);
-    const noise = this.harder ? 0 : 3;
-    const sorted = this.list.map((x, k) => ({ x, d: Math.abs(k - i) + this.rng() * noise })).filter((y) => y.x !== e && ok(y.x)).sort((a, b) => a.d - b.d).map((y) => y.x);
-    return sorted;
-  }
+  /** "Genesis 1:1, KJV". */
+  refOf(id: number, label: string = this.label): string { return `${fullLabel(one(id), (b) => (this.env.bookName ? this.env.bookName(b) : String(b)))}, ${label}`; }
+  bookName(b: number): string { return this.env.bookName ? this.env.bookName(b) : String(b); }
 
   // ---- question builders ----
-  /** `n` wrong choices out of the candidates (nearest first); in the harder form, 3 of the four nearest. */
-  pick<T>(near: readonly T[], n = 3): T[] {
-    if (!this.harder) return near.slice(0, n);
-    return shuffled(near.slice(0, n + 1), this.rng).slice(0, n);
-  }
-
   /**
    * A choice question: right and wrong choices shuffled; null when the prompt has no text in the language or two
    * choices read the same.
    */
   choice(o: {
     maker: MakerName; kind?: ChoicePlay['kind']; tier: number; prompt: string; id: string; verses: number[];
-    right: Opt; wrong: Opt[]; passage?: RichText; show?: ShownVerse[]; typed?: string[]; capitalize?: boolean;
+    right: Opt; wrong: Opt[]; passage?: RichText; show?: ShownVerse[]; typed?: string[]; capitalize?: boolean; topic?: string;
   }): ChoicePlay | null {
     const ask = this.prompt(o.prompt);
     if (!ask) return null;
@@ -219,6 +255,8 @@ export class Maker {
       id: o.id, kind: o.kind ?? 'choice', form: 'choice', tier: o.tier, maker: o.maker, prompt: o.prompt,
       verses: o.verses.map(one), ask, choices: choices.map((c) => c.text), correct: order.indexOf(0),
       ...(rich ? { choicesRich: choices.map((c) => c.rich ?? [{ t: c.text }]) } : {}),
+      ...(choices.every((c) => c.ref) ? { choiceRefs: choices.map((c) => c.ref!) } : {}),
+      ...(o.topic ? { topic: o.topic } : {}),
       ...(o.passage ? { passage: o.passage } : {}),
       ...(o.show ? { show: o.show } : {}),
       ...(typed ? { mode: 'typed' as const, typed: o.typed, harder: true } : this.harder ? { harder: true } : {}),

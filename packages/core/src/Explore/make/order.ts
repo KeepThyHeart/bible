@@ -3,12 +3,12 @@ import { shuffled } from '../../Exercises/rng';
 import type { ExploreGenContext } from '../generators';
 import { makeExploreOdd, openingWords } from '../generators';
 import type { OddPlay, SequencePlay } from '../play';
-import { fullLabel } from '../../Quiz/Practice/book';
 import { kjvVerseIndex, bookOf } from '../ranges';
 import type { VerseId, VerseRange } from '../types';
-import { fold, jaccard, words } from './lex';
+import { jaccard, words } from './lex';
 import type { Maker } from './maker';
 import { capFirst, openingRich, plain, plainRich, richOf } from './rich';
+import type { Verse } from './rich';
 import { chaptersFor, countWords, one, sourceRanges } from './shared';
 import type { MakeContext, MakeOptions, MakeSpec } from './types';
 
@@ -83,23 +83,35 @@ export async function makeOdd(ctx: MakeContext, _spec: MakeSpec, opts: MakeOptio
 // The app-made content model (design-content.md section 2): synchronous, over the verses a `Maker` has loaded.
 
 /**
- * `verse_order`: four verses (five when harder) of the range, shown whole, to put in the order of the passage. No two
- * open alike. A verse over `ORDER_LONG_WORDS` words also gets a short form (`itemsShort`) that the card shows first. The id is `verse_order.<verse>-<verse>-...`.
+ * `verse_order`: four verses (five when harder) of the range, shown whole, to put in the order of the passage. No two open
+ * alike. A set is never asked twice and shares at most half its verses with an earlier set of the section. A range with few
+ * verses borrows up to four neighbours from the section. A verse over `ORDER_LONG_WORDS` words also gets a short form
+ * (`itemsShort`). The id is `verse_order.<verse>-<verse>-...`.
  */
 export function verseOrderQ(m: Maker, range: readonly VerseRange[]): SequencePlay | null {
   const ask = m.prompt('verse_order');
   if (!ask) return null;
   const size = m.harder ? 5 : 4;
   const open = (v: { id: number }) => openingRich(richOf(v as never), 9, m.lx.isContent);
-  const vs = m.in(range).filter((v) => m.pickable(v.id) && m.inPart(v.id) && words(plain(open(v))).length >= 4 && !m.used.has(`vo:${v.id}`));
-  for (let t = 0; t < 12; t++) {
-    if (vs.length < size) return null;
-    const at = Math.floor(m.rng() * (vs.length - (size - 1))), span = vs.slice(at, at + size + 3);
+  const fit = (v: Verse) => m.pickable(v.id) && m.inPart(v.id) && words(plain(open(v))).length >= 4;
+  let pool = m.in(range).filter(fit);
+  if (pool.length < size + 3) {
+    // Few verses here: the nearest verses of the section around the range, at most four.
+    const own = new Set(pool.map((v) => v.id));
+    const centre = pool.length ? m.index(pool[Math.floor(pool.length / 2)]!.id) : 0;
+    const extra = m.verses.filter((v) => !own.has(v.id) && fit(v)).map((v) => ({ v, d: Math.abs(m.index(v.id) - centre) })).sort((a, b) => a.d - b.d).slice(0, 4).map((x) => x.v);
+    pool = [...pool, ...extra].sort((a, b) => a.id - b.id);
+  }
+  for (let t = 0; t < 30; t++) {
+    if (pool.length < size) return null;
+    const at = Math.floor(m.rng() * (pool.length - (size - 1))), span = pool.slice(at, at + size + 3);
     const picked = shuffled(span, m.rng).slice(0, size).sort((a, b) => a.id - b.id);
     if (picked.length < size) continue;
+    const ids = picked.map((v) => v.id);
+    if (m.sets.some((s) => ids.filter((x) => s.includes(x)).length * 2 > size || (s.length === ids.length && s.every((x, i) => x === ids[i])))) continue;
     const q = verseOrderOf(m, picked, true);
     if (!q) continue;
-    picked.forEach((v) => m.used.add(`vo:${v.id}`));
+    m.sets.push(ids);
     return q;
   }
   return null;
@@ -115,6 +127,8 @@ export function verseOrderOf(m: Maker, picked: Array<{ id: number }>, strict = f
   const open = (v: { id: number }) => openingRich(richOf(v as never), 9, m.lx.isContent);
   const openings = picked.map(open).map(plain);
   if (strict && openings.some((a, i) => openings.some((b, j) => j < i && jaccard(words(a), words(b)) > 0.4))) return null;
+  const full = picked.map((v) => ((v as Partial<Verse>).text ?? ''));
+  if (strict && full.some((a, i) => full.some((b, j) => j < i && a && b && m.lx.alike(a, b)))) return null;
   const rich = picked.map((v) => capFirst(richOf(v as never))), text = rich.map(plain);
   const short = rich.map((r, i) => (m.countWords(text[i]!) > ORDER_LONG_WORDS ? openingRich(r, ORDER_SHORT_WORDS, m.lx.isContent) : null));
   return {
@@ -122,36 +136,4 @@ export function verseOrderOf(m: Maker, picked: Array<{ id: number }>, strict = f
     items: text, itemsRich: rich, ...(short.some(Boolean) ? { itemsShort: short } : {}),
     verses: picked.map((v) => ({ start: v.id, end: v.id })), ...(m.harder ? { harder: true } : {}),
   };
-}
-
-/**
- * `odd`: three verses of the section and one from another part of the book (another section of the badge, and not alike
- * to any of the three). One per section. The verses of the other sections must have been loaded (`prepare`).
- */
-export function oddQ(m: Maker, range: readonly VerseRange[]): OddPlay | null {
-  if (m.used.has('odd')) return null;
-  const ask = m.prompt('odd');
-  if (!ask) return null;
-  const others = m.env.badge.def.sections.filter((s) => !s.required && s.key !== m.env.section.key).flatMap((s) => m.store.list(s.ranges));
-  const own = m.in(range).filter((v) => m.pickable(v.id) && m.inPart(v.id) && m.countWords(v.text) >= 8 && m.countWords(v.text) <= 28);
-  if (own.length < 3 || !others.length) return null;
-  const at = Math.floor(m.rng() * (own.length - 2));
-  const three = own.slice(at, at + 3);
-  // Far from this section: no verse in a chapter of, or next to, this section's own chapters; no theme word shared with the three.
-  const chap = (id: number) => Math.floor(id / 1000);
-  const mine = new Set(m.verses.map((v) => chap(v.id)));
-  const near = (id: number) => [-1, 0, 1].some((d) => mine.has(chap(id) + d));
-  const theme = new Set(three.flatMap((v) => m.lx.content(v.text)));
-  const out = shuffled(others, m.rng).find((v) => !m.byId.has(v.id) && !m.glued.has(v.id) && !near(v.id) && m.countWords(v.text) >= 8 && m.countWords(v.text) <= 28
-    && !own.some((o) => m.lx.alike(o.text, v.text)) && !m.lx.content(v.text).some((w) => theme.has(w)));
-  if (!out) return null;
-  const bookName = m.env.bookName ?? ((b: number) => String(b));
-  const opt = (v: { id: number; text: string }) => ({ text: v.text, ref: fullLabel({ start: v.id, end: v.id }, bookName), rich: richOf(v as never) });
-  const all = shuffled([out, ...three], m.rng);
-  if (new Set(all.map((v) => fold(v.text))).size !== 4) return null;
-  m.used.add('odd');
-  return {
-    id: `odd.${m.env.section.key}.${out.id}`, kind: 'odd', form: 'odd', tier: 2, maker: 'odd', prompt: 'odd', verses: [...three, out].map((v) => ({ start: v.id, end: v.id })),
-    ask, options: all.map(opt), correct: all.indexOf(out), ...(m.harder ? { harder: true } : {}),
-  } as OddPlay;
 }

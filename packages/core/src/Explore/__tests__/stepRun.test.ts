@@ -90,27 +90,31 @@ describe('step runs', () => {
     }
   });
 
-  it('a changed revision keeps the written answers and still resumes', async () => {
+  it('a changed revision restarts the step: a fresh run, no restored answers, and no half-done place in the section list', async () => {
     const h = await harness();
     const a = await h.ctl.openStep(B, 'a', 'one');
     for (let i = 0; i < 4; i++) { a.answer({ firstTry: true }); a.next(); }
     await a.settled();
-    const expectId = a.current()?.id;
+    const total = a.counter().total;
     const c2 = await harness({ port: h.port, clock: h.clock, content: (b, s) => ({ ...stepSectionContent(b, s), revision: 2 }) });
-    expect(await c2.ctl.resumeInfo(B, 'a')).toMatchObject({ verdict: 'remake-made' });
+    expect(await c2.ctl.resumeInfo(B, 'a')).toBeNull();
+    const m = await c2.ctl.sectionModel(B, 'a');
+    expect(m?.resume).toBeNull();
+    expect(m?.stages.flatMap((s) => s.steps).find((s) => s.key === 'one')?.state).not.toBe('inProgress');
     const b = await c2.ctl.openStep(B, 'a', 'one');
-    expect(b.resumed).toBe(true);
-    expect(b.current()?.id).toBe(expectId);
+    expect(b.resumed).toBe(false);
+    expect(b.counter()).toMatchObject({ position: 1, total });
+    expect(h.port.rows.has(`resume\n${B}/a/one`)).toBe(false);
   });
 
-  it('more than three written questions gone: the step restarts', async () => {
+  it('a stored written question that is gone restarts the step', async () => {
     const h = await harness();
     const a = await h.ctl.openStep(B, 'a', 'one');
-    for (let i = 0; i < 8; i++) { a.answer({ firstTry: true }); a.next(); }
+    for (let i = 0; i < 4; i++) { a.answer({ firstTry: true }); a.next(); }
     await a.settled();
     const fewer = (b: string, s: string): SectionContent => { const c = stepSectionContent(b, s); return { ...c, questions: c.questions.filter((q) => q.step !== 'one') }; };
     const c2 = await harness({ port: h.port, clock: h.clock, content: fewer });
-    expect(await c2.ctl.resumeInfo(B, 'a')).toMatchObject({ verdict: 'restart' });
+    expect(await c2.ctl.resumeInfo(B, 'a')).toBeNull();
   });
 
   it('test-out: 7 of 8 finishes the step, capped at 90; one attempt a day', async () => {

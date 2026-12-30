@@ -138,3 +138,34 @@ export async function maker(o: Partial<MakeEnv> & { entries?: CatalogEntry[]; it
   await store.ensure(environment.section.ranges);
   return new Maker(environment, store, { seed: 1, ...mo });
 }
+
+/** Marked words by verse (the first stand of the word in the verse, or `[word, weight, nth]`), the way a blanks file marks them. */
+const MARK_WORDS: Record<number, Array<[string, number, number?]>> = {
+  4: [['Corad', 2], ['ark', 2], ['flood', 3], ['come', 1], ['land', 2], ['ready', 1]],
+  5: [['ready', 1], ['ark', 1], ['flood', 3], ['land', 2], ['sea', 2]],
+  8: [['waters', 2], ['hundred', 2], ['fifty', 2], ['earth', 1], ['rested', 3], ['ark', 1], ['days', 1]],
+  11: [['Lord', 3], ['Corad', 2], ['house', 2], ['ark', 2], ['have', 1], ['seen', 1]],
+  6: [['ark', 2], ['mountain', 3], ['seventh', 2], ['twentieth', 2], ['month', 1]],
+};
+const bare = (w: string) => w.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+export const MARKS: Record<number, Array<[number, string, number]>> = Object.fromEntries(Object.entries(MARK_WORDS).map(([v, ws]) => {
+  const words = TEXT[Number(v)]!.split(/\s+/);
+  return [v, ws.map(([w, weight, nth = 1]) => {
+    let seen = 0;
+    const at = words.findIndex((x) => bare(x) === bare(w) && ++seen === nth);
+    if (at < 0) throw new Error(`fixture mark ${w} not in verse ${v}`);
+    return [at, w, weight] as [number, string, number];
+  })];
+}));
+
+/** A maker whose blanks come from an official version ("OFF") with marks, while the open version is "TEST". */
+export async function makerFill(marks: typeof MARKS = MARKS, o: Partial<MakeEnv> = {}, mo: Partial<MakerOptions> = {}): Promise<Maker> {
+  const verses: Record<number, Array<{ at: number; word: string; weight: 1 | 2 | 3 }>> = {};
+  for (const [v, ms] of Object.entries(marks)) verses[id(Number(v))] = ms.map(([at, word, weight]) => ({ at, word, weight: weight as 1 | 2 | 3 }));
+  const environment = env({ fill: { translation: 'OFF', label: 'OFF', uuid: 'off-uuid', blanks: { bibleUuid: 'off-uuid', bible: 'OFF', verses } }, bookName: (b) => (b === 1 ? 'Genesis' : String(b)), ...o });
+  const store = new VerseStore(environment.text, environment.translation);
+  const fillStore = new VerseStore(environment.text, 'OFF');
+  await store.ensure(environment.section.ranges);
+  await fillStore.ensure(environment.section.ranges);
+  return new Maker(environment, store, { seed: 1, fillStore, ...mo });
+}

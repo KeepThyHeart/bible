@@ -25,6 +25,10 @@
 import type { Rng } from '../Exercises/rng';
 import { mulberry32 } from '../Exercises/rng';
 import type { BadgeCatalog, ExploreBadge, SectionContent } from './content';
+import { fullLabel } from '../Quiz/Practice/book';
+import { chaptersFor, one } from './make/shared';
+import { richOf } from './make/rich';
+import type { PlayQuestion, ShownVerse } from './play';
 import { ENGLISH_PROMPTS, promptsFrom } from './make';
 import type { Prompts } from './make';
 import { makeExploreItem } from './generators';
@@ -78,6 +82,10 @@ export interface ExploreDeps {
   loadCatalog?(badge: string, lang: string, version: number, bibleUuid: string): Promise<BadgeCatalog | null>;
   /** Texts of the question prompts (the app's string catalogs). Default: English. */
   prompts?: Prompts;
+  /** An installed Bible module by its uuid: its translation id and label. Null: not installed (the default). The open version is used when the uuid is its own. */
+  installedBible?(uuid: string): { translation: string; label: string } | null;
+  /** The label printed with the verses of a version ("KJV"). Default: the translation id. */
+  versionLabel?(translation: string): string;
   /** The Bible version has the language of the catalog (entries without rows may try all forms). Default: false. */
   formsFallback?(translation: string): boolean;
   /** Small words of the language, for blanks and "alike". Default: English. */
@@ -129,6 +137,11 @@ export class ExploreController implements RunHost {
   bookName(book: number): string { return this.deps.bookName(book); }
   bibleUuid(): string { const t = this.translation(); return this.deps.bibleUuid ? this.deps.bibleUuid(t) : t; }
   prompts(): Prompts { return this.deps.prompts ?? promptsFrom(ENGLISH_PROMPTS); }
+  versionLabel(): string { const t = this.translation(); return this.deps.versionLabel?.(t) ?? t; }
+  officialBible(uuid: string): { translation: string; label: string } | null {
+    if (uuid === this.bibleUuid()) return { translation: this.translation(), label: this.versionLabel() };
+    return this.deps.installedBible?.(uuid) ?? null;
+  }
   formsFallback(): boolean { return this.deps.formsFallback ? this.deps.formsFallback(this.translation()) : false; }
   smallWords(): ReadonlySet<string> | undefined { return this.deps.smallWords; }
   /** @internal The badge's catalog (cached per badge version, language and Bible module). */
@@ -435,6 +448,44 @@ export class ExploreController implements RunHost {
     if (!content) return;
     await probeSkippedSteps(this, badgeKey, sec, content);
     this.probed.add(k);
+  }
+
+  // ---- the verses behind an answer ----
+  /** The official version of the language, found from the sections loaded so far; null when there is none or it is not installed. */
+  private async officialOpen(): Promise<{ translation: string; label: string } | null> {
+    for (const p of [...this.sectionCache.values()]) {
+      const c = await p.catch(() => null);
+      if (!c?.blanks) continue;
+      const o = this.officialBible(c.blanks.bibleUuid);
+      if (o) return { translation: o.translation, label: o.label || c.blanks.bible };
+    }
+    return null;
+  }
+
+  /**
+   * Up to four verses of a question (the first verse of a longer range), as text with styled runs and a reference ("Genesis 1:1, KJV"),
+   * for the page to show after a wrong answer. From the official version for blanks, slips and numbers, else the open version.
+   * A failed fetch gives [].
+   */
+  async versesOf(q: PlayQuestion): Promise<ShownVerse[]> {
+    try {
+      let translation = this.translation(), label = this.versionLabel();
+      if (q.form === 'blanks' || q.form === 'slips' || q.maker === 'number') {
+        const o = await this.officialOpen();
+        if (o) { translation = o.translation; label = o.label; }
+      }
+      const ids = [...new Set(q.verses.map((r) => r.start))].slice(0, 4);
+      const chapters = chaptersFor({ text: this.text, translation });
+      const out: ShownVerse[] = [];
+      for (const id of ids) {
+        const v = await chapters.verse(id);
+        if (!v) continue;
+        out.push({ id, text: v.text, rich: richOf({ id, text: v.text, ...(v.spans ? { spans: v.spans } : {}) }), ref: `${fullLabel(one(id), (b) => this.bookName(b))}, ${label}` });
+      }
+      return out;
+    } catch {
+      return [];
+    }
   }
 
   // ---- view models ----

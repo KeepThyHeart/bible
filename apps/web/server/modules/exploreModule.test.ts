@@ -117,7 +117,16 @@ function buildDataDir(specs: ExploreSpec[]): string {
           ('${s.badgeKey}', 'creation', 'q001', 'light', 'truefalse', 1, 1, 0, '{"verses":[[1001003,1001003]],"answer":true}'),
           ('${s.badgeKey}', 'creation', 'q002', 'light', 'truefalse', 1, 2, 0, '{"verses":[[1001004,1001004]],"answer":false}');
         INSERT INTO explore_question_text (badge_key, section_key, question_key, lang, body) VALUES
-          ('${s.badgeKey}', 'creation', 'q001', 'en', '{"say":"The lamp was lit.","why":"It was lit at dusk."}');`);
+          ('${s.badgeKey}', 'creation', 'q001', 'en', '{"say":"The lamp was lit.","why":"It was lit at dusk."}');
+        UPDATE explore_badge SET options = '{"slips":{"single":10,"words":3}}' WHERE badge_key = '${s.badgeKey}';
+        INSERT INTO explore_blank_bible (badge_key, lang, sort_order, bible_uuid, abbreviation) VALUES ('${s.badgeKey}', 'en', 0, 'kjv-uuid', 'KJV');
+        INSERT INTO explore_blank (badge_key, section_key, bible_uuid, verse_id, marks, slips) VALUES
+          ('${s.badgeKey}', 'creation', 'kjv-uuid', 1001001, '[[2,"beginning",2],[3,"God",3]]', NULL),
+          ('${s.badgeKey}', 'creation', 'kjv-uuid', 1001003, '[[3,"light",2]]', '[2,4]'),
+          ('${s.badgeKey}', 'flood', 'kjv-uuid', 1006001, '[[1,"men",2]]', NULL);
+        INSERT INTO explore_topic (badge_key, section_key, topic_key, sort_order, verses, also) VALUES
+          ('${s.badgeKey}', 'creation', 't01', 1, '[1001002,1001005]', '[1001003]'), ('${s.badgeKey}', 'creation', 't02', 2, '[1001004]', '[]');
+        INSERT INTO explore_string (badge_key, lang, scope, item, field, text) VALUES ('${s.badgeKey}', 'en', 'topic', 'creation/t01', 'title', 'God creates light');`);
     }
     for (const [lang, title] of Object.entries(s.titles)) {
       e.execute(`INSERT INTO explore_string (badge_key, lang, scope, item, field, text) VALUES (?, ?, 'badge', '', 'title', ?)`, [s.badgeKey, lang, title]);
@@ -269,6 +278,26 @@ describe('Explore routes', () => {
       expect(res.headers.etag).toBeTruthy();
       const again = await request(app).get(`${url}?lang=en&v=1`).set('If-None-Match', res.headers.etag);
       expect(again.status).toBe(304);
+    });
+
+    it('gives the blanks of the official version with slips, and the topics, for this section only; the badge gives its slip size', async () => {
+      const app = appFor([STEPPED]);
+      const res = await request(app).get(`${url}?lang=en&v=1`);
+      expect(res.body.section.blanks).toEqual({
+        bibleUuid: 'kjv-uuid', bible: 'KJV',
+        verses: { 1001001: [{ at: 2, word: 'beginning', weight: 2 }, { at: 3, word: 'God', weight: 3 }], 1001003: [{ at: 3, word: 'light', weight: 2 }] },
+        slips: { 1001003: [2, 4] },
+      });
+      expect(res.body.section.topics).toEqual([
+        { key: 't01', sortOrder: 1, text: 'God creates light', verses: [1001002, 1001005], also: [1001003] },
+        { key: 't02', sortOrder: 2, verses: [1001004], also: [] },
+      ]);
+      const flood = await request(app).get('/api/explore/badges/test.genesis/sections/flood?lang=en&v=1');
+      expect(Object.keys(flood.body.section.blanks.verses)).toEqual(['1006001']);
+      expect(flood.body.section.topics).toBeUndefined();
+      const de = await request(app).get(`${url}?lang=de&v=1`);
+      expect(de.body.section.blanks).toBeUndefined();
+      expect((await request(app).get('/api/explore/badges/test.genesis?lang=en')).body.badge.def.slips).toEqual({ single: 10, words: 3 });
     });
 
     it('without words in the language (and none in its base language) the questions come without a body', async () => {

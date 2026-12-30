@@ -2,11 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../Exercises/rng';
 import type { ExploreTextPort } from '../generators';
-import { Lexicon } from '../make/lex';
 import { blanksQ, regenerateBlanks, MIN_BLANK_DISTANCE } from '../make/blanks';
 import { placeQ } from '../make/choice';
 import { madeForStep, rebuildMade } from '../madeRun';
-import type { BlanksPlay, PlayQuestion } from '../play';
+import type { PlayQuestion } from '../play';
 import { TestOutNotAllowedError } from '../stepRun';
 import { ExploreProgressStore } from '../store';
 import { harness, playOut } from './controllerHarness';
@@ -112,29 +111,17 @@ describe('M2: finish() can be repeated after a failed save', () => {
   });
 });
 
-describe('M3: a blanks question asked again keeps the blanks rules', () => {
-  it('never hides the divine name or a small word, keeps the gaps apart, and takes no extra from its own verse', async () => {
-    const lx = new Lexicon();
+describe('M3: a blanks question asked again keeps its gaps', () => {
+  it('tap and more questions come back with the same gaps (no regenerate); the typed ones are asked as they are', async () => {
     let n = 0;
-    for (let seed = 1; seed <= 60; seed++) {
+    for (let seed = 1; seed <= 30; seed++) {
       const m = await maker({}, { seed });
-      const q = blanksQ(m, [rg(11, 12)], 'bank');
-      if (!q) continue;
-      const own = new Set(q.tokens.map((t) => ('blank' in t ? q.blanks[t.blank]! : t.text)).join('').toLowerCase().split(/[^a-z]+/));
-      for (let attempt = 1; attempt <= 6; attempt++) {
-        const r = regenerateBlanks(q, attempt, mulberry32(seed * 100 + attempt), lx) as BlanksPlay | null;
-        if (!r) continue;
+      for (const help of ['tap', 'more'] as const) {
+        const q = blanksQ(m, [rg(11, 12)], help);
+        if (!q) continue;
         n++;
-        expect(r.id).toBe(q.id);
-        for (const w of r.blanks) {
-          expect(w, 'divine').not.toMatch(/^(lord|god|jehovah|yahweh)$/i);
-          expect(lx.isContent(w), w).toBe(true);
-        }
-        const pos: number[] = [];
-        let k = 0;
-        for (const t of r.tokens) { if ('blank' in t) pos.push(k); if (('text' in t ? t.text : '').trim() && /\p{L}/u.test('text' in t ? t.text : 'x')) k += ('text' in t ? t.text : '').split(/\s+/).filter(Boolean).length; else if ('blank' in t) k++; }
-        for (let i = 1; i < pos.length; i++) expect(pos[i]! - pos[i - 1]!).toBeGreaterThanOrEqual(1);
-        for (const e of (r.bank ?? []).filter((w) => !r.blanks.includes(w))) expect(own.has(e.toLowerCase()), `extra ${e} is from the verse`).toBe(false);
+        expect(regenerateBlanks(q, 1, mulberry32(seed))).toBeNull();
+        expect(q.id).toMatch(new RegExp(`^blanks\\.\\d+\\.${help}\\.[123]$`));
       }
     }
     expect(n).toBeGreaterThan(10);
@@ -183,7 +170,7 @@ describe('M5: made ids come back from their id', () => {
     }
     const missing = [...asked].map(([k, v]) => `${k} ${rebuilt.get(k) ?? 0}/${v.length}`).filter((s) => { const [a, b2] = s.split(' ')[1]!.split('/'); return a !== b2; });
     expect(missing).toEqual([]);
-    for (const k of ['order', 'verse_order', 'first', 'name']) expect(asked.get(k)?.length ?? 0, k).toBeGreaterThan(0);
+    for (const k of ['order', 'verse_order', 'blanks', 'slips']) expect(asked.get(k)?.length ?? 0, k).toBeGreaterThan(0);
   });
 });
 

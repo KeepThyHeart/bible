@@ -1,4 +1,4 @@
--- Explore Module Database Schema (final design, 2026-12-26)
+-- Explore Module Database Schema (final design, 2026-12-26; blanks, slips and topics 2026-12-30)
 -- Database: explore_[abbreviation].db
 -- Purpose: Guided tours that earn badges ("patches"), for the Explore app.
 --          One module may hold several badges.
@@ -44,6 +44,7 @@ CREATE TABLE explore_badge (
     review_pass      INTEGER NOT NULL DEFAULT 8,    -- Right on the first try
     review_status    TEXT NOT NULL DEFAULT 'unreviewed', -- 'unreviewed' | 'approved' (editorial, not the quiz)
     reviewed_by      TEXT,
+    options          TEXT,                          -- JSON: {"slips":{"single":12,"words":4}} = how a verse is cut into slips; NULL = the app's default
     CHECK (review_pass BETWEEN 1 AND review_questions)
 );
 
@@ -98,7 +99,7 @@ CREATE TABLE explore_range (
                                                     -- 'key'      key verses, favored in activities and review
                                                     -- 'no_blank' no question is made from these verses (lists, near repeats, distressing verses)
                                                     -- 'no_place' the place question never shows these verses (other questions may)
-                                                    -- 'connected' passages outside the section that a written question may show
+                                                    -- 'connected' passages outside the section that a written question may show (their verses may carry blanks and slips)
     sort_order  INTEGER NOT NULL,
     verse_start INTEGER NOT NULL,
     verse_end   INTEGER NOT NULL,
@@ -203,11 +204,12 @@ CREATE TABLE explore_question (                     -- Written questions: struct
     section_key  TEXT NOT NULL,
     question_key TEXT NOT NULL,                     -- 'q001'. Stored in progress
     step_key     TEXT NOT NULL,
-    kind         TEXT NOT NULL,                     -- open set; only 'choice' is written now, other kinds may stay supported; unknown kinds are skipped
+    kind         TEXT NOT NULL,                     -- open set; 'choice' and 'match' are written; unknown kinds are skipped
     tier         INTEGER NOT NULL DEFAULT 1,
     sort_order   INTEGER NOT NULL,
     spare        INTEGER NOT NULL DEFAULT 0 CHECK (spare IN (0, 1)), -- 1 = asked in replays only
-    data         TEXT NOT NULL,                     -- JSON without words: verses, show, answer, itemVerses, time
+    data         TEXT NOT NULL,                     -- JSON without words: verses, show, answer, itemVerses, time; "explain":true = stop for the
+                                                    -- `why` after a right answer too (rare; otherwise only a wrong answer stops)
     PRIMARY KEY (badge_key, section_key, question_key),
     FOREIGN KEY (badge_key, section_key, step_key) REFERENCES explore_step(badge_key, section_key, step_key)
 );
@@ -217,10 +219,49 @@ CREATE TABLE explore_question_text (                -- The words of a written qu
     section_key  TEXT NOT NULL,
     question_key TEXT NOT NULL,
     lang         TEXT NOT NULL,                     -- BCP 47. A reader uses its language, then its base language, never another
-    body         TEXT NOT NULL,                     -- JSON words only: ask, say, right, wrong, typed, items, pairs, why
+    body         TEXT NOT NULL,                     -- JSON words only: ask, say, right, wrong, typed, items, pairs (match: 3-5 [left, right]), why
     PRIMARY KEY (badge_key, section_key, question_key, lang),
     FOREIGN KEY (badge_key, section_key, question_key) REFERENCES explore_question(badge_key, section_key, question_key)
 );
+
+-- The official Bible version of a language: blanks and slips are asked from it, whatever version the reader has open.
+-- The first row (lowest sort_order) of the reader's language, then of its base language, is used; none = the words are
+-- picked from the open version.
+CREATE TABLE explore_blank_bible (
+    badge_key    TEXT NOT NULL REFERENCES explore_badge(badge_key),
+    lang         TEXT NOT NULL,                     -- BCP 47: 'en'
+    sort_order   INTEGER NOT NULL DEFAULT 0,
+    bible_uuid   TEXT NOT NULL,                     -- module_info.module_uuid of the Bible
+    abbreviation TEXT NOT NULL,                     -- 'KJV': the label of a question when the module list has none
+    PRIMARY KEY (badge_key, lang, bible_uuid)
+);
+
+-- The words of a verse that may be hidden, in the official version's text (explore_blank_bible). A verse with no row,
+-- or with no marks, is never asked as a blank.
+CREATE TABLE explore_blank (
+    badge_key    TEXT NOT NULL,
+    section_key  TEXT NOT NULL,
+    bible_uuid   TEXT NOT NULL,
+    verse_id     INTEGER NOT NULL,
+    marks        TEXT NOT NULL,                     -- JSON [[at, "word", weight], ...]: at = place of the word among the verse's words (split at
+                                                    -- spaces, from 0); word = it without punctuation around; weight 3 = first choice, 2 = good, 1 = only
+                                                    -- when much is hidden. A reader ignores a mark whose word is not at that place.
+    slips        TEXT,                              -- JSON [at, ...]: hand-made cuts of a long key verse = the words that begin a new slip (the first
+                                                    -- word is left out); NULL = cut by rule
+    PRIMARY KEY (badge_key, section_key, bible_uuid, verse_id),
+    FOREIGN KEY (badge_key, section_key) REFERENCES explore_section(badge_key, section_key)
+);
+
+CREATE TABLE explore_topic (                        -- "Which verse has to do most closely with the following topic?"
+    badge_key   TEXT NOT NULL,
+    section_key TEXT NOT NULL,
+    topic_key   TEXT NOT NULL,                      -- 't01'. Stored in progress: never renamed or reused
+    sort_order  INTEGER NOT NULL,
+    verses      TEXT NOT NULL,                      -- JSON [verse ids]: any of them may be the right answer
+    also        TEXT NOT NULL DEFAULT '[]',         -- JSON [verse ids]: fit too or state it outright; never the answer, never a wrong choice
+    PRIMARY KEY (badge_key, section_key, topic_key),
+    FOREIGN KEY (badge_key, section_key) REFERENCES explore_section(badge_key, section_key)
+);                                                  -- The topic's words: explore_string scope 'topic', item 'section_key/topic_key', field 'title'
 
 CREATE TABLE explore_review_stage (                 -- Badge review stages (level 1) and star reviews (level 2 and up); data per badge
     badge_key     TEXT NOT NULL,
@@ -228,7 +269,7 @@ CREATE TABLE explore_review_stage (                 -- Badge review stages (leve
     stage         INTEGER NOT NULL,                 -- 1, 2, 3
     minutes       INTEGER NOT NULL CHECK (minutes > 0),
     mix           TEXT NOT NULL,                    -- 'sections' | 'mixed' | 'book' | 'star'
-    help          TEXT NOT NULL,                    -- 'bank' | 'letters' | 'none'
+    help          TEXT NOT NULL,                    -- 'tap' | 'more' | 'none' (an older module may hold 'bank' | 'letters': read as tap | more)
     needs_reviews INTEGER NOT NULL DEFAULT 0,       -- Section reviews each section needs before this stage opens
     gap_days      INTEGER NOT NULL DEFAULT 0,       -- Days after the previous stage
     PRIMARY KEY (badge_key, level, stage),
@@ -263,10 +304,11 @@ CREATE TABLE explore_level_group (                  -- "At least 2 from each hal
 CREATE TABLE explore_string (
     badge_key TEXT NOT NULL REFERENCES explore_badge(badge_key),
     lang      TEXT NOT NULL,                        -- BCP 47: 'en', 'pt-BR'
-    scope     TEXT NOT NULL,                        -- 'badge' | 'group' | 'section' | 'point' | 'level' | 'person' | 'step' | 'item'
+    scope     TEXT NOT NULL,                        -- 'badge' | 'group' | 'section' | 'point' | 'level' | 'person' | 'step' | 'item' | 'topic'
     item      TEXT NOT NULL DEFAULT '',             -- '' | group_key | section_key | 'section_key/point_key'
                                                     -- | level | entry_key (a catalog entry's name, a speaker included)
                                                     -- | 'section_key/step_key' (know steps only) | 'section_key/item_key'
+                                                    -- | 'section_key/topic_key'
     field     TEXT NOT NULL,                        -- 'title' | 'summary'
     text      TEXT NOT NULL CHECK (text <> ''),
     PRIMARY KEY (badge_key, lang, scope, item, field)
@@ -288,9 +330,15 @@ CREATE TABLE explore_string (
 --     no gap or overlap; the catalog's entries have a form in every verse they name, `same` and `kin` name entries, quotes are word for
 --     word; every section is made in KJV, BSB and ASV with two seeds, and a step that yields under 6 questions, or a question with fewer
 --     than four different choices, refuses the module (scripts/explore/make-check.mjs)
+--   * round 5: every section's blanks (blanks/<book>.<section>.txt) equal the KJV word for word without the brackets, each mark is one whole word
+--     inside the passage or a connected range and none in a no_blank verse; hand-made slips equal the KJV word for word, 6-12 slips of 1-6 words
+--     that never end in a preposition, article or conjunction; topics have unique keys, words, verses inside the passage and outside no_blank, no
+--     verse in both lists, and no topic whose every eligible verse shares two content stems with its words; match questions have 3-5 pairs with
+--     different lefts and rights; ordered list lines never share verses or hold one another's words; every section is also made with blanks and
+--     the official version (fillBible), and a question of a removed kind is refused
 --   * every explore_string item, art_key and emblem_art_key names something that exists; a badge's picture has both sizes, an emblem's has 160
 
 -- @include ../shared/module_feature.sql
 -- @include ../shared/schema_version.sql
 INSERT INTO schema_version (version_number, notes)
-VALUES ('0.2.0', 'Steps with recipes, written questions, ordered lists, catalogs, review stages, section sizes and best scores (Explore is unreleased: changed in place).');
+VALUES ('0.3.0', 'Steps with recipes, written questions, ordered lists, catalogs, review stages, section sizes, best scores, official-version blanks and slips, topics, match questions and explain flags (Explore is unreleased: changed in place).');

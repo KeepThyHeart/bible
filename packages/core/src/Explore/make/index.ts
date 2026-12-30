@@ -1,5 +1,5 @@
 /**
- * Made questions (design section 2): typed blanks, place, who_said, verse_order and odd, made from the open
+ * Made questions (design section 2): blanks, place, who_said, verse_order and (older modules) odd, made from the open
  * Bible version. Entry points: `makeQuestion` (one), `makeMany` (a step's fill), `regenerateBlanks` (the step
  * engine's return after a miss). A text port that throws (network) makes these reject; a verse the version lacks
  * gives null.
@@ -16,7 +16,9 @@ import { makeOdd, makeVerseOrder } from './order';
 import type { MakeContext, MakeOptions, MakeSpec } from './types';
 
 export type { MakeContext, MakeOptions, MakeSpec } from './types';
-export { regenerateBlanks, blanksId, pickHidden, blankCount, BLANK_MIN_WORDS, VERSE_HELP_MAX_WORDS, MAX_BLANK_RUN } from './blanks';
+export { regenerateBlanks, blanksId, blanksIdOf, pickHidden, blankCount, normHelp, BLANK_MIN_WORDS, VERSE_HELP_MAX_WORDS, MAX_BLANK_RUN } from './blanks';
+export { DEFAULT_SLIPS, SLIPS_MAX_WORDS, cutSlips } from './slips';
+export type { CutOptions } from './slips';
 export { PLACE_MAX_WORDS, similarity } from './choice';
 export { Lexicon } from './lex';
 
@@ -48,7 +50,7 @@ export async function makeMany(ctx: MakeContext, fill: readonly FillSpec[], opts
 }
 
 // ---- the app-made content model (design-content.md): one source of questions behind one function ----
-export { makeForStep, makeStepFrom, prepare, recipeOf, RECIPES, STEP, SECONDS, CHECK_REVIEW, MAKERS, secondsOf } from './recipes';
+export { makeForStep, makeStepFrom, prepare, storesFor, recipeOf, RECIPES, STEP, SECONDS, CHECK_REVIEW, MAKERS, secondsOf } from './recipes';
 export type { ForStepInput, Recipe } from './recipes';
 export { makeSectionReview, makeBadgeReview, replaySeed } from './reviews';
 export type { ReviewInput, BadgeReviewInput } from './reviews';

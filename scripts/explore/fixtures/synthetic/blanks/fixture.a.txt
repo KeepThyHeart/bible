@@ -1,0 +1,7 @@
+# Marks of the official version (the synthetic KJV): [word+] weight 3, [word] weight 2.
+1001001 [Mira] the keeper [filled] the oil jars at the [river] Lune
+1001002 [Tomas] the baker [carried] bread to the [bridge] at Ashford
+1001003 [Bring] the oil [jars] here now
+1001004 [Perrin] the singer [walked] up Gull [Hill+] with a lamp
+1001005 Ola the [sailor] tied the [boat] at Tarn [Harbor+] and waited there while the [tide] rose under the [bridge] lights
+1001006 [Mira] lit the [first] [lantern] on the river path
