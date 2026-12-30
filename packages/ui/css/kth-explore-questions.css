@@ -9,7 +9,8 @@
 .kth-explore-q__pair { display: flex; gap: var(--kth-space-2); }
 .kth-explore-q__option { display: flex; align-items: center; gap: var(--kth-space-2); inline-size: 100%; min-block-size: 3rem; padding: var(--kth-space-2) var(--kth-space-3); border: 1px solid var(--kth-border-strong); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); color: inherit; font: inherit; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
 .kth-explore-q__option--half { flex: 1 1 0; inline-size: auto; justify-content: center; }
-.kth-explore-q__option:where(:hover:not([aria-disabled='true'])) { background: var(--kth-bg-hover); }
+/* Only where there is a pointer: on touch the look would stay on the spot tapped last, on another choice. */
+@media (hover: hover) { .kth-explore-q__option:where(:hover:not([aria-disabled='true'])) { background: var(--kth-bg-hover); } }
 .kth-explore-q__option[aria-disabled='true'] { cursor: default; }
 .kth-explore-q__option-text { flex: 1 1 auto; display: flex; flex-direction: column; }
 .kth-explore-q__option-line { display: block; }
@@ -36,7 +37,7 @@
 .kth-explore-q__chips,
 .kth-explore-q__bank { display: flex; flex-wrap: wrap; gap: var(--kth-space-2); }
 .kth-explore-q__chip { display: inline-flex; align-items: center; gap: var(--kth-space-1); min-block-size: 2.75rem; padding: var(--kth-space-1) var(--kth-space-3); border: 1px solid var(--kth-border-strong); border-radius: 999px; background: var(--kth-bg-subtle); color: inherit; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
-.kth-explore-q__chip:where(:hover) { background: var(--kth-bg-hover); }
+@media (hover: hover) { .kth-explore-q__chip:where(:hover) { background: var(--kth-bg-hover); } }
 .kth-explore-q__pairs { margin: 0; padding-inline-start: 1.25rem; }
 
 .kth-explore-q__verse { margin: 0; font-size: 1.15em; line-height: 2.1; overflow-wrap: anywhere; }
@@ -101,7 +102,7 @@ span.kth-explore-q__blank { min-block-size: 1.4em; }
 .kth-explore-q__word--miss::after { content: '\2717'; margin-inline-start: 0.2em; font-size: 0.75em; color: var(--kth-warning); }
 .kth-explore-q__letters { display: flex; flex-wrap: wrap; gap: var(--kth-space-2); }
 .kth-explore-q__letter { min-inline-size: 44px; min-block-size: 44px; padding: 0 var(--kth-space-3); border: 1px solid var(--kth-border-strong); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); color: inherit; font: inherit; font-size: 1.25rem; font-weight: 600; cursor: pointer; }
-.kth-explore-q__letter:where(:hover:not([aria-disabled='true'])) { background: var(--kth-bg-hover); }
+@media (hover: hover) { .kth-explore-q__letter:where(:hover:not([aria-disabled='true'])) { background: var(--kth-bg-hover); } }
 .kth-explore-q__letter:where(:focus-visible) { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
 .kth-explore-q__letter--dim { opacity: 0.4; text-decoration: line-through; cursor: default; }
 .kth-explore-q__miss { margin: 0; color: var(--kth-warning); font-weight: 600; }
