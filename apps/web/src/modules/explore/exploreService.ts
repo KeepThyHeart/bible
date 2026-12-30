@@ -153,6 +153,15 @@ function bibleUuidOf(translation: string): string {
   return m?.module_uuid ?? translation;
 }
 
+/**
+ * An installed Bible module by its uuid (the official version of a language: blanks, slips and numbers are asked from it):
+ * the translation id the text provider takes and the label printed with its verses. Null when it is not installed.
+ */
+export function installedBibleOf(uuid: string, modules: ReadonlyArray<{ module_uuid?: string; abbreviation: string }> = moduleStore.availableModules as ReadonlyArray<{ module_uuid?: string; abbreviation: string }>): { translation: string; label: string } | null {
+  const m = modules.find((x) => x.module_uuid === uuid);
+  return m ? { translation: m.abbreviation, label: m.abbreviation } : null;
+}
+
 /** The Bible is in the language of the catalog's words: an entry without rows for it may try every known form. */
 function sameLanguageAsUi(translation: string): boolean {
   const code = moduleStore.availableModules.find((x) => x.abbreviation === translation)?.language_code;
@@ -176,6 +185,7 @@ export function getExploreController(): Explore.ExploreController {
     loadCatalog: createCatalogLoader(),
     prompts: promptsFrom((key) => i18n.t(key)),
     bibleUuid: bibleUuidOf,
+    installedBible: (uuid) => installedBibleOf(uuid),
     formsFallback: sameLanguageAsUi,
     verifyTestingKey: createTestingKeyVerifier(),
     testingStorage: createTestingStorage(),

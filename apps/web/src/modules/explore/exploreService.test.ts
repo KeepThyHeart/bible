@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createCatalogLoader, createExploreTextPort, createSectionLoader, createTestingKeyVerifier, createTestingStorage, TESTING_STORAGE_KEY } from './exploreService';
+import { createCatalogLoader, createExploreTextPort, createSectionLoader, createTestingKeyVerifier, createTestingStorage, installedBibleOf, TESTING_STORAGE_KEY } from './exploreService';
 
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as unknown as Response;
 
@@ -65,5 +65,12 @@ describe('explore service wiring', () => {
     expect(broken.get()).toBe(false);
     expect(() => broken.set(true)).not.toThrow();
     expect(createTestingStorage(() => undefined).get()).toBe(false);
+  });
+
+  it('finds an installed Bible by its module uuid: the translation id and label; an unknown uuid is null', () => {
+    const modules = [{ module_uuid: 'u-kjv', abbreviation: 'KJV' }, { module_uuid: 'u-bsb', abbreviation: 'BSB' }, { abbreviation: 'NOUUID' }];
+    expect(installedBibleOf('u-bsb', modules)).toEqual({ translation: 'BSB', label: 'BSB' });
+    expect(installedBibleOf('u-xyz', modules)).toBeNull();
+    expect(installedBibleOf('', modules)).toBeNull();
   });
 });

@@ -20,7 +20,7 @@ export interface MatchQuestionProps extends ExploreQuestionProps<Explore.MatchPl
  * marked and, when anything was wrong, the right pairs are listed; `firstTry` is true only for a fully right
  * first Check.
  */
-export function MatchQuestion({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown, seed }: MatchQuestionProps) {
+export function MatchQuestion({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown, seed, detail }: MatchQuestionProps) {
   const rows = question.pairs.map((p) => p[0]);
   const chips = useMemo(
     () => shuffledBy([...question.pairs.map((p) => p[1]), ...(question.spareRight ?? [])], seed ?? seedOf(question.id)),
@@ -130,9 +130,11 @@ export function MatchQuestion({ question, labels, reference, onAnswer, autoFocus
           labels={labels}
           result={result}
           why={question.why}
+          explain={question.explain}
+          verses={detail}
           reference={reference}
           feedbackRef={feedbackRef}
-          detail={<ul className="kth-explore-q__pairs">{question.pairs.map((p, i) => <li key={i}>{fillLabel(labels.pairLine, { left: p[0], right: p[1] })}</li>)}</ul>}
+          answer={<ul className="kth-explore-q__pairs">{question.pairs.map((p, i) => <li key={i}>{fillLabel(labels.pairLine, { left: p[0], right: p[1] })}</li>)}</ul>}
         />
       )}
     </Shell>

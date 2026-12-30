@@ -56,8 +56,9 @@ describe('ChoiceQuestion', () => {
     expect(onAnswer).toHaveBeenCalledTimes(1);
     expect(onAnswer).toHaveBeenCalledWith({ firstTry: true });
     expect(live(container)).toBe('Right');
-    expect(screen.getByText('Noah obeyed.')).toBeInTheDocument();
-    expect(screen.getByText('Genesis 6:14')).toBeInTheDocument();
+    // A right first-try answer is brief: no reason, no reference.
+    expect(screen.queryByText('Noah obeyed.')).toBeNull();
+    expect(screen.queryByText('Genesis 6:14')).toBeNull();
     const fb = container.querySelector('.kth-explore-q__feedback') as HTMLElement;
     expect(fb).toHaveFocus();
     expect(onShown).toHaveBeenCalledWith(fb);
@@ -116,12 +117,12 @@ describe('ChoiceQuestion', () => {
 });
 
 describe('OddPlayQuestion', () => {
-  it('shows references only after the answer', async () => {
+  it('shows references only after a wrong answer', async () => {
     const onAnswer = vi.fn();
     render(<OddPlayQuestion question={odd()} labels={L} onAnswer={onAnswer} autoFocus />);
     expect(screen.queryByText('Ref A')).toBeNull();
-    await userEvent.setup().keyboard('3');
-    expect(onAnswer).toHaveBeenCalledWith({ firstTry: true });
+    await userEvent.setup().keyboard('1');
+    expect(onAnswer).toHaveBeenCalledWith({ firstTry: false });
     expect(screen.getByText('Ref A')).toBeInTheDocument();
   });
 });

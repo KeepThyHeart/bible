@@ -17,6 +17,7 @@ import { appRegistry, backToStudy } from '../../host/appHost';
 import { bibleStore } from '../../stores/bibleStore';
 import { routeTo } from './routes';
 import { SectionPage } from './SectionPage';
+import { reduceMotionForTests } from './motionKit';
 
 let present = true;
 const text: Explore.ExploreTextPort = {
@@ -88,6 +89,7 @@ function chooseOdd(item: Explore.ExploreItem, right: boolean) {
 
 beforeEach(() => { cleanup(); present = true; vi.clearAllMocks(); });
 
+reduceMotionForTests();
 describe('SectionPage', () => {
   it('plays order, blanks and odd, stores each at once and ends on the done screen', async () => {
     const { ctl, port, seen, nav } = await make();

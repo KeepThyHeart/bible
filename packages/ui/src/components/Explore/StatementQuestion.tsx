@@ -13,7 +13,7 @@ const single = (s: string) => Array.from(s).length === 1;
  * `truefalse`: the statement and two buttons side by side. Keys 1 (true) and 2 (false); also the letters in
  * `labels.trueKey` / `labels.falseKey` when both are single characters (otherwise digits only).
  */
-export function StatementQuestion({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown }: StatementQuestionProps) {
+export function StatementQuestion({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown, detail }: StatementQuestionProps) {
   const { result, announce, finish, feedbackRef, done } = useQuestionResult(labels, onAnswer, onFeedbackShown);
   const [picked, setPicked] = useState<boolean | null>(null);
   const first = useRef<HTMLButtonElement>(null);
@@ -64,7 +64,7 @@ export function StatementQuestion({ question, labels, reference, onAnswer, autoF
         {btn(true, labels.trueLabel, 1)}
         {btn(false, labels.falseLabel, 2)}
       </div>
-      {result && <Feedback labels={labels} result={result} why={question.why} reference={reference} feedbackRef={feedbackRef} />}
+      {result && <Feedback labels={labels} result={result} why={question.why} explain={question.explain} reference={reference} feedbackRef={feedbackRef} verses={detail} />}
     </Shell>
   );
 }

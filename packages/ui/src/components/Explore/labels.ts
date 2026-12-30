@@ -64,6 +64,36 @@ export interface ExploreQuestionLabels {
   /** `{letter}`: first-letter hint. */
   startsWith: string;
 
+  // blanks with first letters
+  /** Names the group of letter buttons. */
+  letters: string;
+  /** `{letter}`: the name of a letter button. */
+  useLetter: string;
+  /** `{letter}`: announced and shown after a wrong letter. */
+  wrongLetter: string;
+
+  // topic
+  /** `{topic}` */
+  topicLine: string;
+
+  // slips
+  /** Names the board where the loose slips lie. */
+  slipBoard: string;
+  /** Names the line of placed slips. */
+  slipLine: string;
+  /** Shown in the empty line. */
+  slipHint: string;
+  /** `{text}`: the name of a loose slip. */
+  placeSlip: string;
+  /** `{text}`, `{n}`, `{total}`: the name of a placed slip. */
+  placedSlip: string;
+  /** `{text}`: buttons for the chosen placed slip. */
+  slipEarlier: string;
+  slipLater: string;
+  slipBack: string;
+  scatter: string;
+  scattered: string;
+
   // sequence
   /** `{text}` */
   moveUp: string;
@@ -111,6 +141,23 @@ export const DEFAULT_EXPLORE_QUESTION_LABELS: ExploreQuestionLabels = {
   wordBank: 'Words',
   wordOf: 'Word {n} of {total}',
   startsWith: 'Starts with {letter}',
+
+  letters: 'First letters',
+  useLetter: 'Letter {letter}',
+  wrongLetter: 'Not {letter}. Try again.',
+
+  topicLine: 'Topic: {topic}',
+
+  slipBoard: 'Slips of paper',
+  slipLine: 'The verse so far',
+  slipHint: 'Tap the slips in order.',
+  placeSlip: 'Place: {text}',
+  placedSlip: '{text}, {n} of {total}',
+  slipEarlier: 'Move earlier: {text}',
+  slipLater: 'Move later: {text}',
+  slipBack: 'Take back: {text}',
+  scatter: 'Scatter again',
+  scattered: 'All slips are back on the board.',
 
   moveUp: 'Move up: {text}',
   moveDown: 'Move down: {text}',

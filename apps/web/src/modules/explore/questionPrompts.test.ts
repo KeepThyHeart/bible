@@ -30,7 +30,7 @@ describe('question prompts', () => {
 });
 
 describe('prompt lookup', () => {
-  it('English has the extra ids (section places, two steps after) too', () => {
+  it('English has the extra ids (section places) too', () => {
     const en = catalog('en');
     for (const id of EXTRA_PROMPT_IDS) expect(typeof get(en, promptKey(id).split('.')), id).toBe('string');
   });
@@ -44,11 +44,10 @@ describe('prompt lookup', () => {
   });
 
   it('an id a language lacks falls back to the plainer sentence; an unknown id is empty', () => {
-    const t = (k: string) => (k.includes('after2') || k.includes('placeSections') ? k : realT(k));
-    expect(lookupPrompt(t, 'after2.events')).toBe(realT('explore.q.prompt.after.events'));
+    const t = (k: string) => (k.includes('placeSections') ? k : realT(k));
     expect(lookupPrompt(t, 'place.sections')).toBe(realT('explore.q.prompt.place'));
     expect(lookupPrompt(realT, 'nope')).toBe('');
-    expect(promptsFrom(realT)('name.person')).toBe('Which name belongs in the gap?');
+    expect(promptsFrom(realT)('number')).toBe('Which number belongs in the gap?');
     expect(promptsFrom(realT)('nope')).toBeUndefined();
   });
 

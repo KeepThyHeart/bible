@@ -4,6 +4,7 @@ import { Explore } from '@bible/core/browser';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { Crumbs } from './Crumbs';
 import { ReviewPlayer } from './ReviewPlayer';
+import { versesOfFn } from './useQuestionDetail';
 import { routeTo } from './routes';
 import type { ExploreNav } from './routes';
 import { useController } from './useController';
@@ -115,7 +116,7 @@ export function DueReviewsPage({ ctl, nav }: DueReviewsPageProps) {
     body = (
       <>
         <p class="explore-section__label" role="status">{t('explore.review.sittingAt', { n: s.index + 1, total: s.total })} · {nameOf(run)}</p>
-        <ReviewPlayer key={`${s.index}`} run={run} labels={labels} progress={() => run.counter()} onFinished={() => finish(run, finished)} />
+        <ReviewPlayer key={`${s.index}`} run={run} labels={labels} versesOf={versesOfFn(ctl)} progress={() => run.counter()} onFinished={() => finish(run, finished)} />
       </>
     );
   }

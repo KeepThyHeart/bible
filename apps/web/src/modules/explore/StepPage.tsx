@@ -11,7 +11,9 @@ import { StepQuestion, questionIsBlank } from './StepQuestion';
 import { StepReadingCard } from './StepReading';
 import { useQuestionLabelsR2 } from './questionLabelsR2';
 import { stepTitleKey } from './questionPrompts';
+import { useAutoAdvance } from './useAutoAdvance';
 import { useController } from './useController';
+import { useQuestionDetail, versesOfFn } from './useQuestionDetail';
 import { waitingCtx, waitingText } from './waitingText';
 
 export interface StepPageProps { ctl: Explore.ExploreController; nav: ExploreNav; badgeKey: string; sectionKey: string; stepKey: string; mode: 'play' | 'replay' | 'testout' }
@@ -64,6 +66,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   const [attempt, setAttempt] = useState(0);
   const [, setTick] = useState(0);
   const [answered, setAnswered] = useState(false);
+  const [given, setGiven] = useState<Explore.PlayAnswer | null>(null);
   const [count, setCount] = useState(0);
   const run = useRef<Explore.StepRun | null>(null);
   const nextBtn = useRef<HTMLButtonElement>(null);
@@ -101,6 +104,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
     run.current = null;
     setStage({ kind: 'loading' });
     setAnswered(false);
+    setGiven(null);
     setCount(0);
     (async () => {
       if (mode === 'play' && ctl.progress.steps.has(Explore.stepKey(badgeKey, sectionKey, stepKey))) { nav.replace(here('replay')); return; }
@@ -147,6 +151,9 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   const q = playing && r ? r.current() : null;
   const counter = r && playing ? r.counter() : null;
   const more = playing && r?.phase === 'more';
+  const token = `${count}:${q?.id ?? ''}`;
+  const detail = useQuestionDetail(versesOfFn(ctl), q, token);
+  const { auto, area } = useAutoAdvance({ token, question: q, answer: answered ? given : null, advance: () => advance() });
 
   // Announce the question number politely.
   useEffect(() => {
@@ -168,11 +175,15 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
     if (!r) return;
     r.answer(a);
     setAnswered(true);
+    setGiven({ firstTry: a.firstTry });
+    // The question's own live text goes with it when the next question comes; this region stays.
+    if (a.firstTry && !q?.explain) setAnnounce(labels.announceRight);
   };
   const advance = () => {
     if (!r) return;
     r.next();
     setAnswered(false);
+    setGiven(null);
     setCount((n) => n + 1);
     setTick((n) => n + 1);
     if (r.finished) void finish(r, false);
@@ -283,7 +294,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
       ) : null}
       {more ? <p class="explore-step__phase" data-fk="more">{t('explore.step.moreOnPart')}</p> : null}
       {mode !== 'testout' && counter.position === 1 && count === 0 && !answered && !r.resumed ? <StepReadingCard section={section} step={step} title={stepName} /> : null}
-      <div class="explore-section__card explore-player">
+      <div class="explore-section__card explore-player" ref={area}>
         {blank ? (
           <div class="explore-section__missing">
             <p role="alert">{t('explore.step.missingQuestion')}</p>
@@ -293,7 +304,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
           <StepQuestion
             key={`${count}:${q.id}`} question={q} labels={labels} seed={r.seed + count}
             {...(refText(q.verses) ? { reference: refText(q.verses)! } : {})}
-            onAnswer={onAnswer}
+            onAnswer={onAnswer} {...(detail ? { detail } : {})}
             onFeedbackShown={() => { focusNext.current = true; }}
           />
         )}
@@ -301,7 +312,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
           <div class="explore-step__know"><button type="button" class="kth-btn kth-btn--ghost" data-fk="know" onClick={() => nav.replace(here('testout'))}>{t('explore.step.knowIt')}</button></div>
         ) : null}
       </div>
-      {answered ? (
+      {answered && !auto ? (
         <div class="explore-bar">
           <button type="button" class="kth-btn kth-btn--primary explore-bar__main" ref={nextBtn} data-fk="next" onClick={advance}>{t('explore.step.next')}</button>
         </div>

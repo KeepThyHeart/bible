@@ -11,6 +11,7 @@ vi.mock('./VersionPicker', () => ({ VersionPicker: () => <div data-testid="versi
 import { B, answerCurrent, fixture, makeNav } from './StepTestKit';
 import { routeTo } from './routes';
 import { StepPage } from './StepPage';
+import { reduceMotionForTests } from './motionKit';
 
 afterEach(cleanup);
 type Fx = Awaited<ReturnType<typeof fixture>>;
@@ -18,6 +19,7 @@ const view = (fx: Fx, nav: ReturnType<typeof makeNav>, step = 'one') =>
   render(<StepPage ctl={fx.ctl} nav={nav} badgeKey={B} sectionKey="a" stepKey={step} mode="play" />);
 const fk = (k: string) => document.querySelector<HTMLButtonElement>(`[data-fk="${k}"]`)!;
 
+reduceMotionForTests();
 describe('StepPage navigation', () => {
   it('reaches the badge and the section in one tap, and moves to the previous or next step in place', async () => {
     const fx = await fixture();

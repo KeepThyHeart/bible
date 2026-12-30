@@ -18,6 +18,7 @@ const offer = { available: true, signedIn: false, open: vi.fn() };
 vi.mock('./signIn', () => ({ useSignInOffer: () => offer }));
 import { ReviewPage } from './ReviewPage';
 import { routeTo } from './routes';
+import { reduceMotionForTests } from './motionKit';
 
 const text: Explore.ExploreTextPort = {
   async getChapter(_t, book, chapter) {
@@ -98,6 +99,7 @@ async function playAll(seen: Explore.ExploreItem[], total: number, right: boolea
 
 beforeEach(() => { cleanup(); vi.clearAllMocks(); });
 
+reduceMotionForTests();
 describe('ReviewPage', () => {
   it('passes: stores the award and shows the award screen', async () => {
     const { ctl, seen, nav } = await make();

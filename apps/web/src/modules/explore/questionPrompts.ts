@@ -4,23 +4,18 @@ import type { Explore } from '@bible/core/browser';
 
 /**
  * The `prompt` ids the question makers output (design-content section 2). Each is a whole sentence in the
- * app's string catalogs under `explore.q.prompt.*` ('name.person' is `explore.q.prompt.name.person`), so every
+ * app's string catalogs under `explore.q.prompt.*` ('order.events' is `explore.q.prompt.order.events`), so every
  * language words it freely. Lists have an `events` and a `thoughts` form.
  */
 export const QUESTION_PROMPT_IDS = [
-  'blanks', 'next', 'verse_order', 'pieces', 'place', 'odd',
-  'name.person', 'name.place', 'name.people', 'name.thing', 'number', 'who_said',
-  'tells.events', 'tells.thoughts', 'which_verse.events', 'which_verse.thoughts',
-  'after.events', 'after.thoughts', 'before.events', 'before.thoughts',
-  'first.events', 'first.thoughts', 'last.events', 'last.thoughts',
-  'order.events', 'order.thoughts',
+  'blanks', 'slips', 'topic', 'furthest', 'verse_order', 'order.events', 'order.thoughts', 'match', 'who_said', 'place', 'number',
 ] as const;
 export type QuestionPromptId = (typeof QUESTION_PROMPT_IDS)[number];
 
-/** Ids of the badge reviews and the two-steps-after question; a language without them shows the plainer sentence of `PROMPT_FALLBACK`. */
-export const EXTRA_PROMPT_IDS = ['place.sections', 'after2.events', 'after2.thoughts'] as const;
+/** Ids of the badge reviews; a language without them shows the plainer sentence of `PROMPT_FALLBACK`. */
+export const EXTRA_PROMPT_IDS = ['place.sections'] as const;
 export const PROMPT_FALLBACK: Readonly<Record<string, string>> = {
-  'place.sections': 'place', 'after2.events': 'after.events', 'after2.thoughts': 'after.thoughts',
+  'place.sections': 'place',
 };
 
 /** Titles of the later steps, `explore.step.title.<key>`. */
@@ -68,7 +63,7 @@ export function withPrompt(q: Explore.PlayQuestion, prompt: (id: string) => stri
   const text = prompt(q.prompt);
   if (!text) return q;
   switch (q.form) {
-    case 'choice': case 'sequence': case 'match': case 'odd': return q.ask === text ? q : { ...q, ask: text };
+    case 'choice': case 'sequence': case 'match': case 'odd': case 'slips': return q.ask === text ? q : { ...q, ask: text };
     case 'blanks': return q.ask === text ? q : { ...q, ask: text };
     default: return q;
   }

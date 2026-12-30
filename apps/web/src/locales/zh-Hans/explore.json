@@ -357,54 +357,35 @@
       "yourOrder": "你的顺序",
       "inPlace": "位置正确",
       "outOfPlace": "位置不对",
+      "letters": "首字母",
+      "useLetter": "字母 {letter}",
+      "wrongLetter": "不是 {letter}。再试一次。",
+      "topicLine": "主题：{topic}",
+      "slipBoard": "纸条",
+      "slipLine": "目前的经文",
+      "slipHint": "按顺序点选纸条。",
+      "placeSlip": "放置：{text}",
+      "placedSlip": "{text}，第 {n} 个，共 {total} 个",
+      "slipEarlier": "前移：{text}",
+      "slipLater": "后移：{text}",
+      "slipBack": "取回：{text}",
+      "scatter": "重新打散",
+      "scattered": "所有纸条都回到了板上。",
       "prompt": {
-        "blanks": "填入缺少的词语。",
-        "next": "接下来是什么？",
-        "verse_order": "把这些句子按段落的顺序排好。",
-        "pieces": "把这节经文的各部分按顺序排好。",
-        "place": "这出自段落的哪一部分？",
-        "placeSections": "这出自哪一节？",
-        "odd": "下面哪一项出自本书的其他部分？",
-        "name": {
-          "person": "空格里应填哪个名字？",
-          "place": "空格里应填哪个地方？",
-          "people": "空格里应填哪个民族？",
-          "thing": "空格里应填哪个词？"
-        },
-        "number": "空格里应填哪个数字？",
-        "who_said": "这是谁说的？",
-        "tells": {
-          "events": "这节经文讲的是什么？",
-          "thoughts": "这节经文里有哪个想法？"
-        },
-        "which_verse": {
-          "events": "哪一节讲的是这件事？",
-          "thoughts": "哪一节说了这句话？"
-        },
-        "after": {
-          "events": "下面哪件事接下来发生？",
-          "thoughts": "下面哪一项接下来出现？"
-        },
-        "after2": {
-          "events": "下面哪件事发生在这件事两步之后？",
-          "thoughts": "下面哪一项在这一项两步之后出现？"
-        },
-        "before": {
-          "events": "下面哪件事就发生在这件事之前？",
-          "thoughts": "下面哪一项紧排在这一项之前？"
-        },
-        "first": {
-          "events": "下面哪件事最先发生？",
-          "thoughts": "下面哪一项最先出现？"
-        },
-        "last": {
-          "events": "下面哪件事最后发生？",
-          "thoughts": "下面哪一项最后出现？"
-        },
+        "blanks": "填空。",
+        "slips": "把这节经文重新拼好。",
+        "topic": "哪一节经文与下面的主题关系最密切？",
+        "furthest": "哪一节经文在圣经中离其他几节最远？",
+        "verse_order": "把这些经文按顺序排好。",
+        "match": "将下列各项配对。",
         "order": {
           "events": "把这些事按顺序排好。",
           "thoughts": "把这些按段落的顺序排好。"
-        }
+        },
+        "who_said": "这是谁说的？",
+        "place": "这出自段落的哪一部分？",
+        "placeSections": "这出自哪一节？",
+        "number": "空格里应填哪个数字？"
       }
     },
     "step": {

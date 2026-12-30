@@ -17,6 +17,7 @@ import { StepPage } from './StepPage';
 import { StepQuestion, questionIsBlank } from './StepQuestion';
 import { realT } from './StepTestKit';
 import { useQuestionLabelsR2 } from './questionLabelsR2';
+import { reduceMotionForTests } from './motionKit';
 
 afterEach(cleanup);
 
@@ -43,6 +44,7 @@ async function playThrough(fx: Fx, o: { onQuestion?: (q: Explore.PlayQuestion) =
   return asked;
 }
 
+reduceMotionForTests();
 describe('StepPage over made questions', () => {
   it('plays a know step to the end: every question shows its prompt sentence and its Bible text', async () => {
     const fx = await made();
@@ -104,7 +106,7 @@ describe('SectionPage over made steps', () => {
 
 describe('StepQuestion with a prompt id', () => {
   const choice = (o: Partial<Explore.ChoicePlay> = {}): Explore.ChoicePlay => ({
-    id: 'name.1.x', kind: 'choice', form: 'choice', tier: 1, verses: [{ start: 1001001, end: 1001001 }], maker: 'name', prompt: 'name.person',
+    id: 'number.1.x', kind: 'choice', form: 'choice', tier: 1, verses: [{ start: 1001001, end: 1001001 }], maker: 'number', prompt: 'number',
     ask: '', choices: ['Arkon', 'Belim', 'Corad', 'Dorik'], correct: 1,
     passage: [{ t: 'And ' }, { t: 'Lord', s: 'divine_name' }, { t: ' said _____.' }], ...o,
   });
@@ -117,7 +119,7 @@ describe('StepQuestion with a prompt id', () => {
     expect(questionIsBlank(choice())).toBe(false);
     expect(questionIsBlank(choice({ prompt: undefined }))).toBe(true);
     render(<Host q={choice()} />);
-    expect(screen.getByText('Which name belongs in the gap?')).toBeTruthy();
+    expect(screen.getByText('Which number belongs in the gap?')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Belim/ })).toBeTruthy();
     expect(document.querySelector('.kth-explore-q__passage')?.textContent).toContain('said');
     expect(document.querySelector('.kth-explore-q__passage [aria-label="Blank"]')).toBeTruthy();
@@ -138,10 +140,26 @@ describe('StepQuestion with a prompt id', () => {
 
   it('a sequence of Bible pieces keeps its rich items', () => {
     const q: Explore.SequencePlay = {
-      id: 'pieces.1', kind: 'sequence', form: 'sequence', tier: 2, maker: 'pieces', prompt: 'pieces', verses: [], ask: '',
+      id: 'pieces.1', kind: 'sequence', form: 'sequence', tier: 2, maker: 'verse_order', prompt: 'verse_order', verses: [], ask: '',
       items: ['In the days', 'of old', 'Arkon built'], itemsRich: [[{ t: 'In the days' }], [{ t: 'of old' }], [{ t: 'Arkon built' }]],
     };
     render(<Host q={q} />);
-    expect(screen.getByText('Put the pieces of this verse in order.')).toBeTruthy();
+    expect(screen.getByText('Put these verses in order.')).toBeTruthy();
+  });
+});
+
+describe('questionIsBlank for the newer forms', () => {
+  const base = { tier: 1, verses: [], ask: 'Ask' };
+  it('slips need two or more slips; a topic needs its text; first-letter blanks need their letters', () => {
+    const slips = (n: number): Explore.SlipsPlay => ({ ...base, id: 's', kind: 'slips', form: 'slips', slips: Array.from({ length: n }, (_, i) => `w${i}`), ref: 'Genesis 1:1, KJV', text: [] });
+    expect(questionIsBlank(slips(1))).toBe(true);
+    expect(questionIsBlank(slips(4))).toBe(false);
+    const topic = (o: Partial<Explore.ChoicePlay>): Explore.ChoicePlay => ({ ...base, id: 't', kind: 'topic', form: 'choice', choices: ['a', 'b', 'c', 'd'], correct: 0, topic: 'God creates light', ...o });
+    expect(questionIsBlank(topic({}))).toBe(false);
+    expect(questionIsBlank(topic({ topic: ' ' }))).toBe(true);
+    const blanks = (o: Partial<Explore.BlanksPlay>): Explore.BlanksPlay => ({ ...base, id: 'b', kind: 'blanks', form: 'blanks', tokens: [{ text: 'In' }, { blank: 0 }], blanks: ['beginning'], help: 'tap', letters: ['b', 'h'], ...o });
+    expect(questionIsBlank(blanks({}))).toBe(false);
+    expect(questionIsBlank(blanks({ letters: [] }))).toBe(true);
+    expect(questionIsBlank(blanks({ help: 'none' }))).toBe(false);
   });
 });

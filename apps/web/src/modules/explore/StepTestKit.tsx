@@ -98,7 +98,27 @@ export async function answerCurrent(q: Explore.PlayQuestion, wrong = false): Pro
       click(screen.getByRole('button', { name: 'Check' }));
       return;
     }
+    case 'slips': {
+      // Slips of equal text are interchangeable; wrong: the last slip first.
+      const order = wrong ? [...q.slips].reverse() : q.slips;
+      for (const text of order) click(screen.getAllByRole('button', { name: `Place: ${text}` })[0]!);
+      const check = screen.queryByRole('button', { name: 'Check' });
+      if (check) click(check);
+      return;
+    }
     case 'blanks': {
+      if (q.help === 'tap' || q.help === 'more') {
+        // One button per distinct first letter; wrong: a letter that is none of the gap words' first letters (an extra one), else the wrong order.
+        const first = (w: string) => w.charAt(0).toLowerCase();
+        const gaps = new Set(q.blanks.map(first));
+        const extra = (q.letters ?? []).find((l) => !gaps.has(l.toLowerCase()));
+        if (wrong && extra) { click(screen.getByRole('button', { name: `Letter ${extra}` })); }
+        for (const w of q.blanks) {
+          const l = (q.letters ?? []).find((x) => x.toLowerCase() === first(w)) ?? first(w);
+          click(screen.getByRole('button', { name: `Letter ${l}` }));
+        }
+        return;
+      }
       if (q.help === 'bank') {
         const words = wrong ? [...q.blanks].reverse() : q.blanks;
         for (const w of words) click(screen.getAllByRole('button', { name: `Use: ${w}` })[0]!);

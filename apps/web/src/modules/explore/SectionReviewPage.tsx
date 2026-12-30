@@ -4,6 +4,7 @@ import { Explore } from '@bible/core/browser';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { Crumbs } from './Crumbs';
 import { ReviewPlayer } from './ReviewPlayer';
+import { versesOfFn } from './useQuestionDetail';
 import { dayRefOf } from './ReviewSupport';
 import { routeTo } from './routes';
 import type { ExploreNav } from './routes';
@@ -134,7 +135,7 @@ function SectionReviewBody({ ctl, nav, badgeKey, sectionKey }: SectionReviewPage
     const run = phase.run;
     body = (
       <ReviewPlayer
-        key="play" run={run} labels={labels}
+        key="play" run={run} labels={labels} versesOf={versesOfFn(ctl)}
         progress={() => run.counter()}
         onFinished={() => finish(run)}
         note={t('explore.review.about', { minutes: run.minutes })}

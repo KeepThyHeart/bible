@@ -24,7 +24,12 @@ export interface ExploreQuestionProps<Q extends Explore.PlayQuestion> {
    * it). The page may then move focus on, for example to its Next button. Receives the feedback element.
    */
   onFeedbackShown?: (feedback: HTMLElement | null) => void;
+  /** Verses the page supplies (the ones that prove the answer); shown with their references after a wrong answer. */
+  detail?: DetailVerse[];
 }
+
+/** A verse for the feedback of a wrong answer. */
+export interface DetailVerse { id: number; text: string; rich?: Explore.RichText; ref?: string }
 
 export const reducedMotion = (): boolean =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -71,21 +76,39 @@ export interface FeedbackProps {
   labels: ExploreQuestionLabels;
   result: QuestionResult;
   why?: string;
+  /** The question is marked to be explained even when answered right. */
+  explain?: boolean;
   reference?: string;
   feedbackRef: RefObject<HTMLDivElement>;
-  /** Replaces the plain "answer" line (a list of pairs, the verse with the right words, ...). */
-  detail?: ReactNode;
+  /** Replaces the plain "answer" line after a wrong answer (a list of pairs, the verse with the right words, ...). */
+  answer?: ReactNode;
+  /** Supplied verses, shown after a wrong answer only. Leave out when the component shows its verse whole. */
+  verses?: DetailVerse[];
 }
 
-/** The block under a finished question. Not a live region itself (the hidden one announces), so nothing is read twice. */
-export function Feedback({ labels, result, why, reference, feedbackRef, detail }: FeedbackProps) {
+/**
+ * The block under a finished question. A right answer is brief (the page moves on by itself): the verdict, and
+ * `why` only for an `explain` question. A wrong one shows the answer, the verses, `why` and the reference.
+ * Not a live region itself (the hidden one announces), so nothing is read twice.
+ */
+export function Feedback({ labels, result, why, explain, reference, feedbackRef, answer, verses }: FeedbackProps) {
+  const right = result.right;
   return (
-    <div ref={feedbackRef} tabIndex={-1} className={cx('kth-explore-q__feedback', result.right ? 'kth-explore-q__feedback--right' : 'kth-explore-q__feedback--wrong')}>
-      <strong className="kth-explore-q__verdict">{result.right ? labels.right : labels.notQuite}</strong>
-      {!result.right && (detail ?? <p className="kth-explore-q__answer">{fillLabel(labels.answerLine, { answer: result.answerText })}</p>)}
-      {result.right && detail}
-      {why && <p className="kth-explore-q__why">{why}</p>}
-      {reference && <p className="kth-explore-q__ref">{reference}</p>}
+    <div ref={feedbackRef} tabIndex={-1} className={cx('kth-explore-q__feedback', right ? 'kth-explore-q__feedback--right' : 'kth-explore-q__feedback--wrong')}>
+      <strong className="kth-explore-q__verdict">{right ? labels.right : labels.notQuite}</strong>
+      {!right && (answer ?? <p className="kth-explore-q__answer">{fillLabel(labels.answerLine, { answer: result.answerText })}</p>)}
+      {!right && verses && verses.length > 0 && (
+        <ul className="kth-explore-q__detail">
+          {verses.map((v) => (
+            <li key={v.id} dir="auto">
+              {v.ref && <span className="kth-explore-q__ref">{v.ref} </span>}
+              {v.rich ? <RichTextView runs={v.rich} /> : v.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      {why && (!right || explain) && <p className="kth-explore-q__why">{why}</p>}
+      {!right && reference && <p className="kth-explore-q__ref">{reference}</p>}
     </div>
   );
 }
@@ -126,7 +149,7 @@ export function digitIndex(e: KeyboardEvent<HTMLElement>): number | null {
   return /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : null;
 }
 
-export interface ChoiceOption { text: string; sub?: string; rich?: Explore.RichText }
+export interface ChoiceOption { text: string; sub?: string; rich?: Explore.RichText; /** Printed in front, part of the button's name. */ ref?: string }
 
 export interface ChoiceListProps {
   labels: ExploreQuestionLabels;
@@ -135,14 +158,16 @@ export interface ChoiceListProps {
   picked: number | null;
   onPick: (i: number) => void;
   autoFocus?: boolean;
+  /** Show each option's `sub` (a reference): only after a wrong answer. */
+  showSub?: boolean;
 }
 
 /**
  * Full-width stacked buttons (48 px, text wraps). Keys 1-9 pick; Up/Down move focus; Enter or Space picks the
  * focused one. After the answer the right one and a wrong pick are marked (color, symbol and hidden text).
- * `sub` (an odd verse's reference) shows only after the answer.
+ * `sub` (an odd verse's reference) shows only with `showSub`.
  */
-export function ChoiceList({ labels, options, correct, picked, onPick, autoFocus }: ChoiceListProps) {
+export function ChoiceList({ labels, options, correct, picked, onPick, autoFocus, showSub }: ChoiceListProps) {
   const first = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { if (autoFocus) first.current?.focus(); }, [autoFocus]);
@@ -171,8 +196,8 @@ export function ChoiceList({ labels, options, correct, picked, onPick, autoFocus
           >
             <span className="kth-explore-q__key" aria-hidden="true">{i + 1}</span>
             <span className="kth-explore-q__option-text" dir="auto">
-              <span className="kth-explore-q__option-line">{o.rich ? <RichTextView runs={o.rich} /> : o.text}</span>
-              {answered && o.sub && <span className="kth-explore-q__option-sub">{o.sub}</span>}
+              <span className="kth-explore-q__option-line">{o.ref && <span className="kth-explore-q__option-ref">({o.ref}) </span>}{o.rich ? <RichTextView runs={o.rich} /> : o.text}</span>
+              {answered && showSub && o.sub && <span className="kth-explore-q__option-sub">{o.sub}</span>}
             </span>
             {(right || wrong) && (
               <span className="kth-explore-q__mark">

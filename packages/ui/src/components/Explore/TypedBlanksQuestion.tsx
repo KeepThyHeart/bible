@@ -112,7 +112,7 @@ function BankBlanks({ question, labels, reference, onAnswer, autoFocus, onFeedba
         </div>
       )}
       {!done && <button type="button" className="kth-btn kth-btn--primary kth-explore-q__check" aria-disabled={!full || undefined} onClick={check}>{labels.check}</button>}
-      {result && <Feedback labels={labels} result={result} why={question.why} reference={reference} feedbackRef={feedbackRef} detail={NO_DETAIL} />}
+      {result && <Feedback labels={labels} result={result} why={question.why} explain={question.explain} reference={reference} feedbackRef={feedbackRef} answer={NO_DETAIL} />}
     </Shell>
   );
 }
@@ -181,7 +181,7 @@ function TypedBlanks({ question, labels, reference, onAnswer, autoFocus, onFeedb
           <button type="submit" className="kth-btn kth-btn--primary" aria-disabled={!text.trim() || undefined}>{labels.check}</button>
         </form>
       )}
-      {result && <Feedback labels={labels} result={result} why={question.why} reference={reference} feedbackRef={feedbackRef} detail={NO_DETAIL} />}
+      {result && <Feedback labels={labels} result={result} why={question.why} explain={question.explain} reference={reference} feedbackRef={feedbackRef} answer={NO_DETAIL} />}
     </Shell>
   );
 }

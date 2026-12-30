@@ -357,54 +357,35 @@
       "yourOrder": "Tu orden",
       "inPlace": "En su lugar",
       "outOfPlace": "Fuera de lugar",
+      "letters": "Primeras letras",
+      "useLetter": "Letra {letter}",
+      "wrongLetter": "No es {letter}. Inténtalo de nuevo.",
+      "topicLine": "Tema: {topic}",
+      "slipBoard": "Tiras de papel",
+      "slipLine": "El versículo hasta ahora",
+      "slipHint": "Toca las tiras en orden.",
+      "placeSlip": "Colocar: {text}",
+      "placedSlip": "{text}, {n} de {total}",
+      "slipEarlier": "Mover antes: {text}",
+      "slipLater": "Mover después: {text}",
+      "slipBack": "Quitar: {text}",
+      "scatter": "Esparcir de nuevo",
+      "scattered": "Todas las tiras están otra vez en el tablero.",
       "prompt": {
-        "blanks": "Completa las palabras que faltan.",
-        "next": "¿Qué viene después?",
-        "verse_order": "Pon estas líneas en el orden del pasaje.",
-        "pieces": "Pon en orden las partes de este versículo.",
-        "place": "¿De qué parte del pasaje es esto?",
-        "placeSections": "¿De qué sección es esto?",
-        "odd": "¿Cuál de estos es de otra parte del libro?",
-        "name": {
-          "person": "¿Qué nombre va en el espacio en blanco?",
-          "place": "¿Qué lugar va en el espacio en blanco?",
-          "people": "¿Qué pueblo va en el espacio en blanco?",
-          "thing": "¿Qué palabra va en el espacio en blanco?"
-        },
-        "number": "¿Qué número va en el espacio en blanco?",
-        "who_said": "¿Quién dijo esto?",
-        "tells": {
-          "events": "¿De qué trata este versículo?",
-          "thoughts": "¿Qué idea hay en este versículo?"
-        },
-        "which_verse": {
-          "events": "¿Qué versículo habla de esto?",
-          "thoughts": "¿Qué versículo dice esto?"
-        },
-        "after": {
-          "events": "¿Cuál de estos sucede después?",
-          "thoughts": "¿Cuál de estos viene después?"
-        },
-        "after2": {
-          "events": "¿Cuál de estos sucede dos pasos después de esto?",
-          "thoughts": "¿Cuál de estos viene dos pasos después de esto?"
-        },
-        "before": {
-          "events": "¿Cuál de estos sucede justo antes de esto?",
-          "thoughts": "¿Cuál de estos viene justo antes de esto?"
-        },
-        "first": {
-          "events": "¿Cuál de estos sucede primero?",
-          "thoughts": "¿Cuál de estos viene primero?"
-        },
-        "last": {
-          "events": "¿Cuál de estos sucede al final?",
-          "thoughts": "¿Cuál de estos viene al final?"
-        },
+        "blanks": "Completa los espacios en blanco.",
+        "slips": "Vuelve a armar este versículo.",
+        "topic": "¿Qué versículo se relaciona más de cerca con el siguiente tema?",
+        "furthest": "¿Qué versículo está más lejos de los demás en la Biblia?",
+        "verse_order": "Pon estos versículos en orden.",
+        "match": "Relaciona lo siguiente.",
         "order": {
           "events": "Pon esto en orden.",
           "thoughts": "Pon esto en el orden del pasaje."
-        }
+        },
+        "who_said": "¿Quién dijo esto?",
+        "place": "¿De qué parte del pasaje es esto?",
+        "placeSections": "¿De qué sección es esto?",
+        "number": "¿Qué número va en el espacio en blanco?"
       }
     },
     "step": {

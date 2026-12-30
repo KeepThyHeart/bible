@@ -357,54 +357,35 @@
       "yourOrder": "Your order",
       "inPlace": "In place",
       "outOfPlace": "Out of place",
+      "letters": "First letters",
+      "useLetter": "Letter {letter}",
+      "wrongLetter": "Not {letter}. Try again.",
+      "topicLine": "Topic: {topic}",
+      "slipBoard": "Slips of paper",
+      "slipLine": "The verse so far",
+      "slipHint": "Tap the slips in order.",
+      "placeSlip": "Place: {text}",
+      "placedSlip": "{text}, {n} of {total}",
+      "slipEarlier": "Move earlier: {text}",
+      "slipLater": "Move later: {text}",
+      "slipBack": "Take back: {text}",
+      "scatter": "Scatter again",
+      "scattered": "All slips are back on the board.",
       "prompt": {
-        "blanks": "Fill in the missing words.",
-        "next": "What comes next?",
-        "verse_order": "Put these lines in the order of the passage.",
-        "pieces": "Put the pieces of this verse in order.",
-        "place": "Which part of the passage is this from?",
-        "placeSections": "Which section is this from?",
-        "odd": "Which of these is from another part of the book?",
-        "name": {
-          "person": "Which name belongs in the gap?",
-          "place": "Which place belongs in the gap?",
-          "people": "Which group of people belongs in the gap?",
-          "thing": "Which word belongs in the gap?"
-        },
-        "number": "Which number belongs in the gap?",
-        "who_said": "Who said this?",
-        "tells": {
-          "events": "What does this verse tell of?",
-          "thoughts": "Which thought is in this verse?"
-        },
-        "which_verse": {
-          "events": "Which verse tells of this?",
-          "thoughts": "Which verse says this?"
-        },
-        "after": {
-          "events": "Which of these happens next?",
-          "thoughts": "Which of these comes next?"
-        },
-        "after2": {
-          "events": "Which of these happens two steps after this?",
-          "thoughts": "Which of these comes two steps after this?"
-        },
-        "before": {
-          "events": "Which of these happens just before this?",
-          "thoughts": "Which of these comes just before this?"
-        },
-        "first": {
-          "events": "Which of these happens first?",
-          "thoughts": "Which of these comes first?"
-        },
-        "last": {
-          "events": "Which of these happens last?",
-          "thoughts": "Which of these comes last?"
-        },
+        "blanks": "Fill in the blanks.",
+        "slips": "Put this verse back together.",
+        "topic": "Which verse has to do most closely with the following topic?",
+        "furthest": "Which verse is furthest from the rest in the Bible?",
+        "verse_order": "Put these verses in order.",
+        "match": "Match the following.",
         "order": {
           "events": "Put these in order.",
           "thoughts": "Put these in the order of the passage."
-        }
+        },
+        "who_said": "Who said this?",
+        "place": "Which part of the passage is this from?",
+        "placeSections": "Which section is this from?",
+        "number": "Which number belongs in the gap?"
       }
     },
     "step": {

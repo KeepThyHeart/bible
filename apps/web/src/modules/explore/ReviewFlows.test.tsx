@@ -37,6 +37,7 @@ import { StagePage } from './StagePage';
 import { TestingBar } from './TestingBar';
 import { TestingPage } from './TestingPage';
 import { routeTo } from './routes';
+import { reduceMotionForTests } from './motionKit';
 
 // The fixture's days follow UTC, so the day words in the sentences must too.
 beforeAll(() => { process.env.TZ = 'UTC'; });
@@ -76,6 +77,7 @@ async function playStageApi(ctl: Explore.ExploreController, level: number, stage
   return run.finish();
 }
 
+reduceMotionForTests();
 describe('SectionReviewPage', () => {
   it('asks the questions with a reference after each answer, then says Review done and when the next one is due', async () => {
     const h = await harness();

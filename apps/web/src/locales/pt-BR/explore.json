@@ -357,54 +357,35 @@
       "yourOrder": "Sua ordem",
       "inPlace": "No lugar",
       "outOfPlace": "Fora do lugar",
+      "letters": "Primeiras letras",
+      "useLetter": "Letra {letter}",
+      "wrongLetter": "Não é {letter}. Tente de novo.",
+      "topicLine": "Tema: {topic}",
+      "slipBoard": "Tiras de papel",
+      "slipLine": "O versículo até agora",
+      "slipHint": "Toque nas tiras em ordem.",
+      "placeSlip": "Colocar: {text}",
+      "placedSlip": "{text}, {n} de {total}",
+      "slipEarlier": "Mover para antes: {text}",
+      "slipLater": "Mover para depois: {text}",
+      "slipBack": "Tirar: {text}",
+      "scatter": "Espalhar de novo",
+      "scattered": "Todas as tiras voltaram para o quadro.",
       "prompt": {
-        "blanks": "Complete as palavras que faltam.",
-        "next": "O que vem em seguida?",
-        "verse_order": "Coloque estas linhas na ordem da passagem.",
-        "pieces": "Coloque as partes deste versículo em ordem.",
-        "place": "De qual parte da passagem é isto?",
-        "placeSections": "De qual seção é isto?",
-        "odd": "Qual destes é de outra parte do livro?",
-        "name": {
-          "person": "Qual nome vai na lacuna?",
-          "place": "Qual lugar vai na lacuna?",
-          "people": "Qual povo vai na lacuna?",
-          "thing": "Qual palavra vai na lacuna?"
-        },
-        "number": "Qual número vai na lacuna?",
-        "who_said": "Quem disse isto?",
-        "tells": {
-          "events": "Sobre o que fala este versículo?",
-          "thoughts": "Qual pensamento está neste versículo?"
-        },
-        "which_verse": {
-          "events": "Qual versículo fala disto?",
-          "thoughts": "Qual versículo diz isto?"
-        },
-        "after": {
-          "events": "Qual destes acontece em seguida?",
-          "thoughts": "Qual destes vem em seguida?"
-        },
-        "after2": {
-          "events": "Qual destes acontece dois passos depois disto?",
-          "thoughts": "Qual destes vem dois passos depois disto?"
-        },
-        "before": {
-          "events": "Qual destes acontece logo antes disto?",
-          "thoughts": "Qual destes vem logo antes disto?"
-        },
-        "first": {
-          "events": "Qual destes acontece primeiro?",
-          "thoughts": "Qual destes vem primeiro?"
-        },
-        "last": {
-          "events": "Qual destes acontece por último?",
-          "thoughts": "Qual destes vem por último?"
-        },
+        "blanks": "Preencha as lacunas.",
+        "slips": "Monte este versículo de novo.",
+        "topic": "Qual versículo tem mais a ver com o tema a seguir?",
+        "furthest": "Qual versículo está mais longe dos outros na Bíblia?",
+        "verse_order": "Coloque estes versículos em ordem.",
+        "match": "Ligue os pares.",
         "order": {
           "events": "Coloque estes itens em ordem.",
           "thoughts": "Coloque estes itens na ordem da passagem."
-        }
+        },
+        "who_said": "Quem disse isto?",
+        "place": "De qual parte da passagem é isto?",
+        "placeSections": "De qual seção é isto?",
+        "number": "Qual número vai na lacuna?"
       }
     },
     "step": {

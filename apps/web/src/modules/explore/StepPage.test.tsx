@@ -14,6 +14,7 @@ vi.mock('./VersionPicker', () => ({ VersionPicker: () => <div data-testid="versi
 import { B, answerCurrent, fixture, makeNav } from './StepTestKit';
 import { routeTo } from './routes';
 import { StepPage } from './StepPage';
+import { reduceMotionForTests } from './motionKit';
 
 afterEach(cleanup);
 
@@ -50,6 +51,7 @@ async function playThrough(fx: Fx, o: { wrongFirst?: number; stubborn?: number }
   return { sawMore, asked };
 }
 
+reduceMotionForTests();
 describe('StepPage', () => {
   it('plays a whole step with the keyboard to the end screen: Perfect, best score, Next step', async () => {
     const fx = await fixture();
@@ -226,8 +228,8 @@ describe('StepPage', () => {
     fx.ctl.openStep = async () => fake;
     view(fx, makeNav());
     expect(await screen.findByText('Invented verse words here')).toBeTruthy();
-    await answerCurrent(q1);
-    expect(await screen.findByText('B1 1:2-3')).toBeTruthy(); // the reference after the answer
+    await answerCurrent(q1, true);
+    expect(await screen.findByText('B1 1:2-3')).toBeTruthy(); // the reference after a wrong answer
     fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
     expect(await screen.findByText('This question could not be shown.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Skip this question' }));

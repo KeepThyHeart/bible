@@ -4,6 +4,7 @@ import type { Explore } from '@bible/core/browser';
 import { ChoiceList, Feedback, Shell, digitPicker, useQuestionResult } from './shared';
 import type { ExploreQuestionProps } from './shared';
 import { RichTextView } from './RichText';
+import { fillLabel } from './labels';
 import { typedAnswerMatches } from './typed';
 
 export type ChoiceQuestionProps = ExploreQuestionProps<Explore.ChoicePlay>;
@@ -14,7 +15,7 @@ export type ChoiceQuestionProps = ExploreQuestionProps<Explore.ChoicePlay>;
  * accents and a leading the/a ignored; one slip in words of 5+ letters). A wrong pick or typed answer reveals the
  * right one and the question finishes with `firstTry: false`.
  */
-export function ChoiceQuestion({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown }: ChoiceQuestionProps) {
+export function ChoiceQuestion({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown, detail }: ChoiceQuestionProps) {
   const typedMode = question.mode === 'typed' && !!question.typed?.length;
   const accepted = typedMode ? question.typed! : [];
   const rightText = typedMode ? accepted[0]! : question.choices[question.correct]!;
@@ -39,6 +40,7 @@ export function ChoiceQuestion({ question, labels, reference, onAnswer, autoFocu
 
   return (
     <Shell ask={question.ask} question={question} announce={announce} onKeyDown={typedMode ? undefined : digitPicker(question.choices.length, done, pick)}>
+      {question.topic && <p className="kth-explore-q__topic" dir="auto">{fillLabel(labels.topicLine, { topic: question.topic })}</p>}
       {question.passage && question.passage.length > 0 && (
         <p className="kth-explore-q__passage" dir="auto"><RichTextView runs={question.passage} gapLabel={labels.blank} /></p>
       )}
@@ -63,9 +65,9 @@ export function ChoiceQuestion({ question, labels, reference, onAnswer, autoFocu
           <button type="submit" className="kth-btn kth-btn--primary" aria-disabled={done || !text.trim() || undefined}>{labels.check}</button>
         </form>
       ) : (
-        <ChoiceList labels={labels} options={question.choices.map((text, i) => ({ text, rich: question.choicesRich?.[i] }))} correct={question.correct} picked={picked} onPick={pick} autoFocus={autoFocus} />
+        <ChoiceList labels={labels} options={question.choices.map((text, i) => ({ text, rich: question.choicesRich?.[i], ref: question.choiceRefs?.[i] }))} correct={question.correct} picked={picked} onPick={pick} autoFocus={autoFocus} />
       )}
-      {result && <Feedback labels={labels} result={result} why={question.why} reference={reference} feedbackRef={feedbackRef} />}
+      {result && <Feedback labels={labels} result={result} why={question.why} explain={question.explain} reference={reference} feedbackRef={feedbackRef} verses={detail} />}
     </Shell>
   );
 }

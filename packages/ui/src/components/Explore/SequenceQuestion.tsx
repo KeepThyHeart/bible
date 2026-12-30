@@ -26,7 +26,7 @@ export function startOrder(n: number, seed: number): number[] {
 // A seed per showing when the page passes none: the question id, a per-load base and a count of showings.
 const LOAD_BASE = (Math.random() * 0x100000000) >>> 0;
 let showings = 0;
-function showingSeed(id: string): number {
+export function showingSeed(id: string): number {
   showings += 1;
   return (seedOf(id) ^ Math.imul(LOAD_BASE + showings, 0x9e3779b1)) >>> 0;
 }
@@ -61,7 +61,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
  * Check; the rows are then marked and, when wrong, the right order is listed. `firstTry` is true when the first
  * Check is right. The existing OrderQuestion is tied to the Practice `OrderRun` model, so this is a separate list.
  */
-export function SequenceQuestion({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown, seed }: SequenceQuestionProps) {
+export function SequenceQuestion({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown, seed, detail }: SequenceQuestionProps) {
   const n = question.items.length;
   const [auto] = useState(() => showingSeed(question.id));
   const s = seed ?? auto;
@@ -279,9 +279,11 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
           labels={labels}
           result={result}
           why={question.why}
+          explain={question.explain}
+          verses={detail}
           reference={reference}
           feedbackRef={feedbackRef}
-          detail={<ol className="kth-explore-q__pairs">{question.items.map((t, i) => <li key={i} dir="auto">{question.itemsRich?.[i] ? <RichTextView runs={question.itemsRich[i]!} /> : t}</li>)}</ol>}
+          answer={<ol className="kth-explore-q__pairs">{question.items.map((t, i) => <li key={i} dir="auto">{question.itemsRich?.[i] ? <RichTextView runs={question.itemsRich[i]!} /> : t}</li>)}</ol>}
         />
       )}
     </Shell>

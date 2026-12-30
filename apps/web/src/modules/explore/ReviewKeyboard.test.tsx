@@ -10,10 +10,12 @@ vi.mock('../../utils/bookNames', () => ({ getLocalizedBookName: (b: number) => `
 
 import { harness, playSection } from '../../../../../packages/core/src/Explore/__tests__/controllerHarness';
 import { SectionReviewPage } from './SectionReviewPage';
+import { reduceMotionForTests } from './motionKit';
 
 beforeAll(() => { process.env.TZ = 'UTC'; });
 afterEach(() => cleanup());
 
+reduceMotionForTests();
 describe('a review with the real question components', () => {
   it('a question is answered with a number key and then Next appears', async () => {
     const h = await harness();
@@ -26,6 +28,7 @@ describe('a review with the real question components', () => {
     expect(group.querySelectorAll('.kth-explore-q__option').length).toBeGreaterThan(1);
     fireEvent.keyDown(group, { key: '1' });
     expect(await screen.findByRole('button', { name: 'Next' })).toBeTruthy();
-    expect(document.querySelector('.kth-explore-q__ref')).toBeTruthy();
+    // A right answer is brief: the reference comes with the details of a wrong one.
+    expect(document.querySelector('.kth-explore-q__ref')).toBeNull();
   });
 });

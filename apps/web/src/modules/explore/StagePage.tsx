@@ -5,6 +5,7 @@ import { getLocalizedBookName } from '../../utils/bookNames';
 import { AwardScreen } from './AwardScreen';
 import { Crumbs } from './Crumbs';
 import { ReviewPlayer } from './ReviewPlayer';
+import { versesOfFn } from './useQuestionDetail';
 import { dayRefOf, stageErrorWaiting } from './ReviewSupport';
 import { routeTo } from './routes';
 import type { ExploreNav } from './routes';
@@ -194,7 +195,7 @@ function StageBody({ ctl, nav, badgeKey, level, stage, practise }: StagePageProp
     const run = phase.run;
     body = (
       <ReviewPlayer
-        key="play" run={run} labels={labels}
+        key="play" run={run} labels={labels} versesOf={versesOfFn(ctl)}
         progress={() => run.counter()} blocks={() => run.block()}
         onFinished={() => finish(run)} onStop={() => stop(run)}
         {...(practise ? { note: t('explore.stage.practiseTag') } : {})}
