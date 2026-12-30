@@ -9,6 +9,7 @@ import { excerptRich, replaceRich, richOf } from './rich';
 /** The verse is shown as the official version has it (the open one when that is not at hand). */
 export function number(m: Maker, range: readonly VerseRange[]): ChoicePlay | null {
   for (const v0 of m.pool(range, 'number', 7)) {
+    if (!m.want && ((m.stepShown.get(v0.id) ?? 0) > 0 || m.stepPrinted.has(v0.id))) continue;
     const src = m.source(v0.id);
     if (!src || !m.pickableIn(src)) continue;
     const v = src.verse;
@@ -16,7 +17,7 @@ export function number(m: Maker, range: readonly VerseRange[]): ChoicePlay | nul
     for (const n of shuffled(here, m.rng)) {
       const key = numberKey(n.value, n.ordinal);
       const own = m.numbers.find((x) => x.key === key);
-      if (!own?.verses.includes(v.id) || !m.inPart(key) || (m.want?.number && key !== m.want.number) || (m.answers.get(key) ?? 0) >= 2 || m.stepAnswers.has(key) || (n.value < 4 && !n.ordinal) || m.titleNumbers.has(n.value)) continue;
+      if (!own?.verses.includes(v.id) || !m.inPart(key) || (m.want?.number && key !== m.want.number) || (m.answers.get(key) ?? 0) >= 2 || m.stepAnswers.has(key) || (n.value < 4 && !n.ordinal) || n.value < 3 || m.titleNumbers.has(n.value)) continue;
       // A number of a formula ("for three transgressions, and for four") is no fact worth asking.
       if (own.verses.filter((id) => m.byId.has(id)).length >= 4) continue;
       const same = here.filter((x) => x.value === n.value && x.ordinal === n.ordinal);

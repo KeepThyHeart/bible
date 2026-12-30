@@ -346,6 +346,8 @@ test('blanks: letters of other versions\' words are kept with the mark, by linin
   const line = parseBlanks('1001028 Be [fruitful], and [multiply], and [replenish] the [earth].').lines[0];
   assert.deepEqual(markRows(line, ['Be fruitful and multiply, and fill the earth.']), [[1, 'fruitful', 2], [3, 'multiply', 2], [5, 'replenish', 2, 'f'], [7, 'earth', 2]]);
   assert.deepEqual(markRows(line, []).map((r) => r.length), [3, 3, 3, 3]);
+  // Letters named by hand are kept away from every gap, except where a marked word begins with one.
+  assert.deepEqual(markRows(parseBlanks('1001002 The [deep] was [dark]. ~bd').lines[0]), [[1, 'deep', 2, 'b'], [3, 'dark', 2, 'b']]);
 });
 
 test('slips: an empty text keeps a verse from being cut', () => {

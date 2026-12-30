@@ -205,7 +205,7 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
     const count: Partial<Record<MakerName, number>> = {};
     for (const n of [...RECIPES.order.turn, ...RECIPES.closer.turn]) {
       if (size() + review >= STEP.least + 1 || time() > 400 || full()) break;
-      if ((count[n] ?? 0) >= 2 || !allowed(n)) continue;
+      if ((count[n] ?? 0) >= 2 || !allowed(n) || (n === 'furthest' && out.filter((q) => q.maker === n).length >= 2)) continue;
       if (add(MAKERS[n](m, env.section.ranges, keyHelp()))) count[n] = (count[n] ?? 0) + 1;
     }
   }

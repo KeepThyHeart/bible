@@ -483,24 +483,26 @@ export function chooseGaps(verseId: number, ws: readonly RawWord[], marks: reado
     const rng = mulberry32(seedFrom(verseId, HELP_CODE[help] ?? 9, k));
     const { lo, t } = wanted(help, n, rng);
     const cands = marks.map((mk) => ({ i: mk.at, w: mk.weight, others: (occ.get(stem(ws[mk.at]!.core)) ?? []).filter((x) => x !== mk.at), r: rng() }));
+    // A word that stands three times or more would fill the question with one letter: only a pair is hidden together.
+    const both = (c: (typeof cands)[number]) => c.w === 3 && c.others.length < 2;
     const hidden = new Set<number>();
     for (let guard = 0; hidden.size < t && guard < 40; guard++) {
       let best: { c: (typeof cands)[number]; score: number } | null = null;
       for (const c of cands) {
         if (hidden.has(c.i)) continue;
-        const group = c.w === 3 ? [c.i, ...c.others] : [c.i];
+        const group = both(c) ? [c.i, ...c.others] : [c.i];
         if (run3(new Set([...hidden, ...group]))) continue;
         if (group.some((x) => [...hidden].some((h) => clash(x, h)))) continue;
         // A word that stands open elsewhere only when there is nothing else to ask.
-        if (c.others.length && c.w < 3 && hidden.size >= lo) continue;
+        if (c.others.length && !both(c) && hidden.size >= lo) continue;
         let dist = n;
         for (const h of hidden) dist = Math.min(dist, Math.abs(h - c.i));
         const spread = hidden.size ? (Math.min(dist, 8) / 8) * 8 : 0;
-        const score = c.w * 10 + c.r * 4 + spread - (c.others.length && c.w < 3 ? 60 : 0) - (avoid.has(c.i) ? 12 : 0);
+        const score = c.w * 10 + c.r * 4 + spread - (c.others.length && !both(c) ? 60 : 0) - (avoid.has(c.i) ? 12 : 0);
         if (!best || score > best.score) best = { c, score };
       }
       if (!best) break;
-      for (const x of (best.c.w === 3 ? [best.c.i, ...best.c.others] : [best.c.i])) hidden.add(x);
+      for (const x of (both(best.c) ? [best.c.i, ...best.c.others] : [best.c.i])) hidden.add(x);
     }
     if (hidden.size < lo) return null;
     result = [...hidden].sort((a, b) => a - b);
@@ -512,6 +514,9 @@ export function chooseGaps(verseId: number, ws: readonly RawWord[], marks: reado
   }
   return result;
 }
+
+/** First letters of another name of the same person: never offered beside this one. */
+const ANOTHER_NAME: Readonly<Record<string, string>> = { christ: 'jl', jesus: 'cl', jacob: 'i', israel: 'j', peter: 'sc', simon: 'pc', cephas: 'ps', paul: 's', saul: 'p' };
 
 /** The buttons: one per distinct first letter of the gaps (a capital when a gap word is a name), plus 1-2 letters that fit no gap (up to 3 when that leaves fewer than four buttons). */
 export function lettersFor(ws: readonly RawWord[], gaps: readonly number[], near: ReadonlyArray<readonly RawWord[]>, isContent: (w: string) => boolean, rng: Rng, names?: ReadonlySet<string>, alts = ''): string[] {
@@ -529,6 +534,7 @@ export function lettersFor(ws: readonly RawWord[], gaps: readonly number[], near
     for (const g of GROUP_OF.get(b) ?? []) for (const w of SYNONYMS[g]!) banned.add(firstKey(w));
     if (b === 'god') banned.add('l');
     if (b === 'lord' || b === 'jehovah') banned.add('g');
+    for (const c of ANOTHER_NAME[b] ?? '') banned.add(c);
   }
   const pool: Array<{ key: string; ch: string }> = [];
   for (const v of near) {
@@ -549,6 +555,11 @@ export function lettersFor(ws: readonly RawWord[], gaps: readonly number[], near
     if (taken.has(c.key)) continue;
     taken.add(c.key);
     out.push(c.ch);
+  }
+  // Nothing nearby is safe: a common letter that no gap could take.
+  if (taken.size === 0 && [...own.keys()].every((k) => /^[a-z]$/.test(k))) {
+    const spare = shuffled([...'bcdfghlmnprstw'], rng).find((c) => !banned.has(c));
+    if (spare) out.push(spare);
   }
   return shuffled(out, rng);
 }

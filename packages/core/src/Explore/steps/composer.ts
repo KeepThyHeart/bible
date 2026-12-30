@@ -30,19 +30,26 @@ function overlap(a: VerseRange[], b: VerseRange[]): boolean {
   return a.some((x) => b.some((y) => x.start <= y.end && y.start <= x.end));
 }
 
-interface Rules { adj: boolean; kinds: boolean; verse: boolean; window: boolean }
+/** Its answer stands in the text of its verse. */
+const inText = (q: PlayQuestion) => q.form === 'blanks' || q.form === 'slips' || q.maker === 'who_said' || q.maker === 'number';
+
+/** `printed`: no question whose answer stands in a verse right after a question that showed that verse. */
+interface Rules { adj: boolean; kinds: boolean; verse: boolean; window: boolean; printed: boolean }
 const ATTEMPTS: Rules[] = [
-  { adj: true, kinds: true, verse: true, window: true },
-  { adj: true, kinds: true, verse: false, window: true },
-  { adj: true, kinds: false, verse: false, window: true },
-  { adj: true, kinds: false, verse: false, window: false },
-  { adj: false, kinds: false, verse: false, window: false },
+  { adj: true, kinds: true, verse: true, window: true, printed: true },
+  { adj: true, kinds: true, verse: true, window: false, printed: true },
+  { adj: true, kinds: true, verse: false, window: true, printed: true },
+  { adj: true, kinds: true, verse: false, window: false, printed: true },
+  { adj: true, kinds: false, verse: false, window: false, printed: true },
+  { adj: false, kinds: false, verse: false, window: false, printed: true },
+  { adj: false, kinds: false, verse: false, window: false, printed: false },
 ];
 
 function allows(c: PlayQuestion, placed: PlayQuestion[], r: Rules, noTyped: boolean): boolean {
   const n = placed.length;
   if (noTyped && n === 0 && isTyped(c)) return false;
   if (r.adj && n > 0 && slow(c) && slow(placed[n - 1]!)) return false;
+  if (r.printed && n > 0 && inText(c) && overlap(c.verses, placed[n - 1]!.verses)) return false;
   if (r.kinds && n > 1 && kindOf(placed[n - 1]!) === kindOf(c) && kindOf(placed[n - 2]!) === kindOf(c)) return false;
   if (r.verse) for (let k = 1; k <= 2 && n - k >= 0; k++) if (overlap(c.verses, placed[n - k]!.verses)) return false;
   return true;
@@ -76,7 +83,7 @@ function search(rest: PlayQuestion[], out: PlayQuestion[], r: Rules, budget: { n
 export function orderQuestions(own: PlayQuestion[], seed: number): PlayQuestion[] {
   const rng = mulberry32(seed);
   const start = shuffled(own, rng);
-  for (const r of ATTEMPTS.slice(0, 4)) {
+  for (const r of ATTEMPTS.slice(0, 5)) {
     const out: PlayQuestion[] = [];
     if (search(start, out, r, { n: 4000 })) return out;
   }

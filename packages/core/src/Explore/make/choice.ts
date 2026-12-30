@@ -188,6 +188,7 @@ export function whoSaidQ(m: Maker, range: readonly VerseRange[]): ChoicePlay | n
   for (const q of shuffled(m.quotes.filter((x) => rangesContain(range, x.verseId) && m.inPart(x.key)), m.rng)) {
     const v = m.byId.get(q.verseId);
     const key = `said:${q.speaker}`;
+    if (!m.want && ((m.stepShown.get(q.verseId) ?? 0) > 0 || m.stepPrinted.has(q.verseId))) continue; // the speaker may stand in it
     if (!v || !m.pickable(q.verseId) || m.used.has(`who:${q.verseId}`) || !m.room(q.verseId) || (m.answers.get(key) ?? 0) >= 3) continue;
     const speaker = nameAt(q.speaker, q.verseId);
     if (!speaker) continue;

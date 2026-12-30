@@ -38,8 +38,10 @@ export function parseBlanks(text) {
     if (seen.has(id)) return bad('verse appears twice', id);
     seen.add(id);
     const tokens = [], marks = [];
-    let ok = true;
+    let ok = true, away = '';
     for (const tok of m[2].split(/\s+/)) {
+      // "~sk" at the end: letters never offered beside this verse's gaps (they begin a word that means the same).
+      if (/^~\p{Ll}+$/u.test(tok)) { away += tok.slice(1); continue; }
       if (!/[\[\]]/.test(tok)) { tokens.push(tok); continue; }
       const t = /^([^\[\]]*)\[([^\[\]]+?)([+-]?)\]([^\[\]]*)$/u.exec(tok);
       if (!t) { bad(`"${tok}" is not one whole word in brackets`, id); ok = false; break; }
@@ -48,7 +50,7 @@ export function parseBlanks(text) {
       marks.push({ at: tokens.length, word, weight: WEIGHT_OF[sign] });
       tokens.push(`${pre}${word}${post}`);
     }
-    if (ok) lines.push({ id, tokens, marks });
+    if (ok) lines.push({ id, tokens, marks, ...(away ? { away } : {}) });
   });
   return { lines, errors };
 }
@@ -84,7 +86,9 @@ export function altLetters(tokens, marks, otherTexts) {
 
 /** The rows of a blanks line as the module holds them: [at, word, weight] and, when there are any, the letters to keep away. */
 export function markRows(line, otherTexts = []) {
-  const alts = altLetters(line.tokens, line.marks, otherTexts);
+  const own = new Set(line.marks.map((m) => foldWord(m.word)[0]));
+  const away = [...(line.away ?? '')].filter((c) => !own.has(c));
+  const alts = altLetters(line.tokens, line.marks, otherTexts).map((s) => [...new Set([...s, ...away])].sort().join(''));
   return line.marks.map((m, i) => [m.at, m.word, m.weight, ...(alts[i] ? [alts[i]] : [])]);
 }
 

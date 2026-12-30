@@ -114,6 +114,7 @@ export function verseOrderQ(m: Maker, range: readonly VerseRange[]): SequencePla
     const q = verseOrderOf(m, picked, true);
     if (!q) continue;
     m.sets.push(ids);
+    for (const x of ids) m.stepPrinted.add(x);
     return q;
   }
   return null;

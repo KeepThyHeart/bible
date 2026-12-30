@@ -69,6 +69,8 @@ export class Maker {
   readonly noOrder: readonly VerseRange[];
   /** Verses printed as context in this step: not asked in the same step. */
   stepContext = new Set<number>();
+  /** Verses this step prints whole among verses to order: no question whose answer stands in them. */
+  stepPrinted = new Set<number>();
   /** Verses the step's written questions teach: no topic on them. */
   told: readonly VerseRange[] = [];
   /** Numbers the step's title tells: not asked in it. */
@@ -176,7 +178,7 @@ export class Maker {
     this.shown.set(id, (this.shown.get(id) ?? 0) + 1);
     this.stepShown.set(id, (this.stepShown.get(id) ?? 0) + 1);
   }
-  startStep(): void { this.stepShown = new Map(); this.stepAnswers = new Set(); this.stepEvents = new Set(); this.stepContext = new Set(); }
+  startStep(): void { this.stepShown = new Map(); this.stepAnswers = new Set(); this.stepEvents = new Set(); this.stepContext = new Set(); this.stepPrinted = new Set(); }
 
   // ---- catalog ----
   root(e: { key: string; same?: string }): string { return e.same ?? e.key; }

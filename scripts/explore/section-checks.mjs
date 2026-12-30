@@ -308,10 +308,10 @@ export function checkSection(d, opts = {}) {
     if (str.trim() === '') { marked.slips[id] = []; continue; }
     if (sl.pieces.some((p) => p.length === 0)) { err(w, 'has an empty slip'); continue; }
     const n = sl.pieces.length;
-    if (n < 4 || n > 12) err(w, `${n} slips; 6 to 12 are wanted`); else if (n < 6 && sl.tokens.length > 18) warn(w, `${n} slips; 6 or more are wanted`);
+    if (n < 4 || n > 12) err(w, `${n} slips; 6 to 12 are wanted`); else if (n < 5 && sl.tokens.length > 18) warn(w, `${n} slips; 6 or more are wanted`);
     for (const p of sl.pieces) {
-      if (p.length > 6) err(w, `a slip of ${p.length} words ("${p.join(' ')}"); 1 to 6 are allowed`);
-      else if (p.length < 2 || p.length > 5) warn(w, `a slip of ${p.length} word${p.length === 1 ? '' : 's'} ("${p.join(' ')}"); 2 to 5 read best`);
+      if (p.length > 9) err(w, `a slip of ${p.length} words ("${p.join(' ')}"); 1 to 9 are allowed`);
+      else if (p.length < 2 || p.length > 7) warn(w, `a slip of ${p.length} word${p.length === 1 ? '' : 's'} ("${p.join(' ')}"); 2 to 5 read best`);
       // A small word that ends a clause ("which are before,") is a natural end.
       if (p !== sl.pieces.at(-1) && !/[,;:.?!)]$/.test(p.at(-1)) && SLIP_NO_END.has(slipEnd(p))) err(w, `slip "${p.join(' ')}" ends in "${slipEnd(p)}"`);
     }

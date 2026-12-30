@@ -13,6 +13,7 @@ import { makeBadgeReview, makeSectionReview } from '../make/reviews';
 import { MARKS, STEPS, TEXT, env, id, maker, makerFill } from './makeFixture';
 import { kjvVerseIndex, rangesContain } from '../ranges';
 import { mulberry32 } from '../../Exercises/rng';
+import { orderQuestions } from '../steps/composer';
 
 const rg = (a: number, z = a) => [{ start: id(a), end: id(z) }];
 const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
@@ -359,5 +360,17 @@ describe('what one question tells about another', () => {
     const e = env();
     const m = await maker({ section: { ...e.section, noOrder: [{ start: id(3), end: id(5) }] } });
     for (let k = 0; k < 6; k++) for (const v of verseOrderQ(m, e.section.ranges)?.verses ?? []) expect([id(3), id(4), id(5)]).not.toContain(v.start);
+  });
+});
+
+describe('the order of a run', () => {
+  it('no question whose answer stands in a verse comes right after one that showed that verse', () => {
+    const at = (n: number) => [{ start: id(n), end: id(n) }];
+    const topic = (n: number) => ({ id: `topic.t.${n}`, kind: 'topic', form: 'choice', tier: 1, maker: 'topic', ask: 'a', choices: ['a', 'b'], correct: 0, verses: at(n) }) as PlayQuestion;
+    const gap = (n: number) => ({ id: `blanks.${n}`, kind: 'blanks', form: 'blanks', help: 'tap', tier: 1, maker: 'blanks', tokens: [], blanks: ['x'], verses: at(n) }) as PlayQuestion;
+    for (const seed of seeds) {
+      const run = orderQuestions([topic(1), topic(2), topic(3), gap(1), gap(2), gap(3)], seed);
+      run.forEach((q, i) => { if (i && q.form === 'blanks') expect(run[i - 1]!.verses).not.toEqual(q.verses); });
+    }
   });
 });
