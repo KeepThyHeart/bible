@@ -149,6 +149,14 @@ describe('StatementQuestion', () => {
 describe('MatchQuestion', () => {
   const chipNames = () => Array.from(document.querySelectorAll('.kth-explore-q__chips button')).map((b) => b.textContent!.replace(/^\d/, ''));
 
+  it('the chips never lie in the order of the rows', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const { unmount } = render(<MatchQuestion question={match()} labels={L} seed={seed} onAnswer={() => {}} />);
+      expect(chipNames()).not.toEqual(match().pairs.map((p) => p[1]));
+      unmount();
+    }
+  });
+
   it('taps fill the active row, taps on a filled row take back, Check waits for every row', async () => {
     const onAnswer = vi.fn();
     render(<MatchQuestion question={match(['spare'])} labels={L} onAnswer={onAnswer} />);

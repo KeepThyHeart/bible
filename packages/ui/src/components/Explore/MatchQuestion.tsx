@@ -23,7 +23,13 @@ export interface MatchQuestionProps extends ExploreQuestionProps<Explore.MatchPl
 export function MatchQuestion({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown, seed, detail }: MatchQuestionProps) {
   const rows = question.pairs.map((p) => p[0]);
   const chips = useMemo(
-    () => shuffledBy([...question.pairs.map((p) => p[1]), ...(question.spareRight ?? [])], seed ?? seedOf(question.id)),
+    () => {
+      const rights = question.pairs.map((p) => p[1]), all = [...rights, ...(question.spareRight ?? [])], base = seed ?? seedOf(question.id);
+      // Never in the order of the rows: that would be the answer.
+      let out = shuffledBy(all, base);
+      for (let k = 1; k < 24 && rights.length > 1 && rights.every((r, i) => out[i] === r); k++) out = shuffledBy(all, base + k * 7919);
+      return out;
+    },
     [question, seed],
   );
   const { result, announce, finish, feedbackRef, done } = useQuestionResult(labels, onAnswer, onFeedbackShown);
