@@ -113,14 +113,19 @@ export function useAutoAdvance({ token, question, answer, advance }: AutoAdvance
 
   // Tracks what is held, so a press that began before the change does not act after it.
   useEffect(() => {
-    const clearSoon = () => { if (press.swallow && !press.down && press.keys.size === 0) setTimeout(() => { press.swallow = false; }, 0); };
+    const clearSoon = () => { if (press.swallow && !press.down && press.keys.size === 0) setTimeout(() => { if (!press.down && press.keys.size === 0) press.swallow = false; }, PRESS_GRACE_MS); };
     const down = () => { press.down = true; press.swallow = false; };
     const up = () => { press.down = false; clearSoon(); };
-    const kd = (e: KeyboardEvent) => { if (!e.repeat) { press.keys.add(e.code); press.swallow = false; } };
+    const kd = (e: KeyboardEvent) => {
+      if (!e.repeat) { press.keys.add(e.code); press.swallow = false; return; }
+      // A key still held from the question before: its repeats are not presses on this one.
+      if (press.swallow) { e.preventDefault(); e.stopImmediatePropagation(); }
+    };
+    // The release may go to another window.
+    const lost = () => { press.down = false; press.keys.clear(); press.swallow = false; };
     const ku = (e: KeyboardEvent) => { press.keys.delete(e.code); clearSoon(); };
     const click = (e: MouseEvent) => {
       if (!press.swallow) return;
-      press.swallow = false;
       e.preventDefault(); e.stopImmediatePropagation();
     };
     const opts = { capture: true } as const;
@@ -130,7 +135,10 @@ export function useAutoAdvance({ token, question, answer, advance }: AutoAdvance
     document.addEventListener('keydown', kd, opts);
     document.addEventListener('keyup', ku, opts);
     document.addEventListener('click', click, opts);
+    window.addEventListener('blur', lost);
+    document.addEventListener('visibilitychange', lost);
     return () => {
+      window.removeEventListener('blur', lost); document.removeEventListener('visibilitychange', lost);
       document.removeEventListener('pointerdown', down, opts); document.removeEventListener('pointerup', up, opts);
       document.removeEventListener('pointercancel', up, opts); document.removeEventListener('keydown', kd, opts);
       document.removeEventListener('keyup', ku, opts); document.removeEventListener('click', click, opts);
@@ -141,4 +149,6 @@ export function useAutoAdvance({ token, question, answer, advance }: AutoAdvance
   return { auto, area };
 }
 
+/** On touch the click comes a moment after the release. */
+const PRESS_GRACE_MS = 80;
 const press = { down: false, keys: new Set<string>(), swallow: false };

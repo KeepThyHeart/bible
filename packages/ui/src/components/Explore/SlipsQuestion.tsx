@@ -31,11 +31,8 @@ export function looseOrder(texts: readonly string[], seed: number): number[] {
 
 interface Look { rot: number; dy: number }
 
-const isRtl = (el: Element | null): boolean => {
-  // The nearest explicit dir (not "auto"), else the computed direction.
-  const d = el?.closest('[dir="rtl"], [dir="ltr"]')?.getAttribute('dir');
-  return d ? d === 'rtl' : !!el && typeof getComputedStyle === 'function' && getComputedStyle(el).direction === 'rtl';
-};
+/** The line runs as its words do (`dir="auto"`), whatever the direction of the page: by the first letter. */
+const runsRtl = (text: string): boolean => /^\P{L}*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u.test(text);
 
 /**
  * `slips`: a verse cut into slips of paper. Loose slips lie on the board (they spill out on start); a tap puts a
@@ -210,7 +207,7 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
     const at = live.current.line.indexOf(id);
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
-      const back = (e.key === 'ArrowLeft') !== isRtl(e.currentTarget);
+      const back = (e.key === 'ArrowLeft') !== runsRtl(question.slips[0] ?? '');
       move(id, at + (back ? -1 : 1));
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
@@ -260,7 +257,7 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
       const b = boardEl.current?.getBoundingClientRect();
       if (ev && ev.type !== 'pointercancel' && b && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) takeBack(id);
       else if (ev && ev.type !== 'pointercancel') {
-        const to = slotAt(id, x, y, isRtl(el));
+        const to = slotAt(id, x, y, runsRtl(question.slips[0] ?? ''));
         move(id, to);
       }
       setDragId(null);
@@ -276,7 +273,7 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
     };
   };
 
-  const style = (id: number): CSSProperties => ({ '--kth-slip-rot': `${looks[id]!.rot.toFixed(2)}deg`, '--kth-slip-dy': `${looks[id]!.dy.toFixed(1)}px`, ...(reducedMotion() ? { transform: 'none' } : { transform: `rotate(${looks[id]!.rot.toFixed(2)}deg)` }) } as unknown as CSSProperties);
+  const style = (id: number): CSSProperties => ({ '--slip-rot': `${looks[id]!.rot.toFixed(2)}deg`, '--slip-dy': `${looks[id]!.dy.toFixed(1)}px`, ...(reducedMotion() ? { transform: 'none' } : { transform: `rotate(${looks[id]!.rot.toFixed(2)}deg)` }) } as unknown as CSSProperties);
   const setRef = (id: number) => (el: HTMLElement | null) => { if (el) els.current.set(id, el); else els.current.delete(id); };
 
   const rightAt = (k: number) => done && texts[line[k]!] === texts[k];

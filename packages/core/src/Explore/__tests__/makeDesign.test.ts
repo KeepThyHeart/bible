@@ -14,6 +14,7 @@ import { MARKS, STEPS, TEXT, env, id, maker, makerFill } from './makeFixture';
 import { kjvVerseIndex, rangesContain } from '../ranges';
 import { mulberry32 } from '../../Exercises/rng';
 import { orderQuestions } from '../steps/composer';
+import { reshuffle } from '../steps/session';
 
 const rg = (a: number, z = a) => [{ start: id(a), end: id(z) }];
 const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
@@ -372,5 +373,37 @@ describe('the order of a run', () => {
       const run = orderQuestions([topic(1), topic(2), topic(3), gap(1), gap(2), gap(3)], seed);
       run.forEach((q, i) => { if (i && q.form === 'blanks') expect(run[i - 1]!.verses).not.toEqual(q.verses); });
     }
+  });
+});
+
+describe('a question that returns, and texts the marks do not cover', () => {
+  it('a returning topic question keeps each reference with its verse', () => {
+    const q = { id: 'topic.t01.1', kind: 'topic', form: 'choice', tier: 2, ask: 'a', choices: ['one', 'two', 'three', 'four'], choicesRich: ['one', 'two', 'three', 'four'].map((t) => [{ t }]), choiceRefs: ['r-one', 'r-two', 'r-three', 'r-four'], correct: 1, verses: [] } as unknown as ChoicePlay;
+    for (const seed of seeds) {
+      const r = reshuffle(q, mulberry32(seed)) as ChoicePlay;
+      expect(r.choiceRefs).toEqual(r.choices.map((c) => `r-${c}`));
+      expect(r.choices[r.correct]).toBe('two');
+    }
+  });
+
+  it('without the official version, a word after a dash has its own button', async () => {
+    const text = 'And the flood rose greatly\u2014darkness covered every valley\u2014rivers broke the mountain and nobody walked there again';
+    const e = env();
+    let asked = 0;
+    for (const seed of seeds) {
+      const m = await maker({ text: { getChapter: async (t, b, c) => (await e.text.getChapter(t, b, c)).map((v) => (v.id === id(8) ? { ...v, text } : v)) } }, { seed });
+      for (const n of [1, 2, 3]) {
+        const q = blanksQ(m, null, 'tap', [m.store.get(id(8))!], n);
+        if (!q?.letters) continue;
+        asked++;
+        for (const b of q.blanks) expect(q.letters.map((l) => l.toLowerCase())).toContain(first(b));
+      }
+    }
+    expect(asked).toBeGreaterThan(10);
+  });
+
+  it('a mark stands on a plural possessive, whose apostrophe is not part of the marked word', () => {
+    const ws = [{ at: 0, start: 0, end: 5, pre: '', core: 'sons\u2019', post: '' }];
+    expect(validMarks(ws, [{ at: 0, word: 'sons', weight: 2 }])).toHaveLength(1);
   });
 });

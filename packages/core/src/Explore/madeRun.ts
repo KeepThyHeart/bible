@@ -219,7 +219,7 @@ export async function checkReview(h: RunHost, b: ExploreBadge, sec: SectionDef, 
   const earlier = (sec.steps ?? []).filter((s) => s.key !== step.key).flatMap((s) => h.progress.runs.get(stepKey(b.def.key, sec.key, s.key))?.last ?? []);
   const writtenAll = content.questions.filter((q) => q.step !== step.key && !q.spare && isPlayableWritten(q)).map((q) => q.key);
   const rest = shuffled([...new Set([...earlier, ...writtenAll])].filter((id) => !misses.has(id) && !own.has(id)), mulberry32(seedFrom(seed, 31)));
-  const order = [...rankedMisses(misses).filter((id) => !own.has(id)), ...rest];
+  const order = [...rankedMisses(misses).filter((id) => !own.has(id) && askable(content)(id)), ...rest];
   const out: PlayQuestion[] = [];
   // Rebuild in slices so a long pool is not made whole.
   for (let at = 0; at < order.length && out.length < count; at += count * 2) {
@@ -236,6 +236,12 @@ export function rankedMisses(misses: ReadonlyMap<string, { at: string; wrong: nu
   return [...misses.entries()].sort((a, c) => (c[1].wrong - c[1].right) - (a[1].wrong - a[1].right) || Date.parse(c[1].at) - Date.parse(a[1].at) || (a[0] < c[0] ? -1 : 1)).map(([id]) => id);
 }
 
+/** Ids that can still be asked: a written question of the section, or a made one of a kind that exists. */
+export function askable(content: SectionContent): (id: string) => boolean {
+  const written = new Set(content.questions.map((q) => q.key)), made = madeIdOk(content);
+  return (id) => (id.includes('.') ? made(id) : written.has(id));
+}
+
 /** Share of a section review that missed questions may fill (all of them, up to this much). */
 export const REVIEW_MISS_SHARE = 0.4;
 
@@ -245,7 +251,7 @@ export async function drawMadeReview(h: RunHost, b: ExploreBadge, sec: SectionDe
   const written = content.questions.filter((q) => !q.spare && isPlayableWritten(q));
   const cap = Math.max(0, Math.ceil(o.count * REVIEW_MISS_SHARE));
   // Some ids cannot come back (a changed list, Bible or maker): ask for more than the cap and keep the first ones that do.
-  const ranked = rankedMisses(misses);
+  const ranked = rankedMisses(misses).filter(askable(content));
   const back = cap > 0 ? await questionsByIds(h, b, sec, content, ranked.slice(0, cap * 2 + 4), seedFrom(o.seed, 6), { harder: o.harderFirst }) : [];
   const missed = back.slice(0, cap);
   const taken = new Set(missed.map((q) => q.id));

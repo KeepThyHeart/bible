@@ -66,11 +66,11 @@ function hashId(id: string): number {
   return h;
 }
 
-/** Reshuffle choices of a returning choice question; other forms come back as they are. */
-function reshuffle(q: PlayQuestion, rng: Rng): PlayQuestion {
+/** Reshuffle choices of a returning choice question, with everything that belongs to each; other forms come back as they are. */
+export function reshuffle(q: PlayQuestion, rng: Rng): PlayQuestion {
   if (q.form !== 'choice' || q.mode === 'typed' || q.choices.length < 2) return q;
   const order = shuffled(q.choices.map((_, i) => i), rng);
-  return { ...q, choices: order.map((i) => q.choices[i]!), correct: order.indexOf(q.correct), ...(q.choicesRich ? { choicesRich: order.map((i) => q.choicesRich![i]!) } : {}) };
+  return { ...q, choices: order.map((i) => q.choices[i]!), correct: order.indexOf(q.correct), ...(q.choicesRich ? { choicesRich: order.map((i) => q.choicesRich![i]!) } : {}), ...(q.choiceRefs ? { choiceRefs: order.map((i) => q.choiceRefs![i]!) } : {}) };
 }
 
 export class StepSession {

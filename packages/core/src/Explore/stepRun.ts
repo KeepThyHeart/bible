@@ -10,7 +10,7 @@ import type { Rng } from '../Exercises/rng';
 import type { ExploreBadge, SectionContent, WrittenQuestion } from './content';
 import { makeMany } from './make';
 import { CHECK_REVIEW, Lexicon, regenerateBlanks } from './make';
-import { checkReview, estimateStepQuestions, isMadeSection, madeForStep, madeIdOk, questionsByIds } from './madeRun';
+import { askable, checkReview, estimateStepQuestions, isMadeSection, madeForStep, madeIdOk, questionsByIds } from './madeRun';
 import { bestStepScore, checkStepOpen, testedScore } from './pacing';
 import type { PlayAnswer, PlayQuestion } from './play';
 import { nextStepOf } from './path';
@@ -318,7 +318,8 @@ async function pickCarry(h: RunHost, b: ExploreBadge, sec: SectionDef, step: Ste
     if (wq.step === step.key) return false;
     return h.progress.steps.has(stepKey(b.def.key, sec.key, wq.step)) || (stepOrder.get(wq.step) ?? 0) < step.sortOrder;
   };
-  const ranked = [...misses.entries()].filter(([id]) => !ownIds.has(id) && earlier(id))
+  const can = isMadeSection(sec) ? askable(content) : () => true;
+  const ranked = [...misses.entries()].filter(([id]) => !ownIds.has(id) && earlier(id) && can(id))
     .sort((a, c) => (c[1].wrong - c[1].right) - (a[1].wrong - a[1].right) || Date.parse(c[1].at) - Date.parse(a[1].at) || (a[0] < c[0] ? -1 : 1)).map(([id]) => id);
   // A resumed run keeps the carry-ins it already showed, first, so the run is the same one.
   const shown = doneIds.filter((id, i, a) => !ownIds.has(id) && a.indexOf(id) === i && (written.has(id) || id.includes('.')));

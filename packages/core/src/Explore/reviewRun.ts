@@ -10,7 +10,6 @@
  *    Passing the last stage stores the award.
  */
 import { mulberry32, seedFrom, shuffled } from '../Exercises/rng';
-import type { Rng } from '../Exercises/rng';
 import type { ExploreBadge, SectionContent } from './content';
 import { Lexicon, regenerateBlanks } from './make';
 import { sectionReviewsDue, stageAfterTry, stageStatus, tryOpensDay } from './pacing';
@@ -21,6 +20,7 @@ import { Once, drawSectionQuestions, questionsFor, seedOfSection, writeOpts } fr
 import { drawMadeReview, drawMadeStage, isMadeSection } from './madeRun';
 import type { RunHost } from './runSupport';
 import type { Feedback } from './steps';
+import { reshuffle } from './steps/session';
 import { hashId } from './stages';
 import { sectionKey, stageKey } from './types';
 import type { AwardRow, SectionDef } from './types';
@@ -41,12 +41,6 @@ export class StageNotOpenError extends Error {
 // ---------- section reviews ----------
 
 interface QEntry { id: string; base: PlayQuestion; q: PlayQuestion; misses: number; /** The remade question for the return: shown when it comes up again, not while the miss is on screen. */ next?: PlayQuestion }
-
-function reshuffleChoice(q: PlayQuestion, rng: Rng): PlayQuestion {
-  if (q.form !== 'choice' || q.mode === 'typed' || q.choices.length < 2) return q;
-  const order = shuffled(q.choices.map((_, i) => i), rng);
-  return { ...q, choices: order.map((i) => q.choices[i]!), correct: order.indexOf(q.correct), ...(q.choicesRich ? { choicesRich: order.map((i) => q.choicesRich![i]!) } : {}) };
-}
 
 export interface ReviewOutcome { right: number; asked: number; score: number }
 
@@ -85,7 +79,7 @@ export class ReviewRun {
     if (a.firstTry) { this.rightOnce.add(e.id); return { right: true, returnsLater: false }; }
     e.misses++;
     const rng = mulberry32(seedFrom(this.seed, hashId(e.id), e.misses));
-    e.next = (e.base.form === 'blanks' ? regenerateBlanks(e.base, e.misses, rng, new Lexicon(this.host.smallWords())) : null) ?? reshuffleChoice(e.base, rng);
+    e.next = (e.base.form === 'blanks' ? regenerateBlanks(e.base, e.misses, rng, new Lexicon(this.host.smallWords())) : null) ?? reshuffle(e.base, rng);
     this.queue.push(e);
     return { right: false, returnsLater: true };
   }

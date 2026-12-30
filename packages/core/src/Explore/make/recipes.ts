@@ -126,9 +126,14 @@ export async function prepare(env: MakeEnv, store: VerseStore, need: { connected
   for (const s of env.badge.def.sections) await store.ensure(s.ranges);
   const connected = (env.section.connected ?? []).map((r) => ({ start: r.start, end: Math.min(r.end, r.start + 5) }));
   if (need.connected) await store.ensure(connected);
-  if (fillStore !== store) {
-    await fillStore.ensure(env.section.ranges);
-    if (need.connected) await fillStore.ensure(connected);
+  if (fillStore !== store && env.fill) {
+    try {
+      await fillStore.ensure(env.section.ranges);
+      if (need.connected) await fillStore.ensure(connected);
+    } catch {
+      // The official version cannot be read now (offline): this run is made from the open one.
+      delete env.fill;
+    }
   }
 }
 

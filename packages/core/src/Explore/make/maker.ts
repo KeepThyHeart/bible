@@ -45,6 +45,39 @@ export interface MakerOptions {
 /** Where the words of a blank, slip or number come from: the official version, or the open one when that is not at hand. */
 export interface Source { verse: Verse; label: string; official: boolean }
 
+/** What is worked out from every verse of a store, kept until more verses are loaded (a run builds many makers). */
+interface Facts { n: number; glued?: ReadonlySet<number>; names?: ReadonlySet<string> }
+const factsOf = new WeakMap<VerseStore, Facts>();
+function facts(store: VerseStore): Facts {
+  const n = store.size;
+  let f = factsOf.get(store);
+  if (!f || f.n !== n) factsOf.set(store, (f = { n }));
+  return f;
+}
+
+function gluedOf(store: VerseStore): ReadonlySet<number> {
+  const f = facts(store);
+  if (f.glued) return f.glued;
+  const every = store.all(), known = vocabulary(every);
+  return (f.glued = new Set(every.filter((v) => hasGluedWords(v, known)).map((v) => v.id)));
+}
+
+function namesOf(store: VerseStore, small: ReadonlySet<string>): ReadonlySet<string> {
+  const f = facts(store);
+  if (f.names) return f.names;
+  const names = new Set<string>(), lower = new Set<string>();
+  for (const v of store.all()) {
+    const ws = v.text.split(/\s+/);
+    ws.forEach((w, i) => {
+      const core = bare(w);
+      if (/^\p{Ll}/u.test(core)) lower.add(fold(core));
+      else if (i > 0 && /[\p{L}\p{N}]$/u.test(ws[i - 1]!) && /^\p{Lu}/u.test(core) && !small.has(fold(core))) names.add(fold(core));
+    });
+  }
+  for (const w of lower) names.delete(w);
+  return (f.names = names);
+}
+
 export class Maker {
   readonly rng: Rng;
   readonly lx: Lexicon;
@@ -110,14 +143,8 @@ export class Maker {
     this.noPlace = env.section.noPlace ?? [];
     this.noOrder = env.section.noOrder ?? [];
     // The vocabulary is every verse the store holds (the whole badge once `prepare` ran), not this section's alone.
-    const every = store.all();
-    const known = vocabulary(every);
-    this.glued = new Set(every.filter((v) => hasGluedWords(v, known)).map((v) => v.id));
-    if (env.fill && this.fillStore !== store) {
-      const fillAll = this.fillStore.all();
-      const fillKnown = vocabulary(fillAll);
-      this.gluedFill = new Set(fillAll.filter((v) => hasGluedWords(v, fillKnown)).map((v) => v.id));
-    } else this.gluedFill = this.glued;
+    this.glued = gluedOf(store);
+    this.gluedFill = env.fill && this.fillStore !== store ? gluedOf(this.fillStore) : this.glued;
     const items = env.list?.items ?? [];
     // A list is used only when every line has words in the language asked.
     this.list = items.every((i) => !!i.text?.trim()) ? (items as Line[]) : [];
@@ -134,24 +161,8 @@ export class Maker {
     for (const id of o.exclude ?? []) this.absorb(id);
   }
 
-  private namesCache?: { n: number; names: ReadonlySet<string> };
   /** Names of the text the blanks and slips are asked from (folded): capital inside a sentence, never seen in lower case. */
-  get names(): ReadonlySet<string> {
-    const all = this.fillStore.all();
-    if (this.namesCache?.n === all.length) return this.namesCache.names;
-    const names = new Set<string>(), lower = new Set<string>();
-    for (const v of all) {
-      const ws = v.text.split(/\s+/);
-      ws.forEach((w, i) => {
-        const core = bare(w);
-        if (/^\p{Ll}/u.test(core)) lower.add(fold(core));
-        else if (i > 0 && /[\p{L}\p{N}]$/u.test(ws[i - 1]!) && /^\p{Lu}/u.test(core) && !this.lx.small.has(fold(core))) names.add(fold(core));
-      });
-    }
-    for (const w of lower) names.delete(w);
-    this.namesCache = { n: all.length, names };
-    return names;
-  }
+  get names(): ReadonlySet<string> { return namesOf(this.fillStore, this.lx.small); }
 
   // ---- section helpers ----
   /** The ranges a step asks about; empty = the whole passage. */

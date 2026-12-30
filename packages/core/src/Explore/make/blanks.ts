@@ -436,7 +436,13 @@ const sentenceStart = (ws: readonly RawWord[], i: number): boolean => {
 };
 /** A capital that is not only due to a sentence start: a name. */
 const properAt = (ws: readonly RawWord[], i: number): boolean => /^\p{Lu}/u.test(ws[i]!.core) && !sentenceStart(ws, i);
-const firstKey = (w: string): string => fold(Array.from(w)[0] ?? '').charAt(0);
+/** The first letter for comparing: without case and accents, a composed syllable kept whole. */
+const firstKey = (w: string): string => Array.from(fold(Array.from(w)[0] ?? '').normalize('NFC'))[0] ?? '';
+/** A gap without its button could never be filled: such a question is not asked. */
+const withLetters = (q: BlanksPlay, letters: string[]): BlanksPlay | null => (q.blanks.every((b) => letters.some((l) => firstKey(l) === firstKey(b.replace(/^[^\p{L}\p{N}]+/u, '')))) ? { ...q, letters } : null);
+
+/** Without the apostrophe of a plural possessive (sons\u2019), which the marks leave outside the word. */
+const unended = (w: string): string => fold(w).replace(/'+$/, '');
 
 /** The marks that stand: the word at `at` in this text is the marked word. Others are ignored. */
 export function validMarks(ws: readonly RawWord[], marks: readonly BlankMark[] | undefined): BlankMark[] {
@@ -444,7 +450,7 @@ export function validMarks(ws: readonly RawWord[], marks: readonly BlankMark[] |
   const out: BlankMark[] = [];
   for (const k of marks ?? []) {
     const w = ws[k.at];
-    if (!w || !w.core || seen.has(k.at) || fold(w.core) !== fold(k.word)) continue;
+    if (!w || !w.core || seen.has(k.at) || unended(w.core) !== unended(k.word)) continue;
     seen.add(k.at);
     out.push(k);
   }
@@ -590,7 +596,7 @@ function tokensWithGaps(v: Verse, ws: readonly RawWord[], gaps: ReadonlySet<numb
 function contextOf(m: Maker, src: Source, hiddenWords: readonly string[]): { before?: ShownVerse; after?: ShownVerse } {
   const store = src.official ? m.fillStore : m.store;
   const prev = store.get(src.verse.id - 1), next = store.get(src.verse.id + 1);
-  if (countWords(src.verse.text) >= 9 && prev && endsSentence(prev.text)) return {};
+  if (countWords(src.verse.text) >= 9 && (!prev || endsSentence(prev.text))) return {};
   const hidden = new Set(hiddenWords.map((w) => words(w).join('')));
   // Not a verse this step asks about: the context would give its answer.
   const clean = (v: Verse | undefined) => (v && !(m.stepShown.get(v.id) ?? 0) && !words(v.text).some((w) => hidden.has(w)) ? v : undefined);
@@ -676,7 +682,7 @@ function buildBlanks(m: Maker, id: number, help: BlankHelp, variant: number): Bl
     const ctx = contextOf(m, src, answers);
     const q = { ...head, tier: TIER[help], tokens: out, blanks: answers, help, ...ctx, ...harder };
     const alts = marks.filter((k) => gaps.includes(k.at)).map((k) => k.alts ?? '').join('');
-    return help === 'none' ? q : { ...q, letters: lettersFor(ws, gaps, nearWords(m, src), (w) => m.lx.isContent(w), rng, m.names, alts) };
+    return help === 'none' ? q : withLetters(q, lettersFor(ws, gaps, nearWords(m, src), (w) => m.lx.isContent(w), rng, m.names, alts));
   }
 
   // The open version: words picked by the older rules, other words in each variant.
@@ -694,8 +700,14 @@ function buildBlanks(m: Maker, id: number, help: BlankHelp, variant: number): Bl
   const ctx = contextOf(m, src, answers);
   const q = { ...head, tier: TIER[help], tokens: out, blanks: answers, help, ...ctx, ...harder };
   if (help === 'none') return q;
-  const gapWords = picked.hidden.map((i) => ws.find((w) => w.start <= picked!.offs[i]! && picked!.offs[i]! < w.end)?.at).filter((x): x is number => x !== undefined);
-  return { ...q, letters: lettersFor(ws, gapWords, nearWords(m, src), (w) => m.lx.isContent(w), rng, m.names) };
+  // The words as they were hidden: a word joined to another by a dash is a word of its own here.
+  const own: RawWord[] = [];
+  const at = new Map<number, number>();
+  toks.forEach((t, i) => {
+    if (t.word) { at.set(i, own.length); own.push({ at: own.length, start: picked!.offs[i]!, end: picked!.offs[i]! + t.text.length, pre: '', core: t.word, post: '' }); }
+    else if (own.length) own[own.length - 1]!.post += t.text.trim();
+  });
+  return withLetters(q, lettersFor(own, picked.hidden.map((i) => at.get(i)!), nearWords(m, src), (w) => m.lx.isContent(w), rng, m.names));
 }
 
 /**

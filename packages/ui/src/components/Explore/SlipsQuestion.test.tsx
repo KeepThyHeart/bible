@@ -129,13 +129,17 @@ describe('SlipsQuestion keyboard', () => {
     expect(named('one')[0]).toHaveFocus();
   });
 
-  it('arrows are mirrored in right-to-left', async () => {
+  it('arrows follow the direction of the verse, not of the page', async () => {
     const u = userEvent.setup();
-    const { container } = render(<div dir="rtl"><SlipsQuestion question={q({ slips: ['one', 'two', 'three'] })} labels={L} onAnswer={() => {}} seed={4} /></div>);
-    for (const w of ['one', 'two', 'three']) await u.click(named(w)[0]!);
-    placed(container)[0]!.focus();
-    await u.keyboard('{ArrowLeft}');
-    expect(lineText(container)).toEqual(['two', 'one', 'three']);
+    const HE = ['\u05d0\u05d7\u05d3', '\u05e9\u05e0\u05d9\u05dd', '\u05e9\u05dc\u05d5\u05e9\u05d4'];
+    for (const [page, slips, key] of [['ltr', HE, '{ArrowLeft}'], ['rtl', ['one', 'two', 'three'], '{ArrowRight}']] as const) {
+      const { container, unmount } = render(<div dir={page}><SlipsQuestion question={q({ slips: [...slips] })} labels={L} onAnswer={() => {}} seed={4} /></div>);
+      for (const w of slips) await u.click(named(w)[0]!);
+      placed(container)[0]!.focus();
+      await u.keyboard(key);
+      expect(lineText(container)).toEqual([slips[1], slips[0], slips[2]]);
+      unmount();
+    }
   });
 });
 
