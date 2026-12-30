@@ -124,7 +124,6 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
         { transform: `rotate(${rot}deg)`, opacity: 1 },
       ], { duration: SPILL_EACH, delay: k * each, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'backwards' });
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spill]);
 
   useEffect(() => {
