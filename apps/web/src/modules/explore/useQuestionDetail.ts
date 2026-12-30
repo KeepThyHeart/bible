@@ -9,14 +9,16 @@ export function versesOfFn(ctl: Explore.ExploreController): VersesOf | undefined
   return typeof f === 'function' ? f.bind(ctl) : undefined;
 }
 
+const showsItsVerses = (q: Explore.PlayQuestion): boolean => q.form === 'blanks' || q.form === 'slips' || q.form === 'odd' || q.kind === 'topic' || q.kind === 'verse_order';
+
 /**
  * The verses behind a question (text and reference), fetched when the question is shown so they are there when a
- * wrong answer needs them. Blanks and slips show their verse already. A late result for an older question is dropped.
+ * wrong answer needs them. Not for the questions that show their verses whole already. A late result for an older question is dropped.
  */
 export function useQuestionDetail(versesOf: VersesOf | undefined, q: Explore.PlayQuestion | null, token: string): Explore.ShownVerse[] | undefined {
   const [got, setGot] = useState<{ token: string; verses: Explore.ShownVerse[] } | null>(null);
   useEffect(() => {
-    if (!q || !versesOf || q.form === 'blanks' || q.form === 'slips') return;
+    if (!q || !versesOf || showsItsVerses(q)) return;
     let live = true;
     versesOf(q).then((verses) => { if (live) setGot({ token, verses }); }, () => undefined);
     return () => { live = false; };

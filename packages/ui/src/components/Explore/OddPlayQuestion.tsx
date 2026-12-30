@@ -17,7 +17,7 @@ export function OddPlayQuestion({ question, labels, reference, onAnswer, autoFoc
     if (done) return;
     setPicked(i);
     const right = i === question.correct;
-    finish({ right, firstTry: right, answerText: odd.text });
+    finish({ right, firstTry: right, answerText: odd.ref || odd.text });
   };
   return (
     <Shell ask={question.ask} question={question} announce={announce} onKeyDown={digitPicker(question.options.length, done, pick)}>

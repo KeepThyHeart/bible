@@ -18,7 +18,8 @@ export type ChoiceQuestionProps = ExploreQuestionProps<Explore.ChoicePlay>;
 export function ChoiceQuestion({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown, detail }: ChoiceQuestionProps) {
   const typedMode = question.mode === 'typed' && !!question.typed?.length;
   const accepted = typedMode ? question.typed! : [];
-  const rightText = typedMode ? accepted[0]! : question.choices[question.correct]!;
+  // Whole verses stand marked among the choices: the reference names the right one.
+  const rightText = typedMode ? accepted[0]! : question.choiceRefs?.[question.correct] ?? question.choices[question.correct]!;
   const { result, announce, finish, feedbackRef, done } = useQuestionResult(labels, onAnswer, onFeedbackShown);
   const [picked, setPicked] = useState<number | null>(null);
   const [text, setText] = useState('');
