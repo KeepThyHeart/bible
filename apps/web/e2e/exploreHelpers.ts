@@ -14,15 +14,60 @@ export async function armExplore(page: Page): Promise<void> {
 }
 
 /** The probe's view of a question (only the fields the solver reads). */
-interface Q {
-  form: string; mode?: string; correct?: number; choices?: string[]; typed?: string[]; options?: string[];
-  items?: string[]; blanks?: string[]; help?: string;
+export interface Q {
+  id: string; form: string; kind?: string; maker?: string; explain?: boolean; mode?: string; correct?: number; choices?: string[]; choiceRefs?: string[];
+  topic?: string; typed?: string[]; options?: Array<{ text: string; ref: string }>; items?: string[]; itemsShort?: Array<Array<{ t: string }> | null>;
+  blanks?: string[]; help?: string; letters?: string[]; ref?: string; slips?: string[]; pairs?: Array<[string, string]>;
 }
 
-const currentQuestion = (page: Page): Promise<Q | null> =>
+export const currentQuestion = (page: Page): Promise<Q | null> =>
   page.evaluate(() => (document.querySelector('.kth-explore-q') ? ((window as unknown as { __exploreQ?: unknown }).__exploreQ as never) ?? null : null));
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** First letter without case and accent (how the letter buttons are told apart). */
+const first = (s: string) => s.trim().normalize('NFKD').toLowerCase()[0] ?? '';
+const squash = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+
+/** Taps the letters of a first-letter blanks question: every gap right, or (not right) a wrong letter first. */
+async function answerLetters(page: Page, q: Q, right: boolean): Promise<void> {
+  for (let i = 0; i < q.blanks!.length; i++) {
+    const buttons = page.locator('.kth-explore-q__letter');
+    const texts = (await buttons.allInnerTexts()).map((t) => t.trim());
+    if (!right && i === 0) {
+      const wrong = texts.findIndex((t) => first(t) !== first(q.blanks![0]!));
+      if (wrong < 0) throw new Error('every letter button is right for the first gap');
+      await buttons.nth(wrong).click();
+    }
+    await buttons.nth(texts.findIndex((t) => first(t) === first(q.blanks![i]!))).click();
+  }
+}
+
+/** Puts the slips in order (or reversed) one tap each, then presses Check. */
+async function answerSlips(page: Page, q: Q, right: boolean): Promise<void> {
+  const board = page.locator('[data-testid=slip-board] [data-slip]');
+  await expect(board).toHaveCount(q.slips!.length);
+  const want = right ? q.slips! : [...q.slips!].reverse();
+  for (const w of want) {
+    const texts = (await board.allInnerTexts()).map(squash);
+    await board.nth(texts.findIndex((t) => t === squash(w))).click();
+    await page.waitForTimeout(80);
+  }
+  await page.locator('.kth-explore-q__check').click();
+}
+
+/** Picks the right chip for each row of a matching question (or a neighbour's, when not right), then Check. */
+async function answerMatch(page: Page, q: Q, right: boolean): Promise<void> {
+  const n = q.pairs!.length;
+  for (let r = 0; r < n; r++) {
+    const left = squash(await page.locator('.kth-explore-q__row').nth(r).locator('.kth-explore-q__row-left').innerText());
+    const at = q.pairs!.findIndex((x) => squash(x[0]) === left);
+    const pair = q.pairs![right ? at : (at + 1) % n]!;
+    const chips = page.locator('.kth-explore-q__chips .kth-explore-q__chip');
+    const texts = (await chips.allInnerTexts()).map(squash);
+    await chips.nth(texts.findIndex((t) => t.endsWith(squash(pair[1])))).click();
+  }
+  await page.locator('.kth-explore-q__check').click();
+}
 
 /** Answers the question on screen (right, or wrong when `right` is false). Returns its form, or null when none. */
 export async function answerQuestion(page: Page, right = true): Promise<string | null> {
@@ -53,7 +98,9 @@ export async function answerQuestion(page: Page, right = true): Promise<string |
     }
     await page.locator('.kth-explore-q__check').click();
   } else if (q.form === 'blanks') {
-    if (q.help === 'bank') {
+    if (q.letters?.length) {
+      await answerLetters(page, q, right);
+    } else if (q.help === 'bank') {
       for (const w of right ? q.blanks! : [...q.blanks!].reverse()) {
         await page.locator('.kth-explore-q__bank .kth-explore-q__chip', { hasText: new RegExp(`^${esc(w)}$`, 'i') }).first().click();
       }
@@ -65,10 +112,41 @@ export async function answerQuestion(page: Page, right = true): Promise<string |
         await page.waitForTimeout(60);
       }
     }
+  } else if (q.form === 'slips') {
+    await answerSlips(page, q, right);
+  } else if (q.form === 'match') {
+    await answerMatch(page, q, right);
   } else {
     throw new Error(`unknown question form ${q.form}`);
   }
   return q.form;
+}
+
+// The step page's Next carries data-fk; the sticky bar of a review has the same label.
+const nextButton = (page: Page) => page.locator('button[data-fk=next], .explore-review button:text-is("Next")');
+const keepGoing = (page: Page) => page.getByRole('button', { name: /^Keep going$/ });
+
+/**
+ * After an answer: a right first try moves on by itself after a pause (no Next), a wrong one (or an `explain` question,
+ * or reduced motion) stops with Next. Waits for whichever comes and returns it: 'auto' (the question changed or the step
+ * ended on its own), or 'next' (Next was pressed, `pressNext` false leaves it unpressed).
+ */
+export async function settle(page: Page, id: string, opts: { pressNext?: boolean; timeout?: number; skip?: boolean } = {}): Promise<'auto' | 'next'> {
+  const until = Date.now() + (opts.timeout ?? 9000);
+  while (Date.now() < until) {
+    if (await nextButton(page).count()) {
+      if (opts.pressNext !== false) { await nextButton(page).first().click(); await page.waitForTimeout(100); }
+      return 'next';
+    }
+    // A review stage rests between its blocks of questions.
+    if (await keepGoing(page).count()) { await keepGoing(page).first().click(); await page.waitForTimeout(100); return 'auto'; }
+    const q = await currentQuestion(page);
+    if (!q || q.id !== id) return 'auto';
+    // A tap on the confirmation skips the pause, as a person in a hurry does.
+    if (opts.skip) await page.locator('.kth-explore-q__feedback').first().click({ timeout: 500 }).catch(() => undefined);
+    await page.waitForTimeout(80);
+  }
+  throw new Error(`question ${id}: neither Next nor the next question came`);
 }
 
 /** The rows of the ordering question on screen, as the indexes of their items in the right order. */
@@ -76,11 +154,15 @@ export async function sequenceOrder(page: Page): Promise<number[]> {
   return page.$$eval('.kth-explore-q__seq-row', (e) => e.map((x) => Number((x as HTMLElement).dataset.item)));
 }
 
-/** Answers every question until none is on screen (steps and review stages), pressing Next after each. */
+/**
+ * Answers every question until none is on screen (steps and review stages): a right answer waits for the page to move
+ * on by itself, a wrong one (`miss` of them at the start) presses Next. `stop` ends after that many questions.
+ */
 export async function playAll(page: Page, opts: { miss?: number; stop?: number } = {}): Promise<number> {
   let n = 0, wrong = 0;
   for (let g = 0; g < 400; g++) {
-    if (!(await currentQuestion(page))) {
+    const q = await currentQuestion(page);
+    if (!q) {
       await page.waitForTimeout(350);
       if (!(await currentQuestion(page))) break;
       continue;
@@ -89,10 +171,7 @@ export async function playAll(page: Page, opts: { miss?: number; stop?: number }
     const right = !(wrong < (opts.miss ?? 0) && (wrong++, true));
     await answerQuestion(page, right);
     n++;
-    await page.waitForTimeout(150);
-    const next = page.getByRole('button', { name: /^Next$/ });
-    if (await next.count()) await next.first().click();
-    await page.waitForTimeout(100);
+    await settle(page, q.id, { skip: true });
   }
   return n;
 }
@@ -107,8 +186,7 @@ export const STEPS: Record<string, string[]> = {
 };
 
 /**
- * Plays every step of one section by its route, every answer right. (A wrong answer to a word-bank blanks question
- * crashes the page at the moment: see the report of task 0288, so no spec answers wrong on purpose.)
+ * Plays every step of one section by its route, every answer right.
  */
 export async function finishSection(page: Page, key: string, base = ''): Promise<void> {
   for (const step of STEPS[key]) {
@@ -166,11 +244,29 @@ export async function stepCounter(page: Page): Promise<{ n: number; total: numbe
   return { n: Number(m?.[1] ?? NaN), total: Number(m?.[2] ?? NaN), bar };
 }
 
-/** Answer one question (wrong only when it is a choice: other forms are answered right) and press Next. */
+/** Answers one question (wrong only when it is a choice: other forms are answered right) and moves on (waits or Next). */
 export async function answerAndNext(page: Page, right = true): Promise<void> {
-  const form = await questionForm(page);
-  await answerQuestion(page, right || (form !== 'choice' && form !== 'odd'));
-  await page.waitForTimeout(150);
-  await page.getByRole('button', { name: /^Next$/ }).first().click();
-  await page.waitForTimeout(100);
+  const q = await currentQuestion(page);
+  if (!q) return;
+  const wrongOk = q.form === 'choice' || q.form === 'odd';
+  await answerQuestion(page, right || !wrongOk);
+  await settle(page, q.id);
+}
+
+/** Plays right through a step's questions until one matches `want` (or the step ends); returns it, unanswered. */
+export async function playUntil(page: Page, want: (q: Q) => boolean, max = 40): Promise<Q | null> {
+  for (let i = 0; i < max; i++) {
+    const q = await currentQuestion(page);
+    if (!q) { await page.waitForTimeout(300); if (!(await currentQuestion(page))) return null; continue; }
+    if (want(q)) return q;
+    await answerQuestion(page, true);
+    await settle(page, q.id);
+  }
+  return null;
+}
+
+/** Opens a step by its route and waits for the first question. */
+export async function openStep(page: Page, section: string, step: string, base = ''): Promise<void> {
+  await page.goto(`${base}/#/@explore/b/kth.e2e/s/${section}/${step}`);
+  await expect(page.locator('.kth-explore-q')).toBeVisible({ timeout: 30_000 });
 }

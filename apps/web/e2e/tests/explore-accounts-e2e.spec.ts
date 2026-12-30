@@ -34,7 +34,7 @@ test.afterAll(async () => { await ctxA?.close(); await ctxB?.close(); });
 const earned = (page: Page) => page.locator('section', { has: page.getByRole('heading', { name: 'Earned' }) }).getByText('John tour (test)');
 
 test('progress earned signed out joins the account on sign-up, and a second device sees it after sign-in', async () => {
-  test.setTimeout(420000);
+  test.setTimeout(900000);
 
   // Signed out: earn the whole patch (required section, one from each group, final review).
   await a.goto(`${ACCOUNTS_URL}/#/@explore`);

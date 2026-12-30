@@ -103,16 +103,22 @@ test('drag by touch on the handle puts the rows in order', async ({ page, browse
 
 test('the start order is never the right order and changes between showings', async ({ page }) => {
   const seen = new Map<string, Set<string>>();
-  for (let k = 0; k < 5; k++) {
+  for (let k = 0; k < 3; k++) {
     const q = await toSequence(page, k % 2 ? 'disciples' : 'word');
-    const order = await sequenceOrder(page);
-    expect(order, `${q.id} starts in the right order`).not.toEqual([...Array(q.items.length).keys()]);
-    if (!seen.has(q.id)) seen.set(q.id, new Set());
-    seen.get(q.id)!.add(order.join(','));
-    await page.reload();
+    // Open the same ordering question again and again (reloading before any answer shows the step's first question anew).
+    for (let r = 0; r < 4; r++) {
+      const now = await probe(page);
+      if (now?.form === 'sequence') {
+        const order = await sequenceOrder(page);
+        expect(order, `${now.id} starts in the right order`).not.toEqual([...Array(now.items.length).keys()]);
+        if (!seen.has(now.id)) seen.set(now.id, new Set());
+        seen.get(now.id)!.add(order.join(','));
+      }
+      await page.reload();
+      await expect(page.locator('.kth-explore-q')).toBeVisible({ timeout: 30_000 });
+    }
+    expect(q.items.length).toBeGreaterThan(1);
   }
   // The same question was shown again (the step resumes or restarts at it) and did not start the same way every time.
-  const again = [...seen.values()].filter((s) => s.size > 0);
-  expect(again.length).toBeGreaterThan(0);
-  expect(Math.max(...[...seen.entries()].map(([, s]) => s.size))).toBeGreaterThan(1);
+  expect(Math.max(...[...seen.values()].map((s) => s.size))).toBeGreaterThan(1);
 });

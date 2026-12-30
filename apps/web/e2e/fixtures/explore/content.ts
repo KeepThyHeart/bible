@@ -2,7 +2,7 @@
  * The content of the synthetic "John tour (test)" badge of the e2e data directory, in the stepped format the module
  * builder reads (`scripts/explore/build-explore.mjs`: badges.json, sections/ and catalogs/). It lies over John 1-4, the
  * chapters the committed Bible fixture holds; the lines of the lists are invented plain words, not Bible text. The
- * catalog is empty (no names, no forms), so only the makers that need none are used; no blanks files, so blanks are picked from the open version, and no topics or hand-made slips. Built with `--skip-make-check`.
+ * catalog is empty (no names, no forms), so only the makers that need none are used; blanks files, topics, hand-made slips and a match set for two sections (word, born-again; the KJV is the official version), so every question kind occurs; the other sections have none and pick blanks from the open version. Built with `--skip-make-check`.
  */
 type Range = [number, number];
 
@@ -53,6 +53,88 @@ const SPECS: SectionSpec[] = [
   },
 ];
 
+/** Marked words (the official KJV, word for word) of the verses of two sections; the others are picked from the open version. */
+const BLANKS: Record<string, string> = {
+  word: [
+    "43001001 In the [beginning+] was the [Word], and the [Word-] was with God, and the [Word+] was God.",
+    "43001002 The [same+] was in the [beginning] with God.",
+    "43001003 All [things+] were made by him; and [without] him was not any [thing-] made that was made.",
+    "43001004 In him was [life+]; and the [life] was the [light-] of men.",
+    "43001005 And the [light+] [shineth] in [darkness-]; and the [darkness+] [comprehended] it not.",
+    "43001006 There was a man [sent+] from God, [whose] [name-] was [John+].",
+    "43001009 That was the [true+] [Light], which [lighteth-] [every+] man that [cometh] into the [world-].",
+    "43001010 He was in the [world+], and the [world] was made by him, and the [world-] [knew+] him not.",
+    "43001011 He [came+] unto his own, and his own [received] him not.",
+    "43001012 But as [many+] as [received] him, to them [gave-] he [power+] to [become] the [sons-] of God, [even+] to them that believe on his [name-]:",
+    "43001013 Which were [born+], not of [blood], nor of the will of the [flesh-], nor of the will of man, but of God.",
+    "43001014 And the [Word+] was made [flesh], and [dwelt-] [among+] us, (and we [beheld] his [glory-], the [glory+] as of the only [begotten-] of the Father,) [full] of grace and [truth+].",
+    "43001015 John [bare+] [witness] of him, and [cried-], [saying+], This was he of whom I [spake], He that [cometh-] [after+] me is preferred [before-] me: for he was before me.",
+    "43001016 And of his [fulness+] have all we [received], and [grace-] for [grace+].",
+    "43001017 For the law was [given+] by [Moses], but [grace-] and [truth+] [came] by [Jesus-] [Christ+].",
+    "43001018 No man hath [seen+] God at any [time]; the [only-] [begotten+] Son, which is in the [bosom] of the [Father-], he hath [declared+] him.",
+  ].join("\n"),
+  'born-again': [
+    "43003001 There was a man of the [Pharisees+], [named] [Nicodemus-], a [ruler+] of the [Jews]:",
+    "43003002 The [same+] [came] to [Jesus-] by [night+], and said unto him, [Rabbi], we [know-] that thou art a [teacher+] come from God: for no man can do [these-] miracles that thou [doest], except God be with him.",
+    "43003003 Jesus [answered+] and said unto him, [Verily], [verily-], I say unto thee, [Except+] a man be [born] [again-], he [cannot+] see the kingdom of God.",
+    "43003004 Nicodemus saith unto him, How can a man be [born+] when he is old? can he [enter] the [second-] [time+] into his [mother’s] [womb-], and be [born+]?",
+    "43003005 Jesus [answered+], [Verily], [verily-], I say unto thee, [Except+] a man be [born] of [water-] and of the [Spirit+], he cannot [enter-] into the kingdom of God.",
+    "43003006 That which is [born+] of the [flesh] is [flesh-]; and that which is [born+] of the [Spirit] is [spirit-].",
+    "43003007 Marvel not that I said unto thee, Ye [must+] be [born] [again-].",
+    "43003008 The [wind+] [bloweth] [where-] it [listeth+], and thou [hearest] the [sound-] [thereof+], but canst not [tell-] whence it [cometh], and whither it [goeth+]: so is every one that is [born-] of the Spirit.",
+    "43003009 Nicodemus [answered+] and said unto him, How can [these] [things-] be?",
+    "43003010 Jesus [answered+] and said unto him, Art thou a [master] of [Israel-], and [knowest+] not [these] [things-]?",
+    "43003011 Verily, [verily+], I say unto thee, We [speak] that we do [know-], and [testify+] that we have [seen]; and ye [receive-] not our [witness+].",
+    "43003012 If I have [told+] you [earthly] [things-], and ye [believe+] not, how shall ye [believe], if I [tell-] you of [heavenly+] things?",
+    "43003013 And no man hath [ascended+] up to [heaven], but he that [came-] [down+] from [heaven], [even-] the Son of man which is in [heaven+].",
+    "43003014 And as [Moses+] [lifted] up the [serpent-] in the [wilderness+], [even] so [must-] the Son of man be [lifted+] up:",
+    "43003015 That [whosoever+] [believeth] in him [should-] not [perish+], but have [eternal] [life-].",
+    "43003016 For God so [loved+] the [world], that he [gave-] his [only+] [begotten] Son, that [whosoever-] [believeth+] in him should not [perish-], but have everlasting [life].",
+    "43003017 For God [sent+] not his Son into the [world] to [condemn-] the [world+]; but that the [world] [through-] him [might+] be saved.",
+    "43003018 He that [believeth+] on him is not [condemned]: but he that [believeth-] not is [condemned+] [already], [because-] he hath not [believed+] in the name of the [only-] begotten Son of God.",
+    "43003019 And this is the [condemnation+], that [light] is [come-] into the [world+], and men [loved] [darkness-] [rather+] than [light-], because [their] deeds were [evil+].",
+    "43003020 For [every+] one that [doeth] [evil-] [hateth+] the [light], [neither-] [cometh+] to the light, [lest-] his deeds [should] be reproved.",
+    "43003021 But he that [doeth+] [truth] [cometh-] to the [light+], that his [deeds] may be made [manifest-], that they are [wrought+] in God.",
+  ].join("\n"),
+};
+
+
+/** Topics, hand-made slips and written questions of the two sections that have blanks. */
+const TOPICS: Record<string, Array<{ key: string; text: string; verses: number[]; also: number[] }>> = {
+  word: [
+    { key: 't01', text: 'Before anything was made', verses: [43001001, 43001002], also: [43001003] },
+    { key: 't02', text: 'A forerunner appears', verses: [43001006], also: [43001015] },
+    { key: 't03', text: 'A better gift than the old law', verses: [43001017], also: [43001016] },
+    { key: 't04', text: 'Some did not receive him', verses: [43001011], also: [43001010] },
+  ],
+  'born-again': [
+    { key: 't01', text: 'A second birth is needed', verses: [43003003, 43003005], also: [43003007, 43003004] },
+    { key: 't02', text: 'The gift of the Son', verses: [43003016, 43003017], also: [43003018, 43003015] },
+    { key: 't03', text: 'A ruler comes secretly', verses: [43003002], also: [43003001, 43003009] },
+    { key: 't04', text: 'Hard to see where it goes', verses: [43003008], also: [43003006] },
+  ],
+};
+
+const SLIPS: Record<string, Record<string, string>> = {
+  word: {
+    '43001012': 'But as many as received him, | to them gave | he power to become | the sons of God, | even to them | that believe on his name:',
+    '43001014': 'And the Word was made flesh, | and dwelt among us, | (and we beheld his glory, | the glory | as of the only begotten | of the Father,) | full of grace and truth.',
+  },
+  'born-again': {
+    '43003003': 'Jesus answered and said unto him, | Verily, verily, | I say unto thee, | Except a man | be born again, | he cannot see | the kingdom of God.',
+    '43003016': 'For God so loved | the world, | that he gave | his only begotten Son, | that whosoever believeth in him | should not perish, | but have everlasting life.',
+    '43003017': 'For God sent not his Son | into the world | to condemn the world; | but that the world | through him | might be saved.',
+  },
+};
+
+/** One "explain" question (stops after a right answer) and one match set, both in the Word section. */
+const QUESTIONS: Record<string, unknown[]> = {
+  word: [
+    { id: 'q001', step: 'a', kind: 'choice', tier: 1, verses: [[43001006, 43001006]], ask: 'Who was sent from God?', right: 'John', wrong: ['Moses', 'Peter', 'Andrew'], why: 'John was sent to bear witness of the light.', explain: true },
+    { id: 'm01', step: 'b', kind: 'match', tier: 1, verses: [[43001015, 43001017]], pairs: [['Moses', 'gave the law'], ['Jesus Christ', 'brought grace and truth'], ['John', 'bare witness of him']] },
+  ],
+};
+
 const stage = (minutes: number, mix: string, help: string, needsReviews: number) => ({ minutes, mix, help, needsReviews, gapDays: 0 });
 
 /** `{ badges, sections: [[file, data]], catalog }`, ready to be written as JSON files. */
@@ -69,9 +151,9 @@ export function exploreFixtureContent() {
       file: `kth.e2e.${s.key}.json`.replace('kth.', ''),
       data: {
         format: 'explore-section/4', badge: 'kth.e2e', section: s.key, lang: 'en', revision: 1, title: s.title, summary: s.summary,
-        passages: [s.passage], keyVerses: s.keyVerses.map((v) => [v, v]), noBlank: [], connected: [], people: {}, quotes: [], steps, topics: [], slips: {},
+        passages: [s.passage], keyVerses: s.keyVerses.map((v) => [v, v]), noBlank: [], connected: [], people: {}, quotes: [], steps, topics: TOPICS[s.key] ?? [], slips: SLIPS[s.key] ?? {},
         list: { type: 'events', items: s.lines.map(([text, v], i) => ({ key: `e${String(i + 1).padStart(2, '0')}`, text, verses: [v, v] })) },
-        questions: [],
+        questions: QUESTIONS[s.key] ?? [],
       },
     };
   });
@@ -87,5 +169,5 @@ export function exploreFixtureContent() {
       sections: sections.map((s) => s.meta),
     }],
   };
-  return { badges, sections: sections.map((s) => ({ file: s.file, data: s.data })), catalog: { format: 'explore-catalog/1', badge: 'kth.e2e', lang: 'en', entries: [], numbers: [], quotes: [] } };
+  return { badges, blanks: Object.entries(BLANKS).map(([key, text]) => ({ file: `e2e.${key}.txt`, text: `${text}\n` })), sections: sections.map((s) => ({ file: s.file, data: s.data })), catalog: { format: 'explore-catalog/1', badge: 'kth.e2e', lang: 'en', entries: [], numbers: [], quotes: [] } };
 }

@@ -11,7 +11,8 @@ import { armExplore, finishSection, playAll, playReviews, STEPS } from '../explo
  * app's test probe (see exploreHelpers.ts) instead of keeping an answer key.
  */
 test.use({ viewport: { width: 360, height: 740 } });
-test.setTimeout(420_000);
+// Each right answer now waits for the page to move on by itself (about 1.2 s or more), so a full run takes minutes.
+test.setTimeout(900_000);
 test.beforeEach(async ({ page }) => { await armExplore(page); });
 
 test('earn the patch signed out at phone width, keep it over a reload, Stop and Undo', async ({ page }) => {

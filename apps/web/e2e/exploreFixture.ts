@@ -1,7 +1,7 @@
 /**
  * A small synthetic Explore module for the e2e data directory: one badge over John 1-4 (the chapters the
  * committed Bible fixture holds), built by the real builder (`scripts/explore/build-explore.mjs`) from the stepped
- * content of `fixtures/explore/content.ts` (steps with recipes, a list per section, an empty catalog), with flat
+ * content of `fixtures/explore/content.ts` (steps with recipes, a list per section, blanks, topics, slips and a match set for two sections, an empty catalog), with flat
  * generated pictures (the real pictures are not in the repository). The Bible fixture's KJV and ASV give the builder
  * its verse text; the make check is left out (`--skip-make-check`) because the tiny content is not meant to pass it.
  * The module file is written next to the fixture Bibles and registered with the same scanner `pnpm run init`
@@ -58,6 +58,8 @@ export function addExploreFixture(dataDir: string): void {
     put('badges.json', fx.badges);
     put('catalogs/e2e.json', fx.catalog);
     for (const s of fx.sections) put(`sections/${s.file}`, s.data);
+    mkdirSync(join(content, 'blanks'));
+    for (const b of fx.blanks) writeFileSync(join(content, 'blanks', b.file), b.text);
     execFileSync(process.execPath, [
       join(repoRoot, 'scripts', 'explore', 'build-explore.mjs'),
       '--content', content,
