@@ -3,7 +3,7 @@
  * amendment A2).
  *
  * Ownership split (amendment A2's table): user highlights/underlines own
- * `background-color` and `text-decoration-*`; host states (find, selection,
+ * `background-color` and `text-decoration-*`; host states (selection,
  * drag) own `background-color`/`box-shadow`/`color`; extensions own
  * `background-image`/`-position`/`-size` (via these custom properties),
  * `font-weight` (via a class) and `::after` content. Tint/underline/strike
@@ -20,12 +20,6 @@
   background-position: var(--ext-bg-position);
   background-size: var(--ext-bg-size);
   background-repeat: no-repeat;
-}
-
-/* An extension tint never hides a find match - find's own background wins. */
-.word.ext-deco.find-match,
-.word.ext-deco.find-match-current {
-  background-image: none;
 }
 
 .word.ext-bold {

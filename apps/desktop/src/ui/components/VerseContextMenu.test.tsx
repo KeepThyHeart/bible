@@ -325,6 +325,24 @@ describe('VerseContextMenu', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('opens the bookmark manager from the menu itself, not the flyout', async () => {
+    const user = userEvent.setup();
+    const onManageBookmarks = vi.fn();
+    renderWithProviders(
+      <VerseContextMenu
+        verses={mockVerse}
+        context={mockContext}
+        position={position}
+        onClose={onClose}
+        onAddBookmark={vi.fn()}
+        onManageBookmarks={onManageBookmarks}
+      />,
+    );
+
+    await user.click(screen.getByTestId('verse-manage-bookmarks'));
+    expect(onManageBookmarks).toHaveBeenCalledOnce();
+  });
+
   it('offers no removal for a verse that is not bookmarked', () => {
     renderWithProviders(
       <VerseContextMenu

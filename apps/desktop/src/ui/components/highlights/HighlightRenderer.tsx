@@ -3,12 +3,9 @@ import type { UserTextMarkup } from '@bible/core';
 import {
   extractWordsWithFormatting,
   renderVerseWords,
-  computeVerseFindState,
-  type VerseFindState,
   type ResolvedHover,
 } from '@bible/core/browser';
 import { useHighlightStore } from '../../stores/useHighlightStore';
-import { useFindStore } from '../../stores/useFindStore';
 import { sanitizeHtml } from '../../utils/sanitize';
 import { useResolvedVerseDecorations } from '../../extensions/useResolvedVerseDecorations';
 
@@ -16,7 +13,7 @@ import { useResolvedVerseDecorations } from '../../extensions/useResolvedVerseDe
  * The pure half of this file (`wordRenderAttrs`, `renderVerseWords`,
  * `getVerseHighlightInfo`, ...) lives in `@bible/core/browser` (Annotations/
  * WordRendering.ts) so the web client can share it. What stays here is React:
- * the store-reading find hook and the `HighlightedVerse` component.
+ * the `HighlightedVerse` component.
  */
 
 // DOMPurify costs ~5 ms per verse; the same rendered HTML recurs across re-renders,
@@ -37,22 +34,6 @@ function sanitizeCached(html: string): string {
 
 // Constant empty array to prevent unnecessary re-renders
 const EMPTY_HIGHLIGHTS: UserTextMarkup[] = [];
-
-/**
- * Subscribe to `useFindStore` and compute this verse's own match state
- * (amendment A1). A plain `useMemo` over the store's matches array - cheap
- * for the typical case (a handful of matches), and it is what lets find
- * marks be ordinary render output instead of an imperative DOM pass.
- */
-export function useVerseFindState(verseId: number): VerseFindState | undefined {
-  const isVisible = useFindStore((s) => s.isVisible);
-  const matches = useFindStore((s) => s.matches);
-  const currentMatchIndex = useFindStore((s) => s.currentMatchIndex);
-  return useMemo(
-    () => computeVerseFindState(verseId, isVisible, matches, currentMatchIndex),
-    [isVisible, matches, currentMatchIndex, verseId],
-  );
-}
 
 interface HighlightedVerseProps {
   verseId: number;
@@ -93,10 +74,9 @@ interface HighlightedVerseProps {
 }
 
 /**
- * Renders a verse with highlights, extension decorations and find-in-page
- * marks applied. Verse text never waits on any of them: the first render has
- * no decorations and no find state, and this component re-renders (from its
- * own store subscriptions) as soon as either arrives - it never blocks or
+ * Renders a verse with highlights and extension decorations applied. Verse
+ * text never waits on them: the first render has no decorations, and this
+ * component re-renders (from its own store subscriptions) as soon as they arrive - it never blocks or
  * delays the initial paint (task 0036, P0.1a).
  */
 const HighlightedVerseImpl: React.FC<HighlightedVerseProps> = ({
@@ -127,12 +107,11 @@ const HighlightedVerseImpl: React.FC<HighlightedVerseProps> = ({
   const words = useMemo(() => extractWordsWithFormatting(verseHTML), [verseHTML]);
 
   const resolved = useResolvedVerseDecorations(verseId, moduleId, surface, words, layerTabId);
-  const find = useVerseFindState(verseId);
 
   // Apply highlights to HTML (memoized)
   const renderedHTML = useMemo(
-    () => renderVerseWords(verseId, words, highlights, resolved, find),
-    [verseId, words, highlights, resolved, find]
+    () => renderVerseWords(verseId, words, highlights, resolved),
+    [verseId, words, highlights, resolved]
   );
 
   const safeHTML = useMemo(() => sanitizeCached(renderedHTML), [renderedHTML]);

@@ -24,7 +24,7 @@ export function registerSearchCommands(registry: ICommandRegistry): IDisposable[
       category: { key: 'search.openFindBar.category' },
       shortcut: { key: 'Ctrl+F', mac: 'Cmd+F' },
       handler: () => {
-        // The find bar searches the Bible pane, which is hidden while Memory, Plans and the other apps show.
+        // The find bar searches Study's reading panes, which are hidden while Memory, Plans and the other apps show.
         if (isOutsideStudy()) return;
         // Focus inside a note: find in the note, not in the Bible text.
         const active = document.activeElement;

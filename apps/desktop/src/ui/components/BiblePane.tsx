@@ -18,7 +18,7 @@ import { useBibleScrolling, scrollCenterOnceLaidOut } from '../hooks/useBibleScr
 import { useKeepScrollWhileHidden } from '../hooks/useKeepScrollWhileHidden';
 import { useBibleHighlights } from '../hooks/useBibleHighlights';
 import { useBibleSelection } from '../hooks/useBibleSelection';
-import { useBibleKeyboard, useBibleFind } from '../hooks/useBibleKeyboard';
+import { useBibleKeyboard } from '../hooks/useBibleKeyboard';
 
 // BiblePane-specific hooks (one concern each)
 import { useBookPickerOverlay } from './bible/hooks/useBookPickerOverlay';
@@ -151,8 +151,6 @@ const BiblePane: React.FC<BiblePaneProps> = (props) => {
   );
 
   const { handleMouseUpWithToolbar } = useBibleSelection(highlights.showFloatingToolbar);
-
-  useBibleFind(bibleTextRef, currentVerses);
 
   // -- Navigation, verse interaction, pane actions -------------------
   // Chapter paging is a sequential step, so it replaces the current history

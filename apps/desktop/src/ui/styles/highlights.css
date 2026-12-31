@@ -349,28 +349,28 @@
   background-color: rgb(var(--theme-accent-primary-rgb) / 0.35);
 }
 
-/* Find in page highlighting */
-.word.find-match {
-  background-color: rgba(255, 235, 59, 0.5) !important;
-  border-radius: 2px;
+/*
+  Find in page: painted with the CSS Custom Highlight API (utils/findInText.ts) over the exact
+  matched characters, so it covers every reading pane and never collides with word markup.
+*/
+::highlight(find-match) {
+  background-color: rgba(255, 235, 59, 0.5);
 }
 
-.word.find-match-current {
-  background-color: rgba(255, 152, 0, 0.7) !important;
-  border-radius: 2px;
-  box-shadow: 0 0 2px 1px rgba(255, 152, 0, 0.5);
+::highlight(find-match-current) {
+  background-color: rgba(255, 152, 0, 0.8);
 }
 
-/* Find highlights on dark: dim the wash slightly and darken the text on it */
-[data-theme="dark"] .word.find-match,
-[data-theme="high-contrast"] .word.find-match {
-  background-color: rgba(255, 235, 59, 0.4) !important;
+/* Find highlights on dark: a solid enough wash to carry dark text */
+[data-theme="dark"] ::highlight(find-match),
+[data-theme="high-contrast"] ::highlight(find-match) {
+  background-color: rgba(255, 235, 59, 0.75);
   color: #14142B;
 }
 
-[data-theme="dark"] .word.find-match-current,
-[data-theme="high-contrast"] .word.find-match-current {
-  background-color: rgba(255, 152, 0, 0.6) !important;
+[data-theme="dark"] ::highlight(find-match-current),
+[data-theme="high-contrast"] ::highlight(find-match-current) {
+  background-color: rgb(255, 152, 0);
   color: #14142B;
 }
 

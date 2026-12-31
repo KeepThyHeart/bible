@@ -7,8 +7,6 @@ import { MarkupType, UserTextMarkup } from '@bible/core';
 import { WordSelection, BibleTabInfo, CopyOptionsDialogState } from '../components/BiblePaneContext';
 import { IPCHighlightRepository } from '../services/highlightsAPI';
 import { useHighlightStore } from '../stores/useHighlightStore';
-import { extractWordsWithFormatting } from '@bible/core/browser';
-import { useFindStore, FindMatch } from '../stores/useFindStore';
 import { computeSelectedRange } from '../stores/bible/internals/verseRange';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { useBookmarkStore } from '../stores/useBookmarkStore';
@@ -416,78 +414,4 @@ export function useBibleKeyboard({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeTab, lastUsedColor, createHighlight, highlightRepository, buildSelectionFromDOM, dismissFloatingToolbar, selectedVerseId, selectionEndVerseId, panelId]);
-}
-
-/**
- * Manages find-in-page (Ctrl+F) match highlighting and navigation.
- * Separated from the main keyboard hook because it has its own state lifecycle.
- */
-export function useBibleFind(
-  bibleTextRef: React.RefObject<HTMLDivElement | null>,
-  currentVerses: any[],
-) {
-  const {
-    isVisible: isFindVisible,
-    query: findQuery,
-    matches: findMatches,
-    currentMatchIndex,
-    isCaseSensitive,
-    setMatches: setFindMatches
-  } = useFindStore();
-
-  const prevMatchesLengthRef = { current: 0 };
-
-  // Find matches when query or verses change
-  useEffect(() => {
-    if (!isFindVisible || !findQuery || findQuery.length === 0) {
-      if (prevMatchesLengthRef.current > 0) {
-        setFindMatches([]);
-        prevMatchesLengthRef.current = 0;
-      }
-      return;
-    }
-
-    const newMatches: FindMatch[] = [];
-    const searchQuery = isCaseSensitive ? findQuery : findQuery.toLowerCase();
-
-    for (const verse of currentVerses) {
-      // Task 0036 (P0.1a, amendment A1): match against the SAME source the
-      // renderer tokenizes (`text_html || text`), not plain `text`. Matching
-      // plaintext while the renderer walks HTML meant a markup-adjacent word
-      // could land at a different index than the one `renderVerseWords`
-      // paints - harmless before, but decorations arriving now re-render a
-      // verse and rebuild its find classes from this same index, so the two
-      // tokenizations must agree.
-      const verseText = verse.text_html || verse.text || '';
-      const wordsInfo = extractWordsWithFormatting(verseText);
-
-      wordsInfo.forEach((wordInfo, wordIndex) => {
-        const wordToSearch = isCaseSensitive ? wordInfo.text : wordInfo.text.toLowerCase();
-        if (wordToSearch.includes(searchQuery)) {
-          newMatches.push({ verseId: verse.verse_id, wordIndex });
-        }
-      });
-    }
-
-    setFindMatches(newMatches);
-    prevMatchesLengthRef.current = newMatches.length;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [findQuery, currentVerses, isFindVisible, isCaseSensitive]);
-
-  // Scroll to the current match. The `find-match`/`find-match-current`
-  // classes themselves are no longer applied imperatively here (task 0036,
-  // P0.1a, amendment A1) - `renderVerseWords`/`wordRenderAttrs` now render
-  // them directly from `useFindStore`, the same as any other word paint.
-  // That is what makes them survive a verse re-render: an imperative
-  // classList add here was wiped out every time a decoration arrived (or a
-  // highlight was edited) and the verse's HTML was regenerated: this needed
-  // fixing regardless of decorations, since highlight edits already caused
-  // it. Only the one side effect that can't be expressed as render output -
-  // scrolling - stays imperative.
-  useEffect(() => {
-    if (!bibleTextRef.current) return;
-    if (!isFindVisible || findMatches.length === 0) return;
-    const current = bibleTextRef.current.querySelector('.find-match-current');
-    current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [findMatches, currentMatchIndex, isFindVisible, bibleTextRef]);
 }

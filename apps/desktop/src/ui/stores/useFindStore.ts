@@ -1,26 +1,28 @@
 import { create } from 'zustand';
 import { whenContextService } from '../services/WhenContextService';
 
-export interface FindMatch {
-  verseId: number;
-  wordIndex: number;
-}
-
+/**
+ * The find bar's state. The matches themselves are DOM ranges owned by `useFindInText`; only their
+ * count and the position in them live here.
+ */
 interface FindState {
   // State
   isVisible: boolean;
   query: string;
-  matches: FindMatch[];
+  matchCount: number;
   currentMatchIndex: number;
   isCaseSensitive: boolean;
+  /** Counts next/previous requests, so stepping onto the same (only) match still scrolls back to it. */
+  stepSeq: number;
+  /** Counts requests to open the bar, so Ctrl+F while it is open returns focus to it. */
+  openSeq: number;
 
   // Actions
   setVisible: (visible: boolean) => void;
   setQuery: (query: string) => void;
-  setMatches: (matches: FindMatch[]) => void;
+  setResult: (matchCount: number, currentMatchIndex: number) => void;
   nextMatch: () => void;
   previousMatch: () => void;
-  clear: () => void;
   toggleCaseSensitive: () => void;
 }
 
@@ -28,57 +30,36 @@ export const useFindStore = create<FindState>((set, get) => ({
   // Initial state
   isVisible: false,
   query: '',
-  matches: [],
+  matchCount: 0,
   currentMatchIndex: 0,
   isCaseSensitive: false,
+  stepSeq: 0,
+  openSeq: 0,
 
   // Actions
   setVisible: (visible: boolean) => {
-    set({ isVisible: visible });
-    if (!visible) {
-      // Clear matches when hiding (but keep query for re-opening)
-      set({ matches: [], currentMatchIndex: 0 });
-    }
+    if (visible) set({ isVisible: true, openSeq: get().openSeq + 1 });
+    // The query is kept for re-opening.
+    else set({ isVisible: false, matchCount: 0, currentMatchIndex: 0 });
   },
 
-  setQuery: (query: string) => {
-    set({ query, currentMatchIndex: 0 });
-  },
+  setQuery: (query: string) => set({ query }),
 
-  setMatches: (matches: FindMatch[]) => {
-    const { currentMatchIndex } = get();
-    // Keep current index if still valid, otherwise reset to 0
-    const newIndex = currentMatchIndex < matches.length ? currentMatchIndex : 0;
-    set({ matches, currentMatchIndex: newIndex });
-  },
+  setResult: (matchCount: number, currentMatchIndex: number) => set({ matchCount, currentMatchIndex }),
 
   nextMatch: () => {
-    const { matches, currentMatchIndex } = get();
-    if (matches.length === 0) return;
-    const nextIndex = (currentMatchIndex + 1) % matches.length;
-    set({ currentMatchIndex: nextIndex });
+    const { matchCount, currentMatchIndex, stepSeq } = get();
+    if (matchCount === 0) return;
+    set({ currentMatchIndex: (currentMatchIndex + 1) % matchCount, stepSeq: stepSeq + 1 });
   },
 
   previousMatch: () => {
-    const { matches, currentMatchIndex } = get();
-    if (matches.length === 0) return;
-    const prevIndex = currentMatchIndex === 0 ? matches.length - 1 : currentMatchIndex - 1;
-    set({ currentMatchIndex: prevIndex });
+    const { matchCount, currentMatchIndex, stepSeq } = get();
+    if (matchCount === 0) return;
+    set({ currentMatchIndex: (currentMatchIndex - 1 + matchCount) % matchCount, stepSeq: stepSeq + 1 });
   },
 
-  clear: () => {
-    set({
-      isVisible: false,
-      query: '',
-      matches: [],
-      currentMatchIndex: 0
-    });
-  },
-
-  toggleCaseSensitive: () => {
-    const { isCaseSensitive } = get();
-    set({ isCaseSensitive: !isCaseSensitive, currentMatchIndex: 0 });
-  }
+  toggleCaseSensitive: () => set({ isCaseSensitive: !get().isCaseSensitive }),
 }));
 
 // Publish findBarOpen into WhenContextService whenever visibility changes.

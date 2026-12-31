@@ -136,10 +136,6 @@ function App() {
 
   const handleCloseFindBar = useCallback(() => {
     setFindVisible(false);
-    const allWords = document.querySelectorAll('.word.find-match, .word.find-match-current');
-    allWords.forEach(word => {
-      word.classList.remove('find-match', 'find-match-current');
-    });
   }, [setFindVisible]);
 
   // Enable auto-save

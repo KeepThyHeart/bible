@@ -30,6 +30,7 @@ import { isLookUpCandidate, normalizeLookUpText } from '@bible/core/browser';
 import { openLookUp } from './bible/openLookUp';
 import { useWordStrongs } from './bible/hooks/useWordStrongs';
 import { syncPanesWithVerse } from '../stores/syncPanesWithVerse';
+import { isDetachedWindow } from '../utils/isDetachedWindow';
 import { ConfirmDialog } from './shared/ConfirmDialog';
 import { PaneOverlay } from './shared/PaneOverlay';
 
@@ -426,6 +427,10 @@ const BiblePaneOverlays: React.FC<BiblePaneOverlaysProps> = ({
             if (verseId === undefined) return;
             void removeVerseFromAllCollections(verseId).then(() => loadBookmarks());
           }}
+          // The manager is mounted by App, which a popped-out window does not have.
+          onManageBookmarks={isDetachedWindow()
+            ? undefined
+            : () => window.dispatchEvent(new CustomEvent('command:bookmarks:manage'))}
           hasNote={contextMenu.verses[0]?.verse_id !== undefined && !!versesWithNotes?.has(contextMenu.verses[0].verse_id)}
           onAddNote={() => {
             const verseId = contextMenu.verses[0]?.verse_id;

@@ -54,6 +54,9 @@ export const COMPONENT_MAP: Record<string, React.ComponentType<any>> = {
   ExtensionPanelHost: ExtensionPanelHost,
 };
 
+/** Panes whose text the find bar searches (`FIND_ROOT_SELECTOR`). */
+const FINDABLE_COMPONENTS = new Set(['BiblePane', 'CommentaryPane', 'BookPane', 'StudyPane']);
+
 export interface InitializePanePayload {
   paneType: string;
   /** Window title computed by the main process, when it supplies one. */
@@ -122,15 +125,16 @@ export function DetachedWindow() {
   const suffixRef = useRef<string | null>(null);
   const isBible = payload?.paneType === 'bible' || (payload?.componentName ?? 'BiblePane') === 'BiblePane';
 
-  // Ctrl+F in a popped-out Bible window. The main window's find bar lives in App.tsx and its shortcut
-  // goes through the main window's command system, neither of which exists here; `useBibleFind` inside
-  // the Bible pane does the matching and highlighting off the same store.
+  // Ctrl+F in a popped-out reading window. The main window's find bar lives in App.tsx and its shortcut
+  // goes through the main window's command system, neither of which exists here. Notes windows are left
+  // out: the note editor has a find bar of its own.
+  const canFind = !!payload && FINDABLE_COMPONENTS.has(payload.componentName ?? 'BiblePane');
   const isFindVisible = useFindStore((s) => s.isVisible);
   useCtrlWheelReadingPaneSize();
   useTouchPinchZoom();
   const setFindVisible = useFindStore((s) => s.setVisible);
   useEffect(() => {
-    if (!isBible) return;
+    if (!canFind) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f' && !e.defaultPrevented) {
         e.preventDefault();
@@ -139,12 +143,8 @@ export function DetachedWindow() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isBible, setFindVisible]);
-  const closeFind = () => {
-    setFindVisible(false);
-    document.querySelectorAll('.word.find-match, .word.find-match-current')
-      .forEach((w) => w.classList.remove('find-match', 'find-match-current'));
-  };
+  }, [canFind, setFindVisible]);
+  const closeFind = () => setFindVisible(false);
 
   useEffect(() => {
     if (!payload) return;
@@ -205,7 +205,7 @@ export function DetachedWindow() {
 
   return (
     <div className="h-screen flex flex-col" data-testid="detached-pane" data-pane-type={payload.paneType}>
-      {isBible && isFindVisible && (
+      {canFind && isFindVisible && (
         <div className="flex-shrink-0 border-b border-border bg-surface-secondary px-4 py-1 flex justify-end">
           <FindBar onClose={closeFind} />
         </div>

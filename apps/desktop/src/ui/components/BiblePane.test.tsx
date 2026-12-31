@@ -95,7 +95,6 @@ vi.mock('../hooks/useBibleSelection', () => ({
 }));
 vi.mock('../hooks/useBibleKeyboard', () => ({
   useBibleKeyboard: vi.fn(),
-  useBibleFind: vi.fn(),
 }));
 
 // Mock sub-components

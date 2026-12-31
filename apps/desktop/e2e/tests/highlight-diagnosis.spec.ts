@@ -361,10 +361,8 @@ test.describe('Highlight diagnosis (real Electron)', () => {
   }
 
   /**
-   * Find-in-page resolves matches via
-   * `verseContainer.querySelector('[data-word-index="N"]')`, so it was broken
-   * in Study+interlinear for exactly the same reason highlighting was: no such
-   * elements existed. Free regression coverage now that they do.
+   * Find-in-page searches the text on screen, whose interlinear cells are laid
+   * out differently from the other modes.
    */
   test('find-in-page marks words in study+interlinear', async ({ window }) => {
     test.slow();
@@ -383,14 +381,14 @@ test.describe('Highlight diagnosis (real Electron)', () => {
     const findInput = window.locator('[role="search"] input[type="text"]').first();
     await expect(findInput).toBeVisible({ timeout: 10000 });
     await findInput.fill('God');
-    await settle(window.locator('.word.find-match'));
+    // Matches are CSS custom highlights, not elements, so ask the registry.
+    await expect
+      .poll(
+        () => window.evaluate(() => CSS.highlights.get('find-match-current')?.size ?? 0),
+        { message: 'find-in-page marked nothing in study+interlinear' }
+      )
+      .toBe(1);
     await shot(window, 'find-interlinear');
-
-    const matches = await window.locator('.word.find-match').count();
-    expect(
-      matches,
-      'find-in-page produced no .word.find-match elements in study+interlinear'
-    ).toBeGreaterThan(0);
   });
 
   /**

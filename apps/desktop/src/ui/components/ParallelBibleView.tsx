@@ -259,6 +259,34 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId, onChange
     return map;
   });
 
+  /*
+    The whole row selects the verse, so the number is not a click target in its
+    own right: no onClick, no cursor-pointer, no hover fill. It is a real
+    <button> purely as the KEYBOARD target - Tab reaches it and Enter/Space
+    fires a native click that bubbles to the <tr>'s handler.
+
+    `w-9` + `pe-2` in number mode: a 36px gutter, narrower than Standard's
+    `w-11` and Study's `w-10`, because every pixel spent on the gutter comes out
+    of these narrow columns. 28px still clears a bold three-digit numeral
+    (Psalm 119:176).
+  */
+  const renderVerseLabel = (verse: BibleVerse) => (
+    <button
+      type="button"
+      className={`flex-shrink-0 self-start ${verseGutterClass(verseLabelMode, 'parallel')} rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
+      aria-label={t(
+        'biblePane.selectVerse',
+        { book: getBookName(verse.book_number), ...paneVerseNumbers(verse, numbering), },
+      )}
+    >
+      {/* <bdi> rather than a bare <span>: a bare numeral is weak-directional and
+          would otherwise be reordered out of its column in RTL scripture. */}
+      <bdi aria-hidden="true" data-verse-label="" className="font-bold text-accent inline-block">
+        {paneVerseLabel(verseLabelMode, verse, numbering, localizer)}
+      </bdi>
+    </button>
+  );
+
   return (
     <div className="h-full overflow-auto">
       {/* Same clickable chapter heading + prev/next arrows as Standard/Reading/Study */}
@@ -361,9 +389,10 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId, onChange
             // own, which would suggest you could select "John 3:16 in the ESV
             // column" as distinct from "John 3:16 in the KJV column". You
             // cannot; there is one selected verse per panel.
-            const rowVerseId = verseMaps
+            const rowVerse = verseMaps
               .map(map => map.get(verseNum))
-              .find((v): v is BibleVerse => v !== undefined)?.verse_id;
+              .find((v): v is BibleVerse => v !== undefined);
+            const rowVerseId = rowVerse?.verse_id;
 
             // Swept in by a shift-click, but not the anchor. Only the
             // background fill is involved, and a `<tr>` does paint one (unlike
@@ -401,6 +430,9 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId, onChange
               >
                 {parallelVersions.map((abbr, colIndex) => {
                   const verse = verseMaps[colIndex].get(verseNum);
+                  // A bare number is small enough to repeat in every column. A full
+                  // reference (3:16, Jn 3:16) is not, so only the leftmost one has it.
+                  const showsLabel = verseLabelMode === 'number' || colIndex === 0;
 
                   if (!verse) {
                     return (
@@ -409,7 +441,16 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId, onChange
                         className="px-md py-sm text-text-secondary text-sm italic"
                         {...contentDirAttrs(langFor(abbr))}
                       >
-                        <span className="font-bold">{verseNum}</span> —
+                        {verseLabelMode === 'number' ? (
+                          <><span className="font-bold">{verseNum}</span> —</>
+                        ) : (
+                          <div className="flex not-italic">
+                            {/* The row's only label and keyboard target, so it stays
+                                even where this translation has no such verse. */}
+                            {showsLabel && rowVerse && !isPrefaceVerse(rowVerse) && renderVerseLabel(rowVerse)}
+                            <span>—</span>
+                          </div>
+                        )}
                       </td>
                     );
                   }
@@ -442,40 +483,7 @@ const ParallelBibleView: React.FC<ParallelBibleViewProps> = ({ panelId, onChange
                         <SectionHeadingBlock text={sectionHeading} className="mb-1" />
                       )}
                       <div className={`flex ${isPreface ? PREFACE_TEXT_CLASSNAME : ''}`}>
-                        {!isPreface && (
-                          /*
-                            The whole row selects the verse, so the number is no
-                            longer a click target in its own right: no onClick, no
-                            cursor-pointer, no hover fill. A second affordance on
-                            the number told the reader it did something the rest of
-                            the row did not. It stays a real <button> purely as the
-                            KEYBOARD target - Tab reaches it and Enter/Space fires a
-                            native click that bubbles to the <tr>'s handler - with a
-                            focus-visible ring so that path stays visible.
-
-                            `w-9` + `pe-2` (and the flex `gap-2` dropped): a 36px
-                            gutter, narrower than Standard's `w-11` and Study's
-                            `w-10`, because parallel columns are the narrowest
-                            surface in the app and every pixel spent on the gutter
-                            comes out of the translation text. 28px still clears a
-                            bold three-digit numeral (Psalm 119:176).
-                          */
-                          <button
-                            type="button"
-                            className={`flex-shrink-0 self-start ${verseGutterClass(verseLabelMode, 'parallel')} rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
-                            aria-label={t(
-                              'biblePane.selectVerse',
-                              { book: getBookName(verse.book_number), ...paneVerseNumbers(verse, numbering), },
-                            )}
-                          >
-                            {/* <bdi> rather than a bare <span>: a bare numeral is
-                                weak-directional and would otherwise be reordered
-                                out of its column in RTL scripture. */}
-                            <bdi aria-hidden="true" data-verse-label="" className="font-bold text-accent inline-block">
-                              {paneVerseLabel(verseLabelMode, verse, numbering, localizer)}
-                            </bdi>
-                          </button>
-                        )}
+                        {!isPreface && showsLabel && renderVerseLabel(verse)}
                         {isPreface && prefaceHasLinks(verse.text_html || verse.text) ? (
                           <span className="flex-1"><PrefaceLinkedText html={verse.text_html || verse.text} /></span>
                         ) : (

@@ -78,6 +78,8 @@ export interface VerseContextMenuProps {
   onReplaceBookmark?: (pinId: number) => void;
   /** Remove every bookmark on this verse. */
   onRemoveBookmark?: () => void;
+  /** Open the bookmark manager. */
+  onManageBookmarks?: () => void;
   /** Right-clicked word; with `wordTabId`, enables the word items feature modules add (`wordMenuItems` slot). */
   wordText?: string;
   /** The Bible tab the right-clicked word belongs to. */
@@ -131,6 +133,7 @@ const VerseContextMenu: React.FC<VerseContextMenuProps> = ({
   onAddBookmark,
   onReplaceBookmark,
   onRemoveBookmark,
+  onManageBookmarks,
   wordText,
   wordTabId,
   wordStrongs,
@@ -638,6 +641,21 @@ const VerseContextMenu: React.FC<VerseContextMenuProps> = ({
             >
               <BookmarkIcon marked className="w-4 h-4" style={{ color: BOOKMARK_COLOR }} />
               <span>{t('ui.verseContextMenu.removeBookmark')}</span>
+            </button>
+          )}
+
+          {onManageBookmarks && (
+            <button
+              onClick={() => {
+                onClose();
+                onManageBookmarks();
+              }}
+              className="w-full px-4 py-2 text-start text-sm hover:bg-background-hover transition-colors flex items-center gap-2 cursor-pointer"
+              role="menuitem"
+              data-testid="verse-manage-bookmarks"
+            >
+              <span className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{t('biblePane.manageBookmarks')}</span>
             </button>
           )}
         </>

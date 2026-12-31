@@ -1,9 +1,10 @@
 import { enString, enT } from '../testing/enCatalog';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import React from 'react';
 import ParallelBibleView from './ParallelBibleView';
 import { ContextProvider, type AppServices } from '../contexts/ContextProvider';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { bibleAPI } from '../services/electronAPI';
 
 // Mock hooks
@@ -412,6 +413,38 @@ describe('ParallelBibleView', () => {
     it('labels the verse-number button with the full reference, not a bare numeral', async () => {
       await renderRows();
       expect(screen.getAllByRole('button', { name: /Select Psalms 3:1/i }).length).toBeGreaterThan(0);
+    });
+
+    describe('verse labels', () => {
+      const setMode = (verseLabelMode: 'number' | 'chapterVerse' | 'bookChapterVerse') =>
+        usePreferencesStore.setState((s) => ({ typography: { ...s.typography, verseLabelMode } }));
+      afterEach(() => setMode('number'));
+
+      it('repeats a bare number in every column', async () => {
+        const { container } = await renderRows();
+        expect(container.querySelectorAll('tbody tr:first-child [data-verse-label]')).toHaveLength(2);
+      });
+
+      it.each(['chapterVerse', 'bookChapterVerse'] as const)('shows a %s label in the leftmost column only', async (mode) => {
+        setMode(mode);
+        const { container } = await renderRows();
+        container.querySelectorAll('tbody tr').forEach((row) => {
+          const cells = row.querySelectorAll('td');
+          expect(cells[0].querySelector('[data-verse-label]')?.textContent).toContain('3:');
+          expect(cells[1].querySelector('button')).toBeNull();
+        });
+      });
+
+      it('keeps the reference on the left when that translation lacks the verse', async () => {
+        setMode('chapterVerse');
+        mockChapters({ KJV: [], ESV: [verse()] });
+        mockUseBiblePanel.mockReturnValue({ ...defaultBiblePanel, parallelVersions: ['KJV', 'ESV'] });
+        const { container } = renderWithProviders(<ParallelBibleView />);
+        await waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(1));
+        const cells = container.querySelectorAll('tbody td');
+        expect(cells[0].textContent).toBe('3:1\u2014');
+        expect(cells[1].querySelector('button')).toBeNull();
+      });
     });
 
     it('selecting a verse changes colour only — the row and cell geometry are untouched', async () => {

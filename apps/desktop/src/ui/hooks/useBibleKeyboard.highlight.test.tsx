@@ -17,9 +17,6 @@ vi.mock('../stores/useHighlightStore', () => ({
 vi.mock('../stores/useNotesStore', () => ({
   useNotesStore: { getState: () => ({ syncAllPanelsWithVerse: vi.fn() }) },
 }));
-vi.mock('../stores/useFindStore', () => ({
-  useFindStore: () => ({ isOpen: false, matches: [], setMatches: vi.fn(), close: vi.fn() }),
-}));
 vi.mock('../services/announcer', () => ({ announceKey: vi.fn() }));
 
 const JOHN_3_16 = 43003016;

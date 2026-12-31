@@ -23,9 +23,6 @@ vi.mock('../stores/useHighlightStore', () => ({
 vi.mock('../stores/useNotesStore', () => ({
   useNotesStore: { getState: () => ({ syncAllPanelsWithVerse: vi.fn() }) },
 }));
-vi.mock('../stores/useFindStore', () => ({
-  useFindStore: () => ({ isOpen: false, matches: [], setMatches: vi.fn(), close: vi.fn() }),
-}));
 
 const JOHN_3_16 = 43003016;
 const JOHN_3_17 = 43003017;

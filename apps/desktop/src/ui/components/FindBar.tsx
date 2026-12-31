@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { useFindStore } from '../stores/useFindStore';
+import { useFindInText } from '../hooks/useFindInText';
 import { useI18n } from '../contexts/useI18n';
 
 interface FindBarProps {
@@ -8,23 +9,26 @@ interface FindBarProps {
 
 const FindBar: React.FC<FindBarProps> = ({ onClose }) => {
   const { t } = useI18n();
+  const barRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const {
     query,
-    matches,
+    matchCount,
     currentMatchIndex,
     isCaseSensitive,
+    openSeq,
     setQuery,
     nextMatch,
     previousMatch,
     toggleCaseSensitive
   } = useFindStore();
+  useFindInText(barRef);
 
-  // Focus input when mounted
+  // Focus the input when mounted, and when Ctrl+F is pressed again with the bar open
   useEffect(() => {
     inputRef.current?.focus();
     inputRef.current?.select();
-  }, []);
+  }, [openSeq]);
 
   // Handle keyboard shortcuts within the find bar
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -48,7 +52,6 @@ const FindBar: React.FC<FindBarProps> = ({ onClose }) => {
     }
   };
 
-  const matchCount = matches.length;
   const currentDisplay = matchCount > 0 ? currentMatchIndex + 1 : 0;
 
   // Numerals and a slash - nothing to translate, and the live region below is
@@ -57,6 +60,7 @@ const FindBar: React.FC<FindBarProps> = ({ onClose }) => {
 
   return (
     <div
+      ref={barRef}
       className="flex items-center gap-2"
       onKeyDown={handleKeyDown}
       role="search"

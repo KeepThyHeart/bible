@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import FindBar from './FindBar';
 import { useFindStore } from '../stores/useFindStore';
@@ -32,16 +32,30 @@ function renderWithProviders(ui: React.ReactElement) {
   );
 }
 
+/** Three "love"s on screen for the bar to find. */
+function showPane(text = 'love love love') {
+  const pane = document.createElement('div');
+  pane.className = 'pane-content-bible';
+  pane.textContent = text;
+  document.body.appendChild(pane);
+  return pane;
+}
+
 describe('FindBar', () => {
   const onClose = vi.fn();
+
+  afterEach(() => {
+    document.querySelectorAll('.pane-content-bible').forEach((el) => el.remove());
+  });
 
   beforeEach(() => {
     onClose.mockClear();
     useFindStore.setState({
       query: '',
-      matches: [],
+      matchCount: 0,
       currentMatchIndex: 0,
       isCaseSensitive: false,
+      stepSeq: 0,
     });
   });
 
@@ -67,23 +81,40 @@ describe('FindBar', () => {
     expect(useFindStore.getState().query).toBe('grace');
   });
 
-  it('shows match count when there is a query with matches', () => {
-    useFindStore.setState({
-      query: 'love',
-      matches: [
-        { verseId: 43003016, wordIndex: 0 },
-        { verseId: 43003017, wordIndex: 3 },
-        { verseId: 62004008, wordIndex: 1 },
-      ],
-      currentMatchIndex: 1,
-    });
+  it('shows the position and count of the matches on screen', async () => {
+    const user = userEvent.setup();
+    showPane();
+    useFindStore.setState({ query: 'love' });
 
     renderWithProviders(<FindBar onClose={onClose} />);
+    expect(screen.getByText('1 / 3')).toBeInTheDocument();
+    await user.keyboard('{Enter}');
     expect(screen.getByText('2 / 3')).toBeInTheDocument();
   });
 
+  it('recounts when the pane shows something else, and drops to zero when the query is cleared', async () => {
+    const user = userEvent.setup();
+    const pane = showPane();
+    useFindStore.setState({ query: 'love' });
+    renderWithProviders(<FindBar onClose={onClose} />);
+
+    pane.textContent = 'one love';
+    await waitFor(() => expect(screen.getByText('1 / 1')).toBeInTheDocument());
+
+    await user.clear(screen.getByPlaceholderText('ui.findBar.placeholder'));
+    expect(useFindStore.getState().matchCount).toBe(0);
+  });
+
+  it('takes focus back when opened again while already open', () => {
+    renderWithProviders(<FindBar onClose={onClose} />);
+    const input = screen.getByPlaceholderText('ui.findBar.placeholder');
+    input.blur();
+    act(() => useFindStore.getState().setVisible(true));
+    expect(input).toHaveFocus();
+  });
+
   it('shows empty string when there is no query', () => {
-    useFindStore.setState({ query: '', matches: [] });
+    useFindStore.setState({ query: '' });
     renderWithProviders(<FindBar onClose={onClose} />);
     // The match count span should be empty
     const matchSpan = screen.getByText('', { selector: 'span.text-sm' });
@@ -100,14 +131,8 @@ describe('FindBar', () => {
 
   it('calls nextMatch on Enter', async () => {
     const user = userEvent.setup();
-    useFindStore.setState({
-      query: 'faith',
-      matches: [
-        { verseId: 1, wordIndex: 0 },
-        { verseId: 2, wordIndex: 0 },
-      ],
-      currentMatchIndex: 0,
-    });
+    showPane();
+    useFindStore.setState({ query: 'love' });
 
     renderWithProviders(<FindBar onClose={onClose} />);
     await user.keyboard('{Enter}');
@@ -117,19 +142,13 @@ describe('FindBar', () => {
 
   it('calls previousMatch on Shift+Enter', async () => {
     const user = userEvent.setup();
-    useFindStore.setState({
-      query: 'faith',
-      matches: [
-        { verseId: 1, wordIndex: 0 },
-        { verseId: 2, wordIndex: 0 },
-      ],
-      currentMatchIndex: 1,
-    });
+    showPane();
+    useFindStore.setState({ query: 'love' });
 
     renderWithProviders(<FindBar onClose={onClose} />);
     await user.keyboard('{Shift>}{Enter}{/Shift}');
 
-    expect(useFindStore.getState().currentMatchIndex).toBe(0);
+    expect(useFindStore.getState().currentMatchIndex).toBe(2);
   });
 
   it('toggles case sensitivity', async () => {
@@ -147,7 +166,7 @@ describe('FindBar', () => {
   });
 
   it('disables navigation buttons when there are no matches', () => {
-    useFindStore.setState({ query: 'xyz', matches: [] });
+    useFindStore.setState({ query: 'xyz' });
     renderWithProviders(<FindBar onClose={onClose} />);
 
     const buttons = screen.getAllByRole('button');

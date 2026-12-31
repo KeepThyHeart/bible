@@ -15,9 +15,6 @@ vi.mock('../stores/useHighlightStore', () => ({
 vi.mock('../stores/useNotesStore', () => ({
   useNotesStore: { getState: () => ({ syncAllPanelsWithVerse: vi.fn(), createNote: vi.fn(async () => {}) }) },
 }));
-vi.mock('../stores/useFindStore', () => ({
-  useFindStore: () => ({ isOpen: false, matches: [], setMatches: vi.fn(), close: vi.fn() }),
-}));
 const toggle = vi.fn(async () => {});
 vi.mock('../stores/useBookmarkStore', () => ({
   useBookmarkStore: { getState: () => ({ toggleVerseBookmark: toggle }) },

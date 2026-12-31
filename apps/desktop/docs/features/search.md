@@ -83,7 +83,8 @@ Keyword search, advanced search dialog, semantic search, Strong's word-family pi
 | `src/ui/components/PanelContentRenderer.tsx` | Maps the `search` content type to `SearchResultsPane` |
 | `src/ui/components/SearchDistributionGraph.tsx` | The distribution sparkline: 66 equal-width, section-coloured bars above the result list, in both keyword and semantic mode |
 | `src/ui/components/AdvancedSearchDialog.tsx` | Dialog for advanced search options (scope, filters, etc.) |
-| `src/ui/components/FindBar.tsx` | In-page find bar (Ctrl+F) for searching within displayed text |
+| `src/ui/components/FindBar.tsx` | Find bar (Ctrl+F): searches the text on screen in every visible reading pane (Bible, commentary, book, dictionary, study) and counts them together. A search starts in the pane last used |
+| `src/ui/hooks/useFindInText.ts`, `src/ui/utils/findInText.ts` | The search behind it. Walks each pane's DOM (not its data), so panes in different translations cannot mark each other's words and phrases match across word spans; a match never crosses a block. Painted with the CSS Custom Highlight API (`::highlight(find-match)` in `highlights.css`), and refreshed by a `MutationObserver` when a pane's content changes |
 | `src/ui/components/LiveSearchSuggestions.tsx` | Live suggestions as user types in search bar |
 | `src/ui/components/FeaturePackPanel.tsx` | Module Manager "Features" tab - install/cancel/remove the semantic search pack, with polled progress |
 | `src/ui/constants/bibleSections.ts` | `SECTION_COLOR_TOKEN` / `sectionColorToken` / `sectionButtonStyle` - the canonical-section to theme-token map, shared by the sparkline and `BookChapterPicker` |
