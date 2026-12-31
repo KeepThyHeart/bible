@@ -29,6 +29,11 @@ export function resolveLabelRef(ref: LabelRef, t: T, i18n: Pick<II18nService, 'r
   return i18n.resolve(ref.text as never);
 }
 
+/** The word on an app marked `beta`. */
+export function betaTag(t: T): string {
+  return translateWithDefault(t, 'apps.betaTag', 'Beta');
+}
+
 export function shortcutHint(slot: number | undefined, isMac: boolean): string | undefined {
   if (slot === undefined) return undefined;
   return `${isMac ? 'Cmd' : 'Ctrl'}+Shift+${slot}`;
@@ -51,6 +56,7 @@ export function toNavEntries(
       ...(item.shortTitle ? { shortTitle: resolveLabelRef(item.shortTitle, t, i18n) } : {}),
       icon: <AppIconGlyph icon={item.icon} size={iconSize} />,
       ...(item.badge ? { badge: item.badge } : {}),
+      ...(item.beta ? { tag: betaTag(t) } : {}),
       busy: item.busy,
       ...(hint ? { shortcutHint: hint } : {}),
     };

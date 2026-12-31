@@ -13,7 +13,7 @@ import { STUDY_APP_ID } from '@bible/core/browser';
 import { useI18n } from '../../contexts/useI18n';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import { useAppsPreferenceItems } from '../../apps/navPrefs';
-import { resolveLabelRef } from '../../apps/navEntries';
+import { betaTag, resolveLabelRef } from '../../apps/navEntries';
 import { AppIconGlyph } from '../../apps/AppIconGlyph';
 import { translateWithDefault } from '../../utils/translateWithDefault';
 
@@ -30,6 +30,7 @@ export const AppsSection: React.FC = () => {
       id: e.id,
       title: resolveLabelRef(e.title, t, i18n),
       icon: <AppIconGlyph icon={e.icon} />,
+      ...(e.beta ? { tag: betaTag(t) } : {}),
       hidden: e.hidden,
       locked: e.locked,
     })),

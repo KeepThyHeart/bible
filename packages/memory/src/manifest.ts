@@ -27,6 +27,7 @@ export const memoryAppDescriptor: AppDescriptor = {
   order: 30,
   platforms: ['desktop', 'web'],
   lifecycle: { keepAlive: 'while-busy', restore: 'reopen' },
+  beta: true,
 };
 
 export const memorizeVerseAction: VerseActionContribution = {

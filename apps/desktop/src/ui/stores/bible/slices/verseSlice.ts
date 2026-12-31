@@ -71,9 +71,24 @@ function announceStartupVerse(verseId: number | null, moduleAbbr: string): void 
   });
 }
 
+/**
+ * The newest load started for each passage (tab ids are unique). Loads can come back out of order; only the
+ * newest may write its text, error or loading state, or an earlier chapter's text ends up under a later heading.
+ */
+const latestLoad = new Map<string, number>();
+let loadCount = 0;
+
+/** Start a load for a passage; the returned check says whether it is still the newest. */
+function beginLoad(tabId: string): () => boolean {
+  const id = ++loadCount;
+  latestLoad.set(tabId, id);
+  return () => latestLoad.get(tabId) === id;
+}
+
 export const createVerseSlice: StateCreator<BibleState, [], [], VerseSlice> = (set, get) => ({
   // Helper: Load chapter for a specific tab within a specific panel
   loadChapterForTab: async (panelId: string, tabId: string, abbreviation: string, bookNumber: number, chapter: number) => {
+    const isLatest = beginLoad(tabId);
     // Set loading state
     {
       const ps = get().getPanelState(panelId);
@@ -86,6 +101,7 @@ export const createVerseSlice: StateCreator<BibleState, [], [], VerseSlice> = (s
 
     try {
       const chapterResult = await bibleAPI.getChapter(abbreviation, bookNumber, chapter);
+      if (!isLatest()) return;
 
       // Handle both old (array) and new (object with metadata) response shapes
       const verses = Array.isArray(chapterResult) ? chapterResult : chapterResult.verses;
@@ -108,6 +124,7 @@ export const createVerseSlice: StateCreator<BibleState, [], [], VerseSlice> = (s
       set({ panels: updatePanelState(get().panels, panelId, { versesByTab: newVersesMap, loadingByTab: newLoadingMap }, createDefaultPanelState) });
       announceStartupVerse(get().getPanelState(panelId).selectedVerseId, abbreviation);
     } catch (error) {
+      if (!isLatest()) return;
       const ps = get().getPanelState(panelId);
       const newLoadingMap = new Map(ps.loadingByTab);
       newLoadingMap.set(tabId, false);
@@ -183,10 +200,11 @@ export const createVerseSlice: StateCreator<BibleState, [], [], VerseSlice> = (s
       });
 
       // Update active tab's navigation state
+      // (unless the pane has moved on while this chapter loaded: the newer navigation owns it then)
       const currentPs = get().getPanelState(panelId);
       const updatedTabs = [...currentPs.openTabs];
       const idx = currentPs.activeTabIndex;
-      if (updatedTabs[idx]) {
+      if (updatedTabs[idx] && currentPs.currentBook === bookNumber && currentPs.currentChapter === chapter) {
         updatedTabs[idx] = {
           ...updatedTabs[idx],
           book: bookNumber,
@@ -239,7 +257,7 @@ export const createVerseSlice: StateCreator<BibleState, [], [], VerseSlice> = (s
     // Keep the tab's mirror (what the session saves) on the chapter shown; history and selection untouched.
     const current = get().getPanelState(panelId);
     const idx = current.openTabs.findIndex(t => t.tabId === activeTab.tabId);
-    if (idx >= 0) {
+    if (idx >= 0 && current.currentBook === bookNumber && current.currentChapter === chapter) {
       const tabs = [...current.openTabs];
       tabs[idx] = { ...tabs[idx], book: bookNumber, chapter, bookName };
       set({ panels: updatePanelState(get().panels, panelId, { openTabs: tabs }, createDefaultPanelState) });
@@ -253,6 +271,7 @@ export const createVerseSlice: StateCreator<BibleState, [], [], VerseSlice> = (s
     if (!activeTab) return;
 
     const { tabId, abbreviation } = activeTab;
+    const isLatest = beginLoad(tabId);
 
     {
       const newLoadingMap = new Map(ps.loadingByTab);
@@ -264,6 +283,7 @@ export const createVerseSlice: StateCreator<BibleState, [], [], VerseSlice> = (s
 
     try {
       const verse = await bibleAPI.getVerse(abbreviation, verseId);
+      if (!isLatest()) return;
       if (verse) {
         const currentPs = get().getPanelState(panelId);
         const newVersesMap = new Map(currentPs.versesByTab);
@@ -292,6 +312,7 @@ export const createVerseSlice: StateCreator<BibleState, [], [], VerseSlice> = (s
         set({ panels: updatePanelState(get().panels, panelId, { loadingByTab: newLoadingMap, errorByTab: newErrorMap }, createDefaultPanelState) });
       }
     } catch (error) {
+      if (!isLatest()) return;
       const currentPs = get().getPanelState(panelId);
       const newLoadingMap = new Map(currentPs.loadingByTab);
       newLoadingMap.set(tabId, false);
@@ -367,10 +388,11 @@ export const createVerseSlice: StateCreator<BibleState, [], [], VerseSlice> = (s
       });
 
       // Update active tab's navigation state
+      // (unless the pane has moved on while this chapter loaded: the newer navigation owns it then)
       const currentPs = get().getPanelState(panelId);
       const updatedTabs = [...currentPs.openTabs];
       const idx = currentPs.activeTabIndex;
-      if (updatedTabs[idx]) {
+      if (updatedTabs[idx] && currentPs.currentBook === bookNumber && currentPs.currentChapter === chapter) {
         updatedTabs[idx] = {
           ...updatedTabs[idx],
           book: bookNumber,

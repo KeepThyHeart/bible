@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppBadge, AppSheet, AppSwitchButton, Popover, aggregateBadge } from '@bible/ui';
+import { AppBadge, AppSheet, AppSwitchButton, AppTag, Popover, aggregateBadge } from '@bible/ui';
 import { shouldShowRail } from '@bible/core/browser';
 import { useI18n } from '../contexts/useI18n';
 import { translateWithDefault } from '../utils/translateWithDefault';
@@ -28,6 +28,14 @@ export function useNarrowApps(): boolean {
     return () => mq.removeEventListener?.('change', on);
   }, []);
   return narrow;
+}
+
+/** Whether the app rail is on screen: not hidden by choice, by a narrow window or by the switcher setting. */
+export function useRailVisible(): boolean {
+  const narrow = useNarrowApps();
+  const collapsed = usePreferencesStore((s) => s.appRailCollapsed);
+  const wanted = shouldShowRail(useRailMode(), useNavItems('rail').length);
+  return !narrow && !collapsed && wanted;
 }
 
 /**
@@ -104,6 +112,7 @@ export const DesktopAppSwitch: React.FC = () => {
                   >
                     <span className="kth-app-sheet__icon" aria-hidden="true">{item.icon}</span>
                     <span className="kth-app-sheet__title">{item.title}</span>
+                    {item.tag && <>{' '}<AppTag text={item.tag} /></>}
                     {item.badge && <AppBadge badge={item.badge} className="kth-app-sheet__badge" />}
                   </button>
                 </li>

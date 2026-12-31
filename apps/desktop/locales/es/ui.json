@@ -2852,6 +2852,7 @@
   "userData.protection.title": "Cifrado de notas",
   "userData.protection.fileOnly": "Este equipo no tiene llavero del sistema, así que la clave que cifra sus notas se guarda en un archivo que solo puede leer su cuenta de usuario. Cualquiera que pueda usar su cuenta puede leer sus notas. Instale o active GNOME Keyring o KWallet y la aplicación moverá la clave allí automáticamente.",
   "apps.backToBible": "Volver a la Biblia",
+  "apps.betaTag": "Beta",
   "textSize.heading": "Tamaño del texto",
   "textSize.small": "Pequeño",
   "textSize.normal": "Normal",

@@ -2852,6 +2852,7 @@
   "userData.protection.title": "הצפנת הערות",
   "userData.protection.fileOnly": "במחשב הזה אין מחזיק מפתחות של המערכת, ולכן המפתח שמצפין את ההערות שלכם נשמר בקובץ שרק חשבון המשתמש שלכם יכול לקרוא. כל מי שיכול להשתמש בחשבון שלכם יכול לקרוא את ההערות. התקינו או הפעילו את GNOME Keyring או את KWallet, והיישום יעביר את המפתח לשם אוטומטית.",
   "apps.backToBible": "חזרה למקרא",
+  "apps.betaTag": "בטא",
   "textSize.heading": "גודל הטקסט",
   "textSize.small": "קטן",
   "textSize.normal": "רגיל",

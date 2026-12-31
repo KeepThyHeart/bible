@@ -2852,6 +2852,7 @@
   "userData.protection.title": "笔记加密",
   "userData.protection.fileOnly": "这台电脑没有系统密钥环，因此加密笔记的密钥保存在一个只有您的用户账户能读取的文件中。任何能使用您账户的人都可以读取您的笔记。请安装或启用 GNOME Keyring 或 KWallet，应用会自动把密钥移到那里。",
   "apps.backToBible": "返回圣经",
+  "apps.betaTag": "测试",
   "textSize.heading": "文字大小",
   "textSize.small": "小",
   "textSize.normal": "标准",

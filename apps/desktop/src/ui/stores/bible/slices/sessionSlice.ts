@@ -212,13 +212,17 @@ export const createSessionSlice: StateCreator<BibleState, [], [], SessionSlice> 
       await chapterPromise;
 
       const bookName = await bookNamePromise;
-      const withName = { ...tab, bookName };
-      set({
-        panels: updatePanelState(get().panels, panelId, {
-          openTabs: [withName],
-          currentBookName: bookName,
-        }, createDefaultPanelState)
-      });
+      // Only while the pane still shows the restored passage: the reader may have gone elsewhere during the
+      // load, and this name over that chapter would be a wrong heading.
+      const now = get().getPanelState(panelId);
+      if (now.openTabs[0]?.tabId === tab.tabId && now.currentBook === tab.book && now.currentChapter === tab.chapter) {
+        set({
+          panels: updatePanelState(get().panels, panelId, {
+            openTabs: [{ ...now.openTabs[0], bookName }],
+            currentBookName: bookName,
+          }, createDefaultPanelState)
+        });
+      }
 
       // Needed only to backfill `moduleId` on older sessions and to populate
       // the version picker -- neither is on the path to first paint, so this

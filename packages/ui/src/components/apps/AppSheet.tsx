@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { BottomSheet } from '../BottomSheet';
 import type { BottomSheetLabels } from '../BottomSheet';
 import { AppBadge } from './AppBadge';
+import { AppTag } from './AppTag';
 import type { AppNavEntry } from './types';
 
 export interface AppSheetProps {
@@ -83,6 +84,7 @@ export function AppSheet(props: AppSheetProps) {
               >
                 <span className="kth-app-sheet__icon" aria-hidden="true">{item.icon}</span>
                 <span className="kth-app-sheet__title">{item.title}</span>
+                {item.tag && <>{' '}<AppTag text={item.tag} /></>}
                 {item.badge && <AppBadge badge={item.badge} className="kth-app-sheet__badge" />}
               </button>
             </li>

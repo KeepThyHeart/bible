@@ -2852,6 +2852,7 @@
   "userData.protection.title": "Criptografia das anotações",
   "userData.protection.fileOnly": "Este computador não tem chaveiro do sistema, então a chave que criptografa suas anotações fica guardada em um arquivo que somente a sua conta de usuário pode ler. Qualquer pessoa que possa usar a sua conta pode ler suas anotações. Instale ou ative o GNOME Keyring ou o KWallet e o aplicativo moverá a chave para lá automaticamente.",
   "apps.backToBible": "Voltar à Bíblia",
+  "apps.betaTag": "Beta",
   "textSize.heading": "Tamanho do texto",
   "textSize.small": "Pequeno",
   "textSize.normal": "Normal",

@@ -15,7 +15,7 @@ const desc = (id: string, title: string, order: number) => ({
 });
 appRegistry.register(desc('study', 'Study', 0), { kind: 'builtin', moduleId: 'study' });
 appRegistry.register(desc('present', 'Present', 10), { kind: 'builtin', moduleId: 'present' });
-appRegistry.register(desc('plans', 'Plans', 20), { kind: 'builtin', moduleId: 'plans' });
+appRegistry.register({ ...desc('plans', 'Plans', 20), beta: true }, { kind: 'builtin', moduleId: 'plans' });
 
 const rowIds = (c: HTMLElement) => [...c.querySelectorAll('[data-app-id]')].map((r) => r.getAttribute('data-app-id'));
 const row = (c: HTMLElement, id: string) => c.querySelector(`[data-app-id="${id}"] input`) as HTMLInputElement;
@@ -29,6 +29,12 @@ describe('AppsSection', () => {
     const { container } = render(<AppsSection />);
     expect(screen.getByLabelText('App switcher')).toBeInTheDocument();
     expect(rowIds(container)).toEqual(['study', 'present', 'plans']);
+  });
+
+  it('tags only the beta app', () => {
+    const { container } = render(<AppsSection />);
+    const tags = [...container.querySelectorAll('.kth-app-tag')];
+    expect(tags.map((el) => [el.closest('[data-app-id]')?.getAttribute('data-app-id'), el.textContent])).toEqual([['plans', 'Beta']]);
   });
 
   it('changes the switcher mode', () => {

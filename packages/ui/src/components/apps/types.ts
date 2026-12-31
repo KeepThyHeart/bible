@@ -15,6 +15,8 @@ export interface AppNavEntry {
   shortTitle?: string;
   icon: ReactNode;
   badge?: AppNavBadge;
+  /** A fixed, already-translated word about the app itself ("Beta"), shown alongside any live `badge`. */
+  tag?: string;
   busy?: boolean;
   /** e.g. "Ctrl+Shift+2"; shown in the tooltip. */
   shortcutHint?: string;

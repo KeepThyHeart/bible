@@ -34,6 +34,7 @@ export const readingPlansApp: AppDescriptor = {
   order: 10,
   platforms: ['desktop'],
   lifecycle: { keepAlive: 'never', restore: 'default' },
+  beta: true,
 };
 
 export const readingPlansManifest: FeatureModuleManifest = {

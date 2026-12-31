@@ -29,6 +29,7 @@ export const quizManifest: FeatureModuleManifest = {
         order: 35,
         platforms: ['desktop'],
         lifecycle: { keepAlive: 'while-busy', restore: 'default' },
+        beta: true,
       },
     ],
     i18nNamespace: 'quizPane',

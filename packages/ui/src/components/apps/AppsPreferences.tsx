@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { AppTag } from './AppTag';
 
 export type AppsPreferencesMode = 'auto' | 'rail' | 'none';
 
@@ -34,6 +35,8 @@ export interface AppsPreferencesItem {
   id: string;
   title: string;
   icon?: ReactNode;
+  /** Already-translated word shown after the title ("Beta"). */
+  tag?: string;
   hidden: boolean;
   /** Cannot be hidden (Study). */
   locked?: boolean;
@@ -89,7 +92,7 @@ export function AppsPreferences(props: AppsPreferencesProps) {
           {items.map((item, index) => (
             <li key={item.id} className="kth-apps-pref__row" data-app-id={item.id}>
               <span className="kth-apps-pref__icon" aria-hidden="true">{item.icon}</span>
-              <span className="kth-apps-pref__title">{item.title}</span>
+              <span className="kth-apps-pref__title">{item.title}{item.tag && <>{' '}<AppTag text={item.tag} /></>}</span>
               <label className="kth-apps-pref__show">
                 <input
                   type="checkbox"

@@ -23,6 +23,8 @@ export interface NavItem {
   icon: AppIcon;
   badge?: AppBadge;
   busy: boolean;
+  /** Set when the app is marked beta (see `AppDescriptor.beta`). */
+  beta?: boolean;
   /** 1-based Ctrl+Shift+N slot, set for the first 9 shown items by the final order, else undefined. */
   shortcutSlot?: number;
 }
@@ -67,6 +69,7 @@ export function selectNavItems(
     const nav: NavItem = { id: item.id, title: item.title, icon: item.icon, busy };
     if (item.shortTitle !== undefined) nav.shortTitle = item.shortTitle;
     if (badge) nav.badge = badge;
+    if (item.beta) nav.beta = true;
     if (i < MAX_SHORTCUT_SLOTS) nav.shortcutSlot = i + 1;
     return nav;
   });

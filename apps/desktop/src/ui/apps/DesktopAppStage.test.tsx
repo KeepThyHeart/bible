@@ -152,6 +152,21 @@ describe('DesktopAppStage', () => {
       await vi.waitFor(() => expect(rail.contains(document.activeElement)).toBe(true));
     });
 
+    it('puts a standout Back to Bible right after the title only while the rail is hidden', async () => {
+      usePreferencesStore.setState({ appSwitcher: 'rail', appRailCollapsed: false });
+      narrowWindow(false);
+      const { container } = mount();
+      await act(async () => { await appHost.activate('fx'); });
+      const header = container.querySelector('[data-app="fx"] [data-testid="app-header"]')!;
+      const back = () => header.querySelector('[data-testid="app-back-to-bible"]')!;
+      expect(header.lastElementChild).toBe(back());
+      expect(back().classList.contains('app-header__back--lead')).toBe(false);
+      act(() => usePreferencesStore.setState({ appRailCollapsed: true }));
+      expect(header.querySelector('h1')!.nextElementSibling).toBe(back());
+      expect(back().classList.contains('app-header__back--lead')).toBe(true);
+      await act(async () => { await appHost.activate('study'); });
+    });
+
     it('shows neither rail nor button with the switcher off, even when hidden by choice', () => {
       usePreferencesStore.setState({ appSwitcher: 'none', appRailCollapsed: true });
       narrowWindow(false);

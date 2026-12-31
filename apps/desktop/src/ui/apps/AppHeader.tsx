@@ -1,7 +1,8 @@
 /**
  * The one header every app except the Bible shares (task 0286 round 2): the app's title (the h1 the
- * stage focuses when the app opens) and a "Back to Bible" button, always in the same place. An app
- * can add its own buttons through `AppHeaderActions` (portaled into the header's action slot).
+ * stage focuses when the app opens) and a "Back to Bible" button. The button sits at the end while the
+ * app rail is on screen; with the rail hidden it is the main way back, so it follows the title and stands out.
+ * An app can add its own buttons through `AppHeaderActions` (portaled into the header's action slot).
  */
 import React from 'react';
 import { createPortal } from 'react-dom';
@@ -9,6 +10,7 @@ import { useI18n } from '../contexts/useI18n';
 import { translateWithDefault } from '../utils/translateWithDefault';
 import { openBible } from '../services/ensureBiblePane';
 import { AppIconGlyph } from './AppIconGlyph';
+import { useRailVisible } from './DesktopAppSwitch';
 import type { AppIcon } from '@bible/core/browser';
 
 interface SlotValue {
@@ -36,7 +38,18 @@ export const AppHeader: React.FC<{
   setMetaSlot?: (el: HTMLElement | null) => void;
 }> = ({ title, icon, setActionsSlot, setMetaSlot }) => {
   const { t } = useI18n();
-  const label = translateWithDefault(t, 'apps.backToBible', 'Back to Bible');
+  const railVisible = useRailVisible();
+  const back = (
+    <button
+      type="button"
+      className={railVisible ? 'app-header__back' : 'app-header__back app-header__back--lead'}
+      data-testid="app-back-to-bible"
+      onClick={() => void openBible()}
+    >
+      <AppIconGlyph icon={{ kind: 'builtin', name: 'book-open' }} size={18} />
+      <span>{translateWithDefault(t, 'apps.backToBible', 'Back to Bible')}</span>
+    </button>
+  );
   return (
     <header className="app-header" data-testid="app-header">
       {icon ? (
@@ -45,12 +58,10 @@ export const AppHeader: React.FC<{
         </span>
       ) : null}
       <h1 tabIndex={-1} className="app-header__title">{title}</h1>
+      {!railVisible && back}
       <span className="app-header__meta" ref={setMetaSlot} />
       <span className="app-header__actions" ref={setActionsSlot} />
-      <button type="button" className="app-header__back" data-testid="app-back-to-bible" onClick={() => void openBible()}>
-        <AppIconGlyph icon={{ kind: 'builtin', name: 'book-open' }} size={18} />
-        <span>{label}</span>
-      </button>
+      {railVisible && back}
     </header>
   );
 };

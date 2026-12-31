@@ -339,10 +339,11 @@ export const createNavigationSlice: StateCreator<BibleState, [], [], NavigationS
       await get().loadChapterForTab(panelId, activeTab.tabId, activeTab.abbreviation, bookNumber, chapter);
 
       // Update active tab's navigation state
+      // (unless the pane has moved on while this chapter loaded: the newer navigation owns it then)
       const currentPs = get().getPanelState(panelId);
       const updatedTabs = [...currentPs.openTabs];
       const idx = currentPs.activeTabIndex;
-      if (updatedTabs[idx]) {
+      if (updatedTabs[idx] && currentPs.currentBook === bookNumber && currentPs.currentChapter === chapter) {
         updatedTabs[idx] = {
           ...updatedTabs[idx],
           book: bookNumber,

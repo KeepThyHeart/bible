@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { AppBadge } from './AppBadge';
+import { AppTag } from './AppTag';
 import type { AppNavEntry } from './types';
 
 export interface AppRailLabels {
@@ -27,7 +28,7 @@ export interface AppRailProps {
 }
 
 export function appTooltip(item: AppNavEntry): string {
-  const base = item.badge?.label ? `${item.title} · ${item.badge.label}` : item.title;
+  const base = [item.title, item.tag, item.badge?.label].filter(Boolean).join(' · ');
   return item.shortcutHint ? `${base} (${item.shortcutHint})` : base;
 }
 
@@ -70,7 +71,7 @@ export function AppRail(props: AppRailProps) {
             <li key={item.id} className="kth-app-rail__item">
               <button
                 type="button"
-                className={active ? 'kth-app-rail__btn kth-app-rail__btn--active' : 'kth-app-rail__btn'}
+                className={['kth-app-rail__btn', active && 'kth-app-rail__btn--active', item.tag && 'kth-app-rail__btn--tagged'].filter(Boolean).join(' ')}
                 data-app-id={item.id}
                 title={appTooltip(item)}
                 aria-current={active ? 'page' : undefined}
@@ -84,6 +85,7 @@ export function AppRail(props: AppRailProps) {
                 <span className="kth-app-rail__icon" aria-hidden="true">{item.icon}</span>
                 {showLabels && <span className="kth-app-rail__label" aria-hidden="true">{item.shortTitle ?? item.title}</span>}
                 <span className="kth-visually-hidden">{item.title}</span>
+                {item.tag && <>{' '}<AppTag text={item.tag} className="kth-app-rail__tag" /></>}
                 {item.badge && <AppBadge badge={item.badge} className="kth-app-rail__badge" />}
               </button>
             </li>

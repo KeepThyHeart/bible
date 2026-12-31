@@ -1,4 +1,5 @@
 import { AppBadge } from './AppBadge';
+import { AppTag } from './AppTag';
 import { appTooltip } from './AppRail';
 import type { AppNavEntry } from './types';
 
@@ -36,6 +37,7 @@ export function AppTileGrid(props: AppTileGridProps) {
           >
             <span className="kth-app-grid__icon" aria-hidden="true">{item.icon}</span>
             <span className="kth-app-grid__title">{item.title}</span>
+            {item.tag && <>{' '}<AppTag text={item.tag} /></>}
             {item.badge && <AppBadge badge={item.badge} className="kth-app-grid__badge" />}
           </button>
         </li>

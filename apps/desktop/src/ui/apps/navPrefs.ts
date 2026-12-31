@@ -64,6 +64,7 @@ export interface AppsPreferenceItem {
   hidden: boolean;
   /** Study cannot be hidden. */
   locked: boolean;
+  beta?: boolean;
 }
 
 /** Pure: every available app in the user's order, with a `hidden` flag. */
@@ -79,6 +80,7 @@ export function selectAppsPreferenceItems(
     icon: n.icon,
     hidden: n.id !== STUDY_APP_ID && hidden.has(n.id),
     locked: n.id === STUDY_APP_ID,
+    ...(n.beta ? { beta: true } : {}),
   }));
 }
 

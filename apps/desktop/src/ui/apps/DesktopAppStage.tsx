@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppRail, AppStage } from '@bible/ui';
 import { announce } from '../services/announcer';
-import { shouldShowRail } from '@bible/core/browser';
 import { useI18n } from '../contexts/useI18n';
 import { translateWithDefault } from '../utils/translateWithDefault';
 import { useExtensionUiStore } from '../extensions/extensionUiStore';
@@ -12,8 +11,8 @@ import { useLayoutStore } from '../stores/useLayoutStore';
 import { appHostStore, appRegistry, getAppView, prefetchApp } from './appHost';
 import { AppFrame } from './AppHeader';
 import { openChosenApp } from '../services/ensureBiblePane';
-import { useNavItems, useRailMode } from './navPrefs';
-import { useNarrowApps } from './DesktopAppSwitch';
+import { useNavItems } from './navPrefs';
+import { useRailVisible } from './DesktopAppSwitch';
 import { resolveLabelRef, toNavEntries } from './navEntries';
 import { setRailCollapsedFromControl } from './railVisibility';
 
@@ -47,10 +46,7 @@ export const DesktopAppStage: React.FC = () => {
   const { t, i18n } = useI18n();
   const snap = useSyncExternalStore(appHostStore.subscribe, appHostStore.getSnapshot);
   const railItems = useNavItems('rail');
-  const mode = useRailMode();
-  const narrow = useNarrowApps();
-  const collapsed = usePreferencesStore((s) => s.appRailCollapsed);
-  const showRail = !narrow && !collapsed && shouldShowRail(mode, railItems.length);
+  const showRail = useRailVisible();
   const showLabels = usePreferencesStore((s) => s.appRailLabels);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const menuTrigger = useRef<HTMLElement | null>(null);

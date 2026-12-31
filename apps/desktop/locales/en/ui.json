@@ -2852,6 +2852,7 @@
   "userData.protection.title": "Notes encryption",
   "userData.protection.fileOnly": "This computer has no system keyring, so the key that encrypts your notes is stored in a file only your user account can read. Anyone who can use your account can read your notes. Install or enable GNOME Keyring or KWallet and the app will move the key there automatically.",
   "apps.backToBible": "Back to Bible",
+  "apps.betaTag": "Beta",
   "textSize.heading": "Text size",
   "textSize.small": "Small",
   "textSize.normal": "Normal",

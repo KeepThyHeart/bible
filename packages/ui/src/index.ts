@@ -179,12 +179,12 @@ export type {
 
 // App host surfaces (task 0080).
 export {
-  AppBadge, AppRail, AppTileGrid, AppSheet, AppSwitchButton, aggregateBadge, AppStage,
+  AppBadge, AppTag, AppRail, AppTileGrid, AppSheet, AppSwitchButton, aggregateBadge, AppStage,
   DEFAULT_APP_RAIL_LABELS, DEFAULT_APP_TILE_GRID_LABELS,
   AppsPreferences, DEFAULT_APPS_PREFERENCES_LABELS,
 } from './components/apps';
 export type {
-  AppBadgeProps, AppRailProps, AppRailLabels, AppTileGridProps, AppTileGridLabels,
+  AppBadgeProps, AppTagProps, AppRailProps, AppRailLabels, AppTileGridProps, AppTileGridLabels,
   AppSheetProps, AppSwitchButtonProps, AppStageProps, AppStageApp,
   AppNavBadge, AppNavEntry,
   AppsPreferencesProps, AppsPreferencesLabels, AppsPreferencesItem, AppsPreferencesMode,

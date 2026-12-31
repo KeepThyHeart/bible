@@ -1,5 +1,7 @@
 export { AppBadge } from './AppBadge';
 export type { AppBadgeProps } from './AppBadge';
+export { AppTag } from './AppTag';
+export type { AppTagProps } from './AppTag';
 export { AppRail, DEFAULT_APP_RAIL_LABELS } from './AppRail';
 export type { AppRailProps, AppRailLabels } from './AppRail';
 export { AppTileGrid, DEFAULT_APP_TILE_GRID_LABELS } from './AppTileGrid';

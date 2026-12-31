@@ -21,6 +21,7 @@ export const presentManifest: FeatureModuleManifest = {
         platforms: ['desktop'],
         // The presentation lives in the main process; the view re-reads it from there when opened.
         lifecycle: { keepAlive: 'never', restore: 'default' },
+        beta: true,
       },
     ],
     i18nNamespace: 'present',

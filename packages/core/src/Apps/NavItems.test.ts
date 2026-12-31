@@ -26,6 +26,12 @@ describe('selectNavItems', () => {
     expect(items[0].busy).toBe(false);
   });
 
+  it('carries the beta mark only for apps that set it', () => {
+    const r = snapshot(app('study'), app('reading-plans', 'never', 'default', { beta: true }));
+    const items = selectNavItems(r.state.getSnapshot().apps, { platform: 'desktop' });
+    expect(items.map((i) => i.beta)).toEqual([undefined, true]);
+  });
+
   it('assigns slots only to the first nine', () => {
     const r = snapshot(...Array.from({ length: 11 }, (_, i) => app(`a${String(i).padStart(2, '0')}`)));
     const items = selectNavItems(r.state.getSnapshot().apps, { platform: 'web' });

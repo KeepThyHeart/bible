@@ -81,6 +81,8 @@ export interface AppDescriptor {
    * rail, the menu and Preferences > Apps.
    */
   readonly newTab?: 'listed' | 'hidden';
+  /** Still being tried out: navigation shows a small "Beta" tag on the app. Separate from the live badge. */
+  readonly beta?: boolean;
 }
 
 export type AppBadgeKind = 'dot' | 'count' | 'text';

@@ -58,6 +58,15 @@ describe('AppRail', () => {
     expect(container.querySelector('.kth-app-rail__label')?.textContent).toBe('Qz');
   });
 
+  it('shows a tag next to a live badge, in the name and the tooltip', () => {
+    const beta: AppNavEntry = { id: 'plans', title: 'Plans', icon: <i>p</i>, tag: 'Beta', badge: { kind: 'dot', tone: 'neutral', label: 'Today: Genesis 1' } };
+    const { container } = render(<AppRail items={[...items, beta]} activeId="read" onSelect={() => {}} />);
+    const btn = screen.getByRole('button', { name: /^Plans Beta/ });
+    expect(btn).toHaveAttribute('title', 'Plans · Beta · Today: Genesis 1');
+    expect(btn.querySelector('.kth-app-badge--dot')).not.toBeNull();
+    expect(container.querySelectorAll('.kth-app-tag')).toHaveLength(1);
+    expect(container.querySelectorAll('.kth-app-rail__btn--tagged')).toHaveLength(1);
+  });
   it('uses a roving tabindex starting at the active item', () => {
     render(<AppRail items={items} activeId="study" onSelect={() => {}} />);
     const tabs = screen.getAllByRole('button').map((b) => b.getAttribute('tabindex'));
