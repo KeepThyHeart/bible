@@ -152,7 +152,7 @@ The editor toolbar has Increase / Decrease Indent buttons (`indentCommands.ts`).
 
 ### Find in a note (Ctrl+F)
 
-With focus inside a note, Ctrl+F opens a find bar at the top of the editor (`NoteFindBar.tsx`) instead of the Bible find bar. `searchCommands.ts` re-dispatches `command:notes:find` when the focused element is inside `.note-editor`; the editor also handles Ctrl/Cmd+F itself when no command layer claimed the key (detached windows). Matches are inline decorations from `NoteFindExtension.ts` (`note-find-match`, `-current`), never saved into the note HTML; `noteFindRanges.ts` is the pure matcher (matches do not span formatting boundaries). Enter / Shift+Enter / F3 step, Escape closes and refocuses the editor. It reuses the `ui.findBar.*` strings. Find in the note *list* is not provided.
+With focus inside a note, Ctrl+F opens a find bar at the top of the editor (`NoteFindBar.tsx`) instead of the Bible find bar. `searchCommands.ts` re-dispatches `command:notes:find` when the focused element is inside `.note-editor`; the editor also handles Ctrl/Cmd+F itself when no command layer claimed the key (detached windows). Matches are inline decorations from `NoteFindExtension.ts` (`note-find-match`, `-current`), never saved into the note HTML; `noteFindRanges.ts` is the pure matcher (matches do not span formatting boundaries). Enter / Shift+Enter / F3 step, Escape closes and refocuses the editor. It reuses the `ui.findBar.*` strings. With focus anywhere else, the main find bar covers the notes on screen (the list, the open note, chapter notes) along with the other panes.
 
 ### Expanding a verse reference in place
 

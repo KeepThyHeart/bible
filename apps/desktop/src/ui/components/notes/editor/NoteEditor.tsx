@@ -941,6 +941,7 @@ const NoteEditor: React.FC<NoteEditorProps> = ({
         ref={editorContainerRef}
         dir={rootDir}
         className="flex-1 overflow-auto p-4"
+        data-find-root=""
         style={zoomStyle}
         onKeyDown={handleEditorContainerKeyDown}
         onContextMenu={handleEditorContextMenu}

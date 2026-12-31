@@ -176,7 +176,7 @@ const TopicsPane: React.FC<TopicsPaneProps> = ({ panelId: propPanelId, initialVe
         />
       )}
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '12px' }}>
+      <div data-find-root="" style={{ flex: 1, overflowY: 'auto', padding: '12px' }}>
         {/* Browse View */}
         {currentView === 'browse' && (
           <BrowseView

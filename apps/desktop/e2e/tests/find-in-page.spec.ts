@@ -6,6 +6,7 @@
  * marked words that belonged to another.
  */
 import { test, expect, Page } from '../fixtures/electron.fixture';
+import { ensurePaneOpen } from '../fixtures/test-utils';
 
 /** Every marked piece of text, with the kind of pane it is in. */
 async function marks(window: Page): Promise<Array<{ text: string; pane: string }>> {
@@ -68,4 +69,35 @@ test('find marks only real matches, in every visible pane', async ({ window }, t
   await expect.poll(async () => (await marks(window)).length).toBeGreaterThan(0);
   await window.getByRole('button', { name: 'Close (Escape)' }).click();
   await expect.poll(async () => (await marks(window)).length).toBe(0);
+});
+
+/** The marked text inside `selector`. */
+async function marksIn(window: Page, selector: string): Promise<number> {
+  return window.evaluate((sel) => {
+    const all = [...(CSS.highlights.get('find-match') ?? []), ...(CSS.highlights.get('find-match-current') ?? [])];
+    return all.filter((r) => r.startContainer.parentElement?.closest(sel)).length;
+  }, selector);
+}
+
+test('find covers the dictionary lists and topics', async ({ window }) => {
+  test.slow();
+  const input = window.locator('[role="search"]:has(#find-bar-match-count) input');
+  const openFind = () => window.evaluate(() => globalThis.dispatchEvent(new CustomEvent('command:search:openFindBar')));
+
+  await ensurePaneOpen(window, 'Dictionary');
+  await expect(window.getByTestId('library-home')).toBeVisible({ timeout: 15000 });
+  await openFind();
+  await input.fill('dictionar');
+  await expect.poll(() => marksIn(window, '[data-testid="library-home"]')).toBeGreaterThan(0);
+
+  // Words matched while typing in the Overview's own search box.
+  await window.getByTestId('library-word-search').fill('abraham');
+  await expect(window.getByTestId('lookup-entry').first()).toBeVisible({ timeout: 15000 });
+  await input.fill('abraham');
+  await expect.poll(() => marksIn(window, '[data-testid="lookup-results"]')).toBeGreaterThan(0);
+
+  await ensurePaneOpen(window, 'Topics');
+  await expect(window.getByTestId('topics-pane')).toBeVisible({ timeout: 15000 });
+  await input.fill('topic');
+  await expect.poll(() => marksIn(window, '[data-testid="topics-pane"]')).toBeGreaterThan(0);
 });

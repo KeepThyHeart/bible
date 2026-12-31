@@ -6,13 +6,17 @@
  * commentary are all searched the same way, and phrases match across the per-word spans.
  */
 
-/** The scrolling text area of each reading pane. Toolbars and tab strips sit outside these. */
+/**
+ * The scrolling text area of each pane. Toolbars and tab strips sit outside these. A pane without a
+ * `pane-content-*` class of its own marks its text area with `data-find-root`.
+ */
 export const FIND_ROOT_SELECTOR = [
   '.pane-content-bible',
   '.pane-content-commentary',
   '.pane-content-book',
   '.pane-content-dictionary',
   '.pane-content-study',
+  '[data-find-root]',
 ].join(', ');
 
 const SKIPPED_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'SELECT', 'SVG', 'NOSCRIPT']);

@@ -211,6 +211,7 @@ const DictionaryLiveSearch: React.FC<DictionaryLiveSearchProps> = ({
           className="absolute start-0 end-0 top-full mt-xs border border-border rounded shadow-lg z-20 max-h-[50vh] overflow-y-auto"
           style={{ backgroundColor: 'var(--theme-surface-elevated)' }}
           data-testid="dictionary-live-results"
+          data-find-root=""
         >
           {isSearching && results.length === 0 ? (
             <p className="px-md py-sm text-sm text-text-secondary">

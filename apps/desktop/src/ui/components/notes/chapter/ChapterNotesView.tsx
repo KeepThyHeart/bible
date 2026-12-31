@@ -405,7 +405,7 @@ const ChapterNotesView: React.FC<ChapterNotesViewProps> = ({
       )}
 
       <NotesZoomApplied value={true}>
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto" style={zoomStyle} onScroll={onScroll} data-testid="chapter-scroll">
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto" style={zoomStyle} onScroll={onScroll} data-testid="chapter-scroll" data-find-root="">
         {notes.status === 'loading' && <div className="p-4 text-sm text-text-secondary" role="status">{t('chapterNotes.loading')}</div>}
         {notes.status === 'no-translation' && <div className="p-4 text-sm text-text-secondary" role="status">{t('chapterNotes.noTranslation')}</div>}
         {notes.status === 'error' && (

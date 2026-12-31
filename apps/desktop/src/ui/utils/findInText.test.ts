@@ -60,6 +60,13 @@ describe('findInText', () => {
     expect(roots.map((r) => findRanges(r, 'god', false)[0].startOffset)).toEqual([0, 3, 0]);
   });
 
+  it('searches a pane marked with data-find-root, without counting Bible text inside it twice', () => {
+    document.body.innerHTML = '<div data-find-root=""><div class="pane-content-bible">God</div><div>a note on God</div></div>';
+    const roots = getFindRoots();
+    expect(roots).toHaveLength(1);
+    expect(findRanges(roots[0], 'god', false)).toHaveLength(2);
+  });
+
   it('starts in the pane last used, past what is scrolled away', () => {
     document.body.innerHTML = `
       <div class="pane-content-bible">God</div>

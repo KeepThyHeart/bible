@@ -167,6 +167,7 @@ const NoteViewer: React.FC<NoteViewerProps> = ({ content, defaultDirection, rich
       <div
         ref={contentRef}
         dir={defaultDirection ?? uiDir}
+        data-find-root=""
         className="note-viewer-content flex-1 overflow-auto p-4 prose prose-sm max-w-none"
         style={{
           fontFamily: 'Georgia, serif',

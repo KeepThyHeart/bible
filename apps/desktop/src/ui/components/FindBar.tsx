@@ -63,6 +63,8 @@ const FindBar: React.FC<FindBarProps> = ({ onClose }) => {
       ref={barRef}
       className="flex items-center gap-2"
       onKeyDown={handleKeyDown}
+      // Not an outside click to a list being searched (the dictionary's matches close on one).
+      onMouseDown={(e) => e.stopPropagation()}
       role="search"
       aria-label={t('ui.findBar.placeholder')}
     >

@@ -55,7 +55,7 @@ export const COMPONENT_MAP: Record<string, React.ComponentType<any>> = {
 };
 
 /** Panes whose text the find bar searches (`FIND_ROOT_SELECTOR`). */
-const FINDABLE_COMPONENTS = new Set(['BiblePane', 'CommentaryPane', 'BookPane', 'StudyPane']);
+const FINDABLE_COMPONENTS = new Set(['BiblePane', 'CommentaryPane', 'BookPane', 'StudyPane', 'TopicsPane', 'UserNotesPane', 'PrayerTab']);
 
 export interface InitializePanePayload {
   paneType: string;
@@ -126,8 +126,8 @@ export function DetachedWindow() {
   const isBible = payload?.paneType === 'bible' || (payload?.componentName ?? 'BiblePane') === 'BiblePane';
 
   // Ctrl+F in a popped-out reading window. The main window's find bar lives in App.tsx and its shortcut
-  // goes through the main window's command system, neither of which exists here. Notes windows are left
-  // out: the note editor has a find bar of its own.
+  // goes through the main window's command system, neither of which exists here. Inside a note, the
+  // editor's own find bar takes the key instead.
   const canFind = !!payload && FINDABLE_COMPONENTS.has(payload.componentName ?? 'BiblePane');
   const isFindVisible = useFindStore((s) => s.isVisible);
   useCtrlWheelReadingPaneSize();
@@ -136,7 +136,7 @@ export function DetachedWindow() {
   useEffect(() => {
     if (!canFind) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f' && !e.defaultPrevented) {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f' && !e.defaultPrevented && !document.activeElement?.closest('.note-editor')) {
         e.preventDefault();
         setFindVisible(true);
       }

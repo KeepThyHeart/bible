@@ -171,7 +171,7 @@ const LibraryHome: React.FC<LibraryHomeProps> = ({
   const hasWordSearch = isDictionary && !!onOpenEntry && totalInstalled > 0;
 
   return (
-    <div className="h-full overflow-auto p-4" data-testid="library-home">
+    <div className="h-full overflow-auto p-4" data-testid="library-home" data-find-root="">
       <div className="mb-4">
         <h2 className="text-lg font-semibold text-text-primary mb-1">
           {isDictionary

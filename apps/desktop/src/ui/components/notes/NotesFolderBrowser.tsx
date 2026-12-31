@@ -502,7 +502,7 @@ const NotesFolderBrowser: React.FC<NotesFolderBrowserProps> = ({
 
         {/* Browse view */}
         {sideTab === 'browse' && (
-          <div className="flex-1 overflow-auto">
+          <div className="flex-1 overflow-auto" data-find-root="">
             {filteredEntries.length === 0 ? (
               filterQuery.trim() ? (
                 <div className="flex items-center justify-center h-full">
@@ -573,7 +573,7 @@ const NotesFolderBrowser: React.FC<NotesFolderBrowserProps> = ({
 
         {/* Recent view */}
         {sideTab === 'recent' && (
-          <div className="flex-1 overflow-auto flex flex-col">
+          <div className="flex-1 overflow-auto flex flex-col" data-find-root="">
             {/* Recent files filter */}
             {recentFiles.length > 0 && (
               <div className="px-3 py-2 border-b border-border flex-shrink-0">
