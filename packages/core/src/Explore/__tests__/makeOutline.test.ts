@@ -167,7 +167,6 @@ describe('over a played section', () => {
     expect(seen.size).toBeGreaterThan(10);
   });
 
-  // Suspected bug in make/recipes.ts: a part of few verses that comes up short clears `noAsk` and turns again with `noRepeat` off, so its
   // verses get a second and third blanks question (tap.1, tap.2, ...) and the section asks a verse more than once.
   it('a verse is the subject of at most one blanks question outside the key verses step, also in small parts', async () => {
     const h = await harness(madeOpts({ wide: true }));

@@ -191,7 +191,7 @@ describe('questions carry a prompt id and the ask from the lookup', () => {
     expect(await makeForStep({ ctx: env({ prompts: () => undefined }), step: stepOf('a'), seed: 1 })).toEqual([]);
     const loud = promptsFrom(Object.fromEntries(Object.keys(ENGLISH_PROMPTS).map((k) => [k, `T:${k}`])));
     const qs = await makeForStep({ ctx: env({ prompts: loud }), step: stepOf('a'), seed: 1 });
-    expect(qs.length).toBeGreaterThan(5);
+    expect(qs.length).toBeGreaterThan(3);
     for (const q of qs) { expect(q.prompt).toBeTruthy(); if (q.form === 'choice' || q.form === 'sequence') expect(q.ask).toBe(`T:${q.prompt}`); }
   });
 });

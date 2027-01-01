@@ -1,6 +1,6 @@
 /* Explore question components (packages/ui/src/components/Explore). Logical properties only.
    To ship: move to packages/ui/css/kth-explore-questions.css and add an @import to kth.css. */
-.kth-explore-q { display: flex; flex-direction: column; gap: var(--kth-space-3); }
+.kth-explore-q { min-inline-size: 0; display: flex; flex-direction: column; gap: var(--kth-space-3); }
 .kth-explore-q__show { margin: 0; padding-inline-start: var(--kth-space-3); border-inline-start: 3px solid var(--kth-border-strong); color: var(--kth-text-muted); }
 .kth-explore-q__show p { margin: 0 0 var(--kth-space-1); }
 .kth-explore-q__ask { margin: 0; font-size: 1.1em; font-weight: 600; overflow-wrap: anywhere; }
@@ -34,6 +34,8 @@
 .kth-explore-q__row--active { border-color: var(--kth-focus); box-shadow: inset 0 0 0 1px var(--kth-focus); }
 .kth-explore-q__row-left { flex: 1 1 8rem; min-inline-size: 0; overflow-wrap: anywhere; }
 .kth-explore-q__slot { flex: 1 1 12rem; min-inline-size: 0; min-block-size: 1.75rem; padding-inline: var(--kth-space-2); border-block-end: 2px solid var(--kth-text-muted); overflow-wrap: anywhere; }
+.kth-explore-q__row { position: relative; padding-inline-end: 2.25rem; }
+.kth-explore-q__row .kth-explore-q__mark { position: absolute; inset-inline-end: var(--kth-space-3); inset-block-start: 50%; transform: translateY(-50%); }
 .kth-explore-q__chips,
 .kth-explore-q__bank { display: flex; flex-wrap: wrap; gap: var(--kth-space-2); }
 .kth-explore-q__chip { display: inline-flex; align-items: center; gap: var(--kth-space-1); min-block-size: 2.75rem; padding: var(--kth-space-1) var(--kth-space-3); border: 1px solid var(--kth-border-strong); border-radius: 999px; background: var(--kth-bg-subtle); color: inherit; font: inherit; cursor: pointer; overflow-wrap: anywhere; }

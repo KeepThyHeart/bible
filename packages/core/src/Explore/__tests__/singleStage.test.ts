@@ -65,4 +65,28 @@ describe('a badge review numbered 4', () => {
     expect(firstOfThree.size).toBe(1);
     expect(oneStage.size).toBeGreaterThan(1);
   });
+
+  it('goes on with the very questions it began with, also when a miss was added in between', async () => {
+    const h = await ready(single());
+    const run = await h.ctl.openStage(B, 1, 4);
+    const all: string[] = [];
+    for (let k = 0; k < 3; k++) { all.push(run.current()!.id); run.answer({ firstTry: true }); run.next(); }
+    const next = run.current()!.id;
+    await run.settled();
+    await h.ctl.store.setMiss(B, 'a', `blanks.${id(3)}.tap.1`, 'wrong', { at: h.clock.iso() });
+    await h.ctl.refresh();
+    const again = await h.ctl.openStage(B, 1, 4);
+    expect(again.resumed).toBe(true);
+    expect(again.counter().position).toBe(4);
+    expect(again.current()!.id).toBe(next);
+    expect(again.total).toBe(run.total);
+  });
+
+  it('is where Continue goes once the level has its sections, not to another section', async () => {
+    const d = single();
+    d.sections = [...d.sections, { ...d.sections.find((s) => s.key === 'b')!, key: 'c', required: false, sortOrder: 9 }];
+    const h = await ready(d);
+    expect(h.ctl.badgeModel(B)!.continue).toEqual({ type: 'stage', level: 1, stage: 4 });
+    expect(h.ctl.homeModel().continue).toMatchObject({ badge: B, target: { type: 'stage' } });
+  });
 });

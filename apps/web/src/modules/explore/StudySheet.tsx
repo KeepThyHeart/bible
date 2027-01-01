@@ -57,9 +57,11 @@ function Outline({ ctl, model }: { ctl: Explore.ExploreController; model: Explor
 
 function Passage({ ctl, model }: { ctl: Explore.ExploreController; model: Explore.StudyModel }) {
   const { t } = useTranslation();
+  const elsewhere = { key: 'elsewhere', title: t('explore.study.elsewhere'), sub: refOf(model.connected), ranges: model.connected, current: model.connectedCurrent };
   const blocks = [
+    ...(model.connectedCurrent ? [elsewhere] : []),
     ...model.parts.map((p) => ({ key: p.key, title: p.title ?? refOf(p.ranges), sub: p.title ? refOf(p.ranges) : undefined, ranges: p.ranges, current: p.current })),
-    ...(model.connected.length ? [{ key: 'elsewhere', title: t('explore.study.elsewhere'), sub: refOf(model.connected), ranges: model.connected, current: false }] : []),
+    ...(model.connected.length && !model.connectedCurrent ? [elsewhere] : []),
   ];
   const [open, setOpen] = useState<Set<string>>(() => {
     const cur = blocks.filter((b) => b.current).map((b) => b.key);
@@ -132,6 +134,7 @@ export function StudySheet({ ctl, badgeKey, sectionKey, stepKey, title, initialT
   const rangesFor = (): Explore.VerseRange[] => {
     if (model && tab === 'keyVerses' && model.keyVerses.length) return model.keyVerses;
     const cur = model?.parts.find((p) => p.current);
+    if (model && tab === 'passage' && model.connectedCurrent) return model.connected;
     if (model && tab === 'passage' && cur) return cur.ranges;
     return (section?.reading?.length ? section.reading : section?.ranges) ?? [];
   };

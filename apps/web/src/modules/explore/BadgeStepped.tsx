@@ -59,10 +59,12 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
   // Nothing played yet: the main button opens the first section's page (its steps and readings), never a step.
   const fresh = !m.clear.anything;
   const continueRoute = (c: Explore.ContinueTarget) => (fresh && c.type === 'step' ? routeTo.section(def.key, c.section) : routeForTarget(def.key, c));
+  /** Stage numbers of a level in order: the number is a stored key, people see its place. */
+  const stagesOf = (level: number): number[] => [...(def.levels.find((l) => l.level === level)?.stages ?? [])].map((x) => x.stage).sort((x, y) => x - y);
   const continueLabel = (c: Explore.ContinueTarget) => {
     if (fresh && (c.type === 'step' || c.type === 'section')) return t('explore.badge.startWith', { title: sectionName(c.section) });
     if (c.type === 'review') return t('explore.badge.continueReview', { title: sectionName(c.section) });
-    if (c.type === 'stage') return c.level > 1 ? t('explore.badge.continueStar') : t('explore.badge.continueStage', { stage: c.stage });
+    if (c.type === 'stage') return c.level > 1 ? t('explore.badge.continueStar') : stagesOf(c.level).length === 1 ? t('explore.badge.stageReview') : t('explore.badge.continueStage', { stage: stagesOf(c.level).indexOf(c.stage) + 1 });
     return t('explore.badge.continue', { title: sectionName(c.section) });
   };
 
@@ -127,22 +129,23 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
   };
 
   const stageRow = (st: Explore.StageModel, only: boolean) => {
+    const n = stagesOf(st.level).indexOf(st.stage) + 1;
     const words = t(`explore.badge.stageState.${st.state}`);
     const weakNames = st.weak.map((k) => sectionName(k));
     return (
       <li key={`${st.level}-${st.stage}`} class={`explore-stage explore-stage--${st.state}`}>
-        <b>{only ? t(st.level > 1 ? 'explore.badge.starStagesTitle' : 'explore.badge.stageReview') : t('explore.badge.stagePart', { n: st.stage })}</b>
+        <b>{only ? t(st.level > 1 ? 'explore.badge.starStagesTitle' : 'explore.badge.stageReview') : t('explore.badge.stagePart', { n })}</b>
         <span class="explore-small">{words} · {t('explore.badge.stageMinutes', { minutes: st.minutes })}</span>
         {st.state === 'waiting' && st.opens ? <span class="explore-small explore-muted">{t('explore.badge.stageOpens', { when: whenText(t, st.opens, wctx) })}</span> : null}
         {st.state === 'locked' && st.reason ? <span class="explore-small explore-muted">{waitingText(t, { kind: 'stageLocked', level: st.level, stage: st.stage, reason: st.reason }, wctx)}</span> : null}
         {weakNames.length > 0 ? (
           <>
             <span class="explore-small">{waitingText(t, { kind: 'stageNotPassed', level: st.level, stage: st.stage, weak: st.weak, ...(st.weakOpens ? { opens: st.weakOpens } : {}) }, wctx)}</span>
-            <span><button type="button" class="kth-btn explore-btn" aria-label={t('explore.badge.practiseAria', { n: st.stage })} onClick={() => nav.go(routeTo.stage(def.key, st.level, st.stage, true))}>{t('explore.badge.practiseNow')}</button></span>
+            <span><button type="button" class="kth-btn explore-btn" aria-label={t('explore.badge.practiseAria', { n })} onClick={() => nav.go(routeTo.stage(def.key, st.level, st.stage, true))}>{t('explore.badge.practiseNow')}</button></span>
           </>
         ) : null}
         {st.state === 'open' && weakNames.length === 0 ? (
-          <span><button type="button" class="kth-btn explore-btn" aria-label={t('explore.badge.stageStartAria', { n: st.stage })} onClick={() => nav.go(routeTo.stage(def.key, st.level, st.stage))}>{t('explore.badge.stageStart')}</button></span>
+          <span><button type="button" class="kth-btn explore-btn" aria-label={t('explore.badge.stageStartAria', { n })} onClick={() => nav.go(routeTo.stage(def.key, st.level, st.stage))}>{t('explore.badge.stageStart')}</button></span>
         ) : null}
       </li>
     );

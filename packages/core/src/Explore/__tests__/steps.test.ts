@@ -250,7 +250,9 @@ describe('session', () => {
       s.answer({ firstTry: !again }); s.next();
     }
     expect(seen.filter((id) => id === first)).toHaveLength(2);
-    expect(s.result().missedIds).toEqual([]); // the first presentation was right
+    // The score keeps the first answer, but it goes to the Review, and a looked-up answer settles nothing.
+    expect(s.result()).toMatchObject({ missedIds: [first], ownRight: 6 });
+    expect(s.result().rightIds).not.toContain(first);
   });
   it('score counts first tries only, with returns', () => {
     const s = mk({ own: many(10) });

@@ -9,8 +9,8 @@
  * and comes back once. The run ends when every question was right.
  *
  * Counter: `counter()` = { position, total, done }. `total` is fixed when the run opens. `position` is how many distinct
- * questions have been shown so far, including the current one when it is shown the first time; `done` how many distinct questions were
- * answered. Questions that come back move neither, so "7 of 10" and the bar never go backwards.
+ * questions have been shown so far, including the current one when it is shown the first time; `done` how many are
+ * settled, which is when they do not come back: the bar fills at the real end and neither ever goes backwards.
  */
 import type { PlayAnswer, PlayQuestion } from '../play';
 import type { DoneList, ResumeRow } from '../types';
@@ -47,13 +47,13 @@ export interface StepResult {
   perfect: boolean;
   /** Missed on the first try (empty in a replay). */
   missedIds: string[];
-  /** Right on the first try. */
+  /** Right on the first try, without a look at the Study sheet: these count toward settling an older miss. */
   rightIds: string[];
 }
 
 export interface Snapshot { done: DoneList; position: number }
 
-interface Entry { id: string; base: PlayQuestion; q: PlayQuestion; misses: number; seen: boolean; studied: boolean; /** The remade question for the return, shown only once it comes up again (not while the miss is on screen). */ next?: PlayQuestion }
+interface Entry { id: string; base: PlayQuestion; q: PlayQuestion; misses: number; seen: boolean; studied: boolean; /** Right, and not coming back. */ settled: boolean; /** The remade question for the return, shown only once it comes up again (not while the miss is on screen). */ next?: PlayQuestion }
 
 function hashId(id: string): number {
   let h = 0;
@@ -78,6 +78,8 @@ export class StepSession {
   private cur: Entry | null = null;
   private answered = false;
   private first = new Map<string, boolean>();
+  /** Right at first after a look at the Study sheet, and wrong when it came back. */
+  private late = new Set<string>();
   private done: DoneList = [];
   private ownInput: string[];
 
@@ -87,7 +89,7 @@ export class StepSession {
     this.replay = !!o.replay;
     this.regenerate = o.regenerate;
     this.ownInput = o.own.map((q) => q.id);
-    this.entries = composeRun({ own: o.own, seed: o.seed, keep: o.keep }).map((q) => ({ id: q.id, base: q, q, misses: 0, seen: false, studied: false }));
+    this.entries = composeRun({ own: o.own, seed: o.seed, keep: o.keep }).map((q) => ({ id: q.id, base: q, q, misses: 0, seen: false, studied: false, settled: false }));
     this.queue = this.entries.slice();
     this.advance();
     for (const [id, v] of o.restore ?? []) this.replayAnswer(id, v);
@@ -103,7 +105,7 @@ export class StepSession {
 
   counter(): { position: number; total: number; done: number } {
     const seen = this.entries.filter((e) => e.seen).length;
-    return { position: seen + (this.cur && !this.cur.seen ? 1 : 0), total: this.entries.length, done: seen };
+    return { position: seen + (this.cur && !this.cur.seen ? 1 : 0), total: this.entries.length, done: this.entries.filter((e) => e.settled).length };
   }
 
   /** Question ids in the order given: stored so a resume rebuilds the same run. */
@@ -118,8 +120,9 @@ export class StepSession {
     if (!e.seen) this.first.set(e.id, right);
     e.seen = true;
     this.done.push([e.id, right ? (again ? 2 : 1) : 0]);
-    if (right && !again) return { right: true, returnsLater: false };
-    if (again) e.studied = true; else e.misses++;
+    if (right && !again) { e.settled = true; return { right: true, returnsLater: false }; }
+    if (again) e.studied = true;
+    else { e.misses++; if (this.first.get(e.id)) this.late.add(e.id); }
     e.next = this.refresh(e);
     this.queue.splice(Math.min(RETURN_GAP, this.queue.length), 0, e);
     return { right, returnsLater: true };
@@ -133,13 +136,14 @@ export class StepSession {
 
   missedFirstTry(): string[] {
     if (this.replay) return [];
-    return [...this.first].filter(([, ok]) => !ok).map(([id]) => id);
+    return [...this.first].filter(([id, ok]) => !ok || this.late.has(id)).map(([id]) => id);
   }
 
   result(): StepResult {
     const ownAsked = this.first.size;
-    const rightIds = [...this.first].filter(([, ok]) => ok).map(([id]) => id);
-    const ownRight = rightIds.length;
+    const ownRight = [...this.first.values()].filter(Boolean).length;
+    const studied = new Set(this.entries.filter((e) => e.studied).map((e) => e.id));
+    const rightIds = [...this.first].filter(([id, ok]) => ok && !studied.has(id)).map(([id]) => id);
     return {
       ownRight, ownAsked, score: ownAsked === 0 ? 0 : Math.floor((100 * ownRight) / ownAsked),
       perfect: ownAsked > 0 && ownAsked === this.entries.length && ownRight === ownAsked,

@@ -222,7 +222,7 @@ describe('StagePage', () => {
     await twoSections(h);
     const n = nav();
     render(<StagePage ctl={h.ctl} nav={n} badgeKey={KEY} level={1} stage={1} practise={false} />);
-    expect(await screen.findByText('The badge review opens when the section reviews are done.')).toBeTruthy();
+    expect(await screen.findByText('The review opens when the section reviews are done.')).toBeTruthy();
     fireEvent.click(btn(/^Back to /));
     expect(n.go).toHaveBeenCalledWith(routeTo.badge(KEY));
   });

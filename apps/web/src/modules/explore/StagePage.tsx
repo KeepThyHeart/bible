@@ -91,7 +91,10 @@ function StageBody({ ctl, nav, badgeKey, level, stage, practise }: StagePageProp
   };
   const stop = (run: Explore.StageRun) => { void run.settled().then(() => nav.go(routeTo.badge(badgeKey))); };
 
-  const title = level === 1 ? t('explore.stage.title', { stage }) : t('explore.stage.titleStar');
+  // The stored number of a stage is a key: people see its place, and none when the level has one review.
+  const ofLevel = [...(ctl.badge(badgeKey)?.def.levels.find((l) => l.level === level)?.stages ?? [])].sort((a, z) => a.stage - z.stage);
+  const placeOf = (n: number) => Math.max(1, ofLevel.findIndex((s) => s.stage === n) + 1);
+  const title = level > 1 ? t('explore.stage.titleStar') : ofLevel.length === 1 ? t('explore.badge.stageReview') : t('explore.stage.title', { stage: placeOf(stage) });
   const crumbs = [
     { label: t('explore.crumbs.home'), route: routeTo.home() },
     { label: badgeName, route: routeTo.badge(badgeKey) },
@@ -162,12 +165,12 @@ function StageBody({ ctl, nav, badgeKey, level, stage, practise }: StagePageProp
       const nextStage = ctl.badgeModel(badgeKey)?.stages.find((s) => s.level === level && s.stage > stage && s.state === 'open');
       body = (
         <div class="explore-section__card">
-          <h2 class="explore-section__done-title" tabIndex={-1} ref={heading}>{t('explore.stage.passedTitle', { stage })}</h2>
+          <h2 class="explore-section__done-title" tabIndex={-1} ref={heading}>{t('explore.stage.passedTitle', { stage: placeOf(stage) })}</h2>
           {score}
-          {next === 'nextOpen' ? <p>{t('explore.stage.nextOpen', { stage: nextStage?.stage ?? stage + 1 })}</p> : next ? <p>{waitingText(t, next, wctx)}</p> : null}
+          {next === 'nextOpen' ? <p>{t('explore.stage.nextOpen', { stage: nextStage ? placeOf(nextStage.stage) : placeOf(stage) + 1 })}</p> : next ? <p>{waitingText(t, next, wctx)}</p> : null}
           <div class="explore-section__row">
             {next === 'nextOpen' && nextStage && (
-              <button type="button" class="kth-btn kth-btn--primary explore-btn" onClick={() => nav.replace(routeTo.stage(badgeKey, level, nextStage.stage))}>{t('explore.stage.startNext', { stage: nextStage.stage })}</button>
+              <button type="button" class="kth-btn kth-btn--primary explore-btn" onClick={() => nav.replace(routeTo.stage(badgeKey, level, nextStage.stage))}>{t('explore.stage.startNext', { stage: placeOf(nextStage.stage) })}</button>
             )}
             {toBadge}
           </div>

@@ -44,9 +44,9 @@ export function AwardScreen({ ctl, nav, badgeKey, level, score, questions, parts
         <h2 class="explore-award__title" tabIndex={-1} ref={heading}>{t(`explore.award.earned${lv}`)}</h2>
         <p class="explore-award__badge">{name}</p>
         {score !== undefined && questions !== undefined && <p>{t('explore.award.score', { score, questions })}</p>}
-        {(parts !== undefined && parts > 0) || goingAgain ? (
+        {(parts !== undefined && parts > 1) || goingAgain ? (
           <ul class="explore-award__facts">
-            {parts !== undefined && parts > 0 && <li>{t('explore.award.parts', { count: parts })}</li>}
+            {parts !== undefined && parts > 1 && <li>{t('explore.award.parts', { count: parts })}</li>}
             {goingAgain && <li>{t('explore.award.goingAgain')}</li>}
           </ul>
         ) : null}

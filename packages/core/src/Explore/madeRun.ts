@@ -238,6 +238,11 @@ export function arrangeStep(step: Pick<StepDef, 'stage' | 'recipe'>, q: { writte
     const isOrder = (x: PlayQuestion) => x.maker === 'order';
     return [...q.made.filter(isOrder), ...orderQuestions([...q.written, ...q.made.filter((x) => !isOrder(x))], seed)];
   }
+  if (step.stage === 'verses') {
+    // The letters of every verse first, then the whole verses from slips.
+    const slips = (x: PlayQuestion) => x.form === 'slips';
+    return [...orderQuestions([...q.written, ...q.made.filter((x) => !slips(x))], seed), ...orderQuestions(q.made.filter(slips), seedFrom(seed, 1))];
+  }
   return [...orderQuestions(q.missed, seed), ...orderQuestions([...q.written, ...q.made], seedFrom(seed, 1))];
 }
 

@@ -198,6 +198,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   };
   const skipBroken = () => { if (!r) return; r.answer({ firstTry: false }); advance(); };
 
+  const textTab: StudyTab = step.stage === 'verses' ? 'keyVerses' : 'passage';
   const openStudy = (tab: StudyTab) => {
     // Only an open question behind the sheet is flagged: the opening card and the end screen flag nothing.
     const flagged = playing && started && !!q && !answered;
@@ -229,7 +230,8 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
           <span class="explore-stephead__section">{sectionName}</span>
           <h1 class="explore-stephead__step" tabIndex={-1}>{stepName}</h1>
         </div>
-        <button type="button" class="kth-btn explore-stephead__study" ref={studyBtn} data-fk="study" onClick={() => openStudy(step.stage === 'outline' ? 'outline' : step.stage === 'verses' ? 'keyVerses' : 'passage')}>{t('explore.step.study')}</button>
+        {/* "I know this part" is answered without help. */}
+        {mode === 'testout' ? null : <button type="button" class="kth-btn explore-stephead__study" ref={studyBtn} data-fk="study" onClick={() => openStudy(step.stage === 'outline' ? 'outline' : textTab)}>{t('explore.step.study')}</button>}
       </div>
       {bar !== null && counter ? (
         <div class="explore-stepprogress">
@@ -260,7 +262,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
       {...(o.reason ? { reason: o.reason } : {})} {...(o.best !== undefined ? { best: o.best } : {})} {...(o.perfect ? { perfect: true } : {})}
       {...(o.start ? { onStart: o.start } : {})} {...(o.again ? { onPlayAgain: o.again } : {})}
       {...(o.know ? { onKnow: () => nav.replace(here('testout')) } : {})}
-      onReadHere={() => openStudy('passage')} onOpenBible={() => openBible()}
+      onReadHere={() => openStudy(textTab)} onOpenBible={() => openBible()}
     />
   );
 
@@ -268,7 +270,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
     case 'loading': return shell(<p role="status" class="explore-section__note">{t('explore.step.loading')}</p>);
     case 'saving': return shell(<p role="status" class="explore-section__note">{t('explore.step.loading')}</p>);
     case 'error': return message(t('explore.step.loadError'), 'alert', <button type="button" class="kth-btn kth-btn--primary" onClick={() => setAttempt((n) => n + 1)}>{t('explore.step.retry')}</button>);
-    case 'saveFailed': return message(t('explore.step.saveFailed'), 'alert');
+    case 'saveFailed': return message(t('explore.step.saveFailed'), 'alert', run.current ? <button type="button" class="kth-btn kth-btn--primary" onClick={() => void finish(run.current!, false)}>{t('explore.step.retry')}</button> : undefined);
     case 'afterOthers': return shell(card({ reason: t('explore.section.checkAfterOthers') }));
     case 'held': return shell(card({ reason: stage.waiting ? waitingText(t, stage.waiting, ctx) : t('explore.step.heldTitle') }));
     case 'finished': {
@@ -318,6 +320,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
           <button type="button" class="kth-btn kth-btn--ghost" data-fk="start-over" onClick={() => void startOver()}>{t('explore.step.startOver')}</button>
         </div>
       ) : null}
+      {r.info()?.returning && !answered ? <p class="explore-section__note explore-step__again" data-fk="again">{t('explore.step.again')}</p> : null}
       <div class="explore-section__card explore-player" ref={area}>
         {blank ? (
           <div class="explore-section__missing">

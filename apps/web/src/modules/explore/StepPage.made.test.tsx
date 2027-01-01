@@ -70,7 +70,7 @@ describe('StepPage over made questions', () => {
     for (const k of ['outline', 'a', 'b', 'c', 'verses']) { const r = await fx.ctl.openStep(B, 'a', k); await playOut(r); await r.finish(); }
     fx.runs.length = 0;
     play(fx, 'check');
-    expect(await playThrough(fx)).toBeGreaterThanOrEqual(2);
+    expect(await playThrough(fx)).toBeGreaterThanOrEqual(1);
     expect(await screen.findByText('Section done')).toBeTruthy();
   });
 

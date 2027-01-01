@@ -119,7 +119,7 @@
         "chooseOnly": "‏{choose, plural, one {# section} other {# sections}} of your choice‏",
         "eachGroup": "‏, at least {min} from each group‏",
         "group": "‏, at least {min} from {group}‏",
-        "review": "‏ and a {minutes} minute review‏",
+        "review": "‏, then a {minutes} minute review‏",
         "sentence": "‏{head}{groups}{review}.‏"
       },
       "doneOf": "‏{done} of {total} done‏",
@@ -201,7 +201,7 @@
       "startSectionReview": "‏Review‏",
       "allDone": "‏Every step is done.‏",
       "stepFallback": "‏Step {n}‏",
-      "checkAfterOthers": "‏The section check opens after the other steps.‏",
+      "checkAfterOthers": "‏The Review opens after the other steps.‏",
       "needsAll": "‏All {total, plural, one {# step is} other {# steps are}} needed. {done} of {total} done.‏",
       "study": "‏Study‏",
       "closerLabel": "‏A closer look‏",
@@ -288,14 +288,14 @@
       "stageNotPassed": "‏Most of it is there. {count, plural, one {One part} other {# parts}} to go over again: {names}. The questions on them open {when}.‏",
       "stageNotPassedOpen": "‏Most of it is there. {count, plural, one {One part} other {# parts}} to go over again: {names}.‏",
       "stageLocked": {
-        "sections": "‏The badge review opens when the sections are done.‏",
-        "reviews": "‏The badge review opens when the section reviews are done.‏",
+        "sections": "‏The review opens when the sections are done.‏",
+        "reviews": "‏The review opens when the section reviews are done.‏",
         "previous": "‏This part opens when the one before it is passed.‏",
         "level": "‏This opens when the earlier level is earned.‏"
       }
     },
     "q": {
-      "right": "‏Right‏",
+      "right": "‏Correct‏",
       "notQuite": "‏Not quite‏",
       "answerLine": "‏The answer: {answer}‏",
       "announceRight": "‏Right‏",
@@ -379,6 +379,7 @@
       "replayNote": "‏Playing again: your best score stays unless you beat it.‏",
       "testoutNote": "‏Eight questions. Seven right on the first try finishes this step.‏",
       "next": "‏Next‏",
+      "again": "‏Once more: this one came back.‏",
       "announce": "‏Question {n} of {total}‏",
       "heldTitle": "‏This step opens later‏",
       "toSection": "‏Back to the section‏",

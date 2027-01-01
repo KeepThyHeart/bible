@@ -177,9 +177,10 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
   } else if (step.stage === 'verses') {
     const key = store.list(env.section.keyVerses);
     const memory = step.recipe === 'memory';
-    const blanks = (help: BlankHelp) => (v: Verse) => blanksQ(m, null, i.help ?? help, [v]);
+    // Shown beside another key verse is no reason to leave one out here.
+    const blanks = (help: BlankHelp) => (v: Verse) => { m.stepContext.clear(); return blanksQ(m, null, i.help ?? help, [v]); };
     // The second variant when it is free, else the first free one.
-    const slip = (variant: number) => (v: Verse) => slipsQ(m, null, [v], variant) ?? slipsQ(m, null, [v]);
+    const slip = (variant: number) => (v: Verse) => { m.stepContext.clear(); return slipsQ(m, null, [v], variant) ?? slipsQ(m, null, [v]); };
     for (const f of memory ? [blanks('more'), slip(2)] : [blanks('tap'), slip(1)]) for (const v of key) add(f(v));
     // A key verse that cannot be cut into slips is asked with more words hidden.
     for (const v of key) if (size() < STEP.least) add(blanks('more')(v));
@@ -202,12 +203,12 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
       for (const v of env.section.steps?.some((s) => s.stage === 'verses') ? store.list(env.section.keyVerses) : []) m.noAsk.add(v.id);
       for (const v of m.verses) if ([1, 2, 3].some((n) => m.used.has(`blanks-tap:${v.id}:${n}`)) || rangesContain(m.told, v.id)) m.noAsk.add(v.id);
     }
-    if (step.stage === 'check') for (const id of m.filled) m.noAsk.add(id);
+    m.once = step.stage === 'know' || step.stage === 'check';
     m.noRepeat = true;
     turn(recipe, range, help);
     m.noRepeat = false;
     // A part of few verses: the key verses after all, then the verses around it.
-    if (step.stage === 'know' && size() < STEP.least + 2) { m.noAsk = new Set(m.filled); turn(recipe, range, help, STEP.least + 2); }
+    if (step.stage === 'know' && size() < STEP.least + 2) { m.noAsk.clear(); turn(recipe, range, help, STEP.least + 2); }
     if (size() < STEP.least) turn(recipe, range, help, STEP.least);
     if (size() < STEP.least && step.stage !== 'check') turn(RECIPES.order, env.section.ranges, help, STEP.least + 1);
   }

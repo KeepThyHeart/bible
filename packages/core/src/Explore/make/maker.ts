@@ -114,6 +114,8 @@ export class Maker {
   /** Verses filled in so far in this section, and whether a verse much like one of them is left out (see `repeats`). */
   readonly filled: number[] = [];
   noRepeat = false;
+  /** Each verse is filled in once. */
+  once = false;
   /** Numbers the step's title tells: not asked in it. */
   titleNumbers: ReadonlySet<number> = new Set();
   /** Verses with words run together at a supplied span: no text maker uses them. */

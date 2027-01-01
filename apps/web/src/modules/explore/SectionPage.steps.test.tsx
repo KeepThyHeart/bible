@@ -54,7 +54,7 @@ describe('SectionPage with steps', () => {
     const seen = (await fx.ctl.resumeInfo(B, 'a'))!;
     expect(within(two!).getByText(`${seen.position} of ${seen.total}`)).toBeTruthy();
     expect(check!.querySelector('[data-mark="waiting"]')).toBeTruthy();
-    expect(within(check!).getByText('The section check opens after the other steps.')).toBeTruthy();
+    expect(within(check!).getByText('The Review opens after the other steps.')).toBeTruthy();
     // Every row opens, a waiting one too.
     expect(check!.querySelector('button')).toBeTruthy();
     expect(screen.getByText('All 3 steps are needed. 1 of 3 done.')).toBeTruthy();

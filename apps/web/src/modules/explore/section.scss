@@ -73,6 +73,8 @@
 // The question player. Practice's own Submit / Done+Next bars and this wrapper's bar stay reachable.
 .explore-player {
   display: grid;
+  // The one column is never wider than the card, whatever its widest line wants.
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--kth-space-3);
   min-inline-size: 0;
 

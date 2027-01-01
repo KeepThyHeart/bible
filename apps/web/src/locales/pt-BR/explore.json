@@ -201,7 +201,7 @@
       "startSectionReview": "Revisar",
       "allDone": "Todos os passos estão concluídos.",
       "stepFallback": "Passo {n}",
-      "checkAfterOthers": "A verificação da seção abre depois dos outros passos.",
+      "checkAfterOthers": "A revisão abre depois dos outros passos.",
       "needsAll": "Todos os passos são necessários ({total}). {done} de {total} concluídos.",
       "study": "Estudo",
       "closerLabel": "Um olhar mais de perto",
@@ -295,7 +295,7 @@
       }
     },
     "q": {
-      "right": "Certo",
+      "right": "Correto",
       "notQuite": "Não exatamente",
       "answerLine": "A resposta: {answer}",
       "announceRight": "Certo",
@@ -379,6 +379,7 @@
       "replayNote": "Jogando de novo: sua melhor pontuação permanece, a menos que você a supere.",
       "testoutNote": "Oito perguntas. Sete certas na primeira tentativa concluem este passo.",
       "next": "Próxima",
+      "again": "Mais uma vez: esta pergunta voltou.",
       "announce": "Pergunta {n} de {total}",
       "heldTitle": "Este passo abre mais tarde",
       "toSection": "Voltar para a seção",

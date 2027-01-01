@@ -196,7 +196,7 @@ describe('StepPage', () => {
   it('the check before the other steps says it opens after them', async () => {
     const fx = await fixture();
     view(fx, makeNav(), 'check');
-    expect(await screen.findByText('The section check opens after the other steps.')).toBeTruthy();
+    expect(await screen.findByText('The Review opens after the other steps.')).toBeTruthy();
   });
 
   it('a step this language cannot play finishes quietly and moves on', async () => {

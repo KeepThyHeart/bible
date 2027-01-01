@@ -115,7 +115,7 @@ export interface ExploreQuestionLabels {
 }
 
 export const DEFAULT_EXPLORE_QUESTION_LABELS: ExploreQuestionLabels = {
-  right: 'Right',
+  right: 'Correct',
   notQuite: 'Not quite',
   correctAfterMiss: 'Correct',
   missedWords: 'The marked words took another try.',

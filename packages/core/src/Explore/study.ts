@@ -11,6 +11,8 @@ export interface StudyModel {
   keyVerses: VerseRange[];
   /** Passages elsewhere that the Connections step asks about. */
   connected: VerseRange[];
+  /** The open step asks about those passages. */
+  connectedCurrent: boolean;
 }
 
 export function buildStudy(b: ExploreBadge, sec: SectionDef, content: SectionContent | null, step?: string): StudyModel {
@@ -24,5 +26,7 @@ export function buildStudy(b: ExploreBadge, sec: SectionDef, content: SectionCon
   const parts: StudyPart[] = know.length
     ? know.map((s) => { const title = b.strings.steps[`${sec.key}/${s.key}`]?.title; return { key: s.key, ...(title ? { title } : {}), ranges: s.ranges, current: s.key === step }; })
     : sec.ranges.map((r, i) => ({ key: `p${i}`, ranges: [r], current: false }));
-  return { listType: content?.list?.type ?? 'events', outline, parts, keyVerses: sec.keyVerses, connected: sec.connected ?? [] };
+  const connected = sec.connected ?? [];
+  const connectedCurrent = connected.length > 0 && (sec.steps ?? []).some((s) => s.key === step && s.stage === 'connect');
+  return { listType: content?.list?.type ?? 'events', outline, parts, keyVerses: sec.keyVerses, connected, connectedCurrent };
 }

@@ -5,6 +5,7 @@
  *  - A section row counts only when one of the section's step rows is as old as it or older. The older activity flow wrote section rows
  *    with no steps behind them; the first step finished later must not turn such a section into a finished one.
  *  - A step that took the place of earlier ones (`was`) is done when all of them were, with their scores together.
+ *  - A place left in a step of earlier content cannot be taken up again: it is not read.
  *  - A section that was finished stays finished when its steps are laid out anew: all its steps of today show as done.
  */
 import { ms } from './rules';
@@ -39,6 +40,12 @@ export function carryOver(defs: readonly BadgeDef[], progress: ExploreProgress):
   for (const k of sectionRowsWithoutSteps(defs, progress)) progress.sections.delete(k);
   for (const def of defs) for (const s of def.sections) {
     const finished = progress.sections.get(sectionKey(def.key, s.key));
+    if (s.steps?.length && s.revision !== undefined) {
+      for (const k of [sectionKey(def.key, s.key), ...s.steps.map((st) => stepKey(def.key, s.key, st.key))]) {
+        const row = progress.resume.get(k);
+        if (row && row.revision !== s.revision) progress.resume.delete(k);
+      }
+    }
     for (const st of s.steps ?? []) {
       const key = stepKey(def.key, s.key, st.key);
       const old = (st.was ?? []).map((w) => stepKey(def.key, s.key, w));

@@ -17,7 +17,7 @@ import type { StagePart, StageState } from './pacing';
 import type { PlayAnswer, PlayQuestion } from './play';
 import { nextLevel, summarize } from './rules';
 import { Once, drawSectionQuestions, questionsFor, seedOfSection, writeOpts } from './runSupport';
-import { drawMadeReview, drawMadeStage, isMadeSection } from './madeRun';
+import { drawMadeReview, drawMadeStage, isMadeSection, questionsByIds } from './madeRun';
 import type { RunHost } from './runSupport';
 import type { Feedback } from './steps';
 import { reshuffle } from './steps/session';
@@ -263,7 +263,7 @@ export class StageRun {
   private queueResume(): void {
     const h = this.host;
     const b = h.badge(this.badge)!;
-    const row = { step: `stage:${this.where}`, seed: this.seed, revision: b.def.version, bible: h.translation(), done: this.answers.map((x) => [x.id, x.right ? 1 : 0] as [string, 0 | 1]) };
+    const row = { step: `stage:${this.where}`, seed: this.seed, revision: b.def.version, bible: h.translation(), done: this.answers.map((x) => [x.id, x.right ? 1 : 0] as [string, 0 | 1]), ids: this.qs.map((x) => x.id) };
     h.progress.resume.set(`${this.badge}/${this.where}`, { ...row, at: h.nowIso(), ...(h.testing ? { test: true as const } : {}) });
     this.chain = this.chain.then(() => h.store.saveResume(this.badge, this.where, row, writeOpts(h))).catch(() => { /* best effort */ });
   }
@@ -385,6 +385,11 @@ export async function openStageRun(h: RunHost, badgeKey: string, level: number, 
   const reviewNo = (((stage - 1) % 3) + 1) as 1 | 2 | 3;
   const per = new Map<string, StageQ[]>();
   if (chosen.length > 0 && chosen.every(isMadeSection)) {
+    // A try left part-way asks the very questions it began with: what was missed since then would draw others.
+    if (resumeOk && row!.ids?.length) {
+      const same = await stageByIds(h, b, chosen, row!.ids, seed);
+      if (same) return new StageRun(h, badgeKey, level, stage, st.def.mix, st.def.minutes, [...new Set(same.map((x) => x.section))], same, seed, practise, row!.done.length > 0, row!.done);
+    }
     // The app-made content model: one call draws the whole stage over the chosen sections.
     // Several stages share a level's content out between them; a single one draws from all of it.
     const part = (lvl.stages?.length ?? 0) > 1 ? ((reviewNo - 1) as 0 | 1 | 2) : undefined;
@@ -397,7 +402,7 @@ export async function openStageRun(h: RunHost, badgeKey: string, level: number, 
     const rows = drawn.filter((d) => { const id = `${d.section}/${d.q.id}`; if (seen.has(id)) return false; seen.add(id); return true; }).map((d) => ({ q: d.q, section: d.section, id: `${d.section}/${d.q.id}` }));
     const ordered = split || st.def.mix === 'mixed' || st.def.mix === 'star' ? shuffled(rows, mulberry32(seedFrom(seed, 3))) : rows;
     if (ordered.length === 0) throw new Error('No questions can be made for this stage.');
-    return new StageRun(h, badgeKey, level, stage, st.def.mix, st.def.minutes, [...new Set(ordered.map((x) => x.section))], ordered, seed, practise, resumeOk && row!.done.length > 0, resumeOk ? row!.done : []);
+    return new StageRun(h, badgeKey, level, stage, st.def.mix, st.def.minutes, [...new Set(ordered.map((x) => x.section))], ordered, seed, practise, false);
   }
   for (const s of chosen) {
     const content: SectionContent | null = await h.sectionContent(badgeKey, s.key);
@@ -420,6 +425,19 @@ export async function openStageRun(h: RunHost, badgeKey: string, level: number, 
   } else ordered = shuffled([...per.values()].flat(), rng);
   if (ordered.length === 0) throw new Error('No questions can be made for this stage.');
   return new StageRun(h, badgeKey, level, stage, st.def.mix, st.def.minutes, [...per.keys()], ordered, seed, practise, resumeOk && row!.done.length > 0, resumeOk ? row!.done : []);
+}
+
+/** The questions of a stored try by their ids (`section/question`), in order; null when one of them cannot be made now. */
+async function stageByIds(h: RunHost, b: ExploreBadge, sections: readonly SectionDef[], ids: readonly string[], seed: number): Promise<StageQ[] | null> {
+  const made = new Map<string, StageQ>();
+  for (const s of sections) {
+    const own = ids.filter((id) => id.startsWith(`${s.key}/`)).map((id) => id.slice(s.key.length + 1));
+    const content = own.length ? await h.sectionContent(b.def.key, s.key) : null;
+    if (!content) continue;
+    for (const q of await questionsByIds(h, b, s, content, own, seedFrom(seed, 6))) made.set(`${s.key}/${q.id}`, { q, section: s.key, id: `${s.key}/${q.id}` });
+  }
+  const out = ids.map((id) => made.get(id));
+  return out.every((x): x is StageQ => !!x) ? out : null;
 }
 
 /** The award of a level, from its passed stage rows (every stage of the level, in order). */

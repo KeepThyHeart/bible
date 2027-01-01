@@ -132,7 +132,7 @@ export class StepRun {
   current(): PlayQuestion | null { return this.session.current(); }
   /** `returning`: the question was shown before in this run. */
   info(): { returning: boolean } | null { return this.session.info(); }
-  /** "question 7 of 13": the total is fixed at open; returns do not move it. `done`: distinct questions answered. */
+  /** "question 7 of 13": the total is fixed at open; returns do not move it. `done`: questions that will not come back. */
   counter(): { position: number; total: number; done: number } { return this.session.counter(); }
   result(): StepResult { return this.session.result(); }
 
@@ -189,6 +189,8 @@ export class StepRun {
     const r = this.session.result();
     out.right = r.ownRight; out.asked = r.ownAsked; out.score = r.score; out.perfect = r.perfect;
     const skipped = h.skippedKeys(this.badge);
+    // The best of today's step may come from the earlier steps it replaced, which the store does not know.
+    const beats = (score: number) => before === undefined || score > before;
 
     if (this.mode === 'testout') {
       const res = evaluateTestOut((this.session as SetSession).results());
@@ -198,7 +200,7 @@ export class StepRun {
         const wrote = await this.once.run('step', () => h.store.finishStep(this.badge, this.def, this.step, b.def.version, 'tested', { ...wo, skipped, done: h.progress.steps.keys() }));
         out.newStep = wrote.step; out.sectionDone = wrote.section;
         const t = testedScore(res.right, res.total);
-        out.raised = await this.once.run('best', () => h.store.saveBest(this.badge, this.section, this.step, t.right, t.asked, wo));
+        out.raised = beats(t.score) && await this.once.run('best', () => h.store.saveBest(this.badge, this.section, this.step, t.right, t.asked, wo));
       }
       await this.recordMisses(r);
     } else {
@@ -206,7 +208,7 @@ export class StepRun {
         const wrote = await this.once.run('step', () => h.store.finishStep(this.badge, this.def, this.step, b.def.version, 'played', { ...wo, skipped, done: h.progress.steps.keys() }));
         out.newStep = wrote.step; out.sectionDone = wrote.section;
       }
-      out.raised = await this.once.run('best', () => h.store.saveBest(this.badge, this.section, this.step, r.ownRight, r.ownAsked, wo));
+      out.raised = beats(r.score) && await this.once.run('best', () => h.store.saveBest(this.badge, this.section, this.step, r.ownRight, r.ownAsked, wo));
       const prev = h.progress.runs.get(sKey);
       await this.once.run('run', () => h.store.saveRun(this.badge, this.section, this.step, { n: (prev?.n ?? 0) + 1, last: this.meta.ids }, wo));
       if (this.mode === 'normal') {

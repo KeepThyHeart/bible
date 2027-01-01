@@ -41,7 +41,6 @@ describe('what a level needs', () => {
     expect(needs(d, ['s1', 's2', 's6', 's7']).percent).toBe(99); // never 100 before the award
   });
 
-  // Suspected bug in needs.ts: percent takes the three best electives whatever their group, so it reads 99 while `done` says 3 of 4.
   it('percent follows the places a group keeps, not just any three electives', () => {
     // Three of four sections count: the other group's place is still open.
     expect(needs(def(), ['s1', 's2', 's3', 's4']).percent).toBeLessThan(99);

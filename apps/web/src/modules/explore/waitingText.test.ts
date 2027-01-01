@@ -25,7 +25,7 @@ describe('waitingText', () => {
       .toBe('Most of it is there. 2 parts to go over again: The fall and Joseph. The questions on them open tomorrow.');
     expect(say({ kind: 'stageNotPassed', level: 1, stage: 1, weak: ['fall'] }))
       .toBe('Most of it is there. One part to go over again: The fall.');
-    expect(say({ kind: 'stageLocked', level: 1, stage: 1, reason: 'sections' })).toBe('The badge review opens when the sections are done.');
+    expect(say({ kind: 'stageLocked', level: 1, stage: 1, reason: 'sections' })).toBe('The review opens when the sections are done.');
     expect(say({ kind: 'stageLocked', level: 1, stage: 2, reason: 'previous' })).toBe('This part opens when the one before it is passed.');
   });
 

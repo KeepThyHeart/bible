@@ -21,13 +21,13 @@
  *     { type: 'review', section, n }                     // a section review that is due
  *     { type: 'stage', level, stage }                    // an open badge review stage
  *
- * Continue goes to: a half-finished step; else the next step of the section in progress; else the first
- * step of the next section; else a due review; else the stage that is open. A section check held by the
- * daily limit is skipped.
+ * Continue goes to: a half-finished step; then, once the level has the sections it needs, the stage that is open or a due
+ * review; else the next step of the section in progress; else the first step of the next section; else a due review; else the stage
+ * that is open. A section check held by the daily limit is skipped.
  */
 import { checkStepOpen, deviceTz, sectionReviewsDue, stageStatus } from './pacing';
 import type { Clock, TzOffset } from './pacing';
-import { continueSection, nextLevel, nextSections, playableSteps, sortedLevels, summarize } from './rules';
+import { continueSection, levelReadiness, nextLevel, nextSections, playableSteps, sortedLevels, summarize } from './rules';
 import { stepKey } from './types';
 import type { BadgeDef, ExploreProgress, LevelDef, LevelNo, SectionDef, StepDef } from './types';
 import { sectionPlaces, stepPlace } from './places';
@@ -118,6 +118,16 @@ export function badgePath(def: BadgeDef, progress: ExploreProgress, now: Clock, 
     .sort((a, b) => Date.parse(b.row.at) - Date.parse(a.row.at));
   const latest = places[0];
   if (latest) target = { type: 'step', section: latest.section, step: latest.step, resume: true };
+  const dueReview = (): ContinueTarget | null => {
+    const due = sectionReviewsDue(def, progress, now, testing, tz).sections.map((s) => ({ s, r: s.reviews.find((x) => x.state === 'due') })).filter((x) => x.r)
+      .sort((a, b) => a.r!.dueDay - b.r!.dueDay)[0];
+    return due ? { type: 'review', section: due.s.section, n: due.r!.n } : null;
+  };
+  const openStage = (): ContinueTarget | null => {
+    const open = statuses.find((s) => s.state === 'open');
+    return open ? { type: 'stage', level: lvl.level, stage: open.stage } : null;
+  };
+  if (!target && levelReadiness(def, lvl, progress, sum).ready) target = openStage() ?? dueReview();
   if (!target) {
     const cur = continueSection(def, sum);
     target = cur ? targetIn(cur) : null;
@@ -128,15 +138,6 @@ export function badgePath(def: BadgeDef, progress: ExploreProgress, now: Clock, 
       if (target) break;
     }
   }
-  if (!target) {
-    const rev = sectionReviewsDue(def, progress, now, testing, tz);
-    const due = rev.sections.map((s) => ({ s, r: s.reviews.find((x) => x.state === 'due') })).filter((x) => x.r)
-      .sort((a, b) => a.r!.dueDay - b.r!.dueDay)[0];
-    if (due) target = { type: 'review', section: due.s.section, n: due.r!.n };
-  }
-  if (!target) {
-    const open = statuses.find((s) => s.state === 'open');
-    if (open) target = { type: 'stage', level: lvl.level, stage: open.stage };
-  }
+  target ??= dueReview() ?? openStage();
   return { level: lvl.level, items, continue: target };
 }
