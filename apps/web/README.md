@@ -147,13 +147,15 @@ a public deployment:
 
 `features.timeline` and `features.quiz` (both off by default) show the Timeline and Quiz tabs. The Quiz tab needs an installed `quiz` module; the web app keeps quiz progress in memory only and saves nothing in the browser.
 
+**Reading plans** (`features.readingPlans`) are **on by default**; `false` switches them off. The desktop app's "Listen on phone" links open them at `#/@plans`. To *listen* to a plan the site also needs `features.audio: true`, with recordings, a speech engine or both (see [Audio Bible](docs/features/audio.md)); without audio a plan is for reading, and the page has no Listen button.
+
 #### Release profile: which modules exist at all (`BIBLE_RELEASE_PROFILE`)
 
 Like the desktop's `release-profiles.json`, the web has an allowlist of feature-module ids, in `server/releaseProfiles.ts`. A module not on the active profile, including any module added later, is off: the server does not load it, and `/api/config` sends the list as `modules.enabledOnly`, so the browser switches off every client module not on it. A listed module still needs its own feature flag, and `featureModules` (below) can still switch it off; neither can switch on a module the profile leaves out.
 
 | Profile | Modules |
 |---|---|
-| `base` | what the web shipped in 1.0.1: `host-panes`, `host-ui`, `downloads`, `notifications`, `similar`, `present`, `games`, `word-study`, `xref-graph`, `measures`, `keyword-marks`, `genealogy`, `timeline`, `quiz`, `audio`, `usage-stats`. Not yet: `annotations`, `memory`, `accounts`. |
+| `base` | what the web shipped in 1.0.1: `host-panes`, `host-ui`, `downloads`, `notifications`, `similar`, `present`, `games`, `word-study`, `xref-graph`, `measures`, `keyword-marks`, `genealogy`, `timeline`, `quiz`, `audio`, `usage-stats`; and since then `reading-plans`. Not yet: `annotations`, `memory`, `accounts`. |
 | `full` | every module |
 
 `BIBLE_RELEASE_PROFILE` picks one. Unset, it is `base` when `NODE_ENV=production` (every real deployment, see `deploy/systemd/kth-web.service`) and `full` otherwise (development, the end-to-end suites). An unknown name falls back to `base`. A test site that should show unreleased modules (accounts, for example) sets `BIBLE_RELEASE_PROFILE=full`. To ship a module on the web, add its id to `base`.
@@ -165,6 +167,7 @@ Each site reads its own `data/site-config.json` at server start, so a public sit
 | Id | Feature |
 |---|---|
 | `word-study`, `keyword-marks`, `present`, `games`, `xref-graph`, `measures`, `similar`, `notifications`, `downloads`, `memory` | no flag of their own: on unless `false` here |
+| `reading-plans` | also behind `features.readingPlans` (on by default) |
 | `timeline`, `quiz`, `genealogy`, `audio` | also behind `features.<id>` (off by default); `genealogy` also needs `features.tagGraph` |
 
 - Only `false` does anything. It switches the module off completely: its API routes are not mounted and its panes, header buttons, settings tabs and menu items do not appear (the server lists it in `/api/config` `modules.disabled`, which the browser obeys, including for client-only modules).

@@ -22,7 +22,7 @@ export type EnabledModules = '*' | readonly string[];
 export const WEB_RELEASE_PROFILES: Readonly<Record<string, { readonly enabledModules: EnabledModules }>> = {
   full: { enabledModules: '*' },
   base: {
-    // What the web shipped in 1.0.1 (flagged ones stay behind their flags). Left out on
+    // What the web shipped in 1.0.1 (flagged ones stay behind their flags), and Reading plans. Left out on
     // purpose until they ship: `annotations`, `memory` and `accounts` (the web stays
     // read-only until accounts).
     enabledModules: [

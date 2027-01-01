@@ -59,7 +59,7 @@
     },
     "featureModules": {
       "type": "object",
-      "description": "Switch web feature modules off for this site, in every NODE_ENV (production included). Module id -> boolean. Only false does anything: it turns the module off completely (its routes are not mounted, and its panes, header buttons, settings tabs and menu items do not appear). true or an omitted id keeps the module's normal behaviour; it never bypasses the module's feature flag (see \"features\") or requirements (genealogy needs tagGraph). Ids: word-study, keyword-marks, present, games, xref-graph, measures, similar, notifications, downloads, timeline, quiz, genealogy, audio, memory. Non-boolean values are ignored with a warning; unknown ids are warned about. The BIBLE_MODULES environment variable still wins in development.",
+      "description": "Switch web feature modules off for this site, in every NODE_ENV (production included). Module id -> boolean. Only false does anything: it turns the module off completely (its routes are not mounted, and its panes, header buttons, settings tabs and menu items do not appear). true or an omitted id keeps the module's normal behaviour; it never bypasses the module's feature flag (see \"features\") or requirements (genealogy needs tagGraph). Ids: word-study, keyword-marks, present, games, xref-graph, measures, similar, notifications, downloads, timeline, quiz, genealogy, audio, memory, reading-plans. Non-boolean values are ignored with a warning; unknown ids are warned about. The BIBLE_MODULES environment variable still wins in development.",
       "additionalProperties": { "type": "boolean" },
       "examples": [{ "word-study": false, "keyword-marks": false, "present": false, "games": false, "xref-graph": false, "measures": false }]
     },
@@ -86,6 +86,11 @@
           "type": "boolean",
           "description": "Show the Quiz tab (questions on a passage). Without an installed quiz module the tab says none is installed. The web app saves no quiz progress.",
           "default": false
+        },
+        "readingPlans": {
+          "type": "boolean",
+          "description": "Reading plans: choose a plan or open a link from the desktop app, and keep a place in this browser. On unless false. Listening to a plan also needs audio.",
+          "default": true
         },
         "semanticSearch": {
           "type": "boolean",

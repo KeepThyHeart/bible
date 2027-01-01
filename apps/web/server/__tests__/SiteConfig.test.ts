@@ -272,6 +272,16 @@ describe('SiteConfig', () => {
     const write = (features: unknown) =>
       writeFileSync(join(tempDir, 'site-config.json'), JSON.stringify({ features }));
 
+    it('reading plans are on for a production site that does not mention them, and can be switched off', () => {
+      vi.stubEnv('NODE_ENV', 'production');
+      try {
+        write({ audio: true });
+        expect(new SiteConfig(tempDir).getClientConfig().features).toMatchObject({ readingPlans: true, audio: true, recite: false, accounts: false });
+        write({ readingPlans: false });
+        expect(new SiteConfig(tempDir).isEnabled('readingPlans')).toBe(false);
+      } finally { vi.unstubAllEnvs(); }
+    });
+
     afterEach(() => {
       delete process.env.BIBLE_FEATURE_FLAGS;
       vi.unstubAllEnvs();
