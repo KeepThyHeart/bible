@@ -34,8 +34,9 @@ import { studyStore } from './stores/studyStore';
 import { MAX_CHAPTERS } from './constants';
 import { settingsStore, pxToRem } from './stores/settingsStore';
 import { useStore } from './hooks/useStore';
-import { openApp, studyShouldIgnoreBack } from './host/appHost';
-import { clearReturnNote, getReturnNote } from './host/returnTo';
+import { studyShouldIgnoreBack } from './host/appHost';
+import { getReturnNote } from './host/returnTo';
+import { returnToApp } from './host/returnToApp';
 import { useAppShared, noteMobileBackPress } from './hooks/useAppShared';
 import { setModalFallback } from './hooks/useModalFocus';
 import { LandscapeThemeMenu } from './LandscapeThemeMenu';
@@ -262,8 +263,7 @@ export function MobileApp({ providers }: MobileAppProps) {
       const onThatPassage = !sentFrom?.at || (tab?.book === sentFrom.at.book && tab?.chapter === sentFrom.at.chapter);
       if (sentFrom && mobileView === 'bible' && onThatPassage) {
         stayInApp();
-        clearReturnNote();
-        void openApp(sentFrom.appId, sentFrom.route);
+        void returnToApp(sentFrom);
         return;
       }
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
-import { appHost, openApp } from './appHost';
+import { appHost } from './appHost';
 import { clearReturnNote, getReturnNote, subscribeReturnNote } from './returnTo';
+import { returnToApp } from './returnToApp';
 import { useReadable } from './useReadable';
 
 /** A strip above the reader with a way back to the app that sent the person here (see `returnTo`). */
@@ -21,7 +22,7 @@ export function ReturnBar() {
   if (!note || activeId === note.appId) return null;
   return (
     <div class="return-bar" role="navigation" aria-label={note.label}>
-      <button type="button" class="return-bar__back" data-testid="return-bar-back" onClick={() => { clearReturnNote(); void openApp(note.appId, note.route); }}>
+      <button type="button" class="return-bar__back" data-testid="return-bar-back" onClick={() => void returnToApp(note)}>
         <i class="fa-solid fa-chevron-left rtl-mirror" aria-hidden="true" />
         <span>{note.label}</span>
       </button>
