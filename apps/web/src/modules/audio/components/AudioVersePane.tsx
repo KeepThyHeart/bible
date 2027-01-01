@@ -154,13 +154,19 @@ export function AudioVersePane({ variant, now = Date.now }: AudioVersePaneProps)
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
+    // In the next frame: a change of layout made inside the observer's own callback is reported as an error ("loop
+    // completed with undelivered notifications", seen when the page turns in Safari).
+    let resized = 0;
     const ro = new ResizeObserver(() => {
-      if (measure()) return; // the spacers changed: the effect below re-centres once they are drawn
-      const id = live.current.playingId;
-      if (id !== null && live.current.ready && !paused()) centre(id, 'auto');
+      cancelAnimationFrame(resized);
+      resized = requestAnimationFrame(() => {
+        if (measure()) return; // the spacers changed: the effect below re-centres once they are drawn
+        const id = live.current.playingId;
+        if (id !== null && live.current.ready && !paused()) centre(id, 'auto');
+      });
     });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => { ro.disconnect(); cancelAnimationFrame(resized); };
   }, [ready]);
 
   // The spacers changed the scrollable range: land the verse being read on the anchor line again.
