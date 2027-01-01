@@ -94,16 +94,22 @@ describe('drag', () => {
   });
   afterEach(() => { restore.forEach((r) => r()); restore = []; });
 
-  const handle = (c: HTMLElement, item: number) => c.querySelector<HTMLElement>(`[data-item="${item}"] .kth-explore-q__handle`)!;
+  /** The words of a card: no grip to aim at. */
+  const handle = (c: HTMLElement, item: number) => c.querySelector<HTMLElement>(`[data-item="${item}"] .kth-explore-q__seq-text`)!;
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  /** Touch: the press that lifts the card. Mouse: the first few pixels. */
+  const lift = (pointerType: string, y: number) => { if (pointerType === 'touch') act(() => { vi.advanceTimersByTime(260); }); else moveTo(y + 5, pointerType); };
   const moveTo = (y: number, pointerType: string) => act(() => { fireEvent.pointerMove(window, { pointerId: 1, pointerType, clientY: y }); });
 
   for (const pointerType of ['touch', 'mouse']) {
-    it(`by the handle (${pointerType}): the row goes where it is dropped, without flipping back, and the move is announced`, () => {
+    it(`anywhere on the card (${pointerType}): the row goes where it is dropped, without flipping back, and the move is announced`, () => {
       const { container } = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={5} />);
       const start = rowOrder(container);
       const item = start[0]!;
       // Grab the first row 20 px below its top, then drag down in small steps to the third place.
       fireEvent.pointerDown(handle(container, item), { pointerId: 1, pointerType, button: 0, clientY: TOP + 20 });
+      lift(pointerType, TOP + 20);
       expect(container.querySelector(`[data-item="${item}"]`)!.className).toContain('--dragging');
       for (let y = TOP + 20; y <= TOP + 20 + 2 * (ROW + GAP); y += 7) moveTo(y, pointerType);
       // Hovering in place does not move it back and forth.
@@ -115,22 +121,40 @@ describe('drag', () => {
       expect(live(container)).toBe('Moved to 3 of 4');
       // And back up to the top.
       fireEvent.pointerDown(handle(container, item), { pointerId: 1, pointerType, button: 0, clientY: TOP + 2 * (ROW + GAP) + 20 });
+      lift(pointerType, TOP + 2 * (ROW + GAP) + 20);
       for (let y = TOP + 2 * (ROW + GAP) + 20; y >= TOP; y -= 9) moveTo(y, pointerType);
       act(() => { fireEvent.pointerUp(window, { pointerId: 1, pointerType, clientY: TOP }); });
       expect(rowOrder(container)[0]).toBe(item);
     });
   }
 
-  it('touch on the text of a row does not drag (the page scrolls there); a mouse drags from anywhere on the row', () => {
+  it('touch: moving before the hold is up is a scroll, not a drag; a mouse needs no hold', () => {
     const { container } = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={5} />);
-    const item = rowOrder(container)[0]!;
-    const text = container.querySelector<HTMLElement>(`[data-item="${item}"] .kth-explore-q__seq-text`)!;
+    const start = rowOrder(container), text = handle(container, start[0]!);
     fireEvent.pointerDown(text, { pointerId: 1, pointerType: 'touch', clientY: TOP + 20 });
+    moveTo(TOP + 40, 'touch');
+    act(() => { vi.advanceTimersByTime(600); });
     expect(container.querySelector('.kth-explore-q__seq-row--dragging')).toBeNull();
+    act(() => { fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'touch' }); });
+    expect(rowOrder(container)).toEqual(start);
     fireEvent.pointerDown(text, { pointerId: 2, pointerType: 'mouse', button: 0, clientY: TOP + 20 });
+    expect(container.querySelector('.kth-explore-q__seq-row--dragging'), 'a press alone is a click').toBeNull();
+    act(() => { fireEvent.pointerMove(window, { pointerId: 2, pointerType: 'mouse', clientY: TOP + 30 }); });
     expect(container.querySelector('.kth-explore-q__seq-row--dragging')).not.toBeNull();
     act(() => { fireEvent.pointerUp(window, { pointerId: 2, pointerType: 'mouse' }); });
     expect(container.querySelector('.kth-explore-q__seq-row--dragging')).toBeNull();
+  });
+
+  it('once a card is lifted the page cannot scroll; before that it can', () => {
+    const { container } = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={5} />);
+    const text = handle(container, rowOrder(container)[0]!);
+    const touchMove = () => { const e = new Event('touchmove', { bubbles: true, cancelable: true }); text.dispatchEvent(e); return e.defaultPrevented; };
+    fireEvent.pointerDown(text, { pointerId: 1, pointerType: 'touch', clientY: TOP + 20 });
+    expect(touchMove()).toBe(false);
+    act(() => { vi.advanceTimersByTime(260); });
+    expect(touchMove()).toBe(true);
+    act(() => { fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'touch' }); });
+    expect(touchMove()).toBe(false);
   });
 
   it('a Check right after a drag counts the dragged order', () => {
@@ -138,10 +162,41 @@ describe('drag', () => {
     const { container } = render(<SequenceQuestion question={seq({ items: ['A one', 'B two'] })} labels={L} onAnswer={onAnswer} seed={1} />);
     expect(rowOrder(container)).toEqual([1, 0]);
     fireEvent.pointerDown(handle(container, 1), { pointerId: 1, pointerType: 'touch', clientY: TOP + 10 });
+    lift('touch', TOP + 10);
     moveTo(TOP + 10 + ROW, 'touch');
     act(() => { fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'touch' }); });
     expect(rowOrder(container)).toEqual([0, 1]);
     fireEvent.click(screen.getByRole('button', { name: L.check }));
     expect(onAnswer).toHaveBeenCalledWith({ firstTry: true });
+  });
+
+  describe('taps on one spot', () => {
+    const arrow = (c: HTMLElement, place: number, dir: 'up' | 'down') => c.querySelectorAll<HTMLElement>('.kth-explore-q__seq-row')[place]!.querySelector<HTMLElement>(`.kth-explore-q__arrow--${dir}`)!;
+    /** A tap on the arrow of the card that lies at `place` now, at that place's middle. */
+    const tap = (c: HTMLElement, place: number, dir: 'up' | 'down', dy = 0) =>
+      act(() => { fireEvent.click(arrow(c, place, dir), { detail: 1, clientX: dir === 'up' ? 26 : 274, clientY: TOP + place * (ROW + GAP) + ROW / 2 + dy }); });
+
+    it('go on moving the card of the first tap, though another card lies under the finger', () => {
+      const { container } = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={5} />);
+      const start = rowOrder(container), item = start[3]!;
+      tap(container, 3, 'up'); tap(container, 3, 'up', 6); tap(container, 3, 'up', -8);
+      expect(rowOrder(container)).toEqual([item, ...start.slice(0, 3)]);
+      expect(container.querySelector(`[data-item="${item}"]`)!.className).toContain('--carried');
+      // At the top another tap does nothing; the neighbor is not moved.
+      tap(container, 3, 'up');
+      expect(rowOrder(container)).toEqual([item, ...start.slice(0, 3)]);
+    });
+
+    it('a tap elsewhere, or after the pause, belongs to the card under the finger', () => {
+      const { container } = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={5} />);
+      const s0 = rowOrder(container);
+      tap(container, 2, 'up');
+      tap(container, 0, 'down');
+      expect(rowOrder(container)).toEqual([s0[2], s0[0], s0[1], s0[3]]);
+      act(() => { vi.advanceTimersByTime(4100); });
+      expect(container.querySelector('.kth-explore-q__seq-row--carried')).toBeNull();
+      tap(container, 0, 'down');
+      expect(rowOrder(container)).toEqual([s0[0], s0[2], s0[1], s0[3]]);
+    });
   });
 });

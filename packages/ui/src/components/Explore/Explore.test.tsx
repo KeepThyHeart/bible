@@ -319,7 +319,8 @@ describe('SequenceQuestion', () => {
       let j = order(container).indexOf(target[k]!);
       while (j > k) {
         const btn = screen.getByRole('button', { name: `Move up: ${target[k]}` });
-        await u.click(btn);
+        btn.focus();
+        await u.keyboard('{Enter}');
         expect(document.activeElement!.closest('li')).toBe(screen.getByRole("button", { name: `Move down: ${target[k]}` }).closest("li"));
         j -= 1;
         expect(live(container)).toBe(`Moved to ${j + 1} of 4`);

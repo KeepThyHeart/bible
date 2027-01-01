@@ -97,6 +97,23 @@ export interface ExploreQuestionLabels {
   slipBack: string;
   scatter: string;
   scattered: string;
+  /** Closes the empty places on the board. */
+  tidy: string;
+  tidied: string;
+
+  // sort
+  /** `{n}`, `{total}`: which card is on top. */
+  sortOf: string;
+  /** Names the buttons of the parts. */
+  sortParts: string;
+  /** `{text}`, `{part}`: a card was put down. */
+  sortPut: string;
+  /** `{text}`: the card that follows. */
+  sortNext: string;
+  /** All cards lie under their parts: what can be done now. */
+  sortReady: string;
+  /** `{text}`, `{part}`: the name of a placed card. */
+  sortTakeBack: string;
 
   // sequence
   /** `{text}` */
@@ -164,11 +181,20 @@ export const DEFAULT_EXPLORE_QUESTION_LABELS: ExploreQuestionLabels = {
   slipBack: 'Take back: {text}',
   scatter: 'Scatter again',
   scattered: 'All slips are back on the board.',
+  tidy: 'Tidy up',
+  tidied: 'The gaps are closed.',
+
+  sortOf: 'Card {n} of {total}',
+  sortParts: 'Parts',
+  sortPut: '{text}: {part}.',
+  sortNext: 'Next: {text}',
+  sortReady: 'Tap a card to move it, or check.',
+  sortTakeBack: '{text}, in {part}. Move it.',
 
   moveUp: 'Move up: {text}',
   moveDown: 'Move down: {text}',
   movedTo: 'Moved to {n} of {total}',
-  dragHint: 'Drag to reorder',
+  dragHint: 'Tap the arrows, or hold a card and drag it.',
   showWhole: 'Show whole',
   showLess: 'Show less',
   yourOrder: 'Your order',

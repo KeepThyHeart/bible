@@ -12,6 +12,8 @@ export { SlipsQuestion } from './SlipsQuestion';
 export type { SlipsQuestionProps } from './SlipsQuestion';
 export { SequenceQuestion } from './SequenceQuestion';
 export type { SequenceQuestionProps } from './SequenceQuestion';
+export { SortQuestion } from './SortQuestion';
+export type { SortQuestionProps } from './SortQuestion';
 export { OddPlayQuestion } from './OddPlayQuestion';
 export type { OddPlayQuestionProps } from './OddPlayQuestion';
 export type { ExploreQuestionProps, DetailVerse } from './shared';

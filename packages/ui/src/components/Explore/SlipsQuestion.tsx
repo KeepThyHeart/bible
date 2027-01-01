@@ -42,7 +42,7 @@ const runsRtl = (text: string): boolean => /^\P{L}*[\u0590-\u08ff\ufb1d-\ufdff\u
  * slip at the end of the line, or after the selected placed slip. A tap on a placed slip selects it (toolbar:
  * earlier, later, back); a second tap, Delete/Backspace or dropping it on the board takes it back; dragging
  * moves it within the line; Left/Right arrows move it (mirrored in right-to-left). "Scatter again" brings all
- * slips back. Check compares texts position by position (texts equal apart from case are interchangeable); a wrong line is
+ * slips back. The place of a slip on the board stays empty until "Tidy up" closes the gaps; a slip taken back returns to its own place. Check compares texts position by position (texts equal apart from case are interchangeable); a wrong line is
  * marked and the whole verse is shown. `firstTry` is true only for a right first Check.
  */
 export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown, seed }: SlipsQuestionProps) {
@@ -52,6 +52,8 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
   const base = seed ?? auto ?? seedOf(question.id);
   const { result, announce, finish, feedbackRef, done } = useQuestionResult(labels, onAnswer, onFeedbackShown);
   const [gen, setGen] = useState(0);
+  /** Placed slips whose empty place on the board was closed by "Tidy up". */
+  const [closed, setClosed] = useState<ReadonlySet<number>>(() => new Set());
   const [line, setLine] = useState<number[]>([]);
   const [sel, setSel] = useState<number | null>(null);
   const [said, setSaid] = useState('');
@@ -138,7 +140,8 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
     anims.current.forEach((a) => { try { a.cancel(); } catch { /* already gone */ } });
   }, []);
 
-  const looseIds = board.filter((id) => !line.includes(id));
+  // Gaps behind the last loose slip are not worth a button: closing them would move nothing.
+  const canTidy = board.some((id, i) => line.includes(id) && !closed.has(id) && board.slice(i + 1).some((x) => !line.includes(x)));
   const full = line.length === n;
   const name = (id: number) => texts[id]!;
 
@@ -165,6 +168,7 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
     if (c.done || !c.line.includes(id)) return;
     takeSnap();
     focusAfter.current = id;
+    setClosed((g) => (g.has(id) ? new Set([...g].filter((x) => x !== id)) : g));
     commit(c.line.filter((x) => x !== id), c.sel === id ? null : c.sel);
     setSaid(fillLabel(labels.slipBack, { text: name(id) }));
   };
@@ -181,12 +185,21 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
     commit(next, c.sel);
     setSaid(fillLabel(labels.placedSlip, { text: name(id), n: clamped + 1, total: n }));
   };
+  const tidy = () => {
+    if (live.current.done) return;
+    takeSnap();
+    setClosed(new Set(live.current.line));
+    setSaid(labels.tidied);
+    // The button goes when nothing is left to tidy.
+    boardEl.current?.querySelector<HTMLElement>('[data-slip]')?.focus({ preventScroll: true });
+  };
   const scatter = () => {
     if (live.current.done) return;
     snap.current = null;
     live.current = { ...live.current, line: [], sel: null };
     setLine([]);
     setSel(null);
+    setClosed(new Set());
     setGen((g) => g + 1);
     setSpill((s) => s + 1);
     setSaid(labels.scattered);
@@ -278,12 +291,22 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
   const style = (id: number): CSSProperties => ({ '--slip-rot': `${looks[id]!.rot.toFixed(2)}deg`, '--slip-dy': `${looks[id]!.dy.toFixed(1)}px`, ...(reducedMotion() ? { transform: 'none' } : { transform: `rotate(${looks[id]!.rot.toFixed(2)}deg)` }) } as unknown as CSSProperties);
   const setRef = (id: number) => (el: HTMLElement | null) => { if (el) els.current.set(id, el); else els.current.delete(id); };
 
+  // All slips, unseen, behind the line and in two orders: the line has the height of the finished verse from the start, and the board
+  // below it stays where it is.
+  const room = (ids: readonly number[], key: string) => (
+    <span key={key} className="kth-explore-q__line-room" aria-hidden="true" dir="auto">
+      {ids.map((id) => <span key={id} className="kth-explore-q__slip">{name(id)}</span>)}
+    </span>
+  );
   const rightAt = (k: number) => done && same(texts[line[k]!], texts[k]);
   const iconFlip = 'kth-explore-q__flip';
 
   return (
     <Shell ask={question.ask} question={question} announce={result ? announce : said}>
       {question.ref && <p className="kth-explore-q__slip-ref">({question.ref})</p>}
+      <div className="kth-explore-q__line-box">
+      {room(texts.map((_, i) => i), 'right')}
+      {room(board, 'board')}
       <div className={cx('kth-explore-q__line', dragId !== null && 'kth-explore-q__line--dragging')} role="group" aria-label={labels.slipLine} data-testid="slip-line" dir="auto">
         {line.length === 0 && <span className="kth-explore-q__line-hint">{labels.slipHint}</span>}
         {line.map((id, k) => {
@@ -311,16 +334,13 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
           );
         })}
       </div>
-      {!done && sel !== null && line.includes(sel) && (
-        <div className="kth-explore-q__slip-tools" role="group" data-testid="slip-tools">
-          <button type="button" className="kth-btn kth-explore-q__tool" aria-label={fillLabel(labels.slipEarlier, { text: name(sel) })} aria-disabled={line.indexOf(sel) === 0 || undefined} onClick={() => move(sel, line.indexOf(sel) - 1, false)}><span className={iconFlip} aria-hidden="true">←</span></button>
-          <button type="button" className="kth-btn kth-explore-q__tool" aria-label={fillLabel(labels.slipLater, { text: name(sel) })} aria-disabled={line.indexOf(sel) === line.length - 1 || undefined} onClick={() => move(sel, line.indexOf(sel) + 1, false)}><span className={iconFlip} aria-hidden="true">→</span></button>
-          <button type="button" className="kth-btn kth-explore-q__tool" aria-label={fillLabel(labels.slipBack, { text: name(sel) })} onClick={() => takeBack(sel)}><span aria-hidden="true">↓</span></button>
-        </div>
-      )}
+      </div>
       {!done && (
         <div ref={boardEl} className="kth-explore-q__board" role="group" aria-label={labels.slipBoard} data-testid="slip-board" dir="auto">
-          {looseIds.map((id) => (
+          {board.map((id) => (line.includes(id) ? (closed.has(id) ? null : (
+            // The slip's place stays empty: the others lie still while slips are picked up.
+            <span key={id} data-gap={id} className="kth-explore-q__slip kth-explore-q__slip--gone" aria-hidden="true">{name(id)}</span>
+          )) : (
             <button
               key={id}
               ref={setRef(id)}
@@ -333,12 +353,24 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
             >
               <span aria-hidden="true">{name(id)}</span>
             </button>
-          ))}
+          )))}
         </div>
       )}
       {!done && (
         <div className="kth-explore-q__slip-actions">
-          <button type="button" className="kth-btn kth-explore-q__scatter" onClick={scatter}>{labels.scatter}</button>
+          {/* In place of the other buttons, not above the board: nothing moves when a slip is chosen. */}
+          {sel !== null && line.includes(sel) ? (
+        <div className="kth-explore-q__slip-tools" role="group" data-testid="slip-tools">
+          <button type="button" className="kth-btn kth-explore-q__tool" aria-label={fillLabel(labels.slipEarlier, { text: name(sel) })} aria-disabled={line.indexOf(sel) === 0 || undefined} onClick={() => move(sel, line.indexOf(sel) - 1, false)}><span className={iconFlip} aria-hidden="true">←</span></button>
+          <button type="button" className="kth-btn kth-explore-q__tool" aria-label={fillLabel(labels.slipLater, { text: name(sel) })} aria-disabled={line.indexOf(sel) === line.length - 1 || undefined} onClick={() => move(sel, line.indexOf(sel) + 1, false)}><span className={iconFlip} aria-hidden="true">→</span></button>
+          <button type="button" className="kth-btn kth-explore-q__tool" aria-label={fillLabel(labels.slipBack, { text: name(sel) })} onClick={() => takeBack(sel)}><span aria-hidden="true">↓</span></button>
+        </div>
+      ) : (
+            <>
+              <button type="button" className="kth-btn kth-explore-q__scatter" onClick={scatter}>{labels.scatter}</button>
+              {canTidy && <button type="button" className="kth-btn kth-explore-q__scatter" data-testid="tidy" onClick={tidy}>{labels.tidy}</button>}
+            </>
+          )}
           <button ref={checkEl} type="button" className="kth-btn kth-btn--primary kth-explore-q__check" aria-disabled={!full || undefined} onClick={check}>{labels.check}</button>
         </div>
       )}

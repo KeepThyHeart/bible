@@ -56,7 +56,7 @@ describe('SlipsQuestion layout and start', () => {
     expect(loose()).toHaveLength(6);
     expect(placed(container)).toHaveLength(0);
     expect(check()).toHaveAttribute('aria-disabled', 'true');
-    expect(container.querySelectorAll('.kth-explore-q__slip').length).toBe(6);
+    expect(container.querySelectorAll('button.kth-explore-q__slip').length).toBe(6);
   });
 
   it('is the same for the same seed', () => {
@@ -65,6 +65,54 @@ describe('SlipsQuestion layout and start', () => {
     a.unmount();
     render(<SlipsQuestion question={q({ slips: ['a', 'b', 'c', 'd', 'e'] })} labels={L} onAnswer={() => {}} seed={9} />);
     expect(loose().map((b) => b.getAttribute('aria-label'))).toEqual(first);
+  });
+});
+
+describe('SlipsQuestion: the board lies still', () => {
+  const DIFF = ['one', 'two', 'three', 'four', 'five'];
+  const spots = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('[data-testid="slip-board"] > *')).map((e) => (e.dataset.slip !== undefined ? `slip ${e.dataset.slip}` : `gap ${e.dataset.gap}`));
+  const tidy = () => screen.queryByRole('button', { name: L.tidy });
+  const setup = () => render(<SlipsQuestion question={q({ slips: DIFF })} labels={L} onAnswer={() => {}} seed={2} />);
+
+  it('a tapped slip leaves its place empty and the others keep theirs; taken back it lies there again', async () => {
+    const u = userEvent.setup();
+    const { container } = setup();
+    const start = spots(container);
+    await u.click(loose()[1]!);
+    const id = start[1]!.split(' ')[1]!;
+    expect(spots(container)).toEqual(start.map((s, i) => (i === 1 ? `gap ${id}` : s)));
+    await u.click(placed(container)[0]!);
+    await u.click(placed(container)[0]!);
+    expect(spots(container)).toEqual(start);
+  });
+
+  it('Tidy up shows only while there are gaps before a slip, closes them, and a slip taken back goes to its own place', async () => {
+    const u = userEvent.setup();
+    const { container } = setup();
+    const start = spots(container);
+    expect(tidy()).toBeNull();
+    await u.click(loose()[4]!);
+    expect(tidy(), 'a gap at the end is no gap to close').toBeNull();
+    await u.click(loose()[1]!);
+    await u.click(tidy()!);
+    expect(spots(container)).toEqual([start[0], start[2], start[3]]);
+    expect(live(container)).toBe(L.tidied);
+    expect(tidy()).toBeNull();
+    // The next slip leaves a gap again; the one taken back stands between its old neighbors.
+    await u.click(loose()[2]!);
+    await u.click(placed(container)[1]!);
+    await u.click(placed(container)[1]!);
+    expect(spots(container)).toEqual([start[0], start[1], start[2], `gap ${start[3]!.split(' ')[1]}`]);
+  });
+
+  it('the tools of a chosen slip take the place of Scatter again; the line holds the room of all slips', async () => {
+    const u = userEvent.setup();
+    const { container } = setup();
+    for (const r of container.querySelectorAll('.kth-explore-q__line-room')) { expect(r.children).toHaveLength(5); expect(r).toHaveAttribute('aria-hidden', 'true'); }
+    await u.click(loose()[0]!);
+    await u.click(placed(container)[0]!);
+    expect(screen.queryByRole('button', { name: L.scatter })).toBeNull();
+    expect(screen.getByTestId('slip-tools')).toBeInTheDocument();
   });
 });
 
@@ -290,7 +338,7 @@ describe('SlipsQuestion motion', () => {
     await u.click(named('earth')[0]!);
     await u.click(screen.getByRole('button', { name: L.scatter }));
     expect(animate).not.toHaveBeenCalled();
-    for (const s of container.querySelectorAll<HTMLElement>('.kth-explore-q__slip')) expect(s.style.transform).toBe('none');
+    for (const s of container.querySelectorAll<HTMLElement>('button.kth-explore-q__slip')) expect(s.style.transform).toBe('none');
   });
 
   it('works where element.animate is missing', async () => {

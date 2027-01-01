@@ -58,23 +58,46 @@
 .kth-explore-q__typed .kth-btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 
 .kth-explore-q__slot-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--kth-space-2); }
-.kth-explore-q__seq-row { position: relative; display: flex; align-items: center; gap: var(--kth-space-2); min-block-size: 3rem; padding-block: 3px; padding-inline: var(--kth-space-1); border: 1px solid var(--kth-border-strong); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); }
-.kth-explore-q__seq-list { position: relative; }
-.kth-explore-q__seq-list--dragging { user-select: none; -webkit-user-select: none; }
-.kth-explore-q__seq-row--dragging { position: relative; z-index: 2; background: var(--kth-surface); box-shadow: var(--kth-shadow); cursor: grabbing; }
-@media (pointer: fine) { .kth-explore-q__seq-row--movable { cursor: grab; } .kth-explore-q__seq-row--movable :is(button) { cursor: pointer; } }
-.kth-explore-q__seq-body { flex: 1 1 auto; min-inline-size: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.kth-explore-q__seq-text { overflow-wrap: anywhere; line-height: 1.45; }
+/* A card of a list to put in order: "up" is its whole start edge, "down" its whole end edge. The page scrolls from anywhere on it. */
+.kth-explore-q__seq-hint { margin: 0; color: var(--kth-text-muted); font-size: 0.9em; }
+.kth-explore-q__seq-list { position: relative; gap: 6px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.kth-explore-q__seq-row { position: relative; display: flex; align-items: stretch; min-block-size: 3.25rem; border: 1px solid var(--kth-border-strong); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); touch-action: pan-y pinch-zoom; }
+.kth-explore-q__seq-row--dragging { z-index: 2; border-color: var(--kth-focus); background: var(--kth-surface); box-shadow: 0 8px 20px rgb(0 0 0 / 0.28); cursor: grabbing; }
+/* The card the last tap moved: the next tap on the same spot moves it again. */
+.kth-explore-q__seq-row--carried { border-color: var(--kth-focus); box-shadow: 0 0 0 2px var(--kth-focus); }
+@media (pointer: fine) { .kth-explore-q__seq-row--movable { cursor: grab; } .kth-explore-q__seq-list--dragging .kth-explore-q__seq-row--movable { cursor: grabbing; } }
+.kth-explore-q__seq-body { flex: 1 1 auto; min-inline-size: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 6px 10px; }
+.kth-explore-q__seq-text { overflow-wrap: anywhere; line-height: 1.4; }
 .kth-explore-q__more { padding: 2px 0; border: 0; background: none; color: var(--kth-accent); font: inherit; font-size: 0.875em; text-decoration: underline; cursor: pointer; min-block-size: 1.75rem; }
 .kth-explore-q__more:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: 2px; border-radius: 2px; }
-/* The handle: a full-height strip, wide enough for a finger; only it stops the page from scrolling on touch. */
-.kth-explore-q__handle { flex: none; align-self: stretch; display: flex; align-items: center; justify-content: center; min-inline-size: 2rem; margin-block: -3px; color: var(--kth-text-muted); font-size: 1.15em; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.kth-explore-q__arrows { flex: none; display: flex; gap: var(--kth-space-1); }
-.kth-explore-q__seq-list--tall .kth-explore-q__arrows { flex-direction: column; }
+.kth-explore-q__arrow { flex: none; inline-size: 52px; padding: 0; border: 0; background: color-mix(in srgb, var(--kth-accent) 9%, transparent); color: var(--kth-text); font: inherit; font-size: 1.05em; cursor: pointer; }
+.kth-explore-q__arrow--up { border-inline-end: 1px solid var(--kth-border); border-start-start-radius: calc(var(--kth-radius) - 1px); border-end-start-radius: calc(var(--kth-radius) - 1px); }
+.kth-explore-q__arrow--down { border-inline-start: 1px solid var(--kth-border); border-start-end-radius: calc(var(--kth-radius) - 1px); border-end-end-radius: calc(var(--kth-radius) - 1px); }
+.kth-explore-q__arrow:active { background: color-mix(in srgb, var(--kth-accent) 26%, transparent); }
+@media (hover: hover) { .kth-explore-q__arrow:where(:hover) { background: color-mix(in srgb, var(--kth-accent) 18%, transparent); } }
+.kth-explore-q__arrow:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: -2px; }
+.kth-explore-q__arrow[aria-disabled='true'] { background: none; color: color-mix(in srgb, var(--kth-text-muted) 45%, transparent); cursor: default; }
 /* Answered: what moved the rows is gone but keeps its room, so no line breaks anew. The mark stands in its place. */
 .kth-explore-q__still { visibility: hidden; }
-.kth-explore-q__mark--over { position: absolute; inset-inline-end: var(--kth-space-3); inset-block-start: 50%; transform: translateY(-50%); font-size: 1.25em; }
-.kth-explore-q__arrow { flex: none; min-inline-size: 2.5rem; min-block-size: 2.5rem; }
+.kth-explore-q__mark--over { position: absolute; inset-inline-end: 18px; inset-block-start: 50%; transform: translateY(-50%); font-size: 1.25em; }
+
+/* Cards to put under their parts. */
+.kth-explore-q__sort-count { margin: 0; color: var(--kth-text-muted); font-size: 0.9em; }
+/* Every card lies in the one grid cell, so the cell has the height of the longest and the buttons below never move. */
+.kth-explore-q__sort-card { display: grid; align-items: center; min-block-size: 4.5rem; padding: var(--kth-space-3); border: 2px solid var(--kth-border-strong); border-radius: var(--kth-radius); background: var(--kth-surface); box-shadow: 0 2px 6px rgb(0 0 0 / 0.12); }
+.kth-explore-q__sort-face { grid-area: 1 / 1; margin: 0; font-size: 1.1em; line-height: 1.4; overflow-wrap: anywhere; }
+.kth-explore-q__sort-face--under { visibility: hidden; }
+.kth-explore-q__sort-bins { display: flex; flex-direction: column; gap: var(--kth-space-2); }
+.kth-explore-q__sort-bins .kth-explore-q__option-text { font-weight: 600; }
+.kth-explore-q__sort-tally { flex: none; min-inline-size: 1.5em; text-align: end; color: var(--kth-text-muted); font-variant-numeric: tabular-nums; }
+.kth-explore-q__sort-lists { display: flex; flex-direction: column; gap: var(--kth-space-3); }
+.kth-explore-q__sort-list { display: flex; flex-direction: column; gap: 6px; }
+.kth-explore-q__sort-title { margin: 0; font-size: 1em; font-weight: 700; }
+.kth-explore-q__sort-list .kth-explore-q__option { min-block-size: 2.75rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .kth-explore-q__sort-face[data-card] { animation: kth-explore-deal 160ms ease-out; }
+}
+@keyframes kth-explore-deal { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 .kth-explore-q__feedback { padding: var(--kth-space-3); border-radius: var(--kth-radius); border: 1px solid var(--kth-border-strong); }
 .kth-explore-q__feedback--wrong { border-color: var(--kth-warning); }
@@ -141,6 +164,11 @@
   background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(44px + 0.55rem - 1px), color-mix(in srgb, var(--kth-focus) 35%, transparent) calc(44px + 0.55rem - 1px), color-mix(in srgb, var(--kth-focus) 35%, transparent) calc(44px + 0.55rem));
   background-origin: content-box; background-position-y: 0; }
 .kth-explore-q__line-hint { color: var(--kth-text-muted); font-style: italic; }
+/* The line and, unseen behind it, all its slips in two orders: it is as tall as the finished verse from the start. */
+.kth-explore-q__line-box { display: grid; grid-template-columns: minmax(0, 1fr); }
+.kth-explore-q__line-box > * { grid-area: 1 / 1; }
+.kth-explore-q__line-room { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: var(--kth-space-2); row-gap: 0.55rem; padding: var(--kth-space-3); border: 1px solid transparent; visibility: hidden; pointer-events: none; }
+.kth-explore-q__slip--gone { visibility: hidden; }
 .kth-explore-q__board { min-block-size: 5rem; background: var(--kth-bg-subtle); border: 1px dashed var(--kth-border-strong); position: relative; }
 .kth-explore-q__line--dragging { user-select: none; -webkit-user-select: none; }
 .kth-explore-q__slip { --paper: color-mix(in srgb, var(--kth-surface) 72%, #f3e6c4); display: inline-flex; align-items: center; gap: var(--kth-space-1); min-block-size: 44px; padding: 0.35rem 0.8rem; position: relative; inset-block-start: var(--slip-dy, 0); border: 0; background: none; color: var(--kth-text, inherit); font: inherit; line-height: 1.3; text-align: start; overflow-wrap: anywhere; cursor: pointer; user-select: none; -webkit-user-select: none;
