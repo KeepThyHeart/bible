@@ -11,46 +11,16 @@
     },
     "home": {
       "title": "Explorar",
-      "workingOn": "En curso",
-      "workingOnEmpty": "Elige «Trabajar en esto» en cualquier insignia para añadirla aquí.",
       "earned": "Ganadas",
-      "earnedEmpty": "Las insignias aparecen aquí cuando las ganes.",
-      "available": "Disponibles",
-      "availableEmpty": "Todas las insignias están en curso o ganadas.",
       "progress": "{done} de {total, plural, one {# sección} many {# de secciones} other {# secciones}} completadas",
-      "progressActive": "{done} de {total, plural, one {# sección} many {# de secciones} other {# secciones}} completadas, {inProgress} en curso",
       "progressLabel": "Progreso en {name}",
-      "next": "Siguiente: {title}",
-      "finalReview": "Repaso final",
-      "start": "Empezar",
-      "continue": "Continuar",
-      "startAria": "Empezar {name}",
-      "continueAria": "Continuar {name}",
-      "stop": "Dejar",
-      "stopAria": "Dejar de trabajar en {name}",
-      "stopped": "Dejaste de trabajar en {name}. Se conserva el progreso.",
-      "undo": "Deshacer",
-      "workOn": "Trabajar en esto",
-      "workOnAria": "Trabajar en {name}",
       "levelPatch": "Parche",
       "levelSilver": "Parche, estrella de plata",
       "levelBoth": "Parche, ambas estrellas",
       "reviewsReady": "{count, plural, one {# repaso corto está listo} many {# de repasos cortos están listos} other {# repasos cortos están listos}}",
-      "reviewsMinutes": "Unos {minutes} minutos",
       "reviewButton": "Repasar",
       "reviewAria": "Empezar {count, plural, one {# repaso corto} many {# de repasos cortos} other {# repasos cortos}}",
       "sectionsOf": "{done} de {total, plural, one {# sección} many {# de secciones} other {# secciones}}",
-      "sectionsOfBegun": "{done} de {total, plural, one {# sección} many {# de secciones} other {# secciones}}, {begun} empezadas",
-      "useful": {
-        "continueStep": "{section}, paso {n}",
-        "continueSection": "{section}",
-        "review": "{count, plural, one {# repaso está listo} many {# de repasos están listos} other {# repasos están listos}}, unos {minutes} minutos",
-        "sectionReview": "Repaso: {section}",
-        "stage": "Repaso de la insignia, parte {stage}",
-        "starStage": "Repaso de la estrella",
-        "start": "Aún sin empezar.",
-        "done": "No hay nada pendiente por ahora."
-      },
       "goingAgain": "Repitiéndola",
       "size": {
         "line": "Unas {hours, plural, one {# hora} many {# de horas} other {# horas}} en {weeks, plural, one {# semana} many {# de semanas} other {# semanas}}",
@@ -62,7 +32,18 @@
         "easier": "Más fácil",
         "medium": "Media",
         "harder": "Más difícil"
-      }
+      },
+      "continueWith": "Continuar con {badge} › {section}",
+      "second": {
+        "review": "Repaso corto",
+        "stage": "Repaso de la insignia",
+        "star": "Repaso de estrella",
+        "section": "Abrir la sección"
+      },
+      "inProgress": "En curso",
+      "notStarted": "Sin empezar",
+      "nextLevel": "{level}: {done} de {total, plural, one {# sección} many {# de secciones} other {# secciones}}",
+      "continueBadge": "Continuar con {badge}"
     },
     "badge": {
       "level1": "Parche",
@@ -78,7 +59,6 @@
       "startReview": "Empezar el repaso final",
       "reviewReady": "Listo para el repaso final: {questions} preguntas, {pass} correctas para ganar: {level}.",
       "allDone": "Todo lo de aquí está hecho.",
-      "workingOnThis": "En curso",
       "staysHere": "El progreso se queda en este navegador.",
       "signInKeep": "Inicia sesión para conservar esta insignia",
       "part": "Parte {n}",
@@ -105,15 +85,6 @@
         "2": "Para ganar la estrella de plata",
         "3": "Para ganar la estrella de oro"
       },
-      "pathOverview": "Resumen",
-      "pathSections": "{done} de {total, plural, one {# sección} many {# de secciones} other {# secciones}}",
-      "pathReviews": "Repasos de secciones: {done} de {total}",
-      "pathStages": "Repaso de la insignia: {parts, plural, one {# parte} many {# de partes} other {# partes}}, unos {minutes} min cada una",
-      "pathStagesPassed": "Repaso de la insignia: {passed} de {parts, plural, one {# parte superada} many {# de partes superadas} other {# partes superadas}}, unos {minutes} min cada una",
-      "pathStarStage": "Repaso de la estrella, unos {minutes} min",
-      "markDone": "Hecha",
-      "markPartial": "Empezada",
-      "markTodo": "Sin empezar",
       "continueReview": "Repaso: {title}",
       "continueStage": "Repaso de la insignia, parte {stage}",
       "continueStar": "Repaso de la estrella",
@@ -129,26 +100,48 @@
       },
       "stageStart": "Empezar",
       "stageStartAria": "Empezar la parte {n}",
-      "stageWeak": "Para repasar de nuevo: {names}",
       "practiseNow": "Practicar ahora",
       "practiseAria": "Practicar ahora, parte {n}",
-      "stepsOf": "{done} de {total, plural, one {# paso} many {# de pasos} other {# pasos}} · unos {minutes} minutos",
+      "stepsOf": "{done} de {total, plural, one {# paso} many {# de pasos} other {# pasos}}",
       "bestScore": "Mejor: {score}%",
       "perfect": "Perfecto",
-      "perfectCount": "{perfect} de {total, plural, one {# sección} many {# de secciones} other {# secciones}} perfectas",
       "reviewNext": "Próximo repaso: {when}",
       "reviewReadyLine": "Repaso listo · {minutes} minutos",
       "reviewButton": "Repasar",
       "reviewButtonAria": "Repasar {title}",
-      "newSteps": "Hay pasos nuevos",
-      "stateSr": {
-        "done": "Hecha",
-        "inProgress": "En curso",
-        "notStarted": "Sin empezar",
-        "locked": "Aún no se abre"
-      },
       "clearOpen": "Borrar el progreso y empezar de nuevo",
-      "stageOpens": "Se abre {when}"
+      "stageOpens": "Se abre {when}",
+      "need": {
+        "overviewAnd": "La visión general y {choose, plural, one {# sección más} many {# de secciones más} other {# secciones más}} a elegir",
+        "requiredAnd": "{required, plural, one {# sección obligatoria} many {# de secciones obligatorias} other {# secciones obligatorias}} y {choose, plural, one {# sección más} many {# de secciones más} other {# secciones más}} a elegir",
+        "overviewOnly": "La visión general",
+        "requiredOnly": "{required, plural, one {# sección obligatoria} many {# de secciones obligatorias} other {# secciones obligatorias}}",
+        "chooseOnly": "{choose, plural, one {# sección} many {# de secciones} other {# secciones}} a elegir",
+        "eachGroup": ", al menos {min} de cada grupo",
+        "group": ", al menos {min} de {group}",
+        "review": " y un repaso de {minutes} minutos",
+        "sentence": "{head}{groups}{review}."
+      },
+      "doneOf": "{done} de {total} hechas",
+      "line": {
+        "group": "{group}: {done} de {min}",
+        "reviews": "Repasos cortos: {done} de {total}",
+        "review": "Repaso de la insignia, unos {minutes} minutos: {state}",
+        "starReview": "Repaso de estrella, unos {minutes} minutos: {state}"
+      },
+      "tag": {
+        "needed": "Necesaria",
+        "choice": "A elegir"
+      },
+      "otherLevel": "{level}: {sentence} {done} de {total} hechas",
+      "stageReview": "Repaso de la insignia",
+      "levelEarned": "{level}: obtenido",
+      "otherLevels": "Otros niveles",
+      "reviewState": {
+        "not": "todavía no",
+        "ready": "listo",
+        "done": "hecho"
+      }
     },
     "about": {
       "where": "Dónde está",
@@ -180,7 +173,6 @@
       "warmUp": "De una sección anterior",
       "missingText": "Esta versión de la Biblia no tiene este pasaje.",
       "retry": "Reintentar",
-      "continue": "Continuar",
       "step": "Paso {n} de {total}",
       "suggestedReading": "Lectura sugerida:",
       "openInBible": "Abrir en la Biblia",
@@ -197,42 +189,23 @@
       "loadError": "No se pudo cargar el pasaje. Revisa tu conexión e inténtalo de nuevo.",
       "missingPick": "Elige otra versión de la Biblia arriba para jugar esta sección.",
       "skippedNote": "{count, plural, one {No se pudo crear # actividad en esta versión de la Biblia y se omitió.} many {No se pudo crear # de actividades en esta versión de la Biblia y se omitieron.} other {No se pudieron crear # actividades en esta versión de la Biblia y se omitieron.}}",
-      "stage": {
-        "know": "Conocer el pasaje",
-        "understand": "Entenderlo",
-        "connect": "Relacionarlo",
-        "verses": "Versículos clave",
-        "check": "Comprobación de la sección"
-      },
-      "sizeLine": "Unos {minutes} minutos en {count, plural, one {# paso} many {# de pasos} other {# pasos}}",
       "stepsLoading": "Preparando los pasos…",
       "stepsLoadError": "No se pudieron cargar los pasos. Revisa tu conexión e inténtalo de nuevo.",
-      "stepsList": "Pasos",
       "stepMark": {
-        "done": "Hecho",
-        "inProgress": "En curso",
-        "open": "Sin empezar",
-        "held": "Se abre más tarde",
-        "afterOthers": "Se abre después de los otros pasos",
         "skipped": "Aún no disponible en este idioma"
       },
-      "questionOf": "pregunta {n}/{total}",
-      "partDone": "{n} de {total} hechas",
       "bestScore": "{score}%",
       "perfect": "Perfecto",
-      "bestSoFar": "Mejor hasta ahora",
       "sectionBest": "Mejor de la sección: {score}%",
       "continueStep": "Continuar: {title}",
-      "resumeOffer": "Continuar el paso {step}, pregunta {position} de {total}",
-      "reviewReadyLine": "Hay un repaso corto listo. Unos {minutes} minutos.",
       "startSectionReview": "Repasar",
-      "newSteps": "Hay pasos nuevos",
-      "newStepsNote": "Se añadieron pasos después de terminar esta sección. Son opcionales.",
       "allDone": "Todos los pasos están hechos.",
       "stepFallback": "Paso {n}",
-      "openStepLabel": "Abrir: {title}",
       "checkAfterOthers": "La comprobación de la sección se abre después de los otros pasos.",
-      "tourOffline": "Estos pasos necesitan conexión."
+      "needsAll": "Hacen falta todos los pasos ({total}). {done} de {total} hechos.",
+      "study": "Estudio",
+      "closerLabel": "Una mirada más de cerca",
+      "listLabel": "Los pasos, en orden"
     },
     "review": {
       "title": "Repaso final",
@@ -294,15 +267,15 @@
       "reviews": "tus repasos y sus fechas",
       "whereAccount": "En todos los dispositivos donde hayas iniciado sesión. No se puede deshacer.",
       "whereBrowser": "En este navegador. No se puede deshacer.",
-      "stays1": "Tu parche se queda.",
-      "stays2": "Tu parche y la estrella de plata se quedan.",
-      "stays3": "Tu parche y las estrellas se quedan.",
       "awards": "Quitar también mi parche y mis estrellas",
       "keep": "Conservar mi progreso",
       "clear": "Borrar",
       "clearing": "Borrando",
       "failed": "No se pudo borrar. No se cambió nada. Inténtalo de nuevo.",
-      "syncNote": "Si se borran muchos elementos, el cuadro de la cuenta puede pedirte que confirmes antes de que llegue a tus otros dispositivos."
+      "syncNote": "Si se borran muchos elementos, el cuadro de la cuenta puede pedirte que confirmes antes de que llegue a tus otros dispositivos.",
+      "stays1": "Tu parche se queda.",
+      "stays2": "Tu parche y la estrella de plata se quedan.",
+      "stays3": "Tu parche y las estrellas se quedan."
     },
     "waiting": {
       "dayToday": "hoy",
@@ -385,11 +358,16 @@
         "who_said": "¿Quién dijo esto?",
         "place": "¿De qué parte del pasaje es esto?",
         "placeSections": "¿De qué sección es esto?",
-        "number": "¿Qué número va en el espacio en blanco?"
-      }
+        "number": "¿Qué número va en el espacio en blanco?",
+        "part": {
+          "events": "¿A qué parte pertenece esto?",
+          "thoughts": "¿A qué parte pertenece esto?"
+        }
+      },
+      "correctAfterMiss": "Correcto",
+      "missedWords": "Las palabras marcadas necesitaron otro intento."
     },
     "step": {
-      "back": "Volver a {section}",
       "of": "{n} de {total}",
       "barLabel": "Pregunta {n} de {total}",
       "loading": "Preparando las preguntas…",
@@ -400,18 +378,10 @@
       "knowIt": "Ya conozco esta parte",
       "replayNote": "Jugando de nuevo: tu mejor puntuación se queda a menos que la superes.",
       "testoutNote": "Ocho preguntas. Siete correctas al primer intento completan este paso.",
-      "moreOnPart": "Unas preguntas más sobre esta parte",
       "next": "Siguiente",
-      "finish": "Ver el resultado",
       "announce": "Pregunta {n} de {total}",
-      "announceMore": "Unas preguntas más sobre esta parte",
       "heldTitle": "Este paso se abre más tarde",
-      "afterOthersTitle": "Este paso se abre después de los otros",
       "toSection": "Volver a la sección",
-      "stepsNav": "Pasos",
-      "prevStep": "Paso anterior",
-      "nextStep": "Paso siguiente",
-      "stepOf": "Paso {n} de {total}",
       "resumedNote": "Sigue donde lo dejaste.",
       "startOver": "Empezar de nuevo",
       "testoutBlocked": "La comprobación rápida ya se usó hoy. Haz el paso completo.",
@@ -427,28 +397,21 @@
         "result": "{right} de {asked} correctas al primer intento · {score}%",
         "best": "Mejor: {score}%",
         "newBest": "Nuevo récord",
-        "perfect": "Perfecto",
         "nextStep": "Paso siguiente",
         "playAgain": "Jugar de nuevo",
         "sectionDone": "Sección hecha",
         "toSection": "Volver a la sección",
-        "skippedNote": "Este paso aún no está disponible en este idioma. Se pasa al siguiente."
-      },
-      "sheet": {
-        "title": "{title}",
-        "best": "Mejor {score}%",
-        "playAgain": "Jugar de nuevo",
-        "close": "Cerrar"
+        "comeBack": "Las preguntas falladas volverán en el Repaso."
       },
       "title": {
         "order": "El orden de los hechos",
         "orderThoughts": "El orden de las ideas",
         "closer": "Una mirada más de cerca",
         "names": "Nombres y números",
-        "connect": "En otras partes de la Biblia",
+        "connect": "Conexiones",
         "help": "Versículos clave",
         "memory": "Versículos clave de memoria",
-        "check": "Repaso de la sección"
+        "check": "Repaso"
       },
       "reading": {
         "line": {
@@ -463,6 +426,24 @@
           "key": "Lee los versículos clave: {ref}",
           "elsewhere": "Lee estos pasajes de otras partes de la Biblia: {ref}"
         }
+      },
+      "purpose": {
+        "outline": "Aprende qué sucede y en qué orden.",
+        "outlineThoughts": "Aprende cómo se suceden las ideas.",
+        "know": "Lee esta parte con atención.",
+        "connect": "Mira cómo encaja, y cómo se relaciona con el resto de la Biblia.",
+        "verses": "Aprende de memoria los versículos clave.",
+        "check": "Repasa lo que fallaste y un poco de todo."
+      },
+      "ring": "{name}: {percent} % hacia el parche",
+      "ringSilver": "{name}: {percent} % hacia la estrella de plata",
+      "ringGold": "{name}: {percent} % hacia la estrella de oro",
+      "study": "Estudio",
+      "card": {
+        "readHere": "Léelo aquí",
+        "start": "Empezar",
+        "best": "Mejor puntuación: {score}%",
+        "playAgain": "Jugar de nuevo"
       }
     },
     "stage": {
@@ -505,6 +486,29 @@
       "deleteNow": "Borrar",
       "deleted": "{count, plural, one {# fila de prueba borrada.} many {# de filas de prueba borradas.} other {# filas de prueba borradas.}}",
       "deleteFailed": "No se pudo borrar el progreso de prueba."
+    },
+    "mark": {
+      "done": "Hecho",
+      "partly": "Empezado",
+      "todo": "Sin empezar",
+      "waiting": "En espera"
+    },
+    "study": {
+      "title": "Estudio",
+      "tabs": "Estudio",
+      "tab": {
+        "outline": "Esquema",
+        "passage": "Pasaje",
+        "keyVerses": "Versículos clave"
+      },
+      "elsewhere": "En otros lugares",
+      "chapter": "Capítulo {n}",
+      "loading": "Cargando el texto…",
+      "error": "No se pudo cargar el texto.",
+      "noOutline": "Todavía no hay esquema en este idioma.",
+      "version": "Texto: {label}",
+      "comesBack": "Esta pregunta volverá una vez.",
+      "noKeyVerses": "Esta sección no tiene versículos clave."
     }
   }
 }

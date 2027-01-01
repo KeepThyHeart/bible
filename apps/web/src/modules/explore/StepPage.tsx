@@ -229,7 +229,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
           <span class="explore-stephead__section">{sectionName}</span>
           <h1 class="explore-stephead__step" tabIndex={-1}>{stepName}</h1>
         </div>
-        <button type="button" class="kth-btn explore-stephead__study" ref={studyBtn} data-fk="study" onClick={() => openStudy('passage')}>{t('explore.step.study')}</button>
+        <button type="button" class="kth-btn explore-stephead__study" ref={studyBtn} data-fk="study" onClick={() => openStudy(step.stage === 'outline' ? 'outline' : step.stage === 'verses' ? 'keyVerses' : 'passage')}>{t('explore.step.study')}</button>
       </div>
       {bar !== null && counter ? (
         <div class="explore-stepprogress">

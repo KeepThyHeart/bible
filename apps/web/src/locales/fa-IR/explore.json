@@ -11,46 +11,16 @@
     },
     "home": {
       "title": "کاوش",
-      "workingOn": "در حال انجام",
-      "workingOnEmpty": "در هر نشان «کار روی این» را بزنید تا اینجا اضافه شود.",
       "earned": "به‌دست‌آمده",
-      "earnedEmpty": "نشان‌ها پس از به‌دست‌آوردن اینجا نمایش داده می‌شوند.",
-      "available": "در دسترس",
-      "availableEmpty": "همه نشان‌ها در حال انجام یا به‌دست‌آمده‌اند.",
       "progress": "{done} از {total, plural, other {# بخش}} انجام شد",
-      "progressActive": "{done} از {total, plural, other {# بخش}} انجام شد، {inProgress} در حال انجام",
       "progressLabel": "پیشرفت در {name}",
-      "next": "بعدی: {title}",
-      "finalReview": "مرور نهایی",
-      "start": "شروع",
-      "continue": "ادامه",
-      "startAria": "شروع {name}",
-      "continueAria": "ادامه {name}",
-      "stop": "توقف",
-      "stopAria": "توقف کار روی {name}",
-      "stopped": "کار روی {name} متوقف شد. پیشرفت شما حفظ شد.",
-      "undo": "واگرد",
-      "workOn": "کار روی این",
-      "workOnAria": "کار روی {name}",
       "levelPatch": "وصله",
       "levelSilver": "وصله، ستاره نقره‌ای",
       "levelBoth": "وصله، هر دو ستاره",
       "reviewsReady": "{count, plural, other {# مرور کوتاه آماده است}}",
-      "reviewsMinutes": "حدود {minutes} دقیقه",
       "reviewButton": "مرور",
       "reviewAria": "شروع {count, plural, other {# مرور کوتاه}}",
       "sectionsOf": "{done} از {total, plural, other {# بخش}}",
-      "sectionsOfBegun": "{done} از {total, plural, other {# بخش}}، {begun} شروع شده",
-      "useful": {
-        "continueStep": "{section}، گام {n}",
-        "continueSection": "{section}",
-        "review": "{count, plural, other {# مرور آماده است}}، حدود {minutes} دقیقه",
-        "sectionReview": "مرور: {section}",
-        "stage": "مرور نشان، قسمت {stage}",
-        "starStage": "مرور ستاره",
-        "start": "هنوز شروع نشده.",
-        "done": "فعلاً چیزی در انتظار نیست."
-      },
       "goingAgain": "دوباره در حال گذراندن",
       "size": {
         "line": "حدود {hours, plural, other {# ساعت}} در {weeks, plural, other {# هفته}}",
@@ -62,7 +32,18 @@
         "easier": "آسان‌تر",
         "medium": "متوسط",
         "harder": "دشوارتر"
-      }
+      },
+      "continueWith": "ادامه با {badge} › {section}",
+      "second": {
+        "review": "مرور کوتاه",
+        "stage": "مرور نشان",
+        "star": "مرور ستاره",
+        "section": "باز کردن بخش"
+      },
+      "inProgress": "در حال انجام",
+      "notStarted": "شروع نشده",
+      "nextLevel": "{level}: {done} از {total, plural, other {# بخش}}",
+      "continueBadge": "ادامه با {badge}"
     },
     "badge": {
       "level1": "وصله",
@@ -78,7 +59,6 @@
       "startReview": "شروع مرور نهایی",
       "reviewReady": "آماده مرور نهایی: {questions} پرسش، برای به‌دست‌آوردن {level} باید {pass} پاسخ درست بدهید.",
       "allDone": "همه موارد اینجا انجام شده است.",
-      "workingOnThis": "در حال انجام",
       "staysHere": "پیشرفت در همین مرورگر می‌ماند.",
       "signInKeep": "برای نگه‌داشتن این نشان وارد شوید",
       "part": "بخش {n}",
@@ -105,15 +85,6 @@
         "2": "برای به‌دست‌آوردن ستاره نقره‌ای",
         "3": "برای به‌دست‌آوردن ستاره طلایی"
       },
-      "pathOverview": "نمای کلی",
-      "pathSections": "{done} از {total, plural, other {# بخش}}",
-      "pathReviews": "مرور بخش‌ها: {done} از {total}",
-      "pathStages": "مرور نشان: {parts, plural, other {# قسمت}}، هر کدام حدود {minutes} دقیقه",
-      "pathStagesPassed": "مرور نشان: {passed} از {parts, plural, other {# قسمت}} گذرانده شد، هر کدام حدود {minutes} دقیقه",
-      "pathStarStage": "مرور ستاره، حدود {minutes} دقیقه",
-      "markDone": "انجام شد",
-      "markPartial": "شروع شد",
-      "markTodo": "شروع نشده",
       "continueReview": "مرور: {title}",
       "continueStage": "مرور نشان، قسمت {stage}",
       "continueStar": "مرور ستاره",
@@ -129,26 +100,48 @@
       },
       "stageStart": "شروع",
       "stageStartAria": "شروع قسمت {n}",
-      "stageWeak": "برای مرور دوباره: {names}",
       "practiseNow": "همین حالا تمرین کنید",
       "practiseAria": "همین حالا تمرین کنید، قسمت {n}",
-      "stepsOf": "{done} از {total, plural, other {# گام}} · حدود {minutes} دقیقه",
+      "stepsOf": "{done} از {total, plural, other {# گام}}",
       "bestScore": "بهترین: {score}%",
       "perfect": "کامل",
-      "perfectCount": "{perfect} از {total, plural, other {# بخش}} با نمره کامل",
       "reviewNext": "مرور بعدی: {when}",
       "reviewReadyLine": "مرور آماده است · {minutes} دقیقه",
       "reviewButton": "مرور",
       "reviewButtonAria": "مرور {title}",
-      "newSteps": "گام‌های تازه آماده است",
-      "stateSr": {
-        "done": "انجام شد",
-        "inProgress": "در حال انجام",
-        "notStarted": "شروع نشده",
-        "locked": "هنوز باز نشده"
-      },
       "clearOpen": "پاک‌کردن پیشرفت و شروع دوباره",
-      "stageOpens": "{when} باز می‌شود"
+      "stageOpens": "{when} باز می‌شود",
+      "need": {
+        "overviewAnd": "مرور کلی و {choose, plural, other {# بخش}} دیگر به انتخاب شما",
+        "requiredAnd": "{required, plural, other {# بخش الزامی}} و {choose, plural, other {# بخش}} دیگر به انتخاب شما",
+        "overviewOnly": "مرور کلی",
+        "requiredOnly": "{required, plural, other {# بخش الزامی}}",
+        "chooseOnly": "{choose, plural, other {# بخش}} به انتخاب شما",
+        "eachGroup": "، دست‌کم {min} از هر گروه",
+        "group": "، دست‌کم {min} از {group}",
+        "review": " و یک مرور {minutes} دقیقه‌ای",
+        "sentence": "{head}{groups}{review}."
+      },
+      "doneOf": "{done} از {total} انجام شد",
+      "line": {
+        "group": "{group}: {done} از {min}",
+        "reviews": "مرورهای کوتاه: {done} از {total}",
+        "review": "مرور نشان، حدود {minutes} دقیقه: {state}",
+        "starReview": "مرور ستاره، حدود {minutes} دقیقه: {state}"
+      },
+      "tag": {
+        "needed": "لازم",
+        "choice": "به انتخاب شما"
+      },
+      "otherLevel": "{level}: {sentence} {done} از {total} انجام شد",
+      "stageReview": "مرور نشان",
+      "levelEarned": "{level}: به‌دست‌آمده",
+      "otherLevels": "سطح‌های دیگر",
+      "reviewState": {
+        "not": "هنوز نه",
+        "ready": "آماده",
+        "done": "انجام شد"
+      }
     },
     "about": {
       "where": "کجاست",
@@ -180,7 +173,6 @@
       "warmUp": "از یک بخش قبلی",
       "missingText": "این ترجمه کتاب مقدس این قطعه را ندارد.",
       "retry": "تلاش دوباره",
-      "continue": "ادامه",
       "step": "گام {n} از {total}",
       "suggestedReading": "مطالعه پیشنهادی:",
       "openInBible": "باز کردن در کتاب مقدس",
@@ -197,42 +189,23 @@
       "loadError": "قطعه بارگذاری نشد. اتصال خود را بررسی کنید و دوباره تلاش کنید.",
       "missingPick": "برای انجام این بخش، در بالا ترجمه دیگری از کتاب مقدس انتخاب کنید.",
       "skippedNote": "{count, plural, other {# فعالیت در این ترجمه کتاب مقدس ساخته نشد و رد شد.}}",
-      "stage": {
-        "know": "آشنایی با متن",
-        "understand": "فهم متن",
-        "connect": "ارتباط با متن‌های دیگر",
-        "verses": "آیه‌های کلیدی",
-        "check": "آزمون بخش"
-      },
-      "sizeLine": "حدود {minutes} دقیقه در {count, plural, other {# گام}}",
       "stepsLoading": "در حال آماده‌کردن گام‌ها…",
       "stepsLoadError": "گام‌ها بارگذاری نشد. اتصال خود را بررسی کنید و دوباره تلاش کنید.",
-      "stepsList": "گام‌ها",
       "stepMark": {
-        "done": "انجام شد",
-        "inProgress": "در حال انجام",
-        "open": "شروع نشده",
-        "held": "بعداً باز می‌شود",
-        "afterOthers": "پس از گام‌های دیگر باز می‌شود",
         "skipped": "هنوز به این زبان موجود نیست"
       },
-      "questionOf": "پرسش {n}/{total}",
-      "partDone": "{n} از {total} انجام شد",
       "bestScore": "{score}%",
       "perfect": "کامل",
-      "bestSoFar": "بهترین تاکنون",
       "sectionBest": "بهترین نمره بخش: {score}%",
       "continueStep": "ادامه: {title}",
-      "resumeOffer": "ادامه گام {step}، پرسش {position} از {total}",
-      "reviewReadyLine": "یک مرور کوتاه آماده است. حدود {minutes} دقیقه.",
       "startSectionReview": "مرور",
-      "newSteps": "گام‌های تازه آماده است",
-      "newStepsNote": "پس از پایان این بخش، گام‌هایی اضافه شد. این گام‌ها اختیاری است.",
       "allDone": "همه گام‌ها انجام شد.",
       "stepFallback": "گام {n}",
-      "openStepLabel": "باز کردن: {title}",
       "checkAfterOthers": "آزمون بخش پس از گام‌های دیگر باز می‌شود.",
-      "tourOffline": "این گام‌ها به اتصال نیاز دارند."
+      "needsAll": "همه گام‌ها ({total}) لازم است. {done} از {total} انجام شد.",
+      "study": "مطالعه",
+      "closerLabel": "نگاهی دقیق‌تر",
+      "listLabel": "گام‌ها به ترتیب"
     },
     "review": {
       "title": "مرور نهایی",
@@ -294,15 +267,15 @@
       "reviews": "مرورهای شما و تاریخ آن‌ها",
       "whereAccount": "در همه دستگاه‌هایی که واردشده‌اید. قابل بازگشت نیست.",
       "whereBrowser": "در همین مرورگر. قابل بازگشت نیست.",
-      "stays1": "وصله شما می‌ماند.",
-      "stays2": "وصله و ستاره نقره‌ای شما می‌ماند.",
-      "stays3": "وصله و ستاره‌های شما می‌ماند.",
       "awards": "وصله و ستاره‌های من هم حذف شود",
       "keep": "نگه‌داشتن پیشرفت من",
       "clear": "پاک کردن",
       "clearing": "در حال پاک‌کردن",
       "failed": "پاک نشد. چیزی تغییر نکرد. دوباره تلاش کنید.",
-      "syncNote": "اگر موارد زیادی پاک شود، ممکن است پنجرهٔ حساب از شما تأیید حذف بخواهد، پیش از آنکه به دستگاه‌های دیگرتان برسد."
+      "syncNote": "اگر موارد زیادی پاک شود، ممکن است پنجرهٔ حساب از شما تأیید حذف بخواهد، پیش از آنکه به دستگاه‌های دیگرتان برسد.",
+      "stays1": "وصله شما می‌ماند.",
+      "stays2": "وصله و ستاره نقره‌ای شما می‌ماند.",
+      "stays3": "وصله و ستاره‌های شما می‌ماند."
     },
     "waiting": {
       "dayToday": "امروز",
@@ -385,11 +358,16 @@
         "who_said": "این را چه کسی گفت؟",
         "place": "این از کدام بخش متن است؟",
         "placeSections": "این از کدام بخش است؟",
-        "number": "کدام عدد در جای خالی می‌نشیند؟"
-      }
+        "number": "کدام عدد در جای خالی می‌نشیند؟",
+        "part": {
+          "events": "این به کدام قسمت تعلق دارد؟",
+          "thoughts": "این به کدام قسمت تعلق دارد؟"
+        }
+      },
+      "correctAfterMiss": "درست",
+      "missedWords": "برای واژه‌های علامت‌خورده یک بار دیگر تلاش لازم بود."
     },
     "step": {
-      "back": "بازگشت به {section}",
       "of": "{n} از {total}",
       "barLabel": "پرسش {n} از {total}",
       "loading": "در حال آماده‌کردن پرسش‌ها…",
@@ -400,18 +378,10 @@
       "knowIt": "این قسمت را می‌دانم",
       "replayNote": "بازی دوباره: بهترین نمره شما می‌ماند، مگر آن را بهتر کنید.",
       "testoutNote": "هشت پرسش. هفت پاسخ درست در تلاش اول این گام را کامل می‌کند.",
-      "moreOnPart": "چند پرسش دیگر درباره این قسمت",
       "next": "بعدی",
-      "finish": "دیدن نتیجه",
       "announce": "پرسش {n} از {total}",
-      "announceMore": "چند پرسش دیگر درباره این قسمت",
       "heldTitle": "این گام بعداً باز می‌شود",
-      "afterOthersTitle": "این گام پس از گام‌های دیگر باز می‌شود",
       "toSection": "بازگشت به بخش",
-      "stepsNav": "گام‌ها",
-      "prevStep": "گام قبلی",
-      "nextStep": "گام بعدی",
-      "stepOf": "گام {n} از {total}",
       "resumedNote": "از همان جایی که ماندید ادامه دهید.",
       "startOver": "شروع دوباره",
       "testoutBlocked": "بررسی سریع امروز استفاده شده است. گام را کامل انجام دهید.",
@@ -427,28 +397,21 @@
         "result": "{right} از {asked} در تلاش اول درست بود · {score}%",
         "best": "بهترین: {score}%",
         "newBest": "رکورد تازه",
-        "perfect": "کامل",
         "nextStep": "گام بعدی",
         "playAgain": "بازی دوباره",
         "sectionDone": "بخش انجام شد",
         "toSection": "بازگشت به بخش",
-        "skippedNote": "این گام هنوز به این زبان موجود نیست. رفتن به گام بعدی."
-      },
-      "sheet": {
-        "title": "{title}",
-        "best": "بهترین: {score}%",
-        "playAgain": "بازی دوباره",
-        "close": "بستن"
+        "comeBack": "پرسش‌هایی که اشتباه پاسخ دادید در مرور دوباره می‌آیند."
       },
       "title": {
         "order": "ترتیب رویدادها",
         "orderThoughts": "ترتیب اندیشه‌ها",
         "closer": "نگاهی دقیق‌تر",
         "names": "نام‌ها و عددها",
-        "connect": "جاهای دیگر کتاب مقدس",
+        "connect": "پیوندها",
         "help": "آیه‌های کلیدی",
         "memory": "آیه‌های کلیدی از حفظ",
-        "check": "مرور بخش"
+        "check": "مرور"
       },
       "reading": {
         "line": {
@@ -463,6 +426,24 @@
           "key": "آیه‌های کلیدی را بخوانید: {ref}",
           "elsewhere": "این بخش‌ها را از جاهای دیگر کتاب مقدس بخوانید: {ref}"
         }
+      },
+      "purpose": {
+        "outline": "بیاموزید چه اتفاقی می‌افتد و به چه ترتیبی.",
+        "outlineThoughts": "بیاموزید اندیشه‌ها چگونه پشت سر هم می‌آیند.",
+        "know": "این قسمت را با دقت بخوانید.",
+        "connect": "ببینید چگونه به هم می‌پیوندد و با بقیه کتاب مقدس چه ارتباطی دارد.",
+        "verses": "آیه‌های کلیدی را از بر کنید.",
+        "check": "آنچه را اشتباه کردید و کمی از همه‌چیز را مرور کنید."
+      },
+      "ring": "{name}: {percent}٪ تا وصله",
+      "ringSilver": "{name}: {percent}٪ تا ستاره نقره‌ای",
+      "ringGold": "{name}: {percent}٪ تا ستاره طلایی",
+      "study": "مطالعه",
+      "card": {
+        "readHere": "همین‌جا بخوانید",
+        "start": "شروع",
+        "best": "بهترین امتیاز: {score}%",
+        "playAgain": "دوباره"
       }
     },
     "stage": {
@@ -505,6 +486,29 @@
       "deleteNow": "حذف",
       "deleted": "{count, plural, other {# ردیف آزمایشی حذف شد.}}",
       "deleteFailed": "پیشرفت آزمایشی حذف نشد."
+    },
+    "mark": {
+      "done": "انجام شد",
+      "partly": "شروع شد",
+      "todo": "شروع نشده",
+      "waiting": "در انتظار"
+    },
+    "study": {
+      "title": "مطالعه",
+      "tabs": "مطالعه",
+      "tab": {
+        "outline": "طرح کلی",
+        "passage": "متن",
+        "keyVerses": "آیه‌های کلیدی"
+      },
+      "elsewhere": "جاهای دیگر",
+      "chapter": "باب {n}",
+      "loading": "در حال گرفتن متن…",
+      "error": "بارگذاری متن ممکن نشد.",
+      "noOutline": "هنوز طرح کلی‌ای به این زبان نیست.",
+      "version": "متن: {label}",
+      "comesBack": "این پرسش یک بار دیگر می‌آید.",
+      "noKeyVerses": "این بخش آیه کلیدی ندارد."
     }
   }
 }

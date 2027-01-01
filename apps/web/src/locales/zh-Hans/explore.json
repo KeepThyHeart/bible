@@ -11,46 +11,16 @@
     },
     "home": {
       "title": "探索",
-      "workingOn": "进行中",
-      "workingOnEmpty": "在任意徽章上选择“开始这个”，即可添加到这里。",
       "earned": "已获得",
-      "earnedEmpty": "获得徽章后会显示在这里。",
-      "available": "可选",
-      "availableEmpty": "所有徽章都在进行中或已获得。",
       "progress": "已完成 {done}/{total, plural, other {# 个小节}}",
-      "progressActive": "已完成 {done}/{total, plural, other {# 个小节}}，{inProgress} 个进行中",
       "progressLabel": "{name}的进度",
-      "next": "下一步：{title}",
-      "finalReview": "最终复习",
-      "start": "开始",
-      "continue": "继续",
-      "startAria": "开始{name}",
-      "continueAria": "继续{name}",
-      "stop": "停止",
-      "stopAria": "停止进行{name}",
-      "stopped": "已停止进行{name}。进度已保留。",
-      "undo": "撤销",
-      "workOn": "开始这个",
-      "workOnAria": "开始{name}",
       "levelPatch": "布章",
       "levelSilver": "布章，银星",
       "levelBoth": "布章，两颗星",
       "reviewsReady": "{count, plural, other {有 # 个简短复习已就绪}}",
-      "reviewsMinutes": "约 {minutes} 分钟",
       "reviewButton": "复习",
       "reviewAria": "开始{count, plural, other {# 个简短复习}}",
       "sectionsOf": "{done}/{total, plural, other {# 个小节}}",
-      "sectionsOfBegun": "{done}/{total, plural, other {# 个小节}}，已开始 {begun} 个",
-      "useful": {
-        "continueStep": "{section}，第 {n} 步",
-        "continueSection": "{section}",
-        "review": "{count, plural, other {有 # 个复习已就绪}}，约 {minutes} 分钟",
-        "sectionReview": "复习：{section}",
-        "stage": "徽章复习，第 {stage} 部分",
-        "starStage": "星级复习",
-        "start": "尚未开始。",
-        "done": "目前没有待办事项。"
-      },
       "goingAgain": "正在重新学习",
       "size": {
         "line": "约 {hours, plural, other {# 小时}}，历时 {weeks, plural, other {# 周}}",
@@ -62,7 +32,18 @@
         "easier": "较易",
         "medium": "中等",
         "harder": "较难"
-      }
+      },
+      "continueWith": "继续 {badge} › {section}",
+      "second": {
+        "review": "简短复习",
+        "stage": "徽章复习",
+        "star": "星级复习",
+        "section": "打开小节"
+      },
+      "inProgress": "进行中",
+      "notStarted": "未开始",
+      "nextLevel": "{level}：已完成 {done}/{total, plural, other {# 个小节}}",
+      "continueBadge": "继续 {badge}"
     },
     "badge": {
       "level1": "布章",
@@ -78,7 +59,6 @@
       "startReview": "开始最终复习",
       "reviewReady": "可以开始最终复习了：共 {questions} 道题，答对 {pass} 道即可获得{level}。",
       "allDone": "这里的内容都完成了。",
-      "workingOnThis": "进行中",
       "staysHere": "进度保存在此浏览器中。",
       "signInKeep": "登录以保留此徽章",
       "part": "第 {n} 部分",
@@ -105,15 +85,6 @@
         "2": "获得银星",
         "3": "获得金星"
       },
-      "pathOverview": "概览",
-      "pathSections": "{done}/{total, plural, other {# 个小节}}",
-      "pathReviews": "小节复习：{done}/{total}",
-      "pathStages": "徽章复习：{parts, plural, other {# 个部分}}，每部分约 {minutes} 分钟",
-      "pathStagesPassed": "徽章复习：已通过 {passed}/{parts, plural, other {# 个部分}}，每部分约 {minutes} 分钟",
-      "pathStarStage": "星级复习，约 {minutes} 分钟",
-      "markDone": "已完成",
-      "markPartial": "已开始",
-      "markTodo": "未开始",
       "continueReview": "复习：{title}",
       "continueStage": "徽章复习，第 {stage} 部分",
       "continueStar": "星级复习",
@@ -129,26 +100,48 @@
       },
       "stageStart": "开始",
       "stageStartAria": "开始第 {n} 部分",
-      "stageWeak": "需要再复习：{names}",
       "practiseNow": "立即练习",
       "practiseAria": "立即练习，第 {n} 部分",
-      "stepsOf": "已完成 {done}/{total, plural, other {# 步}} · 约 {minutes} 分钟",
+      "stepsOf": "已完成 {done}/{total, plural, other {# 步}}",
       "bestScore": "最佳 {score}%",
       "perfect": "满分",
-      "perfectCount": "{total, plural, other {# 个小节}}中有 {perfect} 个满分",
       "reviewNext": "下次复习：{when}",
       "reviewReadyLine": "复习已就绪 · {minutes} 分钟",
       "reviewButton": "复习",
       "reviewButtonAria": "复习{title}",
-      "newSteps": "有新的步骤",
-      "stateSr": {
-        "done": "已完成",
-        "inProgress": "进行中",
-        "notStarted": "未开始",
-        "locked": "尚未开放"
-      },
       "clearOpen": "清除进度并重新开始",
-      "stageOpens": "{when}开放"
+      "stageOpens": "{when}开放",
+      "need": {
+        "overviewAnd": "概览，以及自选 {choose, plural, other {# 个小节}}",
+        "requiredAnd": "{required, plural, other {# 个必修小节}}，以及自选 {choose, plural, other {# 个小节}}",
+        "overviewOnly": "概览",
+        "requiredOnly": "{required, plural, other {# 个必修小节}}",
+        "chooseOnly": "自选 {choose, plural, other {# 个小节}}",
+        "eachGroup": "，每组至少 {min} 个",
+        "group": "，{group}至少 {min} 个",
+        "review": "，以及一次 {minutes} 分钟的复习",
+        "sentence": "{head}{groups}{review}。"
+      },
+      "doneOf": "已完成 {done}/{total}",
+      "line": {
+        "group": "{group}：{done}/{min}",
+        "reviews": "简短复习：{done}/{total}",
+        "review": "徽章复习，约 {minutes} 分钟：{state}",
+        "starReview": "星级复习，约 {minutes} 分钟：{state}"
+      },
+      "tag": {
+        "needed": "必修",
+        "choice": "自选"
+      },
+      "otherLevel": "{level}：{sentence}已完成 {done}/{total}",
+      "stageReview": "徽章复习",
+      "levelEarned": "{level}：已获得",
+      "otherLevels": "其他等级",
+      "reviewState": {
+        "not": "尚未",
+        "ready": "已就绪",
+        "done": "已完成"
+      }
     },
     "about": {
       "where": "位置",
@@ -180,7 +173,6 @@
       "warmUp": "来自前面的小节",
       "missingText": "此圣经版本没有这段经文。",
       "retry": "重试",
-      "continue": "继续",
       "step": "第 {n}/{total} 步",
       "suggestedReading": "推荐阅读：",
       "openInBible": "在圣经中打开",
@@ -197,42 +189,23 @@
       "loadError": "无法加载这段经文。请检查网络连接后重试。",
       "missingPick": "请在上方选择另一个圣经版本来进行这个小节。",
       "skippedNote": "{count, plural, other {此圣经版本无法生成 # 项活动，已跳过。}}",
-      "stage": {
-        "know": "熟悉经文",
-        "understand": "理解经文",
-        "connect": "前后联系",
-        "verses": "关键经节",
-        "check": "小节检查"
-      },
-      "sizeLine": "约 {minutes} 分钟，共 {count, plural, other {# 步}}",
       "stepsLoading": "正在准备步骤…",
       "stepsLoadError": "无法加载步骤。请检查网络连接后重试。",
-      "stepsList": "步骤",
       "stepMark": {
-        "done": "已完成",
-        "inProgress": "进行中",
-        "open": "未开始",
-        "held": "稍后开放",
-        "afterOthers": "完成其他步骤后开放",
         "skipped": "此语言暂不提供"
       },
-      "questionOf": "第 {n}/{total} 题",
-      "partDone": "已完成 {n}/{total}",
       "bestScore": "{score}%",
       "perfect": "满分",
-      "bestSoFar": "目前最佳",
       "sectionBest": "小节最佳：{score}%",
       "continueStep": "继续：{title}",
-      "resumeOffer": "继续第 {step} 步，第 {position}/{total} 题",
-      "reviewReadyLine": "有一个简短复习已就绪，约 {minutes} 分钟。",
       "startSectionReview": "复习",
-      "newSteps": "有新的步骤",
-      "newStepsNote": "完成此小节后又新增了步骤，这些步骤是可选的。",
       "allDone": "所有步骤均已完成。",
       "stepFallback": "第 {n} 步",
-      "openStepLabel": "打开：{title}",
       "checkAfterOthers": "小节检查在完成其他步骤后开放。",
-      "tourOffline": "这些步骤需要联网。"
+      "needsAll": "需要完成全部 {total} 步。已完成 {done}/{total}。",
+      "study": "学习",
+      "closerLabel": "细看",
+      "listLabel": "按顺序排列的步骤"
     },
     "review": {
       "title": "最终复习",
@@ -294,15 +267,15 @@
       "reviews": "你的复习及其日期",
       "whereAccount": "所有已登录的设备上都会清除。此操作无法撤销。",
       "whereBrowser": "仅在此浏览器中。此操作无法撤销。",
-      "stays1": "你的布章会保留。",
-      "stays2": "你的布章和银星会保留。",
-      "stays3": "你的布章和星星会保留。",
       "awards": "同时移除我的布章和星星",
       "keep": "保留我的进度",
       "clear": "清除",
       "clearing": "正在清除",
       "failed": "无法清除，未做任何更改。请重试。",
-      "syncNote": "如果清除的项目很多，账户窗口可能会要求你确认删除，然后才会同步到你的其他设备。"
+      "syncNote": "如果清除的项目很多，账户窗口可能会要求你确认删除，然后才会同步到你的其他设备。",
+      "stays1": "你的布章会保留。",
+      "stays2": "你的布章和银星会保留。",
+      "stays3": "你的布章和星星会保留。"
     },
     "waiting": {
       "dayToday": "今天",
@@ -385,11 +358,16 @@
         "who_said": "这是谁说的？",
         "place": "这出自段落的哪一部分？",
         "placeSections": "这出自哪一节？",
-        "number": "空格里应填哪个数字？"
-      }
+        "number": "空格里应填哪个数字？",
+        "part": {
+          "events": "这属于哪一部分？",
+          "thoughts": "这属于哪一部分？"
+        }
+      },
+      "correctAfterMiss": "正确",
+      "missedWords": "标出的词用了第二次才答对。"
     },
     "step": {
-      "back": "返回{section}",
       "of": "{n}/{total}",
       "barLabel": "第 {n}/{total} 题",
       "loading": "正在准备题目…",
@@ -400,18 +378,10 @@
       "knowIt": "这部分我已掌握",
       "replayNote": "重玩：除非超过最佳成绩，否则最佳成绩不变。",
       "testoutNote": "共八道题。首次作答答对七道即可完成此步骤。",
-      "moreOnPart": "再来几道这部分的题",
       "next": "下一题",
-      "finish": "查看结果",
       "announce": "第 {n}/{total} 题",
-      "announceMore": "再来几道这部分的题",
       "heldTitle": "此步骤稍后开放",
-      "afterOthersTitle": "此步骤在其他步骤之后开放",
       "toSection": "返回小节",
-      "stepsNav": "步骤",
-      "prevStep": "上一步",
-      "nextStep": "下一步",
-      "stepOf": "第 {n} 步，共 {total} 步",
       "resumedNote": "从上次停下的地方继续。",
       "startOver": "重新开始",
       "testoutBlocked": "今天的快速检查已用过。请完整进行此步骤。",
@@ -427,28 +397,21 @@
         "result": "首次作答答对 {right}/{asked} 题 · {score}%",
         "best": "最佳：{score}%",
         "newBest": "新纪录",
-        "perfect": "满分",
         "nextStep": "下一步",
         "playAgain": "再玩一次",
         "sectionDone": "小节完成",
         "toSection": "返回小节",
-        "skippedNote": "此步骤暂不提供此语言版本，将跳到下一步。"
-      },
-      "sheet": {
-        "title": "{title}",
-        "best": "最佳 {score}%",
-        "playAgain": "再玩一次",
-        "close": "关闭"
+        "comeBack": "答错的题会在复习中再次出现。"
       },
       "title": {
         "order": "事件的顺序",
         "orderThoughts": "想法的顺序",
         "closer": "仔细看看",
         "names": "名字与数字",
-        "connect": "圣经的其他地方",
+        "connect": "关联",
         "help": "关键经文",
         "memory": "凭记忆背关键经文",
-        "check": "本节检查"
+        "check": "复习"
       },
       "reading": {
         "line": {
@@ -463,6 +426,24 @@
           "key": "阅读关键经文：{ref}",
           "elsewhere": "阅读圣经其他地方的这些经文：{ref}"
         }
+      },
+      "purpose": {
+        "outline": "了解发生了什么，以及先后顺序。",
+        "outlineThoughts": "了解思路是如何依次展开的。",
+        "know": "仔细阅读这一部分。",
+        "connect": "看它如何前后连贯，以及与圣经其余部分的联系。",
+        "verses": "把关键经文背下来。",
+        "check": "复习答错的内容，再略温习全部内容。"
+      },
+      "ring": "{name}：距布章已完成 {percent}%",
+      "ringSilver": "{name}：距银星已完成 {percent}%",
+      "ringGold": "{name}：距金星已完成 {percent}%",
+      "study": "学习",
+      "card": {
+        "readHere": "在此阅读",
+        "start": "开始",
+        "best": "最佳成绩：{score}%",
+        "playAgain": "再玩一次"
       }
     },
     "stage": {
@@ -505,6 +486,29 @@
       "deleteNow": "删除",
       "deleted": "{count, plural, other {已删除 # 条测试记录。}}",
       "deleteFailed": "无法删除测试进度。"
+    },
+    "mark": {
+      "done": "已完成",
+      "partly": "已开始",
+      "todo": "未开始",
+      "waiting": "等待中"
+    },
+    "study": {
+      "title": "学习",
+      "tabs": "学习",
+      "tab": {
+        "outline": "大纲",
+        "passage": "经文段落",
+        "keyVerses": "关键经文"
+      },
+      "elsewhere": "其他地方",
+      "chapter": "第 {n} 章",
+      "loading": "正在获取经文…",
+      "error": "无法加载经文。",
+      "noOutline": "此语言暂时没有大纲。",
+      "version": "经文：{label}",
+      "comesBack": "这道题会再出现一次。",
+      "noKeyVerses": "本节没有关键经文。"
     }
   }
 }

@@ -56,7 +56,7 @@
 .kth-explore-q__typed .kth-btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 
 .kth-explore-q__slot-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--kth-space-2); }
-.kth-explore-q__seq-row { display: flex; align-items: center; gap: var(--kth-space-2); min-block-size: 3rem; padding-block: 3px; padding-inline: var(--kth-space-1); border: 1px solid var(--kth-border-strong); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); }
+.kth-explore-q__seq-row { position: relative; display: flex; align-items: center; gap: var(--kth-space-2); min-block-size: 3rem; padding-block: 3px; padding-inline: var(--kth-space-1); border: 1px solid var(--kth-border-strong); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); }
 .kth-explore-q__seq-list { position: relative; }
 .kth-explore-q__seq-list--dragging { user-select: none; -webkit-user-select: none; }
 .kth-explore-q__seq-row--dragging { position: relative; z-index: 2; background: var(--kth-surface); box-shadow: var(--kth-shadow); cursor: grabbing; }
@@ -69,6 +69,9 @@
 .kth-explore-q__handle { flex: none; align-self: stretch; display: flex; align-items: center; justify-content: center; min-inline-size: 2rem; margin-block: -3px; color: var(--kth-text-muted); font-size: 1.15em; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .kth-explore-q__arrows { flex: none; display: flex; gap: var(--kth-space-1); }
 .kth-explore-q__seq-list--tall .kth-explore-q__arrows { flex-direction: column; }
+/* Answered: what moved the rows is gone but keeps its room, so no line breaks anew. The mark stands in its place. */
+.kth-explore-q__still { visibility: hidden; }
+.kth-explore-q__mark--over { position: absolute; inset-inline-end: var(--kth-space-3); inset-block-start: 50%; transform: translateY(-50%); font-size: 1.25em; }
 .kth-explore-q__arrow { flex: none; min-inline-size: 2.5rem; min-block-size: 2.5rem; }
 
 .kth-explore-q__feedback { padding: var(--kth-space-3); border-radius: var(--kth-radius); border: 1px solid var(--kth-border-strong); }

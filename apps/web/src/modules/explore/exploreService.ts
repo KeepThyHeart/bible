@@ -43,10 +43,16 @@ export function createExploreTextPort(source: () => ChapterSource): Explore.Expl
   };
 }
 
+/**
+ * The layout of the content this app version reads, part of the catalog's URL: a catalog kept by the service worker from before an
+ * update is never read by new code. Raise it with the module schema's middle number.
+ */
+const CONTENT_LAYOUT = 4;
+
 /** Badges of every installed explore module, strings in `lang`: `GET /api/explore/badges`. */
 export function createBadgeLoader(baseUrl: string = API_BASE, fetchFn: typeof fetch = (...a) => fetch(...a)) {
   return async (lang: string): Promise<Explore.ExploreBadge[]> => {
-    const res = await fetchFn(`${baseUrl}/api/explore/badges?lang=${encodeURIComponent(lang || 'en')}`);
+    const res = await fetchFn(`${baseUrl}/api/explore/badges?lang=${encodeURIComponent(lang || 'en')}&layout=${CONTENT_LAYOUT}`);
     if (!res.ok) throw new Error(`API error ${res.status}`);
     const body = (await res.json()) as { badges?: Explore.ExploreBadge[] };
     return body.badges ?? [];

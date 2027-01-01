@@ -11,46 +11,16 @@
     },
     "home": {
       "title": "Explorar",
-      "workingOn": "Em andamento",
-      "workingOnEmpty": "Escolha “Trabalhar nisto” em qualquer distintivo para adicioná-lo aqui.",
       "earned": "Conquistados",
-      "earnedEmpty": "Os distintivos aparecem aqui quando você os conquista.",
-      "available": "Disponíveis",
-      "availableEmpty": "Todos os distintivos estão em andamento ou conquistados.",
       "progress": "{done} de {total, plural, one {# seção} many {# de seções} other {# seções}} concluídas",
-      "progressActive": "{done} de {total, plural, one {# seção} many {# de seções} other {# seções}} concluídas, {inProgress} em andamento",
       "progressLabel": "Progresso em {name}",
-      "next": "Próxima: {title}",
-      "finalReview": "Revisão final",
-      "start": "Começar",
-      "continue": "Continuar",
-      "startAria": "Começar {name}",
-      "continueAria": "Continuar {name}",
-      "stop": "Parar",
-      "stopAria": "Parar de trabalhar em {name}",
-      "stopped": "Você parou de trabalhar em {name}. O progresso foi mantido.",
-      "undo": "Desfazer",
-      "workOn": "Trabalhar nisto",
-      "workOnAria": "Trabalhar em {name}",
       "levelPatch": "Patch",
       "levelSilver": "Patch, estrela de prata",
       "levelBoth": "Patch, as duas estrelas",
       "reviewsReady": "{count, plural, one {# revisão curta está pronta} many {# de revisões curtas estão prontas} other {# revisões curtas estão prontas}}",
-      "reviewsMinutes": "Cerca de {minutes} minutos",
       "reviewButton": "Revisar",
       "reviewAria": "Começar {count, plural, one {# revisão curta} many {# de revisões curtas} other {# revisões curtas}}",
       "sectionsOf": "{done} de {total, plural, one {# seção} many {# de seções} other {# seções}}",
-      "sectionsOfBegun": "{done} de {total, plural, one {# seção} many {# de seções} other {# seções}}, {begun} iniciadas",
-      "useful": {
-        "continueStep": "{section}, passo {n}",
-        "continueSection": "{section}",
-        "review": "{count, plural, one {# revisão está pronta} many {# de revisões estão prontas} other {# revisões estão prontas}}, cerca de {minutes} minutos",
-        "sectionReview": "Revisão: {section}",
-        "stage": "Revisão do distintivo, parte {stage}",
-        "starStage": "Revisão da estrela",
-        "start": "Ainda não iniciado.",
-        "done": "Nada está esperando agora."
-      },
       "goingAgain": "Fazendo de novo",
       "size": {
         "line": "Cerca de {hours, plural, one {# hora} many {# de horas} other {# horas}} em {weeks, plural, one {# semana} many {# de semanas} other {# semanas}}",
@@ -62,7 +32,18 @@
         "easier": "Mais fácil",
         "medium": "Média",
         "harder": "Mais difícil"
-      }
+      },
+      "continueWith": "Continuar com {badge} › {section}",
+      "second": {
+        "review": "Revisão curta",
+        "stage": "Revisão do distintivo",
+        "star": "Revisão da estrela",
+        "section": "Abrir a seção"
+      },
+      "inProgress": "Em andamento",
+      "notStarted": "Não iniciado",
+      "nextLevel": "{level}: {done} de {total, plural, one {# seção} many {# de seções} other {# seções}}",
+      "continueBadge": "Continuar com {badge}"
     },
     "badge": {
       "level1": "Patch",
@@ -78,7 +59,6 @@
       "startReview": "Começar a revisão final",
       "reviewReady": "Pronto para a revisão final: {questions} perguntas, {pass} certas para conquistar: {level}.",
       "allDone": "Tudo aqui está concluído.",
-      "workingOnThis": "Em andamento",
       "staysHere": "O progresso fica neste navegador.",
       "signInKeep": "Entre para guardar este distintivo",
       "part": "Parte {n}",
@@ -105,15 +85,6 @@
         "2": "Para conquistar a estrela de prata",
         "3": "Para conquistar a estrela de ouro"
       },
-      "pathOverview": "Visão geral",
-      "pathSections": "{done} de {total, plural, one {# seção} many {# de seções} other {# seções}}",
-      "pathReviews": "Revisões das seções: {done} de {total}",
-      "pathStages": "Revisão do distintivo: {parts, plural, one {# parte} many {# de partes} other {# partes}}, cerca de {minutes} min cada",
-      "pathStagesPassed": "Revisão do distintivo: {passed} de {parts, plural, one {# parte concluída} many {# de partes concluídas} other {# partes concluídas}}, cerca de {minutes} min cada",
-      "pathStarStage": "Revisão da estrela, cerca de {minutes} min",
-      "markDone": "Concluída",
-      "markPartial": "Iniciada",
-      "markTodo": "Não iniciada",
       "continueReview": "Revisão: {title}",
       "continueStage": "Revisão do distintivo, parte {stage}",
       "continueStar": "Revisão da estrela",
@@ -129,26 +100,48 @@
       },
       "stageStart": "Começar",
       "stageStartAria": "Começar a parte {n}",
-      "stageWeak": "Para rever: {names}",
       "practiseNow": "Praticar agora",
       "practiseAria": "Praticar agora, parte {n}",
-      "stepsOf": "{done} de {total, plural, one {# passo} many {# de passos} other {# passos}} · cerca de {minutes} minutos",
+      "stepsOf": "{done} de {total, plural, one {# passo} many {# de passos} other {# passos}}",
       "bestScore": "Melhor: {score}%",
       "perfect": "Perfeito",
-      "perfectCount": "{perfect} de {total, plural, one {# seção perfeita} many {# de seções perfeitas} other {# seções perfeitas}}",
       "reviewNext": "Próxima revisão: {when}",
       "reviewReadyLine": "Revisão pronta · {minutes} minutos",
       "reviewButton": "Revisar",
       "reviewButtonAria": "Revisar {title}",
-      "newSteps": "Há passos novos",
-      "stateSr": {
-        "done": "Concluída",
-        "inProgress": "Em andamento",
-        "notStarted": "Não iniciada",
-        "locked": "Ainda não abriu"
-      },
       "clearOpen": "Apagar o progresso e recomeçar",
-      "stageOpens": "Abre {when}"
+      "stageOpens": "Abre {when}",
+      "need": {
+        "overviewAnd": "A visão geral e {choose, plural, one {# seção a mais} many {# de seções a mais} other {# seções a mais}} à sua escolha",
+        "requiredAnd": "{required, plural, one {# seção obrigatória} many {# de seções obrigatórias} other {# seções obrigatórias}} e {choose, plural, one {# seção a mais} many {# de seções a mais} other {# seções a mais}} à sua escolha",
+        "overviewOnly": "A visão geral",
+        "requiredOnly": "{required, plural, one {# seção obrigatória} many {# de seções obrigatórias} other {# seções obrigatórias}}",
+        "chooseOnly": "{choose, plural, one {# seção} many {# de seções} other {# seções}} à sua escolha",
+        "eachGroup": ", pelo menos {min} de cada grupo",
+        "group": ", pelo menos {min} de {group}",
+        "review": " e uma revisão de {minutes} minutos",
+        "sentence": "{head}{groups}{review}."
+      },
+      "doneOf": "{done} de {total} concluídas",
+      "line": {
+        "group": "{group}: {done} de {min}",
+        "reviews": "Revisões curtas: {done} de {total}",
+        "review": "Revisão do distintivo, cerca de {minutes} minutos: {state}",
+        "starReview": "Revisão da estrela, cerca de {minutes} minutos: {state}"
+      },
+      "tag": {
+        "needed": "Necessária",
+        "choice": "À sua escolha"
+      },
+      "otherLevel": "{level}: {sentence} {done} de {total} concluídas",
+      "stageReview": "Revisão do distintivo",
+      "levelEarned": "{level}: conquistado",
+      "otherLevels": "Outros níveis",
+      "reviewState": {
+        "not": "ainda não",
+        "ready": "pronta",
+        "done": "concluída"
+      }
     },
     "about": {
       "where": "Onde fica",
@@ -180,7 +173,6 @@
       "warmUp": "De uma seção anterior",
       "missingText": "Esta versão da Bíblia não tem esta passagem.",
       "retry": "Tentar de novo",
-      "continue": "Continuar",
       "step": "Passo {n} de {total}",
       "suggestedReading": "Leitura sugerida:",
       "openInBible": "Abrir na Bíblia",
@@ -197,42 +189,23 @@
       "loadError": "Não foi possível carregar a passagem. Verifique sua conexão e tente de novo.",
       "missingPick": "Escolha outra versão da Bíblia acima para jogar esta seção.",
       "skippedNote": "{count, plural, one {# atividade não pôde ser criada nesta versão da Bíblia e foi ignorada.} many {# de atividades não puderam ser criadas nesta versão da Bíblia e foram ignoradas.} other {# atividades não puderam ser criadas nesta versão da Bíblia e foram ignoradas.}}",
-      "stage": {
-        "know": "Conhecer a passagem",
-        "understand": "Entendê-la",
-        "connect": "Relacioná-la",
-        "verses": "Versículos-chave",
-        "check": "Verificação da seção"
-      },
-      "sizeLine": "Cerca de {minutes} minutos em {count, plural, one {# passo} many {# de passos} other {# passos}}",
       "stepsLoading": "Preparando os passos…",
       "stepsLoadError": "Não foi possível carregar os passos. Verifique sua conexão e tente de novo.",
-      "stepsList": "Passos",
       "stepMark": {
-        "done": "Concluído",
-        "inProgress": "Em andamento",
-        "open": "Não iniciado",
-        "held": "Abre mais tarde",
-        "afterOthers": "Abre depois dos outros passos",
         "skipped": "Ainda não disponível neste idioma"
       },
-      "questionOf": "pergunta {n}/{total}",
-      "partDone": "{n} de {total} feitas",
       "bestScore": "{score}%",
       "perfect": "Perfeito",
-      "bestSoFar": "Melhor até agora",
       "sectionBest": "Melhor da seção: {score}%",
       "continueStep": "Continuar: {title}",
-      "resumeOffer": "Continuar o passo {step}, pergunta {position} de {total}",
-      "reviewReadyLine": "Há uma revisão curta pronta. Cerca de {minutes} minutos.",
       "startSectionReview": "Revisar",
-      "newSteps": "Há passos novos",
-      "newStepsNote": "Passos foram adicionados depois que você concluiu esta seção. São opcionais.",
       "allDone": "Todos os passos estão concluídos.",
       "stepFallback": "Passo {n}",
-      "openStepLabel": "Abrir: {title}",
       "checkAfterOthers": "A verificação da seção abre depois dos outros passos.",
-      "tourOffline": "Estes passos precisam de conexão."
+      "needsAll": "Todos os passos são necessários ({total}). {done} de {total} concluídos.",
+      "study": "Estudo",
+      "closerLabel": "Um olhar mais de perto",
+      "listLabel": "Os passos, em ordem"
     },
     "review": {
       "title": "Revisão final",
@@ -294,15 +267,15 @@
       "reviews": "suas revisões e as datas delas",
       "whereAccount": "Em todos os dispositivos em que você entrou. Não é possível desfazer.",
       "whereBrowser": "Neste navegador. Não é possível desfazer.",
-      "stays1": "Seu patch permanece.",
-      "stays2": "Seu patch e a estrela de prata permanecem.",
-      "stays3": "Seu patch e as estrelas permanecem.",
       "awards": "Remover também meu patch e minhas estrelas",
       "keep": "Manter meu progresso",
       "clear": "Apagar",
       "clearing": "Apagando",
       "failed": "Não foi possível apagar. Nada foi alterado. Tente de novo.",
-      "syncNote": "Se muitos itens forem apagados, a janela da conta pode pedir que você confirme antes de chegar aos seus outros dispositivos."
+      "syncNote": "Se muitos itens forem apagados, a janela da conta pode pedir que você confirme antes de chegar aos seus outros dispositivos.",
+      "stays1": "Seu patch permanece.",
+      "stays2": "Seu patch e a estrela de prata permanecem.",
+      "stays3": "Seu patch e as estrelas permanecem."
     },
     "waiting": {
       "dayToday": "hoje",
@@ -385,11 +358,16 @@
         "who_said": "Quem disse isto?",
         "place": "De qual parte da passagem é isto?",
         "placeSections": "De qual seção é isto?",
-        "number": "Qual número vai na lacuna?"
-      }
+        "number": "Qual número vai na lacuna?",
+        "part": {
+          "events": "A qual parte isto pertence?",
+          "thoughts": "A qual parte isto pertence?"
+        }
+      },
+      "correctAfterMiss": "Correto",
+      "missedWords": "As palavras marcadas precisaram de outra tentativa."
     },
     "step": {
-      "back": "Voltar para {section}",
       "of": "{n} de {total}",
       "barLabel": "Pergunta {n} de {total}",
       "loading": "Preparando as perguntas…",
@@ -400,18 +378,10 @@
       "knowIt": "Já conheço esta parte",
       "replayNote": "Jogando de novo: sua melhor pontuação permanece, a menos que você a supere.",
       "testoutNote": "Oito perguntas. Sete certas na primeira tentativa concluem este passo.",
-      "moreOnPart": "Mais algumas sobre esta parte",
       "next": "Próxima",
-      "finish": "Ver o resultado",
       "announce": "Pergunta {n} de {total}",
-      "announceMore": "Mais algumas sobre esta parte",
       "heldTitle": "Este passo abre mais tarde",
-      "afterOthersTitle": "Este passo abre depois dos outros",
       "toSection": "Voltar para a seção",
-      "stepsNav": "Etapas",
-      "prevStep": "Etapa anterior",
-      "nextStep": "Próxima etapa",
-      "stepOf": "Etapa {n} de {total}",
       "resumedNote": "Continue de onde parou.",
       "startOver": "Começar de novo",
       "testoutBlocked": "A verificação rápida já foi usada hoje. Faça o passo completo.",
@@ -427,28 +397,21 @@
         "result": "{right} de {asked} certas na primeira tentativa · {score}%",
         "best": "Melhor: {score}%",
         "newBest": "Novo recorde",
-        "perfect": "Perfeito",
         "nextStep": "Próximo passo",
         "playAgain": "Jogar de novo",
         "sectionDone": "Seção concluída",
         "toSection": "Voltar para a seção",
-        "skippedNote": "Este passo ainda não está disponível neste idioma. Passando ao próximo."
-      },
-      "sheet": {
-        "title": "{title}",
-        "best": "Melhor {score}%",
-        "playAgain": "Jogar de novo",
-        "close": "Fechar"
+        "comeBack": "As perguntas que você errou voltarão na Revisão."
       },
       "title": {
         "order": "A ordem dos acontecimentos",
         "orderThoughts": "A ordem dos pensamentos",
         "closer": "Um olhar mais de perto",
         "names": "Nomes e números",
-        "connect": "Em outras partes da Bíblia",
+        "connect": "Conexões",
         "help": "Versículos-chave",
         "memory": "Versículos-chave de cor",
-        "check": "Revisão da seção"
+        "check": "Revisão"
       },
       "reading": {
         "line": {
@@ -463,6 +426,24 @@
           "key": "Leia os versículos-chave: {ref}",
           "elsewhere": "Leia estas passagens de outras partes da Bíblia: {ref}"
         }
+      },
+      "purpose": {
+        "outline": "Aprenda o que acontece e em que ordem.",
+        "outlineThoughts": "Aprenda como as ideias se seguem.",
+        "know": "Leia esta parte com atenção.",
+        "connect": "Veja como ela se encaixa e como se liga ao resto da Bíblia.",
+        "verses": "Aprenda os versículos-chave de cor.",
+        "check": "Reveja o que você errou e um pouco de tudo."
+      },
+      "ring": "{name}: {percent}% rumo ao patch",
+      "ringSilver": "{name}: {percent}% rumo à estrela de prata",
+      "ringGold": "{name}: {percent}% rumo à estrela de ouro",
+      "study": "Estudo",
+      "card": {
+        "readHere": "Leia aqui",
+        "start": "Começar",
+        "best": "Melhor pontuação: {score}%",
+        "playAgain": "Jogar de novo"
       }
     },
     "stage": {
@@ -505,6 +486,29 @@
       "deleteNow": "Apagar",
       "deleted": "{count, plural, one {# linha de teste apagada.} many {# de linhas de teste apagadas.} other {# linhas de teste apagadas.}}",
       "deleteFailed": "Não foi possível apagar o progresso de teste."
+    },
+    "mark": {
+      "done": "Concluído",
+      "partly": "Iniciado",
+      "todo": "Não iniciado",
+      "waiting": "Em espera"
+    },
+    "study": {
+      "title": "Estudo",
+      "tabs": "Estudo",
+      "tab": {
+        "outline": "Esboço",
+        "passage": "Passagem",
+        "keyVerses": "Versículos-chave"
+      },
+      "elsewhere": "Em outros lugares",
+      "chapter": "Capítulo {n}",
+      "loading": "Carregando o texto…",
+      "error": "Não foi possível carregar o texto.",
+      "noOutline": "Ainda não há esboço neste idioma.",
+      "version": "Texto: {label}",
+      "comesBack": "Esta pergunta voltará uma vez.",
+      "noKeyVerses": "Esta seção não tem versículos-chave."
     }
   }
 }

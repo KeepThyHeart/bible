@@ -11,46 +11,16 @@
     },
     "home": {
       "title": "גלו",
-      "workingOn": "בתהליך",
-      "workingOnEmpty": "בחרו “לעבוד על זה” בכל תג כדי להוסיף אותו לכאן.",
       "earned": "הושגו",
-      "earnedEmpty": "תגים יופיעו כאן לאחר שתשיגו אותם.",
-      "available": "זמינים",
-      "availableEmpty": "כל התגים נמצאים בתהליך או הושגו.",
       "progress": "הושלמו {done} מתוך {total, plural, one {מקטע אחד} two {# מקטעים} other {# מקטעים}}",
-      "progressActive": "הושלמו {done} מתוך {total, plural, one {מקטע אחד} two {# מקטעים} other {# מקטעים}}, {inProgress} בתהליך",
       "progressLabel": "ההתקדמות ב{name}",
-      "next": "הבא: {title}",
-      "finalReview": "חזרה סופית",
-      "start": "התחלה",
-      "continue": "המשך",
-      "startAria": "התחלת {name}",
-      "continueAria": "המשך {name}",
-      "stop": "הפסקה",
-      "stopAria": "הפסקת העבודה על {name}",
-      "stopped": "הפסקתם לעבוד על {name}. ההתקדמות נשמרה.",
-      "undo": "ביטול",
-      "workOn": "לעבוד על זה",
-      "workOnAria": "לעבוד על {name}",
       "levelPatch": "טלאי",
       "levelSilver": "טלאי, כוכב כסף",
       "levelBoth": "טלאי, שני כוכבים",
       "reviewsReady": "{count, plural, one {חזרה קצרה אחת מוכנה} two {# חזרות קצרות מוכנות} other {# חזרות קצרות מוכנות}}",
-      "reviewsMinutes": "כ-{minutes} דקות",
       "reviewButton": "חזרה",
       "reviewAria": "התחלת {count, plural, one {חזרה קצרה אחת} two {# חזרות קצרות} other {# חזרות קצרות}}",
       "sectionsOf": "{done} מתוך {total, plural, one {מקטע אחד} two {# מקטעים} other {# מקטעים}}",
-      "sectionsOfBegun": "{done} מתוך {total, plural, one {מקטע אחד} two {# מקטעים} other {# מקטעים}}, {begun} התחילו",
-      "useful": {
-        "continueStep": "{section}, שלב {n}",
-        "continueSection": "{section}",
-        "review": "{count, plural, one {חזרה אחת מוכנה} two {# חזרות מוכנות} other {# חזרות מוכנות}}, כ-{minutes} דקות",
-        "sectionReview": "חזרה: {section}",
-        "stage": "חזרה על התג, חלק {stage}",
-        "starStage": "חזרה על הכוכב",
-        "start": "עוד לא התחיל.",
-        "done": "כרגע שום דבר לא ממתין."
-      },
       "goingAgain": "עוברים על זה שוב",
       "size": {
         "line": "כ-{hours, plural, one {שעה אחת} two {שעתיים} other {# שעות}} במשך {weeks, plural, one {שבוע אחד} two {שבועיים} other {# שבועות}}",
@@ -62,7 +32,18 @@
         "easier": "קל יותר",
         "medium": "בינוני",
         "harder": "קשה יותר"
-      }
+      },
+      "continueWith": "להמשיך עם {badge} › {section}",
+      "second": {
+        "review": "חזרה קצרה",
+        "stage": "חזרה על התג",
+        "star": "חזרה על הכוכב",
+        "section": "פתיחת המקטע"
+      },
+      "inProgress": "בתהליך",
+      "notStarted": "לא התחיל",
+      "nextLevel": "{level}: {done} מתוך {total, plural, one {מקטע אחד} two {# מקטעים} other {# מקטעים}}",
+      "continueBadge": "להמשיך עם {badge}"
     },
     "badge": {
       "level1": "טלאי",
@@ -78,7 +59,6 @@
       "startReview": "התחלת החזרה הסופית",
       "reviewReady": "מוכנים לחזרה הסופית: {questions} שאלות, {pass} תשובות נכונות להשגת {level}.",
       "allDone": "כאן הכול הושלם.",
-      "workingOnThis": "בתהליך",
       "staysHere": "ההתקדמות נשמרת בדפדפן הזה.",
       "signInKeep": "התחברו כדי לשמור את התג הזה",
       "part": "חלק {n}",
@@ -105,15 +85,6 @@
         "2": "כדי להשיג את כוכב הכסף",
         "3": "כדי להשיג את כוכב הזהב"
       },
-      "pathOverview": "סקירה",
-      "pathSections": "{done} מתוך {total, plural, one {מקטע אחד} two {# מקטעים} other {# מקטעים}}",
-      "pathReviews": "חזרות על מקטעים: {done} מתוך {total}",
-      "pathStages": "חזרה על התג: {parts, plural, one {חלק אחד} two {# חלקים} other {# חלקים}}, כ-{minutes} דקות כל אחד",
-      "pathStagesPassed": "חזרה על התג: עברתם {passed} מתוך {parts, plural, one {חלק אחד} two {# חלקים} other {# חלקים}}, כ-{minutes} דקות כל אחד",
-      "pathStarStage": "חזרה על הכוכב, כ-{minutes} דקות",
-      "markDone": "הושלם",
-      "markPartial": "התחיל",
-      "markTodo": "לא התחיל",
       "continueReview": "חזרה: {title}",
       "continueStage": "חזרה על התג, חלק {stage}",
       "continueStar": "חזרה על הכוכב",
@@ -129,26 +100,48 @@
       },
       "stageStart": "התחלה",
       "stageStartAria": "התחלת חלק {n}",
-      "stageWeak": "לחזור על: {names}",
       "practiseNow": "תרגול עכשיו",
       "practiseAria": "תרגול עכשיו, חלק {n}",
-      "stepsOf": "{done} מתוך {total, plural, one {שלב אחד} two {# שלבים} other {# שלבים}} · כ-{minutes} דקות",
+      "stepsOf": "{done} מתוך {total, plural, one {שלב אחד} two {# שלבים} other {# שלבים}}",
       "bestScore": "הטוב ביותר: {score}%",
       "perfect": "מושלם",
-      "perfectCount": "{perfect} מתוך {total, plural, one {מקטע אחד} two {# מקטעים} other {# מקטעים}} מושלמים",
       "reviewNext": "החזרה הבאה: {when}",
       "reviewReadyLine": "חזרה מוכנה · {minutes} דקות",
       "reviewButton": "חזרה",
       "reviewButtonAria": "חזרה על {title}",
-      "newSteps": "יש שלבים חדשים",
-      "stateSr": {
-        "done": "הושלם",
-        "inProgress": "בתהליך",
-        "notStarted": "לא התחיל",
-        "locked": "עוד לא נפתח"
-      },
       "clearOpen": "מחיקת ההתקדמות והתחלה מחדש",
-      "stageOpens": "נפתח {when}"
+      "stageOpens": "נפתח {when}",
+      "need": {
+        "overviewAnd": "הסקירה הכללית ועוד {choose, plural, one {מקטע אחד} two {# מקטעים} other {# מקטעים}} לבחירתכם",
+        "requiredAnd": "{required, plural, one {מקטע חובה אחד} two {# מקטעי חובה} other {# מקטעי חובה}} ועוד {choose, plural, one {מקטע אחד} two {# מקטעים} other {# מקטעים}} לבחירתכם",
+        "overviewOnly": "הסקירה הכללית",
+        "requiredOnly": "{required, plural, one {מקטע חובה אחד} two {# מקטעי חובה} other {# מקטעי חובה}}",
+        "chooseOnly": "{choose, plural, one {מקטע אחד} two {# מקטעים} other {# מקטעים}} לבחירתכם",
+        "eachGroup": ", לפחות {min} מכל קבוצה",
+        "group": ", לפחות {min} מתוך {group}",
+        "review": " וחזרה של {minutes} דקות",
+        "sentence": "{head}{groups}{review}."
+      },
+      "doneOf": "{done} מתוך {total} הושלמו",
+      "line": {
+        "group": "{group}: {done} מתוך {min}",
+        "reviews": "חזרות קצרות: {done} מתוך {total}",
+        "review": "חזרה על התג, כ-{minutes} דקות: {state}",
+        "starReview": "חזרה על הכוכב, כ-{minutes} דקות: {state}"
+      },
+      "tag": {
+        "needed": "נדרש",
+        "choice": "לבחירתכם"
+      },
+      "otherLevel": "{level}: {sentence} {done} מתוך {total} הושלמו",
+      "stageReview": "חזרה על התג",
+      "levelEarned": "{level}: הושג",
+      "otherLevels": "רמות אחרות",
+      "reviewState": {
+        "not": "עדיין לא",
+        "ready": "מוכנה",
+        "done": "הושלמה"
+      }
     },
     "about": {
       "where": "איפה זה",
@@ -180,7 +173,6 @@
       "warmUp": "ממקטע קודם",
       "missingText": "בגרסת המקרא הזו אין את הקטע הזה.",
       "retry": "ניסיון חוזר",
-      "continue": "המשך",
       "step": "שלב {n} מתוך {total}",
       "suggestedReading": "קריאה מומלצת:",
       "openInBible": "פתיחה במקרא",
@@ -197,42 +189,23 @@
       "loadError": "לא ניתן היה לטעון את הקטע. בדקו את החיבור ונסו שוב.",
       "missingPick": "בחרו למעלה גרסת מקרא אחרת כדי לשחק במקטע הזה.",
       "skippedNote": "{count, plural, one {לא ניתן היה ליצור פעילות אחת בגרסת המקרא הזו והיא דולגה.} two {לא ניתן היה ליצור # פעילויות בגרסת המקרא הזו והן דולגו.} other {לא ניתן היה ליצור # פעילויות בגרסת המקרא הזו והן דולגו.}}",
-      "stage": {
-        "know": "להכיר את הקטע",
-        "understand": "להבין אותו",
-        "connect": "לקשר אותו",
-        "verses": "פסוקי מפתח",
-        "check": "בדיקת המקטע"
-      },
-      "sizeLine": "כ-{minutes} דקות ב{count, plural, one {שלב אחד} two {# שלבים} other {# שלבים}}",
       "stepsLoading": "מכינים את השלבים…",
       "stepsLoadError": "לא ניתן היה לטעון את השלבים. בדקו את החיבור ונסו שוב.",
-      "stepsList": "שלבים",
       "stepMark": {
-        "done": "הושלם",
-        "inProgress": "בתהליך",
-        "open": "לא התחיל",
-        "held": "ייפתח מאוחר יותר",
-        "afterOthers": "ייפתח אחרי שאר השלבים",
         "skipped": "עדיין לא זמין בשפה הזו"
       },
-      "questionOf": "שאלה {n}/{total}",
-      "partDone": "{n} מתוך {total} הושלמו",
       "bestScore": "{score}%",
       "perfect": "מושלם",
-      "bestSoFar": "הטוב ביותר עד כה",
       "sectionBest": "הטוב ביותר במקטע: {score}%",
       "continueStep": "המשך: {title}",
-      "resumeOffer": "המשך שלב {step}, שאלה {position} מתוך {total}",
-      "reviewReadyLine": "חזרה קצרה מוכנה. כ-{minutes} דקות.",
       "startSectionReview": "חזרה",
-      "newSteps": "יש שלבים חדשים",
-      "newStepsNote": "נוספו שלבים אחרי שסיימתם את המקטע הזה. הם לא חובה.",
       "allDone": "כל השלבים הושלמו.",
       "stepFallback": "שלב {n}",
-      "openStepLabel": "פתיחה: {title}",
       "checkAfterOthers": "בדיקת המקטע נפתחת אחרי שאר השלבים.",
-      "tourOffline": "השלבים האלה דורשים חיבור לאינטרנט."
+      "needsAll": "כל השלבים ({total}) נדרשים. {done} מתוך {total} הושלמו.",
+      "study": "לימוד",
+      "closerLabel": "מבט מקרוב",
+      "listLabel": "השלבים לפי הסדר"
     },
     "review": {
       "title": "חזרה סופית",
@@ -294,15 +267,15 @@
       "reviews": "החזרות שלכם והתאריכים שלהן",
       "whereAccount": "בכל המכשירים שבהם התחברתם. אי אפשר לבטל.",
       "whereBrowser": "בדפדפן הזה. אי אפשר לבטל.",
-      "stays1": "הטלאי שלכם נשאר.",
-      "stays2": "הטלאי וכוכב הכסף שלכם נשארים.",
-      "stays3": "הטלאי והכוכבים שלכם נשארים.",
       "awards": "למחוק גם את הטלאי והכוכבים שלי",
       "keep": "להשאיר את ההתקדמות שלי",
       "clear": "מחיקה",
       "clearing": "מוחקים",
       "failed": "לא ניתן היה למחוק. שום דבר לא השתנה. נסו שוב.",
-      "syncNote": "אם נמחקים פריטים רבים, חלון החשבון עשוי לבקש אישור למחיקה לפני שהיא מגיעה למכשירים האחרים שלכם."
+      "syncNote": "אם נמחקים פריטים רבים, חלון החשבון עשוי לבקש אישור למחיקה לפני שהיא מגיעה למכשירים האחרים שלכם.",
+      "stays1": "הטלאי שלכם נשאר.",
+      "stays2": "הטלאי וכוכב הכסף שלכם נשארים.",
+      "stays3": "הטלאי והכוכבים שלכם נשארים."
     },
     "waiting": {
       "dayToday": "היום",
@@ -385,11 +358,16 @@
         "who_said": "מי אמר את זה?",
         "place": "מאיזה חלק בקטע זה?",
         "placeSections": "מאיזה סעיף זה?",
-        "number": "איזה מספר שייך במקום החסר?"
-      }
+        "number": "איזה מספר שייך במקום החסר?",
+        "part": {
+          "events": "לאיזה חלק זה שייך?",
+          "thoughts": "לאיזה חלק זה שייך?"
+        }
+      },
+      "correctAfterMiss": "נכון",
+      "missedWords": "המילים המסומנות דרשו ניסיון נוסף."
     },
     "step": {
-      "back": "חזרה אל {section}",
       "of": "{n} מתוך {total}",
       "barLabel": "שאלה {n} מתוך {total}",
       "loading": "מכינים את השאלות…",
@@ -400,18 +378,10 @@
       "knowIt": "החלק הזה מוכר לי",
       "replayNote": "משחקים שוב: התוצאה הטובה ביותר נשארת אלא אם תעברו אותה.",
       "testoutNote": "שמונה שאלות. שבע תשובות נכונות בניסיון הראשון משלימות את השלב.",
-      "moreOnPart": "עוד כמה שאלות על החלק הזה",
       "next": "הבא",
-      "finish": "לתוצאה",
       "announce": "שאלה {n} מתוך {total}",
-      "announceMore": "עוד כמה שאלות על החלק הזה",
       "heldTitle": "השלב הזה ייפתח מאוחר יותר",
-      "afterOthersTitle": "השלב הזה ייפתח אחרי האחרים",
       "toSection": "חזרה למקטע",
-      "stepsNav": "שלבים",
-      "prevStep": "השלב הקודם",
-      "nextStep": "השלב הבא",
-      "stepOf": "שלב {n} מתוך {total}",
       "resumedNote": "ממשיכים מהמקום שבו עצרת.",
       "startOver": "להתחיל מחדש",
       "testoutBlocked": "הבדיקה המהירה כבר נוצלה היום. עברו על השלב במלואו.",
@@ -427,28 +397,21 @@
         "result": "{right} מתוך {asked} נכונות בניסיון הראשון · {score}%",
         "best": "הטוב ביותר: {score}%",
         "newBest": "שיא חדש",
-        "perfect": "מושלם",
         "nextStep": "השלב הבא",
         "playAgain": "לשחק שוב",
         "sectionDone": "המקטע הושלם",
         "toSection": "חזרה למקטע",
-        "skippedNote": "השלב הזה עדיין לא זמין בשפה הזו. עוברים לבא."
-      },
-      "sheet": {
-        "title": "{title}",
-        "best": "הטוב ביותר: {score}%",
-        "playAgain": "לשחק שוב",
-        "close": "סגירה"
+        "comeBack": "שאלות שטעיתם בהן יחזרו בחזרה."
       },
       "title": {
         "order": "סדר האירועים",
         "orderThoughts": "סדר הרעיונות",
         "closer": "מבט מקרוב",
         "names": "שמות ומספרים",
-        "connect": "במקומות אחרים במקרא",
+        "connect": "קשרים",
         "help": "פסוקי מפתח",
         "memory": "פסוקי מפתח בעל פה",
-        "check": "חזרה על הקטע"
+        "check": "חזרה"
       },
       "reading": {
         "line": {
@@ -463,6 +426,24 @@
           "key": "קראו את פסוקי המפתח: {ref}",
           "elsewhere": "קראו את הקטעים האלה ממקומות אחרים במקרא: {ref}"
         }
+      },
+      "purpose": {
+        "outline": "למדו מה קורה ובאיזה סדר.",
+        "outlineThoughts": "למדו כיצד הרעיונות נמשכים זה אחר זה.",
+        "know": "קראו את החלק הזה בעיון.",
+        "connect": "ראו כיצד הוא מתחבר, ואיך הוא קשור לשאר המקרא.",
+        "verses": "למדו בעל פה את פסוקי המפתח.",
+        "check": "חזרו על מה שטעיתם בו, ועל מעט מהכול."
+      },
+      "ring": "{name}: {percent}% בדרך לטלאי",
+      "ringSilver": "{name}: {percent}% בדרך לכוכב הכסף",
+      "ringGold": "{name}: {percent}% בדרך לכוכב הזהב",
+      "study": "לימוד",
+      "card": {
+        "readHere": "קראו כאן",
+        "start": "התחלה",
+        "best": "הציון הטוב ביותר: {score}%",
+        "playAgain": "לשחק שוב"
       }
     },
     "stage": {
@@ -505,6 +486,29 @@
       "deleteNow": "מחיקה",
       "deleted": "{count, plural, one {שורת בדיקה אחת נמחקה.} two {# שורות בדיקה נמחקו.} other {# שורות בדיקה נמחקו.}}",
       "deleteFailed": "לא ניתן היה למחוק את התקדמות הבדיקה."
+    },
+    "mark": {
+      "done": "הושלם",
+      "partly": "התחיל",
+      "todo": "לא התחיל",
+      "waiting": "ממתין"
+    },
+    "study": {
+      "title": "לימוד",
+      "tabs": "לימוד",
+      "tab": {
+        "outline": "מתווה",
+        "passage": "הקטע",
+        "keyVerses": "פסוקי מפתח"
+      },
+      "elsewhere": "במקומות אחרים",
+      "chapter": "פרק {n}",
+      "loading": "טוענים את הטקסט…",
+      "error": "לא ניתן היה לטעון את הטקסט.",
+      "noOutline": "עדיין אין מתווה בשפה הזו.",
+      "version": "טקסט: {label}",
+      "comesBack": "השאלה הזו תחזור פעם אחת.",
+      "noKeyVerses": "במקטע הזה אין פסוקי מפתח."
     }
   }
 }

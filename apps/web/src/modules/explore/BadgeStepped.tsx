@@ -4,12 +4,11 @@ import { Explore } from '@bible/core/browser';
 import { ProgressBar } from '@bible/ui';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { ClearDialog } from './ClearDialog';
-import { Crumbs } from './Crumbs';
+import { Crumbs, PageTitle } from './Crumbs';
 import { difficultyKey, routeForTarget } from './HomeText';
 import { Mark } from './Marks';
 import { needsSentence } from './needsText';
 import { Patch } from './Patch';
-import { VersionPicker } from './VersionPicker';
 import { routeTo } from './routes';
 import type { ExploreNav } from './routes';
 import { useController } from './useController';
@@ -156,13 +155,13 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
 
   return (
     <div class="explore-page">
-      <div class="explore-top">
-        <Crumbs nav={nav} items={[{ label: t('explore.home.title'), route: routeTo.home() }, { label: name }]} />
-        <VersionPicker ctl={ctl} />
-      </div>
+      <Crumbs nav={nav} noHeading items={[{ label: t('explore.home.title'), route: routeTo.home() }, { label: name }]} />
 
       <div class="explore-hero">
-        <Patch badge={b} level={top} size={200} art={720} eager name={name} class="explore-hero__patch" />
+        <div class="explore-hero__top">
+          <Patch badge={b} level={top} size={112} art={720} eager name={name} class="explore-hero__patch" />
+          <PageTitle text={name} />
+        </div>
         <div class="explore-hero__body">
           {main && !main.earned ? (
             <section class="explore-need" aria-labelledby="explore-h-path">

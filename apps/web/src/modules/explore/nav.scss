@@ -125,8 +125,9 @@
 .explore-fold__title { font-weight: 600; }
 .explore-fold__sub { font-size: 0.85rem; color: var(--kth-text-muted); }
 .explore-fold__body { padding: var(--kth-space-2) var(--kth-space-3) var(--kth-space-3); }
+// Down to the sheet's edge, over its padding: no text shows under it.
 .explore-study__foot {
-  position: sticky; inset-block-end: 0; display: flex; flex-wrap: wrap; gap: var(--kth-space-2); align-items: center; justify-content: space-between;
+  position: sticky; inset-block-end: calc(-1 * var(--kth-space-3)); margin-block-end: calc(-1 * var(--kth-space-3)); z-index: 1; box-shadow: 0 2.5rem 0 var(--kth-surface); display: flex; flex-wrap: wrap; gap: var(--kth-space-2); align-items: center; justify-content: space-between;
   padding-block: var(--kth-space-2); background: var(--kth-surface); border-block-start: 1px solid var(--kth-border);
 }
 .explore-study__version { font-size: 0.85rem; color: var(--kth-text-muted); }

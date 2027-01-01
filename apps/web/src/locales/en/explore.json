@@ -119,7 +119,7 @@
         "chooseOnly": "{choose, plural, one {# section} other {# sections}} of your choice",
         "eachGroup": ", at least {min} from each group",
         "group": ", at least {min} from {group}",
-        "review": " and a {minutes} minute review",
+        "review": ", then a {minutes} minute review",
         "sentence": "{head}{groups}{review}."
       },
       "doneOf": "{done} of {total} done",

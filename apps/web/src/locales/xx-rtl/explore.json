@@ -11,46 +11,16 @@
     },
     "home": {
       "title": "‏Explore‏",
-      "workingOn": "‏Working on‏",
-      "workingOnEmpty": "‏Choose “Work on this” on any badge to add it here.‏",
       "earned": "‏Earned‏",
-      "earnedEmpty": "‏Badges appear here once earned.‏",
-      "available": "‏Available‏",
-      "availableEmpty": "‏Every badge is in Working on or Earned.‏",
       "progress": "‏{done} of {total, plural, one {# section} other {# sections}} done‏",
-      "progressActive": "‏{done} of {total, plural, one {# section} other {# sections}} done, {inProgress} in progress‏",
       "progressLabel": "‏Progress on {name}‏",
-      "next": "‏Next: {title}‏",
-      "finalReview": "‏Final review‏",
-      "start": "‏Start‏",
-      "continue": "‏Continue‏",
-      "startAria": "‏Start {name}‏",
-      "continueAria": "‏Continue {name}‏",
-      "stop": "‏Stop‏",
-      "stopAria": "‏Stop working on {name}‏",
-      "stopped": "‏Stopped working on {name}. Progress is kept.‏",
-      "undo": "‏Undo‏",
-      "workOn": "‏Work on this‏",
-      "workOnAria": "‏Work on {name}‏",
       "levelPatch": "‏Patch‏",
       "levelSilver": "‏Patch, silver star‏",
       "levelBoth": "‏Patch, both stars‏",
       "reviewsReady": "‏{count, plural, one {# short review is ready} other {# short reviews are ready}}‏",
-      "reviewsMinutes": "‏About {minutes} minutes‏",
       "reviewButton": "‏Review‏",
       "reviewAria": "‏Start the {count, plural, one {# short review} other {# short reviews}}‏",
       "sectionsOf": "‏{done} of {total, plural, one {# section} other {# sections}}‏",
-      "sectionsOfBegun": "‏{done} of {total, plural, one {# section} other {# sections}}, {begun} begun‏",
-      "useful": {
-        "continueStep": "‏{section}, step {n}‏",
-        "continueSection": "‏{section}‏",
-        "review": "‏{count, plural, one {# review is ready} other {# reviews are ready}}, about {minutes} minutes‏",
-        "sectionReview": "‏Review: {section}‏",
-        "stage": "‏Badge review, part {stage}‏",
-        "starStage": "‏Star review‏",
-        "start": "‏Not started yet.‏",
-        "done": "‏Nothing is waiting right now.‏"
-      },
       "goingAgain": "‏Going through it again‏",
       "size": {
         "line": "‏About {hours, plural, one {# hour} other {# hours}} over {weeks, plural, one {# week} other {# weeks}}‏",
@@ -62,7 +32,18 @@
         "easier": "‏Easier‏",
         "medium": "‏Medium‏",
         "harder": "‏Harder‏"
-      }
+      },
+      "continueWith": "‏Continue with {badge} › {section}‏",
+      "second": {
+        "review": "‏Short review‏",
+        "stage": "‏Badge review‏",
+        "star": "‏Star review‏",
+        "section": "‏Open the section‏"
+      },
+      "inProgress": "‏In progress‏",
+      "notStarted": "‏Not started‏",
+      "nextLevel": "‏{level}: {done} of {total, plural, one {# section} other {# sections}}‏",
+      "continueBadge": "‏Continue with {badge}‏"
     },
     "badge": {
       "level1": "‏Patch‏",
@@ -78,7 +59,6 @@
       "startReview": "‏Start final review‏",
       "reviewReady": "‏Ready for the final review: {questions} questions, {pass} right to earn the {level}.‏",
       "allDone": "‏Everything here is done.‏",
-      "workingOnThis": "‏Working on this‏",
       "staysHere": "‏Progress stays in this browser.‏",
       "signInKeep": "‏Sign in to keep this badge‏",
       "part": "‏Part {n}‏",
@@ -105,15 +85,6 @@
         "2": "‏To earn the silver star‏",
         "3": "‏To earn the gold star‏"
       },
-      "pathOverview": "‏Overview‏",
-      "pathSections": "‏{done} of {total, plural, one {# section} other {# sections}}‏",
-      "pathReviews": "‏Section reviews: {done} of {total}‏",
-      "pathStages": "‏Badge review: {parts, plural, one {# part} other {# parts}}, about {minutes} min each‏",
-      "pathStagesPassed": "‏Badge review: {passed} of {parts, plural, one {# part} other {# parts}} passed, about {minutes} min each‏",
-      "pathStarStage": "‏Star review, about {minutes} min‏",
-      "markDone": "‏Done‏",
-      "markPartial": "‏Started‏",
-      "markTodo": "‏Not started‏",
       "continueReview": "‏Review: {title}‏",
       "continueStage": "‏Badge review, part {stage}‏",
       "continueStar": "‏Star review‏",
@@ -129,26 +100,48 @@
       },
       "stageStart": "‏Start‏",
       "stageStartAria": "‏Start part {n}‏",
-      "stageWeak": "‏To go over again: {names}‏",
       "practiseNow": "‏Practise now‏",
       "practiseAria": "‏Practise now, part {n}‏",
-      "stepsOf": "‏{done} of {total, plural, one {# step} other {# steps}} · about {minutes} minutes‏",
+      "stepsOf": "‏{done} of {total, plural, one {# step} other {# steps}}‏",
       "bestScore": "‏Best {score}%‏",
       "perfect": "‏Perfect‏",
-      "perfectCount": "‏{perfect} of {total, plural, one {# section} other {# sections}} perfect‏",
       "reviewNext": "‏Next review {when}‏",
       "reviewReadyLine": "‏Review ready · {minutes} minutes‏",
       "reviewButton": "‏Review‏",
       "reviewButtonAria": "‏Review {title}‏",
-      "newSteps": "‏New steps are ready‏",
-      "stateSr": {
-        "done": "‏Done‏",
-        "inProgress": "‏In progress‏",
-        "notStarted": "‏Not started‏",
-        "locked": "‏Not open yet‏"
-      },
       "clearOpen": "‏Clear progress and start again‏",
-      "stageOpens": "‏Opens {when}‏"
+      "stageOpens": "‏Opens {when}‏",
+      "need": {
+        "overviewAnd": "‏The overview and {choose, plural, one {# more section} other {# more sections}} of your choice‏",
+        "requiredAnd": "‏{required, plural, one {# required section} other {# required sections}} and {choose, plural, one {# more section} other {# more sections}} of your choice‏",
+        "overviewOnly": "‏The overview‏",
+        "requiredOnly": "‏{required, plural, one {# required section} other {# required sections}}‏",
+        "chooseOnly": "‏{choose, plural, one {# section} other {# sections}} of your choice‏",
+        "eachGroup": "‏, at least {min} from each group‏",
+        "group": "‏, at least {min} from {group}‏",
+        "review": "‏ and a {minutes} minute review‏",
+        "sentence": "‏{head}{groups}{review}.‏"
+      },
+      "doneOf": "‏{done} of {total} done‏",
+      "line": {
+        "group": "‏{group}: {done} of {min}‏",
+        "reviews": "‏Short reviews: {done} of {total}‏",
+        "review": "‏Badge review, about {minutes} minutes: {state}‏",
+        "starReview": "‏Star review, about {minutes} minutes: {state}‏"
+      },
+      "tag": {
+        "needed": "‏Needed‏",
+        "choice": "‏Your choice‏"
+      },
+      "otherLevel": "‏{level}: {sentence} {done} of {total} done‏",
+      "stageReview": "‏Badge review‏",
+      "levelEarned": "‏{level}: earned‏",
+      "otherLevels": "‏Other levels‏",
+      "reviewState": {
+        "not": "‏not yet‏",
+        "ready": "‏ready‏",
+        "done": "‏done‏"
+      }
     },
     "about": {
       "where": "‏Where it is‏",
@@ -180,7 +173,6 @@
       "warmUp": "‏From an earlier section‏",
       "missingText": "‏This Bible version does not have this passage.‏",
       "retry": "‏Retry‏",
-      "continue": "‏Continue‏",
       "step": "‏Step {n} of {total}‏",
       "suggestedReading": "‏Suggested reading:‏",
       "openInBible": "‏Open in Bible‏",
@@ -197,42 +189,23 @@
       "loadError": "‏The passage could not be loaded. Check your connection and try again.‏",
       "missingPick": "‏Choose another Bible version above to play this section.‏",
       "skippedNote": "‏{count, plural, one {# activity could not be made in this Bible version and was skipped.} other {# activities could not be made in this Bible version and were skipped.}}‏",
-      "stage": {
-        "know": "‏Know the passage‏",
-        "understand": "‏Understand it‏",
-        "connect": "‏Connect it‏",
-        "verses": "‏Key verses‏",
-        "check": "‏Section check‏"
-      },
-      "sizeLine": "‏About {minutes} minutes in {count, plural, one {# step} other {# steps}}‏",
       "stepsLoading": "‏Getting the steps…‏",
       "stepsLoadError": "‏The steps could not be loaded. Check your connection and try again.‏",
-      "stepsList": "‏Steps‏",
       "stepMark": {
-        "done": "‏Done‏",
-        "inProgress": "‏In progress‏",
-        "open": "‏Not started‏",
-        "held": "‏Opens later‏",
-        "afterOthers": "‏Opens after the other steps‏",
         "skipped": "‏Not available in this language yet‏"
       },
-      "questionOf": "‏question {n}/{total}‏",
-      "partDone": "‏{n} of {total} done‏",
       "bestScore": "‏{score}%‏",
       "perfect": "‏Perfect‏",
-      "bestSoFar": "‏Best so far‏",
       "sectionBest": "‏Section best: {score}%‏",
       "continueStep": "‏Continue: {title}‏",
-      "resumeOffer": "‏Continue step {step}, question {position} of {total}‏",
-      "reviewReadyLine": "‏A short review is ready. About {minutes} minutes.‏",
       "startSectionReview": "‏Review‏",
-      "newSteps": "‏New steps are ready‏",
-      "newStepsNote": "‏Steps were added after you finished this section. They are optional.‏",
       "allDone": "‏Every step is done.‏",
       "stepFallback": "‏Step {n}‏",
-      "openStepLabel": "‏Open: {title}‏",
       "checkAfterOthers": "‏The section check opens after the other steps.‏",
-      "tourOffline": "‏These steps need a connection.‏"
+      "needsAll": "‏All {total, plural, one {# step is} other {# steps are}} needed. {done} of {total} done.‏",
+      "study": "‏Study‏",
+      "closerLabel": "‏A closer look‏",
+      "listLabel": "‏The steps, in order‏"
     },
     "review": {
       "title": "‏Final review‏",
@@ -294,15 +267,15 @@
       "reviews": "‏your reviews and their dates‏",
       "whereAccount": "‏On every device you are signed in on. It cannot be undone.‏",
       "whereBrowser": "‏In this browser. It cannot be undone.‏",
-      "stays1": "‏Your patch stays.‏",
-      "stays2": "‏Your patch and silver star stay.‏",
-      "stays3": "‏Your patch and stars stay.‏",
       "awards": "‏Remove my patch and stars too‏",
       "keep": "‏Keep my progress‏",
       "clear": "‏Clear‏",
       "clearing": "‏Clearing‏",
       "failed": "‏Could not clear. Nothing was changed. Try again.‏",
-      "syncNote": "‏A large clear may ask you to confirm the delete in the Account dialog before it reaches your other devices.‏"
+      "syncNote": "‏A large clear may ask you to confirm the delete in the Account dialog before it reaches your other devices.‏",
+      "stays1": "‏Your patch stays.‏",
+      "stays2": "‏Your patch and silver star stay.‏",
+      "stays3": "‏Your patch and stars stay.‏"
     },
     "waiting": {
       "dayToday": "‏today‏",
@@ -385,11 +358,16 @@
         "who_said": "‏Who said this?‏",
         "place": "‏Which part of the passage is this from?‏",
         "placeSections": "‏Which section is this from?‏",
-        "number": "‏Which number belongs in the gap?‏"
-      }
+        "number": "‏Which number belongs in the gap?‏",
+        "part": {
+          "events": "‏Which part does this belong to?‏",
+          "thoughts": "‏Which part does this belong to?‏"
+        }
+      },
+      "correctAfterMiss": "‏Correct‏",
+      "missedWords": "‏The marked words took another try.‏"
     },
     "step": {
-      "back": "‏Back to {section}‏",
       "of": "‏{n} of {total}‏",
       "barLabel": "‏Question {n} of {total}‏",
       "loading": "‏Getting the questions…‏",
@@ -400,23 +378,15 @@
       "knowIt": "‏I know this part‏",
       "replayNote": "‏Playing again: your best score stays unless you beat it.‏",
       "testoutNote": "‏Eight questions. Seven right on the first try finishes this step.‏",
-      "moreOnPart": "‏A few more on this part‏",
       "next": "‏Next‏",
-      "finish": "‏See the result‏",
       "announce": "‏Question {n} of {total}‏",
-      "announceMore": "‏A few more on this part‏",
       "heldTitle": "‏This step opens later‏",
-      "afterOthersTitle": "‏This step opens after the others‏",
       "toSection": "‏Back to the section‏",
-      "stepsNav": "‏Steps‏",
-      "prevStep": "‏Previous step‏",
-      "nextStep": "‏Next step‏",
-      "stepOf": "‏Step {n} of {total}‏",
       "resumedNote": "‏Picked up where you left off.‏",
       "startOver": "‏Start over‏",
       "testoutBlocked": "‏The quick check is used for today. Play the step instead.‏",
       "playStep": "‏Play the step‏",
-      "testoutFailed": "‏Let's go through it‏",
+      "testoutFailed": "‏Go through it‏",
       "testoutFailedNote": "‏{right} of {total} right on the first try. The step starts now.‏",
       "startStep": "‏Start the step‏",
       "saveFailed": "‏Your result could not be saved.‏",
@@ -427,28 +397,21 @@
         "result": "‏{right} of {asked} right on the first try · {score}%‏",
         "best": "‏Best: {score}%‏",
         "newBest": "‏New best‏",
-        "perfect": "‏Perfect‏",
         "nextStep": "‏Next step‏",
         "playAgain": "‏Play again‏",
         "sectionDone": "‏Section done‏",
         "toSection": "‏Back to the section‏",
-        "skippedNote": "‏This step is not available in this language yet. Moving on.‏"
-      },
-      "sheet": {
-        "title": "‏{title}‏",
-        "best": "‏Best {score}%‏",
-        "playAgain": "‏Play again‏",
-        "close": "‏Close‏"
+        "comeBack": "‏Missed questions will come up again in the Review.‏"
       },
       "title": {
         "order": "‏The order of events‏",
         "orderThoughts": "‏The order of thoughts‏",
         "closer": "‏A closer look‏",
         "names": "‏Names and numbers‏",
-        "connect": "‏Elsewhere in the Bible‏",
+        "connect": "‏Connections‏",
         "help": "‏Key verses‏",
         "memory": "‏Key verses from memory‏",
-        "check": "‏Section check‏"
+        "check": "‏Review‏"
       },
       "reading": {
         "line": {
@@ -463,6 +426,24 @@
           "key": "‏Read the key verses: {ref}‏",
           "elsewhere": "‏Read these passages from elsewhere in the Bible: {ref}‏"
         }
+      },
+      "purpose": {
+        "outline": "‏Learn what happens, and in what order.‏",
+        "outlineThoughts": "‏Learn how the thoughts follow one another.‏",
+        "know": "‏Read this part closely.‏",
+        "connect": "‏See how it fits together, and with the rest of the Bible.‏",
+        "verses": "‏Learn the key verses by heart.‏",
+        "check": "‏Go over what you missed, and a little of everything.‏"
+      },
+      "ring": "‏{name}: {percent}% toward the patch‏",
+      "ringSilver": "‏{name}: {percent}% toward the silver star‏",
+      "ringGold": "‏{name}: {percent}% toward the gold star‏",
+      "study": "‏Study‏",
+      "card": {
+        "readHere": "‏Read it here‏",
+        "start": "‏Start‏",
+        "best": "‏Best score: {score}%‏",
+        "playAgain": "‏Play again‏"
       }
     },
     "stage": {
@@ -505,6 +486,29 @@
       "deleteNow": "‏Delete‏",
       "deleted": "‏{count, plural, one {# test row deleted.} other {# test rows deleted.}}‏",
       "deleteFailed": "‏Test progress could not be deleted.‏"
+    },
+    "mark": {
+      "done": "‏Done‏",
+      "partly": "‏Started‏",
+      "todo": "‏Not started‏",
+      "waiting": "‏Waiting‏"
+    },
+    "study": {
+      "title": "‏Study‏",
+      "tabs": "‏Study‏",
+      "tab": {
+        "outline": "‏Outline‏",
+        "passage": "‏Passage‏",
+        "keyVerses": "‏Key verses‏"
+      },
+      "elsewhere": "‏Elsewhere‏",
+      "chapter": "‏Chapter {n}‏",
+      "loading": "‏Getting the text…‏",
+      "error": "‏The text could not be loaded.‏",
+      "noOutline": "‏There is no outline in this language yet.‏",
+      "version": "‏Text: {label}‏",
+      "comesBack": "‏This question will come back once.‏",
+      "noKeyVerses": "‏This section has no key verses.‏"
     }
   }
 }

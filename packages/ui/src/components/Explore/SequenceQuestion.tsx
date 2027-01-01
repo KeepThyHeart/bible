@@ -246,7 +246,7 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
               onPointerDown={(e) => onDown(e, item)}
               className={cx('kth-explore-q__seq-row', !done && 'kth-explore-q__seq-row--movable', drag === item && 'kth-explore-q__seq-row--dragging', m === true && 'kth-explore-q__seq-row--right', m === false && 'kth-explore-q__seq-row--wrong')}
             >
-              {!done && <span className="kth-explore-q__handle" aria-hidden="true" title={labels.dragHint}>⠿</span>}
+              <span className={cx('kth-explore-q__handle', done && 'kth-explore-q__still')} aria-hidden="true" title={labels.dragHint}>⠿</span>
               <span className="kth-explore-q__seq-body">
                 <span className="kth-explore-q__seq-text" dir="auto">
                   {open ? (rich ? <RichTextView runs={rich} /> : text) : <RichTextView runs={short!} />}
@@ -258,17 +258,15 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
                 )}
               </span>
               {m !== null && m !== undefined && (
-                <span className="kth-explore-q__mark">
+                <span className="kth-explore-q__mark kth-explore-q__mark--over">
                   <span aria-hidden="true">{m ? '✓' : '✗'}</span>
                   <span className="kth-visually-hidden">{m ? labels.inPlace : labels.outOfPlace}</span>
                 </span>
               )}
-              {!done && (
-                <span className="kth-explore-q__arrows">
-                  <button ref={k === 0 ? first : undefined} type="button" className="kth-btn kth-btn--sm kth-explore-q__arrow" aria-label={fillLabel(labels.moveUp, { text })} disabled={k === 0} onClick={() => move(k, k - 1, 'up')}>▲</button>
-                  <button type="button" className="kth-btn kth-btn--sm kth-explore-q__arrow" aria-label={fillLabel(labels.moveDown, { text })} disabled={k === n - 1} onClick={() => move(k, k + 1, 'down')}>▼</button>
-                </span>
-              )}
+              <span className={cx('kth-explore-q__arrows', done && 'kth-explore-q__still')}>
+                <button ref={k === 0 ? first : undefined} type="button" className="kth-btn kth-btn--sm kth-explore-q__arrow" aria-label={fillLabel(labels.moveUp, { text })} disabled={k === 0} onClick={() => move(k, k - 1, 'up')}>▲</button>
+                <button type="button" className="kth-btn kth-btn--sm kth-explore-q__arrow" aria-label={fillLabel(labels.moveDown, { text })} disabled={k === n - 1} onClick={() => move(k, k + 1, 'down')}>▼</button>
+              </span>
             </li>
           );
         })}

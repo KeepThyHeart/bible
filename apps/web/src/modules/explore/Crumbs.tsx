@@ -44,3 +44,10 @@ export function Crumbs({ items, nav, focusKey, noHeading }: CrumbsProps) {
     </nav>
   );
 }
+
+/** The page's title under the crumbs: its heading, which takes focus when the page changes. */
+export function PageTitle({ text }: { text: string }) {
+  const h1 = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { h1.current?.focus({ preventScroll: true }); }, [text]);
+  return <h1 class="explore-title" tabIndex={-1} ref={h1}>{text}</h1>;
+}

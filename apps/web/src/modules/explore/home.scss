@@ -52,9 +52,10 @@
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; justify-items: center;
   background: var(--explore-felt); border-radius: 12px; padding: 20px;
 }
+.explore-hero__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kth-space-4, 16px); inline-size: 100%; }
 .explore-hero__body { display: grid; gap: 14px; justify-items: start; inline-size: 100%; min-inline-size: 0; }
 @media (min-width: 640px) {
-  .explore-hero { grid-template-columns: 240px minmax(0, 1fr); gap: 28px; align-items: center; justify-items: start; padding: 24px; }
+  .explore-hero { padding: 24px; }
 }
 .explore-levels { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .explore-levels li { display: flex; gap: 8px; align-items: baseline; }

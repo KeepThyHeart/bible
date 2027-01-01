@@ -4,7 +4,7 @@ import { Explore } from '@bible/core/browser';
 import { ProgressBar } from '@bible/ui';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { stepTitleKey } from './questionPrompts';
-import { Crumbs } from './Crumbs';
+import { Crumbs, PageTitle } from './Crumbs';
 import { Mark } from './Marks';
 import type { MarkState } from './Marks';
 import { routeTo } from './routes';
@@ -14,7 +14,6 @@ import { PerfectMark } from './StepMarks';
 import { StepReadingLine } from './StepReading';
 import { StudySheet } from './StudySheet';
 import { useController } from './useController';
-import { VersionPicker } from './VersionPicker';
 import { waitingCtx, waitingText } from './waitingText';
 
 export interface SectionStepsProps {
@@ -70,10 +69,10 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
   };
 
   const head = (
-    <div class="explore-top">
-      <Crumbs items={crumbs} nav={nav} />
-      <VersionPicker ctl={ctl} />
-    </div>
+    <>
+      <Crumbs items={crumbs} nav={nav} noHeading />
+      <PageTitle text={title} />
+    </>
   );
 
   if (failed) {
