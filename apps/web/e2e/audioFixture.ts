@@ -8,6 +8,11 @@
  * the specs use ASV to see the "nothing can play this" case with zero recordings.
  * The audio is generated here rather than committed: a quiet tone, half a second
  * per verse, as a WAV (every browser the suite drives can play one).
+ *
+ * A speech engine is published beside it (`tts/piper`), but the fixture site config
+ * names none, so only a spec that adds `FIXTURE_ENGINE` to `/api/config` has one. Its
+ * runtime is two small stand-in modules with the interface of ONNX Runtime and the
+ * phonemizer: the real page, worker and download code run, and the "voice" is a tone.
  */
 
 import { mkdirSync, writeFileSync } from 'fs';
@@ -41,7 +46,50 @@ function wav(seconds: number): Buffer {
   return buf;
 }
 
+export const FIXTURE_ENGINE = {
+  id: 'piper',
+  enabled: true,
+  assetBase: '/audio/tts/piper',
+  voices: [{ id: 'fixture-voice', label: 'Fixture voice', language: 'en-US', files: ['voices/fixture.onnx', 'voices/fixture.onnx.json'], downloadBytes: 1_000_000 }],
+};
+
+const FAKE_ORT = `
+export const env = { wasm: {} };
+export class Tensor { constructor(type, data, dims) { this.type = type; this.data = data; this.dims = dims; } }
+export const InferenceSession = {
+  create: async () => ({
+    run: async () => ({ output: { data: Float32Array.from({ length: 4000 }, (_, i) => Math.sin(i / 3) * 0.05) } }),
+  }),
+};
+`;
+/** One line per sentence, as the real one prints them. */
+const FAKE_PHONEMIZER = `
+export default async (options) => ({
+  callMain(args) {
+    for (const _ of JSON.parse(args[args.indexOf('--input') + 1])) options.print(JSON.stringify({ phonemes: ['a'] }));
+  },
+});
+`;
+
+function writeEngineFixture(dataDir: string): void {
+  const dir = join(dataDir, 'audio', 'tts', 'piper');
+  mkdirSync(join(dir, 'runtime'), { recursive: true });
+  mkdirSync(join(dir, 'voices'), { recursive: true });
+  const files: Record<string, string> = {
+    'runtime/ort.wasm.min.mjs': FAKE_ORT,
+    'runtime/ort-wasm-simd-threaded.mjs': 'export default null;\n',
+    'runtime/ort-wasm-simd-threaded.wasm': 'not used',
+    'runtime/piper_phonemize.js': FAKE_PHONEMIZER,
+    'runtime/piper_phonemize.wasm': 'not used',
+    'runtime/piper_phonemize.data': 'not used',
+    'voices/fixture.onnx': 'not used',
+    'voices/fixture.onnx.json': JSON.stringify({ espeak: { voice: 'en-us' }, audio: { sample_rate: SAMPLE_RATE }, phoneme_id_map: { '^': [1], $: [2], _: [0], a: [3] } }),
+  };
+  for (const [path, text] of Object.entries(files)) writeFileSync(join(dir, path), text);
+}
+
 export function writeAudioFixture(dataDir: string): void {
+  writeEngineFixture(dataDir);
   const chapterDir = join(dataDir, 'audio', 'v1', FIXTURE_MODULE, 'fixture', 'r1', String(FIXTURE_BOOK));
   mkdirSync(chapterDir, { recursive: true });
   const duration = FIXTURE_VERSES * FIXTURE_VERSE_SECONDS;

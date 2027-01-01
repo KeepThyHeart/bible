@@ -138,6 +138,20 @@ export class AudioSourceResolver implements IAudioSourceResolver {
     return null;
   }
 
+  /**
+   * The on-device voice that would read this translation, or null: what stands in for a chapter the
+   * recording lacks. Engines in the operator's order, the voice by the listener's usual choices.
+   */
+  async resolveOnDevice(moduleAbbr: string, language: string, prefs: AudioPrefs): Promise<SourceResolution | null> {
+    for (const id of this.deps.engineOrder) {
+      const p = this.deps.providers.get(`tts:${id}`);
+      if (p && await this.usable(p, moduleAbbr, language)) {
+        return { provider: p, voiceId: (await this.pickVoice(p, moduleAbbr, language, prefs)).voiceId, reason: 'fallback' };
+      }
+    }
+    return null;
+  }
+
   async options(moduleAbbr: string, language: string): Promise<Array<{ provider: IAudioProvider; voices: AudioVoice[] }>> {
     const out: Array<{ provider: IAudioProvider; voices: AudioVoice[] }> = [];
     for (const p of this.orderedProviders()) {

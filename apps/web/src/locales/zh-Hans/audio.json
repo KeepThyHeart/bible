@@ -97,7 +97,10 @@
       "voiceSize": "{engine} 语音“{voice}”· {size}，仅一次",
       "downloadHint": "现在下载并保留供下次使用。如可以，请使用 Wi-Fi。",
       "download": "下载并播放",
-      "downloadAndPlay": "下载并播放"
+      "downloadAndPlay": "下载并播放",
+      "batteryPartBody": "其中有些经文在 {module} 中没有录音，手机将自行把这些文字转为语音，这比播放录音更耗电。",
+      "partBody": "其中有些经文在 {module} 中没有录音，可以由本设备上的语音朗读。",
+      "skipPart": "跳过这些经文"
     },
     "announce": {
       "playing": "正在播放 {ref}",

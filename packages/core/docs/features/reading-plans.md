@@ -101,8 +101,9 @@ verse maths and the dates of this engine, but not its service or store.
   behind, with a choice of hearing them, moving the dates or marking them.
 - **Listening** (`listening.ts`). The day is handed to the audio player as a fixed, tagged list (`plan:<key>:<day>`), and the
   player's `onPassage` events mark the readings (see `apps/web/docs/features/audio.md`). The last one heard is tentative
-  until another starts, so it can be taken back. The strip in the reader says when a day is done, when the translation
-  has no audio, and which readings had none; such a reading stays unmarked.
+  until another starts, so it can be taken back. A reading the recording lacks is read by an on-device voice, in its
+  place in the day, when the site offers one for the language (`deviceVoice`). The strip in the reader says when a day is done, when the translation
+  has no audio, and which readings nothing could read; such a reading stays unmarked.
 
 **Links** (`planLink.ts`). `buildPlanLink` makes the address that opens a plan at a day, `parsePlanRoute` reads it and
 trusts nothing in it. The plan is in the URL's hash, which a browser does not send to the server. A stock plan is named by

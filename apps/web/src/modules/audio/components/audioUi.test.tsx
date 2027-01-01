@@ -301,6 +301,24 @@ describe('gate dialog', () => {
     expect(audioStore.status).toBe('playing');
   });
 
+  it('for parts of a list only: says so, and declining plays the rest', async () => {
+    await start({ recordings: true });
+    rig.tts.needsDownload = true;
+    rig.tts.ready = false;
+    const index = { schema: 'kth-audio-index/1', module: 'KJV', narrators: [{ id: 'n', label: 'N', language: 'en', rev: '1', books: [43] }] };
+    (audioStore as unknown as { system: { recordings: unknown } }).system.recordings = { manifests: { translationIndex: async () => index }, locator: {} };
+    render(<AudioGateDialog />);
+    const p = audioStore.playPassages(bibleStore.activeTabId, [{ book: 43, chapter: 3 }, { book: 9, chapter: 8 }], 0, { fixed: true, deviceVoice: true });
+    await flush();
+    expect((await screen.findByTestId('audio-gate')).textContent).toContain('audio.gate.partBody');
+    expect(screen.getByTestId('audio-gate-decline').textContent).toBe('audio.gate.skipPart');
+    fireEvent.click(screen.getByTestId('audio-gate-decline'));
+    await p;
+    await flush();
+    expect(rig.tts.prepareCalls).toBe(0);
+    expect(audioStore).toMatchObject({ status: 'playing', providerId: 'recorded' });
+  });
+
   it('Escape declines', async () => {
     await start();
     rig.tts.needsDownload = true;

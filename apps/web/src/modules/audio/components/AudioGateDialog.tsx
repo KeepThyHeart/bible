@@ -2,7 +2,8 @@
  * The two questions asked before the first sound: "read aloud on this phone?"
  * (speech costs battery; asked once per engine per device) and "download this
  * voice?" (a one-time download of tens of megabytes). On the phone one notice
- * covers both. Nothing is downloaded or played until the reader confirms.
+ * covers both. Nothing is downloaded or played until the reader confirms. When the
+ * voice is only for parts of a list the recording lacks, declining plays the rest.
  */
 
 import { useEffect, useRef } from 'preact/hooks';
@@ -38,7 +39,9 @@ export function AudioGateDialog() {
 
   const body = (
     <div id="audio-gate-body" class="audio-gate__body">
-      {isBattery && <p>{t('audio.gate.batteryBody', { module })}</p>}
+      {gate.partOnly
+        ? <p>{isBattery ? t('audio.gate.batteryPartBody', { module }) : t('audio.gate.partBody', { module })}</p>
+        : isBattery && <p>{t('audio.gate.batteryBody', { module })}</p>}
       {size && (
         <>
           <p class="audio-gate__size">{t('audio.gate.voiceSize', { engine: gate.engineLabel, voice, size })}</p>
@@ -47,9 +50,10 @@ export function AudioGateDialog() {
       )}
     </div>
   );
+  const declineLabel = gate.partOnly ? t('audio.gate.skipPart') : t('audio.action.cancel');
   const actions = (
     <div class="audio-gate__actions">
-      <button type="button" class="audio-gate__btn" onClick={() => audioStore.cancelGate()}>{t('audio.action.cancel')}</button>
+      <button type="button" class="audio-gate__btn" onClick={() => audioStore.cancelGate()} data-testid="audio-gate-decline">{declineLabel}</button>
       <button type="button" class="audio-gate__btn audio-gate__btn--primary" ref={primaryRef} onClick={() => audioStore.confirmGate()} data-testid="audio-gate-confirm">
         {confirmLabel}
       </button>
@@ -60,7 +64,7 @@ export function AudioGateDialog() {
   // On a phone the shared bottom sheet carries the question; on desktop it is a centred dialog.
   if (layout === 'phone') {
     return (
-      <BottomSheet open onClose={() => audioStore.cancelGate()} title={title} labels={{ close: t('audio.action.cancel') }} maxHeight="60dvh" className="audio-gate-sheet">
+      <BottomSheet open onClose={() => audioStore.cancelGate()} title={title} labels={{ close: declineLabel }} maxHeight="60dvh" className="audio-gate-sheet">
         <div class="audio-gate audio-gate--sheet" data-testid="audio-gate">
           {body}
           {actions}

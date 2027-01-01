@@ -97,7 +97,10 @@
       "voiceSize": "{engine} voice “{voice}” · {size}, once",
       "downloadHint": "Downloaded now and kept for next time. Use Wi-Fi if you can.",
       "download": "Download and play",
-      "downloadAndPlay": "Download and play"
+      "downloadAndPlay": "Download and play",
+      "batteryPartBody": "Some of these passages have no recording in {module}, so your phone will turn their text into speech itself. This uses more battery than playing a recording.",
+      "partBody": "Some of these passages have no recording in {module}. A voice on this device can read them.",
+      "skipPart": "Skip those passages"
     },
     "announce": {
       "playing": "Playing {ref}",

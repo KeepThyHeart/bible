@@ -147,6 +147,37 @@ describe('listenToDay', () => {
   });
 });
 
+describe('a reading the recording lacks, with a device voice', () => {
+  const rebuild = async () => { untrack(); audioStore.reset(); await build({ recordings: true, engine: true }); };
+  const endVoice = async () => { for (let v = 0; v < 5; v++) await endChapter(); };
+
+  it('is read by the voice, in its place, and marked like the others', async () => {
+    await rebuild();
+    await listenToDay(KEY, 1, 0);
+    await flush();
+    expect(audioStore.providerId).toBe('recorded');
+    await endChapter();
+    expect(audioStore).toMatchObject({ status: 'playing', providerId: 'tts:fake' });
+    expect(bibleStore.getActiveTab()).toMatchObject({ book: 9, chapter: 8 });
+    expect(day().done).toEqual({ 1: [0] });
+    await endVoice();
+    expect(audioStore).toMatchObject({ status: 'playing', providerId: 'recorded' });
+    expect(day().done).toEqual({ 1: [0, 1] });
+    await endChapter();
+    expect(isDayDone(day(), content(), 1)).toBe(true);
+    expect(listenSession.status).toEqual({ kind: 'dayFinished', key: KEY, day: 1 });
+  });
+
+  it('is named as missing when the voice cannot read it either', async () => {
+    await rebuild();
+    rig.tts.factory = () => { throw { code: 'not-found', message: 'no text', retryable: false }; };
+    await listenToDay(KEY, 2, 0);
+    await flush(6);
+    expect(listenSession.status).toEqual({ kind: 'missing', key: KEY, day: 2, translation: 'KJV', readings: [0] });
+    expect(day().done).toEqual({});
+  });
+});
+
 describe('a translation without audio', () => {
   const rebuild = async (recordings: 'none' | 'unreachable') => {
     untrack();

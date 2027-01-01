@@ -86,6 +86,11 @@ describe('nextIndex / prevIndex', () => {
 });
 
 describe('sanitizeQueue / sanitizeBookmark', () => {
+  it('keeps what a plan day asked for (a day picked up after a reload)', () => {
+    const q: PassageQueue = { kind: 'list', passages: [{ book: 9, chapter: 8 }], index: 0, fixed: true, tag: 'plan:x:1', announce: true, deviceVoice: true };
+    expect(sanitizeQueue(JSON.parse(JSON.stringify(q)))).toEqual(q);
+  });
+
   it('rejects garbage', () => {
     for (const bad of [null, 5, 'x', [], {}, { kind: 'x', passages: [{ book: 1, chapter: 1 }], index: 0 },
       { kind: 'list', passages: 'no', index: 0 }, { kind: 'list', passages: [], index: 0 },

@@ -97,7 +97,10 @@
       "voiceSize": "Voz de {engine} “{voice}” · {size}, una sola vez",
       "downloadHint": "Se descarga ahora y se conserva para la próxima vez. Usa Wi-Fi si puedes.",
       "download": "Descargar y reproducir",
-      "downloadAndPlay": "Descargar y reproducir"
+      "downloadAndPlay": "Descargar y reproducir",
+      "batteryPartBody": "Algunos de estos pasajes no tienen grabación en {module}, así que tu teléfono convertirá su texto en voz por sí mismo. Esto gasta más batería que reproducir una grabación.",
+      "partBody": "Algunos de estos pasajes no tienen grabación en {module}. Una voz en este dispositivo puede leerlos.",
+      "skipPart": "Omitir esos pasajes"
     },
     "announce": {
       "playing": "Reproduciendo {ref}",

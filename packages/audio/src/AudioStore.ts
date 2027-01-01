@@ -41,7 +41,7 @@ import {
   MAX_PASSAGES, nextIndex, passageContains, shuffled, passageLastChapter, passageStart, prevIndex, sanitizeBookmark, stopVerseIn,
 } from './passageQueue';
 import type { AudioBookmark, AudioPassage, PassageEvent, PassageQueue } from './passageQueue';
-import { ReadingPlans } from '@bible/core/browser';
+import { ReadingPlans, narratorHasChapter } from '@bible/core/browser';
 import type { AudioSourceResolver, SourceStatus } from './AudioSourceResolver';
 import {
   CHAPTER_INTRO_SECONDS, DEFAULT_SECONDS_PER_CHAR, TIMER_CAP_SECONDS, chooseStop, verseSeconds,
@@ -80,10 +80,14 @@ export interface AudioNotice {
   actions: NoticeAction[];
 }
 
-export type PendingGate =
+export type PendingGate = (
   /** `bytes` is set only when the voice still has to be downloaded; confirming then also confirms the download. */
   | { kind: 'battery'; engineId: string; engineLabel: string; voiceLabel?: string; bytes?: number }
-  | { kind: 'download'; engineLabel: string; voiceLabel?: string; bytes?: number };
+  | { kind: 'download'; engineLabel: string; voiceLabel?: string; bytes?: number }
+) & {
+  /** The voice is for the parts of a list the recording lacks: declining skips those and plays the rest. */
+  partOnly?: true;
+};
 
 export type Availability = 'unknown' | 'none' | 'ok';
 
@@ -234,6 +238,12 @@ export class AudioStore extends Store {
 
   private system: AudioSystem | null = null;
   private resolution: SourceResolution | null = null;
+  /** The recording to go back to, while an on-device voice reads a chapter it lacks (`standIn`). */
+  private recording: SourceResolution | null = null;
+  /** The listener's answer to the gate about that voice, for the list it was asked about (its passages array). */
+  private standInAnswer: { passages: readonly AudioPassage[]; ok: boolean } | null = null;
+  /** Cancels a voice download this store started itself (`fetchVoice`). */
+  private voiceDownload: AbortController | null = null;
   private followTarget: FollowTarget | null = null;
   private playSeq = 0;
   private gateResolve: ((ok: boolean) => void) | null = null;
@@ -537,10 +547,12 @@ export class AudioStore extends Store {
   /**
    * Play a list of passages in a tab, from `startIndex`. Replaces whatever the tab was reading.
    * The tab is turned to the first passage's chapter when it shows another. `fixed` reads the list once
-   * in this order, whatever Repeat and Randomize say; `tag` names it in `onPassage` events.
+   * in this order, whatever Repeat and Randomize say; `tag` names it in `onPassage` events; `deviceVoice`
+   * has an on-device voice read what the recording lacks.
    */
   async playPassages(
-    tabId: string, passages: readonly AudioPassage[], startIndex = 0, options: { fixed?: boolean; tag?: string; announce?: boolean } = {},
+    tabId: string, passages: readonly AudioPassage[], startIndex = 0,
+    options: { fixed?: boolean; tag?: string; announce?: boolean; deviceVoice?: boolean } = {},
   ): Promise<void> {
     this.finished = null;
     const tab = this.reader.tab(tabId);
@@ -550,7 +562,8 @@ export class AudioStore extends Store {
     const index = Number.isInteger(startIndex) ? Math.min(Math.max(0, startIndex), list.length - 1) : 0;
     this.targetTabId = null; // the explicit tab was the target; it is used up
     // Randomize: the chosen passage first, the rest in a random order.
-    const extra = { ...(options.fixed ? { fixed: true } : {}), ...(options.tag ? { tag: options.tag } : {}), ...(options.announce ? { announce: true } : {}) };
+    const extra = { ...(options.fixed ? { fixed: true } : {}), ...(options.tag ? { tag: options.tag } : {}), ...(options.announce ? { announce: true } : {}),
+      ...(options.deviceVoice ? { deviceVoice: true } : {}) };
     const queue: PassageQueue = !options.fixed && this.prefs.passageShuffle && list.length > 1
       ? { kind: 'list', passages: [list[index], ...shuffled(list.filter((_, i) => i !== index))], index: 0, typed: list, ...extra }
       : { kind: 'list', passages: list, index, ...extra };
@@ -876,7 +889,9 @@ export class AudioStore extends Store {
       this.bookmarks.set(tab.id, { ...stored, ...(sel != null ? { selAtSave: sel } : {}) });
     }
     const seq = ++this.playSeq;
+    this.voiceDownload?.abort();
     this.cancelGate(false);
+    this.recording = null;
     this.staleSource = false;
     this.reloadPending = false;
     this.preparing = true;
@@ -908,10 +923,7 @@ export class AudioStore extends Store {
       this.notify();
       return;
     }
-    this.resolution = resolution;
-    this.providerId = resolution.provider.id;
-    this.providerLabel = resolution.provider.label;
-    this.voiceId = resolution.voiceId ?? null;
+    this.useResolution(resolution);
     if (resolution.notice) this.notice = { key: resolution.notice, tone: 'info', actions: [] };
 
     let caps: AudioCapabilities;
@@ -922,39 +934,12 @@ export class AudioStore extends Store {
       return;
     }
     void this.onDeviceOptionExists(from.moduleAbbr).then(v => { if (seq === this.playSeq) this.onDeviceAvailable = v; });
-    const voice = await this.voiceInfo(resolution, from.moduleAbbr, language);
-    if (seq !== this.playSeq) return;
 
     // Gates, only before the first sound of this play.
-    const engineId = resolution.provider.id.replace(/^tts:/, '');
-    let ready = true;
-    try { ready = !caps.needsDownload || await resolution.provider.isReady(resolution.voiceId); } catch { ready = false; }
-    if (seq !== this.playSeq) return;
-    let downloadBytes = voice?.downloadBytes;
-    if (!ready) {
-      try { downloadBytes = (await resolution.provider.pendingBytes?.(resolution.voiceId)) ?? downloadBytes; } catch { /* keep the voice size */ }
-      if (seq !== this.playSeq) return;
-    }
-    let downloadConfirmed = false;
-    if (caps.onDevice && this.layout === 'phone' && !this.prefs.phoneBatteryNoticeSeen[engineId]) {
-      // One notice covers both: what speech costs in battery and, when the voice is not on
-      // the phone yet, the download ("Download and play").
-      const ok = await this.openGate({
-        kind: 'battery', engineId, engineLabel: resolution.provider.label, voiceLabel: voice?.label,
-        bytes: ready ? undefined : downloadBytes,
-      });
-      if (seq !== this.playSeq) return;
-      if (!ok) { this.abandon(seq); return; }
-      this.setPrefs({ phoneBatteryNoticeSeen: { ...this.prefs.phoneBatteryNoticeSeen, [engineId]: true } });
-      downloadConfirmed = !ready;
-    }
-    if (!ready && !downloadConfirmed) {
-      const ok = await this.openGate({
-        kind: 'download', engineLabel: resolution.provider.label, voiceLabel: voice?.label, bytes: downloadBytes,
-      });
-      if (seq !== this.playSeq) return;
-      if (!ok) { this.abandon(seq); return; }
-    }
+    const answer = await this.askGates(seq, resolution, from.moduleAbbr, language, false);
+    if (answer === 'stale') return;
+    if (answer === 'no') { this.abandon(seq); return; }
+    if (!(await this.prepareStandIn(seq, resolution, from.moduleAbbr, language))) return;
 
     this.preparing = false;
     this.rate = effectiveRate(this.prefs.rate, caps);
@@ -964,6 +949,128 @@ export class AudioStore extends Store {
       rate: this.rate,
       ...this.introFor(from),
     });
+  }
+
+  private useResolution(resolution: SourceResolution): void {
+    this.resolution = resolution;
+    this.providerId = resolution.provider.id;
+    this.providerLabel = resolution.provider.label;
+    this.voiceId = resolution.voiceId ?? null;
+  }
+
+  /** Whether a source can be used without asking: its voice is on the device, and the battery notice was seen. */
+  private async gateNeeds(res: SourceResolution, moduleAbbr: string): Promise<{ ready: boolean; battery: boolean; engineId: string }> {
+    const caps = res.provider.capabilities(moduleAbbr);
+    const engineId = res.provider.id.replace(/^tts:/, '');
+    let ready = true;
+    try { ready = !caps.needsDownload || await res.provider.isReady(res.voiceId); } catch { ready = false; }
+    return { ready, battery: caps.onDevice && this.layout === 'phone' && !this.prefs.phoneBatteryNoticeSeen[engineId], engineId };
+  }
+
+  /** Ask what has to be asked before a source is used: the battery notice on a phone, and a voice's download. */
+  private async askGates(seq: number, res: SourceResolution, moduleAbbr: string, language: string, partOnly: boolean): Promise<'yes' | 'no' | 'stale'> {
+    const voice = await this.voiceInfo(res, moduleAbbr, language);
+    if (seq !== this.playSeq) return 'stale';
+    const { ready, battery, engineId } = await this.gateNeeds(res, moduleAbbr);
+    if (seq !== this.playSeq) return 'stale';
+    let downloadBytes = voice?.downloadBytes;
+    if (!ready) {
+      try { downloadBytes = (await res.provider.pendingBytes?.(res.voiceId)) ?? downloadBytes; } catch { /* keep the voice size */ }
+      if (seq !== this.playSeq) return 'stale';
+    }
+    if (ready && !battery) return 'yes';
+    const about = { engineLabel: res.provider.label, voiceLabel: voice?.label, ...(partOnly ? { partOnly: true as const } : {}) };
+    // On a phone one notice covers both: what speech costs in battery and, when the voice is not on
+    // the phone yet, the download ("Download and play").
+    const ok = await this.openGate(battery
+      ? { kind: 'battery', engineId, bytes: ready ? undefined : downloadBytes, ...about }
+      : { kind: 'download', bytes: downloadBytes, ...about });
+    if (seq !== this.playSeq) return 'stale';
+    if (ok && battery) this.setPrefs({ phoneBatteryNoticeSeen: { ...this.prefs.phoneBatteryNoticeSeen, [engineId]: true } });
+    return ok ? 'yes' : 'no';
+  }
+
+  // ---------------------------------------------------------------- a voice for what the recording lacks
+
+  /**
+   * A list that lets a voice stand in, and a recording that lacks a chapter of it: ask about the voice and
+   * download it now, before the first sound. Later the phone may be locked in a pocket. False: this play is over.
+   */
+  private async prepareStandIn(seq: number, res: SourceResolution, moduleAbbr: string, language: string): Promise<boolean> {
+    const q = this.queue;
+    const system = this.system;
+    if (!system || !q?.deviceVoice || res.provider.kind !== 'recorded' || this.standInAnswer?.passages === q.passages) return true;
+    const lacks = await this.recordingLacks(moduleAbbr, q.passages.slice(q.index));
+    if (seq !== this.playSeq) return false;
+    if (!lacks) return true;
+    const voice = await system.resolver.resolveOnDevice(moduleAbbr, language, this.prefs).catch(() => null);
+    if (seq !== this.playSeq) return false;
+    if (!voice) return true;
+    const answer = await this.askGates(seq, voice, moduleAbbr, language, true);
+    if (answer === 'stale') return false;
+    this.standInAnswer = { passages: q.passages, ok: answer === 'yes' };
+    if (answer === 'yes') await this.fetchVoice(seq, voice);
+    return seq === this.playSeq;
+  }
+
+  /** Whether the published index names a chapter of these passages that no narrator has recorded. */
+  private async recordingLacks(moduleAbbr: string, passages: readonly AudioPassage[]): Promise<boolean> {
+    const index = await this.system?.recordings?.manifests.translationIndex(moduleAbbr, new AbortController().signal).catch(() => null);
+    if (!index) return false; // the recording says itself what is wrong, when it is played
+    return passages.some(p => {
+      for (let c = p.chapter; c <= passageLastChapter(p); c++) {
+        if (!index.narrators.some(n => narratorHasChapter(n, p.book, c))) return true;
+      }
+      return false;
+    });
+  }
+
+  /** Download an agreed voice. A failure is not said here: the player tries again, and says so, when it needs the voice. */
+  private async fetchVoice(seq: number, voice: SourceResolution): Promise<void> {
+    const ctrl = this.voiceDownload = new AbortController();
+    try {
+      if (await voice.provider.isReady(voice.voiceId)) return;
+      await voice.provider.prepare(voice.voiceId, p => {
+        if (seq === this.playSeq) { this.progress = p; this.notify(); }
+      }, ctrl.signal);
+    } catch { /* see above */ } finally {
+      if (this.voiceDownload === ctrl) this.voiceDownload = null;
+      if (seq === this.playSeq) this.progress = null;
+    }
+  }
+
+  /**
+   * The recording lacks the chapter the player wanted: have an on-device voice read it, when the list allows one.
+   * `continueTo` goes back to the recording for the next chapter. False: nothing was done, the passage is skipped.
+   */
+  private standIn(): boolean {
+    const system = this.system;
+    const recorded = this.resolution;
+    const q = this.queue;
+    const at = system?.player.state.current;
+    if (!system || !at || q?.kind !== 'list' || !q.deviceVoice || recorded?.provider.kind !== 'recorded') return false;
+    const answer = this.standInAnswer?.passages === q.passages ? this.standInAnswer.ok : null;
+    if (answer === false) return false;
+    const seq = ++this.playSeq;
+    this.preparing = true; // the player's state is about the recording that is not there
+    this.status = 'resolving';
+    this.error = null;
+    this.notify();
+    void (async () => {
+      const voice = await system.resolver.resolveOnDevice(at.moduleAbbr, this.languageOf(at.moduleAbbr), this.prefs).catch(() => null);
+      if (seq !== this.playSeq) return;
+      // Nobody was asked about the voice (the index promised a recording): only one that needs no asking.
+      const needs = voice && answer === null ? await this.gateNeeds(voice, at.moduleAbbr) : null;
+      if (seq !== this.playSeq) return;
+      this.preparing = false;
+      if (!voice || (needs && (!needs.ready || needs.battery))) { this.skipPassage(); return; }
+      this.recording = recorded;
+      this.useResolution(voice);
+      this.rate = effectiveRate(this.prefs.rate, voice.provider.capabilities(at.moduleAbbr));
+      system.player.setStopAfter(this.stopAfterFor(at));
+      await system.player.play(at, voice.provider, { voiceId: voice.voiceId, rate: this.rate, ...this.introFor(at) });
+    })();
+    return true;
   }
 
   private async voiceInfo(res: SourceResolution, moduleAbbr: string, language: string): Promise<AudioVoice | undefined> {
@@ -997,13 +1104,15 @@ export class AudioStore extends Store {
     resolve?.(true);
   }
 
-  /** The reader declined it: nothing plays, nothing is downloaded. */
+  /** The reader declined it: nothing is downloaded, and nothing plays (`partOnly`: the recording does). */
   cancelGate(notify = true): void {
     const resolve = this.gateResolve;
     this.gateResolve = null;
     const had = this.pendingGate !== null;
+    const partOnly = this.pendingGate?.partOnly === true;
     this.pendingGate = null;
     resolve?.(false);
+    if (had && notify && partOnly) { this.notify(); return; } // the rest of the list plays without the voice
     if (had && notify) {
       this.playSeq++; // a cancelled gate ends this play
       this.stopAndEnd('quiet');
@@ -1049,6 +1158,7 @@ export class AudioStore extends Store {
   /** Stop playback on the store's own initiative; `mode` says how the place is kept. */
   private stopAndEnd(mode: 'select' | 'quiet' | 'drop'): void {
     this.playSeq++;
+    this.voiceDownload?.abort();
     this.cancelGate(false);
     this.pendingEnd = mode;
     try { this.system?.player.stop(); } finally { this.pendingEnd = null; }
@@ -1325,8 +1435,10 @@ export class AudioStore extends Store {
       return;
     }
     const error = s.status === 'error' ? s.error : null;
-    // A typed list steps over a passage the translation does not have, with a notice.
-    if (error?.code === 'not-found' && this.skipPassage()) return;
+    // A list with a voice to stand in reads on with it; any other steps over a passage the translation does not
+    // have, with a notice. So does one whose voice turns out not to work in this browser.
+    if (error?.code === 'not-found' && (this.standIn() || this.skipPassage())) return;
+    if (error?.code === 'unsupported' && this.recording && this.skipPassage()) return;
     if (s.status === 'paused' && this.status !== 'paused' && this.playingTabId && this.place) {
       this.bookmark(this.playingTabId, this.place, true); // media-key Pause saves the place too
     }
@@ -1401,6 +1513,8 @@ export class AudioStore extends Store {
     // playlist setting only: a chapter reading never loops.
     const cont = this.prefs.continueAfterChapter === 'next-chapter';
     if (next && cont && next.book === t.book) {
+      // A voice read this chapter in place of the recording (the list was left since): back to the recording.
+      if (this.recording && this.continueTo({ moduleAbbr: t.module, book: next.book, chapter: next.chapter, verse: 1 })) return;
       void this.system.player.seekChapter(1);
       return;
     }
@@ -1503,15 +1617,21 @@ export class AudioStore extends Store {
   /**
    * Play on from `from`, synchronously: called inside the player's own `chapterEnd` / `stopReached`
    * emission, which is the only moment a browser still lets audio carry on without a gesture.
-   * Same source and translation, so no gates or resolving. Inside the chapter already open it seeks
+   * Same source and translation, so no gates or resolving; after a voice stood in for a chapter, the
+   * recording again. Inside the chapter already open it seeks
    * instead of reopening, so a loop has no gap.
    */
   private continueTo(from: VerseRef): boolean {
     const system = this.system;
-    const resolution = this.resolution;
     const t = this.followTarget;
-    if (!system || !resolution || !t || from.moduleAbbr !== this.playingModule) return false;
+    if (!system || !this.resolution || !t || from.moduleAbbr !== this.playingModule) return false;
     const sameChapter = t.book === from.book && t.chapter === from.chapter;
+    if (this.recording && !sameChapter) {
+      this.useResolution(this.recording);
+      this.rate = effectiveRate(this.prefs.rate, this.recording.provider.capabilities(from.moduleAbbr));
+      this.recording = null;
+    }
+    const resolution = this.resolution;
     this.followTarget = { ...t, module: from.moduleAbbr, book: from.book, chapter: from.chapter };
     if (this.queue?.kind === 'chapter') this.queue = chapterQueueOf(from.book, from.chapter);
     this.place = { ...from };
@@ -1924,6 +2044,7 @@ export class AudioStore extends Store {
     this.progress = null;
     this.error = null;
     this.resolution = null;
+    this.recording = null;
     this.followTarget = null;
     this.onDeviceAvailable = false;
     this.staleSource = false;

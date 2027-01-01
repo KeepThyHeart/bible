@@ -34,11 +34,13 @@ export interface PassageQueue {
   readonly tag?: string;
   /** Say the book and chapter at the start of each passage, whatever the setting is. */
   readonly announce?: boolean;
+  /** Where the recording lacks a chapter of the list, an on-device voice reads it. Without this the passage is skipped. */
+  readonly deviceVoice?: boolean;
 }
 
 /**
  * A passage of a typed list was begun (its first verse is heard), read to its end (never a skip or a stop), or
- * given up because the translation has no audio for it, or for a part of it (`missing`; it may have begun).
+ * given up because nothing can read it, or a part of it, in this translation (`missing`; it may have begun).
  */
 export interface PassageEvent {
   readonly type: 'started' | 'finished' | 'missing';
@@ -171,10 +173,11 @@ export function sanitizeQueue(raw: unknown, chapterCount?: (book: number) => num
     ? raw.index : 0;
   // A dropped passage would shift what the tag stands for: an incomplete fixed list goes on as an ordinary one.
   const intact = passages.length === raw.passages.length;
-  const extra: { fixed?: boolean; tag?: string; announce?: boolean } = {};
+  const extra: { fixed?: boolean; tag?: string; announce?: boolean; deviceVoice?: boolean } = {};
   if (intact && raw.fixed === true) extra.fixed = true;
   if (intact && typeof raw.tag === 'string' && raw.tag && raw.tag.length <= MAX_TAG) extra.tag = raw.tag;
   if (raw.announce === true) extra.announce = true;
+  if (raw.deviceVoice === true) extra.deviceVoice = true;
   const typed = Array.isArray(raw.typed) ? raw.typed.map(sanitizePassage).filter((p): p is AudioPassage => !!p).slice(0, MAX_PASSAGES) : [];
   return typed.length === passages.length ? { kind: raw.kind, passages, index, typed, ...extra } : { kind: raw.kind, passages, index, ...extra };
 }

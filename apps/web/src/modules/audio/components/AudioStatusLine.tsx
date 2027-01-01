@@ -53,11 +53,12 @@ export function AudioStatusLine() {
     );
   }
 
-  if (status === 'resolving') {
+  if (status === 'resolving' && !progress) {
     return <div class="audio-status" data-testid="audio-status"><span class="audio-status__text">{t('audio.status.gettingReady')}</span></div>;
   }
 
-  if (status === 'preparing' || status === 'buffering') {
+  // Resolving with progress: a voice is being downloaded before the first sound.
+  if (status === 'resolving' || status === 'preparing' || status === 'buffering') {
     let text: string;
     let cancellable = false;
     if (progress?.phase === 'voice' || progress?.phase === 'engine') {

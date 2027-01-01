@@ -140,7 +140,7 @@ export async function listenToDay(key: string, day: number, from: number): Promi
     if (sound === 'none') { listenSession.set({ kind: 'noAudio', ...at, translation }); return; }
     if (sound !== 'ok') return fail();
     if (isMobileLayout()) audioStore.openPlayer();
-    await audioStore.playPassages(tab.id, passages, from, { fixed: true, tag: planTag(key, day), announce: planStore.announce });
+    await audioStore.playPassages(tab.id, passages, from, { fixed: true, tag: planTag(key, day), announce: planStore.announce, deviceVoice: true });
     if (mine === attempt && listenSession.status.kind === 'starting') listenSession.set({ kind: 'idle' });
   } catch (err) {
     console.warn('[reading-plans] could not start listening', err);
