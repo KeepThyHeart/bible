@@ -284,19 +284,20 @@ function drawFormatInfo(grid: Grid, mask: number): void {
   const bit = (i: number): boolean => ((bits >> i) & 1) === 1;
   const last = grid.size - 1;
 
-  // Copy one, anticlockwise from (8,0), stepping over the timing modules at
-  // row 6 and column 6.
-  for (let i = 0; i < 6; i++) grid.set(8, i, bit(i));
-  grid.set(8, 7, bit(6));
+  // Copy one, from the lowest bit: down column 8 from the top, then along row 8
+  // towards the left edge, stepping over the timing modules at row 6 and
+  // column 6. (Written the other way round, no scanner can read the code.)
+  for (let i = 0; i < 6; i++) grid.set(i, 8, bit(i));
+  grid.set(7, 8, bit(6));
   grid.set(8, 8, bit(7));
-  grid.set(7, 8, bit(8));
-  for (let i = 9; i < 15; i++) grid.set(14 - i, 8, bit(i));
+  grid.set(8, 7, bit(8));
+  for (let i = 9; i < 15; i++) grid.set(8, 14 - i, bit(i));
 
-  // Copy two: seven modules up the bottom-left finder, eight along the top
-  // right. The module below the seventh is the permanently dark one, not part
-  // of the format string.
-  for (let i = 0; i < 7; i++) grid.set(last - i, 8, bit(i));
-  for (let i = 7; i < 15; i++) grid.set(8, grid.size - 15 + i, bit(i));
+  // Copy two: the low eight along row 8 from the right edge, the high seven down
+  // column 8 to the bottom edge. The module above those is the permanently dark
+  // one, not part of the format string.
+  for (let i = 0; i < 8; i++) grid.set(8, last - i, bit(i));
+  for (let i = 8; i < 15; i++) grid.set(grid.size - 15 + i, 8, bit(i));
 }
 
 const MASKS: ReadonlyArray<(row: number, column: number) => boolean> = [

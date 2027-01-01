@@ -130,9 +130,9 @@ function decode(matrix: { version: number; size: number; modules: Uint8Array }):
   // --- format string, from the copy around the top-left finder --------------
   let format = 0;
   const formatCells: Array<[number, number]> = [];
-  for (let i = 0; i < 6; i++) formatCells.push([8, i]);
-  formatCells.push([8, 7], [8, 8], [7, 8]);
-  for (let i = 9; i < 15; i++) formatCells.push([14 - i, 8]);
+  for (let i = 0; i < 6; i++) formatCells.push([i, 8]);
+  formatCells.push([7, 8], [8, 8], [8, 7]);
+  for (let i = 9; i < 15; i++) formatCells.push([8, 14 - i]);
   formatCells.forEach(([r, c], i) => { if (at(r, c)) format |= 1 << i; });
   format ^= 0x5412;
   const ecLevel = (format >> 13) & 0b11;
@@ -271,6 +271,20 @@ describe('the format and version strings', () => {
   it('matches the published format string for level M', () => {
     // The spec's own table: level M, mask 0.
     expect(formatBits(0).toString(2).padStart(15, '0')).toBe('101010000010010');
+  });
+
+  // The round trip alone cannot catch the string written the wrong way round when the decoder above makes the same
+  // mistake (it once did, and no phone could read a code): so both places are pinned here as the standard draws them.
+  it('is written from its highest bit along row 8 from the left edge, and up column 8 from the bottom edge', () => {
+    for (const length of [14, 50, 110, 200]) {
+      const { size, modules, mask } = encodeQr('A'.repeat(length));
+      const at = (r: number, c: number): number => modules[r * size + c];
+      const expected = formatBits(mask).toString(2).padStart(15, '0');
+      const corner = [...[0, 1, 2, 3, 4, 5, 7, 8].map((c) => at(8, c)), ...[7, 5, 4, 3, 2, 1, 0].map((r) => at(r, 8))];
+      const split = [...[1, 2, 3, 4, 5, 6, 7].map((n) => at(size - n, 8)), ...[8, 7, 6, 5, 4, 3, 2, 1].map((n) => at(8, size - n))];
+      expect(corner.join('')).toBe(expected);
+      expect(split.join('')).toBe(expected);
+    }
   });
 
   it('reports level M and the chosen mask back through the format string', () => {
