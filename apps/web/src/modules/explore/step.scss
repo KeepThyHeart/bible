@@ -18,7 +18,12 @@
 .explore-end {
   display: grid;
   gap: var(--kth-space-2);
+  border-color: var(--kth-success);
+  background: color-mix(in srgb, var(--kth-success) 8%, var(--kth-surface));
   p { margin: 0; }
+  &__head { display: flex; align-items: center; gap: var(--kth-space-3); }
+  &__step { font-weight: 600; }
+  &__main { flex: 1 1 14rem; white-space: normal; line-height: 1.25; }
   &__title { margin: 0; font-size: 1.3em; line-height: 1.25; &:focus { outline: none; } }
   &__result { font-size: 1.1em; }
   &__best { color: var(--kth-text-muted); font-weight: 600; }

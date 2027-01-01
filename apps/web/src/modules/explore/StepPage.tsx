@@ -9,8 +9,8 @@ import { routeTo } from './routes';
 import type { ExploreNav } from './routes';
 import { PageNotFound, openReadingInBible } from './SectionPage';
 import { StepCard } from './StepCard';
-import { StepEnd } from './StepEnd';
 import { StepQuestion, questionIsBlank } from './StepQuestion';
+import { holdStepEnded } from './stepEnded';
 import { StudySheet } from './StudySheet';
 import type { StudyTab } from './StudySheet';
 import { stepName as nameOfStep, stepPurposeKey, useListType } from './stepNames';
@@ -31,11 +31,9 @@ type Stage =
   | { kind: 'finished' }
   | { kind: 'play' }
   | { kind: 'saving' }
-  | { kind: 'saveFailed' }
-  | { kind: 'testFailed'; right: number; total: number }
-  | { kind: 'end'; outcome: Explore.StepOutcome; next: string | null; waiting: Explore.Waiting | null };
+  | { kind: 'saveFailed' };
 
-/** One step: the opening card, the questions one at a time, then the end screen. The page of a step that does not exist is "not found". */
+/** One step: the opening card, the questions one at a time, then back to the section, which shows the result. The page of a step that does not exist is "not found". */
 export function StepPage(props: StepPageProps) {
   const { ctl, nav, badgeKey, sectionKey, stepKey, mode } = props;
   const { t } = useTranslation();
@@ -80,6 +78,8 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   const studiedToken = useRef('');
   const [announce, setAnnounce] = useState('');
 
+  const gone = useRef(false);
+  useEffect(() => () => { gone.current = true; }, []);
   const toSection = () => nav.go(routeTo.section(badgeKey, sectionKey));
   const here = (m: StepPageProps['mode']) => routeTo.step(badgeKey, sectionKey, stepKey, m);
   const startOver = async () => {
@@ -92,14 +92,12 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   const refreshPercent = () => { void ctl.sectionModel(badgeKey, sectionKey).then((m) => { if (m) setPercent(m.percent); }, () => undefined); };
   useEffect(refreshPercent, [ctl, badgeKey, sectionKey]);
 
-  // What comes after a step: the next open step of the section (or none), and the section's waiting line.
-  const after = async (): Promise<{ next: string | null; waiting: Explore.Waiting | null }> => {
+  // What comes after a step that could not be played: the next open step of the section, or none.
+  const after = async (): Promise<string | null> => {
     try {
       const m = await ctl.sectionModel(badgeKey, sectionKey);
-      if (m) setPercent(m.percent);
-      const next = m?.continue && m.continue.step !== stepKey ? m.continue.step : null;
-      return { next, waiting: m?.waiting ?? null };
-    } catch { return { next: null, waiting: null }; }
+      return m?.continue && m.continue.step !== stepKey ? m.continue.step : null;
+    } catch { return null; }
   };
 
   // Open the run. A finished step in play mode shows its card (best score, Play again); a held or not yet open one says so.
@@ -139,11 +137,18 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
     setStage({ kind: 'saving' });
     try {
       const outcome = await r.finish();
+      if (quiet) {
+        const next = await after();
+        if (!gone.current) nav.replace(next ? routeTo.step(badgeKey, sectionKey, next) : routeTo.section(badgeKey, sectionKey));
+        return;
+      }
+      // Left while it was saved: the page the person went to stays.
+      if (gone.current) return;
+      const at = { badge: badgeKey, section: sectionKey, step: stepKey };
       // rtl-physical: "right" is a score count, not a CSS property
-      if (mode === 'testout' && r.testOutFailed) { setStage({ kind: 'testFailed', right: outcome.right, total: outcome.asked }); return; }
-      const a = await after();
-      if (quiet) { if (a.next) nav.replace(routeTo.step(badgeKey, sectionKey, a.next)); else nav.replace(routeTo.section(badgeKey, sectionKey)); return; }
-      setStage({ kind: 'end', outcome, next: a.next, waiting: outcome.sectionDone || a.waiting ? a.waiting : null });
+      holdStepEnded(mode === 'testout' && r.testOutFailed ? { kind: 'testFailed', ...at, right: outcome.right, total: outcome.asked } : { kind: 'done', ...at, outcome });
+      // Up, not forward: the browser's Back must not lead to the questions just finished.
+      toSection();
     } catch {
       setStage({ kind: 'saveFailed' });
     }
@@ -200,7 +205,7 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
 
   const textTab: StudyTab = step.stage === 'verses' ? 'keyVerses' : 'passage';
   const openStudy = (tab: StudyTab) => {
-    // Only an open question behind the sheet is flagged: the opening card and the end screen flag nothing.
+    // Only an open question behind the sheet is flagged: the opening card flags nothing.
     const flagged = playing && started && !!q && !answered;
     if (flagged) studiedToken.current = token;
     setStudy({ tab, flagged: flagged || studiedToken.current === token });
@@ -278,26 +283,6 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
       return shell(card({ ...(best !== undefined ? { best, perfect: Explore.isPerfect(best) } : {}), again: () => nav.replace(here('replay')) }));
     }
     case 'blocked': return message(t('explore.step.testoutBlocked'), 'status', <button type="button" class="kth-btn kth-btn--primary" onClick={() => nav.replace(here('play'))}>{t('explore.step.playStep')}</button>);
-    case 'testFailed': return shell(
-      <div class="explore-section__card" role="status">
-        <h2 class="explore-end__title">{t('explore.step.testoutFailed')}</h2>
-        {/* rtl-physical: "right" is a score count, not a CSS property */}
-        <p>{t('explore.step.testoutFailedNote', { right: stage.right, total: stage.total })}</p>
-        <div class="explore-section__row"><button type="button" class="kth-btn kth-btn--primary" data-fk="start-step" onClick={() => nav.replace(here('play'))}>{t('explore.step.startStep')}</button></div>
-      </div>,
-    );
-    case 'end': {
-      const { outcome, next, waiting } = stage;
-      return shell(
-        <StepEnd
-          outcome={outcome} hasNext={next !== null}
-          reviewLine={waiting && (outcome.sectionDone || waiting.kind === 'reviewNotDue') ? waitingText(t, waiting, ctx) : null}
-          onNext={() => nav.replace(routeTo.step(badgeKey, sectionKey, next!))}
-          onPlayAgain={() => (mode === 'replay' ? setAttempt((n) => n + 1) : nav.replace(here('replay')))}
-          onSection={toSection}
-        />,
-      );
-    }
     case 'play': break;
   }
 

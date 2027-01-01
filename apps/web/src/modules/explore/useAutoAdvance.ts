@@ -16,6 +16,7 @@ export function finishedWords(q: Explore.PlayQuestion): number {
     case 'sequence': return words(q.items.join(' '));
     case 'odd': return words(q.options[q.correct]?.text ?? '');
     case 'match': return words(q.pairs.flat().join(' '));
+    case 'sort': return words(q.items.join(' '));
     default: return 0;
   }
 }

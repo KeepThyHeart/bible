@@ -11,7 +11,8 @@ vi.mock('../../utils/bookNames', () => ({ getLocalizedBookName: (b: number) => `
 vi.mock('./VersionPicker', () => ({ VersionPicker: () => <div data-testid="version-picker" /> }));
 const mobile = vi.hoisted(() => ({ value: true }));
 vi.mock('../../host/useIsMobile', () => ({ useIsMobile: () => mobile.value }));
-import { B, answerCurrent, autoStart, fixture, makeNav } from './StepTestKit';
+import { B, Flow, answerCurrent, autoStart, fixture, makeNav } from './StepTestKit';
+import { routeTo } from './routes';
 import { SectionPage } from './SectionPage';
 import { StepPage } from './StepPage';
 import { StepQuestion, questionIsBlank } from './StepQuestion';
@@ -24,7 +25,7 @@ afterEach(cleanup);
 const made = () => fixture(madeOpts());
 type Fx = Awaited<ReturnType<typeof made>>;
 const play = (fx: Fx, step: string, mode: 'play' | 'replay' | 'testout' = 'play') => {
-  const out = render(<StepPage ctl={fx.ctl} nav={makeNav()} badgeKey={B} sectionKey="a" stepKey={step} mode={mode} />);
+  const out = render(<Flow ctl={fx.ctl} nav={makeNav()} first={routeTo.step(B, 'a', step, mode)} StepPage={StepPage} SectionPage={SectionPage} />);
   autoStart();
   return out;
 };
@@ -61,7 +62,7 @@ describe('StepPage over made questions', () => {
     } });
     expect(asked).toBeGreaterThanOrEqual(5);
     expect(forms.size).toBeGreaterThanOrEqual(2);
-    expect(await screen.findByText(/right on the first try · 100%/)).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.explore-end__result')?.textContent).toMatch(/right on the first try · 100%/));
     expect(fx.ctl.progress.steps.has(Explore.stepKey(B, 'a', 'a'))).toBe(true);
   });
 

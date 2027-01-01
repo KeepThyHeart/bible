@@ -122,6 +122,15 @@
         "review": " ومراجعة مدتها {minutes} دقيقة",
         "sentence": "{head}{groups}{review}."
       },
+      "choice": {
+        "overview": "بقيت النظرة العامة.",
+        "required": "الأقسام المطلوبة الباقية: {n}.",
+        "all": "أكمل الأقسام الباقية: {n}.",
+        "onlyFrom": "اختر المزيد من {group}: {n}.",
+        "choose": "الأقسام الباقية لاختيارك: {n}{groups}.",
+        "atLeast": "، على الأقل {min} من {group}",
+        "reviewsLeft": "اكتملت كل أقسامها. بقيت المراجعات."
+      },
       "doneOf": "اكتمل {done} من {total}",
       "line": {
         "group": "{group}: {done} من {min}",
@@ -131,17 +140,25 @@
       },
       "tag": {
         "needed": "مطلوب",
-        "choice": "من اختيارك"
+        "choice": "من اختيارك",
+        "later": "يُحسب للنجوم",
+        "now": {
+          "1": "التالي للرقعة",
+          "2": "التالي للنجمة الفضية",
+          "3": "التالي للنجمة الذهبية"
+        }
       },
-      "otherLevel": "{level}: {sentence} اكتمل {done} من {total}",
       "stageReview": "مراجعة الشارة",
-      "levelEarned": "{level}: مكتسب",
-      "otherLevels": "مستويات أخرى",
       "reviewState": {
         "not": "ليس بعد",
         "ready": "جاهزة",
         "done": "تمّت"
-      }
+      },
+      "earned": "مكتسب",
+      "levelCount": "الأقسام: {done} من {n}",
+      "levelProgress": "{level}: الأقسام {done} من {total}",
+      "awards": "الرقعة والنجوم",
+      "groupShort": "{n} أخرى من هنا"
     },
     "about": {
       "where": "مكانه",
@@ -324,7 +341,7 @@
       "moveUp": "انقل لأعلى: {text}",
       "moveDown": "انقل لأسفل: {text}",
       "movedTo": "نُقل إلى الموضع {n} من {total}",
-      "dragHint": "اسحب لإعادة الترتيب",
+      "dragHint": "اضغط على الأسهم، أو اضغط مطولًا على بطاقة واسحبها.",
       "showWhole": "عرض الكل",
       "showLess": "عرض أقل",
       "yourOrder": "ترتيبك",
@@ -344,6 +361,14 @@
       "slipBack": "أعد: {text}",
       "scatter": "انثر من جديد",
       "scattered": "عادت كل القصاصات إلى اللوحة.",
+      "tidy": "رتّب",
+      "tidied": "أُغلقت الفراغات.",
+      "sortOf": "البطاقة {n} من {total}",
+      "sortParts": "الأجزاء",
+      "sortPut": "{text}: {part}.",
+      "sortNext": "التالي: {text}",
+      "sortReady": "اضغط على بطاقة لنقلها، أو تحقق.",
+      "sortTakeBack": "{text}، في {part}. انقلها.",
       "prompt": {
         "blanks": "املأ الفراغات.",
         "slips": "أعد تركيب هذه الآية.",
@@ -362,6 +387,11 @@
         "part": {
           "events": "إلى أي جزء ينتمي هذا؟",
           "thoughts": "إلى أي جزء ينتمي هذا؟"
+        },
+        "sort": {
+          "events": "إلى أي جزء ينتمي كل من هذه؟",
+          "thoughts": "إلى أي جزء ينتمي كل من هذه؟",
+          "verses": "من أي جزء كل آية؟"
         }
       },
       "correctAfterMiss": "صحيح",
@@ -398,10 +428,9 @@
         "result": "{right} من {asked} إجابة صحيحة من المحاولة الأولى · {score}%",
         "best": "الأفضل: {score}%",
         "newBest": "رقم قياسي جديد",
-        "nextStep": "الخطوة التالية",
+        "nextStepNamed": "الخطوة التالية: {title}",
         "playAgain": "العب مرة أخرى",
         "sectionDone": "تم القسم",
-        "toSection": "العودة إلى القسم",
         "comeBack": "ستعود الأسئلة التي أخطأت فيها في المراجعة."
       },
       "title": {

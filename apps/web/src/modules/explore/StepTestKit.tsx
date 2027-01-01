@@ -1,10 +1,15 @@
 /** Helpers for the step and section tests: the real English catalog as `t`, a controller over the core fixture, and ways to answer a question. */
 import { fireEvent, screen, waitFor } from '@testing-library/preact';
+import { useState } from 'preact/hooks';
 import { vi } from 'vitest';
 import { Explore } from '@bible/core/browser';
 import en from '../../locales/en/explore.json';
 import { harness } from '../../../../../packages/core/src/Explore/__tests__/controllerHarness';
 import type { Harness } from '../../../../../packages/core/src/Explore/__tests__/controllerHarness';
+
+import { parseRoute } from './routes';
+import type { SectionPageProps } from './SectionPage';
+import type { StepPageProps } from './StepPage';
 
 type Dict = { [k: string]: string | Dict };
 
@@ -51,6 +56,22 @@ export async function fixture(o: Parameters<typeof harness>[0] = {}): Promise<Ha
   return Object.assign(h, { runs });
 }
 
+/**
+ * A step and then the page it leads to, as in the app: `go` and `replace` of the nav put the route on screen (only within the section).
+ * `SectionPage` and `StepPage` are passed in so the specs keep their own module mocks.
+ */
+export function Flow({ ctl, nav, first, StepPage, SectionPage }: {
+  ctl: Explore.ExploreController; nav: ReturnType<typeof makeNav>; first: string;
+  StepPage: (p: StepPageProps) => preact.JSX.Element; SectionPage: (p: SectionPageProps) => preact.JSX.Element;
+}) {
+  const [route, setRoute] = useState(first);
+  useState(() => { nav.go.mockImplementation(setRoute); nav.replace.mockImplementation(setRoute); });
+  const r = parseRoute(route);
+  if (r.page === 'step') return <StepPage ctl={ctl} nav={nav} badgeKey={r.badge} sectionKey={r.section} stepKey={r.step} mode={r.mode} />;
+  if (r.page === 'section') return <SectionPage ctl={ctl} nav={nav} badgeKey={r.badge} sectionKey={r.section} />;
+  return <p>{`page ${route}`}</p>;
+}
+
 /** Press Start on the opening card as soon as it shows, as a person does before the first question. */
 export function autoStart(): void {
   void waitFor(() => screen.getByRole('button', { name: 'Start' }), { timeout: 1500 }).then((b) => { fireEvent.click(b); }, () => undefined);
@@ -92,6 +113,14 @@ export async function answerCurrent(q: Explore.PlayQuestion, wrong = false): Pro
           if (k < 0) break;
           click(screen.getByRole('button', { name: `Move up: ${cur[k]}` }));
         }
+      }
+      click(screen.getByRole('button', { name: 'Check' }));
+      return;
+    }
+    case 'sort': {
+      for (let i = 0; i < q.items.length; i++) {
+        const to = wrong ? (q.of[i]! + 1) % q.bins.length : q.of[i]!;
+        click(document.querySelector<HTMLElement>(`[data-bin="${to}"]`)!);
       }
       click(screen.getByRole('button', { name: 'Check' }));
       return;

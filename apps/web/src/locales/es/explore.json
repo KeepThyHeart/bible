@@ -122,6 +122,15 @@
         "review": " y un repaso de {minutes} minutos",
         "sentence": "{head}{groups}{review}."
       },
+      "choice": {
+        "overview": "Falta la visión general.",
+        "required": "{n, plural, one {Falta # sección necesaria.} many {Faltan # de secciones necesarias.} other {Faltan # secciones necesarias.}}",
+        "all": "{n, plural, one {Haz la última sección.} many {Haz las # de secciones que quedan.} other {Haz las # secciones que quedan.}}",
+        "onlyFrom": "Elige {n, plural, one {# sección más} many {# de secciones más} other {# secciones más}} de {group}.",
+        "choose": "Elige {n, plural, one {# sección más} many {# de secciones más} other {# secciones más}}{groups}.",
+        "atLeast": ", al menos {min} de {group}",
+        "reviewsLeft": "Todas sus secciones están hechas. Quedan los repasos."
+      },
       "doneOf": "{done} de {total} hechas",
       "line": {
         "group": "{group}: {done} de {min}",
@@ -131,17 +140,25 @@
       },
       "tag": {
         "needed": "Necesaria",
-        "choice": "A elegir"
+        "choice": "A elegir",
+        "later": "Cuenta para las estrellas",
+        "now": {
+          "1": "Siguiente para el parche",
+          "2": "Siguiente para la estrella de plata",
+          "3": "Siguiente para la estrella de oro"
+        }
       },
-      "otherLevel": "{level}: {sentence} {done} de {total} hechas",
       "stageReview": "Repaso de la insignia",
-      "levelEarned": "{level}: obtenido",
-      "otherLevels": "Otros niveles",
       "reviewState": {
         "not": "todavía no",
         "ready": "listo",
         "done": "hecho"
-      }
+      },
+      "earned": "Obtenido",
+      "levelCount": "{done} de {n} secciones",
+      "levelProgress": "{level}: {done} de {total} secciones",
+      "awards": "Parche y estrellas",
+      "groupShort": "{n} más de aquí"
     },
     "about": {
       "where": "Dónde está",
@@ -324,7 +341,7 @@
       "moveUp": "Subir: {text}",
       "moveDown": "Bajar: {text}",
       "movedTo": "Movido a la posición {n} de {total}",
-      "dragHint": "Arrastra para reordenar",
+      "dragHint": "Toca las flechas, o mantén pulsada una tarjeta y arrástrala.",
       "showWhole": "Ver completo",
       "showLess": "Ver menos",
       "yourOrder": "Tu orden",
@@ -344,6 +361,14 @@
       "slipBack": "Quitar: {text}",
       "scatter": "Esparcir de nuevo",
       "scattered": "Todas las tiras están otra vez en el tablero.",
+      "tidy": "Ordenar",
+      "tidied": "Los huecos están cerrados.",
+      "sortOf": "Tarjeta {n} de {total}",
+      "sortParts": "Partes",
+      "sortPut": "{text}: {part}.",
+      "sortNext": "Siguiente: {text}",
+      "sortReady": "Toca una tarjeta para moverla, o comprueba.",
+      "sortTakeBack": "{text}, en {part}. Moverla.",
       "prompt": {
         "blanks": "Completa los espacios en blanco.",
         "slips": "Vuelve a armar este versículo.",
@@ -362,6 +387,11 @@
         "part": {
           "events": "¿A qué parte pertenece esto?",
           "thoughts": "¿A qué parte pertenece esto?"
+        },
+        "sort": {
+          "events": "¿A qué parte pertenece cada uno de estos?",
+          "thoughts": "¿A qué parte pertenece cada uno de estos?",
+          "verses": "¿De qué parte es cada versículo?"
         }
       },
       "correctAfterMiss": "Correcto",
@@ -398,10 +428,9 @@
         "result": "{right} de {asked} correctas al primer intento · {score}%",
         "best": "Mejor: {score}%",
         "newBest": "Nuevo récord",
-        "nextStep": "Paso siguiente",
+        "nextStepNamed": "Paso siguiente: {title}",
         "playAgain": "Jugar de nuevo",
         "sectionDone": "Sección hecha",
-        "toSection": "Volver a la sección",
         "comeBack": "Las preguntas falladas volverán en el Repaso."
       },
       "title": {

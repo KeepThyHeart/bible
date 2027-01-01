@@ -17,7 +17,7 @@ export async function armExplore(page: Page): Promise<void> {
 export interface Q {
   id: string; form: string; kind?: string; maker?: string; explain?: boolean; mode?: string; correct?: number; choices?: string[]; choiceRefs?: string[];
   topic?: string; typed?: string[]; options?: Array<{ text: string; ref: string }>; items?: string[]; itemsShort?: Array<Array<{ t: string }> | null>;
-  blanks?: string[]; help?: string; letters?: string[]; ref?: string; slips?: string[]; pairs?: Array<[string, string]>;
+  blanks?: string[]; help?: string; letters?: string[]; ref?: string; slips?: string[]; pairs?: Array<[string, string]>; bins?: string[]; of?: number[];
 }
 
 export const currentQuestion = (page: Page): Promise<Q | null> =>
@@ -114,6 +114,9 @@ export async function answerQuestion(page: Page, right = true): Promise<string |
     }
   } else if (q.form === 'slips') {
     await answerSlips(page, q, right);
+  } else if (q.form === 'sort') {
+    for (let i = 0; i < q.items!.length; i++) await page.locator(`[data-bin="${right ? q.of![i]! : (q.of![i]! + 1) % q.bins!.length}"]`).click();
+    await page.locator('.kth-explore-q__check').click();
   } else if (q.form === 'match') {
     await answerMatch(page, q, right);
   } else {
@@ -141,7 +144,7 @@ export async function settle(page: Page, id: string, opts: { pressNext?: boolean
     // A review stage rests between its blocks of questions.
     if (await keepGoing(page).count()) { await keepGoing(page).first().click(); await page.waitForTimeout(100); return 'auto'; }
     const q = await currentQuestion(page);
-    if (!q || q.id !== id) return 'auto';
+    if (!q || q.id !== id || await page.locator('[data-step-end]').count()) return 'auto';
     // A tap on the confirmation skips the pause, as a person in a hurry does.
     if (opts.skip) await page.locator('.kth-explore-q__feedback').first().click({ timeout: 500 }).catch(() => undefined);
     await page.waitForTimeout(80);
@@ -212,7 +215,7 @@ export async function openStep(page: Page, section: string, step: string, base =
   await startStep(page);
 }
 
-/** Plays the open step to its end screen (every answer right). Returns the number of questions answered. */
+/** Plays the open step to its end, the message on the section page (every answer right). Returns the number of questions answered. */
 export async function playStepToEnd(page: Page): Promise<number> {
   const done = page.getByRole('heading', { name: /^(Step done|Played again)$/ });
   let played = await playAll(page);
@@ -222,7 +225,7 @@ export async function playStepToEnd(page: Page): Promise<number> {
 }
 
 /**
- * Plays every step of one section from its page, every answer right: Continue, Start, the questions, the end screen, until
+ * Plays every step of one section from its page, every answer right: Continue, Start, the questions, the message on the section page, until
  * the section has nothing left to continue. A step left out (too few questions in this version) goes on by itself.
  */
 export async function finishSection(page: Page, key: string, base = ''): Promise<void> {

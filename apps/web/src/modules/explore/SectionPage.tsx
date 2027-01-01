@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Explore } from '@bible/core/browser';
 import { appRegistry, backToStudy, isAppActive } from '../../host/appHost';
 import { setStudyOwnsHash } from '../../host/hashGate';
+import { leaveEntryForReader } from '../../host/returnToApp';
 import { setReturnNote } from '../../host/returnTo';
 import i18n from 'i18next';
 import { bibleStore } from '../../stores/bibleStore';
@@ -47,8 +48,8 @@ export function openReadingInBible(section: { reading?: Array<{ start: number; e
   // this page (the hand-over to the reader rewrites the top entry's URL, not the one below it).
   const here = window.location.hash.replace(/^#\/@explore\/?/, '');
   if (back && /^#\/@explore/.test(window.location.hash)) {
-    setReturnNote({ appId: 'explore', route: here, label: `${i18n.t('explore.notFound.home')}: ${back.title}`, at: { book: s.book, chapter: s.chapter } });
-    try { history.pushState(null, '', window.location.href); } catch { /* Back then goes one entry further */ }
+    const entry = leaveEntryForReader();
+    setReturnNote({ appId: 'explore', route: here, label: `${i18n.t('explore.notFound.home')}: ${back.title}`, at: { book: s.book, chapter: s.chapter }, ...(entry ? { entry } : {}) });
   }
   const sameChapter = s.book === e.book && s.chapter === e.chapter;
   const to = () => Promise.resolve(bibleStore.navigateToPreview(s.book, s.chapter, s.verse, sameChapter && r.end !== r.start ? r.end : undefined));

@@ -122,6 +122,15 @@
         "review": "，以及一次 {minutes} 分钟的复习",
         "sentence": "{head}{groups}{review}。"
       },
+      "choice": {
+        "overview": "还需完成概览。",
+        "required": "还需完成 {n, plural, other {# 个必修小节}}。",
+        "all": "完成剩下的 {n, plural, other {# 个小节}}。",
+        "onlyFrom": "再从{group}中选 {n, plural, other {# 个小节}}。",
+        "choose": "再选 {n, plural, other {# 个小节}}{groups}。",
+        "atLeast": "，{group}至少 {min} 个",
+        "reviewsLeft": "所需小节都已完成，只剩复习。"
+      },
       "doneOf": "已完成 {done}/{total}",
       "line": {
         "group": "{group}：{done}/{min}",
@@ -131,17 +140,25 @@
       },
       "tag": {
         "needed": "必修",
-        "choice": "自选"
+        "choice": "自选",
+        "later": "计入星星",
+        "now": {
+          "1": "下一个：布章",
+          "2": "下一个：银星",
+          "3": "下一个：金星"
+        }
       },
-      "otherLevel": "{level}：{sentence}已完成 {done}/{total}",
       "stageReview": "徽章复习",
-      "levelEarned": "{level}：已获得",
-      "otherLevels": "其他等级",
       "reviewState": {
         "not": "尚未",
         "ready": "已就绪",
         "done": "已完成"
-      }
+      },
+      "earned": "已获得",
+      "levelCount": "{done}/{n} 个小节",
+      "levelProgress": "{level}：{done}/{total} 个小节",
+      "awards": "布章和星星",
+      "groupShort": "这里还需 {n} 个"
     },
     "about": {
       "where": "位置",
@@ -324,7 +341,7 @@
       "moveUp": "上移：{text}",
       "moveDown": "下移：{text}",
       "movedTo": "已移到第 {n}/{total} 位",
-      "dragHint": "拖动以调整顺序",
+      "dragHint": "点按箭头，或按住卡片拖动。",
       "showWhole": "显示全文",
       "showLess": "收起",
       "yourOrder": "你的顺序",
@@ -344,6 +361,14 @@
       "slipBack": "取回：{text}",
       "scatter": "重新打散",
       "scattered": "所有纸条都回到了板上。",
+      "tidy": "整理",
+      "tidied": "空位已合拢。",
+      "sortOf": "第 {n} 张，共 {total} 张",
+      "sortParts": "部分",
+      "sortPut": "{text}：{part}。",
+      "sortNext": "下一张：{text}",
+      "sortReady": "点按卡片可移动，或检查答案。",
+      "sortTakeBack": "{text}，在“{part}”中。移动它。",
       "prompt": {
         "blanks": "填空。",
         "slips": "把这节经文重新拼好。",
@@ -362,6 +387,11 @@
         "part": {
           "events": "这属于哪一部分？",
           "thoughts": "这属于哪一部分？"
+        },
+        "sort": {
+          "events": "这些各属于哪一部分？",
+          "thoughts": "这些各属于哪一部分？",
+          "verses": "每节经文出自哪一部分？"
         }
       },
       "correctAfterMiss": "正确",
@@ -398,10 +428,9 @@
         "result": "首次作答答对 {right}/{asked} 题 · {score}%",
         "best": "最佳：{score}%",
         "newBest": "新纪录",
-        "nextStep": "下一步",
+        "nextStepNamed": "下一步：{title}",
         "playAgain": "再玩一次",
         "sectionDone": "小节完成",
-        "toSection": "返回小节",
         "comeBack": "答错的题会在复习中再次出现。"
       },
       "title": {

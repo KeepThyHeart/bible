@@ -1,6 +1,6 @@
 import { Explore } from '@bible/core/browser';
 import {
-  ChoiceQuestion, MatchQuestion, OddPlayQuestion, SequenceQuestion, SlipsQuestion, StatementQuestion, TapBlanksQuestion, TypedBlanksQuestion,
+  ChoiceQuestion, MatchQuestion, OddPlayQuestion, SequenceQuestion, SlipsQuestion, SortQuestion, StatementQuestion, TapBlanksQuestion, TypedBlanksQuestion,
 } from '@bible/ui';
 import type { ExploreQuestionLabels } from '@bible/ui';
 import { useQuestionPrompt, withPrompt } from './questionPrompts';
@@ -33,6 +33,7 @@ export function questionIsBlank(q: Explore.PlayQuestion): boolean {
     case 'blanks': return q.tokens.length === 0 || q.blanks.length === 0 || ((q.help === 'tap' || q.help === 'more') && !q.letters?.length);
     case 'odd': return !asks(q.ask) || q.options.length < 2;
     case 'slips': return !asks(q.ask) || q.slips.length < 2;
+    case 'sort': return !asks(q.ask) || q.bins.length < 2 || q.items.length < 2;
   }
 }
 
@@ -45,7 +46,7 @@ export function StepQuestion({ question: made, labels, reference, seed, onAnswer
     labels, onAnswer, autoFocus,
     ...(onFeedbackShown ? { onFeedbackShown } : {}),
     ...(reference ? { reference } : {}),
-    ...(detail && question.form !== 'blanks' && question.form !== 'slips' ? { detail } : {}),
+    ...(detail && question.form !== 'blanks' && question.form !== 'slips' && question.form !== 'sort' ? { detail } : {}),
   };
   switch (question.form) {
     case 'choice': return <ChoiceQuestion question={question} {...common} />;
@@ -54,6 +55,7 @@ export function StepQuestion({ question: made, labels, reference, seed, onAnswer
     case 'match': return <MatchQuestion question={question} seed={seed} {...common} />;
     case 'blanks': return (question.help === 'tap' || question.help === 'more') && question.letters?.length ? <TapBlanksQuestion question={question} {...common} /> : <TypedBlanksQuestion question={question} {...common} />;
     case 'odd': return <OddPlayQuestion question={question} {...common} />;
+    case 'sort': return <SortQuestion question={question} {...common} />;
     case 'slips': return <SlipsQuestion question={question} seed={seed} {...common} />;
   }
 }

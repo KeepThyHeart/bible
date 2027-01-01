@@ -164,6 +164,18 @@ const QUESTIONS: Record<string, unknown[]> = {
   ],
 };
 
+/** A classification (cards under parts) in one section: the source of a sorting question of its own. */
+const card = (key: string, text: string, verse: number) => ({ key, text, verses: [[verse, verse]] });
+const SORTS: Record<string, unknown[]> = {
+  word: [{
+    key: 'c01', step: 'b', ask: 'Who is this about?', bins: [
+      { key: 'b1', title: 'John', items: [card('1', 'Bears witness of another', 43001015), card('2', 'Says that one comes after him', 43001015), card('3', 'Is not that Light himself', 43001008)] },
+      { key: 'b2', title: 'Moses', items: [card('4', 'Gave the law', 43001017)] },
+      { key: 'b3', title: 'The Word', items: [card('5', 'Came to his own people', 43001011), card('6', 'Was made flesh', 43001014), card('7', 'Gives power to become children of God', 43001012)] },
+    ],
+  }],
+};
+
 const stage = (stageNo: number, minutes: number, mix: string, help: string) => ({ stage: stageNo, minutes, mix, help, needsReviews: 3, gapDays: 0 });
 
 /** `{ badges, sections: [[file, data]], catalog }`, ready to be written as JSON files. */
@@ -188,7 +200,7 @@ export function exploreFixtureContent() {
           items: s.lines.map(([text, v], i) => ({ key: `e${String(i + 1).padStart(2, '0')}`, text, verses: [v, v] })),
           groups: s.parts.map((title, i) => ({ key: `g${i + 1}`, title, items: [`e${String(i * 2 + 1).padStart(2, '0')}`, `e${String(i * 2 + 2).padStart(2, '0')}`] })),
         },
-        questions: QUESTIONS[s.key] ?? [],
+        questions: QUESTIONS[s.key] ?? [], ...(SORTS[s.key] ? { sorts: SORTS[s.key] } : {}),
       },
     };
   });

@@ -122,6 +122,15 @@
         "review": " וחזרה של {minutes} דקות",
         "sentence": "{head}{groups}{review}."
       },
+      "choice": {
+        "overview": "נותרה הסקירה הכללית.",
+        "required": "מקטעי חובה שנותרו: {n}.",
+        "all": "השלימו את המקטעים שנותרו: {n}.",
+        "onlyFrom": "בחרו עוד {n, plural, one {מקטע אחד} two {# מקטעים} other {# מקטעים}} מתוך {group}.",
+        "choose": "בחרו עוד {n, plural, one {מקטע אחד} two {# מקטעים} other {# מקטעים}}{groups}.",
+        "atLeast": ", לפחות {min} מתוך {group}",
+        "reviewsLeft": "כל המקטעים הדרושים הושלמו. נותרו החזרות."
+      },
       "doneOf": "{done} מתוך {total} הושלמו",
       "line": {
         "group": "{group}: {done} מתוך {min}",
@@ -131,17 +140,25 @@
       },
       "tag": {
         "needed": "נדרש",
-        "choice": "לבחירתכם"
+        "choice": "לבחירתכם",
+        "later": "נחשב לכוכבים",
+        "now": {
+          "1": "הבא לטלאי",
+          "2": "הבא לכוכב הכסף",
+          "3": "הבא לכוכב הזהב"
+        }
       },
-      "otherLevel": "{level}: {sentence} {done} מתוך {total} הושלמו",
       "stageReview": "חזרה על התג",
-      "levelEarned": "{level}: הושג",
-      "otherLevels": "רמות אחרות",
       "reviewState": {
         "not": "עדיין לא",
         "ready": "מוכנה",
         "done": "הושלמה"
-      }
+      },
+      "earned": "הושג",
+      "levelCount": "{done} מתוך {n} מקטעים",
+      "levelProgress": "{level}: {done} מתוך {total} מקטעים",
+      "awards": "טלאי וכוכבים",
+      "groupShort": "עוד {n} מכאן"
     },
     "about": {
       "where": "איפה זה",
@@ -324,7 +341,7 @@
       "moveUp": "הזזה למעלה: {text}",
       "moveDown": "הזזה למטה: {text}",
       "movedTo": "הועבר למקום {n} מתוך {total}",
-      "dragHint": "גררו כדי לשנות את הסדר",
+      "dragHint": "הקישו על החצים, או החזיקו כרטיס וגררו אותו.",
       "showWhole": "הצג הכול",
       "showLess": "הצג פחות",
       "yourOrder": "הסדר שלכם",
@@ -344,6 +361,14 @@
       "slipBack": "החזרה: {text}",
       "scatter": "פיזור מחדש",
       "scattered": "כל הפתקים חזרו ללוח.",
+      "tidy": "סידור",
+      "tidied": "הרווחים נסגרו.",
+      "sortOf": "כרטיס {n} מתוך {total}",
+      "sortParts": "חלקים",
+      "sortPut": "{text}: {part}.",
+      "sortNext": "הבא: {text}",
+      "sortReady": "הקישו על כרטיס כדי להזיז אותו, או בדקו.",
+      "sortTakeBack": "{text}, בתוך {part}. הזזה.",
       "prompt": {
         "blanks": "השלימו את החסר.",
         "slips": "הרכיבו מחדש את הפסוק.",
@@ -362,6 +387,11 @@
         "part": {
           "events": "לאיזה חלק זה שייך?",
           "thoughts": "לאיזה חלק זה שייך?"
+        },
+        "sort": {
+          "events": "לאיזה חלק שייך כל אחד מאלה?",
+          "thoughts": "לאיזה חלק שייך כל אחד מאלה?",
+          "verses": "מאיזה חלק כל פסוק?"
         }
       },
       "correctAfterMiss": "נכון",
@@ -398,10 +428,9 @@
         "result": "{right} מתוך {asked} נכונות בניסיון הראשון · {score}%",
         "best": "הטוב ביותר: {score}%",
         "newBest": "שיא חדש",
-        "nextStep": "השלב הבא",
+        "nextStepNamed": "השלב הבא: {title}",
         "playAgain": "לשחק שוב",
         "sectionDone": "המקטע הושלם",
-        "toSection": "חזרה למקטע",
         "comeBack": "שאלות שטעיתם בהן יחזרו בחזרה."
       },
       "title": {

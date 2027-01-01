@@ -9,6 +9,7 @@ import type { Explore } from '@bible/core/browser';
  */
 export const QUESTION_PROMPT_IDS = [
   'blanks', 'slips', 'topic', 'furthest', 'verse_order', 'order.events', 'order.thoughts', 'match', 'who_said', 'place', 'number', 'part.events', 'part.thoughts',
+  'sort.events', 'sort.thoughts', 'sort.verses',
 ] as const;
 export type QuestionPromptId = (typeof QUESTION_PROMPT_IDS)[number];
 
@@ -63,7 +64,7 @@ export function withPrompt(q: Explore.PlayQuestion, prompt: (id: string) => stri
   const text = prompt(q.prompt);
   if (!text) return q;
   switch (q.form) {
-    case 'choice': case 'sequence': case 'match': case 'odd': case 'slips': return q.ask === text ? q : { ...q, ask: text };
+    case 'choice': case 'sequence': case 'match': case 'odd': case 'slips': case 'sort': return q.ask === text ? q : { ...q, ask: text };
     case 'blanks': return q.ask === text ? q : { ...q, ask: text };
     default: return q;
   }

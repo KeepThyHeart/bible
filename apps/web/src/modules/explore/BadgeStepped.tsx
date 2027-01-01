@@ -7,8 +7,9 @@ import { ClearDialog } from './ClearDialog';
 import { Crumbs, PageTitle } from './Crumbs';
 import { difficultyKey, routeForTarget } from './HomeText';
 import { Mark } from './Marks';
-import { needsSentence } from './needsText';
+import { choiceSentence, needsSentence } from './needsText';
 import { Patch } from './Patch';
+import { artUrl } from './artUrl';
 import { routeTo } from './routes';
 import type { ExploreNav } from './routes';
 import { useController } from './useController';
@@ -28,6 +29,9 @@ export function PerfectMark({ label }: { label: string }) {
     </span>
   );
 }
+
+/** Stands in for a star picture the module does not have. */
+const StarShape = () => <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true" focusable="false"><path d="M12 2l3 6.6 7.2.8-5.4 4.8 1.5 7.1L12 17.7l-6.3 3.6 1.5-7.1L1.8 9.4 9 8.6z" fill="currentColor" /></svg>;
 
 export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
   const { t, i18n } = useTranslation();
@@ -54,7 +58,11 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
   const groupName = (g: string) => Explore.groupTitle(b, g) ?? t('explore.badge.part', { n: groupsSorted.findIndex((x) => x.key === g) + 1 });
   const diff = difficultyKey(m.difficulty);
   const main = m.needs.find((n) => n.level === m.path.level) ?? m.needs[0];
-  const others = m.needs.filter((n) => n !== main);
+  const doneKeys = new Set([...m.groups.flatMap((g) => g.sections), ...m.loose].filter((c) => c.state === 'done').map((c) => c.key));
+  // What to choose from next. It only points: every section stays open to do.
+  const next = main && !main.earned ? Explore.nextChoice(def, main, (k) => doneKeys.has(k)) : null;
+  const counts = new Set(next?.counts ?? []);
+  const shortOf = (g: string) => next?.groups.find((x) => x.key === g)?.more ?? 0;
 
   // Nothing played yet: the main button opens the first section's page (its steps and readings), never a step.
   const fresh = !m.clear.anything;
@@ -104,14 +112,17 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
     const locked = c.state === 'locked';
     const lockedBy = locked ? s.after.find((a) => a.locked) : undefined;
     const id = `explore-sec-${def.key}-${s.key}`;
+    const now = counts.has(c.key) && !locked;
+    // Not needed for the award worked on now: it still counts later, so it is never marked as left out.
+    const tag = c.required ? 'needed' : c.state === 'done' ? 'choice' : now ? 'now' : main && main.level < 3 && m.needs.some((n) => !n.earned && n !== main) ? 'later' : 'choice';
     const mark = c.state === 'done' ? 'done' : locked ? 'waiting' : c.state === 'inProgress' ? 'partly' : 'todo';
     return (
-      <li key={c.key} class={`explore-sec explore-sec--${locked ? 'notStarted' : c.state}`}>
+      <li key={c.key} class={`explore-sec explore-sec--${locked ? 'notStarted' : c.state}${now ? ' explore-sec--now' : ''}`} data-counts={now ? 'now' : undefined}>
         <Mark state={mark} share={c.stepsTotal ? c.stepsDone / c.stepsTotal : 0} size={32} />
         <b class="explore-sec__title" id={`${id}-t`}>{title}</b>
         {real ? <span class="explore-small explore-muted">{Explore.sectionRef(s, bn)}</span> : null}
         <span class="explore-small explore-sec__state" id={`${id}-s`}>
-          <span class={`explore-tag${c.required ? ' explore-tag--needed' : ''}`}>{t(c.required ? 'explore.badge.tag.needed' : 'explore.badge.tag.choice')}</span>
+          <span class={`explore-tag${c.required ? ' explore-tag--needed' : ''}${tag === 'now' ? ' explore-tag--now' : ''}`}>{t(tag === 'now' ? `explore.badge.tag.now.${main!.level}` : `explore.badge.tag.${tag}`)}</span>
           {c.stepped && c.state !== 'done' ? <>{' '}{t('explore.badge.stepsOf', { done: c.stepsDone, total: c.stepsTotal })}</> : null}
           {c.state === 'done' && c.best !== undefined ? <>{' '}{t('explore.badge.bestScore', { score: c.best })}</> : null}
           {c.perfect ? <>{' '}<PerfectMark label={t('explore.badge.perfect')} /></> : null}
@@ -151,6 +162,31 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
     );
   };
 
+  // Sections begun come first in their group; the rest keep the order of the Bible.
+  const begunFirst = (cs: Explore.SectionCard[]) => [...cs.filter((c) => c.state === 'inProgress'), ...cs.filter((c) => c.state !== 'inProgress')];
+  const star = (n: Explore.LevelNeeds, size: number) => {
+    const e = b.emblems.find((x) => x.level === n.level);
+    return (
+      <span class={`explore-award-pic${n.earned ? '' : ' explore-award-pic--gray'}`} style={{ inlineSize: `${size}px`, blockSize: `${size}px` }} aria-hidden="true">
+        {n.level === 1
+          ? <Patch badge={{ ...b, emblems: [] }} level={n.earned ? 1 : 0} size={size} name="" />
+          : e ? <img src={artUrl(e.artKey, 160)} width={size} height={size} alt="" /> : <StarShape />}
+      </span>
+    );
+  };
+  // All three in one row under the name; the one worked on is outlined and told in full below.
+  const awardTile = (n: Explore.LevelNeeds) => (
+    <li key={n.level} class={`explore-award-tile${n.earned ? ' explore-award-tile--earned' : n === main ? ' explore-award-tile--now' : ''}`} data-level={n.level} aria-current={n === main && !n.earned ? 'step' : undefined}>
+      {star(n, 40)}
+      <span class="explore-award-tile__words">
+        <b>{t(`explore.badge.level${n.level}`)}</b>
+        {n.earned
+          ? <span class="explore-small">{t('explore.badge.earned')}</span>
+          : <span class="explore-small">{t('explore.badge.levelCount', { n: n.total, done: n.done })}</span>}
+      </span>
+      {n.earned ? null : <ProgressBar value={n.total ? (100 * n.done) / n.total : 0} label={t('explore.badge.levelProgress', { level: t(`explore.badge.level${n.level}`), done: n.done, total: n.total })} />}
+    </li>
+  );
   const groups = [...m.groups].sort((x, y) => x.sortOrder - y.sortOrder || x.key.localeCompare(y.key));
   const stageLevels = [...new Set(m.stages.map((s) => s.level))].sort((x, y) => x - y);
   const signedIn = signIn.signedIn;
@@ -165,13 +201,16 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
           <Patch badge={b} level={top} size={112} art={720} eager name={name} class="explore-hero__patch" />
           <PageTitle text={name} />
         </div>
+        {m.needs.length > 1 ? <ul class="explore-award-tiles" aria-label={t('explore.badge.awards')}>{m.needs.map(awardTile)}</ul> : null}
         <div class="explore-hero__body">
           {main && !main.earned ? (
             <section class="explore-need" aria-labelledby="explore-h-path">
               <h2 class="explore-h2" id="explore-h-path">{t(`explore.badge.pathTitle.${main.level}`)}</h2>
-              <p class="explore-need__sentence">{needsSentence(t, def, main, groupName).trim()}</p>
+              {/* The whole rule; once something is done, what is left of it stands out instead. */}
+              <p class={main.done === 0 ? 'explore-need__next' : 'explore-need__sentence'} {...(main.done === 0 ? { 'data-testid': 'next-choice' } : {})}>{needsSentence(t, def, main, groupName).trim()}</p>
               <p class="explore-need__done"><b>{t('explore.badge.doneOf', { done: main.done, total: main.total })}</b></p>
               <ProgressBar value={m.percent} label={t('explore.home.progressLabel', { name })} />
+              {main.done > 0 ? <p class="explore-need__next" data-testid="next-choice">{(next && choiceSentence(t, def, next, groupName)) || t('explore.badge.choice.reviewsLeft')}</p> : null}
               {mainLines.length ? <ul class="explore-need__lines explore-small">{mainLines.map((l) => <li key={l}>{l}</li>)}</ul> : null}
             </section>
           ) : <p class="explore-ok">{t('explore.badge.allDone')}</p>}
@@ -190,18 +229,19 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
       </div>
 
       {groups.map((g) => (
-        <section key={g.key} class="explore-sec-list" aria-labelledby={`explore-g-${g.key}`}>
+        <section key={g.key} class={`explore-sec-list${shortOf(g.key) ? ' explore-sec-list--short' : ''}`} aria-labelledby={`explore-g-${g.key}`}>
           <div class="explore-gh">
             <h2 class="explore-h2" id={`explore-g-${g.key}`}>{groupName(g.key)}</h2>
             <span class="explore-small explore-muted">{t('explore.badge.groupCounts', { done: g.done, total: g.total })}</span>
+            {shortOf(g.key) ? <span class="explore-tag explore-tag--now" data-testid="group-short">{t('explore.badge.groupShort', { n: shortOf(g.key) })}</span> : null}
           </div>
-          <ul class="explore-secs">{g.sections.map(card)}</ul>
+          <ul class="explore-secs">{begunFirst(g.sections).map(card)}</ul>
         </section>
       ))}
       {m.loose.length > 0 ? (
         <section class="explore-sec-list" aria-labelledby="explore-g-loose">
           <h2 class="explore-h2" id="explore-g-loose">{t('explore.badge.sections')}</h2>
-          <ul class="explore-secs">{m.loose.map(card)}</ul>
+          <ul class="explore-secs">{begunFirst(m.loose).map(card)}</ul>
         </section>
       ) : null}
 
@@ -214,18 +254,6 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
           </section>
         );
       })}
-
-      {others.length > 0 ? (
-        <ul class="explore-others explore-small" aria-label={t('explore.badge.otherLevels')}>
-          {others.map((n) => (
-            <li key={n.level}>
-              {n.earned
-                ? t('explore.badge.levelEarned', { level: levelName(n.level) })
-                : t('explore.badge.otherLevel', { level: levelName(n.level), sentence: needsSentence(t, def, n, groupName).trim(), done: n.done, total: n.total })}
-            </li>
-          ))}
-        </ul>
-      ) : null}
 
       <div class="explore-sizes explore-small explore-muted">
         {diff ? <p>{t(`explore.badge.difficultyLong.${diff}`)}</p> : null}

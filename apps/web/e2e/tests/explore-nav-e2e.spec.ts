@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
-import { answerAndNext, armExplore, hashOf, openStep, questionForm, startStep, stepCounter, stepRoute } from '../exploreHelpers';
+import { answerAndNext, armExplore, hashOf, openStep, playStepToEnd, questionForm, startStep, stepCounter, stepRoute } from '../exploreHelpers';
 
 /**
  * Explore navigation and a step's place, on the real server and bundle with the synthetic "John tour (test)" badge
@@ -71,6 +71,56 @@ for (const via of ['browser Back', 'the return bar'] as const) {
     await expectStays(page, /@explore\/b\/kth\.e2e$/, () => badgeTitle(page));
   });
 }
+
+for (const via of ['browser Back', 'the return bar'] as const) {
+  test(`after Open in Bible and ${via}, the browser's Back goes up in Explore and not through the Bible`, async ({ page }) => {
+    await page.goto('/#/@explore');
+    await page.locator('[data-fk="b:kth.e2e"]').click();
+    await page.locator('[data-fk="s:word"]').click();
+    await expect(page.locator('.explore-section--steps')).toBeVisible({ timeout: 30_000 });
+    // Twice: the reader boots on the first trip and is there on the second.
+    for (let trip = 0; trip < 2; trip++) {
+      await page.locator('[data-fk="open-bible"]').click();
+      await expect.poll(() => hashOf(page.url()), { timeout: 30_000 }).toMatch(/\/43\/1(\/|$)/);
+      await expect(page.locator('.verse').first()).toBeVisible({ timeout: 30_000 });
+      await page.waitForTimeout(900);
+      if (via === 'browser Back') await page.goBack(); else await backBar(page).click();
+      await expect(page.locator('.explore-section--steps')).toBeVisible({ timeout: 30_000 });
+      await page.waitForTimeout(600);
+    }
+    await page.goBack();
+    await expectStays(page, /@explore\/b\/kth\.e2e$/, () => badgeTitle(page));
+    await page.goBack();
+    await expectStays(page, /@explore$/, () => page.getByRole('heading', { name: 'Explore', level: 1 }));
+  });
+}
+
+test('a finished step: its message stands on top of the section page, Back does not lead to its questions, a reload drops it', async ({ page }) => {
+  await page.goto('/#/@explore/b/kth.e2e');
+  await page.locator('[data-fk="s:word"]').click();
+  await page.locator('.explore-steprow__btn[data-step="a"]').click();
+  await startStep(page);
+  await playStepToEnd(page);
+  await expect(page).toHaveURL(/\/s\/word$/);
+  const message = page.locator('[data-step-end]');
+  await expect(message).toBeInViewport();
+  await expect(page.locator('.explore-steprow')).toHaveCount(5);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('explore-end-title');
+  await expect(page.locator('[data-fk="continue"]')).toHaveCount(0);
+  await expect(message.locator('[data-fk="next-step"]')).toBeVisible();
+  await page.goBack();
+  await expectStays(page, /@explore\/b\/kth\.e2e$/, () => badgeTitle(page));
+  await page.locator('[data-fk="s:word"]').click();
+  await expect(page.locator('.explore-section--steps')).toBeVisible();
+  await expect(message).toHaveCount(0);
+  await page.locator('.explore-steprow__btn[data-step="a"]').click();
+  await page.locator('[data-fk="play-again"]').click();
+  await playStepToEnd(page);
+  await expect(page.getByRole('heading', { name: 'Played again' })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.explore-section--steps')).toBeVisible({ timeout: 30_000 });
+  await expect(message).toHaveCount(0);
+});
 
 test('going up a level by the crumb after an ordinary walk goes back one entry: no new history', async ({ page }) => {
   await page.goto('/#/@explore');

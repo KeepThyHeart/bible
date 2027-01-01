@@ -70,6 +70,8 @@ export function ExploreApp() {
     const fk = openedBy.get(route);
     if (!fk || !ready) return undefined;
     const id = window.setTimeout(() => {
+      // A step just finished: its result on top of the page has the focus.
+      if (document.querySelector('[data-step-end]')) { openedBy.delete(route); return; }
       const el = document.querySelector<HTMLElement>(`[data-fk="${CSS.escape(fk)}"]`);
       if (el) { el.focus({ preventScroll: false }); openedBy.delete(route); }
     }, 60);

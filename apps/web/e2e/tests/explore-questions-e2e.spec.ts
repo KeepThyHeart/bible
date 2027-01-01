@@ -288,6 +288,30 @@ test.describe('slips of paper', () => {
     await expect(loose(page)).toHaveCount(n);
   });
 
+  test('the board lies still while slips are tapped; Tidy up closes the gaps', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 760 });
+    const q = await toSlips(page);
+    await page.waitForTimeout(700);
+    // Measured from the top of the question, so scrolling the page does not count.
+    const spots = () => page.$$eval('[data-testid=slip-board] [data-slip]', (e) => Object.fromEntries(e.map((x) => { const b = x.getBoundingClientRect(), q = x.closest('.kth-explore-q')!.getBoundingClientRect(); return [(x as HTMLElement).dataset.slip!, [Math.round(b.x - q.x), Math.round(b.y - q.y)]]; })));
+    const before = await spots();
+    const ids = Object.keys(before);
+    // Every other slip first, then the rest: whatever is taken, the others lie where they lay.
+    const turn = [...ids.filter((_, i) => i % 2 === 0), ...ids.filter((_, i) => i % 2)];
+    for (const id of turn.slice(0, -1)) {
+      await page.locator(`[data-testid=slip-board] [data-slip="${id}"]`).click();
+      await page.waitForTimeout(260);
+      for (const [k, v] of Object.entries(await spots())) { expect(Math.abs(v[0]! - before[k]![0]!), `slip ${k} after ${id}`).toBeLessThanOrEqual(1); expect(Math.abs(v[1]! - before[k]![1]!), `slip ${k} after ${id}`).toBeLessThanOrEqual(1); }
+    }
+    await page.getByRole('button', { name: 'Scatter again' }).click();
+    await page.waitForTimeout(700);
+    await loose(page).first().click();
+    await page.getByTestId('tidy').click();
+    await expect(page.locator('[data-testid=slip-board] [data-gap]')).toHaveCount(0);
+    await expect(loose(page)).toHaveCount(q.slips!.length - 1);
+    await expect(page.getByTestId('tidy')).toHaveCount(0);
+  });
+
   test('keyboard: Enter places, an arrow moves, Delete takes back', async ({ page }) => {
     const q = await toSlips(page);
     const n = q.slips!.length;
@@ -326,6 +350,28 @@ test.describe('slips of paper', () => {
     expect((await currentQuestion(page))?.id).toBe(q.id);
     await next(page).click();
     await expect.poll(async () => (await currentQuestion(page))?.id, { timeout: 8000 }).not.toBe(q.id);
+  });
+});
+
+test.describe('sorting', () => {
+  test('cards go under their parts one tap each, the buttons stay in place, a wrong one is named and the question returns', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 760 });
+    await openStep(page, 'word', 'b');
+    const q = must(await playUntil(page, (x) => x.id.startsWith('sort.c01.')), 'sorting question');
+    const at = async () => (await page.locator('[data-bin="0"]').boundingBox())!.y;
+    const y = await at();
+    for (let i = 0; i < q.items!.length - 1; i++) {
+      await expect(page.locator('[data-testid=sort-card] [data-card]')).toHaveText(q.items![i]!);
+      await page.locator(`[data-bin="${i === 0 ? (q.of![0]! + 1) % q.bins!.length : q.of![i]!}"]`).click();
+      if (i < q.items!.length - 2) expect(Math.abs((await at()) - y)).toBeLessThanOrEqual(1);
+    }
+    await page.locator(`[data-bin="${q.of![q.items!.length - 1]!}"]`).click();
+    await page.locator('.kth-explore-q__check').click();
+    await expect(page.locator('.kth-explore-q__pairs li')).toHaveText([`${q.bins![q.of![0]!]}: ${q.items![0]}`]);
+    await next(page).click();
+    const again = must(await playUntil(page, (x) => x.id === q.id, 30), 'the sorting question again');
+    await answerQuestion(page, true);
+    await expect.poll(async () => (await currentQuestion(page))?.id, { timeout: 8000 }).not.toBe(again.id);
   });
 });
 

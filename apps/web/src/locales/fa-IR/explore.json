@@ -122,6 +122,15 @@
         "review": " و یک مرور {minutes} دقیقه‌ای",
         "sentence": "{head}{groups}{review}."
       },
+      "choice": {
+        "overview": "مرور کلی مانده است.",
+        "required": "{n, plural, other {# بخش الزامی}} مانده است.",
+        "all": "{n, plural, other {# بخش}} باقی‌مانده را انجام دهید.",
+        "onlyFrom": "{n, plural, other {# بخش}} دیگر از {group} انتخاب کنید.",
+        "choose": "{n, plural, other {# بخش}} دیگر انتخاب کنید{groups}.",
+        "atLeast": "، دست‌کم {min} از {group}",
+        "reviewsLeft": "همه بخش‌های آن انجام شده است. مرورها مانده‌اند."
+      },
       "doneOf": "{done} از {total} انجام شد",
       "line": {
         "group": "{group}: {done} از {min}",
@@ -131,17 +140,25 @@
       },
       "tag": {
         "needed": "لازم",
-        "choice": "به انتخاب شما"
+        "choice": "به انتخاب شما",
+        "later": "برای ستاره‌ها حساب می‌شود",
+        "now": {
+          "1": "بعدی برای وصله",
+          "2": "بعدی برای ستاره نقره‌ای",
+          "3": "بعدی برای ستاره طلایی"
+        }
       },
-      "otherLevel": "{level}: {sentence} {done} از {total} انجام شد",
       "stageReview": "مرور نشان",
-      "levelEarned": "{level}: به‌دست‌آمده",
-      "otherLevels": "سطح‌های دیگر",
       "reviewState": {
         "not": "هنوز نه",
         "ready": "آماده",
         "done": "انجام شد"
-      }
+      },
+      "earned": "به‌دست‌آمده",
+      "levelCount": "{done} از {n} بخش",
+      "levelProgress": "{level}: {done} از {total} بخش",
+      "awards": "وصله و ستاره‌ها",
+      "groupShort": "{n} تای دیگر از اینجا"
     },
     "about": {
       "where": "کجاست",
@@ -324,7 +341,7 @@
       "moveUp": "انتقال به بالا: {text}",
       "moveDown": "انتقال به پایین: {text}",
       "movedTo": "به جایگاه {n} از {total} منتقل شد",
-      "dragHint": "برای تغییر ترتیب بکشید",
+      "dragHint": "روی پیکان‌ها بزنید، یا کارت را نگه دارید و بکشید.",
       "showWhole": "نمایش کامل",
       "showLess": "نمایش کمتر",
       "yourOrder": "ترتیب شما",
@@ -344,6 +361,14 @@
       "slipBack": "پس‌گرفتن: {text}",
       "scatter": "دوباره پخش کن",
       "scattered": "همه تکه‌ها به تخته برگشتند.",
+      "tidy": "مرتب کن",
+      "tidied": "جاهای خالی بسته شد.",
+      "sortOf": "کارت {n} از {total}",
+      "sortParts": "بخش‌ها",
+      "sortPut": "{text}: {part}.",
+      "sortNext": "بعدی: {text}",
+      "sortReady": "برای جابه‌جایی روی کارت بزنید، یا بررسی کنید.",
+      "sortTakeBack": "{text}، در {part}. جابه‌جا کن.",
       "prompt": {
         "blanks": "جاهای خالی را پر کنید.",
         "slips": "این آیه را دوباره بسازید.",
@@ -362,6 +387,11 @@
         "part": {
           "events": "این به کدام قسمت تعلق دارد؟",
           "thoughts": "این به کدام قسمت تعلق دارد؟"
+        },
+        "sort": {
+          "events": "هر یک از این‌ها به کدام قسمت تعلق دارد؟",
+          "thoughts": "هر یک از این‌ها به کدام قسمت تعلق دارد؟",
+          "verses": "هر آیه از کدام قسمت است؟"
         }
       },
       "correctAfterMiss": "درست",
@@ -398,10 +428,9 @@
         "result": "{right} از {asked} در تلاش اول درست بود · {score}%",
         "best": "بهترین: {score}%",
         "newBest": "رکورد تازه",
-        "nextStep": "گام بعدی",
+        "nextStepNamed": "گام بعدی: {title}",
         "playAgain": "بازی دوباره",
         "sectionDone": "بخش انجام شد",
-        "toSection": "بازگشت به بخش",
         "comeBack": "پرسش‌هایی که اشتباه پاسخ دادید در مرور دوباره می‌آیند."
       },
       "title": {

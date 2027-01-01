@@ -122,6 +122,15 @@
         "review": ", then a {minutes} minute review",
         "sentence": "{head}{groups}{review}."
       },
+      "choice": {
+        "overview": "The overview is still to do.",
+        "required": "{n, plural, one {# needed section is} other {# needed sections are}} still to do.",
+        "all": "{n, plural, one {Do the last section.} other {Do the # sections that are left.}}",
+        "onlyFrom": "Choose {n, plural, one {# more section} other {# more sections}} from {group}.",
+        "choose": "Choose {n, plural, one {# more section} other {# more sections}}{groups}.",
+        "atLeast": ", at least {min} from {group}",
+        "reviewsLeft": "Every section for it is done. The reviews are left."
+      },
       "doneOf": "{done} of {total} done",
       "line": {
         "group": "{group}: {done} of {min}",
@@ -131,17 +140,25 @@
       },
       "tag": {
         "needed": "Needed",
-        "choice": "Your choice"
+        "choice": "Your choice",
+        "later": "Counts toward the stars",
+        "now": {
+          "1": "Next for the patch",
+          "2": "Next for the silver star",
+          "3": "Next for the gold star"
+        }
       },
-      "otherLevel": "{level}: {sentence} {done} of {total} done",
       "stageReview": "Badge review",
-      "levelEarned": "{level}: earned",
-      "otherLevels": "Other levels",
       "reviewState": {
         "not": "not yet",
         "ready": "ready",
         "done": "done"
-      }
+      },
+      "earned": "Earned",
+      "levelCount": "{done} of {n} sections",
+      "levelProgress": "{level}: {done} of {total} sections",
+      "awards": "Patch and stars",
+      "groupShort": "{n} more from here"
     },
     "about": {
       "where": "Where it is",
@@ -324,7 +341,7 @@
       "moveUp": "Move up: {text}",
       "moveDown": "Move down: {text}",
       "movedTo": "Moved to {n} of {total}",
-      "dragHint": "Drag to reorder",
+      "dragHint": "Tap the arrows, or hold a card and drag it.",
       "showWhole": "Show whole",
       "showLess": "Show less",
       "yourOrder": "Your order",
@@ -344,6 +361,14 @@
       "slipBack": "Take back: {text}",
       "scatter": "Scatter again",
       "scattered": "All slips are back on the board.",
+      "tidy": "Tidy up",
+      "tidied": "The gaps are closed.",
+      "sortOf": "Card {n} of {total}",
+      "sortParts": "Parts",
+      "sortPut": "{text}: {part}.",
+      "sortNext": "Next: {text}",
+      "sortReady": "Tap a card to move it, or check.",
+      "sortTakeBack": "{text}, in {part}. Move it.",
       "prompt": {
         "blanks": "Fill in the blanks.",
         "slips": "Put this verse back together.",
@@ -362,6 +387,11 @@
         "part": {
           "events": "Which part does this belong to?",
           "thoughts": "Which part does this belong to?"
+        },
+        "sort": {
+          "events": "Which part does each of these belong to?",
+          "thoughts": "Which part does each of these belong to?",
+          "verses": "Which part is each verse from?"
         }
       },
       "correctAfterMiss": "Correct",
@@ -398,10 +428,9 @@
         "result": "{right} of {asked} right on the first try · {score}%",
         "best": "Best: {score}%",
         "newBest": "New best",
-        "nextStep": "Next step",
+        "nextStepNamed": "Next step: {title}",
         "playAgain": "Play again",
         "sectionDone": "Section done",
-        "toSection": "Back to the section",
         "comeBack": "Missed questions will come up again in the Review."
       },
       "title": {

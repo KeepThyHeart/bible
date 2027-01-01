@@ -12,6 +12,8 @@ import type { ExploreNav } from './routes';
 import { stepPurposeKey } from './stepNames';
 import { PerfectMark } from './StepMarks';
 import { StepReadingLine } from './StepReading';
+import { StepEnd } from './StepEnd';
+import { takeStepEnded } from './stepEnded';
 import { StudySheet } from './StudySheet';
 import { useController } from './useController';
 import { waitingCtx, waitingText } from './waitingText';
@@ -29,7 +31,7 @@ const markOf = (s: Explore.StepItem['state']): MarkState => (s === 'done' ? 'don
 
 /**
  * A section with steps: what is needed and how far along, Study and Open in Bible, then every step in order with its mark,
- * purpose, reading and score. Every row opens (a waiting one says why); Continue sits at the bottom.
+ * purpose, reading and score. After a step its result stands on top, with the next step as the main button. Every row opens (a waiting one says why); Continue sits at the bottom.
  */
 export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: SectionStepsProps) {
   const { t, i18n } = useTranslation();
@@ -41,6 +43,8 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [study, setStudy] = useState(false);
+  // The step finished just now, if the page opens because of it.
+  const [ended, setEnded] = useState(() => takeStepEnded(badgeKey, sectionKey));
 
   useEffect(() => {
     let live = true;
@@ -68,10 +72,26 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
     return k ? t(stepTitleKey(k)) : t('explore.section.stepFallback', { n });
   };
 
+  const nextStep = model?.continue ? model.stages.flatMap((g) => g.steps).find((s) => s.key === model.continue!.step) : undefined;
+  const sumNow = Explore.summarize(badge.def, ctl.progress);
+  const locked = Explore.isLocked(badge.def, section, sumNow) ? section.after.find((a) => a.locked && sumNow.sections.get(a.section)?.state !== 'done') : undefined;
+  const nameOf = (key: string) => stepTitle(key, (section.steps?.findIndex((x) => x.key === key) ?? 0) + 1);
+  const openStep = (key: string, mode?: 'replay') => nav.go(routeTo.step(badgeKey, sectionKey, key, mode));
+  const endMain = !ended || !model ? null
+    : ended.kind === 'testFailed' ? { label: t('explore.step.startStep'), go: () => openStep(ended.step), fk: 'start-step' }
+      : nextStep && !locked ? { label: t('explore.step.end.nextStepNamed', { title: nameOf(nextStep.key) }), go: () => openStep(nextStep.key), fk: 'next-step' }
+        : model.state === 'done' ? { label: t('explore.section.backTo', { badge: badgeName }), go: () => nav.go(routeTo.badge(badgeKey)), fk: 'to-badge' } : null;
   const head = (
     <>
       <Crumbs items={crumbs} nav={nav} noHeading />
       <PageTitle text={title} />
+      {ended ? (
+        <StepEnd
+          ended={ended} name={model ? nameOf(ended.step) : ''} main={endMain}
+          reviewLine={ended.kind === 'done' && model?.waiting && (ended.outcome.sectionDone || model.waiting.kind === 'reviewNotDue') ? waitingText(t, model.waiting, ctx) : null}
+          onPlayAgain={() => openStep(ended.step, 'replay')}
+        />
+      ) : null}
     </>
   );
 
@@ -101,8 +121,7 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
   const cont = model.continue ? flat.find((s) => s.key === model.continue!.step) : undefined;
   const waitReview = model.waiting && (model.waiting.kind === 'reviewNotDue' || model.waiting.kind === 'reviewReady') ? model.waiting : null;
 
-  const sum = Explore.summarize(badge.def, ctl.progress);
-  const lockedBy = Explore.isLocked(badge.def, section, sum) ? section.after.find((a) => a.locked && sum.sections.get(a.section)?.state !== 'done') : undefined;
+  const lockedBy = locked;
   const stepDef = (key: string) => section.steps?.find((x) => x.key === key);
 
   const row = (s: Explore.StepItem) => {
@@ -150,10 +169,10 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
       </div>
       <div class="explore-section__row">
         <button type="button" class="kth-btn explore-btn" data-fk="study" onClick={() => setStudy(true)}>{t('explore.section.study')}</button>
-        <button type="button" class="kth-btn explore-btn" data-fk="open-bible" onClick={() => onOpenBible()}>{t('explore.section.openInBible')}</button>
+        <button type="button" class="kth-btn explore-btn" data-fk="open-bible" onClick={() => { setEnded(null); onOpenBible(); }}>{t('explore.section.openInBible')}</button>
       </div>
       <ol class="explore-steplist" aria-label={t('explore.section.listLabel')}>{flat.map(row)}</ol>
-      {waitReview ? (
+      {waitReview && !(ended && waitReview.kind === 'reviewNotDue') ? (
         <div class="explore-section__card explore-reviewline">
           <p>{waitingText(t, waitReview, ctx)}</p>
           {waitReview.kind === 'reviewReady' ? (
@@ -163,7 +182,8 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
       ) : null}
       {continueLabel === null && model.state === 'done' ? <p class="explore-section__note">{t('explore.section.allDone')}</p> : null}
       {lockedBy ? <p class="explore-section__note" role="status" data-fk="locked">{t('explore.badge.opensAfter', { section: ctx.sectionName(lockedBy.section) })}</p> : null}
-      {continueLabel !== null && cont && !lockedBy ? (
+      {/* The message on top has the same button. */}
+      {continueLabel !== null && cont && !lockedBy && !endMain ? (
         <div class="explore-bar">
           <button type="button" class="kth-btn kth-btn--primary explore-bar__main" data-fk="continue" onClick={() => nav.go(routeTo.step(badgeKey, sectionKey, cont.key))}>{continueLabel}</button>
         </div>
@@ -171,7 +191,7 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
       {study ? (
         <StudySheet
           ctl={ctl} badgeKey={badgeKey} sectionKey={sectionKey} title={`${t('explore.study.title')}: ${title}`}
-          onClose={() => setStudy(false)} onOpenBible={(ranges) => onOpenBible(ranges)}
+          onClose={() => setStudy(false)} onOpenBible={(ranges) => { setEnded(null); onOpenBible(ranges); }}
         />
       ) : null}
     </div>
