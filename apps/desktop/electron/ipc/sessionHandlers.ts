@@ -159,7 +159,7 @@ export function registerSessionHandlers(_ipcMain: IpcMain): Promise<void> {
     });
 
     const created = repo.create(session);
-    log.info(`Created new session: ${created.name} (ID: ${created.sessionId})`);
+    log.info(`Created new session ID ${created.sessionId}`);
 
     return toSessionDto(created);
   });
@@ -190,7 +190,7 @@ export function registerSessionHandlers(_ipcMain: IpcMain): Promise<void> {
     if (updates.isDefault !== undefined) session.isDefault = updates.isDefault;
 
     const updated = repo.update(session);
-    log.info(`Updated session: ${updated.name} (ID: ${updated.sessionId})`);
+    log.info(`Updated session ID ${updated.sessionId}`);
 
     return toSessionDto(updated);
   });

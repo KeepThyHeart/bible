@@ -2,6 +2,9 @@
  * Counts this window's scroll input for a while after the computer wakes, to find out why touchpad
  * scrolling can stop after sleep. See `electron/services/ScrollDiagnostics.ts` for how to read it.
  *
+ * Nothing is recorded unless the user turned on "Record extra troubleshooting details": the main process
+ * drops these counts otherwise.
+ *
  * It only listens (passively) and only counts: no text, passage or position is looked at. Outside a
  * watch it does nothing but note the time of the last input.
  */
@@ -24,13 +27,16 @@ export interface ScrollCounts {
 export interface ScrollDiagnosticsBridge {
   onWake(handler: () => void): () => void;
   start(reason: ScrollWatchReason): void;
-  report(counts: ScrollCounts): void;
+  /** The counts so far; `done` when the watch is over. */
+  report(counts: ScrollCounts, done: boolean): void;
 }
 
 /** No input for this long is treated like a wake: Windows does not always announce one. */
 export const IDLE_MS = 30 * 60_000;
 /** How long a window counts, from the first input after the wake. */
 export const WATCH_MS = 2 * 60_000;
+/** How often the counts so far are passed on, so closing the app mid-watch does not lose them. */
+export const INTERIM_MS = 5_000;
 
 /** A press in the strip between an element's content and its edge, where its scrollbar is. */
 function isScrollbarPress(e: PointerEvent): boolean {
@@ -52,16 +58,20 @@ export function installScrollDiagnostics(bridge: ScrollDiagnosticsBridge | undef
   let lastScrollbarWatch = -Infinity;
 
   const begin = (reason: ScrollWatchReason): void => {
-    window.clearTimeout(timer);
+    window.clearInterval(timer);
     timer = undefined;
     counts = { seconds: 0, wheel: 0, ctrl: 0, blocked: 0, clicks: 0, scrollbar: 0 };
     bridge.start(reason);
   };
 
-  const finish = (): void => {
-    timer = undefined;
+  const pass = (): void => {
     if (!counts) return;
-    bridge.report({ ...counts, seconds: (Date.now() - startedAt) / 1000 });
+    const elapsed = Date.now() - startedAt;
+    const done = elapsed >= WATCH_MS;
+    bridge.report({ ...counts, seconds: elapsed / 1000 }, done);
+    if (!done) return;
+    window.clearInterval(timer);
+    timer = undefined;
     counts = null;
   };
 
@@ -72,7 +82,7 @@ export function installScrollDiagnostics(bridge: ScrollDiagnosticsBridge | undef
     lastInput = now;
     if (counts && timer === undefined) {
       startedAt = now;
-      timer = window.setTimeout(finish, WATCH_MS);
+      timer = window.setInterval(pass, INTERIM_MS);
     }
   };
 
@@ -109,7 +119,7 @@ export function installScrollDiagnostics(bridge: ScrollDiagnosticsBridge | undef
   const offWake = bridge.onWake(() => begin('wake'));
 
   return () => {
-    window.clearTimeout(timer);
+    window.clearInterval(timer);
     offWake();
     window.removeEventListener('wheel', onWheel, options);
     window.removeEventListener('pointerdown', onPointerDown, options);

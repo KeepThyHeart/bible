@@ -20,11 +20,14 @@ import {
   type DeliveryResult,
   type FlushCounts,
 } from '../services/DiagnosticsUploader';
+import { TroubleshootingLog } from '../services/TroubleshootingLog';
+import { setDetailedLogging } from '../services/logLevel';
 
 let service: DiagnosticsService | null = null;
 let queue: DiagnosticsQueue | null = null;
 let config: DiagnosticsConfig | null = null;
 let uploader: DiagnosticsUploader | null = null;
+let troubleshootingLog: TroubleshootingLog | null = null;
 
 export function initializeDiagnosticsService(): {
   service: DiagnosticsService;
@@ -32,9 +35,10 @@ export function initializeDiagnosticsService(): {
   config: DiagnosticsConfig;
   uploader: DiagnosticsUploader;
 } {
-  if (!service) service = new DiagnosticsService();
   if (!queue) queue = new DiagnosticsQueue();
   if (!config) config = new DiagnosticsConfig();
+  if (!troubleshootingLog) troubleshootingLog = new TroubleshootingLog(() => config?.get().troubleshooting === true);
+  if (!service) service = new DiagnosticsService(() => troubleshootingLog?.lines() ?? []);
   if (!uploader) uploader = new DiagnosticsUploader(config, queue);
   log.info('[diagnostics] service initialized; queue dir:', queue.getQueueDir());
   return { service, queue, config, uploader };
@@ -54,6 +58,10 @@ export function getDiagnosticsConfig(): DiagnosticsConfig | null {
 
 export function getDiagnosticsUploader(): DiagnosticsUploader | null {
   return uploader;
+}
+
+export function getTroubleshootingLog(): TroubleshootingLog | null {
+  return troubleshootingLog;
 }
 
 function requireQueue(): DiagnosticsQueue {
@@ -223,7 +231,10 @@ export function registerDiagnosticsHandlers(_ipcMain: IpcMain): void {
       // The uploader runs for the app's lifetime (see main.ts) and checks
       // `enabled` per crash report on every tick, so a toggle takes effect
       // without starting or stopping anything.
-      return requireConfig().set(patch);
+      const next = requireConfig().set(patch);
+      setDetailedLogging(next.troubleshooting);
+      if (!next.troubleshooting) troubleshootingLog?.clear();
+      return next;
     }
   );
 

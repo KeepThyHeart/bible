@@ -1,41 +1,46 @@
 /**
- * Local log lines for one bug: touchpad scrolling that stops after the computer sleeps (Windows),
+ * Troubleshooting lines for one bug: touchpad scrolling that stops after the computer sleeps (Windows),
  * while the rest of the app keeps working.
  *
  * After a wake (or a long idle) each window counts its scroll input for a while
  * (`src/ui/utils/scrollDiagnostics.ts`) and reports the counts here; this side counts what Electron
- * itself handed to the window. Compare the two in the log:
+ * itself handed to the window. Compare the two:
  * (Electron's count runs higher than the page's: only zero or not matters.)
  *   - both 0 while the reader was scrolling: the input never reached the app (Electron or Windows);
  *   - Electron > 0, page 0: it was lost on the way to the page;
  *   - page > 0 and `blocked`: our own code cancelled it (with `ctrl`, as a text size change).
  *
- * Only counts and times are logged, all tagged `[scroll-diag]`, and only to the local log file.
+ * Only event names and counts are recorded, and only while the user has the setting on
+ * (`TroubleshootingLog`).
  */
 import { BrowserWindow, ipcMain, powerMonitor, type WebContents } from 'electron';
-import log from 'electron-log';
+import type { TroubleshootingLog } from './TroubleshootingLog';
 
-const TAG = '[scroll-diag]';
 const REASONS = ['wake', 'idle', 'scrollbar'];
 const COUNTS = ['seconds', 'wheel', 'ctrl', 'blocked', 'clicks', 'scrollbar'] as const;
 
-/** Electron's own count of wheel input, per window being watched. */
-const watched = new Map<number, { wheel: number; stop: () => void }>();
+/** Per window being watched: Electron's own count of wheel input, and the page's latest counts. */
+const watched = new Map<number, { wheel: number; counts: string | null; stop: () => void }>();
 
-function watch(contents: WebContents): void {
+function watch(contents: WebContents, record: (line: string) => void): void {
   const id = contents.id;
   watched.get(id)?.stop();
   const onInput = (_event: unknown, input: { type: string }): void => {
     if (input.type === 'mouseWheel') entry.wheel++;
   };
+  // Also when the window closes mid-watch: restarting is what a reader does when scrolling has failed.
   const stop = (): void => {
+    if (watched.get(id) !== entry) return;
     watched.delete(id);
-    if (!contents.isDestroyed()) contents.removeListener('input-event', onInput);
+    if (entry.counts) record(`scroll window ${id}: electron-wheel=${entry.wheel} page: ${entry.counts}`);
+    if (contents.isDestroyed()) return;
+    contents.removeListener('input-event', onInput);
+    contents.removeListener('destroyed', stop);
   };
-  const entry = { wheel: 0, stop };
+  const entry = { wheel: 0, counts: null as string | null, stop };
   watched.set(id, entry);
   contents.on('input-event', onInput);
-  contents.once('destroyed', () => watched.delete(id));
+  contents.once('destroyed', stop);
 }
 
 /** The counts as one line. Anything that is not a plain count is dropped: a window cannot log text here. */
@@ -47,11 +52,13 @@ export function formatCounts(report: unknown): string {
   }).join(' ');
 }
 
-export function startScrollDiagnostics(): void {
+export function startScrollDiagnostics(troubleshooting: TroubleshootingLog): void {
+  const record = (line: string): void => troubleshooting.add(line);
+
   for (const event of ['suspend', 'resume', 'lock-screen', 'unlock-screen'] as const) {
     // `as 'resume'`: Electron types each event name as its own overload.
     powerMonitor.on(event as 'resume', () => {
-      log.info(`${TAG} computer: ${event}`);
+      record(`computer: ${event}`);
       if (event !== 'resume' && event !== 'unlock-screen') return;
       for (const win of BrowserWindow.getAllWindows()) {
         if (!win.isDestroyed()) win.webContents.send('scroll-diag:wake');
@@ -61,14 +68,15 @@ export function startScrollDiagnostics(): void {
 
   ipcMain.on('scroll-diag:start', (event, reason: unknown) => {
     if (typeof reason !== 'string' || !REASONS.includes(reason)) return;
-    watch(event.sender);
-    log.info(`${TAG} window ${event.sender.id}: watching after ${reason}`);
+    watch(event.sender, record);
+    record(`scroll window ${event.sender.id}: watching after ${reason}`);
   });
 
-  ipcMain.on('scroll-diag:report', (event, report: unknown) => {
+  // Sent every few seconds while a window counts; written once, when the watch or the window ends.
+  ipcMain.on('scroll-diag:report', (event, report: unknown, done: unknown) => {
     const entry = watched.get(event.sender.id);
     if (!entry) return;
-    log.info(`${TAG} window ${event.sender.id}: electron-wheel=${entry.wheel} page: ${formatCounts(report)}`);
-    entry.stop();
+    entry.counts = formatCounts(report);
+    if (done === true) entry.stop();
   });
 }

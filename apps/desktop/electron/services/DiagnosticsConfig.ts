@@ -20,12 +20,15 @@ export interface DiagnosticsConfigShape {
   enabled: boolean;
   endpointUrl: string;
   dontAskAgain: boolean;
+  /** Record extra troubleshooting details on this computer (`TroubleshootingLog`, `logLevel`). Off by default. */
+  troubleshooting: boolean;
 }
 
 const DEFAULTS: DiagnosticsConfigShape = {
   enabled: DIAGNOSTICS_DEFAULT_ENABLED,
   endpointUrl: DIAGNOSTICS_DEFAULT_ENDPOINT,
   dontAskAgain: false,
+  troubleshooting: false,
 };
 
 /**

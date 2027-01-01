@@ -15,6 +15,9 @@ Official builds send to `https://bible.keepthyheart.com/api/desktop-report` (`DE
 | `electron/services/DiagnosticsService.ts` | Collection layer: IPC breadcrumb ring, error capture, sanitizer, payload builders for crash / manual / feedback. Also exports `BUILD_ID` |
 | `electron/services/DiagnosticsQueue.ts` | Filesystem-backed queue at `{userData}/diagnostics/queue/`; one JSON file per report, size-capped with FIFO eviction |
 | `electron/services/DiagnosticsConfig.ts` | Small sync JSON config store at `{userData}/diagnostics/config.json` (enabled flag, endpoint URL, "don't ask again"). A blank stored endpoint reads as the build default |
+| `electron/services/TroubleshootingLog.ts` | Extra troubleshooting lines in `{userData}/diagnostics/troubleshooting.log`, written only while `cfg.troubleshooting` is on (Preferences > Diagnostics, off by default) and deleted when it is turned off. Manual reports carry them as `state.troubleshooting`; crash and feedback reports never do |
+| `electron/services/logLevel.ts` | What the app's log (`main.log`, never sent) keeps: one version line per start, warnings and errors; routine `info` lines only while `cfg.troubleshooting` is on |
+| `electron/services/ScrollDiagnostics.ts` | The first user of it: sleep/wake events and scroll counts, for touchpad scrolling that stops after sleep |
 | `electron/services/DiagnosticsUploader.ts` | Uploader using Electron's `net` module; serial POSTs, one attempt per file per tick, respects `429 Retry-After`. Runs for the app's lifetime; flushes at once after a submit, then every 30 min for retries |
 
 ### IPC

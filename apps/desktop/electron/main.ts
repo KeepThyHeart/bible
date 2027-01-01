@@ -1,3 +1,5 @@
+// First: some modules below log while they load, and this sets what the log file keeps.
+import { logStartup, setDetailedLogging } from './services/logLevel';
 import { app, BrowserWindow, ipcMain, dialog } from 'electron';
 import { join, basename, extname } from 'path';
 import { mkdirSync, writeFileSync } from 'fs';
@@ -53,6 +55,7 @@ import {
   getDiagnosticsService,
   getDiagnosticsQueue,
   getDiagnosticsConfig,
+  getTroubleshootingLog,
   getDiagnosticsUploader,
 } from './ipc/diagnosticsHandlers';
 import { registerStudyHandlers } from './ipc/studyHandlers';
@@ -127,10 +130,8 @@ import { AUDIO_SCHEME_PRIVILEGE } from './modules/audio/audioScheme';
 import { setActiveHostTheme } from './extensions/hostThemeCss';
 import { isZoomInAlias } from './zoomShortcuts';
 import { startScrollDiagnostics } from './services/ScrollDiagnostics';
+import { DiagnosticsConfig } from './services/DiagnosticsConfig';
 import { clampZoomLevel, readZoomLevel, writeZoomLevel } from './zoomState';
-
-// Configure electron-log
-log.transports.file.level = 'info';
 
 // EPIPE occurs when the parent process (e.g. Playwright, IDE terminal) closes
 // stdout/stderr before Electron finishes writing. Without this wrapper, an
@@ -156,6 +157,9 @@ try {
   // If console transport setup fails, disable it and continue with file logging only
   log.transports.console.level = false;
 }
+
+// Warnings and errors only, until the user's setting is read (`logStartup`, once the app is ready).
+setDetailedLogging(false);
 
 // Override console methods to use electron-log
 console.log = log.log.bind(log);
@@ -815,7 +819,8 @@ const registerAllHandlersOnce = runOnce(() => {
   registerUpdateHandlers(ipcMain);
   initializeDiagnosticsService();
   registerDiagnosticsHandlers(ipcMain);
-  startScrollDiagnostics();
+  const troubleshootingLog = getTroubleshootingLog();
+  if (troubleshootingLog) startScrollDiagnostics(troubleshootingLog);
   // Always start the background uploader, so feedback the user submitted while
   // offline still goes out later. It only ever sends reports the user chose to
   // send (see the consent notes in DiagnosticsUploader.ts); a tick with
@@ -1515,7 +1520,7 @@ registerExtUiSchemePrivileged([AUDIO_SCHEME_PRIVILEGE]);
 app.whenReady().then(async () => {
   // A second instance quits at once; it must not open databases or schedulers.
   if (!gotSingleInstanceLock) return;
-  log.info('Application starting...');
+  logStartup(new DiagnosticsConfig().get().troubleshooting);
 
   // Read the locale catalogs before anything builds a window title, a menu
   // or a native dialog. Cheap: a handful of small JSON files, read once.

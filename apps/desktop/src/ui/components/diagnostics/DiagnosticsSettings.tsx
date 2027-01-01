@@ -47,6 +47,7 @@ interface DiagnosticsConfigShape {
   enabled: boolean;
   endpointUrl: string;
   dontAskAgain: boolean;
+  troubleshooting: boolean;
 }
 
 interface QueueEntry {
@@ -384,6 +385,31 @@ const DiagnosticsSettings: React.FC = () => {
           />
           <span>{td('diagnosticsSettings.dontShowCrashDialog', "Don't show the crash report dialog automatically")}</span>
         </label>
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            fontSize: '0.875rem',
+            cursor: config ? 'pointer' : 'default',
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={config?.troubleshooting ?? false}
+            disabled={!config}
+            onChange={(e) => void persistConfig({ troubleshooting: e.target.checked })}
+            aria-describedby="diagnostics-troubleshooting-hint"
+            data-testid="diagnostics-troubleshooting"
+          />
+          <span>{td('diagnosticsSettings.troubleshooting', 'Record extra troubleshooting details')}</span>
+        </label>
+        <p
+          id="diagnostics-troubleshooting-hint"
+          style={{ margin: '-8px 0 0', marginInlineStart: 24, fontSize: '0.8125rem', color: 'var(--theme-text-secondary)' }}
+        >
+          {t('diagnosticsSettings.troubleshootingHint')}
+        </p>
       </section>
 
       {/* Endpoint */}

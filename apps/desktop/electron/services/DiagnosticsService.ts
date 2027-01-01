@@ -51,6 +51,8 @@ export interface StateSnapshot {
   arch: string;
   memory_mb: number;
   recent_ipc: IpcBreadcrumb[];
+  /** `TroubleshootingLog` lines; absent when there are none (the setting is off by default). */
+  troubleshooting?: string[];
 }
 
 export interface CrashErrorInfo {
@@ -188,6 +190,8 @@ export class DiagnosticsService {
   private crashCount = 0;
   private dedup = new Set<string>();
 
+  constructor(private readonly getTroubleshootingLines: () => string[] = () => []) {}
+
   recordIpc(channel: string, opts: RecordIpcOptions = {}): void {
     // Store channel name + ISO timestamp only. `safeArgs` is intentionally
     // not stored in the ring (it would inflate memory and risks accidental
@@ -214,6 +218,7 @@ export class DiagnosticsService {
   getStateSnapshot(): StateSnapshot {
     const mem = process.memoryUsage();
     const memory_mb = Math.round(mem.rss / (1024 * 1024));
+    const troubleshooting = this.getTroubleshootingLines();
     return {
       app_version: app.getVersion(),
       electron_version: process.versions.electron ?? '',
@@ -221,6 +226,7 @@ export class DiagnosticsService {
       arch: process.arch,
       memory_mb,
       recent_ipc: this.getRecentIpc(),
+      ...(troubleshooting.length > 0 ? { troubleshooting } : {}),
     };
   }
 

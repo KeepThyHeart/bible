@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { IDLE_MS, WATCH_MS, installScrollDiagnostics, type ScrollCounts } from './scrollDiagnostics';
+import { IDLE_MS, INTERIM_MS, WATCH_MS, installScrollDiagnostics, type ScrollCounts } from './scrollDiagnostics';
 
 const start = vi.fn();
-const report = vi.fn<(counts: ScrollCounts) => void>();
+const report = vi.fn<(counts: ScrollCounts, done: boolean) => void>();
 let wake: () => void;
 let dispose: () => void;
 
@@ -42,8 +42,10 @@ describe('installScrollDiagnostics', () => {
     expect(report).not.toHaveBeenCalled();
     window.dispatchEvent(new Event('pointermove'));
     vi.advanceTimersByTime(WATCH_MS);
-    expect(report).toHaveBeenCalledTimes(1);
-    expect(report.mock.calls[0][0]).toMatchObject({ seconds: WATCH_MS / 1000, wheel: 0, ctrl: 0, blocked: 0 });
+    expect(report.mock.lastCall).toEqual([expect.objectContaining({ seconds: WATCH_MS / 1000, wheel: 0, ctrl: 0, blocked: 0 }), true]);
+    report.mockClear();
+    vi.advanceTimersByTime(WATCH_MS);
+    expect(report).not.toHaveBeenCalled();
   });
 
   it('tells apart plain, Ctrl and blocked scrolling', () => {
@@ -52,7 +54,14 @@ describe('installScrollDiagnostics', () => {
     wheel({ ctrlKey: true, defaultPrevented: true });
     wheel({ isTrusted: false, ctrlKey: true }); // a touchscreen pinch, sent on by the app itself
     vi.advanceTimersByTime(WATCH_MS);
-    expect(report.mock.calls[0][0]).toMatchObject({ wheel: 2, ctrl: 1, blocked: 1 });
+    expect(report.mock.lastCall![0]).toMatchObject({ wheel: 2, ctrl: 1, blocked: 1 });
+  });
+
+  it('passes on the counts so far, in case the app is closed mid-watch', () => {
+    wake();
+    wheel();
+    vi.advanceTimersByTime(INTERIM_MS);
+    expect(report.mock.lastCall).toEqual([expect.objectContaining({ wheel: 1 }), false]);
   });
 
   it('treats a long idle like a wake', () => {

@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('electron', () => ({ BrowserWindow: {}, ipcMain: {}, powerMonitor: {} }));
-vi.mock('electron-log', () => ({ default: { info: vi.fn() } }));
 
 import { formatCounts } from '../ScrollDiagnostics';
 
