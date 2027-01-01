@@ -1,0 +1,56 @@
+{
+  "$schema": "../schemas/readingPlans.schema.json",
+  "readingPlans": {
+    "title": "Planos de leitura",
+    "summary": "{days, plural, one {# dia} other {# dias}} · cerca de {minutes} min por dia",
+    "tracks": "{n} trilhas",
+    "dayOf": "Dia {day} de {count}",
+    "readings": "Leituras",
+    "open": "Abrir",
+    "openNamed": "Abrir {reading}",
+    "undo": "Desfazer",
+    "behind": "{n, plural, one {# day behind} other {# days behind}}",
+    "removeTitle": "Remover este plano?",
+    "cancel": "Cancelar",
+    "track": {
+      "family1": "Família 1",
+      "family2": "Família 2",
+      "secret1": "Secreto 1",
+      "secret2": "Secreto 2",
+      "ot": "Antigo Testamento",
+      "nt": "Novo Testamento",
+      "psalms": "Salmos",
+      "proverbs": "Provérbios"
+    },
+    "stock": {
+      "canonical-1y": {
+        "name": "A Bíblia em um ano",
+        "description": "De Gênesis a Apocalipse em 365 dias, com capítulos inteiros, cerca de 12 minutos por dia."
+      },
+      "ot-nt-1y": {
+        "name": "Antigo e Novo Testamento juntos",
+        "description": "Uma leitura de cada Testamento todos os dias durante um ano."
+      },
+      "chronological-1y": {
+        "name": "Cronológico, 1 ano",
+        "description": "A Bíblia inteira na ordem em que os acontecimentos ocorreram (segundo Ussher), em 365 dias."
+      },
+      "mcheyne": {
+        "name": "M'Cheyne",
+        "description": "O calendário de Robert Murray M'Cheyne (1842): quatro leituras por dia; o Antigo Testamento uma vez, e o Novo Testamento e os Salmos duas vezes em um ano."
+      },
+      "nt-90": {
+        "name": "Novo Testamento em 90 dias",
+        "description": "De Mateus a Apocalipse em três meses, cerca de três capítulos por dia."
+      },
+      "gospels-30": {
+        "name": "Os Evangelhos em 30 dias",
+        "description": "Mateus, Marcos, Lucas e João em um mês."
+      },
+      "psalms-proverbs-31": {
+        "name": "Salmos e Provérbios em um mês",
+        "description": "Os Salmos e um capítulo de Provérbios todos os dias durante 31 dias."
+      }
+    }
+  }
+}

@@ -1023,6 +1023,9 @@
     "quiz": {
       "title": "Quiz"
     },
+    "readingPlans": {
+      "title": "Reading plans"
+    },
     "memory": {
       "title": "Memory"
     }

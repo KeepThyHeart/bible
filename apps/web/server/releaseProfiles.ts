@@ -28,7 +28,7 @@ export const WEB_RELEASE_PROFILES: Readonly<Record<string, { readonly enabledMod
     enabledModules: [
       'host-panes', 'host-ui', 'downloads', 'notifications', 'similar',
       'present', 'games', 'word-study', 'xref-graph', 'measures', 'keyword-marks',
-      'genealogy', 'timeline', 'quiz', 'audio', 'usage-stats',
+      'genealogy', 'timeline', 'quiz', 'audio', 'usage-stats', 'reading-plans',
     ],
   },
 };

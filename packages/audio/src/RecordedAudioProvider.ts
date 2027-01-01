@@ -33,6 +33,7 @@ import type {
   VerseTiming,
 } from '@bible/core/browser';
 import { isAbort } from './HttpManifestSource';
+import { introVerse } from './introVerse';
 
 export const RECORDED_PROVIDER_ID = 'recorded';
 
@@ -129,7 +130,7 @@ export class RecordedAudioProvider implements IAudioProvider {
     const { manifest, narrator } = await this.loadManifest(ref, opts, signal);
     const file = pickPlayableFile(manifest, this.canPlay);
     if (!file) throw err('decode', 'This browser cannot play the available recordings.');
-    return new RecordedChapterAudio(ref, manifest, narrator, file, () => this.resolveFileUrl(manifest, file, signal), opts.readIntro !== false);
+    return new RecordedChapterAudio(ref, manifest, narrator, file, () => this.resolveFileUrl(manifest, file, signal), opts.readIntro !== false, introVerse(ref, opts));
   }
 
   /** Warm the cache for a chapter about to be played (the player asks for the next one). */
@@ -234,6 +235,7 @@ class RecordedChapterAudio implements IChapterAudio {
     private readonly file: ManifestFile,
     private readonly resolveUrl: () => Promise<{ url: string; release?: () => void }>,
     private readonly readIntro: boolean,
+    private readonly introAt: number | null,
   ) {
     this.timings = manifestTimings(manifest);
     this.verses = this.timings.map(t => t.verse);
@@ -246,7 +248,9 @@ class RecordedChapterAudio implements IChapterAudio {
     const target = this.timings.find(t => t.verse >= verse) ?? this.timings[this.timings.length - 1];
     const first = this.timings[0];
     const intro = this.manifest.intro;
-    const offset = target === first && intro && this.readIntro ? intro[0] : target.start;
+    const announced = this.introAt !== null && target === this.timings.find(t => t.verse >= this.introAt!);
+    const withIntro = !!intro && ((target === first && this.readIntro) || announced);
+    const offset = withIntro ? intro[0] : target.start;
     // Resolved once per chapter: every segment of it shares one URL, and the
     // blob behind a cached copy (if any) is released by `dispose()`, not by the
     // segment, because a seek within the chapter reuses it.
@@ -258,6 +262,8 @@ class RecordedChapterAudio implements IChapterAudio {
       url,
       mime: this.file.mime,
       offset,
+      // Inside the chapter: the chapter's name, then straight to the verse.
+      ...(withIntro && target !== first ? { jump: { at: intro[1], to: target.start } } : {}),
       duration: this.manifest.duration,
       verses: this.timings,
     };

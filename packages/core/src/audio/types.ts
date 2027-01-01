@@ -121,6 +121,8 @@ export interface AudioSegment {
   /** Where to start inside this segment, seconds. */
   offset: number;
   duration?: number;
+  /** Play from `offset` to `at` (the spoken chapter name), then go on at `to` (the verse asked for). Seconds. */
+  jump?: { at: number; to: number };
   verses: VerseTiming[];
   /** Revoke blob URLs. Called once the segment is no longer needed. */
   release?(): void;
@@ -142,6 +144,8 @@ export interface OpenChapterOptions {
   rate: number;
   /** Speak "Book, chapter N" first when starting at the chapter's first verse. Default true. */
   readIntro?: boolean;
+  /** Also speak it when starting at this verse: a passage that begins inside a chapter. Other chapters ignore it. */
+  introAt?: { book: number; chapter: number; verse: number };
   onProgress?(p: LoadProgress): void;
 }
 

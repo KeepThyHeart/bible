@@ -1,0 +1,56 @@
+{
+  "$schema": "../schemas/readingPlans.schema.json",
+  "readingPlans": {
+    "title": "برنامه‌های مطالعه",
+    "summary": "{days, plural, one {# روز} other {# روز}} · حدود {minutes} دقیقه در روز",
+    "tracks": "{n} مسیر",
+    "dayOf": "روز {day} از {count}",
+    "readings": "قسمت‌های مطالعه",
+    "open": "باز کردن",
+    "openNamed": "باز کردن {reading}",
+    "undo": "واگرد",
+    "behind": "{n, plural, one {# day behind} other {# days behind}}",
+    "removeTitle": "این برنامه حذف شود؟",
+    "cancel": "لغو",
+    "track": {
+      "family1": "خانواده 1",
+      "family2": "خانواده 2",
+      "secret1": "خلوت 1",
+      "secret2": "خلوت 2",
+      "ot": "عهد عتیق",
+      "nt": "عهد جدید",
+      "psalms": "مزامیر",
+      "proverbs": "امثال"
+    },
+    "stock": {
+      "canonical-1y": {
+        "name": "کتاب مقدس در یک سال",
+        "description": "از پیدایش تا مکاشفه در 365 روز، باب‌های کامل، حدود 12 دقیقه در روز."
+      },
+      "ot-nt-1y": {
+        "name": "عهد عتیق و عهد جدید با هم",
+        "description": "هر روز یک قسمت از هر عهد، به مدت یک سال."
+      },
+      "chronological-1y": {
+        "name": "به ترتیب زمانی، 1 سال",
+        "description": "کل کتاب مقدس به ترتیب وقوع رویدادها (بر پایه آشر) در 365 روز."
+      },
+      "mcheyne": {
+        "name": "مک‌چین",
+        "description": "تقویم رابرت مری مک‌چین (1842): چهار قسمت در روز؛ عهد عتیق یک بار و عهد جدید و مزامیر دو بار در سال."
+      },
+      "nt-90": {
+        "name": "عهد جدید در 90 روز",
+        "description": "از متی تا مکاشفه در سه ماه، حدود سه باب در روز."
+      },
+      "gospels-30": {
+        "name": "انجیل‌ها در 30 روز",
+        "description": "متی، مرقس، لوقا و یوحنا در یک ماه."
+      },
+      "psalms-proverbs-31": {
+        "name": "مزامیر و امثال در یک ماه",
+        "description": "مزامیر و یک باب از امثال هر روز، به مدت 31 روز."
+      }
+    }
+  }
+}

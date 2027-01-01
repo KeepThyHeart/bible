@@ -6,6 +6,7 @@
  *
  * - `shellOverlays`: rendered once by `AppShell`, whichever app is shown.
  * - `headerItems`: components in the header's action group (`Header`), before the refresh button.
+ * - `homeItems`: cards on the home screen (`HomeScreen`), under its buttons.
  * - `studyBanners`: rendered above the reader layout by `StudyView`.
  * - `studyPaneSections`: sections in the phone Study pane (`MobileStudyPane`).
  * - `readerOverlays`: rendered inside the reader (`BibleContent`), after the verses.
@@ -129,6 +130,8 @@ export type VerseDecorator = (ctx: ReaderVerseContext) => VerseDecoration | null
 export const shellOverlays = createSlot<ComponentType>();
 /** Components in the app header's action group (`Header`, both layouts), before the refresh button (task 0150: sync badge). */
 export const headerItems = createSlot<ComponentType>();
+/** Cards on the reader's home screen, under its buttons (a plan to go on with). */
+export const homeItems = createSlot<ComponentType>();
 export const studyBanners = createSlot<ComponentType>();
 export const readerOverlays = createSlot<ComponentType>();
 export const verseDecorators = createSlot<VerseDecorator>();

@@ -1,0 +1,56 @@
+{
+  "$schema": "../schemas/readingPlans.schema.json",
+  "readingPlans": {
+    "title": "תוכניות קריאה",
+    "summary": "{days, plural, one {יום אחד} two {יומיים} other {# ימים}} · כ-{minutes} דקות ביום",
+    "tracks": "{n} מסלולים",
+    "dayOf": "יום {day} מתוך {count}",
+    "readings": "קריאות",
+    "open": "פתח",
+    "openNamed": "פתח את {reading}",
+    "undo": "בטל",
+    "behind": "{n, plural, one {# day behind} other {# days behind}}",
+    "removeTitle": "להסיר את התוכנית הזו?",
+    "cancel": "ביטול",
+    "track": {
+      "family1": "משפחה 1",
+      "family2": "משפחה 2",
+      "secret1": "סוד 1",
+      "secret2": "סוד 2",
+      "ot": "הברית הישנה",
+      "nt": "הברית החדשה",
+      "psalms": "תהלים",
+      "proverbs": "משלי"
+    },
+    "stock": {
+      "canonical-1y": {
+        "name": "המקרא בשנה",
+        "description": "מבראשית עד ההתגלות ב-365 ימים, פרקים שלמים, כ-12 דקות ביום."
+      },
+      "ot-nt-1y": {
+        "name": "הברית הישנה והחדשה יחד",
+        "description": "קריאה אחת מכל ברית בכל יום במשך שנה."
+      },
+      "chronological-1y": {
+        "name": "כרונולוגית, שנה אחת",
+        "description": "כל המקרא בסדר התרחשות האירועים (לפי אשר), ב-365 ימים."
+      },
+      "mcheyne": {
+        "name": "מקשיין",
+        "description": "לוח השנה של רוברט מארי מקשיין (1842): ארבע קריאות ביום; הברית הישנה פעם אחת, והברית החדשה ותהלים פעמיים בשנה."
+      },
+      "nt-90": {
+        "name": "הברית החדשה ב-90 יום",
+        "description": "ממתי עד ההתגלות בשלושה חודשים, כשלושה פרקים ביום."
+      },
+      "gospels-30": {
+        "name": "הבשורות ב-30 יום",
+        "description": "מתי, מרקוס, לוקס ויוחנן בחודש."
+      },
+      "psalms-proverbs-31": {
+        "name": "תהלים ומשלי בחודש",
+        "description": "תהלים ופרק אחד של משלי בכל יום במשך 31 יום."
+      }
+    }
+  }
+}

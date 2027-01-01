@@ -28,7 +28,24 @@ export interface PassageQueue {
   readonly index: number;
   /** Randomize: the list as typed (shown and edited), while `passages` is the order it plays in. */
   readonly typed?: readonly AudioPassage[];
+  /** Read once through, in this order: Repeat and Randomize do not apply (a reading plan's day). */
+  readonly fixed?: boolean;
+  /** Names the list for whoever started it (a plan day). Kept with the resume point, so it survives a reload. */
+  readonly tag?: string;
+  /** Say the book and chapter at the start of each passage, whatever the setting is. */
+  readonly announce?: boolean;
 }
+
+/** A passage of a typed list was begun (its first verse is heard) or read to its end (never a skip or a stop). */
+export interface PassageEvent {
+  readonly type: 'started' | 'finished';
+  readonly tag: string | undefined;
+  /** Where the passage is in the queue (a fixed list keeps its order, so also in the list as given). */
+  readonly index: number;
+  readonly passage: AudioPassage;
+}
+
+const MAX_TAG = 200;
 
 /** A random order of `items` (Fisher–Yates). `random` for tests. */
 export function shuffled<T>(items: readonly T[], random: () => number = Math.random): T[] {
@@ -149,8 +166,14 @@ export function sanitizeQueue(raw: unknown, chapterCount?: (book: number) => num
   if (passages.length === 0) return null;
   const index = typeof raw.index === 'number' && Number.isInteger(raw.index) && raw.index >= 0 && raw.index < passages.length
     ? raw.index : 0;
+  // A dropped passage would shift what the tag stands for: an incomplete fixed list goes on as an ordinary one.
+  const intact = passages.length === raw.passages.length;
+  const extra: { fixed?: boolean; tag?: string; announce?: boolean } = {};
+  if (intact && raw.fixed === true) extra.fixed = true;
+  if (intact && typeof raw.tag === 'string' && raw.tag && raw.tag.length <= MAX_TAG) extra.tag = raw.tag;
+  if (raw.announce === true) extra.announce = true;
   const typed = Array.isArray(raw.typed) ? raw.typed.map(sanitizePassage).filter((p): p is AudioPassage => !!p).slice(0, MAX_PASSAGES) : [];
-  return typed.length === passages.length ? { kind: raw.kind, passages, index, typed } : { kind: raw.kind, passages, index };
+  return typed.length === passages.length ? { kind: raw.kind, passages, index, typed, ...extra } : { kind: raw.kind, passages, index, ...extra };
 }
 
 /** Validate an unknown payload into a bookmark; null when unusable. A bad queue is dropped, the bookmark kept. */

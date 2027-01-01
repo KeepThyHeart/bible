@@ -17,7 +17,7 @@ describe('web release profiles', () => {
     const base = WEB_RELEASE_PROFILES.base!.enabledModules;
     for (const id of [
       'host-panes', 'host-ui', 'downloads', 'notifications', 'similar', 'present', 'games', 'word-study',
-      'xref-graph', 'measures', 'keyword-marks', 'genealogy', 'timeline', 'quiz', 'audio', 'usage-stats',
+      'xref-graph', 'measures', 'keyword-marks', 'genealogy', 'timeline', 'quiz', 'audio', 'usage-stats', 'reading-plans',
     ]) expect(releaseAllows(base, id)).toBe(true);
     for (const id of ['annotations', 'memory', 'accounts', 'some-future-module']) expect(releaseAllows(base, id)).toBe(false);
   });

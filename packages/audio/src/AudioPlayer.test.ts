@@ -739,3 +739,34 @@ describe('setStopAfter / stopReached', () => {
     expect(player.state.status).toBe('idle');
   });
 });
+
+describe('the chapter name before a verse inside the chapter', () => {
+  const withJump = (): void => {
+    const open = provider.openChapter.bind(provider);
+    provider.openChapter = async (...a) => {
+      const c = await open(...a);
+      const segmentFor = c.segmentFor.bind(c);
+      c.segmentFor = async (v, s) => ({ ...(await segmentFor(v, s)), offset: 0, jump: { at: 2, to: 20 } });
+      return c;
+    };
+  };
+
+  it('plays the name, then goes on at the verse, without announcing another verse', async () => {
+    withJump();
+    await player.play(at(3), provider, { rate: 1 });
+    out.tick(1);
+    expect(out.currentTime).toBe(1);
+    out.tick(2.1);
+    expect(out.currentTime).toBe(20);
+    out.tick(21);
+    expect(verses).toEqual([3]);
+  });
+
+  it('a seek during the name drops the jump', async () => {
+    withJump();
+    await player.play(at(3), provider, { rate: 1 });
+    await player.seekToVerse(2);
+    out.tick(12);
+    expect(out.currentTime).toBe(12);
+  });
+});

@@ -43,3 +43,7 @@ export { planToIcs } from './ics';
 export type { IcsOptions } from './ics';
 export { PLAN_FILE_FORMAT, MAX_PLAN_FILE_BYTES, serializePlanFile, parsePlanFile, planFileName } from './planFile';
 export type { PlanFileV1 } from './planFile';
+export {
+  PLAN_LINK_SEGMENT, PLAN_LINK_MAX_DAYS, PLAN_LINK_MAX_BYTES, planLinkId, formatPlanRoute, parsePlanRoute, resolveStockLink, buildPlanLink,
+} from './planLink';
+export type { PlanLink, StockPlanLink, CustomPlanLink, PlanLinkSchedule, PlanLinkResult } from './planLink';

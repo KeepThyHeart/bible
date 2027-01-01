@@ -1,0 +1,186 @@
+// Reading Plans: the page, the Home card and the reader's strip. Loaded with the module's chunks, never from main.scss.
+// Phone first: one column, the main button at the bottom; a wide window keeps the column at the start edge.
+.rp-app {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  inline-size: 100%;
+  min-block-size: 0;
+  background: var(--kth-bg);
+  color: var(--kth-text);
+  font-size: var(--kth-font-size-ui);
+}
+
+.rp-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding-block: 8px 0;
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+
+  > * { inline-size: 100%; max-inline-size: 42rem; flex-shrink: 0; }
+  > :last-child:not(.rp-bar) { margin-block-end: 24px; }
+  > section { display: flex; flex-direction: column; gap: 8px; }
+}
+
+// Touch targets.
+.rp-tap { min-block-size: 44px; min-inline-size: 44px; }
+
+.rp-heading { margin: 8px 0 0; font-size: 1.05em; font-weight: 600; color: var(--kth-text-heading); }
+.rp-note { margin: 0; color: var(--kth-text-muted); &:empty { display: none; } }
+.rp-problem { margin: 0; padding: 10px 12px; border: 1px solid var(--kth-warning); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); }
+.rp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.rp-app .kth-rp-library .kth-btn { min-block-size: 44px; min-inline-size: 72px; }
+
+.rp-cards { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rp-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  inline-size: 100%;
+  min-block-size: 56px;
+  padding: 10px 14px;
+  border: 1px solid var(--kth-accent);
+  border-radius: var(--kth-radius);
+  background: var(--kth-accent-soft);
+  color: var(--kth-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
+  &__name { font-weight: 600; color: var(--kth-text-heading); }
+  &__meta { grid-row: 2; color: var(--kth-text-muted); overflow-wrap: anywhere; }
+  &__go { grid-row: 1 / span 2; grid-column: 2; }
+}
+
+.rp-home {
+  grid-template-columns: auto 1fr;
+  max-inline-size: 420px;
+  margin-block-start: 16px;
+  &__icon { grid-row: 1 / span 2; color: var(--kth-accent); }
+}
+
+.rp-today { display: flex; flex-direction: column; gap: 12px; }
+.rp-today__day { margin: 4px 0 0; font-size: 1.5em; font-weight: 700; color: var(--kth-text-heading); }
+
+.rp-behind, .rp-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 6px;
+  padding-inline: 12px 8px;
+  border: 1px solid var(--kth-border);
+  border-radius: var(--kth-radius);
+  background: var(--kth-bg-subtle);
+  &__text { flex: 1 1 10rem; }
+}
+.rp-behind { border-color: var(--kth-warning); }
+
+.rp-readings { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--kth-border); }
+.rp-reading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-block-end: 1px solid var(--kth-border);
+
+  &__check { display: flex; flex: 1; flex-wrap: wrap; align-items: center; column-gap: 12px; min-block-size: 52px; min-inline-size: 0; cursor: pointer; }
+  &__check input { flex: none; inline-size: 24px; block-size: 24px; margin: 0; accent-color: var(--kth-accent); }
+  &__check input.rp-tentative { opacity: 0.55; }
+  &__name { flex: 1 1 0; min-inline-size: 0; font-size: 1.1em; overflow-wrap: anywhere; }
+  &__hint { flex-basis: 100%; padding-inline-start: 36px; padding-block-end: 6px; color: var(--kth-text-muted); font-size: 0.85em; }
+}
+
+.rp-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 44px;
+  cursor: pointer;
+  input { flex: none; inline-size: 24px; block-size: 24px; margin: 0; accent-color: var(--kth-accent); }
+}
+
+// The one button that matters, always in view.
+.rp-scroll > .rp-bar {
+  position: sticky;
+  inset-block-end: 0;
+  margin-block-start: auto;
+  padding-block: 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-block-start: 1px solid var(--kth-border);
+  background: var(--kth-bg);
+}
+.rp-big {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  inline-size: 100%;
+  max-inline-size: 42rem;
+  min-block-size: 56px;
+  font-size: 1.15em;
+  font-weight: 600;
+  &__meta { font-size: 0.8em; font-weight: 400; }
+}
+
+.rp-picker { display: flex; flex-direction: column; gap: 8px; }
+.rp-find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rp-find__label { flex-basis: 100%; }
+// 16px or more: iPhones zoom the page on focusing anything smaller.
+.rp-find__box { flex: 1 1 0; min-inline-size: 0; min-block-size: 44px; font-size: max(16px, 1em); }
+.rp-days { max-block-size: 60vh; max-block-size: 60dvh; overflow-y: auto; margin: 0; padding: 0; border: 1px solid var(--kth-border); border-radius: var(--kth-radius); list-style: none; }
+.rp-day {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 6px 12px;
+  border: 0;
+  border-block-end: 1px solid var(--kth-border);
+  background: transparent;
+  color: var(--kth-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover { background: var(--kth-bg-hover); }
+  &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: -2px; }
+  &--shown { background: var(--kth-accent-soft); }
+  &__n { flex: none; min-inline-size: 4.5em; font-weight: 600; }
+  &__text { flex: 1; min-inline-size: 0; color: var(--kth-text-muted); overflow-wrap: anywhere; }
+  &__done { flex: none; color: var(--kth-success); }
+}
+
+.rp-choices { display: flex; flex-direction: column; gap: 10px; }
+.rp-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; inline-size: 100%; min-block-size: 56px; padding: 8px 14px; text-align: start; white-space: normal; }
+.rp-choice__hint { font-size: 0.85em; font-weight: 400; opacity: 0.85; }
+
+.rp-sheet .kth-dialog__header .kth-btn { min-block-size: 44px; min-inline-size: 44px; font-size: 1.25em; }
+
+// The dialog as a bottom sheet on a narrow screen.
+@media (max-width: 600px) {
+  .kth-dialog-root:has(> .rp-sheet) { align-items: flex-end; padding: 0; }
+  .rp-sheet.kth-dialog { inline-size: 100%; max-inline-size: none; border-end-start-radius: 0; border-end-end-radius: 0; padding-block-end: env(safe-area-inset-bottom, 0px); }
+}
+
+.rp-strip {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-block: 1px solid var(--kth-border);
+  background: var(--kth-surface);
+  color: var(--kth-text);
+  font-size: var(--kth-font-size-ui);
+
+  &__text { flex: 1; min-inline-size: 0; min-block-size: 44px; padding: 4px; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+  &__text:focus-visible { outline: 2px solid var(--kth-focus); }
+}

@@ -210,6 +210,16 @@ describe('RecordedAudioProvider', () => {
     expect((await without.segmentFor(1, signal())).offset).toBe(2);
   });
 
+  it('says the chapter name before a verse inside the chapter when asked, in that chapter only', async () => {
+    const p = provider();
+    const introAt = { book: 43, chapter: 3, verse: 3 };
+    const c = await p.openChapter(ref, { rate: 1, introAt }, signal());
+    expect(await c.segmentFor(3, signal())).toMatchObject({ offset: 0, jump: { at: 2, to: 22 } });
+    expect((await c.segmentFor(4, signal())).jump).toBeUndefined();
+    const other = await p.openChapter(ref, { rate: 1, introAt: { ...introAt, chapter: 2 } }, signal());
+    expect((await other.segmentFor(3, signal())).offset).toBe(22);
+  });
+
   it('starts a verse the recording lacks at the next one that exists, and clamps past the end', async () => {
     const src = new FakeManifestSource(
       { KJV: { schema: AUDIO_INDEX_SCHEMA, module: 'KJV', narrators: [narrator] } },

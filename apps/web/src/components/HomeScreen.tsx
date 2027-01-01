@@ -19,6 +19,7 @@ import { AppTileGrid } from '@bible/ui';
 import { openApp, prefetchApp } from '../host/appHost';
 import { useNavEntries } from '../host/appNavEntries';
 import { useNavItems } from '../host/navPrefs';
+import { SlotOutlet, homeItems } from '../host/slots';
 import { fireActivation, modulePoints } from '../modules/moduleHost';
 import type { NewTabTileContribution } from '@bible/core/browser';
 
@@ -174,6 +175,7 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
           );
         })}
       </div>
+      <SlotOutlet slot={homeItems} />
       {appEntries.length > 1 && (
         <section class="home-screen__apps" aria-labelledby="home-screen-apps-title">
           <h2 id="home-screen-apps-title" class="home-screen__apps-title">{t('apps.home.title', 'Apps')}</h2>

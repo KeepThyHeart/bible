@@ -1,0 +1,114 @@
+{
+  "$schema": "../schemas/readingPlans.schema.json",
+  "readingPlans": {
+    "title": "Reading plans",
+    "crumbs": "Breadcrumb",
+    "yours": "Your plans",
+    "more": "More plans",
+    "choose": "Choose a plan",
+    "view": "View",
+    "viewNamed": "View {name}",
+    "summary": "{days, plural, one {# day} other {# days}} · about {minutes} min a day",
+    "tracks": "{n} tracks",
+    "unnamed": "Reading plan",
+    "trackReading": "{track}: {reading}",
+    "dayOf": "Day {day} of {count}",
+    "day": "Day {day}",
+    "finished": "This plan is finished.",
+    "readings": "Readings",
+    "open": "Open",
+    "openNamed": "Open {reading}",
+    "beginDay1": "Start at day 1",
+    "orPickDay": "Or choose a day to start at",
+    "changeDay": "Change day",
+    "changeDayHint": "Choose the day to go on from. It becomes today's reading.",
+    "find": "Find a day number or a passage",
+    "findPlaceholder": "47, or 1 Samuel 9",
+    "findGo": "Find",
+    "findNone": "No day found.",
+    "findFound": "Found on day {day}.",
+    "listened": "Listened",
+    "listenDay": "Listen to day {day}",
+    "continueDay": "Continue day {day}",
+    "listenAgain": "Listen to day {day} again",
+    "minutes": "about {n} min",
+    "announce": "Say the book and chapter before each reading",
+    "tentative": "Listened. Tap the check to confirm.",
+    "lastListened": "Last listened: day {day}, {reading}",
+    "again": "Listen again",
+    "undo": "Undo",
+    "goOn": "Go on to day {day}",
+    "through": "Listened through day {day}.",
+    "throughTentative": "Listened through day {day} (not yet confirmed).",
+    "behind": "{n, plural, one {# day behind} other {# days behind}}",
+    "catchUp": "Catch up",
+    "playMissed": "Listen from day {day}",
+    "playMissedHint": "Hear the missed days in order.",
+    "moveDates": "Make day {day} today's reading",
+    "moveDatesHint": "The plan ends later. Nothing is skipped.",
+    "markMissed": "{n, plural, one {Mark # day as listened} other {Mark # days as listened}}",
+    "markMissedHint": "For days read or heard elsewhere.",
+    "onlyHere": "Your place is kept only in this browser.",
+    "offline": "No connection. This day's audio is not saved on this device.",
+    "needScan": "The readings for day {day} are not on this device yet. Scan a new code from the desktop app to add more days.",
+    "remove": "Remove plan",
+    "removeTitle": "Remove this plan?",
+    "removeText": "The place kept in this browser is deleted.",
+    "removeConfirm": "Remove",
+    "cancel": "Cancel",
+    "close": "Close",
+    "linkBad": "This link is damaged or incomplete. Scan the code again, or choose a plan below.",
+    "linkUnknown": "This link is for a plan or version that is not available here. Choose a plan below.",
+    "changed": "This plan has changed since it was started. Remove it and start again at your day.",
+    "whichPlace": "Which day to go on from?",
+    "whichPlaceText": "{here, plural, =0 {This plan is finished in this browser} other {This browser is at day #}}. The link is at day {link}.",
+    "useLink": "Use day {day}",
+    "keepHere": "Keep day {day}",
+    "keepFinished": "Keep as finished",
+    "continueHome": "Continue: Day {day}",
+    "starting": "Starting day {day}…",
+    "noAudio": "{translation} has no audio. Choose another translation, then listen.",
+    "failed": "The audio could not be started.",
+    "dayListened": "Day {day} listened",
+    "track": {
+      "family1": "Family 1",
+      "family2": "Family 2",
+      "secret1": "Secret 1",
+      "secret2": "Secret 2",
+      "ot": "Old Testament",
+      "nt": "New Testament",
+      "psalms": "Psalms",
+      "proverbs": "Proverbs"
+    },
+    "stock": {
+      "canonical-1y": {
+        "name": "The Bible in a year",
+        "description": "Genesis to Revelation in 365 days, whole chapters."
+      },
+      "ot-nt-1y": {
+        "name": "Old and New Testament together",
+        "description": "One reading from each Testament every day for a year."
+      },
+      "chronological-1y": {
+        "name": "Chronological, 1 year",
+        "description": "The whole Bible in the order the events happened, in 365 days. The order follows James Ussher's Annals of the World (1650)."
+      },
+      "mcheyne": {
+        "name": "M'Cheyne",
+        "description": "Robert Murray M'Cheyne's calendar (1842): four readings a day; the Old Testament once and the New Testament and Psalms twice in a year."
+      },
+      "nt-90": {
+        "name": "New Testament in 90 days",
+        "description": "Matthew to Revelation in three months, about three chapters a day."
+      },
+      "gospels-30": {
+        "name": "The Gospels in 30 days",
+        "description": "Matthew, Mark, Luke and John in a month."
+      },
+      "psalms-proverbs-31": {
+        "name": "Psalms and Proverbs in a month",
+        "description": "The Psalms and a chapter of Proverbs every day for 31 days."
+      }
+    }
+  }
+}

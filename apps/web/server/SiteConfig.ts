@@ -253,7 +253,7 @@ interface DesktopReportsConfig {
  */
 export const KNOWN_FEATURE_MODULE_IDS: readonly string[] = [
   'audio', 'downloads', 'games', 'genealogy', 'keyword-marks', 'measures', 'memory',
-  'notifications', 'present', 'quiz', 'similar', 'timeline', 'usage-stats', 'word-study', 'xref-graph',
+  'notifications', 'present', 'quiz', 'reading-plans', 'similar', 'timeline', 'usage-stats', 'word-study', 'xref-graph',
 ];
 
 /** Text that is one string or a language code -> string map. */

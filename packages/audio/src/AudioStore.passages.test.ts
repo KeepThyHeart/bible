@@ -4,6 +4,7 @@ import { AudioStore } from './AudioStore';
 import type { AudioSystem } from './AudioStore';
 import { AudioPlayer } from './AudioPlayer';
 import type { AudioSourceResolver } from './AudioSourceResolver';
+import { sanitizeBookmark } from './passageQueue';
 import type { AudioPassage } from './passageQueue';
 import { FakeAudioReader, FakeOutput, FakeProvider } from './testing';
 
@@ -698,5 +699,71 @@ describe('review round 1', () => {
     expect(store.status).toBe('playing');
     await flush();
     expect(provider.openCalls.length).toBe(opened + 1); // nothing started late
+  });
+});
+
+describe('a fixed, tagged list (a reading plan day)', () => {
+  const day = [range({ chapter: 1, verse: 1, endVerse: 2 }), range({ chapter: 1, verse: 4 }), range({ chapter: 3, verse: 1, endVerse: 1 })];
+  let events: string[];
+  const listen = () => { events = []; store.onPassage((e) => events.push(`${e.type} ${e.tag} ${e.passage.chapter}:${e.passage.verse}`)); };
+
+  it('announces each passage as it starts and when it has been read to its end', async () => {
+    listen();
+    await store.playPassages('A', day, 0, { fixed: true, tag: 'd1' });
+    await flush();
+    await readTo(1);
+    expect(events).toEqual(['started d1 1:1']);
+    await readTo(2);
+    await readTo(3);
+    await endChapter();
+    await readTo(1);
+    expect(events).toEqual(['started d1 1:1', 'finished d1 1:1', 'started d1 1:4', 'finished d1 1:4', 'started d1 3:1', 'finished d1 3:1']);
+    expect(store.status).toBe('idle');
+  });
+
+  it('a skipped or stopped passage is not finished', async () => {
+    listen();
+    await store.playPassages('A', day, 0, { fixed: true, tag: 'd1' });
+    await flush();
+    store.nextPassage();
+    await flush();
+    store.stop();
+    expect(events.filter((e) => e.startsWith('finished'))).toEqual([]);
+  });
+
+  it('reads once and in order with Repeat and Randomize on', async () => {
+    store.setPassageLoop('list');
+    store.setPassageShuffle(true);
+    await store.playPassages('A', day, 1, { fixed: true, tag: 'd1' });
+    await flush();
+    expect(store.queue).toMatchObject({ passages: day, index: 1, fixed: true, tag: 'd1' });
+    store.setPassageShuffle(false);
+    store.setPassageShuffle(true);
+    expect(store.queue?.passages).toEqual(day);
+    await endChapter();
+    await readTo(1);
+    expect(store.status).toBe('idle');
+  });
+
+  it('the tag stays with the saved place', async () => {
+    await store.playPassages('A', day, 0, { fixed: true, tag: 'd1' });
+    await flush();
+    store.stop();
+    expect(sanitizeBookmark(JSON.parse(JSON.stringify(store.bookmarkFor('A'))))?.queue).toMatchObject({ fixed: true, tag: 'd1', index: 0 });
+  });
+
+  it('says the book and chapter where each passage begins, also inside a chapter, when asked to', async () => {
+    const opts = () => provider.openCalls.at(-1)!.opts;
+    await store.playPassages('A', [range({ chapter: 1, verse: 2, endVerse: 3 }), range({ chapter: 2 })], 0, { fixed: true, announce: true });
+    await flush();
+    expect(opts()).toMatchObject({ readIntro: true, introAt: { book: 43, chapter: 1, verse: 2 } });
+    await readTo(3);
+    expect(cur()).toEqual(at(1, 2));
+    expect(opts().readIntro).toBe(true);
+    expect(opts().introAt).toBeUndefined();
+    store.stop();
+    await store.playPassages('A', [range({ chapter: 1, verse: 2 })]);
+    await flush();
+    expect(opts()).toEqual(expect.objectContaining({ readIntro: false }));
   });
 });

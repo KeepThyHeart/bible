@@ -9,6 +9,7 @@
  * `ITtsEngine`; nothing here knows about Piper, workers or WASM.
  */
 
+import { introVerse } from '../introVerse';
 import type {
   AudioCapabilities,
   AudioError,
@@ -219,7 +220,7 @@ export class TtsAudioProvider implements IAudioProvider {
   // -- internals -----------------------------------------------------------
 
   private chapterKey(ref: ChapterRef, opts: OpenChapterOptions): string {
-    return `${ref.moduleAbbr}:${ref.book}:${ref.chapter}:${opts.voiceId ?? ''}:${this.synthRate(opts.rate)}:${opts.readIntro !== false}`;
+    return `${ref.moduleAbbr}:${ref.book}:${ref.chapter}:${opts.voiceId ?? ''}:${this.synthRate(opts.rate)}:${opts.readIntro !== false}:${introVerse(ref, opts) ?? ''}`;
   }
 
   private synthRate(requested: number): number {
@@ -266,6 +267,7 @@ export class TtsAudioProvider implements IAudioProvider {
       voiceId: voice.id,
       rate: this.synthRate(opts.rate),
       readIntro: opts.readIntro !== false,
+      introAt: introVerse(ref, opts),
       engine: this.engine,
       text: this.text,
       verses,

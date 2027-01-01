@@ -190,7 +190,7 @@ export function MobileApp({ providers }: MobileAppProps) {
   }, [mobileView]);
 
   // A pane opened from any entry point (`openPane`: Strong's popup, dictionary entry, header) raises its phone view, when it has one.
-  useEffect(() => eventBus.on('pane:open', ({ paneId }) => { if (phoneViews.has(paneId)) switchMobileView(paneId); }), [mobileView, phoneViewKey]);
+  useEffect(() => eventBus.on('pane:open', ({ paneId }) => { if (paneId === 'bible' || phoneViews.has(paneId)) switchMobileView(paneId); }), [mobileView, phoneViewKey]);
 
   // Listen for navigate-to-bible events from commentary pane
   useEffect(() => {

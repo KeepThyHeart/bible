@@ -62,6 +62,8 @@ export interface TtsChapterOptions {
   /** The rate passed to the engine (1 when the media element does the speeding up). */
   rate: number;
   readIntro: boolean;
+  /** A verse inside the chapter that is announced too (`introVerse`). */
+  introAt?: number | null;
   engine: ITtsEngine;
   text: ITextPreparer;
   verses: VerseText[];
@@ -134,11 +136,14 @@ export class TtsChapterAudio implements IChapterAudio {
     }
     order.sort((a, b) => a - b);
     this.verses = order;
-    if (opts.readIntro && order.length > 0) {
-      const first = order[0];
+    const announced = new Set<number>();
+    if (opts.readIntro && order.length > 0) announced.add(order[0]);
+    const inside = opts.introAt == null ? undefined : order.find(v => v >= opts.introAt!);
+    if (inside !== undefined) announced.add(inside);
+    if (announced.size > 0) {
       let intro = opts.text.chapterIntro(opts.ref, opts.bookName, opts.language).trim();
       if (intro && opts.pronounce) intro = opts.pronounce(intro, null);
-      if (intro) this.texts.set(first, `${intro} ${this.texts.get(first)}`);
+      if (intro) for (const v of announced) this.texts.set(v, `${intro} ${this.texts.get(v)}`);
     }
     this.unsubscribeVisibility = opts.visibility.subscribe(() => this.schedulePump());
   }

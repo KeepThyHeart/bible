@@ -1,0 +1,56 @@
+{
+  "$schema": "../schemas/readingPlans.schema.json",
+  "readingPlans": {
+    "title": "Planes de lectura",
+    "summary": "{days, plural, one {# día} other {# días}} · unos {minutes} min al día",
+    "tracks": "{n} pistas",
+    "dayOf": "Día {day} de {count}",
+    "readings": "Lecturas",
+    "open": "Abrir",
+    "openNamed": "Abrir {reading}",
+    "undo": "Deshacer",
+    "behind": "{n, plural, one {# day behind} other {# days behind}}",
+    "removeTitle": "¿Quitar este plan?",
+    "cancel": "Cancelar",
+    "track": {
+      "family1": "Familia 1",
+      "family2": "Familia 2",
+      "secret1": "Secreto 1",
+      "secret2": "Secreto 2",
+      "ot": "Antiguo Testamento",
+      "nt": "Nuevo Testamento",
+      "psalms": "Salmos",
+      "proverbs": "Proverbios"
+    },
+    "stock": {
+      "canonical-1y": {
+        "name": "La Biblia en un año",
+        "description": "De Génesis a Apocalipsis en 365 días, con capítulos completos, unos 12 minutos al día."
+      },
+      "ot-nt-1y": {
+        "name": "Antiguo y Nuevo Testamento juntos",
+        "description": "Una lectura de cada Testamento todos los días durante un año."
+      },
+      "chronological-1y": {
+        "name": "Cronológico, 1 año",
+        "description": "Toda la Biblia en el orden en que ocurrieron los hechos (según Ussher), en 365 días."
+      },
+      "mcheyne": {
+        "name": "M'Cheyne",
+        "description": "El calendario de Robert Murray M'Cheyne (1842): cuatro lecturas al día; el Antiguo Testamento una vez, y el Nuevo Testamento y los Salmos dos veces en un año."
+      },
+      "nt-90": {
+        "name": "Nuevo Testamento en 90 días",
+        "description": "De Mateo a Apocalipsis en tres meses, unos tres capítulos al día."
+      },
+      "gospels-30": {
+        "name": "Los Evangelios en 30 días",
+        "description": "Mateo, Marcos, Lucas y Juan en un mes."
+      },
+      "psalms-proverbs-31": {
+        "name": "Salmos y Proverbios en un mes",
+        "description": "Los Salmos y un capítulo de Proverbios cada día durante 31 días."
+      }
+    }
+  }
+}

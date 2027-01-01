@@ -13,6 +13,7 @@
  */
 
 import type { AudioError, AudioSegment, IAudioOutput } from '@bible/core/browser';
+import { encodeWav } from './wav';
 
 /** How often the position is reported while playing, in milliseconds. */
 const TICK_MS = 100;
@@ -30,6 +31,25 @@ export function mediaErrorToAudioError(el: HTMLMediaElement): AudioError {
   return { code: 'unknown', message: el.error?.message || 'The audio failed to play.', retryable: true };
 }
 
+/** The element the player uses, or the one a tap unlocked before there was a player. */
+let sharedElement: HTMLAudioElement | null = null;
+
+/**
+ * Call inside a tap that will start audio only after some loading (a chapter, the player itself). Phones allow
+ * `play()` only during a tap, or on an element that has already played in one: so play a moment of silence now.
+ * Does nothing once the element has something loaded.
+ */
+export function unlockAudio(): void {
+  if (typeof Audio === 'undefined' || typeof URL.createObjectURL !== 'function') return;
+  const el = (sharedElement ??= new Audio());
+  if (el.src) return;
+  const url = URL.createObjectURL(new Blob([encodeWav(new Float32Array(800), 8000)], { type: 'audio/wav' }));
+  const done = (): void => URL.revokeObjectURL(url);
+  el.src = url;
+  // A refusal changes nothing: the player then shows its own Resume button.
+  Promise.resolve(el.play()).then(done, done);
+}
+
 export class HtmlAudioOutput implements IAudioOutput {
   private readonly el: PitchAudio;
   private readonly timeListeners = new Set<(t: number) => void>();
@@ -42,7 +62,8 @@ export class HtmlAudioOutput implements IAudioOutput {
   private disposed = false;
 
   constructor(element?: HTMLAudioElement) {
-    this.el = (element ?? new Audio()) as PitchAudio;
+    this.el = (element ?? sharedElement ?? new Audio()) as PitchAudio;
+    if (!element) sharedElement = this.el;
     this.el.preload = 'auto';
     this.applyRate();
     this.el.addEventListener('ended', this.handleEnded);
@@ -161,6 +182,7 @@ export class HtmlAudioOutput implements IAudioOutput {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    if (sharedElement === this.el) sharedElement = null;
     this.cancelPendingLoad?.();
     this.stopTicking();
     this.el.pause();

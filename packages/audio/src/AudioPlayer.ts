@@ -137,6 +137,8 @@ export class AudioPlayer implements IAudioPlayer {
 
   private provider: IAudioProvider | null = null;
   private openOpts: OpenChapterOptions = { rate: 1 };
+  /** The chapter's name is being spoken; at `at` the sound goes on at `to`. A seek drops it. */
+  private jump: { at: number; to: number } | null = null;
   private chapter: IChapterAudio | null = null;
   private chapterRef: ChapterRef | null = null;
   private seg: AudioSegment | null = null;
@@ -401,6 +403,7 @@ export class AudioPlayer implements IAudioPlayer {
   /** Start a new generation: everything still in flight for the old one is stale. */
   private begin(): { g: number; signal: AbortSignal } {
     this.gen++;
+    this.jump = null;
     this.clearStopTimer();
     this.ctrl.abort();
     this.ctrl = new AbortController();
@@ -488,11 +491,12 @@ export class AudioPlayer implements IAudioPlayer {
     if (g !== this.gen) { if (this.seg !== seg) this.releaseOnce(seg); return; }
     this.segLoaded = true;
     this.segEnded = false;
+    this.jump = seg.jump ?? null;
     this.target = null;
     this.chapterMove = null;
 
     const ref = this.chapterRef!;
-    const verse = verseAt(seg, seg.offset) ?? want?.verse ?? seg.verses[0]?.verse;
+    const verse = (seg.jump ? verseAt(seg, seg.jump.to) : verseAt(seg, seg.offset)) ?? want?.verse ?? seg.verses[0]?.verse;
     if (verse !== undefined) {
       const v: VerseRef = { ...ref, verse };
       this.setState({ current: v });
@@ -636,6 +640,15 @@ export class AudioPlayer implements IAudioPlayer {
     const seg = this.seg;
     if (this.disposed || !seg || !this.segLoaded) return;
     const ref = this.chapterRef;
+    const jump = this.jump;
+    if (jump) {
+      if (t + EPSILON < jump.at) { this.armStopTimer(jump.at, t); return; }
+      this.jump = null;
+      this.clearStopTimer();
+      this.output.seek(jump.to);
+      this.setState(this.positionPatch(jump.to));
+      return;
+    }
     // The stop verse is over: stop before the next verse can be announced or heard.
     const stop = this.stopAfter;
     if (stop && ref && this.stopMatches(stop, ref)) {

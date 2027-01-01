@@ -23,6 +23,7 @@ import { notificationsModule } from './notifications/binding';
 import { gamesModule } from './games/binding';
 import { annotationsModule } from './annotations/binding';
 import { memoryWebModule } from './memory/binding';
+import { readingPlansModule } from './reading-plans/binding';
 import { accountsModule } from './accounts/binding';
 import { usageStatsModule } from './usage-stats/binding';
 
@@ -46,6 +47,7 @@ export const BUILTIN_MODULES: readonly WebFeatureModule[] = [
   gamesModule,
   annotationsModule,
   usageStatsModule,
+  readingPlansModule,
   memoryWebModule, // flag `localUserDb` (off by default): web Memory needs the local user database
   accountsModule,
 ];

@@ -1,0 +1,56 @@
+{
+  "$schema": "../schemas/readingPlans.schema.json",
+  "readingPlans": {
+    "title": "读经计划",
+    "summary": "{days} 天 · 每天约 {minutes} 分钟",
+    "tracks": "{n} 条线路",
+    "dayOf": "第 {day} 天，共 {count} 天",
+    "readings": "读经内容",
+    "open": "打开",
+    "openNamed": "打开{reading}",
+    "undo": "撤销",
+    "behind": "{n, plural, one {# day behind} other {# days behind}}",
+    "removeTitle": "移除此计划？",
+    "cancel": "取消",
+    "track": {
+      "family1": "家庭灵修 1",
+      "family2": "家庭灵修 2",
+      "secret1": "个人灵修 1",
+      "secret2": "个人灵修 2",
+      "ot": "旧约",
+      "nt": "新约",
+      "psalms": "诗篇",
+      "proverbs": "箴言"
+    },
+    "stock": {
+      "canonical-1y": {
+        "name": "一年读完圣经",
+        "description": "从创世记到启示录，365 天读完，按整章阅读，每天约 12 分钟。"
+      },
+      "ot-nt-1y": {
+        "name": "新旧约同读",
+        "description": "一年中每天从新旧约各读一段。"
+      },
+      "chronological-1y": {
+        "name": "按时间顺序，1 年",
+        "description": "按事件发生的先后顺序（依据厄谢尔）读完整本圣经，共 365 天。"
+      },
+      "mcheyne": {
+        "name": "M'Cheyne",
+        "description": "罗伯特·默里·M'Cheyne 的读经日程（1842 年）：每天四段；旧约一年读一遍，新约和诗篇一年读两遍。"
+      },
+      "nt-90": {
+        "name": "90 天读完新约",
+        "description": "从马太福音到启示录，三个月读完，每天约三章。"
+      },
+      "gospels-30": {
+        "name": "30 天读完四福音书",
+        "description": "一个月读完马太福音、马可福音、路加福音和约翰福音。"
+      },
+      "psalms-proverbs-31": {
+        "name": "一个月读诗篇和箴言",
+        "description": "连续 31 天，每天读诗篇和一章箴言。"
+      }
+    }
+  }
+}

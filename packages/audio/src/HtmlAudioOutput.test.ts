@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { AudioSegment } from '@bible/core/browser';
-import { HtmlAudioOutput, mediaErrorToAudioError } from './HtmlAudioOutput';
+import { HtmlAudioOutput, mediaErrorToAudioError, unlockAudio } from './HtmlAudioOutput';
 import { FakeMediaElement, asAudioElement } from './testing';
 
 const seg = (over: Partial<AudioSegment> = {}): AudioSegment => ({
@@ -179,5 +179,31 @@ describe('mediaErrorToAudioError', () => {
     const e = mediaErrorToAudioError({ error: { code, message: '' } } as unknown as HTMLMediaElement);
     expect(e.code).toBe(mapped);
     expect(e.retryable).toBe(retryable);
+  });
+});
+
+describe('unlockAudio', () => {
+  it('plays silence on the element the player will use, and never over loaded audio', () => {
+    const made: FakeMediaElement[] = [];
+    const played: string[] = [];
+    vi.stubGlobal('Audio', function FakeAudio() {
+      const e = new FakeMediaElement();
+      const play = e.play.bind(e);
+      e.play = () => { played.push(e.src); return play(); };
+      made.push(e);
+      return e;
+    });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:silence');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    unlockAudio();
+    const own = new HtmlAudioOutput();
+    unlockAudio();
+    expect(made).toHaveLength(1);
+    expect(played).toEqual(['blob:silence']);
+    own.dispose();
+    unlockAudio();
+    expect(made).toHaveLength(2);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 });

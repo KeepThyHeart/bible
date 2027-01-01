@@ -40,7 +40,8 @@ import type { PassageLoop } from './passageQueue';
 import {
   MAX_PASSAGES, nextIndex, passageContains, shuffled, passageLastChapter, passageStart, prevIndex, sanitizeBookmark, stopVerseIn,
 } from './passageQueue';
-import type { AudioBookmark, AudioPassage, PassageQueue } from './passageQueue';
+import type { AudioBookmark, AudioPassage, PassageEvent, PassageQueue } from './passageQueue';
+import { ReadingPlans } from '@bible/core/browser';
 import type { AudioSourceResolver, SourceStatus } from './AudioSourceResolver';
 import {
   CHAPTER_INTRO_SECONDS, DEFAULT_SECONDS_PER_CHAR, TIMER_CAP_SECONDS, chooseStop, verseSeconds,
@@ -60,11 +61,14 @@ import type {
   ITtsEngine,
   IAudioProvider,
   LoadProgress,
+  OpenChapterOptions,
   PlayerState,
   PlayerStatus,
   SourceResolution,
   VerseRef,
 } from '@bible/core/browser';
+
+const PSALMS = 19;
 
 export type AudioUiStatus = PlayerStatus | 'resolving';
 export type NoticeAction = 'retry' | 'resume' | 'useOnDevice';
@@ -509,9 +513,12 @@ export class AudioStore extends Store {
 
   /**
    * Play a list of passages in a tab, from `startIndex`. Replaces whatever the tab was reading.
-   * The tab is turned to the first passage's chapter when it shows another.
+   * The tab is turned to the first passage's chapter when it shows another. `fixed` reads the list once
+   * in this order, whatever Repeat and Randomize say; `tag` names it in `onPassage` events.
    */
-  async playPassages(tabId: string, passages: readonly AudioPassage[], startIndex = 0): Promise<void> {
+  async playPassages(
+    tabId: string, passages: readonly AudioPassage[], startIndex = 0, options: { fixed?: boolean; tag?: string; announce?: boolean } = {},
+  ): Promise<void> {
     this.finished = null;
     const tab = this.reader.tab(tabId);
     const list = passages.slice(0, MAX_PASSAGES);
@@ -520,9 +527,10 @@ export class AudioStore extends Store {
     const index = Number.isInteger(startIndex) ? Math.min(Math.max(0, startIndex), list.length - 1) : 0;
     this.targetTabId = null; // the explicit tab was the target; it is used up
     // Randomize: the chosen passage first, the rest in a random order.
-    const queue: PassageQueue = this.prefs.passageShuffle && list.length > 1
-      ? { kind: 'list', passages: [list[index], ...shuffled(list.filter((_, i) => i !== index))], index: 0, typed: list }
-      : { kind: 'list', passages: list, index };
+    const extra = { ...(options.fixed ? { fixed: true } : {}), ...(options.tag ? { tag: options.tag } : {}), ...(options.announce ? { announce: true } : {}) };
+    const queue: PassageQueue = !options.fixed && this.prefs.passageShuffle && list.length > 1
+      ? { kind: 'list', passages: [list[index], ...shuffled(list.filter((_, i) => i !== index))], index: 0, typed: list, ...extra }
+      : { kind: 'list', passages: list, index, ...extra };
     await this.startPassage(tab, queue);
   }
 
@@ -595,14 +603,15 @@ export class AudioStore extends Store {
   setPassageShuffle(on: boolean): void {
     if (this.prefs.passageShuffle !== on) this.setPrefs({ passageShuffle: on });
     const q = this.queue;
-    if (q?.kind !== 'list') return;
+    if (q?.kind !== 'list' || q.fixed) return;
+    const tag = q.tag ? { tag: q.tag } : {};
     const current = q.passages[q.index];
     if (on && !q.typed && q.passages.length > 1) {
       const rest = q.passages.filter((_, i) => i !== q.index);
-      this.queue = { kind: 'list', passages: [current, ...shuffled(rest)], index: 0, typed: q.passages };
+      this.queue = { kind: 'list', passages: [current, ...shuffled(rest)], index: 0, typed: q.passages, ...tag };
     } else if (!on && q.typed) {
       const i = q.typed.indexOf(current);
-      this.queue = { kind: 'list', passages: q.typed, index: i >= 0 ? i : 0 };
+      this.queue = { kind: 'list', passages: q.typed, index: i >= 0 ? i : 0, ...tag };
     } else return;
     if (this.timer.minutes !== null) void this.planTimer(false);
     this.notify();
@@ -928,7 +937,7 @@ export class AudioStore extends Store {
     await system.player.play(from, resolution.provider, {
       voiceId: resolution.voiceId,
       rate: this.rate,
-      readIntro: this.prefs.readChapterIntro,
+      ...this.introFor(from),
     });
   }
 
@@ -1321,6 +1330,11 @@ export class AudioStore extends Store {
     this.advancesWithoutVerse = 0;
     this.place = { ...v, moduleAbbr: this.playingModule ?? v.moduleAbbr };
     this.follow.set(t.tabId, verseIdOf(v.book, v.chapter, v.verse));
+    const q = this.queue;
+    if (q?.kind === 'list' && this.startedPassage !== q.passages[q.index]) {
+      this.startedPassage = q.passages[q.index];
+      this.emitPassage('started', q);
+    }
     this.syncListeningPlace();
     this.learnSpeed(v);
     this.onTimerVerse(v);
@@ -1337,7 +1351,10 @@ export class AudioStore extends Store {
       const p = q.passages[q.index];
       if (t.book === p.book && t.chapter < passageLastChapter(p) && next && next.book === t.book) {
         if (this.continueTo({ moduleAbbr: t.module, book: next.book, chapter: next.chapter, verse: 1 })) return;
-      } else if (this.afterPassage(q)) return; // also when the stop verse never existed in this chapter
+      } else {
+        this.emitPassage('finished', q);
+        if (this.afterPassage(q)) return; // also when the stop verse never existed in this chapter
+      }
       this.ended = true;
       return;
     }
@@ -1357,16 +1374,48 @@ export class AudioStore extends Store {
     const ts = this.timerStop;
     if (ts && at.book === ts.book && at.chapter === ts.chapter && at.verse >= ts.verse) {
       this.timerFired = { book: at.book, chapter: at.chapter, verse: at.verse }; // nobody continues: the player goes idle
+      if (this.queue?.kind === 'list' && this.endsPassage(this.queue, at)) this.emitPassage('finished', this.queue);
       return;
     }
     const q = this.queue;
     if (q?.kind !== 'list') return;
+    this.emitPassage('finished', q);
     if (!this.afterPassage(q)) this.ended = true;
+  }
+
+  /** Is this verse the last of the current passage? (The stop timer can stop exactly there.) */
+  private endsPassage(q: PassageQueue, at: VerseRef): boolean {
+    const p = q.passages[q.index];
+    if (at.book !== p.book || at.chapter !== passageLastChapter(p)) return false;
+    return at.verse >= (stopVerseIn(p, at.book, at.chapter) ?? ReadingPlans.versesInChapter(at.book, at.chapter));
+  }
+
+  /** What the reading does at the end of a list: a fixed list is read once. */
+  private loopOf(q: PassageQueue): PassageLoop {
+    return q.fixed ? 'once' : this.prefs.passageLoop;
+  }
+
+  private readonly passageListeners = new Set<(e: PassageEvent) => void>();
+  /** The passage last announced as started, so each is announced once. */
+  private startedPassage: AudioPassage | null = null;
+
+  /** Hear when a passage of a typed list starts and when it has been read to its end. Returns the unsubscribe. */
+  onPassage(listener: (e: PassageEvent) => void): () => void {
+    this.passageListeners.add(listener);
+    return () => { this.passageListeners.delete(listener); };
+  }
+
+  /** Runs inside the player's own events: a listener must not throw into them or start playback. */
+  private emitPassage(type: PassageEvent['type'], q: PassageQueue): void {
+    const e: PassageEvent = { type, tag: q.tag, index: q.index, passage: q.passages[q.index] };
+    for (const fn of [...this.passageListeners]) {
+      try { fn(e); } catch (err) { console.error('[audio] passage listener failed', err); }
+    }
   }
 
   /** The current passage is done: go on to what the loop mode says. False: nothing follows (the reading ends). */
   private afterPassage(q: PassageQueue): boolean {
-    const j = nextIndex(q, this.prefs.passageLoop);
+    const j = nextIndex(q, this.loopOf(q));
     if (j === null) return false;
     // Repeat with Randomize: each time round the list comes in a new order.
     if (j === 0 && q.index > 0 && q.typed && this.prefs.passageShuffle) {
@@ -1395,7 +1444,7 @@ export class AudioStore extends Store {
   private skipPassage(): boolean {
     const q = this.queue;
     if (!this.system || !q || q.kind !== 'list') return false;
-    const j = nextIndex(q, this.prefs.passageLoop);
+    const j = nextIndex(q, this.loopOf(q));
     const notice: AudioNotice = { key: 'audio.notice.passageSkipped', tone: 'info', actions: [] };
     if (j === null || j === q.index || !this.goToPassage(q, j)) {
       // Nothing else to read (end of the list, loop "passage", or a whole cycle of missing passages):
@@ -1429,7 +1478,7 @@ export class AudioStore extends Store {
     this.ended = false;
     system.player.setStopAfter(this.stopAfterFor(from));
     const play = () => system.player.play(from, resolution.provider, {
-      voiceId: resolution.voiceId, rate: this.rate, readIntro: this.prefs.readChapterIntro,
+      voiceId: resolution.voiceId, rate: this.rate, ...this.introFor(from),
     });
     const shown = this.followTarget ? this.reader.tab(this.followTarget.tabId)?.verses.some(v => v.verse === from.verse) : false;
     if (sameChapter && shown && system.player.state.status !== 'idle') {
@@ -1442,6 +1491,17 @@ export class AudioStore extends Store {
     }
     if (!sameChapter) void this.reader.followTo(t.tabId, from.book, from.chapter);
     return true;
+  }
+
+  /** Whether the book and chapter are said when `from` starts: at a chapter's start, and where a passage of a list begins. */
+  private introFor(from: VerseRef): Pick<OpenChapterOptions, 'readIntro' | 'introAt'> {
+    const q = this.queue;
+    const readIntro = this.prefs.readChapterIntro || q?.announce === true;
+    if (!readIntro || q?.kind !== 'list') return { readIntro };
+    const s = passageStart(q.passages[q.index]);
+    const begins = s.book === from.book && s.chapter === from.chapter && s.verse === from.verse;
+    // Verse 1 is the chapter's start already, except below a psalm's title.
+    return begins && (s.verse > 1 || s.book === PSALMS) ? { readIntro, introAt: s } : { readIntro };
   }
 
   /** Where the player must stop in this chapter for the current passage (null: read to the chapter's end). */
@@ -1705,7 +1765,7 @@ export class AudioStore extends Store {
       if (seen.has(key)) { endsNaturally = false; break; }
       seen.add(key);
       const text = await this.chapterTextOf(module, seg.book, seg.chapter);
-      if (!first && this.prefs.readChapterIntro && seg.from <= 1) t += CHAPTER_INTRO_SECONDS / Math.max(this.rate, 0.1);
+      if (!first && (this.prefs.readChapterIntro || this.queue?.announce) && seg.from <= 1) t += CHAPTER_INTRO_SECONDS / Math.max(this.rate, 0.1);
       for (const v of text) {
         if (v.verse < seg.from || (seg.to !== null && v.verse > seg.to)) continue;
         const seconds = verseSeconds(v.text, this.secondsPerChar, this.rate);
@@ -1722,7 +1782,7 @@ export class AudioStore extends Store {
     const q = this.queue;
     const count = (b: number) => this.system?.chapterCount?.(b) ?? 0;
     if (q?.kind === 'list') {
-      const loop = this.prefs.passageLoop;
+      const loop = this.loopOf(q);
       let i = q.index;
       let start: { book: number; chapter: number; verse: number } = from;
       for (let n = 0; n < MAX_PASSAGES * 2; n++) {
@@ -1804,6 +1864,7 @@ export class AudioStore extends Store {
     this.lastPlayingTick = null;
     this.lastVerseHeard = null;
     this.queue = null;
+    this.startedPassage = null;
     this.place = null;
     this.ended = false;
     this.playerOpen = false;
