@@ -27,7 +27,11 @@ export type PlayerStyle = 'bar' | 'popup';
 /** The app's preferences: the core contract plus UI-only fields the resolver never sees. */
 /** Where the stop timer ends the reading: at a paragraph or a chapter boundary. */
 export type TimerUnit = 'paragraph' | 'chapter';
-export type AudioUiPrefs = AudioPrefs & { playerStyle: PlayerStyle; passageLoop: PassageLoop; passageShuffle: boolean; timerUnit: TimerUnit };
+export type AudioUiPrefs = AudioPrefs & {
+  playerStyle: PlayerStyle; passageLoop: PassageLoop; passageShuffle: boolean; timerUnit: TimerUnit;
+  /** Volume evening (web only; see `volumeEvening.ts`). */
+  evenVolume: boolean;
+};
 
 /** The speeds the on-screen stepper walks through (each is clamped to what the source supports). */
 export const RATE_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
@@ -47,6 +51,7 @@ export const DEFAULT_AUDIO_PREFS: AudioUiPrefs = {
   passageLoop: 'once',
   passageShuffle: false,
   timerUnit: 'paragraph',
+  evenVolume: false,
 };
 
 export function defaultAudioPrefs(): AudioUiPrefs {
@@ -102,6 +107,7 @@ export function sanitizeAudioPrefs(raw: unknown): AudioUiPrefs {
   if (raw.passageLoop === 'once' || raw.passageLoop === 'list' || raw.passageLoop === 'passage') out.passageLoop = raw.passageLoop;
   if (raw.playerStyle === 'bar' || raw.playerStyle === 'popup') out.playerStyle = raw.playerStyle;
   if (raw.timerUnit === 'paragraph' || raw.timerUnit === 'chapter') out.timerUnit = raw.timerUnit;
+  if (typeof raw.evenVolume === 'boolean') out.evenVolume = raw.evenVolume;
 
   if (isObject(raw.phoneBatteryNoticeSeen)) {
     for (const [engine, seen] of Object.entries(raw.phoneBatteryNoticeSeen)) {

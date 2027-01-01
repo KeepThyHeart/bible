@@ -131,6 +131,8 @@
       "autoScroll": "Desplazarse al versículo que se lee",
       "continue": "Continuar con el capítulo siguiente (se detiene al final del libro)",
       "intro": "Anunciar «Libro, capítulo N» al comenzar",
+      "evenVolume": "Igualar el volumen",
+      "evenVolumeHint": "Sube el volumen de las lecturas bajas y contiene el de las altas. El versículo que se lee empieza de nuevo.",
       "storage": "Almacenamiento",
       "storageVoices": "Voces sintéticas y motor · {size}",
       "storageChapters": "Capítulos reproducidos recientemente · {size} · {count, plural, one {# capítulo} other {# capítulos}}",

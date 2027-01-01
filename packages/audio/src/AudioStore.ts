@@ -101,6 +101,8 @@ export interface AudioSystem {
   chapterText?(moduleAbbr: string, book: number, chapter: number): Promise<ReadonlyArray<{ verse: number; text: string; paragraphStart: boolean }>>;
   /** Chapters in a book (for the timer's look ahead); 0 when unknown. */
   chapterCount?(book: number): number;
+  /** Volume evening, from the next load on. Absent: this app or device cannot, and the setting is not shown. */
+  evening?: { set(on: boolean): void };
 }
 
 /**
@@ -238,6 +240,8 @@ export class AudioStore extends Store {
   /** True from the start of `play()` until `player.play()` is called: player events are ignored. */
   private preparing = false;
   private staleSource = false;
+  /** How audio is played changed while paused: whatever starts it again, it has to be loaded anew (`reloadPlayback`). */
+  private reloadPending = false;
   private readonly sessionOverride = new Map<string, AudioSourceChoice>();
   /** When each translation's availability was last asked, to throttle re-asks after a failure or an expired "no". */
   private availabilityAskedAt = new Map<string, number>();
@@ -313,6 +317,7 @@ export class AudioStore extends Store {
     this.storage = storage;
     this.prefs = loadAudioPrefs(storage === undefined ? undefined : storage);
     this.enabled = true;
+    system.evening?.set(this.prefs.evenVolume);
     const p = system.player;
     this.offPlayer = [
       p.on('state', s => this.onPlayerState(s)),
@@ -855,6 +860,7 @@ export class AudioStore extends Store {
     const seq = ++this.playSeq;
     this.cancelGate(false);
     this.staleSource = false;
+    this.reloadPending = false;
     this.preparing = true;
     system.player.setStopAfter(null);
     // The old playback must not go on sounding (or moving on to a next chapter the
@@ -1006,7 +1012,7 @@ export class AudioStore extends Store {
   }
 
   resume(): void {
-    if (this.staleSource && this.playingTabId) {
+    if ((this.staleSource || this.reloadPending) && this.playingTabId) {
       const tab = this.reader.tab(this.playingTabId);
       const current = this.system?.player.state.current;
       // `current` may still name the translation played before a change made while paused.
@@ -1188,6 +1194,8 @@ export class AudioStore extends Store {
     if (patch.source !== undefined) this.sessionOverride.clear();
     this.prefs = sanitizeAudioPrefs({ ...before, ...patch });
     saveAudioPrefs(this.prefs, this.storage === undefined ? undefined : this.storage);
+    const evening = this.prefs.evenVolume !== before.evenVolume ? this.system?.evening : undefined;
+    evening?.set(this.prefs.evenVolume);
     this.notify();
 
     if (!this.system || !this.playingTabId) return;
@@ -1205,6 +1213,16 @@ export class AudioStore extends Store {
     if (patch.source !== undefined || patch.perTranslation !== undefined || patch.voiceByEngineLang !== undefined) {
       void this.reresolve();
     }
+    if (evening) this.reloadPlayback();
+  }
+
+  /** Load what is being read again, from the verse in hand (when paused, on Resume): how it is played has changed. */
+  private reloadPlayback(): void {
+    const tab = this.playingTabId ? this.reader.tab(this.playingTabId) : undefined;
+    const current = this.system?.player.state.current;
+    if (!tab || !current || this.status === 'resolving' || this.status === 'error') return;
+    if (this.status === 'paused') { this.reloadPending = true; return; }
+    void this.startPlayback(tab, { ...current, moduleAbbr: this.playingModule ?? current.moduleAbbr });
   }
 
   /** Re-check which source plays now, and restart (or mark stale, when paused) if it changed. */
@@ -1309,6 +1327,8 @@ export class AudioStore extends Store {
     this.notice = notice;
     if (changed) this.notify();
     else this.syncListeningPlace();
+    // Started again without `resume()`: a media key, a verse picked while paused. Not from inside the player's event.
+    if (this.reloadPending && s.status === 'playing') queueMicrotask(() => { if (this.reloadPending) this.reloadPlayback(); });
   }
 
   private noticeFor(error: AudioError): AudioNotice | null {
@@ -1850,6 +1870,11 @@ export class AudioStore extends Store {
 
   // ---------------------------------------------------------------- misc
 
+  /** Whether volume evening can be offered here. */
+  get canEvenVolume(): boolean {
+    return !!this.system?.evening;
+  }
+
   /** The capabilities of the provider currently in use (speed range, voices), for the transport bar. */
   get capabilities(): AudioCapabilities | null {
     return this.resolution && this.playingModule ? this.resolution.provider.capabilities(this.playingModule) : null;
@@ -1882,6 +1907,7 @@ export class AudioStore extends Store {
     this.followTarget = null;
     this.onDeviceAvailable = false;
     this.staleSource = false;
+    this.reloadPending = false;
     this.pendingGate = null;
     this.gateResolve = null;
     // An error notice names the chapter being played; once playback is gone it would read "There is no recording of ."

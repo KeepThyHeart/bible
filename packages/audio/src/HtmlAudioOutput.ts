@@ -5,7 +5,9 @@
  * controls and `playbackRate` (with pitch preserved) for free: the browser
  * treats it as a normal media player. A Web Audio output could replace this
  * behind the same interface if gaps between synthesized verses ever prove
- * audible.
+ * audible. Only while volume evening is on does a second element, routed
+ * through an audio graph, take over for the segments that may go through one
+ * (`volumeEvening.ts`); this one never enters a graph.
  *
  * The output is deliberately dumb. It plays whatever segment it is handed and
  * reports time, end and errors; it does not know about verses, chapters, queues
@@ -13,6 +15,8 @@
  */
 
 import type { AudioError, AudioSegment, IAudioOutput } from '@bible/core/browser';
+import { canRoute, createEvenedElement } from './volumeEvening';
+import type { EvenedElement } from './volumeEvening';
 import { encodeWav } from './wav';
 
 /** How often the position is reported while playing, in milliseconds. */
@@ -51,7 +55,11 @@ export function unlockAudio(): void {
 }
 
 export class HtmlAudioOutput implements IAudioOutput {
-  private readonly el: PitchAudio;
+  /** The element in use: `plain`, or the evened one. */
+  private el: PitchAudio;
+  private readonly plain: PitchAudio;
+  private evening = false;
+  private evened: EvenedElement | null = null;
   private readonly timeListeners = new Set<(t: number) => void>();
   private readonly endedListeners = new Set<() => void>();
   private readonly errorListeners = new Set<(e: AudioError) => void>();
@@ -61,9 +69,15 @@ export class HtmlAudioOutput implements IAudioOutput {
   private _rate = 1;
   private disposed = false;
 
-  constructor(element?: HTMLAudioElement) {
-    this.el = (element ?? sharedElement ?? new Audio()) as PitchAudio;
-    if (!element) sharedElement = this.el;
+  /** `makeEvened` is a test seam. */
+  constructor(element?: HTMLAudioElement, private readonly makeEvened: () => EvenedElement = createEvenedElement) {
+    this.plain = (element ?? sharedElement ?? new Audio()) as PitchAudio;
+    this.el = this.plain;
+    if (!element) sharedElement = this.plain;
+    this.attach();
+  }
+
+  private attach(): void {
     this.el.preload = 'auto';
     this.applyRate();
     this.el.addEventListener('ended', this.handleEnded);
@@ -73,6 +87,39 @@ export class HtmlAudioOutput implements IAudioOutput {
     this.el.addEventListener('pause', this.stopTicking);
     this.el.addEventListener('seeked', this.emitTime);
     this.el.addEventListener('timeupdate', this.emitTime);
+  }
+
+  private detach(): void {
+    this.el.removeEventListener('ended', this.handleEnded);
+    this.el.removeEventListener('error', this.handleError);
+    this.el.removeEventListener('play', this.startTicking);
+    this.el.removeEventListener('playing', this.startTicking);
+    this.el.removeEventListener('pause', this.stopTicking);
+    this.el.removeEventListener('seeked', this.emitTime);
+    this.el.removeEventListener('timeupdate', this.emitTime);
+  }
+
+  /** Even the volume, from the next `load` on. What is loaded now plays on as it is. */
+  setEvening(on: boolean): void {
+    this.evening = on;
+  }
+
+  /** Change the element in use. Going back to the plain one drops the graph. */
+  private use(next: EvenedElement | null): void {
+    const el = (next?.el ?? this.plain) as PitchAudio;
+    if (el === this.el) return;
+    this.detach();
+    this.stopTicking();
+    this.el.pause();
+    this.el = el;
+    this.attach();
+    if (!next) { this.evened?.dispose(); this.evened = null; }
+  }
+
+  /** The evened element for this address, or null: evening is off, the address may not be routed, or there is no graph to be had. */
+  private evenedFor(url: string): EvenedElement | null {
+    if (!this.evening || !canRoute(url, globalThis.location?.href ?? '')) return null;
+    try { return (this.evened ??= this.makeEvened()); } catch { return null; }
   }
 
   get currentTime(): number {
@@ -94,6 +141,19 @@ export class HtmlAudioOutput implements IAudioOutput {
    * a stale segment can never start playing after the caller has moved on.
    */
   load(seg: AudioSegment): Promise<void> {
+    const evened = this.evenedFor(seg.url);
+    this.use(evened);
+    const loading = this.loadInto(seg);
+    if (!evened) return loading;
+    const token = this.loadToken;
+    return loading.catch((err: unknown) => {
+      if (token !== this.loadToken || this.disposed) throw err;
+      this.use(null); // a redirect to another origin, say: play it as it is
+      return this.loadInto(seg);
+    });
+  }
+
+  private loadInto(seg: AudioSegment): Promise<void> {
     this.cancelPendingLoad?.();
     const token = ++this.loadToken;
     const el = this.el;
@@ -134,7 +194,7 @@ export class HtmlAudioOutput implements IAudioOutput {
 
   async play(): Promise<void> {
     try {
-      await this.el.play();
+      await (this.evened?.el === this.el ? this.evened.play() : this.el.play());
     } catch (err) {
       const name = (err as { name?: string } | null)?.name;
       if (name === 'AbortError') {
@@ -182,19 +242,14 @@ export class HtmlAudioOutput implements IAudioOutput {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (sharedElement === this.el) sharedElement = null;
+    if (sharedElement === this.plain) sharedElement = null;
     this.cancelPendingLoad?.();
+    this.use(null);
     this.stopTicking();
     this.el.pause();
     this.el.removeAttribute('src');
     this.el.load();
-    this.el.removeEventListener('ended', this.handleEnded);
-    this.el.removeEventListener('error', this.handleError);
-    this.el.removeEventListener('play', this.startTicking);
-    this.el.removeEventListener('playing', this.startTicking);
-    this.el.removeEventListener('pause', this.stopTicking);
-    this.el.removeEventListener('seeked', this.emitTime);
-    this.el.removeEventListener('timeupdate', this.emitTime);
+    this.detach();
     this.timeListeners.clear();
     this.endedListeners.clear();
     this.errorListeners.clear();

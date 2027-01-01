@@ -25,6 +25,7 @@ export * from './MediaSessionBridge';
 export * from './RecordedAudioProvider';
 export * from './registries';
 export * from './sourceChoice';
+export { canEvenVolume } from './volumeEvening';
 export * from './wav';
 export * from './tts/LazyTtsEngine';
 export * from './tts/pronunciationStore';

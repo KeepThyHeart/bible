@@ -7,7 +7,8 @@
  *   on its own (the resolver's order). An unusable entry is disabled and says why underneath.
  * - Under a generated choice only: that engine's voice, its size and whether it is on the device
  *   (with Remove), and the engine select when there are two or more.
- * - The "while playing" switches (from the shared settings registry), the player style on desktop,
+ * - The "while playing" switches (from the shared settings registry), volume evening where the device
+ *   can (not on an iPhone; the desktop app does not have it), the player style on desktop,
  *   offline downloads, and clearing cached recordings when there are any.
  *
  * Speed, Repeat and Continue are on the player itself. Built from what the providers report, so a
@@ -17,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
 import { SettingsForm } from '@bible/ui';
+import type { SettingsField } from '@bible/core/browser';
 import { audioStore } from '../audioStore';
 import { useStore } from '../../../hooks/useStore';
 import { AUDIO_SETTINGS, audioStorageUsage, clearChapters, createAudioSettingsStore, formatBytes, openAudioCaches, unusableText } from '@bible/audio';
@@ -53,6 +55,11 @@ export function AudioQuickSettings({ moduleAbbr, variant }: AudioQuickSettingsPr
   useEffect(() => audioStore.subscribe(() => { void audioSettings.reload(); }), [audioSettings]);
   const toggleFields = AUDIO_SETTINGS.toFields('audio', { translate: (key, fallback) => t(key, fallback), isEnabled, values: toggleValues })
     .filter(f => !ON_PLAYER.has(f.key));
+  // Not in the shared registry, which the desktop app's settings show too.
+  const evenVolume: SettingsField[] = audioStore.canEvenVolume ? [{
+    key: 'evenVolume', propertyName: 'evenVolume', kind: 'boolean', required: false, defaultValue: false,
+    title: t('audio.settings.evenVolume'), description: t('audio.settings.evenVolumeHint'),
+  }] : [];
 
   const [usage, setUsage] = useState<AudioStorageUsage | null>(null);
   const refreshUsage = useCallback(() => {
@@ -172,10 +179,10 @@ export function AudioQuickSettings({ moduleAbbr, variant }: AudioQuickSettingsPr
       )}
 
       <SettingsForm
-        fields={toggleFields}
-        values={toggleValues}
+        fields={[...toggleFields, ...evenVolume]}
+        values={{ ...toggleValues, evenVolume: prefs.evenVolume }}
         idPrefix={`audio-quick-${variant}`}
-        onChange={(key, value) => { audioSettings.set(key, value); }}
+        onChange={(key, value) => { if (key === 'evenVolume') audioStore.setPrefs({ evenVolume: value === true }); else audioSettings.set(key, value); }}
       />
 
       <AudioOfflineChoices variant="settings" />

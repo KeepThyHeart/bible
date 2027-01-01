@@ -131,6 +131,8 @@
       "autoScroll": "Scroll to the verse being read",
       "continue": "Continue to the next chapter (stops at the end of the book)",
       "intro": "Announce “Book, chapter N” at the start",
+      "evenVolume": "Even out the volume",
+      "evenVolumeHint": "Makes quiet readings louder and holds back loud ones. The verse being read starts again.",
       "storage": "Storage",
       "storageVoices": "Speech voices and engine · {size}",
       "storageChapters": "Recently played chapters · {size} · {count, plural, one {# chapter} other {# chapters}}",

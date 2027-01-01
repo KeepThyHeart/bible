@@ -127,6 +127,14 @@ How it works, and the gotchas that were paid for:
 
 A second engine (Kokoro, phase 2) would add a `TtsEngineFactory` to the registry in `bootstrap.ts`; the settings screen, the resolver and the popover build themselves from what an engine reports, so nothing else changes. `LazyTtsEngine` answers capabilities and voice lists from the factory and site config without loading the engine.
 
+## Volume evening
+
+"Even out the volume" in the player's gear (`prefs.evenVolume`), **off by default**, web only. Readings are made about 10 dB louder and a limiter holds back what gets too loud, so quiet and loud recordings come closer together.
+
+- **Off means no audio graph.** A media element that enters a graph never leaves it, so the graph has an element of its own (`volumeEvening.ts`); the ordinary one is never routed. Turning the setting off closes the graph when the next audio loads. A change while reading loads the verse in hand again, so it is heard at once.
+- **Only the site's own audio** goes through it: blobs and files of the same origin. Audio from another origin would be silent in a graph, so it plays as it is, without evening. That includes recordings on a CDN until a copy of them is on the device. An address of ours that turns out to lead elsewhere fails to load in the graph and is then played without it.
+- **Not on iPhone or iPad**, where a graph can stop the sound when the screen locks: the setting is not shown there (`canEvenVolume()`).
+
 ## Caches and preferences
 
 | Where | What |
@@ -134,7 +142,7 @@ A second engine (Kokoro, phase 2) would add a `TtsEngineFactory` to the registry
 | Cache API `audio-manifests-v1`, `audio-chapters-v1` | manifests and recorded chapter files (recently played chapters, size-limited LRU) |
 | Cache API `tts-models-v1` | engine runtimes and voices, never expired automatically |
 | Cache API `audio-downloads-v1` | books the reader downloaded for offline listening (manifests, the playable file per chapter, the translation's `index.json`). Pinned: never evicted, read before the LRU caches, kept on "Reset app cache", removed per book by the reader. Played as blob URLs, so seeking works offline without the service worker. `navigator.storage.persist()` is asked on the first download |
-| `localStorage` `bible-audio-prefs` | source (global and per translation), voice per engine and language, speed, follow-along, auto-scroll, continue, chapter intro, battery notice seen. Validated on load. The "while playing" toggles are declared in the settings registry (`packages/audio/src/audioSettings.ts`, a port over `audioStore.prefs`) and drawn by `SettingsForm` in the player gear (continue is a toggle on the player instead) |
+| `localStorage` `bible-audio-prefs` | source (global and per translation), voice per engine and language, speed, follow-along, auto-scroll, continue, chapter intro, volume evening, battery notice seen. Validated on load. The "while playing" toggles are declared in the settings registry (`packages/audio/src/audioSettings.ts`, a port over `audioStore.prefs`) and drawn by `SettingsForm` in the player gear (continue is a toggle on the player instead) |
 
 The Cache API is used directly from the page (not through the service worker) so recordings and voices are cached whether or not the PWA is enabled; the PWA build adds routes for the same caches so seeking in a cached chapter works offline.
 
@@ -175,6 +183,7 @@ Everything below is framework-free and shared by the web and desktop apps (task 
 | `packages/audio/src/downloads/audioDownloads.ts`, `packages/audio/src/downloads/cacheDownloadStore.ts` | Per-book downloads for offline listening: `AudioDownloadsModel` (books per narrator, partial books, sizes, selection, Whole Bible warning, free-space check, run, cancel, remove), the `audio` pack installer, the app's `IAudioDownloadStore`; the web store over a pinned cache and `layeredAssetCache` |
 | `AudioPlayer.ts` | The one player: generation-guarded queue, verse events, seek, chapter end, prefetch. Rules are in its header |
 | `HtmlAudioOutput.ts` | One shared `<audio>` element behind `IAudioOutput` |
+| `volumeEvening.ts` | The second element with its gain and limiter, used only while volume evening is on (see "Volume evening") |
 | `RecordedAudioProvider.ts`, `HttpManifestSource.ts`, `CdnAudioLocator.ts` | The recorded channel and its URL scheme |
 | `packages/audio/src/tts/TtsAudioProvider.ts`, `packages/audio/src/tts/TtsChapterAudio.ts` | The speech channel: look-ahead queue, one WAV per verse |
 | `packages/audio/src/tts/WorkerTtsEngine.ts`, `packages/audio/src/tts/serveTtsWorker.ts`, `packages/audio/src/tts/ttsWorkerProtocol.ts`, `packages/audio/src/tts/LazyTtsEngine.ts` | Engine-independent worker plumbing and lazy loading |
@@ -220,6 +229,7 @@ Unit tests sit beside the code and use fakes only (`FakeManifestSource.withChapt
 - A real phone: speech real-time factor, battery use, memory with a 60 MB model plus 29 MB runtime.
 - The full Piper download and a voice other than English (`en_US-amy-low` was run end to end in headless Chrome; the phonemizer and symbol-table handling is generic, but other languages were not listened to).
 - Whether the generated speech is *intelligible*: only its length and level were checked, nobody listened.
+- Volume evening on a real phone with the screen locked, and in Safari on a Mac (the new element may need a second tap there).
 - Kokoro (phase 2) and the recording pipeline (separate work) are not built; their seams are (`TtsEngineFactory.capabilities`, `WorkerTtsEngine`, the manifest layout).
 
 ## Spike findings (A0)

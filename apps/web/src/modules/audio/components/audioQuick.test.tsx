@@ -13,7 +13,9 @@ vi.mock('react-i18next', async importOriginal => ({
 // The real Popover pulls in preact/compat, which breaks change events on the plain selects tested here.
 vi.mock('@bible/ui', () => ({
   Popover: ({ open, children }: { open: boolean; children: preact.ComponentChildren }) => (open ? <div role="dialog">{children}</div> : null),
-  SettingsForm: ({ fields }: { fields: Array<{ key: string }> }) => <div data-testid="settings-form">{fields.map(f => <span key={f.key} data-key={f.key} />)}</div>,
+  SettingsForm: ({ fields, values, onChange }: { fields: Array<{ key: string }>; values: Record<string, unknown>; onChange(key: string, value: unknown): void }) => (
+    <div data-testid="settings-form">{fields.map(f => <button key={f.key} data-key={f.key} aria-pressed={values[f.key] === true} onClick={() => onChange(f.key, values[f.key] !== true)} />)}</div>
+  ),
 }));
 
 import { audioStore } from '../audioStore';
@@ -73,6 +75,21 @@ describe('AudioQuickSettings: voice (source)', () => {
 });
 
 describe('AudioQuickSettings: the rest', () => {
+  it('volume evening is offered only where the player can do it, and starts off', async () => {
+    await start({ recordings: true });
+    render(<AudioQuickSettings moduleAbbr="KJV" variant="phone" />);
+    const field = () => screen.getByTestId('settings-form').querySelector('[data-key="evenVolume"]');
+    await waitFor(() => expect(screen.getByTestId('settings-form')).toBeTruthy());
+    expect(field()).toBeNull();
+    cleanup();
+    (audioStore as unknown as { system: { evening: unknown } }).system.evening = { set: vi.fn() };
+    render(<AudioQuickSettings moduleAbbr="KJV" variant="phone" />);
+    await waitFor(() => expect(field()?.getAttribute('aria-pressed')).toBe('false'));
+    fireEvent.click(field()!);
+    expect(audioStore.prefs.evenVolume).toBe(true);
+    await waitFor(() => expect(field()?.getAttribute('aria-pressed')).toBe('true'));
+  });
+
   it('under Generated: a speaker select for two or more voices, which writes the engine voice', async () => {
     await start({ recordings: true });
     rig.tts.voiceList = [

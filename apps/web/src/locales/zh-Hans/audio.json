@@ -131,6 +131,8 @@
       "autoScroll": "滚动到正在朗读的经节",
       "continue": "继续播放下一章（到书卷末尾停止）",
       "intro": "开始时朗读“书卷名，第 N 章”",
+      "evenVolume": "均衡音量",
+      "evenVolumeHint": "让较轻的朗读更响，并压低过响的部分。正在朗读的经文会重新开始。",
       "storage": "存储",
       "storageVoices": "合成语音和引擎 · {size}",
       "storageChapters": "最近播放的章节 · {size} · {count, plural, other {# 章}}",

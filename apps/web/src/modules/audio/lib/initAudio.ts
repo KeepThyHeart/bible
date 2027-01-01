@@ -13,7 +13,7 @@ import { moduleStore } from '../../../stores/moduleStore';
 import { audioStore } from '../audioStore';
 import { appRegistry } from '../../../host/appHost';
 import { AUDIO_DOWNLOADS_CACHE } from '@bible/audio/cacheNames';
-import { createAssetCache, createAudioSystem, createKeybindingRegistry, createPiperFactory, registerAudioShortcuts } from '@bible/audio';
+import { canEvenVolume, createAssetCache, createAudioSystem, createKeybindingRegistry, createPiperFactory, registerAudioShortcuts } from '@bible/audio';
 import { setAudioDownloadsHandle } from './downloads';
 import { FetchTransport } from '../../../assets/FetchTransport';
 import { getReadyAssetManager } from '../../../assets/webAssets';
@@ -28,6 +28,7 @@ export function initAudio(config: AudioSiteConfig, bible: IBibleDataProvider): (
   const system = createAudioSystem(config, {
     baseUrl: import.meta.env.BASE_URL,
     caches: { downloads },
+    evenVolume: canEvenVolume(),
     // Piper's runtime and voices go through the shared web asset manager into the Cache API,
     // where the worker reads them by URL.
     engineFactories: [createPiperFactory({

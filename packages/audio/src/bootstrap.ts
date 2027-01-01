@@ -51,6 +51,8 @@ export interface AudioBootstrapDeps {
     /** Downloaded books (web: the pinned `audio-downloads-v1`), read before the manifests and chapters caches. */
     downloads?: IAssetCache;
   };
+  /** Offer volume evening (the web app, where `canEvenVolume()` holds). */
+  evenVolume?: boolean;
   /** Test seams. */
   createOutput?: () => HtmlAudioOutput;
   online?: { addEventListener(type: 'online', listener: () => void): void };
@@ -141,7 +143,8 @@ export function createAudioSystem(config: AudioSiteConfig, deps: AudioBootstrapD
   (deps.online ?? window).addEventListener('online', () => resolver.invalidateNegatives());
 
   const { next, prev } = chapterNeighbours(deps.chapterCount);
-  const player = new AudioPlayer((deps.createOutput ?? (() => new HtmlAudioOutput()))(), { nextChapter: next, prevChapter: prev });
+  const output = (deps.createOutput ?? (() => new HtmlAudioOutput()))();
+  const player = new AudioPlayer(output, { nextChapter: next, prevChapter: prev });
   new MediaSessionBridge().attach(player, v => {
     const language = deps.languageOf(v.moduleAbbr);
     return {
@@ -159,5 +162,6 @@ export function createAudioSystem(config: AudioSiteConfig, deps: AudioBootstrapD
     return withIds.map(v => ({ verse: v.verse, text: v.text, paragraphStart: starts.has(v.verse_id) }));
   };
 
-  return { player, resolver, config, engines, languageOf: deps.languageOf, recordings, chapterText, chapterCount: deps.chapterCount };
+  return { player, resolver, config, engines, languageOf: deps.languageOf, recordings, chapterText, chapterCount: deps.chapterCount,
+    ...(deps.evenVolume ? { evening: { set: (on: boolean) => output.setEvening(on) } } : {}) };
 }
