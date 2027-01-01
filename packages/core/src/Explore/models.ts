@@ -3,8 +3,8 @@
  * needs a sentence ("Next review on Thursday") the model gives a structured value (`Waiting`, `UsefulNow`,
  * `DayRef`) and the page makes the words in its language.
  *
- *   homeModel()                 -> HomeModel     Working on cards (percent, what is useful now), Available cards (size line), top review line
- *   badgeModel(badge)           -> BadgeModel    size line, "to earn the patch" path, Continue, groups with section cards, stages, clear summary
+ *   homeModel()                 -> HomeModel     where Continue goes, the badges (begun, earned, not started) with their progress, reviews ready
+ *   badgeModel(badge)           -> BadgeModel    size line, what each level needs and how far along, Continue, groups with section cards, stages, clear summary
  *   sectionModel(badge, section) -> SectionModel steps grouped by stage with state, best score, resume position, held-back day
  *
  * A module without steps (older content) gives `SectionModel.legacy` (the old activity flow) and cards with
@@ -17,7 +17,10 @@ import { badgePath, nextStepOf } from './path';
 import type { BadgePath, ContinueTarget } from './path';
 import { clearSummary } from './rounds';
 import type { ClearSummary } from './rounds';
-import { awardedLevels, bestAfter, isLocked, playableSteps, summarize } from './rules';
+import { awardedLevels, bestAfter, isLocked, nextLevel, playableSteps, summarize } from './rules';
+import { badgeNeeds, lastTouched, levelNeeds } from './needs';
+import type { LevelNeeds } from './needs';
+import { stepPlace } from './places';
 import type { SectionState } from './rules';
 import type { DueReview } from './reviewRun';
 import { sectionMinutes, sizeLine } from './size';
@@ -27,7 +30,6 @@ import { isPlayableWritten } from './runSupport';
 import { planStep } from './steps';
 import { estimateStepQuestions, isMadeSection, makeStepOf } from './madeRun';
 import { isWorkingOn } from './workingOn';
-import type { HomeLists } from './workingOn';
 import { stageKey, stepKey } from './types';
 import type { BadgeDef, SectionDef, StepStage } from './types';
 import type { ExploreController, SectionFlow } from './controller';
@@ -50,41 +52,39 @@ export type Waiting =
   /** A stage that is not open yet because something before it is missing. */
   | { kind: 'stageLocked'; level: number; stage: number; reason: 'sections' | 'reviews' | 'previous' | 'level' };
 
-/** The one line under a Working on card. */
-export type UsefulNow =
-  | { kind: 'continue'; target: ContinueTarget }
-  | { kind: 'review'; count: number; minutes: number }
-  | { kind: 'wait'; waiting: Waiting }
-  | { kind: 'start' }
-  | { kind: 'done' };
-
 export interface ReviewsLine { count: number; minutes: number; items: DueReview[] }
 
-export interface WorkingCard {
+export type BadgeState = 'inProgress' | 'earned' | 'notStarted';
+
+/** One badge on Home. */
+export interface BadgeTile {
   badge: string;
-  /** 0-100: sections (60%), section reviews (20%) and badge stages (20%); parts the badge does not have are left out. */
+  /** `earned`: at least the patch. `inProgress`: something was done, no patch yet. */
+  state: BadgeState;
+  /** Highest level earned: 0 none, 1 the patch, 2 silver, 3 gold. */
+  level: number;
+  /** What the next level needs; null when all are earned. */
+  needs: LevelNeeds | null;
+  /** Toward the next level, 0-100. */
   percent: number;
-  sectionsDone: number;
-  sectionsTotal: number;
-  /** Sections begun but not finished. */
-  sectionsBegun: number;
-  useful: UsefulNow;
-  highestLevel: number;
   goingAgain: boolean;
+  difficulty?: string;
+  size: SizeLine;
 }
-export interface AvailableCard { badge: string; difficulty?: string; size: SizeLine }
-export interface EarnedCard { badge: string; highestLevel: number; goingAgain: boolean }
+
+/** Where "Continue" on Home goes: the badge worked on last that has something to do now. */
+export interface HomeContinue { badge: string; target: ContinueTarget; /** A step left part-way: questions answered and the total. */ place?: { done: number; total: number } }
 
 export interface HomeModel {
-  /** As the old Home: the three lists of badge definitions. */
-  lists: HomeLists;
   byKey: Map<string, ExploreBadge>;
+  continue: HomeContinue | null;
+  /** Nothing to continue, but something is begun: why, and when it goes on. */
+  waiting: { badge: string; waiting: Waiting } | null;
   /** "N short reviews are ready, about M minutes"; null when none. */
   reviews: ReviewsLine | null;
   testing: boolean;
-  workingOn: WorkingCard[];
-  available: AvailableCard[];
-  earned: EarnedCard[];
+  /** In the order of Home: in progress (the latest first), earned, not started. */
+  tiles: BadgeTile[];
 }
 
 export type SectionCardState = SectionState | 'locked';
@@ -111,8 +111,6 @@ export interface SectionCard {
   perfect: boolean;
   review: ReviewInfo;
   reviewsDone: number;
-  /** A section finished in the short version: its steps are offered, not required. */
-  newStepsReady: boolean;
   /** "Best after ..." advice: section keys. */
   bestAfter: string[];
   /** The section check is held back by the daily limit. */
@@ -141,6 +139,10 @@ export interface BadgeModel {
   /** Some section of the badge has steps. */
   stepped: boolean;
   path: BadgePath;
+  /** What each level needs, in order. */
+  needs: LevelNeeds[];
+  /** Toward the next level, 0-100. */
+  percent: number;
   continue: ContinueTarget | null;
   waiting: Waiting | null;
   groups: GroupModel[];
@@ -160,6 +162,7 @@ export interface BadgeModel {
 /** The string key of a made step's title: by stage and recipe; `order` reads `orderThoughts` for a list of thoughts. */
 export function titleKeyOf(step: { stage: StepStage; recipe?: string }, listType?: 'events' | 'thoughts'): { titleKey: NonNullable<StepItem['titleKey']> } | Record<string, never> {
   switch (step.stage) {
+    case 'outline': return { titleKey: listType === 'thoughts' ? 'orderThoughts' : 'order' };
     case 'understand': return { titleKey: step.recipe === 'closer' ? 'closer' : step.recipe === 'names' ? 'names' : listType === 'thoughts' ? 'orderThoughts' : 'order' };
     case 'connect': return { titleKey: 'connect' };
     case 'verses': return { titleKey: step.recipe === 'memory' ? 'memory' : 'help' };
@@ -205,7 +208,8 @@ export interface SectionModel {
   resume: { step: string; position: number; total: number; verdict: 'resume' | 'remake-made' | 'restart' } | null;
   waiting: Waiting | null;
   review: ReviewInfo;
-  newStepsReady: boolean;
+  /** Share toward the badge's next level, for the small circle. */
+  percent: number;
 }
 
 // ---------- helpers ----------
@@ -241,7 +245,7 @@ function sectionCard(c: ExploreController, def: BadgeDef, sec: SectionDef, sum: 
   if (entry) {
     const due = entry.reviews.find((r) => r.state === 'due');
     const waiting = entry.reviews.find((r) => r.state === 'waiting');
-    if (due) review = { kind: 'ready', n: due.n, minutes: sec.reviewMinutes ?? 8 };
+    if (due) review = { kind: 'ready', n: due.n, minutes: sec.reviewMinutes ?? 5 };
     else if (waiting) review = { kind: 'next', n: waiting.n, opens: dayRef(c, waiting.dueDay) };
     else if (entry.reviews.every((r) => r.state === 'done')) review = { kind: 'done' };
   }
@@ -252,7 +256,7 @@ function sectionCard(c: ExploreController, def: BadgeDef, sec: SectionDef, sum: 
     stepped, stepsDone: st.finished, stepsTotal: st.total, minutes: sectionTotalMinutes(sec),
     ...(score !== undefined ? { best: score } : {}),
     perfect: stepped && isSectionPerfect(def.key, sec, c.progress, skipped),
-    review, reviewsDone: st.reviewsDone ?? 0, newStepsReady: !!st.newStepsReady,
+    review, reviewsDone: st.reviewsDone ?? 0,
     bestAfter: bestAfter(sec, sum), checkHeld: stepped && st.state !== 'done' && checkHeld(c, def.key, sec),
   };
 }
@@ -289,26 +293,12 @@ function waitingFor(c: ExploreController, def: BadgeDef, path: BadgePath): Waiti
   return null;
 }
 
-/** 0-100 for the bar of a Working on card. */
-function percentOf(c: ExploreController, def: BadgeDef, path: BadgePath): number {
-  const lvl = def.levels.find((l) => l.level === path.level);
-  const sum = summarize(def, c.progress, { skipped: c.skippedKeys(def.key) });
-  const frac = (s: SectionDef): number => {
-    const st = sum.sections.get(s.key)!;
-    if (st.state === 'done') return 1;
-    return st.total > 0 ? Math.min(1, st.finished / st.total) : 0;
-  };
-  const required = def.sections.filter((s) => s.required);
-  const electives = def.sections.filter((s) => !s.required).map(frac).sort((a, b) => b - a).slice(0, lvl?.electives ?? 0);
-  const fracs = [...required.map(frac), ...electives];
-  const secPart = fracs.length ? fracs.reduce((a, b) => a + b, 0) / fracs.length : 0;
-  const parts: Array<[number, number]> = [[secPart, 0.6]];
-  const rev = path.items.find((i) => i.kind === 'sectionReviews');
-  if (rev && rev.kind === 'sectionReviews' && rev.total > 0) parts.push([rev.done / rev.total, 0.2]);
-  const stg = path.items.find((i) => i.kind === 'stages');
-  if (stg && stg.kind === 'stages' && stg.parts > 0) parts.push([stg.passed / stg.parts, 0.2]);
-  const w = parts.reduce((a, [, x]) => a + x, 0);
-  return Math.min(100, Math.floor((100 * parts.reduce((a, [f, x]) => a + f * x, 0)) / w));
+const needsOpts = (c: ExploreController, badge: string) => ({ testing: c.testing, tz: c.tz, skipped: c.skippedKeys(badge) });
+
+/** Toward the next level, 0-100; 100 when every level is earned. */
+export function badgePercent(c: ExploreController, def: BadgeDef): number {
+  const lvl = nextLevel(def, c.progress);
+  return lvl ? levelNeeds(def, lvl, c.progress, c.nowIso(), needsOpts(c, def.key)).percent : 100;
 }
 
 /** Continue, except a stage whose weak parts come back tomorrow (that is waiting, not a target). */
@@ -320,42 +310,40 @@ function continueOf(c: ExploreController, def: BadgeDef, path: BadgePath): Conti
   return st?.weakOpensDay !== undefined ? null : t;
 }
 
-function usefulNow(c: ExploreController, def: BadgeDef, path: BadgePath, anything: boolean, dueForBadge: DueReview[]): UsefulNow {
-  const t = continueOf(c, def, path);
-  if (t) {
-    if (t.type === 'review') return { kind: 'review', count: Math.max(1, dueForBadge.length), minutes: dueForBadge.reduce((a, r) => a + r.minutes, 0) };
-    return { kind: 'continue', target: t };
-  }
-  const w = waitingFor(c, def, path);
-  if (w) return { kind: 'wait', waiting: w };
-  return { kind: anything ? 'done' : 'start' };
-}
-
 // ---------- builders ----------
 
 export function buildHomeModel(c: ExploreController): HomeModel {
-  const { lists, byKey } = c.home();
-  const due = c.dueReviews();
+  const byKey = new Map(c.badges.map((b) => [b.def.key, b]));
   const goingAgain = (key: string) => !!c.progress.keptAwards && [...c.progress.keptAwards].some((k) => k.startsWith(`${key}/`));
-  const workingOn = lists.workingOn.map((def): WorkingCard => {
-    const path = badgePath(def, c.progress, c.nowIso(), { testing: c.testing, tz: c.tz, skipped: c.skippedKeys(def.key) });
-    const sum = summarize(def, c.progress, { skipped: c.skippedKeys(def.key) });
-    const secItem = path.items.find((i) => i.kind === 'sections');
-    const anything = clearSummary(def, c.progress).anything;
-    const forBadge = due.filter((d) => d.badge === def.key);
+  const touched = new Map(c.badges.map((b) => [b.def.key, lastTouched(b.def.key, c.progress)]));
+  const tiles = c.badges.map((b): BadgeTile => {
+    const def = b.def;
+    const level = Math.max(0, ...awardedLevels(def.key, c.progress));
+    const lvl = nextLevel(def, c.progress);
+    const needs = lvl ? levelNeeds(def, lvl, c.progress, c.nowIso(), needsOpts(c, def.key)) : null;
     return {
-      badge: def.key, percent: percentOf(c, def, path),
-      sectionsDone: secItem && secItem.kind === 'sections' ? secItem.done : 0, sectionsTotal: secItem && secItem.kind === 'sections' ? secItem.total : 0,
-      sectionsBegun: [...sum.sections.values()].filter((s) => s.state === 'inProgress').length,
-      useful: usefulNow(c, def, path, anything, forBadge),
-      highestLevel: Math.max(0, ...awardedLevels(def.key, c.progress)), goingAgain: goingAgain(def.key),
+      badge: def.key, state: level > 0 ? 'earned' : touched.get(def.key) !== undefined ? 'inProgress' : 'notStarted', level, needs, percent: needs?.percent ?? 100,
+      goingAgain: goingAgain(def.key), ...(b.difficulty ? { difficulty: b.difficulty } : {}), size: sizeLine(def),
     };
   });
-  return {
-    lists, byKey, reviews: reviewsLine(due), testing: c.testing, workingOn,
-    available: lists.available.map((def) => ({ badge: def.key, ...(byKey.get(def.key)?.difficulty ? { difficulty: byKey.get(def.key)!.difficulty } : {}), size: sizeLine(def) })),
-    earned: lists.earned.map((def) => ({ badge: def.key, highestLevel: Math.max(0, ...awardedLevels(def.key, c.progress)), goingAgain: goingAgain(def.key) })),
-  };
+  const rank = { inProgress: 0, earned: 1, notStarted: 2 } as const;
+  const at = (key: string) => touched.get(key) ?? 0;
+  tiles.sort((a, z) => rank[a.state] - rank[z.state] || (a.state === 'notStarted' ? 0 : at(z.badge) - at(a.badge)));
+  let cont: HomeContinue | null = null;
+  let waiting: HomeModel['waiting'] = null;
+  for (const key of [...touched].filter(([, t]) => t !== undefined).sort((a, z) => z[1]! - a[1]!).map(([k]) => k)) {
+    const def = byKey.get(key)!.def;
+    const path = badgePath(def, c.progress, c.nowIso(), needsOpts(c, key));
+    const target = nextLevel(def, c.progress) ? continueOf(c, def, path) : null;
+    if (target) {
+      const row = target.type === 'step' && target.resume ? stepPlace(c.progress, key, target.section, target.step) : undefined;
+      cont = { badge: key, target, ...(row?.total ? { place: { done: Math.min(row.total, new Set(row.done.map(([id]) => id)).size), total: row.total } } : {}) };
+      break;
+    }
+    const w = waitingFor(c, def, path);
+    if (w && !waiting) waiting = { badge: key, waiting: w };
+  }
+  return { byKey, continue: cont, waiting: cont ? null : waiting, reviews: reviewsLine(c.dueReviews()), testing: c.testing, tiles };
 }
 
 export function buildBadgeModel(c: ExploreController, badgeKey: string): BadgeModel | null {
@@ -388,7 +376,7 @@ export function buildBadgeModel(c: ExploreController, badgeKey: string): BadgeMo
   const kept = c.progress.keptAwards && [...c.progress.keptAwards].some((k) => k.startsWith(`${badgeKey}/`));
   return {
     badge: badgeKey, ...(b.difficulty ? { difficulty: b.difficulty } : {}), size: sizeLine(def),
-    stepped: def.sections.some((s) => !!s.steps?.length), path, continue: continueOf(c, def, path),
+    stepped: def.sections.some((s) => !!s.steps?.length), path, needs: badgeNeeds(def, c.progress, c.nowIso(), needsOpts(c, badgeKey)), percent: badgePercent(c, def), continue: continueOf(c, def, path),
     waiting: waitingFor(c, def, path), groups, loose, perfect: perfectSections(def, c.progress, skipped), stages,
     reviews: reviewsLine(forBadge), clear, working: isWorkingOn(badgeKey, c.progress), earnedLevels: awardedLevels(badgeKey, c.progress),
     round: c.progress.restarts.get(badgeKey)?.round ?? 0, goingAgain: !!kept, testing: c.testing,
@@ -406,7 +394,7 @@ export async function buildSectionModel(c: ExploreController, badgeKey: string, 
     const st = c.sectionState(badgeKey, sec);
     return {
       badge: badgeKey, section: sectionKeyName, stepped: false, legacy: flow, state: st.state, stepsDone: st.finished, stepsTotal: st.total,
-      minutes: sectionTotalMinutes(sec), perfect: false, stages: [], continue: null, resume: null, waiting: null, review: { kind: 'none' }, newStepsReady: false,
+      minutes: sectionTotalMinutes(sec), perfect: false, stages: [], continue: null, resume: null, waiting: null, review: { kind: 'none' }, percent: 0,
     };
   }
   await c.ensureSkips(badgeKey, sectionKeyName);
@@ -457,6 +445,6 @@ export async function buildSectionModel(c: ExploreController, badgeKey: string, 
     minutes: card.minutes, ...(card.best !== undefined ? { best: card.best } : {}), perfect: card.perfect,
     stages: [...byStage.entries()].map(([stage, list]) => ({ stage, steps: list })),
     continue: cont && !(held && held.key === cont.step) ? cont : null,
-    resume, waiting, review: card.review, newStepsReady: card.newStepsReady,
+    resume, waiting, review: card.review, percent: badgePercent(c, def),
   };
 }

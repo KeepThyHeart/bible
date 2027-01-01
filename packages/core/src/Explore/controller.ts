@@ -35,11 +35,15 @@ import { makeExploreItem } from './generators';
 import type { ExploreItem, ExploreTextPort, GenResult } from './generators';
 import { awardFor, planReview, scoreReview } from './review';
 import type { ReviewPlan, ReviewResult } from './review';
-import { badgeAction, nextLevel, playableActivities, readyLevel, sectionRowsWithoutSteps, sectionStatus } from './rules';
+import { badgeAction, nextLevel, playableActivities, readyLevel, sectionStatus } from './rules';
+import { carryOver } from './carryOver';
 import type { BadgeAction } from './rules';
 import type { ExploreProgressStore } from './store';
 import { activityKey, awardKey, emptyProgress, isKnownKind, sectionKey, stageKey } from './types';
-import type { ActivityDef, AwardRow, ExploreSettings, LevelNo, SectionDef } from './types';
+import type { ActivityDef, AwardRow, ExploreSettings, LevelNo, SectionDef, VerseRange } from './types';
+import { buildStudy } from './study';
+import type { StudyModel } from './study';
+import { bookOf, kjvVerseIndex } from './ranges';
 import { deviceTz } from './pacing';
 import type { TzOffset } from './pacing';
 import { isWorkingOn, homeLists } from './workingOn';
@@ -164,8 +168,7 @@ export class ExploreController implements RunHost {
   /** @internal Re-read the progress from the store. */
   async refresh(): Promise<void> {
     this.progress = await this.deps.store.load();
-    // A synced-in section row of the older activity flow is not a completion (see `sectionRowsWithoutSteps`; the row is only ignored, never deleted).
-    for (const k of sectionRowsWithoutSteps(this.badges.map((b) => b.def), this.progress)) this.progress.sections.delete(k);
+    carryOver(this.badges.map((b) => b.def), this.progress);
     this.changed();
   }
   /** @internal */
@@ -241,7 +244,7 @@ export class ExploreController implements RunHost {
         this.deps.loadBadges(language), this.deps.store.load(), this.deps.store.loadSettings(),
       ]);
       this.badges = badges; this.progress = progress; this.settings = settings;
-      for (const k of sectionRowsWithoutSteps(badges.map((b) => b.def), progress)) progress.sections.delete(k);
+      carryOver(badges.map((b) => b.def), progress);
       await this.repairAwards().catch(() => undefined);
       this.state = 'ready';
     } catch (e) {
@@ -270,7 +273,7 @@ export class ExploreController implements RunHost {
         wrote = (await this.deps.store.addAward(b.def.key, lvl.level as LevelNo, award)) || wrote;
       }
     }
-    if (wrote) this.progress = await this.deps.store.load();
+    if (wrote) { this.progress = await this.deps.store.load(); carryOver(this.badges.map((b) => b.def), this.progress); }
   }
 
   badge(key: string): ExploreBadge | undefined { return this.badges.find((b) => b.def.key === key); }
@@ -486,6 +489,24 @@ export class ExploreController implements RunHost {
     } catch {
       return [];
     }
+  }
+
+  // ---- the Study sheet ----
+  /** What the Study sheet shows for a section (`step`: the one it was opened from). Null for a section that does not exist. */
+  async studyModel(badgeKey: string, sectionKeyName: string, step?: string): Promise<StudyModel | null> {
+    const b = this.badge(badgeKey);
+    const sec = b?.def.sections.find((s) => s.key === sectionKeyName);
+    return b && sec ? buildStudy(b, sec, await this.sectionContent(badgeKey, sectionKeyName).catch(() => null), step) : null;
+  }
+  /** The verses of these ranges in the version in use, in order. Chapters that cannot be read throw. */
+  async passage(ranges: readonly VerseRange[]): Promise<ShownVerse[]> {
+    const chapters = chaptersFor({ text: this.text, translation: this.translation() });
+    const out: ShownVerse[] = [];
+    for (const r of ranges) for (const id of kjvVerseIndex([...new Set([bookOf(r.start), bookOf(r.end)])]).versesIn([r])) {
+      const v = await chapters.verse(id);
+      if (v) out.push({ id, text: v.text, rich: richOf({ id, text: v.text, ...(v.spans ? { spans: v.spans } : {}) }) });
+    }
+    return out;
   }
 
   // ---- view models ----

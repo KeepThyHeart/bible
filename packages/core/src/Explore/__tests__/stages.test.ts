@@ -63,16 +63,16 @@ describe('stepped section status', () => {
     for (const s of ['two', 'check']) p.steps.set(`${B}/a/${s}`, { at: '2026-01-02T00:00:00Z', version: 1, how: 'played' });
     expect(sectionStatus(B, a, p)).toMatchObject({ state: 'done', doneAt: '2026-01-02T00:00:00Z' });
   });
-  it('a skipped step is not required; a short-version row stays done and flags new steps', () => {
+  it('a skipped step is not required; a section row alone stays done (carryOver fills its steps)', () => {
     const p = emptyProgress();
     p.steps.set(`${B}/a/one`, { at: '2026-01-01T00:00:00Z', version: 1, how: 'played' });
     p.steps.set(`${B}/a/check`, { at: '2026-01-01T00:00:00Z', version: 1, how: 'played' });
     expect(sectionStatus(B, a, p, { skipped: new Set(['two']) })).toMatchObject({ state: 'done', total: 2 });
     const q = emptyProgress();
     q.sections.set(`${B}/a`, { at: '2025-01-01T00:00:00Z', version: 1 });
-    expect(sectionStatus(B, a, q)).toMatchObject({ state: 'done', newStepsReady: true, doneAt: '2025-01-01T00:00:00Z' });
+    expect(sectionStatus(B, a, q)).toMatchObject({ state: 'done', finished: 0, doneAt: '2025-01-01T00:00:00Z' });
     q.steps.set(`${B}/a/one`, { at: '2026-01-01T00:00:00Z', version: 1, how: 'played' });
-    expect(sectionStatus(B, a, q).newStepsReady).toBeUndefined();
+    expect(sectionStatus(B, a, q)).toMatchObject({ state: 'done', finished: 1 });
   });
   it('needsReviews turns a done section into in progress until its reviews are there', () => {
     const p = emptyProgress();

@@ -20,6 +20,31 @@ const live = (c: HTMLElement) => c.querySelector('[aria-live]')!.textContent;
 const check = () => screen.getByRole('button', { name: L.check });
 const tapAll = async (u: ReturnType<typeof userEvent.setup>, words = WORDS) => { for (const w of words) await u.click(named(w)[0]!); };
 
+describe('SlipsQuestion capitals', () => {
+  const CAP = ['In', 'the', 'beginning', 'in', 'the', 'end'];
+  it('slips that differ only in case are interchangeable', async () => {
+    const u = userEvent.setup();
+    const onAnswer = vi.fn();
+    render(<SlipsQuestion question={q({ slips: CAP, text: [{ t: 'In the beginning in the end' }] })} labels={L} onAnswer={onAnswer} seed={3} />);
+    await tapAll(u, ['in', 'the', 'beginning', 'In', 'the', 'end']);
+    await u.click(check());
+    expect(onAnswer).toHaveBeenCalledWith({ firstTry: true });
+    expect(screen.getByTestId('right-check')).toBeInTheDocument();
+  });
+
+  it('never starts in the right order, counting case-only differences as equal', () => {
+    const w = ['In', 'in'];
+    for (let seed = 0; seed < 30; seed++) {
+      const order = looseOrder(w, seed);
+      expect(order).toHaveLength(2);
+    }
+    const x = ['In', 'in', 'x'];
+    for (let seed = 0; seed < 60; seed++) {
+      expect(looseOrder(x, seed).map((i) => x[i]!.toLowerCase()).join(' ')).not.toBe('in in x');
+    }
+  });
+});
+
 describe('SlipsQuestion layout and start', () => {
   it('shows the ref, an empty line with its hint, all slips loose, never in the right order, Check disabled', () => {
     for (let seed = 0; seed < 30; seed++) {

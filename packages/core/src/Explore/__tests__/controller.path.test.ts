@@ -13,14 +13,14 @@ describe('the whole path on the fixture badge (fake clock)', () => {
   it('sections, three reviews at their days, three stages with gaps, then the award', async () => {
     const h = await harness();
     const { ctl, clock } = h;
-    expect(ctl.homeModel().available.map((c) => c.badge)).toEqual([B]);
+    expect(ctl.homeModel().tiles.map((t) => [t.badge, t.state])).toEqual([[B, 'notStarted']]);
     await ctl.workOn(B);
 
     // Day 0 (Mon 2 Mar): two sections; the model says what is useful now.
-    expect(ctl.homeModel().workingOn[0]!.useful).toMatchObject({ kind: 'continue', target: { type: 'step', section: 'a', step: 'one' } });
-    expect(ctl.homeModel().workingOn[0]!.percent).toBe(0);
+    expect(ctl.homeModel().tiles[0]!.percent).toBe(0);
     expect((await ctl.sectionModel(B, 'a'))!.continue).toEqual({ step: 'one', resume: false });
     await playSection(ctl, B, 'a');
+    expect(ctl.homeModel().tiles[0]).toMatchObject({ badge: B, state: 'inProgress' });
     expect(ctl.badgeModel(B)!.continue).toMatchObject({ type: 'step', section: 'b' });
     await playSection(ctl, B, 'b');
     expect(ctl.badgeModel(B)!.path.items.find((i) => i.kind === 'sections')).toMatchObject({ done: 2, total: 2 });
@@ -56,13 +56,13 @@ describe('the whole path on the fixture badge (fake clock)', () => {
 
     // Awarded: the badge is off Working on, and the award is stored.
     expect(h.port.rows.has(`awards\n${B}/1`)).toBe(true);
-    expect(ctl.homeModel().workingOn).toHaveLength(0);
-    expect(ctl.homeModel().earned[0]).toMatchObject({ badge: B, highestLevel: 1 });
+    expect(ctl.homeModel().tiles[0]!.needs).toMatchObject({ level: 2, earned: false }); // the next level is silver
+    expect(ctl.homeModel().tiles[0]).toMatchObject({ badge: B, state: 'earned', level: 1 });
     expect(ctl.badgeModel(B)!.earnedLevels).toEqual([1]);
 
     // A second device reads the same thing.
     const c2 = await h.another();
-    expect(c2.homeModel().earned).toHaveLength(1);
+    expect(c2.homeModel().tiles.filter((t) => t.state === 'earned')).toHaveLength(1);
     expect(c2.progress.stages.size).toBe(3);
   });
 });

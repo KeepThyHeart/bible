@@ -7,7 +7,7 @@
 //        [--skip-make-check] [--makers <module>] [--seeds 2]
 //
 //   --content <folder>   the stepped format: badges.json (explore-badges/2) + sections/<book>.<section>.json
-//                        (explore-section/4) + blanks/<book>.<section>.txt + catalogs/<book>.json (explore-catalog/1) (strict: every listed
+//                        (explore-section/5) + blanks/<book>.<section>.txt + catalogs/<book>.json (explore-catalog/1) (strict: every listed
 //                        section has exactly one file and the reverse, and every badge has its catalog). A .json
 //                        file is the older single-file format (activities, no steps).
 //   --bibles <dir>       the folder with bible_*.db (same as --modules-dir): module uuids and verse text, so the
@@ -431,11 +431,14 @@ function writeSteps(bk, s, st) {
   const d = s.step;
   (d.connected ?? []).forEach((c, i) => st.insRange.run(bk, s.key, 'connected', i, c.range[0], c.range[1]));
   d.steps.forEach((step, i) => {
-    st.insStep.run(bk, s.key, step.key, step.stage, i + 1, step.stage === 'know' ? JSON.stringify(step.range) : null, step.recipe ?? null);
+    st.insStep.run(bk, s.key, step.key, step.stage, i + 1, step.stage === 'know' ? JSON.stringify(step.range) : null, step.recipe ?? null, step.was ? JSON.stringify(step.was) : null);
     if (step.stage === 'know') st.insString.run(bk, d.lang, 'step', `${s.key}/${step.key}`, 'title', step.title);
   });
+  const groups = d.list?.groups ?? [];
+  const partOf = new Map(groups.flatMap((g) => g.items.map((k) => [k, g.key])));
+  for (const g of groups) st.insString.run(bk, d.lang, 'part', `${s.key}/${g.key}`, 'title', g.title);
   (d.list?.items ?? []).forEach((it, i) => {
-    st.insItem.run(bk, s.key, it.key, i + 1, it.verses[0], it.verses[1], it.unordered ? 1 : 0);
+    st.insItem.run(bk, s.key, it.key, i + 1, it.verses[0], it.verses[1], it.unordered ? 1 : 0, partOf.get(it.key) ?? null);
     st.insString.run(bk, d.lang, 'item', `${s.key}/${it.key}`, 'title', it.text);
   });
   (d.topics ?? []).forEach((t, i) => {
@@ -528,8 +531,8 @@ function writeDb(content, art, tmpPath, info, bibleUuids) {
     const insAct = db.prepare('INSERT INTO explore_activity (badge_key, section_key, activity_key, kind, sort_order, options) VALUES (?,?,?,?,?,?)');
     const insLevel = db.prepare('INSERT INTO explore_level (badge_key, level, electives, review_questions, review_pass, emblem_art_key, emblem_x, emblem_y) VALUES (?,?,?,?,?,?,?,?)');
     const insLevelGroup = db.prepare('INSERT INTO explore_level_group (badge_key, level, group_key, minimum) VALUES (?,?,?,?)');
-    const insStep = db.prepare('INSERT INTO explore_step (badge_key, section_key, step_key, stage, sort_order, ranges, recipe) VALUES (?,?,?,?,?,?,?)');
-    const insItem = db.prepare('INSERT INTO explore_item (badge_key, section_key, item_key, sort_order, verse_start, verse_end, unordered) VALUES (?,?,?,?,?,?,?)');
+    const insStep = db.prepare('INSERT INTO explore_step (badge_key, section_key, step_key, stage, sort_order, ranges, recipe, was) VALUES (?,?,?,?,?,?,?,?)');
+    const insItem = db.prepare('INSERT INTO explore_item (badge_key, section_key, item_key, sort_order, verse_start, verse_end, unordered, part_key) VALUES (?,?,?,?,?,?,?,?)');
     const insEntry = db.prepare('INSERT INTO explore_entry (badge_key, entry_key, type, group_key, data, verses) VALUES (?,?,?,?,?,?)');
     const insForm = db.prepare('INSERT INTO explore_entry_form (badge_key, entry_key, bible_uuid, forms) VALUES (?,?,?,?)');
     const insQuestion = db.prepare('INSERT INTO explore_question (badge_key, section_key, question_key, step_key, kind, tier, sort_order, spare, data) VALUES (?,?,?,?,?,?,?,?,?)');
@@ -578,7 +581,7 @@ function writeDb(content, art, tmpPath, info, bibleUuids) {
           if (l.emblem) addArt(l.emblem.art, EMBLEM_SIZE);
           insLevel.run(bk, l.level, l.electives, l.review?.questions ?? null, l.review?.pass ?? null, l.emblem?.art ?? null, l.emblem?.x ?? null, l.emblem?.y ?? null);
           for (const [g, m] of Object.entries(l.groupMinimums ?? {})) insLevelGroup.run(bk, l.level, g, m);
-          (l.stages ?? []).forEach((st, i) => insStage.run(bk, l.level, i + 1, st.minutes, st.mix, st.help, st.needsReviews, st.gapDays));
+          (l.stages ?? []).forEach((st, i) => insStage.run(bk, l.level, st.stage ?? i + 1, st.minutes, st.mix, st.help, st.needsReviews, st.gapDays));
           str(bk, 'level', String(l.level), 'title', l.title); str(bk, 'level', String(l.level), 'summary', l.summary);
         }
       });

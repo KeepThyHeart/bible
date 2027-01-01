@@ -1,4 +1,4 @@
-/** Round 3: a step's fixed total (carry-ins included) and one kept place per step. */
+/** A step's fixed total and one kept place per step. */
 import { describe, expect, it } from 'vitest';
 import { harness, playOut } from './controllerHarness';
 import { stepPlace } from '../places';
@@ -20,7 +20,7 @@ function rest(run: StepRun): string[] {
 }
 
 describe('fixed step total', () => {
-  it('counts the carry-ins from the first question, and misses never move the bar back or the total up', async () => {
+  it('is fixed from the first question: misses never move the bar back or the total up', async () => {
     const h = await harness();
     const one = await h.ctl.openStep(B, 'a', 'one');
     await answer(one, 5, (i) => i < 4);
@@ -28,7 +28,6 @@ describe('fixed step total', () => {
     await one.finish();
     const two = await h.ctl.openStep(B, 'a', 'two');
     const total = two.counter().total;
-    let carry = 0;
     let own = 0;
     let lastDone = 0;
     let lastPos = 0;
@@ -40,14 +39,12 @@ describe('fixed step total', () => {
       expect(c.position).toBeGreaterThanOrEqual(lastPos);
       expect(c.position).toBeLessThanOrEqual(total);
       lastDone = c.done; lastPos = c.position;
-      if (two.info()!.carry && !two.info()!.returning) carry++;
-      if (!two.info()!.carry && !two.info()!.returning) own++;
+      if (!two.info()!.returning) own++;
       // Miss every third question once: it comes back later.
       two.answer({ firstTry: !(n % 3 === 0 && !two.info()!.returning) });
       two.next();
     }
-    expect(carry).toBe(3);
-    expect(total).toBe(own + carry);
+    expect(total).toBe(own);
     expect(two.counter().done).toBe(total);
   });
 });
@@ -94,7 +91,7 @@ describe('one place per step', () => {
     const two = await h.ctl.openStep(B, 'a', 'two');
     await answer(two, 4, (i) => i === 0);
     const counter = two.counter();
-    // Step one finished with misses: a fresh run of two would now get carry-ins.
+    // Step one finished with misses: they do not enter step two.
     const one = await h.ctl.openStep(B, 'a', 'one');
     await answer(one, 5, (i) => i < 4);
     await playOut(one);

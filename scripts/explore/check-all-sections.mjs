@@ -32,7 +32,7 @@ if (!content || !bibleDir) { console.error('usage: check-all-sections.mjs <conte
 const distIndex = join(here, '..', '..', 'packages', 'core', 'dist', 'Explore', 'make');
 if (!existsSync(join(distIndex, 'preview.js'))) { console.error(`The compiled core is missing (${distIndex}/preview.js). Build it: pnpm --filter @bible/core build`); process.exit(2); }
 const { makeSection } = require(join(distIndex, 'preview.js'));
-const { STEP } = require(join(distIndex, 'recipes.js'));
+const { STEP, STEP_MOST } = require(join(distIndex, 'recipes.js'));
 
 const json = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const badges = json(join(content, 'badges.json')).badges;
@@ -172,7 +172,7 @@ for (const section of sections) {
       let res;
       try { res = makeSection({ section, badge, catalog, bible: bibles[abbr], seed, sectionTitles: titles, ...(blanks ? { blanks, fillBible: officialBible } : {}) }); } catch (e) { fail(where, `threw ${e.stack?.split('\n').slice(0, 3).join(' / ')}`); continue; }
       runs++;
-      const shown = new Map(), answers = new Map();
+      const shown = new Map(), answers = new Map(), filled = new Map(), all = new Set();
       let total = 0, made = 0;
       const verseCount = res.env.section.ranges.reduce((n, r) => n + bibles[abbr].range(r.start, r.end).length, 0) || nVerses;
       const maxShown = Math.max(3, Math.ceil(110 / Math.max(1, verseCount))), maxAnswer = verseCount < 25 ? 3 : 2;
@@ -187,6 +187,10 @@ for (const section of sections) {
           makerTotals[q.maker] = (makerTotals[q.maker] ?? 0) + 1;
           checkQuestion(where, q, section);
           const [m, a, b] = q.id.split('.');
+          // A section never asks the same again: no question twice, and a verse is filled in once outside Key verses and Review.
+          if (all.has(q.id)) fail(where, `${q.id} is asked twice`);
+          all.add(q.id);
+          if (m === 'blanks' && step.stage !== 'verses' && step.stage !== 'check') { filled.set(a, (filled.get(a) ?? 0) + 1); if (filled.get(a) > 1) fail(where, `verse ${a} is filled in ${filled.get(a)} times before the key verses`); }
           // Key verses are asked once per kind of help in the two `verses` steps: the caps of the other steps do not apply to them.
           if (step.stage !== 'verses' && ['blanks', 'number', 'place', 'topic', 'who_said'].includes(m)) {
             const v = q.verses[0];
@@ -195,8 +199,9 @@ for (const section of sections) {
           if (m === 'number') { answers.set(b, (answers.get(b) ?? 0) + 1); if (stepAns.has(b)) fail(where, `${q.id} answer twice in step ${step.key}`); stepAns.add(b); }
         }
         total += size;
-        const max = STEP.most + (step.stage === 'check' ? 1 : 0);
-        if (size < STEP.least || size > max) (size < 6 || size > max ? fail : warn)(where, `step ${step.key} has ${size} questions (${STEP.least}-${max})`);
+        const max = step.recipe === 'whole' ? 13 : STEP_MOST[step.stage];
+        const least = step.stage === 'check' ? 2 : STEP.least; // the Review's missed questions come on top
+        if (size < least || size > max) fail(where, `step ${step.key} has ${size} questions (${least}-${max})`);
         for (const [v, k] of stepShown) if (k > 3) fail(where, `verse ${v} shown ${k} times in step ${step.key}`);
       }
       for (const [v, k] of shown) if (k > maxShown) fail(where, `verse ${v} shown ${k} times (cap ${maxShown})`);

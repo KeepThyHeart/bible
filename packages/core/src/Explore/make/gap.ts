@@ -11,13 +11,16 @@ export function number(m: Maker, range: readonly VerseRange[]): ChoicePlay | nul
   for (const v0 of m.pool(range, 'number', 7)) {
     if (!m.want && ((m.stepShown.get(v0.id) ?? 0) > 0 || m.stepPrinted.has(v0.id))) continue;
     const src = m.source(v0.id);
-    if (!src || !m.pickableIn(src)) continue;
+    // Not where the same words were filled in already.
+    if (!src || !m.pickableIn(src) || (!m.want && m.filled.includes(v0.id))) continue;
     const v = src.verse;
     const here = numbersIn(v.text);
     for (const n of shuffled(here, m.rng)) {
       const key = numberKey(n.value, n.ordinal);
       const own = m.numbers.find((x) => x.key === key);
       if (!own?.verses.includes(v.id) || !m.inPart(key) || (m.want?.number && key !== m.want.number) || (m.answers.get(key) ?? 0) >= 2 || m.stepAnswers.has(key) || (n.value < 4 && !n.ordinal) || n.value < 3 || m.titleNumbers.has(n.value)) continue;
+      // The outline told it.
+      if (!m.want && m.list.some((e) => v0.id >= e.verseStart && v0.id <= e.verseEnd && numbersIn(e.text).some((x) => x.value === n.value))) continue;
       // A number of a formula ("for three transgressions, and for four") is no fact worth asking.
       if (own.verses.filter((id) => m.byId.has(id)).length >= 4) continue;
       const same = here.filter((x) => x.value === n.value && x.ordinal === n.ordinal);

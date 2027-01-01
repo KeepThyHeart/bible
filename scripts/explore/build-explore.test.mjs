@@ -410,7 +410,7 @@ test('folder: the committed synthetic content is what the generator writes', () 
 test('folder: writes steps, recipes, list, catalog, words, stages, sizes and one steps activity per section', () => {
   const { res, out } = buildFolder();
   const db = new Database(out, { readonly: true });
-  assert.equal(res.counts.explore_step, 10);
+  assert.equal(res.counts.explore_step, 8);
   assert.equal(res.counts.explore_item, 12);
   assert.equal(res.counts.explore_entry, 9);
   assert.equal(res.counts.explore_entry_form, 16);
@@ -421,13 +421,16 @@ test('folder: writes steps, recipes, list, catalog, words, stages, sizes and one
   assert.equal(res.counts.explore_blank_bible, 1);
   assert.equal(res.counts.explore_review_stage, 4);
   assert.deepEqual(db.prepare("SELECT step_key, stage, ranges, recipe FROM explore_step WHERE section_key = 'a' ORDER BY sort_order").all().map((r) => [r.step_key, r.stage, r.ranges, r.recipe]), [
+    ['order', 'outline', null, null],
     ['lantern-path', 'know', '[[1001001,1001003]]', null],
     ['river-night', 'know', '[[1001004,1001006]]', null],
-    ['order', 'understand', null, 'order'],
-    ['keys', 'verses', null, 'help'],
+    ['verses', 'verses', null, null],
     ['check', 'check', null, null],
   ]);
-  assert.equal(db.prepare("SELECT recipe FROM explore_step WHERE section_key = 'b' AND step_key = 'names'").pluck().get(), 'names');
+  assert.equal(db.prepare("SELECT recipe FROM explore_step WHERE section_key = 'b' AND step_key = 'harbor-morning'").pluck().get(), 'whole');
+  // A step that took the place of older ones lists their keys.
+  assert.equal(db.prepare("SELECT was FROM explore_step WHERE section_key = 'a' AND step_key = 'verses'").pluck().get(), '["keys"]');
+  assert.equal(db.prepare("SELECT count(*) FROM explore_step WHERE section_key = 'a' AND was IS NOT NULL").pluck().get(), 1);
   assert.equal(db.prepare("SELECT count(*) FROM pragma_table_info('explore_step') WHERE name = 'fill'").pluck().get(), 0);
   assert.deepEqual({ ...db.prepare("SELECT kind, tier, spare, data FROM explore_question WHERE question_key = 'q002' AND section_key = 'a'").get() }, { kind: 'choice', tier: 2, spare: 0, data: '{"verses":[[1001004,1001004]]}' });
   const body = JSON.parse(db.prepare("SELECT body FROM explore_question_text WHERE section_key = 'a' AND question_key = 'q001' AND lang = 'en'").pluck().get());
@@ -450,7 +453,7 @@ test('folder: writes steps, recipes, list, catalog, words, stages, sizes and one
   assert.deepEqual(db.prepare('SELECT section_key, quote_key, whole FROM explore_quote ORDER BY section_key').all().map((r) => `${JSON.stringify(r.section_key)}:${r.quote_key}:${r.whole}`), ['"":s1001003:0', '"a":s1001003:1']);
   assert.equal(db.prepare("SELECT text FROM explore_quote_text WHERE section_key = '' AND bible_uuid = ?").pluck().get(BSB_UUID), 'Bring the jars of oil here at once');
   assert.deepEqual(db.prepare('SELECT level, stage, minutes, mix, help, needs_reviews, gap_days FROM explore_review_stage ORDER BY level, stage').all().map((r) => Object.values(r).join(',')),
-    ['1,1,6,sections,tap,1,0', '1,2,8,mixed,more,2,2', '1,3,10,book,none,3,2', '2,1,8,star,none,3,0']);
+    ['1,1,6,sections,tap,1,0', '1,2,8,mixed,more,2,2', '1,3,10,book,none,3,2', '2,4,8,star,none,3,0']);
   assert.equal(db.prepare("SELECT text FROM explore_string WHERE scope = 'section' AND item = 'b' AND field = 'title'").pluck().get(), 'The harbor at dawn');
   // An older app reads one activity of an unknown kind per section, and so shows "Needs a newer version of the app".
   assert.deepEqual(db.prepare('SELECT section_key, activity_key, kind FROM explore_activity ORDER BY section_key').all().map((r) => `${r.section_key}:${r.activity_key}:${r.kind}`), ['a:steps:steps', 'b:steps:steps']);
@@ -459,15 +462,17 @@ test('folder: writes steps, recipes, list, catalog, words, stages, sizes and one
 });
 
 test('folder: a long list gives an even choice of six points, the first and last included, none unordered', () => {
-  const { out } = buildFolder((f) => {
+  const { out, errors } = buildFolder((f) => {
     const a = sec(f, 'a');
     a.passages = [[1001001, 1001012]]; f.badges.badges[0].sections[0].passages = [[1001001, 1001012]];
-    a.steps[1].range = [[1001004, 1001012]];
+    a.steps[2].range = [[1001004, 1001012]];
     a.list.items = Array.from({ length: 12 }, (_, i) => ({ key: `e${String(i + 1).padStart(2, '0')}`, text: `Line ${i + 1} of the invented tale`, verses: [1001001 + i, 1001001 + i], ...(i === 5 ? { unordered: true } : {}) }));
+    a.list.groups = [0, 1, 2, 3].map((g) => ({ key: `g${g + 1}`, title: ['Jars and oil', 'Bread and bridge', 'Hill and lamp', 'Boat and harbor'][g], items: [0, 1, 2].map((k) => `e${String(g * 3 + k + 1).padStart(2, '0')}`) }));
     a.keyVerses = [[1001001, 1001001], [1001003, 1001003], [1001012, 1001012]];
     a.questions = a.questions.filter((q) => q.step !== 'check' && q.step !== 'river-night').concat([]);
     a.quotes = []; a.people = {};
   }, { versesOf: undefined, verseText: undefined, bibles: undefined });
+  assert.deepEqual(errors.map((e) => e.message), []);
   const db = new Database(out, { readonly: true });
   assert.deepEqual(db.prepare("SELECT point_key FROM explore_point WHERE section_key = 'a' ORDER BY sort_order").pluck().all(), ['e01', 'e03', 'e05', 'e08', 'e10', 'e12']);
   assert.equal(db.prepare("SELECT unordered FROM explore_item WHERE item_key = 'e06'").pluck().get(), 1);
@@ -483,17 +488,17 @@ test('folder: the make check runs every section in each version with two seeds, 
   assert.doesNotMatch(res.notes.join('\n'), /was not run/);
 });
 
-test('check: a step that yields under six questions refuses the module', () => {
-  failsWith(buildFolder(null, { makers: stubMakers(10, (steps, ctx) => { if (only(ctx)) steps[1].questions[0].count = 5; }) }), 'section-made', { section: 'a', reason: 'only 5 questions can be made' });
+test('check: a step that yields under four questions refuses the module', () => {
+  failsWith(buildFolder(null, { makers: stubMakers(10, (steps, ctx) => { if (only(ctx)) steps[1].questions[0].count = 3; }) }), 'section-made', { section: 'a', reason: 'only 3 questions can be made' });
 });
 test('check: a made question with fewer than four different choices refuses the module', () => {
   failsWith(buildFolder(null, { makers: stubMakers(10, (steps, ctx) => { if (only(ctx)) steps[0].questions[0].choices = ['x', 'X', 'y', 'z']; }) }), 'section-made', { reason: 'two choices are the same' });
   failsWith(buildFolder(null, { makers: stubMakers(10, (steps, ctx) => { if (only(ctx)) steps[0].questions[0].choices = ['x', 'y', 'z']; }) }), 'section-made', { reason: 'has 3 choices' });
 });
-test('check: a thin step (6 or 7 questions) only warns', () => {
-  const { errors, res } = buildFolder(null, { makers: stubMakers(10, (steps) => { steps[1].questions[0].count = 7; }) });
+test('check: a thin step (4 or 5 questions) only warns', () => {
+  const { errors, res } = buildFolder(null, { makers: stubMakers(10, (steps) => { steps[1].questions[0].count = 5; }) });
   assert.deepEqual(errors, []);
-  assert.ok(res.warnings.some((w) => w.code === 'section-made-warning' && /only 7 questions/.test(w.message)));
+  assert.ok(res.warnings.some((w) => w.code === 'section-made-warning' && /only 5 questions/.test(w.message)));
 });
 test('check: makers that are not built skip the rule with the reason, and the build still passes', async () => {
   const none = await loadMakers({ path: join(tmp, 'no-such-makers.mjs') });
@@ -531,7 +536,7 @@ test('folder: writes the official version, blanks with slips, topics with their 
   assert.deepEqual({ ...m }, { kind: 'match', data: '{"verses":[[1001001,1001004]]}' });
   assert.deepEqual(JSON.parse(db.prepare("SELECT body FROM explore_question_text WHERE question_key = 'm01' AND section_key = 'a'").pluck().get()), { pairs: [['Mira', 'Fills the oil jars'], ['Tomas', 'Carries bread'], ['Perrin', 'Climbs the hill']], why: 'Each one has a task.' });
   assert.equal(db.prepare("SELECT data FROM explore_question WHERE question_key = 'q002' AND section_key = 'b'").pluck().get(), '{"verses":[[1001011,1001011]],"explain":true}');
-  assert.equal(db.prepare("SELECT version_number FROM schema_version").pluck().get(), '0.3.0');
+  assert.equal(db.prepare("SELECT version_number FROM schema_version").pluck().get(), '0.4.0');
   db.close();
 });
 
@@ -625,12 +630,12 @@ test('check: badges.json is missing, has no badges or the wrong format', () => {
 });
 test('check: each section file passes the section rules, and the error names badge, section and the item', () => {
   failsWith(buildFolder((f) => { sec(f, 'a').questions[0].wrong = ['x', 'y']; }), 'section-file', { section: 'a', reason: 'question q001: needs exactly three wrong choices' });
-  failsWith(buildFolder((f) => { sec(f, 'a').format = 'explore-section/2'; }), 'section-file', { section: 'a', reason: 'not "explore-section/4"' });
-  failsWith(buildFolder((f) => { sec(f, 'a').list.items = sec(f, 'a').list.items.slice(0, 3); }), 'section-file', { section: 'a', reason: 'list: 3 items; six or more are needed' });
+  failsWith(buildFolder((f) => { sec(f, 'a').format = 'explore-section/2'; }), 'section-file', { section: 'a', reason: 'not "explore-section/5"' });
+  failsWith(buildFolder((f) => { sec(f, 'a').list.items = sec(f, 'a').list.items.slice(0, 3); delete sec(f, 'a').list.groups; }), 'section-file', { section: 'a', reason: 'list: 3 items; six or more are needed' });
   assert.ok(buildFolder((f) => { sec(f, 'a').list.items[3].verses = [1001002, 1001002]; }).errors.some((e) => /item e04: comes before e03 in the text/.test(e.message)));
-  failsWith(buildFolder((f) => { delete sec(f, 'a').steps[2].recipe; }), 'section-file', { section: 'a', reason: 'step order: recipe must be' });
-  failsWith(buildFolder((f) => { sec(f, 'b').steps[1].range = [[1001011, 1001012]]; }), 'section-file', { section: 'b', reason: 'no know step covers 1 verses, from 1:10' });
-  failsWith(buildFolder((f) => { sec(f, 'a').steps[1].range = [[1001003, 1001006]]; }), 'section-file', { section: 'a', reason: 'two know steps cover 1:3' });
+  failsWith(buildFolder((f) => { sec(f, 'a').steps[0].recipe = 'order'; }), 'section-file', { section: 'a', reason: 'the only recipe is "whole"' });
+  failsWith(buildFolder((f) => { sec(f, 'b').steps[0].range = [[1001007, 1001009], [1001011, 1001012]]; }), 'section-file', { section: 'b', reason: 'no know step covers 1 verses, from 1:10' });
+  failsWith(buildFolder((f) => { sec(f, 'a').steps[2].range = [[1001003, 1001006]]; }), 'section-file', { section: 'a', reason: 'two know steps cover 1:3' });
   failsWith(buildFolder((_f, b) => { b.sections[0].passages = [[1001001, 1001005]]; }), 'section-file', { section: 'a', reason: 'passages: differ from badges.json' });
   failsWith(buildFolder((f) => { sec(f, 'a').quotes[0].speaker = 'nobody'; }), 'section-file', { section: 'a', reason: 'speaker "nobody" has no name in people' });
 });
@@ -686,8 +691,8 @@ test('check: a catalog version needs a Bible module uuid (a warning, its forms l
 });
 
 // --- stages ----------------------------------------------------------------------------------------------------
-test('check: stages run 1, 2, 3 in order', () => {
-  failsWith(buildFolder((_f, b) => { b.levels[0].stages[1].stage = 3; }), 'stages-order', { reason: 'position 2 says stage 3' });
+test('check: stage numbers rise', () => {
+  failsWith(buildFolder((_f, b) => { b.levels[0].stages[1].stage = 1; }), 'stages-order', { reason: 'position 2 says stage 1' });
 });
 test('check: at most three stages', () => {
   failsWith(buildFolder((_f, b) => { b.levels[0].stages.push({ ...b.levels[0].stages[2] }); }), 'stages-count', { reason: 'at most 3' });
@@ -696,7 +701,7 @@ test('check: needsReviews never falls', () => {
   failsWith(buildFolder((_f, b) => { b.levels[0].stages[2].needsReviews = 1; }), 'stage-reviews-fall', { reason: 'lower than the stage before (2)' });
 });
 test('check: a star level has one stage', () => {
-  failsWith(buildFolder((_f, b) => { b.levels[1].stages.push({ minutes: 8, mix: 'star', help: 'none', needsReviews: 3, gapDays: 0 }); }), 'stages-star', { reason: 'exactly one stage' });
+  failsWith(buildFolder((_f, b) => { b.levels[1].stages.push({ stage: 5, minutes: 8, mix: 'star', help: 'none', needsReviews: 3, gapDays: 0 }); }), 'stages-star', { reason: 'exactly one stage' });
 });
 test('check: every level has stages', () => {
   failsWith(buildFolder((_f, b) => { delete b.levels[1].stages; }), 'stages-missing', { reason: 'level 2: no review stages' });
@@ -708,9 +713,9 @@ test('check: stage mix, help, minutes and gap are valid', () => {
   failsWith(buildFolder((_f, b) => { b.levels[0].stages[0].gapDays = -1; }), 'stage-gap', { reason: 'gapDays' });
 });
 test('check: enough different questions for each stage (counted from what the makers make)', () => {
-  // The stand-in makers make 50 questions a section; level 1 covers two sections: 100. 2.4 a minute: 42 minutes need 101.
-  failsWith(buildFolder((_f, b) => { b.levels[0].stages[2].minutes = 42; }, { makers: stubMakers(10) }), 'stage-pool', { reason: '42 minutes need about 101 different questions' });
-  assert.deepEqual(buildFolder((_f, b) => { b.levels[0].stages[2].minutes = 41; }, { makers: stubMakers(10) }).errors, []);
+  // The stand-in makers make 10 questions a step: 50 in section a, 30 in b. 1.8 a minute: 45 minutes need 81.
+  failsWith(buildFolder((_f, b) => { b.levels[0].stages[2].minutes = 45; }, { makers: stubMakers(10) }), 'stage-pool', { reason: '45 minutes need about 81 different questions' });
+  assert.deepEqual(buildFolder((_f, b) => { b.levels[0].stages[2].minutes = 44; }, { makers: stubMakers(10) }).errors, []);
   // Without makers the pools cannot be counted: skipped (with a note), never guessed.
   assert.deepEqual(buildFolder((_f, b) => { b.levels[0].stages[2].minutes = 400; }).errors, []);
 });
@@ -806,7 +811,7 @@ test('CLI: builds a folder with no Bible text (rules that need it skipped, with 
   const r = spawnSync(process.execPath, [CLI, '--content', SYNTHETIC, '--art', fixtureArt, '--out', out, ...CLI_UUIDS], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /size: kth\.fixture: patch \d+\.\d h \(.+\), about \d+ weeks?; silver \d+ h/);
-  assert.match(r.stdout, /"explore_step":10/);
+  assert.match(r.stdout, /"explore_step":8/);
   assert.match(r.stderr, /No Bible text given/);
   assert.ok(existsSync(out));
 });
@@ -824,7 +829,7 @@ test('CLI: --bibles gives Bible text and uuids, and --makers runs the make check
   assert.equal(new Database(out, { readonly: true }).prepare("SELECT count(*) FROM explore_entry_form").pluck().get(), 16);
   const thin = spawnSync(process.execPath, args.map((x) => (x === out ? join(tmp, 'cli-bibles-thin', 'e.db') : x)), { encoding: 'utf8', env: { ...process.env, THIN: '1' } });
   assert.notEqual(thin.status, 0);
-  assert.match(thin.stderr, /badge "kth\.fixture", section "a": BSB step river-night: only 3 questions can be made/);
+  assert.match(thin.stderr, /badge "kth\.fixture", section "a": BSB step lantern-path: only 3 questions can be made/);
 });
 test('CLI: --skip-make-check leaves the rule out on purpose and says so', () => {
   const out = join(tmp, 'cli-skip', 'e.db');

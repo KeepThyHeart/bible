@@ -1,64 +1,59 @@
 /**
- * One step run as a state machine (design sections 3 and 4). Pure and seeded: the same inputs and
- * the same answers always give the same questions in the same order, so a reload can replay the
- * stored answers (`restore`) and continue exactly where the run stopped.
+ * One step run as a state machine. Pure and seeded: the same inputs and the same answers always give the same
+ * questions in the same order, so a reload can replay the stored answers (`restore`) and continue exactly where the
+ * run stopped.
  *
- * Answers: `answer({ firstTry })` reports one presentation of a question. `firstTry: true` means
- * right with no wrong pick or word on the way; `false` means it was missed (a blanks verse with a
- * wrong word counts as missed). A miss returns the question later, reshuffled.
+ * Answers: `answer({ firstTry, studied? })` reports one presentation of a question. `firstTry: true` means right with no
+ * wrong pick or word on the way; `false` means it was missed (a verse finished after a wrong letter counts as missed). A missed
+ * question comes back later, reshuffled, until it is right. One answered with the Study sheet open (`studied`) counts as right
+ * and comes back once. The run ends when every question was right.
  *
- * Counter: `counter()` = { position, total, done }. `total` is fixed when the run opens: the step's own
- * questions plus its carry-ins (the mixed-in review questions). `position` is how many distinct questions
- * have been shown so far, including the current one when it is shown the first time; `done` how many
- * distinct questions were answered. Returns and "a few more" repeats move neither, so "7 of 13" and
- * the bar never go backwards and the total never grows.
+ * Counter: `counter()` = { position, total, done }. `total` is fixed when the run opens. `position` is how many distinct
+ * questions have been shown so far, including the current one when it is shown the first time; `done` how many distinct questions were
+ * answered. Questions that come back move neither, so "7 of 10" and the bar never go backwards.
  */
 import type { PlayAnswer, PlayQuestion } from '../play';
-import type { ResumeRow } from '../types';
+import type { DoneList, ResumeRow } from '../types';
 import { mulberry32, seedFrom, shuffled, type Rng } from '../../Exercises/rng';
 import { composeRun } from './composer';
 
-export type StepPhase = 'main' | 'more' | 'done';
+export type StepPhase = 'main' | 'done';
 
 export const RETURN_GAP = 4; // other questions between a miss and its return
-export const MAX_RETURNS = 2;
-export const PASS_SHARE = 0.8;
 
 export interface SessionOptions {
   stepKey: string;
   seed: number;
   own: PlayQuestion[];
-  /** Questions missed in earlier steps of the section (up to three are used). */
-  carry?: PlayQuestion[];
-  /** A fresh version of a returning question (blanks: other words hidden). `attempt` is 1 or 2. */
+  /** Ask them in the order given. */
+  keep?: boolean;
+  /** A fresh version of a returning question (blanks: other words hidden). `attempt` counts from 1. */
   regenerate?: (q: PlayQuestion, attempt: number, rng: Rng) => PlayQuestion | null;
   /** Answers of an earlier run of the same session: the `done` list of a resume row. */
-  restore?: Array<[string, 0 | 1]>;
-  /** Free practice: nothing goes on the carry list. */
+  restore?: DoneList;
+  /** Free practice: no misses are reported. */
   replay?: boolean;
 }
 
 export interface Feedback { right: boolean; returnsLater: boolean }
 
 export interface StepResult {
-  /** Own questions right on the first try (first presentation only). */
+  /** Questions right on the first try (first presentation only). */
   ownRight: number;
-  /** Own questions shown at least once. */
+  /** Questions shown at least once. */
   ownAsked: number;
-  /** Whole percent, rounded down: ownRight / ownAsked. Returns, carry-ins and "a few more" never raise it. */
+  /** Whole percent, rounded down: ownRight / ownAsked. A question that comes back never raises it. */
   score: number;
   perfect: boolean;
-  /** Carry-in questions shown. */
-  carryAnswered: string[];
-  /** Missed on the first try, own and carry-in (empty in a replay): the new carry list. */
+  /** Missed on the first try (empty in a replay). */
   missedIds: string[];
-  /** Right on the first try, own and carry-in. */
+  /** Right on the first try. */
   rightIds: string[];
 }
 
-export interface Snapshot { done: Array<[string, 0 | 1]>; position: number }
+export interface Snapshot { done: DoneList; position: number }
 
-interface Entry { id: string; own: boolean; base: PlayQuestion; q: PlayQuestion; misses: number; seen: boolean; /** The remade question for the return, shown only once it comes up again (not while the miss is on screen). */ next?: PlayQuestion }
+interface Entry { id: string; base: PlayQuestion; q: PlayQuestion; misses: number; seen: boolean; studied: boolean; /** The remade question for the return, shown only once it comes up again (not while the miss is on screen). */ next?: PlayQuestion }
 
 function hashId(id: string): number {
   let h = 0;
@@ -78,17 +73,12 @@ export class StepSession {
   readonly replay: boolean;
   private seed: number;
   private regenerate?: SessionOptions['regenerate'];
-  private entries = new Map<string, Entry>();
-  private order: Entry[] = []; // own entries in composed order
-  private carried: Entry[] = []; // carry-in entries
-  private queue: Entry[] = [];
+  private entries: Entry[];
+  private queue: Entry[];
   private cur: Entry | null = null;
   private answered = false;
-  private _phase: StepPhase = 'main';
-  private need: number;
-  private rightOnce = new Set<string>();
   private first = new Map<string, boolean>();
-  private done: Array<[string, 0 | 1]> = [];
+  private done: DoneList = [];
   private ownInput: string[];
 
   constructor(o: SessionOptions) {
@@ -97,54 +87,42 @@ export class StepSession {
     this.replay = !!o.replay;
     this.regenerate = o.regenerate;
     this.ownInput = o.own.map((q) => q.id);
-    const run = composeRun({ own: o.own, carry: o.carry, seed: o.seed });
-    for (const it of run) {
-      const e: Entry = { id: it.q.id, own: !it.carry, base: it.q, q: it.q, misses: 0, seen: false };
-      this.entries.set(e.id, e);
-      this.queue.push(e);
-      if (e.own) this.order.push(e); else this.carried.push(e);
-    }
-    this.need = Math.ceil(PASS_SHARE * this.order.length);
+    this.entries = composeRun({ own: o.own, seed: o.seed, keep: o.keep }).map((q) => ({ id: q.id, base: q, q, misses: 0, seen: false, studied: false }));
+    this.queue = this.entries.slice();
     this.advance();
-    for (const [id, v] of o.restore ?? []) this.replayAnswer(id, v === 1);
+    for (const [id, v] of o.restore ?? []) this.replayAnswer(id, v);
   }
 
-  get phase(): StepPhase { return this._phase; }
+  get phase(): StepPhase { return this.cur ? 'main' : 'done'; }
 
   /** The question to show, or null when the step is done. */
   current(): PlayQuestion | null { return this.cur ? this.cur.q : null; }
 
-  /** What the current question is: an own question, a carry-in, or one coming back. */
-  info(): { own: boolean; returning: boolean; carry: boolean } | null {
-    return this.cur ? { own: this.cur.own, returning: this.cur.misses > 0, carry: !this.cur.own } : null;
-  }
+  /** `returning`: the current question was shown before in this run. */
+  info(): { returning: boolean } | null { return this.cur ? { returning: this.cur.misses > 0 || this.cur.studied } : null; }
 
   counter(): { position: number; total: number; done: number } {
-    const seen = this.order.filter((e) => e.seen).length + this.carried.filter((e) => e.seen).length;
-    return { position: seen + (this.cur && !this.cur.seen ? 1 : 0), total: this.order.length + this.carried.length, done: seen };
+    const seen = this.entries.filter((e) => e.seen).length;
+    return { position: seen + (this.cur && !this.cur.seen ? 1 : 0), total: this.entries.length, done: seen };
   }
 
-  /** Own question ids in the order given, and the carry-in ids: stored so a resume rebuilds the same run. */
-  runIds(): { ids: string[]; carry: string[] } { return { ids: this.ownInput.slice(), carry: this.carried.map((e) => e.id) }; }
+  /** Question ids in the order given: stored so a resume rebuilds the same run. */
+  runIds(): string[] { return this.ownInput.slice(); }
 
   answer(a: PlayAnswer): Feedback {
     const e = this.cur;
     if (!e || this.answered) return { right: false, returnsLater: false };
     this.answered = true;
     const right = a.firstTry;
+    const again = right && !!a.studied && !e.studied;
     if (!e.seen) this.first.set(e.id, right);
     e.seen = true;
-    this.done.push([e.id, right ? 1 : 0]);
-    if (right) {
-      if (e.own) this.rightOnce.add(e.id);
-      if (this._phase === 'more' && this.rightOnce.size >= this.need) this.queue = this.queue.filter((x) => x.misses > 0);
-      return { right: true, returnsLater: false };
-    }
-    e.misses++;
-    if (e.misses > MAX_RETURNS) return { right: false, returnsLater: false };
+    this.done.push([e.id, right ? (again ? 2 : 1) : 0]);
+    if (right && !again) return { right: true, returnsLater: false };
+    if (again) e.studied = true; else e.misses++;
     e.next = this.refresh(e);
     this.queue.splice(Math.min(RETURN_GAP, this.queue.length), 0, e);
-    return { right: false, returnsLater: true };
+    return { right, returnsLater: true };
   }
 
   /** Moves on after an answer. Without an answer it does nothing. */
@@ -159,75 +137,53 @@ export class StepSession {
   }
 
   result(): StepResult {
-    let ownRight = 0, ownAsked = 0;
-    const carryAnswered: string[] = [], rightIds: string[] = [];
-    for (const [id, ok] of this.first) {
-      const e = this.entries.get(id)!;
-      if (e.own) { ownAsked++; if (ok) ownRight++; } else carryAnswered.push(id);
-      if (ok) rightIds.push(id);
-    }
-    const score = ownAsked === 0 ? 0 : Math.floor((100 * ownRight) / ownAsked);
+    const ownAsked = this.first.size;
+    const rightIds = [...this.first].filter(([, ok]) => ok).map(([id]) => id);
+    const ownRight = rightIds.length;
     return {
-      ownRight, ownAsked, score,
-      perfect: ownAsked > 0 && ownAsked === this.order.length && ownRight === ownAsked,
-      carryAnswered, missedIds: this.missedFirstTry(), rightIds,
+      ownRight, ownAsked, score: ownAsked === 0 ? 0 : Math.floor((100 * ownRight) / ownAsked),
+      perfect: ownAsked > 0 && ownAsked === this.entries.length && ownRight === ownAsked,
+      missedIds: this.missedFirstTry(), rightIds,
     };
   }
 
-  snapshot(): Snapshot { return { done: this.done.map(([id, v]) => [id, v] as [string, 0 | 1]), position: this.counter().position }; }
+  snapshot(): Snapshot { return { done: this.done.map(([id, v]) => [id, v] as DoneList[number]), position: this.counter().position }; }
 
   /** The row to store after each answer. */
   toResumeRow(meta: { at: string; revision: number; bible: string; test?: true }): ResumeRow {
-    const { ids, carry } = this.runIds();
     return {
       at: meta.at, step: this.stepKey, seed: this.seed, revision: meta.revision, bible: meta.bible, done: this.snapshot().done, ...(meta.test ? { test: true as const } : {}),
-      ids, carry, total: this.counter().total,
+      ids: this.runIds(), total: this.counter().total,
     };
   }
 
   // ---------- internals ----------
 
   private refresh(e: Entry): PlayQuestion {
-    const rng = mulberry32(seedFrom(this.seed, hashId(e.id), e.misses));
-    const made = this.regenerate?.(e.base, e.misses, rng) ?? null;
+    const rng = mulberry32(seedFrom(this.seed, hashId(e.id), e.misses + (e.studied ? 97 : 0)));
+    const made = this.regenerate?.(e.base, Math.max(1, e.misses), rng) ?? null;
     return made ?? reshuffle(e.base, rng);
   }
 
   private advance(): void {
     this.answered = false;
-    if (this.queue.length === 0) {
-      if (this.rightOnce.size >= this.need) { this.cur = null; this._phase = 'done'; return; }
-      this._phase = 'more';
-      const open = this.order.filter((e) => !this.rightOnce.has(e.id));
-      for (const e of open) e.misses = 0;
-      this.queue = open;
-    }
     this.cur = this.queue.shift() ?? null;
-    if (!this.cur) { this._phase = 'done'; return; }
-    if (this.cur.next) { this.cur.q = this.cur.next; delete this.cur.next; }
+    if (this.cur?.next) { this.cur.q = this.cur.next; delete this.cur.next; }
   }
 
-  private replayAnswer(id: string, right: boolean): void {
-    if (this._phase === 'done') return;
-    if (this.cur?.id !== id) {
+  private replayAnswer(id: string, v: 0 | 1 | 2): void {
+    if (!this.cur) return;
+    if (this.cur.id !== id) {
       const at = this.queue.findIndex((e) => e.id === id);
       if (at < 0) return; // gone from the content: its answer is dropped
       const e = this.queue.splice(at, 1)[0]!;
-      if (this.cur) this.queue.unshift(this.cur);
+      this.queue.unshift(this.cur);
       this.cur = e;
       if (e.next) { e.q = e.next; delete e.next; }
     }
-    this.answer({ firstTry: right });
+    this.answer({ firstTry: v !== 0, ...(v === 2 ? { studied: true } : {}) });
     this.next();
   }
-}
-
-/** The carry list after a step: earlier carry-ins that were right on the first try leave it, new misses join. */
-export function updateCarryList(prev: string[], r: StepResult): string[] {
-  const gone = new Set(r.rightIds);
-  const out = prev.filter((id) => !gone.has(id));
-  for (const id of r.missedIds) if (!out.includes(id)) out.push(id);
-  return out;
 }
 
 export type ResumeVerdict = 'resume' | 'remake-made' | 'restart';

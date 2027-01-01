@@ -162,7 +162,7 @@ export function sectionMisses(h: RunHost, badge: string, section: string): Map<s
 export const seedOfSection = (badge: string, section: string): number => hashId(`${badge}/${section}`);
 
 /** Questions in 10 minutes: reviews and stages are sized by time at this pace. */
-export const QUESTIONS_PER_10_MINUTES = 24;
+export const QUESTIONS_PER_10_MINUTES = 18;
 export const questionsFor = (minutes: number): number => Math.max(1, Math.round((QUESTIONS_PER_10_MINUTES * minutes) / 10));
 
 export interface DrawOptions {

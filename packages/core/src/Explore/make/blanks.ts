@@ -727,9 +727,9 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, helpIn: B
     return marks.some((k) => k.weight === 3 && /^\p{Lu}/u.test(k.word)) ? 0 : 1;
   };
   const order = pool ? candidates : shuffled(candidates, m.rng).sort((a, b) =>
-    names(a.id) - names(b.id) || free(b.id).length - free(a.id).length || ((m.stepShown.get(a.id) ?? 0) - (m.stepShown.get(b.id) ?? 0)) || ((m.shown.get(a.id) ?? 0) - (m.shown.get(b.id) ?? 0)));
+    names(a.id) - names(b.id) || m.crowd(a.id) - m.crowd(b.id) || free(b.id).length - free(a.id).length || ((m.stepShown.get(a.id) ?? 0) - (m.stepShown.get(b.id) ?? 0)) || ((m.shown.get(a.id) ?? 0) - (m.shown.get(b.id) ?? 0)));
   for (const v of order) {
-    if (m.stepContext.has(v.id) && !m.want) continue;
+    if ((m.stepContext.has(v.id) || (!pool && (m.noAsk.has(v.id) || (m.noRepeat && m.repeats(v.id))))) && !m.want) continue;
     const open = free(v.id);
     for (const n of wantVariant ? [wantVariant] : open) {
       if (!multi && n !== 1) continue;
@@ -738,6 +738,7 @@ export function blanksQ(m: Maker, range: readonly VerseRange[] | null, helpIn: B
       const q = buildBlanks(m, v.id, help, n);
       if (!q) continue;
       m.used.add(usedKey(help, v.id, n));
+      m.filled.push(v.id);
       for (const c of [q.before, q.after]) if (c) m.stepContext.add(c.id);
       m.shown.set(v.id, (m.shown.get(v.id) ?? 0) + 1);
       m.stepShown.set(v.id, (m.stepShown.get(v.id) ?? 0) + 1);

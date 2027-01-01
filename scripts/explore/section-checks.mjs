@@ -1,4 +1,4 @@
-// The content rules for Explore section files (format "explore-section/4") and catalogs ("explore-catalog/1"),
+// The content rules for Explore section files (format "explore-section/5") and catalogs ("explore-catalog/1"),
 // see content-format.md and design-content.md section 6.
 //
 // One module, used by the module builder (build-explore.mjs), the standalone checker (validate-section.mjs) and
@@ -24,9 +24,9 @@
 
 import { SLIP_NO_END, bare, flat, markRows, parseBlanks, parseSlips, slipEnd, tokensOf } from './blanks.mjs';
 
-export const STAGES = ['know', 'understand', 'connect', 'verses', 'check'];
-export const RECIPES = ['order', 'names', 'closer'];
-export const VERSE_RECIPES = ['help', 'memory'];
+export const STAGES = ['outline', 'know', 'connect', 'verses', 'check'];
+/** Lists longer than this are read in parts: they need `groups`. */
+export const GROUPS_FROM = 9;
 export const ENTRY_TYPES = ['person', 'place', 'people', 'thing'];
 
 export const DEFAULT_LIMITS = {
@@ -114,7 +114,7 @@ export function checkSection(d, opts = {}) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return { errors: ['file: not a JSON object'], warnings, lines: [], stats };
 
   // ---- head ----
-  if (d.format !== 'explore-section/4') err('file', `format is ${JSON.stringify(d.format)}, not "explore-section/4"`);
+  if (d.format !== 'explore-section/5') err('file', `format is ${JSON.stringify(d.format)}, not "explore-section/5"`);
   for (const k of ['badge', 'section', 'title', 'lang']) if (typeof d[k] !== 'string' || !d[k].trim()) err('file', `"${k}" is missing`);
   if (!/^[a-z0-9-]+$/.test(d.section ?? '')) err('file', 'section key may hold only a-z, 0-9 and "-"');
   if (!/^[a-z0-9.-]+$/.test(d.badge ?? '')) err('file', 'badge key may hold only a-z, 0-9, "." and "-"');
@@ -146,8 +146,9 @@ export function checkSection(d, opts = {}) {
     keys.add(s?.key);
     const at = STAGES.indexOf(s?.stage);
     if (at < 0) err(w, `unknown stage "${s?.stage}"`); else if (at < last) err(w, 'comes after a later stage'); else last = at;
-    if (s?.stage === 'understand' && !RECIPES.includes(s.recipe)) err(w, `recipe must be ${RECIPES.join(', ')}`);
-    if (s?.stage === 'verses' && !VERSE_RECIPES.includes(s.recipe)) err(w, 'recipe must be help or memory');
+    if (s?.recipe !== undefined && !(s.recipe === 'whole' && s.stage === 'know')) err(w, 'the only recipe is "whole", on the one know step of a short section');
+    if (s?.stage !== 'know' && steps.filter((x) => x?.stage === s?.stage).length > 1) err(w, `a second ${s?.stage} step`);
+    if (s?.was !== undefined && !(Array.isArray(s.was) && s.was.length && s.was.every((k) => /^[a-z0-9-]+$/.test(k)))) err(w, '"was" must list step keys');
     if (s?.stage === 'know') {
       text(s.title, MAX.title, w, 'title');
       if (!Array.isArray(s.range)) err(w, 'range must be a list of ranges');
@@ -155,6 +156,10 @@ export function checkSection(d, opts = {}) {
     }
   }
   if (steps.at(-1)?.stage !== 'check' || steps.filter((s) => s?.stage === 'check').length !== 1) err('steps', 'exactly one check step, the last one');
+  for (const s of steps) for (const k of Array.isArray(s?.was) ? s.was : []) if (keys.has(k) && k !== s.key) err(`step ${s.key}`, `"was" names ${k}, a step of today`);
+  const whole = know.some((s) => s.recipe === 'whole');
+  if (whole && know.length > 1) err('steps', 'recipe "whole" is for a section with one know step');
+  if (whole === steps.some((s) => s?.stage === 'outline')) err('steps', 'the order is learned in an outline step, or in the one know step with recipe "whole"');
   if (meta && steps.length !== meta.steps) warn('steps', `${steps.length} steps; badges.json says ${meta.steps}`);
   if (new Set(know.map((s) => words(s.title ?? '').join(' '))).size !== know.length) err('steps', 'two know steps have the same title');
   if (hasText) {
@@ -188,6 +193,25 @@ export function checkSection(d, opts = {}) {
       else if (jaccard(a, b) > 0.7) warn(w, `reads much like ${x.key}`);
     }
   });
+
+  // ---- the parts of the list ----
+  const groups = d.list?.groups;
+  if (groups === undefined) { if (items.length >= GROUPS_FROM) err('list', `${items.length} lines need "groups": the parts of the outline`); }
+  else if (!Array.isArray(groups) || groups.length < 3 || groups.length > 8) err('groups', 'needs 3 to 8 parts');
+  else {
+    const gk = new Set(), order = groups.flatMap((g) => g?.items ?? []);
+    for (const g of groups) {
+      const w = `part ${g?.key}`;
+      if (!/^g\d{1,2}$/.test(g?.key ?? '') || gk.has(g.key)) err(w, 'key must look like g1 and be used once');
+      gk.add(g?.key);
+      text(g?.title, MAX.title, w, 'title');
+      if (!Array.isArray(g?.items) || !g.items.length) err(w, 'has no lines');
+      else if (g.items.length > 7) warn(w, `${g.items.length} lines; 2 to 5 are wanted`);
+    }
+    if (order.join() !== items.map((e) => e?.key).join()) err('groups', 'must hold every line of the list once, in the order of the list');
+    const titles = groups.map((g) => new Set(content(g?.title ?? '')));
+    titles.forEach((a, i) => titles.slice(0, i).forEach((b, j) => { if (a.size && b.size && ([...a].every((t) => b.has(t)) || [...b].every((t) => a.has(t)))) err(`part ${groups[i].key}`, `its words are all in ${groups[j].key}: the parts overlap`); }));
+  }
 
   // ---- written questions ----
   const ids = new Set(), questions = Array.isArray(d.questions) ? d.questions : [];

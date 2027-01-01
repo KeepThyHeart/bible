@@ -1,5 +1,5 @@
 {
-  "format": "explore-section/4",
+  "format": "explore-section/5",
   "badge": "kth.fixture",
   "section": "b",
   "lang": "en",
@@ -35,34 +35,18 @@
     {
       "key": "harbor-morning",
       "stage": "know",
-      "title": "The second lantern",
+      "recipe": "whole",
+      "title": "The harbor at dawn",
       "range": [
         [
           1001007,
-          1001009
-        ]
-      ]
-    },
-    {
-      "key": "harbor-evening",
-      "stage": "know",
-      "title": "The end of the night",
-      "range": [
-        [
-          1001010,
           1001012
         ]
       ]
     },
     {
-      "key": "names",
-      "stage": "understand",
-      "recipe": "names"
-    },
-    {
       "key": "harbor-keys",
-      "stage": "verses",
-      "recipe": "memory"
+      "stage": "verses"
     },
     {
       "key": "check",
@@ -118,6 +102,32 @@
         "verses": [
           1001012,
           1001012
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "key": "g1",
+        "title": "The second lantern",
+        "items": [
+          "e01",
+          "e02"
+        ]
+      },
+      {
+        "key": "g2",
+        "title": "The sails",
+        "items": [
+          "e03",
+          "e04"
+        ]
+      },
+      {
+        "key": "g3",
+        "title": "The night ends",
+        "items": [
+          "e05",
+          "e06"
         ]
       }
     ]
@@ -191,7 +201,7 @@
     {
       "id": "q002",
       "kind": "choice",
-      "step": "harbor-evening",
+      "step": "harbor-morning",
       "tier": 2,
       "verses": [
         [

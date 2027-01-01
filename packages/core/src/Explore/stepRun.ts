@@ -9,8 +9,8 @@ import { mulberry32, seedFrom, shuffled } from '../Exercises/rng';
 import type { Rng } from '../Exercises/rng';
 import type { ExploreBadge, SectionContent, WrittenQuestion } from './content';
 import { makeMany } from './make';
-import { CHECK_REVIEW, Lexicon, regenerateBlanks } from './make';
-import { askable, checkReview, estimateStepQuestions, isMadeSection, madeForStep, madeIdOk, questionsByIds } from './madeRun';
+import { Lexicon, regenerateBlanks } from './make';
+import { arrangeStep, estimateStepQuestions, isMadeSection, madeForStep, madeIdOk, missedForReview, questionsByIds } from './madeRun';
 import { bestStepScore, checkStepOpen, testedScore } from './pacing';
 import type { PlayAnswer, PlayQuestion } from './play';
 import { nextStepOf } from './path';
@@ -20,7 +20,7 @@ import {
 } from './runSupport';
 import { Once } from './runSupport';
 import type { RunHost } from './runSupport';
-import { MAX_STEP_QUESTIONS, MIN_STEP_QUESTIONS, StepSession, chooseReplayPool, evaluateTestOut, planStep, resumeCompat, testOutAllowed, testOutSet } from './steps';
+import { MAX_LISTED_STEP, MAX_STEP_QUESTIONS, MIN_STEP_QUESTIONS, StepSession, chooseReplayPool, evaluateTestOut, planStep, orderQuestions, resumeCompat, testOutAllowed, testOutSet } from './steps';
 import type { Feedback, ResumeVerdict, StepPhase, StepResult } from './steps';
 import { dayIndex } from './pacing';
 import { sectionKey, stepKey } from './types';
@@ -74,7 +74,7 @@ class SetSession {
   constructor(private readonly qs: PlayQuestion[]) {}
   get phase(): StepPhase { return this.i >= this.qs.length ? 'done' : 'main'; }
   current(): PlayQuestion | null { return this.qs[this.i] ?? null; }
-  info(): { own: boolean; returning: boolean; carry: boolean } | null { return this.current() ? { own: true, returning: false, carry: false } : null; }
+  info(): { returning: boolean } | null { return this.current() ? { returning: false } : null; }
   counter(): { position: number; total: number; done: number } { return { position: Math.min(this.qs.length, this.i + 1), total: this.qs.length, done: Math.min(this.qs.length, this.i + (this.answered ? 1 : 0)) }; }
   answer(a: PlayAnswer): Feedback {
     if (this.answered || !this.current()) return { right: false, returnsLater: false };
@@ -92,7 +92,7 @@ class SetSession {
     const asked = this.first.length;
     return {
       ownRight: right, ownAsked: asked, score: asked ? Math.floor((100 * right) / asked) : 0, perfect: asked > 0 && right === asked && asked === this.qs.length,
-      carryAnswered: [], missedIds: this.first.filter((x) => !x.firstTry).map((x) => x.id), rightIds: this.first.filter((x) => x.firstTry).map((x) => x.id),
+      missedIds: this.first.filter((x) => !x.firstTry).map((x) => x.id), rightIds: this.first.filter((x) => x.firstTry).map((x) => x.id),
     };
   }
   snapshot(): { done: Array<[string, 0 | 1]>; position: number } { return { done: this.first.map((x) => [x.id, x.firstTry ? 1 : 0] as [string, 0 | 1]), position: this.i + 1 }; }
@@ -130,9 +130,9 @@ export class StepRun {
   get finished(): boolean { return this.session.phase === 'done'; }
   /** The question to show, or null when the run is done. */
   current(): PlayQuestion | null { return this.session.current(); }
-  /** Own question, carry-in or one coming back. */
-  info(): { own: boolean; returning: boolean; carry: boolean } | null { return this.session.info(); }
-  /** "question 7 of 13": the total is fixed at open (carry-ins included); returns do not move it. `done`: distinct questions answered. */
+  /** `returning`: the question was shown before in this run. */
+  info(): { returning: boolean } | null { return this.session.info(); }
+  /** "question 7 of 13": the total is fixed at open; returns do not move it. `done`: distinct questions answered. */
   counter(): { position: number; total: number; done: number } { return this.session.counter(); }
   result(): StepResult { return this.session.result(); }
 
@@ -195,7 +195,7 @@ export class StepRun {
       this.testOutResult = res;
       out.passed = res.passed; out.score = res.score; out.right = res.right; out.asked = res.total; out.perfect = false;
       if (res.passed) {
-        const wrote = await this.once.run('step', () => h.store.finishStep(this.badge, this.def, this.step, b.def.version, 'tested', { ...wo, skipped }));
+        const wrote = await this.once.run('step', () => h.store.finishStep(this.badge, this.def, this.step, b.def.version, 'tested', { ...wo, skipped, done: h.progress.steps.keys() }));
         out.newStep = wrote.step; out.sectionDone = wrote.section;
         const t = testedScore(res.right, res.total);
         out.raised = await this.once.run('best', () => h.store.saveBest(this.badge, this.section, this.step, t.right, t.asked, wo));
@@ -203,7 +203,7 @@ export class StepRun {
       await this.recordMisses(r);
     } else {
       if (this.mode === 'normal') {
-        const wrote = await this.once.run('step', () => h.store.finishStep(this.badge, this.def, this.step, b.def.version, 'played', { ...wo, skipped }));
+        const wrote = await this.once.run('step', () => h.store.finishStep(this.badge, this.def, this.step, b.def.version, 'played', { ...wo, skipped, done: h.progress.steps.keys() }));
         out.newStep = wrote.step; out.sectionDone = wrote.section;
       }
       out.raised = await this.once.run('best', () => h.store.saveBest(this.badge, this.section, this.step, r.ownRight, r.ownAsked, wo));
@@ -221,11 +221,15 @@ export class StepRun {
     return out;
   }
 
-  /** Wrong on the first try: on the miss list. Right on the first try: a missed question counts down. */
+  /**
+   * Missed on the first try: on the miss list, with one right already when the run asked it again until it was (a test-out does not).
+   * Right on the first try: a missed question is right on one more occasion, and settled at the second.
+   */
   private async recordMisses(r: StepResult): Promise<void> {
     const h = this.host;
     const wo = writeOpts(h);
-    for (const id of r.missedIds) await this.once.run(`miss:${id}`, () => h.store.setMiss(this.badge, this.section, id, 'wrong', wo));
+    const outcome = this.mode === 'testout' ? 'wrong' : 'mended';
+    for (const id of r.missedIds) await this.once.run(`miss:${id}`, () => h.store.setMiss(this.badge, this.section, id, outcome, wo));
     for (const id of r.rightIds) if (h.progress.misses.has(`${this.badge}/${this.section}/${id}`)) await this.once.run(`miss:${id}`, () => h.store.setMiss(this.badge, this.section, id, 'right', wo));
   }
 
@@ -239,7 +243,7 @@ const keyOf = (badge: string, section: string, step: string) => `${badge}/${sect
 
 /** One "I know this part" attempt a day; not for the check, a finished step, or when today's try is used. */
 export function canTestOutStep(h: RunHost, badge: string, sec: SectionDef, step: StepDef): boolean {
-  if (step.stage === 'check') return false;
+  if (step.stage !== 'know') return false;
   if (h.progress.steps.has(stepKey(badge, sec.key, step.key))) return false;
   return testOutAllowed(h.testOutLast(badge, sec.key, step.key), h.nowIso(), (iso) => dayIndex(iso, h.tz)) || h.testing;
 }
@@ -261,8 +265,7 @@ export function stepResumeInfo(h: RunHost, badge: string, sec: SectionDef, conte
 function placeInfo(h: RunHost, sec: SectionDef, content: SectionContent | null, row: ResumeRow): StepPlaceInfo {
   const verdict = content ? resumeCompat(row, { revision: content.revision, bible: h.translation(), writtenIds: content.questions.map((q) => q.key), ...(isMadeSection(sec) ? { madeOk: madeIdOk(content) } : {}) }) : 'resume';
   if (row.total !== undefined && row.ids && verdict === 'resume') {
-    // Rows written since round 3 know the run's own and carry-in ids and its fixed total.
-    const inRun = new Set([...row.ids, ...(row.carry ?? [])]);
+    const inRun = new Set(row.ids);
     const answered = new Set(row.done.map(([id]) => id).filter((id) => inRun.has(id))).size;
     return { step: row.step, position: Math.min(row.total, answered), total: row.total, verdict };
   }
@@ -283,7 +286,7 @@ export async function forgetStepPlace(h: RunHost, badge: string, section: string
   h.notify();
 }
 
-/** Questions by id: written ones from the content, made ones rebuilt (as for the carry-ins). Ids that cannot be made are left out. */
+/** Questions by id: written ones from the content, made ones rebuilt. Ids that cannot be made are left out. */
 async function questionsOf(h: RunHost, b: ExploreBadge, sec: SectionDef, content: SectionContent, ids: readonly string[], seed: number): Promise<PlayQuestion[]> {
   const written = new Map(content.questions.map((q) => [q.key, q]));
   const out: PlayQuestion[] = [];
@@ -307,33 +310,6 @@ async function sameRun(h: RunHost, b: ExploreBadge, sec: SectionDef, content: Se
   return ids.map((id) => by.get(id)).filter((q): q is PlayQuestion => !!q);
 }
 
-async function pickCarry(h: RunHost, b: ExploreBadge, sec: SectionDef, step: StepDef, content: SectionContent, own: PlayQuestion[], seed: number, doneIds: string[], fixed?: readonly string[]): Promise<PlayQuestion[]> {
-  const misses = sectionMisses(h, b.def.key, sec.key);
-  const ownIds = new Set(own.map((q) => q.id));
-  const written = new Map(content.questions.map((q) => [q.key, q]));
-  const stepOrder = new Map((sec.steps ?? []).map((s) => [s.key, s.sortOrder]));
-  const earlier = (qid: string): boolean => {
-    const wq = written.get(qid);
-    if (!wq) return qid.includes('.');
-    if (wq.step === step.key) return false;
-    return h.progress.steps.has(stepKey(b.def.key, sec.key, wq.step)) || (stepOrder.get(wq.step) ?? 0) < step.sortOrder;
-  };
-  const can = isMadeSection(sec) ? askable(content) : () => true;
-  const ranked = [...misses.entries()].filter(([id]) => !ownIds.has(id) && earlier(id) && can(id))
-    .sort((a, c) => (c[1].wrong - c[1].right) - (a[1].wrong - a[1].right) || Date.parse(c[1].at) - Date.parse(a[1].at) || (a[0] < c[0] ? -1 : 1)).map(([id]) => id);
-  // A resumed run keeps the carry-ins it already showed, first, so the run is the same one.
-  const shown = doneIds.filter((id, i, a) => !ownIds.has(id) && a.indexOf(id) === i && (written.has(id) || id.includes('.')));
-  // A run resumed from a row that lists its carry-ins takes exactly those.
-  const order = fixed ? fixed.filter((id) => !ownIds.has(id)) : [...shown, ...ranked.filter((id) => !shown.includes(id))];
-  const out: PlayQuestion[] = [];
-  for (const id of order) {
-    if (out.length >= 3) break;
-    const q = (await questionsOf(h, b, sec, content, [id], seed))[0];
-    if (q) out.push(q);
-  }
-  return out;
-}
-
 /** Other steps' questions for the check: missed ones first, then a seeded draw. */
 async function reviewFill(h: RunHost, badge: string, sec: SectionDef, step: StepDef, content: SectionContent, count: number, seed: number): Promise<PlayQuestion[]> {
   const misses = sectionMisses(h, badge, sec.key);
@@ -354,7 +330,7 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
   const done = h.progress.steps.has(stepKey(badgeKey, sectionKeyName, stepKeyName));
   const mode: StepMode = o.testOut ? 'testout' : o.replay && done ? 'replay' : 'normal';
   if (mode === 'testout') {
-    if (step.stage === 'check') throw new TestOutNotAllowedError('check');
+    if (step.stage !== 'know') throw new TestOutNotAllowedError('check');
     if (done) throw new TestOutNotAllowedError('done');
     if (!canTestOutStep(h, badgeKey, sec, step)) throw new TestOutNotAllowedError('today');
   }
@@ -370,7 +346,7 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
   let resumeRow: ResumeRow | undefined = mode === 'normal' ? stepPlace(h.progress, badgeKey, sectionKeyName, stepKeyName) : undefined;
   let resumed = false;
   let seed: number;
-  let restore: Array<[string, 0 | 1]> | undefined;
+  let restore: ResumeRow['done'] | undefined;
   /** The row lists the run's question ids and nothing changed: rebuild that very run. */
   let exact: ResumeRow | undefined;
   const freshSeed = () => seedFrom(h.newSeed(), runRow?.n ?? 0, hashId(stepKeyName)) >>> 0;
@@ -390,8 +366,8 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
   const madeModel = isMadeSection(sec);
   const reviewSpec = step.fill.find((f) => f.kind === 'review');
   const madeFill = step.fill.filter((f) => f.kind !== 'review');
-  const reviewCount = mode === 'testout' ? 0 : madeModel ? (step.stage === 'check' ? CHECK_REVIEW : 0) : reviewSpec?.count ?? 0;
-  const plan = planStep({ written: stepQs, fill: madeFill, cap: MAX_STEP_QUESTIONS - reviewCount });
+  const reviewCount = mode === 'testout' || madeModel ? 0 : reviewSpec?.count ?? 0;
+  const plan = planStep({ written: stepQs, fill: madeFill, cap: MAX_LISTED_STEP - reviewCount });
 
   let keys = plan.writtenKeys;
   let harder: Set<string> | undefined;
@@ -411,16 +387,15 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
   /** The run's own questions for a seed; with `ex` the very run it lists, and `missing` when one of its ids can no longer be made. */
   const buildOwn = async (sd: number, ex: ResumeRow | undefined): Promise<{ own: PlayQuestion[]; missing: boolean }> => {
     const written = await playWritten(h, keys.map((k) => byKey.get(k)!).filter(Boolean), sd, { ...(typed ? { typed } : {}), ...(harder ? { harder } : {}) });
-    let made: PlayQuestion[];
-    let review: PlayQuestion[] = [];
+    let own: PlayQuestion[];
     if (madeModel) {
-      made = await madeForStep(h, b, sec, step, content, { seed: sd, mode, written: written.length, room: MAX_STEP_QUESTIONS - reviewCount - written.length, runs: runRow?.n ?? 0 });
-      if (reviewCount > 0) review = await checkReview(h, b, sec, step, content, new Set([...written, ...made].map((q) => q.id)), reviewCount, sd);
+      const missed = step.stage === 'check' && mode === 'normal' ? await missedForReview(h, b, sec, step, content, sd) : [];
+      const made = await madeForStep(h, b, sec, step, content, { seed: sd, mode, written: written.length, room: MAX_STEP_QUESTIONS - missed.length - written.length, runs: runRow?.n ?? 0, avoid: missed.map((q) => q.id) });
+      own = arrangeStep(step, { written, made: made.filter((q) => !missed.some((x) => x.id === q.id)), missed }, sd);
     } else {
-      made = await makeMany(makeContext(h, b, sec, step, content, mulberry32(seedFrom(sd, 1 + variant))), plan.fill);
-      review = reviewCount > 0 && reviewSpec ? await reviewFill(h, badgeKey, sec, step, content, reviewCount, sd) : [];
+      const made = await makeMany(makeContext(h, b, sec, step, content, mulberry32(seedFrom(sd, 1 + variant))), plan.fill);
+      own = orderQuestions([...written, ...made, ...(reviewCount > 0 && reviewSpec ? await reviewFill(h, badgeKey, sec, step, content, reviewCount, sd) : [])], sd);
     }
-    const own = [...written, ...made, ...review];
     if (!ex?.ids) return { own, missing: false };
     const same = await sameRun(h, b, sec, content, own, ex.ids, sd);
     return { own: same, missing: same.length < ex.ids.length };
@@ -438,7 +413,7 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
   const finishBuild = (session: Session, skipped: boolean): StepRun => {
     return new StepRun(h, badgeKey, mode, sec, step, session, seed, meta, { resumed, skipped });
   };
-  if (mode !== 'testout' && own.length < MIN_STEP_QUESTIONS) return finishBuild(new SetSession([]), true);
+  if (mode !== 'testout' && own.length < (step.stage === 'check' ? 1 : MIN_STEP_QUESTIONS)) return finishBuild(new SetSession([]), true);
   if (mode === 'testout') {
     const set = testOutSet(own, seed);
     if (!set) throw new TestOutNotAllowedError('few');
@@ -447,16 +422,15 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
     await h.noteTestOut(badgeKey, sectionKeyName, stepKeyName, h.nowIso());
     return finishBuild(new SetSession(set), false);
   }
-  const carry = mode === 'normal' ? await pickCarry(h, b, sec, step, content, own, seed, (restore ?? []).map(([id]) => id), exact?.carry) : [];
   const session = new StepSession({
-    stepKey: stepKeyName, seed, own, carry, replay: mode === 'replay', ...(restore ? { restore } : {}),
+    stepKey: stepKeyName, seed, own, keep: true, replay: mode === 'replay', ...(restore ? { restore } : {}),
     regenerate: (q, attempt, rng: Rng) => (q.form === 'blanks' ? regenerateBlanks(q, attempt, rng, new Lexicon(h.smallWords())) : null),
   });
   return finishBuild(session, false);
 }
 
 /**
- * Work out which steps of a section this language and Bible version cannot play: a step with fewer than 6
+ * Work out which steps of a section this language and Bible version cannot play: a step with few
  * written questions is tried with its made ones. The result is remembered in `skippedKeys` by the caller.
  */
 export async function probeSkippedSteps(h: RunHost, badgeKey: string, sec: SectionDef, content: SectionContent): Promise<void> {
@@ -473,7 +447,7 @@ export async function probeSkippedSteps(h: RunHost, badgeKey: string, sec: Secti
     if (playable >= MIN_STEP_QUESTIONS) continue;
     if (isMadeSection(sec)) {
       const made = await madeForStep(h, b, sec, step, content, { seed: seedFrom(hashId(step.key), 9), mode: 'normal', written: playable, room: MAX_STEP_QUESTIONS - playable, runs: 0 });
-      if (playable + made.length + (step.stage === 'check' ? CHECK_REVIEW : 0) < MIN_STEP_QUESTIONS) add.push(`${sec.key}/${step.key}`);
+      if (playable + made.length < (step.stage === 'check' ? 1 : MIN_STEP_QUESTIONS)) add.push(`${sec.key}/${step.key}`);
       else del.push(`${sec.key}/${step.key}`);
       continue;
     }

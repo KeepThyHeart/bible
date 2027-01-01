@@ -26,7 +26,7 @@ export interface ReviewInput {
   part?: 0 | 1 | 2;
   /** Ids of questions already made in this section. */
   exclude?: Iterable<string>;
-  /** Time to fill; default the section's `reviewMinutes` (8 when absent). */
+  /** Time to fill; default the section's `reviewMinutes` (5 when absent). */
   seconds?: number;
   /** At most this many questions (default 40). */
   count?: number;
@@ -60,7 +60,7 @@ export async function makeSectionReview(i: ReviewInput): Promise<PlayQuestion[]>
   const { store, fillStore } = storesFor(env);
   await prepare(env, store, {}, fillStore);
   const m = new Maker(env, store, { seed: seedFrom(i.seed, 0x7e11), exclude: i.exclude, harder: i.harder ?? true, part: i.part ?? 0, fillStore });
-  const seconds = i.seconds ?? (env.section.reviewMinutes ?? 8) * 60;
+  const seconds = i.seconds ?? (env.section.reviewMinutes ?? 5) * 60;
   return fillTurn(m, RECIPES.check.turn, RECIPES.check.max, {
     seconds, count: i.count ?? 40, help: i.help ?? 'more', kinds: i.kinds, ranges: env.section.ranges, scale: Math.max(1, Math.ceil(seconds / STEP.seconds)),
   });
@@ -98,7 +98,7 @@ export async function makeBadgeReview(i: BadgeReviewInput): Promise<PlayQuestion
   for (const env of envs) await prepare(env, store, {}, fillStore);
   const per = Math.max(1, Math.ceil(seconds / envs.length));
   const makers = envs.map((env, k) => new Maker(env, store, {
-    seed: seedFrom(i.seed, 0xb0ad, k), harder: i.stage !== 'mixed', part: i.part ?? 0, fillStore,
+    seed: seedFrom(i.seed, 0xb0ad, k), harder: i.stage !== 'mixed', part: i.part, fillStore,
     exclude: excluded.filter((id) => id.startsWith(`${env.section.key}/`)).map((id) => id.slice(env.section.key.length + 1)).concat(excluded.filter((id) => !id.includes('/'))),
   }));
   const rng = mulberry32(seedFrom(i.seed, 0xb00c));

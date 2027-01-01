@@ -3,7 +3,7 @@
 // The same formula is written in TypeScript in packages/core/src/Explore/size.ts. The two must agree: change both
 // together. The number only needs to be about right.
 //
-//   minutes of a section = steps x 5 minutes x 1.1 (a tenth for questions that return) + its three section reviews
+//   minutes of a section = its planned minutes (else steps x 5) x 1.1 (a tenth for questions that return) + its three section reviews
 //   patch  = required sections + the average elective x electives of level 1, plus the stages of level 1
 //   level n (a star) = the same with that level's electives, plus the stages of level 1 and every star review up to n
 //   range of the patch = the cheapest and the dearest choice of electives
@@ -17,7 +17,7 @@ export const RETURN_FACTOR = 1.1;
 export const HOURS_PER_WEEK = 3.5;
 const REVIEW_DAY = [0, 1, 3, 7]; // days after a section is finished that its 1st, 2nd and 3rd review fall due
 
-export const sectionMinutes = (s) => s.steps * MINUTES_PER_STEP * RETURN_FACTOR + 3 * (s.reviewMinutes ?? 0);
+export const sectionMinutes = (s) => (s.minutes ?? s.steps * MINUTES_PER_STEP) * RETURN_FACTOR + 3 * (s.reviewMinutes ?? 0);
 
 export function sizeOf(badge) {
   const required = badge.sections.filter((s) => s.required);

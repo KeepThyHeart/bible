@@ -65,6 +65,7 @@
           },
           "stages": [
             {
+              "stage": 4,
               "minutes": 8,
               "mix": "star",
               "help": "none",
@@ -94,7 +95,7 @@
           "group": "g1",
           "required": false,
           "minutes": 25,
-          "steps": 5,
+          "steps": 3,
           "reviewMinutes": 5,
           "passages": [
             [

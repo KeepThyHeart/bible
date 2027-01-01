@@ -20,21 +20,22 @@ const isStr = (v) => typeof v === 'string';
 const isInt = (v) => Number.isInteger(v);
 
 /**
- * Stage questions a minute: about 2.4 (24 questions in the 10 minutes of a section review). A stage must find
- * minutes x this many different questions in the sections it covers, so no question repeats inside it. The pool of a
- * section is what its steps make in one run of the first Bible version checked (the makers' count; the design's
- * table); without makers the pools cannot be counted and the check is skipped with a note. The sections a level
- * covers are the required ones and, worst case, its fewest-question electives.
+ * Stage questions a minute, as the app counts them. A stage must find minutes x this many different questions in the sections it
+ * covers, so no question repeats inside it. The pool of a section is what its steps make in one run of the first Bible version
+ * checked; without makers the pools cannot be counted and the check is skipped with a note. The sections a level covers are the
+ * required ones and, worst case, its fewest-question electives.
  */
-export const STAGE_QUESTIONS_PER_MINUTE = 2.4;
+export const STAGE_QUESTIONS_PER_MINUTE = 1.8;
 const MIXES_PATCH = ['sections', 'mixed', 'book'];
 const HELPS = ['tap', 'more', 'none', 'bank', 'letters'];
 /** The older names of the help are written as the new ones. */
 const HELP_NOW = { bank: 'tap', letters: 'more' };
 export const MAX_STAGES = 3;
+/** Stage numbers are stored in progress and never used again, so a new review takes the next number. */
+export const MAX_STAGE_NUMBER = 9;
 
-/** Review minutes by section minutes (design section 9): up to 35 -> 5, up to 60 -> 8, more -> 10. */
-export const reviewMinutesFor = (minutes) => (minutes <= 35 ? 5 : minutes <= 60 ? 8 : 10);
+/** Minutes of a section review when badges.json does not say. */
+export const reviewMinutesFor = () => 5;
 
 export function readContentDir(dir) {
   const badgesFile = join(dir, 'badges.json');
@@ -225,7 +226,7 @@ export function assembleFolder(folder, options = {}) {
     // ---- the size line ----
     if (stageOk) {
       const line = sizeLine({
-        sections: outSections.map((s) => ({ key: s.key, required: s.required, steps: Array.isArray(s.step.steps) ? s.step.steps.length : 0, reviewMinutes: s.reviewMinutes })),
+        sections: outSections.map((s) => ({ key: s.key, required: s.required, steps: Array.isArray(s.step.steps) ? s.step.steps.length : 0, reviewMinutes: s.reviewMinutes, ...(isInt(s.minutes) ? { minutes: s.minutes } : {}) })),
         levels: outBadge.levels,
       });
       sizes.push(`${bk}${partial && missing.length ? ' (partial)' : ''}: ${line}`);
@@ -257,7 +258,8 @@ function checkStages(bk, levels, err) {
     let prev = 0;
     st.forEach((s, i) => {
       const n = i + 1;
-      if (s?.stage !== undefined && s.stage !== n) bad('stages-order', `stages must run 1, 2, 3 in order; position ${n} says stage ${s.stage}`);
+      const no = s?.stage ?? n, before = i > 0 ? st[i - 1]?.stage ?? i : 0;
+      if (!isInt(no) || no <= before || no > MAX_STAGE_NUMBER) bad('stages-order', `stage numbers must rise, up to ${MAX_STAGE_NUMBER}; position ${n} says stage ${s?.stage}`);
       if (!isInt(s?.minutes) || s.minutes < 1) bad('stage-minutes', `stage ${n}: minutes must be a positive whole number`);
       const mixes = l.level === 1 ? MIXES_PATCH : ['star'];
       if (!mixes.includes(s?.mix)) bad('stage-mix', `stage ${n}: mix "${s?.mix}" is not one of ${mixes.join(', ')}`);

@@ -24,7 +24,7 @@
 .kth-explore-q__feedback:where(:focus-visible) { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
 .kth-explore-q__option--right,
 .kth-explore-q__row--right,
-.kth-explore-q__seq-row--right { border-color: var(--kth-success); background: color-mix(in srgb, var(--kth-success) 12%, var(--kth-surface)); box-shadow: inset 0 0 0 1px var(--kth-success); }
+.kth-explore-q__seq-row--right { background: color-mix(in srgb, var(--kth-success) 12%, var(--kth-surface)); }
 .kth-explore-q__option--wrong,
 .kth-explore-q__row--wrong,
 .kth-explore-q__seq-row--wrong { border-color: var(--kth-warning); background: color-mix(in srgb, var(--kth-warning) 14%, var(--kth-surface)); box-shadow: inset 0 0 0 1px var(--kth-warning); }
@@ -72,7 +72,6 @@
 .kth-explore-q__arrow { flex: none; min-inline-size: 2.5rem; min-block-size: 2.5rem; }
 
 .kth-explore-q__feedback { padding: var(--kth-space-3); border-radius: var(--kth-radius); border: 1px solid var(--kth-border-strong); }
-.kth-explore-q__feedback--right { border-color: var(--kth-success); }
 .kth-explore-q__feedback--wrong { border-color: var(--kth-warning); }
 .kth-explore-q__feedback p { margin: var(--kth-space-1) 0 0; }
 .kth-explore-q__ref { color: var(--kth-text-muted); font-size: 0.9em; }
@@ -80,6 +79,22 @@
 @media (prefers-reduced-motion: no-preference) {
   .kth-explore-q__option, .kth-explore-q__row, .kth-explore-q__chip { transition: background-color 0.15s ease; }
 }
+
+/* Right answer: a check banner that stays at the bottom of the screen while the question is taller than it. */
+.kth-explore-q__right { position: sticky; inset-block-end: 0; z-index: 5; display: flex; flex-direction: column; gap: var(--kth-space-1); padding: var(--kth-space-3); border: 0; border-radius: var(--kth-radius); background: var(--kth-surface); box-shadow: 0 -4px 12px rgb(0 0 0 / 0.12); --kth-check: var(--kth-success); }
+.kth-explore-q__right--amber { --kth-check: var(--kth-warning); }
+.kth-explore-q__right-head { display: flex; align-items: center; gap: var(--kth-space-3); }
+.kth-explore-q__right-disc { flex: none; inline-size: 56px; block-size: 56px; }
+.kth-explore-q__right-fill { fill: var(--kth-check); }
+.kth-explore-q__right-tick { fill: none; stroke: #fff; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+.kth-explore-q__right .kth-explore-q__verdict { font-size: 1.5rem; font-weight: 800; }
+.kth-explore-q__missed { margin: 0; color: var(--kth-text-muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .kth-explore-q__right-disc { animation: kth-explore-pop 350ms ease-out both; }
+  .kth-explore-q__right-tick { stroke-dasharray: 1; animation: kth-explore-draw 350ms ease-out both; }
+}
+@keyframes kth-explore-pop { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes kth-explore-draw { 0%, 30% { stroke-dashoffset: 1; } 100% { stroke-dashoffset: 0; } }
 
 /* Bible text in rich runs (same looks as the Bible pane: divine name in small capitals, supplied words in italics, words of Christ in red). */
 .kth-explore-q .divine-name { font-variant-caps: small-caps; }
@@ -96,16 +111,20 @@
 /* Blanks with first-letter buttons. */
 .kth-explore-q__context { margin: 0; color: var(--kth-text-muted); line-height: 1.6; overflow-wrap: anywhere; }
 .kth-explore-q__verse-ref { color: var(--kth-text-muted); font-size: 0.85em; }
-.kth-explore-q__blank--active:where(span) { background: color-mix(in srgb, var(--kth-focus) 18%, var(--kth-bg-subtle)); box-shadow: 0 0 0 2px var(--kth-focus); border-radius: 2px; }
-span.kth-explore-q__blank { min-block-size: 1.4em; }
-.kth-explore-q__word--miss { text-decoration: underline wavy var(--kth-warning); text-underline-offset: 0.2em; }
-.kth-explore-q__word--miss::after { content: '\2717'; margin-inline-start: 0.2em; font-size: 0.75em; color: var(--kth-warning); }
-.kth-explore-q__letters { display: flex; flex-wrap: wrap; gap: var(--kth-space-2); }
-.kth-explore-q__letter { min-inline-size: 44px; min-block-size: 44px; padding: 0 var(--kth-space-3); border: 1px solid var(--kth-border-strong); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); color: inherit; font: inherit; font-size: 1.25rem; font-weight: 600; cursor: pointer; }
+.kth-explore-q__blank--active:where(button) { background: color-mix(in srgb, var(--kth-focus) 18%, var(--kth-bg-subtle)); box-shadow: 0 0 0 2px var(--kth-focus); border-radius: 2px; }
+/* A gap and the finished word are the same inline box; only paint differs, so nothing moves or wraps. */
+.kth-explore-q__tw { position: relative; padding-inline: 0.15em; font-weight: 600; border-block-end: 2px solid transparent; }
+.kth-explore-q__tw--gap { background: var(--kth-bg-subtle); border-block-end-color: var(--kth-text-muted); border-radius: 2px; }
+.kth-explore-q__tw--active { border-block-end-color: var(--kth-focus); background: color-mix(in srgb, var(--kth-focus) 18%, var(--kth-bg-subtle)); box-shadow: 0 0 0 2px var(--kth-focus); }
+.kth-explore-q__tw-hidden { visibility: hidden; user-select: none; -webkit-user-select: none; }
+.kth-explore-q__tw-hint { position: absolute; inset-inline-start: 0.15em; inset-block-start: 0; color: var(--kth-text-muted); }
+.kth-explore-q__tw--miss { background: color-mix(in srgb, var(--kth-warning) 35%, transparent); border-radius: 2px; }
+.kth-explore-q__letters { display: grid; grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr)); gap: var(--kth-space-2); max-inline-size: 34rem; }
+.kth-explore-q__letter { min-block-size: 64px; padding: 0 var(--kth-space-2); border: 1px solid var(--kth-border-strong); border-radius: var(--kth-radius); background: var(--kth-bg-subtle); color: inherit; font: inherit; font-size: 1.75rem; font-weight: 700; cursor: pointer; }
 @media (hover: hover) { .kth-explore-q__letter:where(:hover:not([aria-disabled='true'])) { background: var(--kth-bg-hover); } }
 .kth-explore-q__letter:where(:focus-visible) { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
 .kth-explore-q__letter--dim { opacity: 0.4; text-decoration: line-through; cursor: default; }
-.kth-explore-q__miss { margin: 0; color: var(--kth-warning); font-weight: 600; }
+.kth-explore-q__miss { margin: 0; min-block-size: 1.5em; color: var(--kth-warning); font-weight: 600; }
 
 /* Slips of paper. */
 .kth-explore-q__slip-ref { margin: 0; color: var(--kth-text-muted); font-size: 0.9em; }

@@ -92,12 +92,13 @@ export async function makeOdd(ctx: MakeContext, _spec: MakeSpec, opts: MakeOptio
  */
 export function verseOrderQ(m: Maker, range: readonly VerseRange[]): SequencePlay | null {
   const ask = m.prompt('verse_order');
-  if (!ask) return null;
+  // A short passage has few orders to ask before they tell one another.
+  if (!ask || m.sets.length >= Math.max(1, Math.floor(m.verses.length / 6))) return null;
   const size = m.harder ? 5 : 4;
   const open = (v: { id: number }) => openingRich(richOf(v as never), 9, m.lx.isContent);
   const fit = (v: Verse) => m.pickable(v.id) && !rangesContain(m.noOrder, v.id) && m.inPart(v.id) && words(plain(open(v))).length >= 4;
   let pool = m.in(range).filter(fit);
-  if (pool.length < size + 3) {
+  if (pool.length < size) {
     // Few verses here: the nearest verses of the section around the range, at most four.
     const own = new Set(pool.map((v) => v.id));
     const centre = pool.length ? m.index(pool[Math.floor(pool.length / 2)]!.id) : 0;

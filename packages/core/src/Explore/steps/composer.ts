@@ -1,5 +1,5 @@
 /**
- * Order of one step run (design section 3 item 2) and the carry-in placement (item 3).
+ * Order of one step run.
  * Greedy: each position takes the first candidate that keeps the rules; when none can, rules are
  * relaxed in this order: verse spacing, kind runs, then tier order. Every input question appears
  * exactly once and the loop is bounded.
@@ -8,11 +8,8 @@ import type { PlayQuestion } from '../play';
 import type { VerseRange } from '../types';
 import { mulberry32, shuffled } from '../../Exercises/rng';
 
-export interface ComposedItem { q: PlayQuestion; carry: boolean }
-
-export const CARRY_POSITIONS = [2, 6, 10]; // zero-based: positions 3, 7 and 11
-export const MAX_CARRY = 3;
-export const MAX_STEP_QUESTIONS = 15;
+/** The Review may hold this many, when much was missed; other steps are capped by their recipe. */
+export const MAX_STEP_QUESTIONS = 24;
 
 /** Typed answers: a typed choice, or blanks typed out (tap and more are buttons, not typing). */
 export function isTyped(q: PlayQuestion): boolean {
@@ -79,7 +76,7 @@ function search(rest: PlayQuestion[], out: PlayQuestion[], r: Rules, budget: { n
   return false;
 }
 
-/** Order the own questions of a run. Not used for carry-ins (see {@link composeRun}). */
+/** Order the questions of a run. */
 export function orderQuestions(own: PlayQuestion[], seed: number): PlayQuestion[] {
   const rng = mulberry32(seed);
   const start = shuffled(own, rng);
@@ -104,16 +101,8 @@ export function orderQuestions(own: PlayQuestion[], seed: number): PlayQuestion[
   return out;
 }
 
-/**
- * The run: own questions in order, with up to three carry-ins placed at positions 3, 7 and 11
- * (earlier when the run is shorter). A carry-in with the id of an own question is dropped.
- */
-export function composeRun(input: { own: PlayQuestion[]; carry?: PlayQuestion[]; seed: number }): ComposedItem[] {
-  const ordered = orderQuestions(input.own.slice(0, MAX_STEP_QUESTIONS), input.seed);
-  const out: ComposedItem[] = ordered.map((q) => ({ q, carry: false }));
-  const ids = new Set(ordered.map((q) => q.id));
-  const carry: PlayQuestion[] = [];
-  for (const q of input.carry ?? []) if (!ids.has(q.id) && !carry.some((c) => c.id === q.id) && carry.length < MAX_CARRY) carry.push(q);
-  carry.forEach((q, i) => out.splice(Math.min(CARRY_POSITIONS[i]!, out.length), 0, { q, carry: true }));
-  return out;
+/** The questions of a run: at most `MAX_STEP_QUESTIONS`, ordered by the rules, or in the order given (`keep`: each builds on the one before). */
+export function composeRun(input: { own: PlayQuestion[]; seed: number; keep?: boolean }): PlayQuestion[] {
+  const own = input.own.slice(0, MAX_STEP_QUESTIONS);
+  return input.keep ? own : orderQuestions(own, input.seed);
 }

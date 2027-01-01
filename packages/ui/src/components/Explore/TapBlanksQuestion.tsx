@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react';
 import type { Explore } from '@bible/core/browser';
 import { cx } from '../Quiz/labels';
 import { fillLabel } from './labels';
-import { Feedback, Shell, useQuestionResult } from './shared';
+import { BlankWord, Feedback, Shell, useQuestionResult } from './shared';
 import type { ExploreQuestionProps } from './shared';
 import { RichRun, RichTextView } from './RichText';
 import { looseWord } from './typed';
@@ -57,7 +57,7 @@ function TapBlanks({ question, labels, reference, onAnswer, autoFocus, onFeedbac
       setSaid(word);
       if (next >= total) {
         const clean = cur.missed.size === 0;
-        finish({ right: clean, firstTry: clean, answerText: question.blanks.join(', ') });
+        finish({ right: true, firstTry: clean, answerText: question.blanks.join(', ') });
       }
     } else {
       const m = new Set(cur.missed).add(cur.at);
@@ -99,21 +99,14 @@ function TapBlanks({ question, labels, reference, onAnswer, autoFocus, onFeedbac
         {question.tokens.map((t, i) => {
           if ('text' in t) return <span key={i}>{t.style ? <RichRun run={{ t: t.text, s: t.style }} /> : t.text}</span>;
           const b = t.blank;
+          const word = question.blanks[b]!;
+          const st = styleAt(b);
+          const content = st ? <RichRun run={{ t: word, s: st }} /> : word;
           if (b < at) {
-            const word = question.blanks[b]!;
-            const miss = missed.has(b);
-            const s = styleAt(b);
-            return (
-              <span key={i} className={cx('kth-explore-q__word', miss && done && 'kth-explore-q__word--miss')} data-miss={miss && done ? 'true' : undefined}>
-                {s ? <RichRun run={{ t: word, s }} /> : word}
-                {miss && done && <span className="kth-visually-hidden">{` (${labels.markWrong})`}</span>}
-              </span>
-            );
+            const miss = missed.has(b) && done;
+            return <BlankWord key={i} filled content={content} label={labels.blank} miss={miss} note={miss ? ` (${labels.markWrong})` : undefined} />;
           }
-          const current = b === at && !done;
-          return (
-            <span key={i} className={cx('kth-explore-q__blank', current && 'kth-explore-q__blank--active')} role="img" aria-label={labels.blank} aria-current={current ? 'true' : undefined} data-gap={b} />
-          );
+          return <BlankWord key={i} filled={false} content={content} label={labels.blank} gap={b} current={b === at && !done} />;
         })}
       </p>
       {question.after && <p className="kth-explore-q__context" dir="auto">{question.after.rich ? <RichTextView runs={question.after.rich} /> : question.after.text}</p>}
@@ -134,7 +127,8 @@ function TapBlanks({ question, labels, reference, onAnswer, autoFocus, onFeedbac
           ))}
         </div>
       )}
-      {!done && msg && <p className="kth-explore-q__miss" data-testid="wrong-letter">{msg}</p>}
+      {/* The line is always there so the buttons stay put. */}
+      {!done && <p className="kth-explore-q__miss" data-testid={msg ? 'wrong-letter' : undefined}>{msg}</p>}
       {result && <Feedback labels={labels} result={result} why={question.why} explain={question.explain} reference={reference} feedbackRef={feedbackRef} answer={NO_ANSWER} />}
     </Shell>
   );

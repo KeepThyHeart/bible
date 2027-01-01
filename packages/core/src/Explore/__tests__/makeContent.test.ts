@@ -243,10 +243,10 @@ describe('a step', () => {
     expect(new Set(all.map((q) => q.maker)).size).toBeGreaterThan(3);
   });
 
-  it('fills a know step with 8 or more questions (written ones count first)', async () => {
+  it('fills a small know step up to 7 questions (written ones count first)', async () => {
     const qs = await makeForStep({ ctx: env(), step: stepOf('b'), seed: 1, written: 2 });
-    expect(qs.length + 2).toBeGreaterThanOrEqual(9);
-    expect(qs.length + 2).toBeLessThanOrEqual(14);
+    expect(qs.length + 2).toBeGreaterThanOrEqual(6);
+    expect(qs.length + 2).toBeLessThanOrEqual(7);
     expect(await makeForStep({ ctx: env(), step: stepOf('b'), seed: 1, count: 3 })).toHaveLength(3);
     expect((await makeForStep({ ctx: env(), step: stepOf('b'), seed: 1, kinds: ['blanks'] })).every((q) => q.maker === 'blanks')).toBe(true);
   });
@@ -278,9 +278,9 @@ describe('a step', () => {
   it('a version without forms makes no number or who_said gaps and still fills its steps', async () => {
     const bare = ENTRIES.map((e) => ({ ...e, forms: e.forms[UUID] ? { 'other-bible': e.forms[UUID] } : {} }));
     const ctx = env({ entries: bare as never, formsFallback: false });
-    for (const s of ['a', 'b', 'c', 'd', 'order', 'check']) {
+    for (const s of ['a', 'b', 'c', 'd', 'outline', 'check']) {
       const qs = await makeForStep({ ctx, step: stepOf(s), seed: 3 });
-      expect(qs.length, s).toBeGreaterThanOrEqual(6);
+      expect(qs.length, s).toBeGreaterThanOrEqual(4);
     }
   });
 
@@ -292,18 +292,18 @@ describe('a step', () => {
     expect(noCatalog.every((q) => !['number', 'who_said'].includes(q.maker!))).toBe(true);
   });
 
-  it('verses steps use the key verses: help (tap, slips) and memory (more, slips, none)', async () => {
-    const help = await makeForStep({ ctx: env(), step: { ...stepOf('verses'), recipe: 'help' }, seed: 1 });
+  it('verses steps use the key verses: first letters, then slips; the older memory recipe (more, slips, none)', async () => {
+    const help = await makeForStep({ ctx: env(), step: stepOf('verses'), seed: 1 });
     expect(help.length).toBeGreaterThan(2);
     expect(help[0]!.maker).toBe('blanks');
-    const memory = await makeForStep({ ctx: env(), step: { ...stepOf('memory'), recipe: 'memory' }, seed: 1 });
+    const memory = await makeForStep({ ctx: env(), step: { ...stepOf('verses'), recipe: 'memory' }, seed: 1 });
     const helps = memory.filter((q) => q.form === 'blanks').map((q) => (q as { help: string }).help);
     expect(helps).toEqual(expect.arrayContaining(['more']));
     expect(helps.indexOf('more')).toBeLessThan(helps.indexOf('none') === -1 ? 99 : helps.indexOf('none'));
   });
 
   it('harder questions ask five cards and typed numbers', async () => {
-    const hard = [...(await makeForStep({ ctx: env(), step: stepOf('a'), seed: 1, harder: true })), ...(await makeForStep({ ctx: env(), step: stepOf('order'), seed: 1, harder: true }))];
+    const hard = [...(await makeForStep({ ctx: env(), step: stepOf('a'), seed: 1, harder: true })), ...(await makeForStep({ ctx: env(), step: { ...stepOf('a'), stage: 'understand', recipe: 'order', ranges: [] }, seed: 1, harder: true }))];
     expect(hard.length).toBeGreaterThan(8);
     expect(hard.some((q) => q.maker === 'order' && (q as SequencePlay).items.length === 5)).toBe(true);
     for (const q of hard) {

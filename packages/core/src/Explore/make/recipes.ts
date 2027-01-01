@@ -1,15 +1,15 @@
 /**
- * Which makers a step uses, in which turn and how often at most (design-content.md section 3), and the one entry the
- * step engine calls: `makeForStep`.
+ * Which makers a step uses, in which turn and how often at most, and the one entry the step engine calls: `makeForStep`.
  *
- * A step no longer lists fills. Its stage and recipe name a fixed turn of makers; each gets its turn until 14
- * questions or about 290 seconds, with a cap per maker. The turn starts at a different maker in each step. The step's
- * written questions are counted first (`written`). Question sources stay behind this one function:
- * `makeForStep({ ctx, step, seed, exclude, count, kinds })`.
+ * A step lists no questions of its own besides the written ones. Its stage names a fixed turn of makers; each gets its turn until
+ * the stage's count is reached. The written questions are counted first (`written`). Every stage asks in its own way: the
+ * order of events (`outline`), a closer look at one part (`know`), what stands where and elsewhere (`connect`), key verses by heart
+ * (`verses`), and a light sample of all of it (`check`, the Review). Question sources stay behind this one function.
  */
 import { seedFrom, shuffled } from '../../Exercises/rng';
 import type { BlanksPlay, PlayQuestion } from '../play';
-import type { BlankHelp, VerseRange } from '../types';
+import { rangesContain } from '../ranges';
+import type { BlankHelp, StepStage, VerseRange } from '../types';
 import { blanksQ } from './blanks';
 import { furthestQ } from './furthest';
 import { number as numberQ } from './gap';
@@ -19,6 +19,7 @@ import { order } from './list';
 import { Maker } from './maker';
 import type { MakerOptions } from './maker';
 import { verseOrderQ } from './order';
+import { orderAll, orderMixed, outlineQs, partQ } from './outline';
 import { VerseStore } from './rich';
 import type { Verse } from './rich';
 import { numbersIn } from './lex';
@@ -28,39 +29,32 @@ import { topicQ } from './topic';
 /** Seconds a question takes, by maker; `blanks_<help>` by help. */
 export const SECONDS: Readonly<Record<string, number>> = {
   blanks: 30, blanks_bank: 32, blanks_tap: 30, blanks_more: 40, blanks_none: 45, blanks_verse: 70, slips: 35, topic: 35, furthest: 40, verse_order: 40,
-  order: 38, place: 22, number: 20, who_said: 22, written: 24, review: 25,
+  order: 38, place: 22, part: 15, number: 20, who_said: 22, written: 24, review: 25,
 };
-export const STEP = { seconds: 290, most: 14, least: 8 } as const;
+export const STEP = { seconds: 290, least: 4 } as const;
+/** Most questions of a step, written ones included, by stage (the Review's misses come on top). */
+export const STEP_MOST: Readonly<Record<StepStage, number>> = { outline: 9, know: 10, understand: 10, connect: 9, verses: 12, check: 6 };
+/** A part of a few verses only, and a short section whose one part starts with the order. */
+const KNOW_SMALL = 7, WHOLE_MOST = 13;
 
-export interface Recipe { turn: MakerName[]; max: Partial<Record<MakerName, number>>; help?: BlankHelp; review?: number; /** `blanks` takes verses with weight-3 names first. */ namesFirst?: boolean }
+export interface Recipe { turn: MakerName[]; max: Partial<Record<MakerName, number>>; help?: BlankHelp; /** `blanks` takes verses with weight-3 names first. */ namesFirst?: boolean }
 
 export const RECIPES: Readonly<Record<'know' | 'order' | 'names' | 'closer' | 'check', Recipe>> = {
   know: {
-    turn: ['blanks', 'topic', 'blanks', 'verse_order', 'who_said', 'blanks', 'order', 'slips', 'blanks', 'furthest', 'verse_order', 'blanks', 'place', 'topic', 'number', 'who_said'],
-    max: { blanks: 5, topic: 2, verse_order: 2, order: 1, slips: 1, furthest: 1, who_said: 2, place: 1, number: 1 }, help: 'tap',
+    turn: ['blanks', 'topic', 'who_said', 'blanks', 'verse_order', 'blanks', 'topic', 'number', 'blanks', 'who_said'],
+    max: { blanks: 4, topic: 2, verse_order: 1, who_said: 2, number: 1 }, help: 'tap',
   },
-  order: {
-    turn: ['order', 'verse_order', 'topic', 'order', 'verse_order', 'furthest', 'place', 'order', 'verse_order', 'blanks', 'topic', 'order', 'furthest', 'place', 'blanks', 'verse_order'],
-    max: { order: 4, verse_order: 4, furthest: 2, topic: 2, place: 2, blanks: 2 }, help: 'more',
-  },
-  names: {
-    turn: ['blanks', 'who_said', 'blanks', 'number', 'topic', 'blanks', 'who_said', 'place', 'blanks', 'number', 'furthest', 'who_said', 'topic', 'verse_order', 'place'],
-    max: { blanks: 4, who_said: 3, number: 2, topic: 2, place: 2, furthest: 1, verse_order: 1 }, help: 'more', namesFirst: true,
-  },
-  closer: {
-    turn: ['topic', 'blanks', 'topic', 'furthest', 'blanks', 'topic', 'place', 'blanks', 'verse_order', 'topic', 'blanks', 'furthest', 'place', 'slips', 'verse_order', 'order'],
-    max: { topic: 4, blanks: 4, furthest: 2, place: 2, verse_order: 2, slips: 1, order: 1 }, help: 'more',
-  },
+  // The three `understand` recipes of older modules.
+  order: { turn: ['order', 'verse_order', 'topic', 'furthest', 'place'], max: { order: 3, verse_order: 3, topic: 1, furthest: 2, place: 2 }, help: 'more' },
+  names: { turn: ['blanks', 'who_said', 'number', 'topic', 'place'], max: { blanks: 4, who_said: 3, number: 2, topic: 1, place: 1 }, help: 'more', namesFirst: true },
+  closer: { turn: ['topic', 'blanks', 'furthest', 'place', 'verse_order'], max: { topic: 3, blanks: 3, furthest: 1, place: 1, verse_order: 1 }, help: 'more' },
   check: {
-    turn: ['blanks', 'topic', 'place', 'order', 'who_said', 'blanks', 'verse_order', 'furthest', 'number', 'topic', 'blanks'],
-    max: { blanks: 3, topic: 2, order: 1, verse_order: 1, furthest: 1, place: 1, who_said: 1, number: 1 }, help: 'more', review: 6,
+    turn: ['order', 'blanks', 'topic', 'place', 'blanks', 'who_said', 'number', 'verse_order'],
+    max: { order: 1, blanks: 2, topic: 1, place: 1, who_said: 1, number: 1, verse_order: 1 }, help: 'more',
   },
 };
 
-/** Made questions that a `check` step adds from the section's earlier questions (the controller draws them, missed ones first). */
-export const CHECK_REVIEW = 6;
-
-/** The recipe a step follows, or null for stages with their own rule (`verses`, `connect`). */
+/** The recipe a step follows, or null for stages with their own rule (`outline`, `verses`, `connect`). */
 export function recipeOf(step: Pick<MakeStep, 'stage' | 'recipe'>): Recipe | null {
   if (step.stage === 'know' || step.stage === 'check') return RECIPES[step.stage];
   if (step.stage === 'understand') return RECIPES[step.recipe === 'closer' || step.recipe === 'names' ? step.recipe : 'order'];
@@ -78,6 +72,7 @@ export const MAKERS: Readonly<Record<MakerName, Fn>> = {
   who_said: (m, r) => whoSaidQ(m, r),
   place: (m, r) => placeQ(m, r),
   number: (m, r) => numberQ(m, r),
+  part: (m) => partQ(m),
 };
 
 export const secondsOf = (q: PlayQuestion): number => {
@@ -149,7 +144,6 @@ export async function makeForStep(i: ForStepInput): Promise<PlayQuestion[]> {
 export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[] {
   const { ctx: env, step } = i;
   const recipe = recipeOf(step);
-  const idx = Math.max(0, (env.section.steps ?? []).findIndex((s) => s.key === step.key));
   const m = new Maker(env, store, { seed: seedFrom(i.seed, strHash(step.key)), exclude: i.exclude, harder: i.harder, part: i.part, fillStore: i.fillStore, namesFirst: recipe?.namesFirst } satisfies MakerOptions);
   m.startStep();
   m.told = (i.told ?? []).filter((r) => r.end - r.start < 3);
@@ -158,61 +152,64 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
   const written = i.written ?? 0;
   const limit = i.count ?? Infinity;
   const allowed = (n: MakerName) => !i.kinds || i.kinds.length === 0 || i.kinds.includes(n);
-  const add = (q: PlayQuestion | null): boolean => { if (q && out.length < limit) { out.push(q); return true; } return false; };
-  const time = () => written * SECONDS.written! + out.reduce((a, q) => a + secondsOf(q), 0);
-  const size = () => written + out.length;
   const range = step.ranges.length ? step.ranges : env.section.ranges;
-  const full = () => out.length >= limit;
+  const verses = store.list(range).length;
+  const whole = step.stage === 'know' && step.recipe === 'whole';
+  const most = whole ? WHOLE_MOST : step.stage === 'know' && verses < 6 ? KNOW_SMALL : STEP_MOST[step.stage];
+  const size = () => written + out.length;
+  const full = () => out.length >= limit || size() >= most;
+  const add = (q: PlayQuestion | null): boolean => { if (q && !full()) { out.push(q); return true; } return false; };
   const keyHelp = (h?: BlankHelp): BlankHelp => i.help ?? h ?? 'tap';
+  /** Runs the turn until the count is reached or nothing more comes. */
+  const turn = (r: Recipe, rs: readonly VerseRange[], help: BlankHelp, upTo = Infinity) => {
+    const count: Partial<Record<MakerName, number>> = {};
+    for (let k = 0, dry = 0; dry < r.turn.length && !full() && size() < upTo; k++) {
+      const n = r.turn[k % r.turn.length]!;
+      const q = allowed(n) && (count[n] ?? 0) < (r.max[n] ?? 0) ? (n === 'order' ? (m.ordered().length > 7 ? orderMixed(m) : orderAll(m)) : MAKERS[n](m, rs, help)) : null;
+      if (add(q)) { count[n] = (count[n] ?? 0) + 1; dry = 0; } else dry++;
+    }
+  };
 
-  if (step.stage === 'verses') {
+  if (step.stage === 'outline') {
+    out.push(...outlineQs(m, Math.min(limit, most - written)));
+    // No list in this language: the verses themselves.
+    while (out.length < STEP.least && !full() && add(verseOrderQ(m, range)));
+  } else if (step.stage === 'verses') {
     const key = store.list(env.section.keyVerses);
     const memory = step.recipe === 'memory';
-    const room = () => !full() && time() < (memory ? 380 : 320) && size() < STEP.most;
-    const each = (vs: Verse[], f: (v: Verse) => PlayQuestion | null) => { for (const v of vs) if (room()) add(f(v)); };
     const blanks = (help: BlankHelp) => (v: Verse) => blanksQ(m, null, i.help ?? help, [v]);
     // The second variant when it is free, else the first free one.
     const slip = (variant: number) => (v: Verse) => slipsQ(m, null, [v], variant) ?? slipsQ(m, null, [v]);
-    if (memory) {
-      each(key, blanks('more')); each(key, slip(2));
-      each(key.filter((v) => (m.source(v.id) ? m.countWords(m.source(v.id)!.verse.text) : 99) <= 25).slice(0, 2), (v) => blanksQ(m, null, 'none', [v]));
-    } else {
-      each(key, blanks('tap')); each(key, slip(1)); each(key, blanks('tap'));
-    }
-    const others = shuffled(m.verses.filter((v) => !key.includes(v) && m.pickable(v.id)), m.rng);
-    for (const v of others) { if (size() >= STEP.least + 1 || full()) break; if (room()) add(blanks(memory ? 'more' : 'tap')(v)); }
+    for (const f of memory ? [blanks('more'), slip(2)] : [blanks('tap'), slip(1)]) for (const v of key) add(f(v));
+    // A key verse that cannot be cut into slips is asked with more words hidden.
+    for (const v of key) if (size() < STEP.least) add(blanks('more')(v));
   } else if (step.stage === 'connect') {
     const vs = shuffled(store.list((env.section.connected ?? []).map((r) => ({ start: r.start, end: Math.min(r.end, r.start + 5) }))), m.rng);
-    const enough = () => time() >= STEP.seconds || size() >= 12 || full();
-    for (const f of [(v: Verse) => blanksQ(m, null, keyHelp('tap'), [v]), (v: Verse) => slipsQ(m, null, [v])]) for (const v of vs) if (!enough() && (m.stepShown.get(v.id) ?? 0) < 2) add(f(v));
-    for (const n of ['topic', 'furthest', 'verse_order'] as const) if (size() < 10 && !enough() && allowed(n)) add(MAKERS[n](m, range, 'more'));
+    const some = (f: (v: Verse) => PlayQuestion | null, n: number) => { let got = 0; for (const v of vs) if (got < n && (m.stepShown.get(v.id) ?? 0) === 0 && add(f(v))) got++; };
+    // What a written question of the step shows is not asked again as a gap.
+    const toldHere = (v: Verse) => (i.told ?? []).some((r) => v.id >= r.start && v.id <= r.end);
+    vs.splice(0, vs.length, ...vs.filter((v) => !toldHere(v)));
+    some((v) => blanksQ(m, null, keyHelp('tap'), [v]), 2);
+    // The verses cut by hand first: those are the ones worth knowing.
+    vs.sort((a, b) => Number(!env.fill?.blanks.slips?.[a.id]?.length) - Number(!env.fill?.blanks.slips?.[b.id]?.length));
+    some((v) => slipsQ(m, null, [v]), 1);
+    turn({ turn: ['furthest', 'place', 'verse_order', 'place', 'furthest'], max: { furthest: 2, place: 2, verse_order: 1 } }, env.section.ranges, keyHelp('more'));
   } else if (recipe) {
-    const count: Partial<Record<MakerName, number>> = {};
     const help = i.help ?? recipe.help ?? 'tap';
-    const review = step.stage === 'check' ? (recipe.review ?? 0) : 0;
-    const before = (env.section.steps ?? []).slice(0, idx).filter((s) => s.stage === 'know').flatMap((s) => s.ranges);
-    let dry = 0;
-    for (let k = 0; dry < recipe.turn.length && k < 200 && time() + review * SECONDS.review! < STEP.seconds + (review ? 60 : 0) && size() + review < STEP.most + (review ? 1 : 0) && !full(); k++) {
-      const n = recipe.turn[(k + idx * 3) % recipe.turn.length]!;
-      if (!allowed(n) || (count[n] ?? 0) >= (recipe.max[n] ?? 0)) { dry++; continue; }
-      // While the passage is still being read: where a verse stands is asked of the parts read before this one, and the three
-      // verses that stand together come from what has been read.
-      let q: PlayQuestion | null;
-      if (step.stage === 'know' && n === 'place') q = before.length ? placeQ(m, before) : null;
-      else if (step.stage === 'know' && n === 'furthest') q = furthestQ(m, range, [...before, ...range]);
-      else q = MAKERS[n](m, range, help);
-      if (q && add(q)) { count[n] = (count[n] ?? 0) + 1; dry = 0; } else dry++;
+    if (whole) out.push(...outlineQs(m, Math.min(limit, 4), true));
+    if (step.stage === 'know') {
+      // Each verse is filled in once on the way, and the key verses have a step of their own.
+      for (const v of env.section.steps?.some((s) => s.stage === 'verses') ? store.list(env.section.keyVerses) : []) m.noAsk.add(v.id);
+      for (const v of m.verses) if ([1, 2, 3].some((n) => m.used.has(`blanks-tap:${v.id}:${n}`)) || rangesContain(m.told, v.id)) m.noAsk.add(v.id);
     }
-  }
-  // A step that came out thin (few verses, or verses not to be asked) is filled from the whole passage.
-  const review = step.stage === 'check' ? (RECIPES.check.review ?? 0) : 0;
-  if (!full() && size() + review < STEP.least + 1) {
-    const count: Partial<Record<MakerName, number>> = {};
-    for (const n of [...RECIPES.order.turn, ...RECIPES.closer.turn]) {
-      if (size() + review >= STEP.least + 1 || time() > 400 || full()) break;
-      if ((count[n] ?? 0) >= 2 || !allowed(n) || (n === 'furthest' && out.filter((q) => q.maker === n).length >= 2)) continue;
-      if (add(MAKERS[n](m, env.section.ranges, keyHelp()))) count[n] = (count[n] ?? 0) + 1;
-    }
+    if (step.stage === 'check') for (const id of m.filled) m.noAsk.add(id);
+    m.noRepeat = true;
+    turn(recipe, range, help);
+    m.noRepeat = false;
+    // A part of few verses: the key verses after all, then the verses around it.
+    if (step.stage === 'know' && size() < STEP.least + 2) { m.noAsk = new Set(m.filled); turn(recipe, range, help, STEP.least + 2); }
+    if (size() < STEP.least) turn(recipe, range, help, STEP.least);
+    if (size() < STEP.least && step.stage !== 'check') turn(RECIPES.order, env.section.ranges, help, STEP.least + 1);
   }
   return out;
 }

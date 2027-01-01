@@ -6,9 +6,10 @@
  */
 import { mulberry32, seedFrom, shuffled } from '../Exercises/rng';
 import type { BadgeCatalog, ExploreBadge, SectionContent, WrittenQuestion } from './content';
-import { CHECK_REVIEW, MAKERS, Maker, STEP, makeBadgeReview, makeForStep, makeSectionReview, prepare, replaySeed, storesFor } from './make';
+import { MAKERS, Maker, STEP_MOST, makeBadgeReview, makeForStep, makeSectionReview, prepare, replaySeed, storesFor } from './make';
 import type { MakeEnv, MakeStep, MakerName } from './make';
 import { orderOf } from './make/list';
+import { partLines, partQ } from './make/outline';
 import type { Line } from './make/maker';
 import { blanksQ } from './make/blanks';
 import { furthestOf } from './make/furthest';
@@ -21,7 +22,7 @@ import { rangesContain } from './ranges';
 import { hasHarder, isPlayableWritten, playWritten, sectionMisses, sectionTitleMap } from './runSupport';
 import type { RunHost } from './runSupport';
 import { MAKER_NAMES } from './make/env';
-import { MAX_STEP_QUESTIONS } from './steps';
+import { MAX_STEP_QUESTIONS, orderQuestions } from './steps';
 import { hashId } from './stages';
 import { stepKey } from './types';
 import type { BlankHelp, SectionDef, StepDef, VerseRange } from './types';
@@ -78,8 +79,7 @@ export function excludeFor(h: RunHost, badge: string, sec: SectionDef, step: Ste
 
 /** About how many questions a made step has, for the size shown before it is played (`written` playable written ones). */
 export function estimateStepQuestions(stage: StepDef['stage'], written: number): number {
-  const made = Math.min(STEP.most, Math.max(written, Math.round(STEP.seconds / 26)));
-  return Math.min(MAX_STEP_QUESTIONS, stage === 'check' ? Math.max(made, STEP.least + 1 + CHECK_REVIEW - 2) : made);
+  return Math.min(MAX_STEP_QUESTIONS, Math.max(written, STEP_MOST[stage]));
 }
 
 // ---------- rebuilding a made question from its stored id ----------
@@ -102,6 +102,7 @@ export function madeIdOk(content: SectionContent | null): (id: string) => boolea
       case 'place': return num(p[1]) && p.length === 2;
       case 'who_said': return !!p[1] && p.length === 2;
       case 'number': return num(p[1]) && p.length >= 3;
+      case 'part': return !!p[1] && p.length === 2;
       default: return false;
     }
   };
@@ -142,9 +143,11 @@ function rangeOfId(m: Maker, id: string): IdPlan | null {
     case 'number': return verse !== undefined && rest.length ? { maker, range: [one(verse)], want: { number: rest.join('.') } } : null;
     case 'who_said': { const q = m.quotes.find((x) => x.key === a); return q ? { maker, range: [one(q.verseId)] } : null; }
     case 'order': {
-      const lines = (a ?? '').split('-').map((k) => m.list.find((e) => e.key === k));
+      const all = [...m.list, ...partLines(m)];
+      const lines = (a ?? '').split('-').map((k) => all.find((e) => e.key === k));
       return lines.length >= 3 && lines.every((x) => !!x) ? { maker, range: [], direct: () => orderOf(m, lines as Line[]) } : null;
     }
+    case 'part': return a ? { maker, range: [], direct: () => partQ(m, a) } : null;
     case 'verse_order': {
       const vs = (a ?? '').split('-').map((x) => (/^\d+$/.test(x) ? m.byId.get(Number(x)) : undefined));
       return vs.length >= 3 && vs.every((x) => !!x) ? { maker, range: [], direct: () => verseOrderOf(m, vs as Array<{ id: number }>) } : null;
@@ -196,37 +199,46 @@ export interface MadeStepInput {
   room: number;
   /** Replays: how many runs the step had (the replay seed counts them). */
   runs: number;
+  /** Ids already in this run (the Review's missed questions). */
+  avoid?: readonly string[];
 }
 
 export async function madeForStep(h: RunHost, b: ExploreBadge, sec: SectionDef, step: StepDef, content: SectionContent | null, i: MadeStepInput): Promise<PlayQuestion[]> {
   if (i.room <= 0) return [];
   const env = await makeEnvFor(h, b, sec, content);
   const harder = i.mode !== 'normal';
-  const told = (content?.questions ?? []).filter((q) => q.step === step.key && q.kind === 'choice' && !q.spare).flatMap((q) => q.data.verses);
+  const told = (content?.questions ?? []).filter((q) => q.step === step.key && q.kind === 'choice' && !q.spare).flatMap((q) => [...q.data.verses, ...(q.data.show && step.stage === 'connect' ? [q.data.show] : [])]);
   return makeForStep({
     ctx: env, step: makeStepOf(step, content), seed: i.mode === 'replay' ? replaySeed(i.seed, i.runs) : i.seed,
-    exclude: excludeFor(h, b.def.key, sec, step, i.mode === 'replay'), count: i.room, written: i.written, told, harder,
+    exclude: [...excludeFor(h, b.def.key, sec, step, i.mode === 'replay'), ...(i.avoid ?? [])], count: i.room, written: i.written, told, harder,
   });
 }
 
+/** Most missed questions one Review takes up; the rest wait for the section reviews. */
+export const REVIEW_MISSES = 15;
+
+/** The Review's first part: the section's missed questions that are not settled yet, the worst first. */
+export async function missedForReview(h: RunHost, b: ExploreBadge, sec: SectionDef, step: StepDef, content: SectionContent, seed: number): Promise<PlayQuestion[]> {
+  const own = new Set(content.questions.filter((q) => q.step === step.key).map((q) => q.key));
+  const ids = rankedMisses(sectionMisses(h, b.def.key, sec.key)).filter((id) => !own.has(id) && askable(content)(id)).slice(0, REVIEW_MISSES);
+  return questionsByIds(h, b, sec, content, ids, seedFrom(seed, 32));
+}
+
 /**
- * The check's six questions from the section's earlier ones: missed ones first, then those of the earlier steps' last
- * runs, drawn by seed. Written and made, rebuilt from their ids.
+ * The questions of a run in the order they are asked. The outline builds from the whole to the parts, so it keeps its order
+ * (the parts, then the written matches, then the rest); so do the order questions a short section starts with. The Review asks what was missed first. Everything
+ * else is mixed by the composer's rules.
  */
-export async function checkReview(h: RunHost, b: ExploreBadge, sec: SectionDef, step: StepDef, content: SectionContent, own: ReadonlySet<string>, count: number, seed: number): Promise<PlayQuestion[]> {
-  if (count <= 0) return [];
-  const misses = sectionMisses(h, b.def.key, sec.key);
-  const earlier = (sec.steps ?? []).filter((s) => s.key !== step.key).flatMap((s) => h.progress.runs.get(stepKey(b.def.key, sec.key, s.key))?.last ?? []);
-  const writtenAll = content.questions.filter((q) => q.step !== step.key && !q.spare && isPlayableWritten(q)).map((q) => q.key);
-  const rest = shuffled([...new Set([...earlier, ...writtenAll])].filter((id) => !misses.has(id) && !own.has(id)), mulberry32(seedFrom(seed, 31)));
-  const order = [...rankedMisses(misses).filter((id) => !own.has(id) && askable(content)(id)), ...rest];
-  const out: PlayQuestion[] = [];
-  // Rebuild in slices so a long pool is not made whole.
-  for (let at = 0; at < order.length && out.length < count; at += count * 2) {
-    const got = await questionsByIds(h, b, sec, content, order.slice(at, at + count * 2), seedFrom(seed, 32, at), { skip: own });
-    for (const q of got) if (out.length < count && !own.has(q.id) && !out.some((x) => x.id === q.id)) out.push(q);
+export function arrangeStep(step: Pick<StepDef, 'stage' | 'recipe'>, q: { written: PlayQuestion[]; made: PlayQuestion[]; missed: PlayQuestion[] }, seed: number): PlayQuestion[] {
+  if (step.stage === 'outline') {
+    const parts = q.made.filter((x) => /^order\.g\d/.test(x.id));
+    return [...parts, ...q.written, ...q.made.filter((x) => !parts.includes(x))];
   }
-  return out;
+  if (step.stage === 'know' && step.recipe === 'whole') {
+    const isOrder = (x: PlayQuestion) => x.maker === 'order';
+    return [...q.made.filter(isOrder), ...orderQuestions([...q.written, ...q.made.filter((x) => !isOrder(x))], seed)];
+  }
+  return [...orderQuestions(q.missed, seed), ...orderQuestions([...q.written, ...q.made], seedFrom(seed, 1))];
 }
 
 // ---------- section reviews and badge stages ----------
@@ -243,9 +255,9 @@ export function askable(content: SectionContent): (id: string) => boolean {
 }
 
 /** Share of a section review that missed questions may fill (all of them, up to this much). */
-export const REVIEW_MISS_SHARE = 0.4;
+export const REVIEW_MISS_SHARE = 0.7;
 
-/** One section review: the missed questions first (all of them, up to 40% of the review), written ones, then made ones of this review's third of the section. */
+/** One section review: the missed questions first (all of them, up to most of the review), written ones, then made ones of this review's third of the section. */
 export async function drawMadeReview(h: RunHost, b: ExploreBadge, sec: SectionDef, content: SectionContent, o: { count: number; minutes: number; help: BlankHelp; seed: number; reviewNo: 1 | 2 | 3; harderFirst: boolean }): Promise<PlayQuestion[]> {
   const misses = sectionMisses(h, b.def.key, sec.key);
   const written = content.questions.filter((q) => !q.spare && isPlayableWritten(q));
@@ -280,12 +292,25 @@ export function sectionOfQuestion(q: PlayQuestion, sections: readonly SectionDef
   return sections.find((s) => s.key === prefix)?.key ?? sections[0]!.key;
 }
 
-/** A badge stage's questions with the section each belongs to. */
-export async function drawMadeStage(h: RunHost, b: ExploreBadge, sections: readonly SectionDef[], o: { mix: 'sections' | 'mixed' | 'book' | 'star'; minutes: number; help: BlankHelp; count: number; seed: number; part: 0 | 1 | 2 }): Promise<Array<{ q: PlayQuestion; section: string }>> {
+/** Share of a badge review that missed questions may fill. */
+export const STAGE_MISS_SHARE = 0.34;
+
+/** A badge stage's questions with the section each belongs to: what is still unsettled first, then a mixed sample. */
+export async function drawMadeStage(h: RunHost, b: ExploreBadge, sections: readonly SectionDef[], o: { mix: 'sections' | 'mixed' | 'book' | 'star'; minutes: number; help: BlankHelp; count: number; seed: number; part?: 0 | 1 | 2 }): Promise<Array<{ q: PlayQuestion; section: string }>> {
   const envs: MakeEnv[] = [];
-  for (const s of sections) envs.push(await makeEnvFor(h, b, s, await h.sectionContent(b.def.key, s.key)));
+  const missed: Array<{ q: PlayQuestion; section: string }> = [];
+  const cap = Math.ceil(o.count * STAGE_MISS_SHARE), each = Math.max(1, Math.ceil(cap / Math.max(1, sections.length)));
+  for (const s of sections) {
+    const content = await h.sectionContent(b.def.key, s.key);
+    envs.push(await makeEnvFor(h, b, s, content));
+    if (!content) continue;
+    const ids = rankedMisses(sectionMisses(h, b.def.key, s.key)).filter(askable(content)).slice(0, each * 2);
+    for (const q of (await questionsByIds(h, b, s, content, ids, seedFrom(o.seed, 6))).slice(0, each)) missed.push({ q, section: s.key });
+  }
+  const first = missed.slice(0, cap);
   const qs = await makeBadgeReview({
-    stage: o.mix === 'star' ? 'mixed' : o.mix, sections: envs, seed: o.seed, seconds: o.minutes * 60, count: o.count, part: o.part, help: o.help,
+    stage: o.mix === 'star' ? 'mixed' : o.mix, sections: envs, seed: o.seed, seconds: o.minutes * 60, count: o.count - first.length, ...(o.part !== undefined ? { part: o.part } : {}), help: o.help,
+    exclude: first.map((x) => `${x.section}/${x.q.id}`),
   });
-  return qs.map((q) => ({ q, section: sectionOfQuestion(q, sections) }));
+  return [...first, ...qs.map((q) => ({ q, section: sectionOfQuestion(q, sections) }))];
 }

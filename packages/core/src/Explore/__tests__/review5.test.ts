@@ -32,7 +32,10 @@ describe('B1: a failed text fetch does not skip steps', () => {
     expect(text.failures).toBe(1);
     const run = await h.ctl.openStep(B, 'a', 'a');
     expect(run.skipped).toBe(false);
-    expect(h.ctl.skippedKeys(B).size).toBe(0);
+    // Only what the content itself cannot fill is skipped: the fixture's short list gives the outline too few questions.
+    const steady = await harness(madeOpts());
+    await steady.ctl.openStep(B, 'a', 'a');
+    expect([...h.ctl.skippedKeys(B)]).toEqual([...steady.ctl.skippedKeys(B)]);
   });
 });
 
@@ -176,7 +179,7 @@ describe('M5: made ids come back from their id', () => {
 
 describe('M6: the day\'s test-out is used when the attempt opens', () => {
   it('leaving halfway gives no second attempt, also after a reload', async () => {
-    const h = await harness(madeOpts());
+    const h = await harness(madeOpts({ wide: true }));
     expect(h.ctl.canTestOut(B, 'a', 'a')).toBe(true);
     const run = await h.ctl.openStep(B, 'a', 'a', { testOut: true });
     run.answer({ firstTry: true });

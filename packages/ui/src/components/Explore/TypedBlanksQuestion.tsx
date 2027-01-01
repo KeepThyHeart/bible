@@ -4,7 +4,7 @@ import type { Explore } from '@bible/core/browser';
 import { cx } from '../Quiz/labels';
 import { fillLabel } from './labels';
 import type { ExploreQuestionLabels } from './labels';
-import { Feedback, Shell, useQuestionResult } from './shared';
+import { BlankWord, Feedback, Shell, useQuestionResult } from './shared';
 import type { ExploreQuestionProps } from './shared';
 import { RichRun } from './RichText';
 import { sameWord, typedWordMatches } from './typed';
@@ -43,12 +43,7 @@ function Verse({ question, render, className }: {
 }
 
 function Word({ word, ok, labels }: { word: string; ok: boolean; labels: ExploreQuestionLabels }) {
-  return (
-    <span className={cx('kth-explore-q__word', ok ? 'kth-explore-q__word--right' : 'kth-explore-q__word--wrong')}>
-      {word}
-      <span className="kth-visually-hidden">{` (${ok ? labels.markRight : labels.markWrong})`}</span>
-    </span>
-  );
+  return <BlankWord filled content={word} label={labels.blank} className={ok ? 'kth-explore-q__word--right' : 'kth-explore-q__word--wrong'} note={` (${ok ? labels.markRight : labels.markWrong})`} />;
 }
 
 function BankBlanks({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown }: TypedBlanksQuestionProps) {
@@ -152,11 +147,7 @@ function TypedBlanks({ question, labels, reference, onAnswer, autoFocus, onFeedb
         render={(b, key) => {
           if (b < marks.length) return <Word key={key} word={question.blanks[b]!} ok={marks[b]!} labels={labels} />;
           const current = !done && b === at;
-          return (
-            <span key={key} className={cx('kth-explore-q__blank', current && 'kth-explore-q__blank--active')} role="img" aria-label={labels.blank}>
-              {current && letters ? `${letter(b)}…` : ''}
-            </span>
-          );
+          return <BlankWord key={key} filled={false} content={question.blanks[b]!} label={labels.blank} current={current} hint={current && letters ? `${letter(b)}…` : undefined} />;
         }}
       />
       {!done && (

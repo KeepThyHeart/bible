@@ -1,5 +1,5 @@
 {
-  "format": "explore-section/4",
+  "format": "explore-section/5",
   "badge": "kth.fixture",
   "section": "a",
   "lang": "en",
@@ -42,6 +42,10 @@
   ],
   "steps": [
     {
+      "key": "order",
+      "stage": "outline"
+    },
+    {
       "key": "lantern-path",
       "stage": "know",
       "title": "The jars and the bread",
@@ -64,14 +68,11 @@
       ]
     },
     {
-      "key": "order",
-      "stage": "understand",
-      "recipe": "order"
-    },
-    {
-      "key": "keys",
+      "key": "verses",
       "stage": "verses",
-      "recipe": "help"
+      "was": [
+        "keys"
+      ]
     },
     {
       "key": "check",
@@ -127,6 +128,32 @@
         "verses": [
           1001006,
           1001006
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "key": "g1",
+        "title": "The jars and the bread",
+        "items": [
+          "e01",
+          "e02"
+        ]
+      },
+      {
+        "key": "g2",
+        "title": "The hill",
+        "items": [
+          "e03",
+          "e04"
+        ]
+      },
+      {
+        "key": "g3",
+        "title": "The boat and the lantern",
+        "items": [
+          "e05",
+          "e06"
         ]
       }
     ]

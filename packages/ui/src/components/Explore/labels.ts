@@ -12,6 +12,10 @@ export interface ExploreQuestionLabels {
   right: string;
   /** Heading after a wrong one. */
   notQuite: string;
+  /** Verdict when the answer ended right after a wrong try (amber check). */
+  correctAfterMiss: string;
+  /** Line under that verdict: the words that needed another try are marked. */
+  missedWords: string;
   /** Visible line under "Not quite": `{answer}`. */
   answerLine: string;
   /** Live announcement after a right answer. */
@@ -113,6 +117,8 @@ export interface ExploreQuestionLabels {
 export const DEFAULT_EXPLORE_QUESTION_LABELS: ExploreQuestionLabels = {
   right: 'Right',
   notQuite: 'Not quite',
+  correctAfterMiss: 'Correct',
+  missedWords: 'The marked words took another try.',
   answerLine: 'The answer: {answer}',
   announceRight: 'Right',
   announceWrong: 'Not quite. The answer is {answer}.',

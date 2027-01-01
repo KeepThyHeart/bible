@@ -74,6 +74,11 @@ function toMarks(raw: string): BlankMark[] {
   return out;
 }
 
+function toKeys(raw: string): string[] {
+  const v = parseJson(raw);
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+
 function toIds(raw: string | null): number[] {
   const v = parseJson(raw);
   return Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number') : [];
@@ -93,6 +98,9 @@ interface Capabilities {
   quoteWhole: boolean;
   /** `explore_step.recipe`. */
   recipe: boolean;
+  /** `explore_step.was` and `explore_item.part_key`. */
+  was: boolean;
+  parts: boolean;
   /** `explore_item` and `explore_section.list_type`. */
   list: boolean;
   /** `explore_entry` and `explore_entry_form`. */
@@ -132,6 +140,8 @@ export class ExploreRepository implements IExploreRepository {
       sectionColumns: sec.has('minutes') && sec.has('review_minutes') && sec.has('revision'),
       quoteWhole: tables.has('explore_quote') && columns('explore_quote').has('whole'),
       recipe: stepCols.has('recipe'),
+      was: stepCols.has('was'),
+      parts: tables.has('explore_item') && columns('explore_item').has('part_key'),
       list: tables.has('explore_item') && sec.has('list_type'),
       catalog: tables.has('explore_entry') && tables.has('explore_entry_form'),
       badgeOptions: tables.has('explore_badge') && columns('explore_badge').has('options'),
@@ -259,19 +269,9 @@ export class ExploreRepository implements IExploreRepository {
     const rows = this.sql.queryAll<{ topic_key: string; sort_order: number; verses: string; also: string }>(
       'SELECT topic_key, sort_order, verses, also FROM explore_topic WHERE badge_key = ? AND section_key = ? ORDER BY sort_order, topic_key', [badgeKey, sectionKey]);
     if (rows.length === 0) return undefined;
-    const chain = languageChain(lang);
-    const rank = (l: string) => chain.findIndex((c) => c.toLowerCase() === l.toLowerCase());
-    const prefix = `${sectionKey}/`;
-    const best = new Map<string, { rank: number; text: string }>();
-    for (const t of this.sql.queryAll<{ item: string; lang: string; text: string }>(
-      "SELECT item, lang, text FROM explore_string WHERE badge_key = ? AND scope = 'topic' AND field = 'title' AND item LIKE ?", [badgeKey, `${prefix}%`])) {
-      const k = rank(t.lang);
-      const key = t.item.startsWith(prefix) ? t.item.slice(prefix.length) : '';
-      const cur = best.get(key);
-      if (k >= 0 && key !== '' && (!cur || k < cur.rank)) best.set(key, { rank: k, text: t.text });
-    }
+    const best = this.sectionStrings(badgeKey, sectionKey, 'topic', lang);
     return rows.map((r) => {
-      const text = best.get(r.topic_key)?.text;
+      const text = best.get(r.topic_key);
       return { key: r.topic_key, sortOrder: r.sort_order, ...(text !== undefined ? { text } : {}), verses: toIds(r.verses), also: toIds(r.also) };
     });
   }
@@ -281,27 +281,38 @@ export class ExploreRepository implements IExploreRepository {
     if (!this.capabilities().list) return undefined;
     const head = this.sql.queryOne<{ list_type: string | null }>('SELECT list_type FROM explore_section WHERE badge_key = ? AND section_key = ?', [badgeKey, sectionKey]);
     if (head?.list_type !== 'events' && head?.list_type !== 'thoughts') return undefined;
-    const rows = this.sql.queryAll<{ item_key: string; sort_order: number; verse_start: number; verse_end: number; unordered: number }>(
-      'SELECT item_key, sort_order, verse_start, verse_end, unordered FROM explore_item WHERE badge_key = ? AND section_key = ? ORDER BY sort_order', [badgeKey, sectionKey]);
+    const parts = this.capabilities().parts;
+    const rows = this.sql.queryAll<{ item_key: string; sort_order: number; verse_start: number; verse_end: number; unordered: number; part_key?: string | null }>(
+      `SELECT item_key, sort_order, verse_start, verse_end, unordered${parts ? ', part_key' : ''} FROM explore_item WHERE badge_key = ? AND section_key = ? ORDER BY sort_order`, [badgeKey, sectionKey]);
     if (rows.length === 0) return undefined;
+    const best = this.sectionStrings(badgeKey, sectionKey, 'item', lang);
+    const items: ListItem[] = [];
+    for (const r of rows) {
+      const text = best.get(r.item_key);
+      if (text === undefined) return undefined; // a list in part is no list
+      items.push({ key: r.item_key, sortOrder: r.sort_order, verseStart: r.verse_start, verseEnd: r.verse_end, unordered: r.unordered === 1, text, ...(r.part_key ? { group: r.part_key } : {}) });
+    }
+    // The parts in the order of their lines; all of them have titles in the language, or the outline has none.
+    const titles = this.sectionStrings(badgeKey, sectionKey, 'part', lang);
+    const keys = [...new Set(items.map((i) => i.group).filter((g): g is string => !!g))];
+    if (keys.length === 0 || keys.some((k) => !titles.has(k))) return { type: head.list_type, items };
+    return { type: head.list_type, items, groups: keys.map((key) => ({ key, title: titles.get(key)! })) };
+  }
+
+  /** Titles of a scope's items of one section (`section_key/item`), by item, in the language asked, else its base language. */
+  private sectionStrings(badgeKey: string, sectionKey: string, scope: 'item' | 'part' | 'topic', lang: string): Map<string, string> {
     const chain = languageChain(lang);
     const rank = (l: string) => chain.findIndex((c) => c.toLowerCase() === l.toLowerCase());
     const prefix = `${sectionKey}/`;
     const best = new Map<string, { rank: number; text: string }>();
     for (const t of this.sql.queryAll<{ item: string; lang: string; text: string }>(
-      "SELECT item, lang, text FROM explore_string WHERE badge_key = ? AND scope = 'item' AND field = 'title' AND item LIKE ?", [badgeKey, `${prefix}%`])) {
+      "SELECT item, lang, text FROM explore_string WHERE badge_key = ? AND scope = ? AND field = 'title' AND item LIKE ?", [badgeKey, scope, `${prefix}%`])) {
       const k = rank(t.lang);
       const key = t.item.startsWith(prefix) ? t.item.slice(prefix.length) : '';
       const cur = best.get(key);
       if (k >= 0 && key !== '' && (!cur || k < cur.rank)) best.set(key, { rank: k, text: t.text });
     }
-    const items: ListItem[] = [];
-    for (const r of rows) {
-      const text = best.get(r.item_key)?.text;
-      if (text === undefined) return undefined; // a list in part is no list
-      items.push({ key: r.item_key, sortOrder: r.sort_order, verseStart: r.verse_start, verseEnd: r.verse_end, unordered: r.unordered === 1, text });
-    }
-    return { type: head.list_type, items };
+    return new Map([...best].map(([k, v]) => [k, v.text]));
   }
 
   /**
@@ -371,8 +382,8 @@ export class ExploreRepository implements IExploreRepository {
       `SELECT section_key, group_key, sort_order, required, review_questions, review_pass${caps.sectionColumns ? ', minutes, review_minutes, revision' : ''} FROM explore_section WHERE badge_key = ? ORDER BY sort_order, section_key`);
     // Steps carry no questions: /badges stays small. Their titles come with the strings.
     const stepRows = caps.steps
-      ? q<{ section_key: string; step_key: string; stage: string; sort_order: number; ranges: string | null; recipe?: string | null }>(
-        `SELECT section_key, step_key, stage, sort_order, ranges${caps.recipe ? ', recipe' : ''} FROM explore_step WHERE badge_key = ? ORDER BY section_key, sort_order, step_key`)
+      ? q<{ section_key: string; step_key: string; stage: string; sort_order: number; ranges: string | null; recipe?: string | null; was?: string | null }>(
+        `SELECT section_key, step_key, stage, sort_order, ranges${caps.recipe ? ', recipe' : ''}${caps.was ? ', was' : ''} FROM explore_step WHERE badge_key = ? ORDER BY section_key, sort_order, step_key`)
       : [];
     const stageRows = caps.reviewStages
       ? q<{ level: number; stage: number; minutes: number; mix: string; help: string; needs_reviews: number; gap_days: number }>(
@@ -404,7 +415,7 @@ export class ExploreRepository implements IExploreRepository {
       // A step with no ranges (NULL) covers the whole passage.
       const steps: StepDef[] = stepRows.filter((x) => x.section_key === s.section_key && (STEP_STAGES as readonly string[]).includes(x.stage)).map((x) => ({
         key: x.step_key, stage: x.stage as StepDef['stage'], sortOrder: x.sort_order,
-        ranges: x.ranges === null ? ranges('passage') : toRanges(parseJson(x.ranges)), fill: [], ...(isRecipe(x.recipe) ? { recipe: x.recipe } : {}),
+        ranges: x.ranges === null ? ranges('passage') : toRanges(parseJson(x.ranges)), fill: [], ...(isRecipe(x.recipe) ? { recipe: x.recipe } : {}), ...(x.was ? { was: toKeys(x.was) } : {}),
       }));
       return {
         key: s.section_key, required: s.required === 1, group: s.group_key, sortOrder: s.sort_order,

@@ -53,14 +53,15 @@ describe('waiting values', () => {
     const w = h.ctl.badgeModel(B)!.waiting!;
     expect(w).toMatchObject({ kind: 'reviewNotDue', n: 1 });
     expect((w as { opens: { atMs: number } }).opens.atMs).toBeGreaterThan(h.clock.t);
-    expect(h.ctl.homeModel().workingOn[0]!.useful).toMatchObject({ kind: 'wait', waiting: { kind: 'reviewNotDue' } });
+    expect(h.ctl.homeModel().continue).toBeNull();
+    expect(h.ctl.homeModel().waiting).toMatchObject({ badge: B, waiting: { kind: 'reviewNotDue' } });
     h.clock.plusDays(1);
     for (const s of ['a', 'b']) { const r = await h.ctl.openSectionReview(B, s); await playOut(r); await r.finish(); }
     const st = await h.ctl.openStage(B, 1, 1);
     for (let q = st.current(); q; q = st.current()) { st.answer({ firstTry: st.currentSection() !== 'b' }); st.next(); }
     expect((await st.finish()).passed).toBe(false);
     expect(h.ctl.badgeModel(B)!.waiting).toMatchObject({ kind: 'stageNotPassed', stage: 1, weak: ['b'] });
-    expect(h.ctl.homeModel().workingOn[0]!.useful).toMatchObject({ kind: 'wait', waiting: { kind: 'stageNotPassed' } });
+    expect(h.ctl.homeModel().waiting).toMatchObject({ badge: B, waiting: { kind: 'stageNotPassed' } });
   });
 });
 
@@ -82,7 +83,7 @@ describe('clear and start again', () => {
     expect(h.ctl.progress.steps.size).toBe(0);
     expect(h.ctl.progress.awards.has(`${B}/1`)).toBe(true);
     expect(h.ctl.progress.keptAwards?.has(`${B}/1`)).toBe(true);
-    expect(h.ctl.homeModel().lists.workingOn.map((d) => d.key)).toEqual([B]);
+    expect(h.ctl.homeModel().tiles.map((t) => [t.badge, t.state, t.goingAgain])).toEqual([[B, 'earned', true]]);
     expect(h.ctl.badgeModel(B)!.goingAgain).toBe(true);
     await other.load('en');
     expect(other.progress.steps.size).toBe(0);
@@ -134,7 +135,7 @@ describe('progress written by the older activity flow', () => {
     const port = memoryPort();
     await shortRows(port);
     const h = await harness({ port, clock: makeClock() });
-    expect(card(h, 'a')).toMatchObject({ state: 'notStarted', stepsDone: 0, newStepsReady: false, review: { kind: 'none' } });
+    expect(card(h, 'a')).toMatchObject({ state: 'notStarted', stepsDone: 0, review: { kind: 'none' } });
     expect(h.ctl.progress.sections.has(`${B}/a`)).toBe(false);
     expect(port.rows.has(`sections\n${B}/a`)).toBe(true); // ignored, never deleted
     expect(port.rows.has(`activities\n${B}/a/order`)).toBe(true);
@@ -180,7 +181,7 @@ describe('a module without steps (older content)', () => {
       bookName: String, readerBible: () => 'KJV', now: () => clock.iso(), tz: () => 0,
     });
     await ctl.load('en');
-    expect(ctl.homeModel().available).toHaveLength(1);
+    expect(ctl.homeModel().tiles).toHaveLength(1);
     const m = ctl.badgeModel('kth.test')!;
     expect(m.stepped).toBe(false);
     expect(m.groups.flatMap((g) => g.sections)).toHaveLength(10);

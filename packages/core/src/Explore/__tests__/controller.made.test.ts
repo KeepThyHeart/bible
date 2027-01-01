@@ -30,7 +30,8 @@ describe('a made section', () => {
     expect(run.skipped).toBe(false);
     const seen: PlayQuestion[] = [];
     for (let q = run.current(); q; q = run.current()) { seen.push(q); run.answer({ firstTry: true }); run.next(); }
-    expect(seen.length).toBeGreaterThanOrEqual(8);
+    expect(seen.length).toBeGreaterThanOrEqual(5);
+    expect(seen.length).toBeLessThanOrEqual(7); // a part of two verses
     expect(new Set(seen.map((q) => q.id)).size).toBe(seen.length);
     for (const q of seen) { expect(q.maker, q.id).toBeTruthy(); expect(q.prompt, q.id).toBeTruthy(); expect(q.id).toContain('.'); }
     for (const q of seen) expect(q.verses.length, q.id).toBeGreaterThan(0);
@@ -44,7 +45,7 @@ describe('a made section', () => {
     const run = await h.ctl.openStep(B, 'a', 'a');
     const all = ids(run);
     expect(all.filter((i) => /^q\d+$/.test(i))).toHaveLength(3);
-    expect(all.length).toBeGreaterThanOrEqual(8);
+    expect(all.length).toBeGreaterThanOrEqual(5);
   });
 
   it('a miss brings the same question back with the same id', async () => {
@@ -77,7 +78,7 @@ describe('a made section', () => {
     for (let q = r2.current(); q; q = r2.current()) { rest2.push(q.id); r2.answer({ firstTry: true }); r2.next(); }
     expect(rest2).toEqual(rest1);
     expect(asked).toHaveLength(4);
-    expect(rest1.length).toBeGreaterThan(3);
+    expect(rest1.length).toBeGreaterThan(1);
   });
 
   it('a later step does not repeat the verses the earlier step used up (exclude)', async () => {
@@ -90,14 +91,14 @@ describe('a made section', () => {
     expect(ids(run).every((i) => !idsA.includes(i))).toBe(true);
   });
 
-  it('plays every step of the section, the check last with six questions from the earlier ones', async () => {
+  it('plays every step of the section, the Review last with a sample of up to six questions', async () => {
     const h = await made();
     await playAll(h, 'a', steps().filter((s) => s.stage !== 'check').map((s) => s.key));
     const check = await h.ctl.openStep(B, 'a', 'check');
     const all = ids(check);
-    const earlier = new Set(steps().filter((x) => x.stage !== 'check').flatMap((x) => h.ctl.progress.runs.get(`${B}/a/${x.key}`)?.last ?? []));
-    expect(all.length).toBeGreaterThanOrEqual(6);
-    expect(all.filter((i) => earlier.has(i)).length).toBeGreaterThanOrEqual(3);
+    expect(all.length).toBeGreaterThanOrEqual(1); // verses already asked are left out, so a small section may give few
+    expect(all.length).toBeLessThanOrEqual(6); // nothing was missed: a sample
+    expect(new Set(all).size).toBe(all.length);
     await check.finish();
     expect(h.ctl.progress.sections.has(`${B}/a`)).toBe(true);
   });
@@ -110,16 +111,26 @@ describe('a made section', () => {
     const again = await h.ctl.openStep(B, 'a', 'a', { replay: true });
     expect(again.mode).toBe('replay');
     const second = ids(again);
-    expect(second.length).toBeGreaterThan(5);
+    expect(second.length).toBeGreaterThanOrEqual(4);
     expect(second.join()).not.toBe(first.join());
     // Nothing goes on the carry list or the miss list in a replay.
     expect(again.result().missedIds).toEqual([]);
   });
 
-  it('"I know this part" asks eight of the step\'s made questions, typed or no word bank', async () => {
-    const h = await made();
+  it('"I know this part" is offered on closer-look steps only', async () => {
+    const h = await made({ wide: true });
+    for (const k of ['outline', 'verses', 'check']) await expect(h.ctl.openStep(B, 'a', k, { testOut: true }), k).rejects.toThrow(/Test-out not allowed/);
+    const m = (await h.ctl.sectionModel(B, 'a'))!;
+    const items = m.stages.flatMap((s) => s.steps);
+    expect(items.find((i) => i.key === 'a')!.canTestOut).toBe(true);
+    for (const k of ['outline', 'verses']) expect(items.find((i) => i.key === k)!.canTestOut, k).toBe(false);
+  });
+
+  it('"I know this part" asks up to eight of the step\'s made questions, typed or no word bank', async () => {
+    const h = await made({ wide: true });
     const run = await h.ctl.openStep(B, 'a', 'a', { testOut: true });
-    expect(run.counter().total).toBe(8);
+    expect(run.counter().total).toBeGreaterThanOrEqual(6);
+    expect(run.counter().total).toBeLessThanOrEqual(8);
     const qs: PlayQuestion[] = [];
     for (let q = run.current(); q; q = run.current()) { qs.push(q); run.answer({ firstTry: true }); run.next(); }
     expect(qs.every((q) => !(q.form === 'blanks' && q.help === 'bank'))).toBe(true);
@@ -135,7 +146,7 @@ describe('a made section', () => {
     for (let n = 1; n <= 3; n++) {
       const r = await h.ctl.openSectionReview(B, 'a');
       expect(r.n).toBe(n);
-      expect(r.total).toBeGreaterThanOrEqual(6);
+      expect(r.total).toBeGreaterThanOrEqual(4);
       const got: string[] = [];
       for (let q = r.current(); q; q = r.current()) { got.push(q.id); expect(q.prompt ?? q.kind).toBeTruthy(); r.answer({ firstTry: true }); r.next(); }
       sets.push(got);
@@ -154,7 +165,7 @@ describe('a made section', () => {
     h.clock.plusDays(1);
     for (const s of ['a', 'b']) { const r = await h.ctl.openSectionReview(B, s); await playOut(r); await r.finish(); }
     const run = await h.ctl.openStage(B, 1, 1);
-    expect(run.total).toBeGreaterThan(8);
+    expect(run.total).toBeGreaterThanOrEqual(8);
     const secs = new Set<string>();
     for (let q = run.current(); q; q = run.current()) {
       secs.add(run.currentSection()!);
@@ -171,20 +182,21 @@ describe('a made section', () => {
     const h = await made();
     const m = (await h.ctl.sectionModel(B, 'a'))!;
     const items = m.stages.flatMap((s) => s.steps);
-    expect(items.find((i) => i.key === 'order')).toMatchObject({ titleKey: 'order' });
-    expect(items.find((i) => i.key === 'closer')).toMatchObject({ titleKey: 'closer' });
-    expect(items.find((i) => i.key === 'memory')).toMatchObject({ titleKey: 'memory' });
+    expect(items.find((i) => i.key === 'outline')).toMatchObject({ titleKey: 'order' });
+    expect(items.find((i) => i.key === 'verses')).toMatchObject({ titleKey: 'help' });
     expect(items.find((i) => i.key === 'check')).toMatchObject({ titleKey: 'check' });
     expect(items.find((i) => i.key === 'a')?.titleKey).toBeUndefined();
-    expect(items.every((i) => i.questions >= 6)).toBe(true);
+    expect(items.every((i) => i.questions >= 4)).toBe(true);
   });
 
   it('title keys follow the stage, the recipe and the list type', () => {
+    expect(titleKeyOf({ stage: 'outline' }, 'events')).toEqual({ titleKey: 'order' });
+    expect(titleKeyOf({ stage: 'outline' }, 'thoughts')).toEqual({ titleKey: 'orderThoughts' });
     expect(titleKeyOf({ stage: 'understand' }, 'events')).toEqual({ titleKey: 'order' });
     expect(titleKeyOf({ stage: 'understand' }, 'thoughts')).toEqual({ titleKey: 'orderThoughts' });
     expect(titleKeyOf({ stage: 'understand', recipe: 'names' })).toEqual({ titleKey: 'names' });
     expect(titleKeyOf({ stage: 'connect' })).toEqual({ titleKey: 'connect' });
-    expect(titleKeyOf({ stage: 'verses', recipe: 'help' })).toEqual({ titleKey: 'help' });
+    expect(titleKeyOf({ stage: 'verses' })).toEqual({ titleKey: 'help' });
     expect(titleKeyOf({ stage: 'know' })).toEqual({});
   });
 });

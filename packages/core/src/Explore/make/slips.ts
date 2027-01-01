@@ -30,35 +30,12 @@ export interface CutOptions {
   size?: SlipSize;
   /** Hand-made cuts: the places of the words that begin a new slip (the first word is left out). */
   cuts?: readonly number[];
-  /** Small words of the language: a capital on one of them mid-verse is not a name. */
-  small?: ReadonlySet<string>;
-  /** Words known as names from the rest of the text (folded): they keep the capital at a sentence start. */
-  names?: ReadonlySet<string>;
   /** 1 or 2: the second asks for a slightly larger phrase. */
   variant?: number;
 }
 
-/** The slips of one word: no punctuation around them, lower case unless a name, "I", "O" or the divine name. */
-function singles(ws: readonly string[], small?: ReadonlySet<string>, known?: ReadonlySet<string>): string[] {
-  const names = new Set<string>(known);
-  ws.forEach((w, i) => { if (i > 0 && !endsClause(ws[i - 1]!) && /^\p{Lu}/u.test(trimmed(w))) names.add(lowerOf(w)); });
-  const out: string[] = [];
-  ws.forEach((w, i) => {
-    const core = trimmed(w);
-    if (!core) return;
-    const upper = /^\p{Lu}/u.test(core);
-    const sentenceStart = i === 0 || endsClause(ws[i - 1]!);
-    if (/^(LORD|GOD|JEHOVAH|YAHWEH)$/.test(core)) { out.push(core[0]! + core.slice(1).toLowerCase()); return; }
-    if (core === 'I' || core === 'O' || /^I['\u2019]/.test(core)) { out.push(core); return; }
-    if (!upper) { out.push(core); return; }
-    const key = lowerOf(w);
-    const common = !!small?.has(key);
-    // A capital after a comma is a name unless the word is a small one; at a sentence start only a name known from inside the verse keeps it.
-    const name = sentenceStart ? names.has(key) && !common : !common;
-    out.push(name ? core : core[0]!.toLowerCase() + core.slice(1));
-  });
-  return out;
-}
+/** The slips of one word, as the verse prints them (capitals too), without the punctuation around them. */
+const singles = (ws: readonly string[]): string[] => ws.map(trimmed).filter(Boolean);
 
 /** Cut one clause of words into slips of at most `target` words, at natural phrase starts where it can. */
 function splitClause(c: readonly string[], target: number): string[][] {
@@ -118,7 +95,7 @@ export function cutSlips(text: string, o: CutOptions = {}): string[] | null {
     const at = [0, ...cuts, ws.length];
     return at.slice(0, -1).map((s, i) => ws.slice(s, at[i + 1]).join(' '));
   }
-  if (ws.length <= size.single) { const s = singles(ws, o.small, o.names); return s.length >= 2 ? s : null; }
+  if (ws.length <= size.single) { const s = singles(ws); return s.length >= 2 ? s : null; }
   const out = phrases(ws, size, o.variant ?? 1);
   return out.length >= 2 ? out : null;
 }
@@ -139,7 +116,7 @@ export function slipsQ(m: Maker, range: readonly VerseRange[] | null, pool?: Ver
       if (cuts && cuts.length === 0) break;
       // A long verse outside the passage is cut by hand or not at all: cuts by rule read badly in long sentences.
       if (!cuts && src.official && !m.byId.has(v.id) && countWords(src.verse.text) > (m.env.slips ?? DEFAULT_SLIPS).single) break;
-      const slips = cutSlips(src.verse.text, { size: m.env.slips ?? DEFAULT_SLIPS, ...(cuts ? { cuts } : {}), small: m.lx.small, names: m.names, variant: n });
+      const slips = cutSlips(src.verse.text, { size: m.env.slips ?? DEFAULT_SLIPS, ...(cuts ? { cuts } : {}), variant: n });
       if (!slips) continue;
       m.used.add(`slips:${v.id}:${n}`);
       m.shown.set(v.id, (m.shown.get(v.id) ?? 0) + 1);

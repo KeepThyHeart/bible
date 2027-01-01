@@ -20,12 +20,15 @@ const SPILL_MS = 600;
 const SPILL_EACH = 380;
 const FLY_MS = 220;
 
+/** Slips that read the same apart from case are interchangeable. */
+const same = (a: string | undefined, b: string | undefined): boolean => a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase();
+
 /** Loose order for `texts`: shuffled by `seed`, never the right order (unless every slip reads the same). */
 export function looseOrder(texts: readonly string[], seed: number): number[] {
   const idx = Array.from({ length: texts.length }, (_, i) => i);
   if (idx.length < 2) return idx;
   let s = shuffledBy(idx, seed);
-  for (let k = 1; k < 24 && s.every((v, i) => texts[v] === texts[i]); k++) s = shuffledBy(idx, seed + k * 7919);
+  for (let k = 1; k < 24 && s.every((v, i) => same(texts[v], texts[i])); k++) s = shuffledBy(idx, seed + k * 7919);
   return s;
 }
 
@@ -39,7 +42,7 @@ const runsRtl = (text: string): boolean => /^\P{L}*[\u0590-\u08ff\ufb1d-\ufdff\u
  * slip at the end of the line, or after the selected placed slip. A tap on a placed slip selects it (toolbar:
  * earlier, later, back); a second tap, Delete/Backspace or dropping it on the board takes it back; dragging
  * moves it within the line; Left/Right arrows move it (mirrored in right-to-left). "Scatter again" brings all
- * slips back. Check compares texts position by position (equal texts are interchangeable); a wrong line is
+ * slips back. Check compares texts position by position (texts equal apart from case are interchangeable); a wrong line is
  * marked and the whole verse is shown. `firstTry` is true only for a right first Check.
  */
 export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus, onFeedbackShown, seed }: SlipsQuestionProps) {
@@ -191,7 +194,7 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
   const check = () => {
     const c = live.current;
     if (c.done || c.line.length !== n) return;
-    const right = c.line.every((id, k) => texts[id] === texts[k]);
+    const right = c.line.every((id, k) => same(texts[id], texts[k]));
     commit(c.line, null);
     finish({ right, firstTry: right, answerText: richPlain(question.text) });
   };
@@ -275,7 +278,7 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
   const style = (id: number): CSSProperties => ({ '--slip-rot': `${looks[id]!.rot.toFixed(2)}deg`, '--slip-dy': `${looks[id]!.dy.toFixed(1)}px`, ...(reducedMotion() ? { transform: 'none' } : { transform: `rotate(${looks[id]!.rot.toFixed(2)}deg)` }) } as unknown as CSSProperties);
   const setRef = (id: number) => (el: HTMLElement | null) => { if (el) els.current.set(id, el); else els.current.delete(id); };
 
-  const rightAt = (k: number) => done && texts[line[k]!] === texts[k];
+  const rightAt = (k: number) => done && same(texts[line[k]!], texts[k]);
   const iconFlip = 'kth-explore-q__flip';
 
   return (

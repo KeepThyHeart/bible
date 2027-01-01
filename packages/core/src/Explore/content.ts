@@ -124,7 +124,7 @@ export interface WrittenQuestion {
 
 // ---------- list and catalog (design-content.md) ----------
 
-export const STEP_RECIPES = ['order', 'closer', 'names', 'help', 'memory'] as const;
+export const STEP_RECIPES = ['whole', 'order', 'closer', 'names', 'help', 'memory'] as const;
 export type StepRecipe = (typeof STEP_RECIPES)[number];
 
 /** One line of a section's ordered list. */
@@ -138,11 +138,18 @@ export interface ListItem {
   unordered: boolean;
   /** Words for the language asked; absent when the line is not translated (then the list is not used). */
   text?: string;
+  /** Key of the part of the outline it belongs to. */
+  group?: string;
 }
+
+/** A part of the outline: a run of neighboring lines under one title. */
+export interface ListGroup { key: string; title: string }
 
 export interface SectionList {
   type: 'events' | 'thoughts';
   items: ListItem[];
+  /** In order; absent for a short list, or when a title is not translated. */
+  groups?: ListGroup[];
 }
 
 export const ENTRY_TYPES = ['person', 'place', 'people', 'thing', 'number'] as const;

@@ -69,7 +69,7 @@ describe('old rows parse as before', () => {
       stages: [{ key: `${B}/1/2`, value: { at: at(1), version: 1, right: 1, asked: 2, sections: ['a'] } }, { key: `${B}/1/3`, value: { at: at(1), version: 1, right: 1, asked: 2 } }],
       tries: [{ key: `${B}/1/2`, value: { at: at(1), weak: ['a'], scores: { a: [1, 2] } } }, { key: `${B}/1/3`, value: { at: at(1), weak: ['a'], scores: { a: [1] } } }],
       misses: [{ key: `${B}/a/q1`, value: { at: at(1), wrong: 1, right: 0 } }, { key: `${B}/a/q2`, value: { wrong: 1, right: 0 } }],
-      resume: [{ key: `${B}/a`, value: { at: at(1), step: 'one', seed: 5, revision: 1, bible: 'KJV', done: [['q1', 1]] } }, { key: `${B}/1/2`, value: { at: at(1), step: 'one', seed: 5, revision: 1, bible: 'KJV', done: [['q1', 2]] } }],
+      resume: [{ key: `${B}/a`, value: { at: at(1), step: 'one', seed: 5, revision: 1, bible: 'KJV', done: [['q1', 1]] } }, { key: `${B}/1/2`, value: { at: at(1), step: 'one', seed: 5, revision: 1, bible: 'KJV', done: [['q1', 3]] } }],
       runs: [{ key: `${B}/a/one`, value: { at: at(1), n: 2, last: ['q1'] } }, { key: `${B}/a/two`, value: { at: at(1), n: -1, last: [] } }],
       restarts: [{ key: `${B}/0`, value: { at: at(1), awards: false } }, { key: `${B}/x`, value: { at: at(1), awards: false } }],
     });
@@ -82,6 +82,10 @@ describe('old rows parse as before', () => {
     expect([...p.resume.keys()]).toEqual([`${B}/a`]);
     expect([...p.runs.keys()]).toEqual([`${B}/a/one`]);
     expect(p.restarts.size).toBe(0);
+  });
+  it('a resume row keeps answers of every kind: missed, right, right after a look at the Study sheet', () => {
+    const p = parseProgress({ resume: [{ key: `${B}/a/one`, value: { at: at(1), step: 'one', seed: 5, revision: 1, bible: 'KJV', done: [['q1', 0], ['q2', 1], ['q3', 2]] } }] });
+    expect(p.resume.get(`${B}/a/one`)!.done).toEqual([['q1', 0], ['q2', 1], ['q3', 2]]);
   });
   it('test rows keep their flag', () => {
     const p = parseProgress({ steps: [{ key: `${B}/a/one`, value: { at: at(1), version: 1, how: 'played', test: true } }] });

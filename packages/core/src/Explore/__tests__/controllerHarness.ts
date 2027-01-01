@@ -49,12 +49,17 @@ export async function harness(o: { def?: BadgeDef; port?: ExploreRecordPort & { 
   return { port, clock, ctl, deps, async another(extra) { const c = make(extra); await c.load('en'); return c; } };
 }
 
-/** Answer every question of a run (right unless `wrong` has its id, or `wrongAt` its index of presentation). */
+/**
+ * Answer every question of a run: right, except that an id in `wrong` is missed when first shown (it comes back until right),
+ * and `wrongWhen(id, n)` misses any presentation it names (`n` counts the answers so far).
+ */
 export async function playOut(run: { current(): { id: string } | null; answer(a: { firstTry: boolean }): unknown; next(): unknown }, o: { wrong?: ReadonlySet<string>; wrongWhen?: (id: string, nth: number) => boolean; limit?: number } = {}): Promise<number> {
   let n = 0;
   const limit = o.limit ?? 400;
+  const shown = new Set<string>();
   for (let q = run.current(); q && n < limit; q = run.current()) {
-    const bad = o.wrong?.has(q.id) || o.wrongWhen?.(q.id, n);
+    const bad = (o.wrong?.has(q.id) && !shown.has(q.id)) || o.wrongWhen?.(q.id, n);
+    shown.add(q.id);
     run.answer({ firstTry: !bad });
     run.next();
     n++;

@@ -101,11 +101,32 @@ export const ITEMS: Array<[string, string, number, number]> = [
 export const list = (items = ITEMS, type: 'events' | 'thoughts' = 'events'): { type: 'events' | 'thoughts'; items: ListItem[] } =>
   ({ type, items: items.map(([key, text, a, z], i) => ({ key, sortOrder: i, verseStart: id(a), verseEnd: id(z), unordered: false, text })) });
 
+/**
+ * A longer outline of twelve lines over twelve verses in four parts, for the outline step. Verses 1-12 hold one line each, the
+ * line's words are those of the event in the verse.
+ */
+export const OUTLINE_ITEMS: Array<[string, string, number, number]> = [
+  ['e01', 'Arkon builds an ark', 1, 1], ['e02', 'Belim brings his sons', 2, 2], ['e03', 'The rain falls', 3, 3],
+  ['e04', 'Corad warns of the flood', 4, 4], ['e05', 'The land is covered', 5, 5], ['e06', 'The ark rests', 6, 6],
+  ['e07', 'Dorik opens a window', 7, 7], ['e08', 'The waters last', 8, 8], ['e09', 'Elan makes an oven', 9, 9],
+  ['e10', 'A saying about a father', 10, 10], ['e11', 'Corad comes into the house', 11, 11], ['e12', 'The door is shut', 12, 12],
+];
+export const OUTLINE_GROUPS: Array<[string, string, string[]]> = [
+  ['g1', 'The building', ['e01', 'e02', 'e03']], ['g2', 'The warning', ['e04', 'e05', 'e06']],
+  ['g3', 'The waters', ['e07', 'e08', 'e09']], ['g4', 'The shelter', ['e10', 'e11', 'e12']],
+];
+/** The grouped outline as a section list: lines carry their part, the list holds the parts. */
+export function outlineList(): ReturnType<typeof list> & { groups: Array<{ key: string; title: string }> } {
+  const base = list(OUTLINE_ITEMS);
+  const items = base.items.map((i) => ({ ...i, group: OUTLINE_GROUPS.find((g) => g[2].includes(i.key))![0] }));
+  return { ...base, items, groups: OUTLINE_GROUPS.map(([key, title]) => ({ key, title })) };
+}
+
 const rng = (a: number, z: number) => ({ start: id(a), end: id(z) });
 const step = (key: string, stage: StepDef['stage'], a?: number, z?: number): StepDef => ({ key, stage, sortOrder: 0, ranges: a ? [rng(a, z!)] : [], fill: [] });
 export const STEPS: StepDef[] = [
-  step('a', 'know', 1, 3), step('b', 'know', 4, 5), step('c', 'know', 6, 7), step('d', 'know', 8, 10),
-  step('order', 'understand'), step('closer', 'understand'), step('names', 'understand'), step('verses', 'verses'), step('memory', 'verses'), step('check', 'check'),
+  step('outline', 'outline'), step('a', 'know', 1, 3), step('b', 'know', 4, 5), step('c', 'know', 6, 7), step('d', 'know', 8, 10),
+  step('verses', 'verses'), step('check', 'check'),
 ].map((s, i) => ({ ...s, sortOrder: i + 1 }));
 
 export function textPort(overrides: Record<number, { text?: string; spans?: Verse['spans'] }> = {}): ExploreTextPort {

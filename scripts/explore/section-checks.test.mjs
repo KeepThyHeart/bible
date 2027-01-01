@@ -51,7 +51,7 @@ test('the format, the name, the keys and the revision', () => {
   const d = a();
   d.format = 'explore-section/2'; d.revision = 0; d.section = 'A b';
   const r = run(d);
-  assert.ok(has(r.errors, /file: format is "explore-section\/2", not "explore-section\/4"/));
+  assert.ok(has(r.errors, /file: format is "explore-section\/2", not "explore-section\/5"/));
   assert.ok(has(r.errors, /revision must be 1 or more/));
   assert.ok(has(r.errors, /section key may hold only/));
   assert.ok(has(checkSection(a(), { fileName: 'x.json' }).errors, /name should be fixture\.a\.json/));
@@ -65,21 +65,63 @@ test('passages must equal the ones in badges.json; the step count is a warning',
 test('steps: stages in order, one check step last, recipes, know steps cover the passage once, with different titles', () => {
   let d = a(); d.steps.reverse();
   assert.ok(has(run(d).errors, /exactly one check step, the last one/));
-  d = a(); delete d.steps[2].recipe; delete d.steps[3].recipe;
-  assert.ok(has(run(d).errors, /step order: recipe must be order, names, closer/));
-  assert.ok(has(run(d).errors, /step keys: recipe must be help or memory/));
-  d = a(); d.steps[3].stage = 'understand'; d.steps[3].recipe = 'closer'; d.steps[2].stage = 'verses'; d.steps[2].recipe = 'help';
+  d = a(); d.steps[0].recipe = 'order';
+  assert.ok(has(run(d).errors, /step order: the only recipe is "whole"/));
+  d = a(); d.steps[1].stage = 'verses';
   assert.ok(has(run(d).errors, /comes after a later stage/));
-  d = a(); d.steps[1].title = d.steps[0].title;
+  d = a(); d.steps.splice(1, 0, { key: 'order2', stage: 'outline' });
+  assert.ok(has(run(d).errors, /a second outline step/));
+  d = a(); d.steps[2].title = d.steps[1].title;
   assert.ok(has(run(d).errors, /two know steps have the same title/));
-  d = a(); d.steps[1].range = [[1001005, 1001006]];
+  d = a(); d.steps[2].range = [[1001005, 1001006]];
   assert.ok(has(run(d, 'a').warnings, /no know step covers 1 verses/)); // a is required: only a warning
-  d = b(); d.steps[1].range = [[1001011, 1001012]];
+  d = b(); d.steps[0].range = [[1001007, 1001009], [1001011, 1001012]];
   assert.ok(has(run(d, 'b').errors, /no know step covers 1 verses, from 1:10/));
-  d = a(); d.steps[1].range = [[1001003, 1001006]];
+  d = a(); d.steps[2].range = [[1001003, 1001006]];
   assert.ok(has(run(d).errors, /two know steps cover 1:3/));
   d = a(); d.steps.push({ key: 'extra', stage: 'check' });
   assert.ok(has(run(d).errors, /exactly one check step/));
+});
+
+test('the order is learned in an outline step or in one whole know step, never both or neither', () => {
+  let d = a(); d.steps.splice(0, 1);
+  assert.ok(has(run(d).errors, /the order is learned in an outline step, or in the one know step with recipe "whole"/));
+  d = b(); d.steps.unshift({ key: 'order', stage: 'outline' });
+  assert.ok(has(run(d, 'b').errors, /the order is learned in an outline step/));
+  d = a(); d.steps[1].recipe = 'whole'; d.steps.splice(0, 1);
+  assert.ok(has(run(d).errors, /recipe "whole" is for a section with one know step/));
+  d = b(); d.steps[0].stage = 'connect'; d.steps[0].recipe = 'whole';
+  assert.ok(has(run(d, 'b').errors, /the only recipe is "whole", on the one know step/));
+});
+
+test('was lists keys of earlier steps that are no step of today', () => {
+  assert.deepEqual(run(a()).errors, []); // the fixture has one step with was
+  let d = a(); d.steps[3].was = [];
+  assert.ok(has(run(d).errors, /"was" must list step keys/));
+  d = a(); d.steps[3].was = ['check'];
+  assert.ok(has(run(d).errors, /"was" names check, a step of today/));
+  d = a(); d.steps[3].was = ['Bad Key'];
+  assert.ok(has(run(d).errors, /"was" must list step keys/));
+});
+
+test('groups: a long list needs parts, each line once in order, with titles that differ', () => {
+  let d = a(); d.list.groups.pop();
+  assert.ok(has(run(d).errors, /groups: must hold every line of the list once/) || has(run(d).errors, /groups: needs 3 to 8 parts/));
+  d = a(); d.list.groups[1].items.reverse();
+  assert.ok(has(run(d).errors, /groups: must hold every line of the list once, in the order of the list/));
+  d = a(); d.list.groups[1].title = d.list.groups[0].title;
+  assert.ok(has(run(d).errors, /part g2: its words are all in g1: the parts overlap/));
+  d = a(); d.list.groups[2].key = 'g1';
+  assert.ok(has(run(d).errors, /part g1: key must look like g1 and be used once/));
+  d = a(); d.list.groups[0].items = [];
+  assert.ok(has(run(d).errors, /part g1: has no lines/));
+  // Nine lines or more need them; fewer may go without.
+  d = a(); delete d.list.groups;
+  assert.deepEqual(run(d).errors, []);
+  d = a();
+  d.list.items = Array.from({ length: 9 }, (_, i) => ({ key: `e0${i + 1}`, text: `Line ${i + 1} ${'abcdefghi'[i]}x`, verses: [1001001 + (i % 6), 1001001 + (i % 6)], unordered: true }));
+  delete d.list.groups;
+  assert.ok(has(run(d).errors, /list: 9 lines need "groups"/));
 });
 
 test('list: six or more lines, in verse order, inside the passage, with a type', () => {

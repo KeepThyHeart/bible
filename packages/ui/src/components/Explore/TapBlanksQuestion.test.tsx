@@ -17,7 +17,12 @@ const q = (over: Partial<Explore.BlanksPlay> = {}): Explore.BlanksPlay => ({
 });
 const btn = (l: string) => screen.getByRole('button', { name: L.useLetter.replace('{letter}', l) });
 const live = (c: HTMLElement) => c.querySelector('[aria-live]')!.textContent;
-const verse = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="verse"]')!.textContent;
+// The text a reader gets: the hidden words inside gaps do not count.
+const verse = (c: HTMLElement) => {
+  const el = c.querySelector<HTMLElement>('[data-testid="verse"]')!.cloneNode(true) as HTMLElement;
+  el.querySelectorAll('.kth-explore-q__tw-hidden').forEach((n) => n.remove());
+  return el.textContent;
+};
 
 describe('TapBlanksQuestion', () => {
   it('shows the ref in front, the context verses, and one 44px-class button per letter', () => {
@@ -81,9 +86,49 @@ describe('TapBlanksQuestion', () => {
     const missed = container.querySelectorAll('[data-miss="true"]');
     expect(missed).toHaveLength(1);
     expect(missed[0]).toHaveTextContent('God');
+    expect(missed[0]!.querySelector('.kth-explore-q__tw-hidden')).toBeNull();
     expect(missed[0]!.textContent).toContain(L.markWrong); // not by color alone
-    expect(container.querySelector('.kth-explore-q__feedback--wrong')).not.toBeNull();
+    expect(container.querySelector('.kth-explore-q__feedback--wrong')).toBeNull();
+    expect(screen.queryByText(L.notQuite)).toBeNull();
+    expect(screen.getByTestId('amber-check')).toHaveTextContent(L.correctAfterMiss);
+    expect(screen.getByTestId('amber-check')).toHaveTextContent(L.missedWords);
+    expect(screen.queryByTestId('right-check')).toBeNull();
+    expect(live(container)).toBe(L.correctAfterMiss);
     expect(container.querySelectorAll('.kth-explore-q__letter')).toHaveLength(0);
+  });
+
+  it('a clean run shows the green check', async () => {
+    const u = userEvent.setup();
+    render(<TapBlanksQuestion question={q()} labels={L} onAnswer={() => {}} />);
+    for (const l of ['b', 'G', 'h', 'e']) await u.click(btn(l));
+    expect(screen.getByTestId('right-check')).toHaveTextContent(L.right);
+    expect(screen.queryByTestId('amber-check')).toBeNull();
+  });
+
+  it('a gap keeps its word hidden, out of the accessible name, and has the same structure as the filled word', async () => {
+    const u = userEvent.setup();
+    const { container } = render(<TapBlanksQuestion question={q()} labels={L} onAnswer={() => {}} />);
+    const gap = container.querySelector<HTMLElement>('[data-gap="0"]')!;
+    expect(gap).toHaveAttribute('role', 'img');
+    expect(gap).toHaveAttribute('aria-label', L.blank);
+    const hidden = gap.querySelector('.kth-explore-q__tw-hidden')!;
+    expect(hidden).toHaveAttribute('aria-hidden', 'true');
+    expect(hidden.textContent).toBe('beginning');
+    expect(screen.queryByRole('img', { name: /beginning/ })).toBeNull();
+    expect(screen.getAllByRole('img', { name: L.blank })).toHaveLength(4);
+    const gaps = Array.from(container.querySelectorAll('.kth-explore-q__tw')).map((e) => e.tagName + e.classList[0]);
+    await u.click(btn('b'));
+    const filled = container.querySelectorAll('.kth-explore-q__tw')[0]!;
+    expect(filled.tagName).toBe(gap.tagName);
+    expect(filled.classList[0]).toBe(gap.classList[0]);
+    expect(Array.from(container.querySelectorAll('.kth-explore-q__tw')).map((e) => e.tagName + e.classList[0])).toEqual(gaps);
+    expect(filled).toHaveTextContent('beginning');
+    expect(filled).not.toHaveAttribute('role');
+  });
+
+  it('the wrong-letter line is there before any miss so the buttons do not move', () => {
+    const { container } = render(<TapBlanksQuestion question={q()} labels={L} onAnswer={() => {}} />);
+    expect(container.querySelector('.kth-explore-q__miss')).not.toBeNull();
   });
 
   it('all right: firstTry true and a brief feedback', async () => {

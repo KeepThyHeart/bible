@@ -117,11 +117,13 @@ CREATE TABLE explore_item (                         -- The ordered list of a sec
     verse_start INTEGER NOT NULL,
     verse_end   INTEGER NOT NULL,
     unordered   INTEGER NOT NULL DEFAULT 0 CHECK (unordered IN (0, 1)), -- 1 = told out of its time: never compared in order questions
+    part_key    TEXT,                               -- 'g1': the part of the outline it stands under (neighboring lines); NULL in a short list
     PRIMARY KEY (badge_key, section_key, item_key),
     UNIQUE (badge_key, section_key, sort_order),
     FOREIGN KEY (badge_key, section_key) REFERENCES explore_section(badge_key, section_key),
     CHECK (verse_end >= verse_start AND verse_end / 1000000 = verse_start / 1000000)
-);                                                  -- The line's words: explore_string scope 'item', item 'section_key/item_key'
+);                                                  -- The line's words: explore_string scope 'item', item 'section_key/item_key';
+                                                    -- a part's title: scope 'part', item 'section_key/part_key'
 
 CREATE TABLE explore_entry (                        -- The catalog of a badge: people, places, things and numbers, each with its verses
     badge_key TEXT NOT NULL REFERENCES explore_badge(badge_key),
@@ -192,10 +194,12 @@ CREATE TABLE explore_step (                         -- Round 2: a section is a l
     badge_key  TEXT NOT NULL,
     section_key TEXT NOT NULL,
     step_key   TEXT NOT NULL,                       -- Stored in progress: never renamed or reused
-    stage      TEXT NOT NULL,                       -- 'know' | 'understand' | 'connect' | 'verses' | 'check'
+    stage      TEXT NOT NULL,                       -- 'outline' | 'know' | 'connect' | 'verses' | 'check' ('understand': older modules)
     sort_order INTEGER NOT NULL,
     ranges     TEXT,                                -- JSON [[start,end],...]; NULL = the whole passage (every step that is not 'know')
-    recipe     TEXT,                                -- 'order' | 'closer' | 'names' (understand), 'help' | 'memory' (verses); NULL otherwise
+    recipe     TEXT,                                -- 'whole' (know) = a short section whose one part starts with the order; NULL otherwise
+                                                    -- (older modules: 'order' | 'closer' | 'names', 'help' | 'memory')
+    was        TEXT,                                -- JSON ["begin","sky"]: keys of earlier steps this one took the place of (done when all were)
     PRIMARY KEY (badge_key, section_key, step_key),
     FOREIGN KEY (badge_key, section_key) REFERENCES explore_section(badge_key, section_key)
 );
@@ -268,7 +272,8 @@ CREATE TABLE explore_topic (                        -- "Which verse has to do mo
 CREATE TABLE explore_review_stage (                 -- Badge review stages (level 1) and star reviews (level 2 and up); data per badge
     badge_key     TEXT NOT NULL,
     level         INTEGER NOT NULL,
-    stage         INTEGER NOT NULL,                 -- 1, 2, 3
+    stage         INTEGER NOT NULL,                 -- Stored in progress: never used again for another review (4 = the one patch review;
+                                                    -- 1-3 were its three parts)
     minutes       INTEGER NOT NULL CHECK (minutes > 0),
     mix           TEXT NOT NULL,                    -- 'sections' | 'mixed' | 'book' | 'star'
     help          TEXT NOT NULL,                    -- 'tap' | 'more' | 'none' (an older module may hold 'bank' | 'letters': read as tap | more)
@@ -306,11 +311,11 @@ CREATE TABLE explore_level_group (                  -- "At least 2 from each hal
 CREATE TABLE explore_string (
     badge_key TEXT NOT NULL REFERENCES explore_badge(badge_key),
     lang      TEXT NOT NULL,                        -- BCP 47: 'en', 'pt-BR'
-    scope     TEXT NOT NULL,                        -- 'badge' | 'group' | 'section' | 'point' | 'level' | 'person' | 'step' | 'item' | 'topic'
+    scope     TEXT NOT NULL,                        -- 'badge' | 'group' | 'section' | 'point' | 'level' | 'person' | 'step' | 'item' | 'part' | 'topic'
     item      TEXT NOT NULL DEFAULT '',             -- '' | group_key | section_key | 'section_key/point_key'
                                                     -- | level | entry_key (a catalog entry's name, a speaker included)
                                                     -- | 'section_key/step_key' (know steps only) | 'section_key/item_key'
-                                                    -- | 'section_key/topic_key'
+                                                    -- | 'section_key/topic_key' | 'section_key/part_key'
     field     TEXT NOT NULL,                        -- 'title' | 'summary'
     text      TEXT NOT NULL CHECK (text <> ''),
     PRIMARY KEY (badge_key, lang, scope, item, field)
@@ -338,9 +343,10 @@ CREATE TABLE explore_string (
 --     verse in both lists, and no topic whose every eligible verse shares two content stems with its words; match questions have 3-5 pairs with
 --     different lefts and rights; ordered list lines never share verses or hold one another's words; every section is also made with blanks and
 --     the official version (fillBible), and a question of a removed kind is refused
+--   * round 6: parts of a list are runs of neighboring lines with different titles; `was` names no present step; badge stages have rising numbers
 --   * every explore_string item, art_key and emblem_art_key names something that exists; a badge's picture has both sizes, an emblem's has 160
 
 -- @include ../shared/module_feature.sql
 -- @include ../shared/schema_version.sql
 INSERT INTO schema_version (version_number, notes)
-VALUES ('0.3.0', 'Steps with recipes, written questions, ordered lists, catalogs, review stages, section sizes, best scores, official-version blanks and slips, topics, match questions and explain flags (Explore is unreleased: changed in place).');
+VALUES ('0.4.0', 'Outlines with parts, steps that took the place of earlier ones; steps with recipes, written questions, ordered lists, catalogs, review stages, section sizes, best scores, official-version blanks and slips, topics, match questions and explain flags (Explore is unreleased: changed in place).');

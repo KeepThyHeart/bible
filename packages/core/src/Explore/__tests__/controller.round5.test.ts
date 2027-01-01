@@ -77,7 +77,7 @@ describe('old progress does not break', () => {
 
   it('finished steps and sections stay; misses with ids that cannot be made are ignored by reviews', async () => {
     const h = await made();
-    for (const k of ['a', 'b', 'c', 'order', 'closer', 'names', 'verses', 'memory', 'check']) { const r = await h.ctl.openStep(B, 'a', k); await playOut(r); await r.finish(); }
+    for (const k of ['outline', 'a', 'b', 'c', 'verses', 'check']) { const r = await h.ctl.openStep(B, 'a', k); await playOut(r); await r.finish(); }
     for (const bad of ['tells.e01', 'next.1001004', 'blanks.1001003.bank', 'name.1001004.corad', 'pieces.1001004', 'odd.sea.1001003']) h.ctl.progress.misses.set(`${B}/a/${bad}`, { at: h.clock.iso(), wrong: 3, right: 0 });
     h.ctl.progress.misses.set(`${B}/a/blanks.${id(3)}.tap.1`, { at: h.clock.iso(), wrong: 2, right: 0 });
     expect(h.ctl.progress.steps.has(`${B}/a/a`)).toBe(true);
@@ -92,9 +92,9 @@ describe('old progress does not break', () => {
     expect(h.ctl.progress.steps.has(`${B}/a/a`)).toBe(true);
   });
 
-  it('all missed questions of a section come first in its review, up to 40% of it', async () => {
+  it('all missed questions of a section come first in its review, up to 70% of it', async () => {
     const h = await made();
-    for (const k of ['a', 'b', 'c', 'order', 'closer', 'names', 'verses', 'memory', 'check']) { const r = await h.ctl.openStep(B, 'a', k); await playOut(r); await r.finish(); }
+    for (const k of ['outline', 'a', 'b', 'c', 'verses', 'check']) { const r = await h.ctl.openStep(B, 'a', k); await playOut(r); await r.finish(); }
     const wanted = [1, 2, 3, 4, 5, 6].map((n) => `blanks.${id(n)}.tap.1`);
     for (const m of wanted) h.ctl.progress.misses.set(`${B}/a/${m}`, { at: h.clock.iso(), wrong: 1, right: 0 });
     h.clock.plusDays(1);
@@ -103,7 +103,7 @@ describe('old progress does not break', () => {
     for (let q = r.current(); q; q = r.current()) { got.push(q.id); r.answer({ firstTry: true }); r.next(); }
     const lead = got.filter((i) => wanted.includes(i));
     expect(lead.length).toBeGreaterThan(2);
-    expect(lead.length).toBeLessThanOrEqual(Math.ceil(got.length * 0.4));
+    expect(lead.length).toBeLessThanOrEqual(Math.ceil(got.length * 0.7));
     expect(got.slice(0, lead.length)).toEqual(lead);
   });
 });

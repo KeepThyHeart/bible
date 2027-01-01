@@ -28,7 +28,7 @@ describe('section reviews', () => {
     const run = await h.ctl.openSectionReview(B, 'a');
     expect(run.n).toBe(1);
     expect(run.minutes).toBe(5);
-    expect(run.total).toBe(12);
+    expect(run.total).toBe(9); // 5 minutes, 18 questions per 10 minutes
     const firstId = run.current()!.id;
     let n = 0;
     let missed = 0;
@@ -40,10 +40,10 @@ describe('section reviews', () => {
       run.next();
       n++;
     }
-    expect(n).toBe(13);
+    expect(n).toBe(10);
     expect(run.finished).toBe(true);
     const out = await run.finish();
-    expect(out).toMatchObject({ right: 11, asked: 12 });
+    expect(out).toMatchObject({ right: 8, asked: 9 });
     expect(h.port.rows.has(`reviews\n${B}/a/1`)).toBe(true);
     expect(h.port.rows.get(`misses\n${B}/a/${firstId}`)).toBeTruthy();
     // The next review waits for its day.

@@ -13,7 +13,7 @@ import type { BadgeDef, LevelDef, SectionDef } from './types';
 
 export const RETURN_FACTOR = 1.1;
 export const DEFAULT_STEP_MINUTES = 5;
-export const DEFAULT_REVIEW_MINUTES = 8;
+export const DEFAULT_REVIEW_MINUTES = 5;
 /** Minutes per activity of a section without steps (an older module). */
 export const FALLBACK_ACTIVITY_MINUTES = 15;
 /** Half an hour a day for seven days. */
@@ -35,7 +35,7 @@ export interface SizeLine {
 }
 
 export interface SizeOpts {
-  /** A section review's minutes when the section does not say (default 8). */
+  /** A section review's minutes when the section does not say (default 5). */
   reviewMinutes?: number;
 }
 

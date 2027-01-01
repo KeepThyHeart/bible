@@ -78,6 +78,9 @@ function namesOf(store: VerseStore, small: ReadonlySet<string>): ReadonlySet<str
   return (f.names = names);
 }
 
+/** More verses than this, and the passage is an overview. */
+const LONG_PASSAGE = 150;
+
 export class Maker {
   readonly rng: Rng;
   readonly lx: Lexicon;
@@ -106,6 +109,11 @@ export class Maker {
   stepPrinted = new Set<number>();
   /** Verses the step's written questions teach: no topic on them. */
   told: readonly VerseRange[] = [];
+  /** Verses `blanks` leaves out in this step. */
+  noAsk = new Set<number>();
+  /** Verses filled in so far in this section, and whether a verse much like one of them is left out (see `repeats`). */
+  readonly filled: number[] = [];
+  noRepeat = false;
   /** Numbers the step's title tells: not asked in it. */
   titleNumbers: ReadonlySet<number> = new Set();
   /** Verses with words run together at a supplied span: no text maker uses them. */
@@ -173,7 +181,27 @@ export class Maker {
   /** `pickable` for a verse as `source` gives it. */
   pickableIn(src: Source): boolean { return !rangesContain(this.noBlank, src.verse.id) && !(src.official ? this.gluedFill : this.glued).has(src.verse.id); }
   inPart(key: string | number): boolean { return this.part === undefined || hash3(key) === this.part; }
-  in(range: readonly VerseRange[]): Verse[] { return this.verses.filter((v) => rangesContain(range, v.id)); }
+  in(range: readonly VerseRange[]): Verse[] {
+    const all = this.verses.filter((v) => rangesContain(range, v.id));
+    if (!this.long) return all;
+    const main = all.filter((v) => this.main.has(v.id));
+    return main.length >= 6 ? main : all;
+  }
+  /** An overview of many chapters asks only about the verses its list, topics and key verses name, not about any verse in them. */
+  private get long(): boolean { return this.verses.length > LONG_PASSAGE; }
+  private get main(): ReadonlySet<number> {
+    if (!this._main) {
+      const ranges = [...this.list.map((e) => ({ start: e.verseStart, end: e.verseEnd })), ...this.env.section.keyVerses];
+      this._main = new Set([...(this.env.topics ?? []).flatMap((t) => t.verses), ...this.verses.filter((v) => rangesContain(ranges, v.id)).map((v) => v.id)]);
+    }
+    return this._main;
+  }
+  private _main?: ReadonlySet<number>;
+  /** In a long passage: how near a verse lies to one filled in already, in steps of ten verses (far ones come first). */
+  crowd(id: number): number {
+    if (!this.long || !this.filled.length) return 0;
+    return -Math.min(20, Math.floor(Math.min(...this.filled.map((f) => Math.abs(this.index(f) - this.index(id)))) / 10));
+  }
   index(id: number): number { return this.verses.findIndex((v) => v.id === id); }
   prompt(id: string): string | undefined { return this.env.prompts(id); }
 
@@ -182,6 +210,13 @@ export class Maker {
     return shuffled(this.in(range), this.rng)
       .filter((v) => this.pickable(v.id) && this.inPart(v.id) && this.countWords(v.text) >= min && !this.used.has(`${maker}:${v.id}`) && (this.shown.get(v.id) ?? 0) < this.maxShown && (this.stepShown.get(v.id) ?? 0) < 2)
       .sort((a, b) => ((this.stepShown.get(a.id) ?? 0) - (this.stepShown.get(b.id) ?? 0)) || ((this.shown.get(a.id) ?? 0) - (this.shown.get(b.id) ?? 0)));
+  }
+  /** Most of the words this verse would ask were asked in one verse before: light and darkness, day and night, and again. */
+  repeats(id: number): boolean {
+    const marks = this.env.fill?.blanks.verses ?? {};
+    const of = (v: number) => new Set((marks[v] ?? []).filter((k) => k.weight > 1).map((k) => fold(k.word).replace(/s$/, '')).filter((w) => w !== 'god' && w !== 'lord'));
+    const mine = of(id);
+    return mine.size > 1 && this.filled.some((v) => { const o = of(v); return [...mine].filter((w) => o.has(w)).length >= mine.size * 0.6; });
   }
   countWords(s: string): number { return countWords(s); }
   saw(id: number, maker: string): void {
@@ -218,6 +253,7 @@ export class Maker {
       case 'blanks': {
         const v = verse(a);
         if (v === undefined) break;
+        this.filled.push(v);
         if ((b === 'tap' || b === 'more') && /^[123]$/.test(c ?? '')) { this.used.add(`blanks-${b}:${v}:${c}`); bump(this.shown, v); } else if (b === 'none' || b === 'verse') { this.used.add(`blanks-${b}:${v}`); bump(this.shown, v); }
         break;
       }
@@ -236,6 +272,7 @@ export class Maker {
         if (ids.length >= 3) { this.sets.push(ids); for (const v of ids) bump(this.shown, v, 0); }
         break;
       }
+      case 'part': if (a) { this.used.add(`part:${a}`); bump(this.events, a, 0.5); const g = this.list.find((e) => e.key === a)?.group; if (g) bump(this.answers, `part:${g}`); } break;
       case 'order': for (const k of (a ?? '').split('-')) bump(this.events, k, 0.5); if (a) this.used.add(`order:${a.split('-').join()}`); break;
       default: break;
     }

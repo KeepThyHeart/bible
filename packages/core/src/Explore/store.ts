@@ -12,7 +12,7 @@
  * | `stages` | `B/level/stage` | `{ at, version, right, asked, sections }` | union |
  * | `tries` | `B/level/stage` | `{ at, weak, scores }` | last write |
  * | `misses` | `B/section/questionId` | `{ at, wrong, right }` | last write |
- * | `resume` | `B/section/step` (older rows `B/section`) or `B/level/stage` | `{ at, step, seed, revision, bible, done, ids?, carry?, total? }` | last write |
+ * | `resume` | `B/section/step` (older rows `B/section`) or `B/level/stage` | `{ at, step, seed, revision, bible, done, ids?, total? }` | last write |
  * | `runs` | `B/section/step` | `{ at, n, last }` | last write |
  * | `restarts` | `badge/round` | `{ at, awards }` | highest round wins |
  * | `badges` | `badge` | `{ on, at }` | last write |
@@ -30,8 +30,9 @@ import {
   RoundTable, awardCounts, parseRestartKey, presentRound, resolveRounds, restartInfoOf, restartKey, roundBadge, rowCounts, splitRoundBadge,
 } from './rounds';
 import type { RoundedProgress } from './rounds';
+import { ms } from './rules';
 import { activityKey, emptyProgress, isKnownKind, sectionKey, stageKey, stepKey } from './types';
-import type {
+import type { DoneList,
   AwardRow, BadgeFlagRow, BestRow, ExploreSettings, FinishRow, LevelNo, MissRow, ResumeRow, RunRow, SectionDef,
   StageRow, StepRow, ReviewRow, TryRow,
 } from './types';
@@ -146,14 +147,14 @@ export function parseMissRow(v: unknown): MissRow | null {
 export function parseResumeRow(v: unknown): ResumeRow | null {
   if (!isObj(v) || !validAt(v.at) || typeof v.step !== 'string' || typeof v.seed !== 'number' || !Number.isFinite(v.seed)
     || typeof v.revision !== 'number' || typeof v.bible !== 'string' || !Array.isArray(v.done)) return null;
-  const done: Array<[string, 0 | 1]> = [];
+  const done: DoneList = [];
   for (const d of v.done) {
-    if (!Array.isArray(d) || d.length !== 2 || typeof d[0] !== 'string' || (d[1] !== 0 && d[1] !== 1)) return null;
+    if (!Array.isArray(d) || d.length !== 2 || typeof d[0] !== 'string' || (d[1] !== 0 && d[1] !== 1 && d[1] !== 2)) return null;
     done.push([d[0], d[1]]);
   }
   return {
     at: v.at, step: v.step, seed: v.seed as number, revision: v.revision, bible: v.bible, done, ...testFlag(v),
-    ...(strings(v.ids) ? { ids: v.ids } : {}), ...(strings(v.carry) ? { carry: v.carry } : {}),
+    ...(strings(v.ids) ? { ids: v.ids } : {}),
     ...(nonNegInt(v.total) ? { total: v.total } : {}),
   };
 }
@@ -312,6 +313,9 @@ export function staleRows(raw: RawProgress): Array<{ collection: string; key: st
 
 // ---------- the store ----------
 
+/** A missed question is settled when it was right on this many occasions after the miss (the run it was missed in counts as one). */
+export const RIGHTS_TO_SETTLE = 2;
+
 export interface WriteOpts {
   /** The time of the row (ISO). Default: now. */
   at?: string;
@@ -455,13 +459,13 @@ export class ExploreProgressStore {
    */
   async finishStep(
     badge: string, section: SectionDef, step: string, version: number, how: 'played' | 'tested',
-    o: WriteOpts & { skipped?: ReadonlySet<string> } = {},
+    o: WriteOpts & { skipped?: ReadonlySet<string>; /** Step keys that count as done for other reasons (see `carryOver`). */ done?: Iterable<string> } = {},
   ): Promise<{ step: boolean; section: boolean }> {
     const at = o.at ?? this.now();
     const { progress, table } = await this.read();
     const rows: ExploreRow[] = [];
     const wrote = { step: false, section: false };
-    const have = new Set(progress.steps.keys());
+    const have = new Set([...progress.steps.keys(), ...(o.done ?? [])]);
     const sk = stepKey(badge, section.key, step);
     if (!have.has(sk)) {
       rows.push({ collection: COLLECTION_STEPS, key: this.key(table, badge, section.key, step), value: { at, version, how, ...tf(o) } satisfies StepRow });
@@ -469,12 +473,18 @@ export class ExploreProgressStore {
       wrote.step = true;
     }
     const playable = (section.steps ?? []).filter((s) => !o.skipped?.has(s.key) && !o.skipped?.has(`${section.key}/${s.key}`));
-    if (playable.length && playable.every((s) => have.has(stepKey(badge, section.key, s.key))) && !progress.sections.has(sectionKey(badge, section.key))) {
+    if (playable.length && playable.every((s) => have.has(stepKey(badge, section.key, s.key))) && !this.finishedRow(progress, badge, section.key)) {
       rows.push({ collection: COLLECTION_SECTIONS, key: this.key(table, badge, section.key), value: { at, version, ...tf(o) } satisfies FinishRow });
       wrote.section = true;
     }
     if (rows.length) await this.port.put(rows);
     return wrote;
+  }
+
+  /** The section's row, unless the older flow wrote it: then a step row is never as old as it. */
+  private finishedRow(progress: RoundedProgress, badge: string, section: string): boolean {
+    const row = progress.sections.get(sectionKey(badge, section));
+    return !!row && [...progress.steps].some(([k, s]) => k.startsWith(`${sectionKey(badge, section)}/`) && ms(s.at) <= ms(row.at));
   }
 
   /**
@@ -546,18 +556,18 @@ export class ExploreProgressStore {
 
   /**
    * A question's outcome, for questions that were once missed. `wrong`: the miss count goes up (the
-   * row is created). `right`: only when a row exists; its `right` goes up, and when `right >= wrong`
-   * the question is settled and the row is deleted. Questions never missed have no row.
+   * row is created). `mended`: missed, then right later in the same run (the first of the two rights it takes). `right`: only when a
+   * row exists; its `right` goes up, and at `RIGHTS_TO_SETTLE` the question is settled and the row is deleted. Questions never missed have no row.
    */
-  async setMiss(badge: string, section: string, questionId: string, outcome: 'wrong' | 'right', o: WriteOpts = {}): Promise<void> {
+  async setMiss(badge: string, section: string, questionId: string, outcome: 'wrong' | 'mended' | 'right', o: WriteOpts = {}): Promise<void> {
     const { progress, table } = await this.read();
     const cur = progress.misses.get(`${badge}/${section}/${questionId}`);
     if (outcome === 'right') {
       if (!cur) return;
-      if (cur.right + 1 >= cur.wrong) { await this.clearMiss(badge, section, questionId); return; }
+      if (cur.right + 1 >= RIGHTS_TO_SETTLE) { await this.clearMiss(badge, section, questionId); return; }
     }
-    const row: MissRow = outcome === 'wrong'
-      ? { at: o.at ?? this.now(), wrong: (cur?.wrong ?? 0) + 1, right: cur?.right ?? 0, ...tf(o) }
+    const row: MissRow = outcome !== 'right'
+      ? { at: o.at ?? this.now(), wrong: (cur?.wrong ?? 0) + 1, right: outcome === 'mended' ? 1 : 0, ...tf(o) }
       : { at: o.at ?? this.now(), wrong: cur!.wrong, right: cur!.right + 1, ...tf(o) };
     await this.port.put([{ collection: COLLECTION_MISSES, key: this.key(table, badge, section, questionId), value: row }]);
   }

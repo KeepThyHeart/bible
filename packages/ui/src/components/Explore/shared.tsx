@@ -57,14 +57,18 @@ export function useQuestionResult(labels: ExploreQuestionLabels, onAnswer: Explo
     if (sent.current) return;
     sent.current = true;
     setResult(r);
-    setAnnounce(r.right ? labels.announceRight : fillLabel(labels.announceWrong, { answer: r.answerText }));
+    setAnnounce(r.right ? (r.firstTry ? labels.announceRight : labels.correctAfterMiss) : fillLabel(labels.announceWrong, { answer: r.answerText }));
   };
 
   useLayoutEffect(() => {
     if (!result) return;
     const el = feedbackRef.current;
-    el?.focus();
-    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    // A right result sticks to the bottom of the screen by itself; scrolling would only hide the question.
+    if (result.right) el?.focus({ preventScroll: true });
+    else {
+      el?.focus();
+      if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    }
     cb.current.onFeedbackShown?.(el);
     cb.current.onAnswer({ firstTry: result.firstTry });
   }, [result]);
@@ -87,17 +91,39 @@ export interface FeedbackProps {
 }
 
 /**
- * The block under a finished question. A right answer is brief (the page moves on by itself): the verdict, and
- * `why` only for an `explain` question. A wrong one shows the answer, the verses, `why` and the reference.
+ * The block under a finished question. A right answer is a sticky check banner (the page moves on by itself):
+ * the verdict, and `why` only for an `explain` question. A wrong one shows the answer, the verses, `why` and the reference.
  * Not a live region itself (the hidden one announces), so nothing is read twice.
  */
 export function Feedback({ labels, result, why, explain, reference, feedbackRef, answer, verses }: FeedbackProps) {
   const right = result.right;
+  if (right) {
+    // Right after a wrong try is still right, in amber.
+    const amber = !result.firstTry;
+    return (
+      <div
+        ref={feedbackRef}
+        tabIndex={-1}
+        data-testid={amber ? 'amber-check' : 'right-check'}
+        className={cx('kth-explore-q__feedback', 'kth-explore-q__feedback--right', 'kth-explore-q__right', amber && 'kth-explore-q__right--amber')}
+      >
+        <div className="kth-explore-q__right-head">
+          <svg className="kth-explore-q__right-disc" viewBox="0 0 56 56" aria-hidden="true" focusable="false">
+            <circle cx="28" cy="28" r="28" className="kth-explore-q__right-fill" />
+            <path d="M15 29.5 L24.5 39 L41.5 19" className="kth-explore-q__right-tick" pathLength="1" />
+          </svg>
+          <strong className="kth-explore-q__verdict">{amber ? labels.correctAfterMiss : labels.right}</strong>
+        </div>
+        {amber && <p className="kth-explore-q__missed">{labels.missedWords}</p>}
+        {why && explain && <p className="kth-explore-q__why">{why}</p>}
+      </div>
+    );
+  }
   return (
-    <div ref={feedbackRef} tabIndex={-1} className={cx('kth-explore-q__feedback', right ? 'kth-explore-q__feedback--right' : 'kth-explore-q__feedback--wrong')}>
-      <strong className="kth-explore-q__verdict">{right ? labels.right : labels.notQuite}</strong>
-      {!right && (answer ?? <p className="kth-explore-q__answer">{fillLabel(labels.answerLine, { answer: result.answerText })}</p>)}
-      {!right && verses && verses.length > 0 && (
+    <div ref={feedbackRef} tabIndex={-1} className="kth-explore-q__feedback kth-explore-q__feedback--wrong">
+      <strong className="kth-explore-q__verdict">{labels.notQuite}</strong>
+      {answer ?? <p className="kth-explore-q__answer">{fillLabel(labels.answerLine, { answer: result.answerText })}</p>}
+      {verses && verses.length > 0 && (
         <ul className="kth-explore-q__detail">
           {verses.map((v) => (
             <li key={v.id} dir="auto">
@@ -107,8 +133,8 @@ export function Feedback({ labels, result, why, explain, reference, feedbackRef,
           ))}
         </ul>
       )}
-      {why && (!right || explain) && <p className="kth-explore-q__why">{why}</p>}
-      {!right && reference && <p className="kth-explore-q__ref">{reference}</p>}
+      {why && <p className="kth-explore-q__why">{why}</p>}
+      {reference && <p className="kth-explore-q__ref">{reference}</p>}
     </div>
   );
 }
@@ -219,4 +245,42 @@ export function digitPicker(count: number, answered: boolean, onPick: (i: number
     const d = digitIndex(e);
     if (d !== null && d < count) { e.preventDefault(); onPick(d); }
   };
+}
+
+export interface BlankWordProps {
+  /** The finished word as it is printed (rich or plain): the gap reserves exactly its width. */
+  content: ReactNode;
+  /** null: still a gap. */
+  filled: boolean;
+  label: string;
+  /** Extra classes (active, miss, right, wrong). */
+  className?: string;
+  /** Visible hint drawn over the gap (for example "g…"); takes no room. */
+  hint?: string;
+  /** Screen-reader note after a filled word. */
+  note?: string;
+  gap?: number;
+  current?: boolean;
+  miss?: boolean;
+}
+
+/**
+ * One blank of a verse. The gap and the finished word are the same inline element with the same font, padding
+ * and margins; in the gap the word is there but hidden, so nothing moves or wraps when it is filled in.
+ */
+export function BlankWord({ content, filled, label, className, hint, note, gap, current, miss }: BlankWordProps) {
+  if (filled) {
+    return (
+      <span className={cx('kth-explore-q__tw', 'kth-explore-q__tw--filled', miss && 'kth-explore-q__tw--miss', className)} data-miss={miss ? 'true' : undefined}>
+        {content}
+        {note && <span className="kth-visually-hidden">{note}</span>}
+      </span>
+    );
+  }
+  return (
+    <span className={cx('kth-explore-q__tw', 'kth-explore-q__tw--gap', current && 'kth-explore-q__tw--active', className)} role="img" aria-label={label} aria-current={current ? 'true' : undefined} data-gap={gap}>
+      <span className="kth-explore-q__tw-hidden" aria-hidden="true">{content}</span>
+      {hint && <span className="kth-explore-q__tw-hint" aria-hidden="true">{hint}</span>}
+    </span>
+  );
 }

@@ -23,11 +23,11 @@ import type { Feedback } from './steps';
 import { reshuffle } from './steps/session';
 import { hashId } from './stages';
 import { sectionKey, stageKey } from './types';
-import type { AwardRow, SectionDef } from './types';
+import type { AwardRow, DoneList, SectionDef } from './types';
 
 export const STAGE_BLOCK_SIZE = 12;
 export const WEAK_PART_MIN = 8;
-const DEFAULT_REVIEW_MINUTES = 8;
+const DEFAULT_REVIEW_MINUTES = 5;
 
 /** A section review that cannot be taken now. */
 export class ReviewNotDueError extends Error {
@@ -112,7 +112,8 @@ export class ReviewRun {
     const r = this.result();
     await this.once.run('review', () => h.store.addReview(this.badge, this.section, this.n, { right: r.right, asked: r.asked }, b.def.version, wo));
     for (const [id, ok] of this.first) {
-      if (!ok) await this.once.run(`miss:${id}`, () => h.store.setMiss(this.badge, this.section, id, 'wrong', wo));
+      // The review asked a miss again until it was right.
+      if (!ok) await this.once.run(`miss:${id}`, () => h.store.setMiss(this.badge, this.section, id, 'mended', wo));
       else if (h.progress.misses.has(`${this.badge}/${this.section}/${id}`)) await this.once.run(`miss:${id}`, () => h.store.setMiss(this.badge, this.section, id, 'right', wo));
     }
     await h.refresh();
@@ -218,7 +219,7 @@ export class StageRun {
     private readonly host: RunHost, readonly badge: string, readonly level: number, readonly stage: number,
     readonly mix: 'sections' | 'mixed' | 'book' | 'star', readonly minutes: number, readonly sections: string[],
     private readonly qs: StageQ[], readonly seed: number, readonly practise: boolean, readonly resumed: boolean,
-    restore: Array<[string, 0 | 1]> = [],
+    restore: DoneList = [],
   ) {
     this.total = qs.length;
     for (const [id, v] of restore) {
@@ -301,6 +302,7 @@ export class StageRun {
     // Misses first: a failed save later leaves the questions marked, not unmarked.
     for (const x of this.answers) {
       const q = this.qs.find((s) => s.id === x.id)!;
+      if (q.q.id.includes(':')) continue; // lines of several sections: no section can ask them again
       if (!x.right) await this.once.run(`miss:${x.section}/${q.q.id}`, () => h.store.setMiss(this.badge, x.section, q.q.id, 'wrong', wo));
       else if (h.progress.misses.has(`${this.badge}/${x.section}/${q.q.id}`)) await this.once.run(`miss:${x.section}/${q.q.id}`, () => h.store.setMiss(this.badge, x.section, q.q.id, 'right', wo));
     }
@@ -378,14 +380,15 @@ export async function openStageRun(h: RunHost, badgeKey: string, level: number, 
   // The seed: a half-finished try keeps its own.
   const where = `${level}/${stage}`;
   const row = h.progress.resume.get(`${badgeKey}/${where}`);
-  const resumeOk = !!row && row.step === `stage:${where}` && !practise;
+  const resumeOk = !!row && row.step === `stage:${where}` && row.revision === b.def.version && !practise;
   const seed = (resumeOk ? row!.seed : seedFrom(h.newSeed(), hashId(`${badgeKey}/${where}`), tr ? 1 : 0)) >>> 0;
   const reviewNo = (((stage - 1) % 3) + 1) as 1 | 2 | 3;
   const per = new Map<string, StageQ[]>();
   if (chosen.length > 0 && chosen.every(isMadeSection)) {
     // The app-made content model: one call draws the whole stage over the chosen sections.
-    const part = (reviewNo - 1) as 0 | 1 | 2;
-    const draw = (secs: SectionDef[], count: number, k: number) => drawMadeStage(h, b, secs, { mix: st.def.mix, minutes: st.def.minutes, help: st.def.help, count, seed: seedFrom(seed, 0x57a9, k), part });
+    // Several stages share a level's content out between them; a single one draws from all of it.
+    const part = (lvl.stages?.length ?? 0) > 1 ? ((reviewNo - 1) as 0 | 1 | 2) : undefined;
+    const draw = (secs: SectionDef[], count: number, k: number) => drawMadeStage(h, b, secs, { mix: st.def.mix, minutes: st.def.minutes, help: st.def.help, count, seed: seedFrom(seed, 0x57a9, k), ...(part !== undefined ? { part } : {}) });
     let drawn: Array<{ q: PlayQuestion; section: string }>;
     if (weakOnly) drawn = await draw(chosen, Math.max(WEAK_PART_MIN * chosen.length, Math.ceil((N * chosen.length) / Math.max(1, all.length))), 0);
     else if (split) drawn = [...await draw(newOnes, Math.ceil(N / 2), 1), ...await draw(chosen.filter((s) => !newOnes.includes(s)), Math.floor(N / 2), 2)];

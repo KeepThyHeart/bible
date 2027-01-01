@@ -87,8 +87,8 @@ export function checkMade({ makers, section, badge, catalog, versesOf, bibles, s
         }
         n += size;
         perStep[step.key] = size;
-        if (size < 6) err(`${v} step ${step.key}`, `only ${size} questions can be made`);
-        else if (size < 8 && seed === 1) warn(`${v} step ${step.key}`, `only ${size} questions`);
+        if (size < (step.stage === 'check' ? 2 : 4)) err(`${v} step ${step.key}`, `only ${size} questions can be made`);
+        else if (size < 6 && seed === 1) warn(`${v} step ${step.key}`, `only ${size} questions`);
       }
       if (seed === 1) { perVersion[v] = { questions: n, seconds: sec, perStep }; lines.push(`  ${v}: ${n} questions, ${Math.round(sec / 60)} min`); }
     }

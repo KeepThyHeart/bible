@@ -20,7 +20,7 @@ export function testOutSet(pool: PlayQuestion[], seed: number): PlayQuestion[] |
   const rank = (q: PlayQuestion) => (q.tier >= 2 ? 0 : 1) * 2 + (isTyped(q) ? 0 : 1);
   const picked = shuffled(ok, rng).map((q, i) => ({ q, i })).sort((a, b) => rank(a.q) - rank(b.q) || a.i - b.i).slice(0, TEST_OUT_SIZE).map((x) => x.q);
   if (picked.length < TEST_OUT_MIN) return null;
-  return composeRun({ own: picked, seed }).map((x) => x.q);
+  return composeRun({ own: picked, seed });
 }
 
 export interface TestOutResult { passed: boolean; right: number; total: number; score: number; missedIds: string[] }

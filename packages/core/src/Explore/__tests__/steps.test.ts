@@ -4,7 +4,7 @@ import type { WrittenQuestion } from '../content';
 import { mulberry32 } from '../../Exercises/rng';
 import {
   StepSession, chooseReplayPool, composeRun, evaluateTestOut, isTyped, materialize, planStep, resumeCompat, rightPosition,
-  testOutAllowed, testOutSet, updateCarryList, variety, type MaterializeContext,
+  testOutAllowed, testOutSet, variety, MAX_STEP_QUESTIONS, MIN_STEP_QUESTIONS, MAX_LISTED_STEP, type MaterializeContext,
 } from '../steps';
 import { playChoice, stepQuestions } from './helpers';
 
@@ -99,13 +99,13 @@ describe('materialize', () => {
 describe('composer', () => {
   const all = play(written.filter((q) => q.step === 'check'), 3, { typed: false });
   it('same seed, same order; another seed differs', () => {
-    expect(ids(composeRun({ own: all, seed: 4 }).map((x) => x.q))).toEqual(ids(composeRun({ own: all, seed: 4 }).map((x) => x.q)));
-    const orders = new Set(Array.from({ length: 8 }, (_, s) => ids(composeRun({ own: all, seed: s }).map((x) => x.q)).join()));
+    expect(ids(composeRun({ own: all, seed: 4 }))).toEqual(ids(composeRun({ own: all, seed: 4 })));
+    const orders = new Set(Array.from({ length: 8 }, (_, s) => ids(composeRun({ own: all, seed: s })).join()));
     expect(orders.size).toBeGreaterThan(1);
   });
   it('rules hold on a normal pool over many seeds', () => {
     for (let seed = 0; seed < 60; seed++) {
-      const qs = composeRun({ own: all, seed }).map((x) => x.q);
+      const qs = composeRun({ own: all, seed });
       expect(qs.length).toBe(all.length);
       expect(qs[0]!.tier).toBe(1);
       const third = Math.ceil(qs.length / 3);
@@ -119,13 +119,13 @@ describe('composer', () => {
   it('nothing typed first; same verse at least three apart', () => {
     const typed = [...many(6), blanks('b1', { help: 'none' }), blanks('b2', { help: 'letters' }), blanks('b3', { help: 'verse', tier: 1 }), playChoice('t1', { mode: 'typed', typed: ['x'], tier: 1 })];
     for (let seed = 0; seed < 40; seed++) {
-      const qs = composeRun({ own: typed, seed }).map((x) => x.q);
+      const qs = composeRun({ own: typed, seed });
       expect(isTyped(qs[0]!)).toBe(false);
     }
     const kinds = ['choice', 'place', 'who_said'] as const;
     const same = Array.from({ length: 8 }, (_, i) => playChoice(`s${i}`, { verses: [{ start: 1001000 + (i % 4), end: 1001000 + (i % 4) }], kind: kinds[i % 3] }));
     for (let seed = 0; seed < 20; seed++) {
-      const qs = composeRun({ own: same, seed }).map((x) => x.q);
+      const qs = composeRun({ own: same, seed });
       for (let i = 0; i < qs.length; i++) for (let k = 1; k <= 2 && i - k >= 0; k++) expect(qs[i]!.verses[0]!.start).not.toBe(qs[i - k]!.verses[0]!.start);
     }
   });
@@ -138,24 +138,17 @@ describe('composer', () => {
       [],
     ];
     for (const own of awkward) for (let seed = 0; seed < 5; seed++) {
-      const got = ids(composeRun({ own, seed }).map((x) => x.q));
+      const got = ids(composeRun({ own, seed }));
       expect([...got].sort()).toEqual(ids(own).sort());
     }
   });
-  it('carry-in: at most 3, at positions 3, 7 and 11, own ones are not repeated', () => {
-    const own = many(13);
-    const carry = [playChoice('k1'), playChoice('k2'), playChoice('k3'), playChoice('k4'), playChoice('c2')];
-    const run = composeRun({ own, carry, seed: 2 });
-    expect(run).toHaveLength(16);
-    const at = run.map((x, i) => (x.carry ? i + 1 : 0)).filter(Boolean);
-    expect(at).toEqual([3, 7, 11]);
-    expect(run.filter((x) => x.carry).map((x) => x.q.id)).toEqual(['k1', 'k2', 'k3']);
-    expect(run.filter((x) => !x.carry).map((x) => x.q.id).sort()).toEqual(ids(own).sort());
-    const short = composeRun({ own: many(4), carry: [playChoice('k1'), playChoice('k2'), playChoice('k3')], seed: 2 });
-    expect(short).toHaveLength(7);
+  it('keeps the order given when asked to', () => {
+    const own = many(8);
+    expect(ids(composeRun({ own, seed: 2, keep: true }))).toEqual(ids(own));
   });
-  it('a run asks 15 at most', () => {
-    expect(composeRun({ own: many(20), seed: 1 })).toHaveLength(15);
+  it('a run asks 24 at most, and the limits are 4 to 24 (15 for a listed step)', () => {
+    expect(composeRun({ own: many(30), seed: 1 })).toHaveLength(MAX_STEP_QUESTIONS);
+    expect([MIN_STEP_QUESTIONS, MAX_STEP_QUESTIONS, MAX_LISTED_STEP]).toEqual([4, 24, 15]);
   });
 });
 
@@ -169,7 +162,7 @@ describe('session', () => {
     expect(positions).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(s.phase).toBe('done');
     const r = s.result();
-    expect(r).toMatchObject({ ownRight: 10, ownAsked: 10, score: 100, perfect: true, missedIds: [], carryAnswered: [] });
+    expect(r).toMatchObject({ ownRight: 10, ownAsked: 10, score: 100, perfect: true, missedIds: [] });
   });
   it('same seed same run; replay of answers gives the same step', () => {
     const a = run(mk(), (id, n) => !(id === 'c3' && n === 1));
@@ -177,19 +170,18 @@ describe('session', () => {
     expect(a).toEqual(b);
     expect(a.length).toBe(11);
   });
-  it('a miss returns after at least 4 others, reshuffled, at most twice', () => {
+  it('a miss returns after at least 4 others, again and again, until it is right', () => {
     const s = mk({ own: many(14) });
     const target = s.current()!.id; // the first question: plenty of questions left after it
-    const asked = run(s, (id) => id !== target);
+    const asked = run(s, (id, n) => id !== target || n > 4);
     const at = asked.map((id, i) => (id === target ? i : -1)).filter((i) => i >= 0);
-    expect(at).toHaveLength(3); // first time + two returns
-    expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(5);
-    expect(at[2]! - at[1]!).toBeGreaterThanOrEqual(5);
+    expect(at).toHaveLength(5); // first time + four returns, no cap
+    expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(5); // later returns come sooner once few questions are left
     const r = s.result();
     expect(r.missedIds).toEqual([target]);
     expect(r.ownRight).toBe(13);
-    expect(r.score).toBe(92);
-    expect(s.phase).toBe('done'); // 11 of 12 is above 80%
+    expect(r.score).toBe(92); // returns never raise it
+    expect(s.phase).toBe('done');
   });
   it('a return is shown reshuffled and via regenerate when given', () => {
     const seen: string[] = [];
@@ -215,53 +207,50 @@ describe('session', () => {
     const q = s.current() as Extract<PlayQuestion, { form: 'choice' }>;
     expect(q.choices[q.correct]).toBe('y');
   });
-  it('a question missed three times is left and counts as missed', () => {
-    const s = mk({ own: many(10) });
-    const asked = run(s, (id) => id !== 'c1' && id !== 'c2'); // two always wrong: 8 of 10 = 80%, passes
-    expect(asked.filter((id) => id === 'c1')).toHaveLength(3);
-    expect(s.phase).toBe('done');
-    expect(s.result()).toMatchObject({ ownRight: 8, score: 80 });
-  });
-  it('under 80%: a few more with only the open ones, until 80%', () => {
+  it('a low score does not add a phase: the step is done when every question was right once', () => {
     const s = mk({ own: many(10) });
     const open = new Set(['c1', 'c2', 'c3']);
-    let round = 0;
-    const asked = run(s, (id, n) => { if (!open.has(id)) return true; if (n === 1) return false; return id === 'c1' || round > 0; });
-    expect(asked.length).toBeGreaterThan(10);
+    const asked = run(s, (id, n) => !open.has(id) || n > 1);
+    expect(asked).toHaveLength(13);
     expect(s.phase).toBe('done');
     const r = s.result();
-    expect(r.ownRight).toBe(7);
-    expect(r.score).toBe(70); // returns and "a few more" never raise it
-    expect(r.perfect).toBe(false);
+    expect(r).toMatchObject({ ownRight: 7, ownAsked: 10, score: 70, perfect: false });
     expect([...r.missedIds].sort()).toEqual(['c1', 'c2', 'c3']);
-    void round;
+    expect(s.counter()).toEqual({ position: 10, total: 10, done: 10 });
   });
-  it('phase is "more" with open questions only', () => {
-    const s = mk({ own: many(10) });
-    const bad = new Set(['c1', 'c2', 'c3']);
-    let sawMore = false;
-    const openAsked: string[] = [];
-    let n = 0;
-    while (s.current() && n++ < 300) {
-      const q = s.current()!;
-      if (s.phase === 'more') { sawMore = true; openAsked.push(q.id); }
-      s.answer({ firstTry: !bad.has(q.id) || s.phase === 'more' && openAsked.length > 4 });
+  it('a studied answer counts as right, is stored as 2 and comes back once; the total stays fixed', () => {
+    const s = mk({ own: many(8) });
+    const first = s.current()!.id;
+    expect(s.answer({ firstTry: true, studied: true })).toEqual({ right: true, returnsLater: true });
+    expect(s.snapshot().done).toEqual([[first, 2]]);
+    s.next();
+    expect(s.info()).toEqual({ returning: false });
+    const asked: string[] = [];
+    while (s.current()) {
+      const id = s.current()!.id;
+      asked.push(id);
+      if (id === first) expect(s.info()).toEqual({ returning: true });
+      // Asked a second time, the studied one is not sent back again, even when studied once more.
+      expect(s.answer({ firstTry: true, ...(id === first ? { studied: true } : {}) })).toEqual({ right: true, returnsLater: false });
       s.next();
+      expect(s.counter().total).toBe(8);
     }
-    expect(sawMore).toBe(true);
-    expect(openAsked.every((id) => bad.has(id))).toBe(true);
-    expect(s.phase).toBe('done');
+    expect(asked.filter((id) => id === first)).toHaveLength(1);
+    expect(s.result()).toMatchObject({ ownRight: 8, ownAsked: 8, score: 100, perfect: true, missedIds: [] });
   });
-  it('carry-in is not scored, stays on the list when missed, leaves when right', () => {
-    const s = mk({ own: many(8), carry: [playChoice('k1'), playChoice('k2')] });
-    const asked = run(s, (id) => id !== 'k1');
-    expect(asked.filter((x) => x === 'k1').length).toBe(3);
-    const r = s.result();
-    expect(r).toMatchObject({ ownAsked: 8, ownRight: 8, score: 100, perfect: true, carryAnswered: expect.arrayContaining(['k1', 'k2']) });
-    expect(r.missedIds).toEqual(['k1']);
-    expect(updateCarryList(['k1', 'k2', 'z9'], r)).toEqual(['k1', 'z9']);
-    // The total holds the carry-ins (review questions) from the start.
-    expect(s.counter().total).toBe(10);
+  it('a studied question that is then missed keeps coming back until right', () => {
+    const s = new StepSession({ stepKey: 'one', seed: 3, own: many(6) });
+    const first = s.current()!.id;
+    s.answer({ firstTry: true, studied: true }); s.next();
+    let n = 0;
+    const seen: string[] = [];
+    while (s.current()) {
+      const id = s.current()!.id; seen.push(id);
+      const again = id === first && ++n === 1;
+      s.answer({ firstTry: !again }); s.next();
+    }
+    expect(seen.filter((id) => id === first)).toHaveLength(2);
+    expect(s.result().missedIds).toEqual([]); // the first presentation was right
   });
   it('score counts first tries only, with returns', () => {
     const s = mk({ own: many(10) });
@@ -269,7 +258,7 @@ describe('session', () => {
     expect(s.result()).toMatchObject({ ownRight: 8, ownAsked: 10, score: 80, perfect: false });
     expect(s.missedFirstTry().sort()).toEqual(['c1', 'c2']);
   });
-  it('a replay writes no carry list and is otherwise the same', () => {
+  it('a replay reports no misses and is otherwise the same', () => {
     const s = mk({ replay: true });
     run(s, (id, n) => !(id === 'c1' && n === 1));
     expect(s.missedFirstTry()).toEqual([]);
@@ -281,12 +270,12 @@ describe('session', () => {
     expect(s.current()).toBeNull(); expect(s.phase).toBe('done');
   });
   it('resume at every position: snapshot, new session, restore, identical remaining sequence', () => {
-    const script = (id: string, n: number) => !(['c2', 'c5', 'c6'].includes(id) && n <= 2) && !(id === 'k1' && n === 1);
-    const opts = () => ({ stepKey: 'one', seed: 11, own: many(11), carry: [playChoice('k1'), playChoice('k2')] });
+    const script = (id: string, n: number) => !(['c2', 'c5', 'c6'].includes(id) && n <= 2) && !(id === 'c8' && n === 1);
+    const opts = () => ({ stepKey: 'one', seed: 11, own: many(11) });
     const full = new StepSession(opts());
     const sequence: string[] = [];
     const counts = new Map<string, number>();
-    const snaps: Array<{ done: Array<[string, 0 | 1]>; at: number; counter: { position: number; total: number } }> = [];
+    const snaps: Array<{ done: Array<[string, 0 | 1 | 2]>; at: number; counter: { position: number; total: number } }> = [];
     while (full.current()) {
       const id = full.current()!.id;
       sequence.push(id);
@@ -318,7 +307,7 @@ describe('session', () => {
   it('resume row has the stored fields', () => {
     const s = mk(); s.answer({ firstTry: true });
     expect(s.toResumeRow({ at: 't', revision: 1, bible: 'kjv' })).toEqual({
-      at: 't', step: 'one', seed: 7, revision: 1, bible: 'kjv', done: [[expect.any(String), 1]], ids: expect.any(Array), carry: [], total: s.counter().total,
+      at: 't', step: 'one', seed: 7, revision: 1, bible: 'kjv', done: [[expect.any(String), 1]], ids: expect.any(Array), total: s.counter().total,
     });
   });
 });
@@ -364,7 +353,7 @@ describe('test-out', () => {
     expect(testOutSet(t1.slice(0, 5), 1)).toBeNull();
     expect(testOutSet([...t1.slice(0, 5), blanks('bk')], 1)).toBeNull();
   });
-  it('passes with 7 of 8 first-try right; score capped at 90; misses go to the carry list', () => {
+  it('passes with 7 of 8 first-try right; score capped at 90; misses are reported', () => {
     const res = (right: number) => Array.from({ length: 8 }, (_, i) => ({ id: `q${i}`, firstTry: i < right }));
     expect(evaluateTestOut(res(8))).toMatchObject({ passed: true, score: 90, missedIds: [] });
     expect(evaluateTestOut(res(7))).toMatchObject({ passed: true, score: 87, missedIds: ['q7'] });
@@ -395,7 +384,7 @@ describe('replay and plan', () => {
     expect(chooseReplayPool({ written: w, spare: [], madeSeedsUsed: 0, lastRunIds: [], seed: 1, limit: 4 }).ids).toHaveLength(4);
     expect(chooseReplayPool({ written: w, spare: [], madeSeedsUsed: 0, lastRunIds: [], seed: 5 })).toEqual(chooseReplayPool({ written: w, spare: [], madeSeedsUsed: 0, lastRunIds: [], seed: 5 }));
   });
-  it('a step with too little text is skipped; made kinds fill up to 6', () => {
+  it('a step with too little text is skipped; made kinds fill up to 4', () => {
     const noText = (n: number) => stepOne.slice(0, n).map((q) => ({ ...q, body: undefined }));
     const full = planStep({ written: stepOne, fill: [{ kind: 'blanks', count: 2, help: 'bank' }] });
     expect(full).toMatchObject({ status: 'ok', planned: 10 });
@@ -403,10 +392,10 @@ describe('replay and plan', () => {
     const some = planStep({ written: [...noText(5), ...stepOne.slice(5)], fill: [{ kind: 'blanks', count: 1 }] });
     expect(some.writtenKeys).toHaveLength(3);
     expect(some.status).toBe('ok');
-    expect(some.fill.reduce((n, f) => n + f.count, 0)).toBe(3); // topped up to 6
-    expect(planStep({ written: noText(8), fill: [{ kind: 'blanks', count: 2 }] }).fill[0]!.count).toBe(6);
-    expect(planStep({ written: noText(8), fill: [], madeAvailable: 4 }).status).toBe('skip');
-    expect(planStep({ written: noText(8), fill: [], madeAvailable: 6 }).status).toBe('ok');
+    expect(some.fill.reduce((n, f) => n + f.count, 0)).toBe(1); // topped up to 4
+    expect(planStep({ written: noText(8), fill: [{ kind: 'blanks', count: 2 }] }).fill[0]!.count).toBe(4);
+    expect(planStep({ written: noText(8), fill: [], madeAvailable: 3 }).status).toBe('skip');
+    expect(planStep({ written: noText(8), fill: [], madeAvailable: 4 }).status).toBe('ok');
     const spare = [{ ...stepOne[0]!, key: 'q900', spare: true }];
     const sp = planStep({ written: [...stepOne, ...spare], fill: [] });
     expect(sp.spareKeys).toEqual(['q900']);

@@ -8,6 +8,7 @@ import type { VerseRange } from '../types';
 import { hits as formHits } from './lex';
 import { fold, words } from './lex';
 import type { Maker } from './maker';
+import { partRanges } from './outline';
 import { excerptRich, plain, richOf } from './rich';
 import { capWords, chaptersFor, countWords, idsIn, keyFirst, one, sourceRanges } from './shared';
 import type { MakeContext, MakeOptions, MakeSpec } from './types';
@@ -124,20 +125,22 @@ export async function makeWhoSaid(ctx: MakeContext, _spec: MakeSpec, opts: MakeO
 
 const NUMBER_WORDS = new Set('one two three four five six seven eight nine ten twelve'.split(' '));
 /** Content words as stems (vow/vows, rebuild/rebuilding, Cain's/Cain), numbers included: what a title may give away. */
-function titleWords(m: Maker, text: string): string[] {
-  return words(text).filter((w) => w.length > 2 && (!m.lx.small.has(w) || NUMBER_WORDS.has(w)))
+export function titleWords(m: Maker, text: string): string[] {
+  // The divine names stand everywhere: sharing one of them tells nothing and hides nothing.
+  return words(text).filter((w) => w.length > 2 && !/^(god|lord|lords|gods)$/.test(w) && (!m.lx.small.has(w) || NUMBER_WORDS.has(w)))
     .map((w) => (w.length > 4 ? w.replace(/(ings?|eth|ed|es|s|est|ing)$/, '') : w.replace(/s$/, '')));
 }
 
 /**
- * `place`: which part of the passage a verse is from. The parts are the "know" steps (titles in the app strings), or
+ * `place`: which part of the passage a verse is from. The parts are those of the outline, else the "know" steps, or
  * with `from: 'sections'` the badge's sections. Left out: verses alike to one in another part, and verses sharing two
  * words with their own title. At most twice per part. The nearest parts are the wrong choices; six titles when harder.
  */
 export function placeQ(m: Maker, range: readonly VerseRange[], from: 'steps' | 'sections' = 'steps'): ChoicePlay | null {
+  const outline = from === 'steps' ? partRanges(m) : [];
   const parts: Array<{ key: string; title: string; ranges: readonly VerseRange[] }> = from === 'sections'
     ? [...m.env.badge.def.sections].sort((a, b) => a.sortOrder - b.sortOrder).filter((x) => !x.required).map((x) => ({ key: x.key, title: m.env.sectionTitles?.[x.key] ?? '', ranges: x.ranges }))
-    : [...(m.env.section.steps ?? [])].filter((x) => x.stage === 'know').sort((a, b) => a.sortOrder - b.sortOrder).map((x) => ({ key: x.key, title: m.env.stepTitles[x.key] ?? '', ranges: x.ranges }));
+    : outline.length >= 4 ? outline : [...(m.env.section.steps ?? [])].filter((x) => x.stage === 'know').sort((a, b) => a.sortOrder - b.sortOrder).map((x) => ({ key: x.key, title: m.env.stepTitles[x.key] ?? '', ranges: x.ranges }));
   const know = parts.filter((p) => p.title && parts.findIndex((q) => q.title === p.title) === parts.indexOf(p));
   if (from === 'steps' ? know.length < 4 : know.length < 3) return null;
   const wanted = m.harder ? 6 : 4;

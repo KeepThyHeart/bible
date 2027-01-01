@@ -22,6 +22,44 @@ describe('feedback', () => {
     expect(fb.textContent).toBe(L.right);
   });
 
+  it('a right answer shows the green check banner, with no scrolling and the word next to it', async () => {
+    const u = userEvent.setup();
+    const scroll = vi.fn();
+    (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView = scroll;
+    const { container } = render(<ChoiceQuestion question={choice()} labels={L} onAnswer={() => {}} />);
+    await u.click(screen.getByText('Noah'));
+    const check = screen.getByTestId('right-check');
+    expect(check).toHaveClass('kth-explore-q__right');
+    expect(check.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(check).toHaveTextContent(L.right);
+    expect(check).toHaveFocus();
+    expect(scroll).not.toHaveBeenCalled();
+    expect(container.querySelector('.kth-explore-q__option--right')).not.toBeNull();
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it('every form with a right answer shows the check (statement, odd, choice)', async () => {
+    const u = userEvent.setup();
+    const st: Explore.StatementPlay = { ...base, id: 's', kind: 'truefalse', form: 'statement', say: 'It rained.', answer: true };
+    const a = render(<StatementQuestion question={st} labels={L} onAnswer={() => {}} />);
+    await u.click(screen.getByText(L.trueLabel));
+    expect(screen.getByTestId('right-check')).toBeInTheDocument();
+    a.unmount();
+    const od: Explore.OddPlay = { ...base, id: 'f', kind: 'odd', form: 'odd', ask: 'Furthest?', correct: 0, options: [{ text: 'A1', ref: 'r' }, { text: 'B1', ref: 'r' }, { text: 'C1', ref: 'r' }, { text: 'D1', ref: 'r' }] };
+    render(<OddPlayQuestion question={od} labels={L} onAnswer={() => {}} />);
+    await u.click(screen.getByText('A1'));
+    expect(screen.getByTestId('right-check')).toBeInTheDocument();
+  });
+
+  it('a wrong answer shows Not quite, no check, and the right choice stays visible', async () => {
+    const u = userEvent.setup();
+    const { container } = render(<ChoiceQuestion question={choice()} labels={L} onAnswer={() => {}} />);
+    await u.click(screen.getByText('Moses'));
+    expect(screen.queryByTestId('right-check')).toBeNull();
+    expect(container.querySelector('.kth-explore-q__option--right')).not.toBeNull();
+    expect(container.querySelector('.kth-explore-q__feedback')).toHaveTextContent(L.notQuite);
+  });
+
   it('a question marked explain shows its why after a right answer', async () => {
     const u = userEvent.setup();
     const { container } = render(<ChoiceQuestion question={choice({ explain: true })} labels={L} reference="Genesis 6:14" onAnswer={() => {}} />);

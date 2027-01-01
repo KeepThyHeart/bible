@@ -145,4 +145,6 @@ export type PlayQuestion = SlipsPlay | ChoicePlay | StatementPlay | SequencePlay
 export interface PlayAnswer {
   /** Right with no wrong pick, wrong word or wrong place on the way. */
   firstTry: boolean;
+  /** The Study sheet was opened while the question was open: it counts as answered, and comes back once. */
+  studied?: boolean;
 }

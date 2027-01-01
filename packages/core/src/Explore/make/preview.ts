@@ -11,20 +11,21 @@
  * The result is `{ steps: [{ step, questions, seconds }] }`; a question is `{ maker, source, verses (ids), tier, ask,
  * choices?, correct?, items?, answers?, play }` where `play` is the real `PlayQuestion`, and the reference fields hold what
  * a player sees (`choiceRefs`, `topic`, `letters`, `ref`, `slips`, `pairs`, `before`, `after`). A step's written questions
- * come first (`maker: 'written'`, with their own shuffled `play`), and the check step ends with a `{ maker: 'review', count }`
- * entry that stands for the questions the app draws from earlier steps.
+ * come first (`maker: 'written'`, with their own shuffled `play`),. The
+ * Review's missed questions depend on the player and are not here.
  */
 import { mulberry32, seedFrom } from '../../Exercises/rng';
 import { getUsfmBookByNumber } from '../../Export/UsfmBookCodes';
 import type { BadgeCatalog, BlankMark, CatalogEntry, ExploreBadge, ExploreQuote, SectionBlanks, SectionList, SectionTopic, WrittenQuestion } from '../content';
 import type { PlayQuestion } from '../play';
 import { materialize } from '../steps/materialize';
+import { arrangeStep } from '../madeRun';
 import type { SectionDef, StepDef, VerseRange } from '../types';
 import type { MakeEnv, MakeStep, MakerName } from './env';
 import { SOURCE } from './env';
 import { ENGLISH_PROMPTS, promptsFrom } from './prompts';
 import type { Prompts } from './prompts';
-import { CHECK_REVIEW, SECONDS, makeStepFrom, secondsOf } from './recipes';
+import { SECONDS, makeStepFrom, secondsOf } from './recipes';
 import { VerseStore } from './rich';
 
 interface Raw { [k: string]: any } // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -73,7 +74,7 @@ function handSlips(section: Raw): Record<number, number[]> {
 export function envFromRaw(ctx: PreviewCtx, store: VerseStore): MakeEnv {
   const s = ctx.section;
   const bs = (ctx.badge.sections ?? []) as Raw[];
-  const steps: StepDef[] = (s.steps ?? []).map((x: Raw, i: number) => ({ key: x.key, stage: x.stage, sortOrder: i, ranges: rng(x.range), fill: [] }));
+  const steps: StepDef[] = (s.steps ?? []).map((x: Raw, i: number) => ({ key: x.key, stage: x.stage, sortOrder: i, ranges: rng(x.range), fill: [], ...(x.recipe ? { recipe: x.recipe } : {}) }));
   const own = bs.find((x) => x.key === s.section);
   const section: SectionDef = {
     key: s.section, required: !!own?.required, sortOrder: 0, ranges: rng(s.passages), keyVerses: rng(s.keyVerses), noBlank: rng(s.noBlank), noPlace: rng(s.noPlace), noOrder: rng(s.noOrder),
@@ -81,8 +82,9 @@ export function envFromRaw(ctx: PreviewCtx, store: VerseStore): MakeEnv {
     reviewMinutes: own?.reviewMinutes,
   };
   const badge = { def: { sections: bs.map((x, i) => ({ key: x.key, required: !!x.required, sortOrder: i, ranges: rng(x.passages) })) } } as unknown as ExploreBadge;
+  const groupOf = new Map<string, string>((s.list?.groups ?? []).flatMap((g: Raw) => (g.items ?? []).map((k: string) => [k, g.key] as [string, string])));
   const list: SectionList | undefined = s.list
-    ? { type: s.list.type, items: s.list.items.map((e: Raw, i: number) => ({ key: e.key, sortOrder: i, verseStart: e.verses[0], verseEnd: e.verses[1], unordered: !!e.unordered, text: e.text })) }
+    ? { type: s.list.type, items: s.list.items.map((e: Raw, i: number) => ({ key: e.key, sortOrder: i, verseStart: e.verses[0], verseEnd: e.verses[1], unordered: !!e.unordered, text: e.text, ...(groupOf.has(e.key) ? { group: groupOf.get(e.key)! } : {}) })), ...(s.list.groups?.length ? { groups: s.list.groups.map((g: Raw) => ({ key: g.key, title: g.title })) } : {}) }
     : undefined;
   const quotes: ExploreQuote[] = (ctx.catalog.quotes ?? []).map((q: Raw) => ({ key: q.key, section: '', verseId: q.verse, speaker: q.speaker, texts: q.text ?? {} }));
   const catalog: BadgeCatalog = { badge: ctx.badge.key, entries: entriesFrom(ctx.catalog), quotes };
@@ -177,14 +179,14 @@ export function makeSection(ctx: PreviewCtx): { steps: Array<{ step: Raw; questi
   for (const raw of ctx.section.steps as Raw[]) {
     const step: MakeStep = { key: raw.key, stage: raw.stage, ranges: rng(raw.range), ...(raw.recipe ? { recipe: raw.recipe } : {}) };
     const written = (ctx.section.questions ?? []).filter((q: Raw) => q.step === raw.key && !q.spare);
-    const made = makeStepFrom(store, { ctx: env, step, seed: seedFrom(seed), exclude, written: written.length, fillStore, told: written.filter((q: Raw) => q.kind !== 'match').flatMap((q: Raw) => rng(q.verses)) });
+    const made = makeStepFrom(store, { ctx: env, step, seed: seedFrom(seed), exclude, written: written.length, fillStore, told: written.filter((q: Raw) => q.kind !== 'match').flatMap((q: Raw) => [...rng(q.verses), ...(q.show && raw.stage === 'connect' ? rng([q.show]) : [])]) });
     for (const q of made) exclude.push(q.id);
-    const questions: Raw[] = [
-      ...written.map((q: Raw) => writtenReference(q, seed, prompts)),
-      ...made.map(toReference),
-      ...(raw.stage === 'check' ? [{ maker: 'review', source: 'review', count: CHECK_REVIEW, verses: [] }] : []),
-    ];
-    const seconds = written.length * SECONDS.written! + made.reduce((a, q) => a + secondsOf(q), 0) + (raw.stage === 'check' ? CHECK_REVIEW * SECONDS.review! : 0);
+    const refs = [...written.map((q: Raw) => writtenReference(q, seed, prompts)), ...made.map(toReference)];
+    const playOf = (r: Raw) => r.play as PlayQuestion;
+    const order = arrangeStep(step, { written: refs.filter((r) => r.source === 'written' && r.play).map(playOf), made, missed: [] }, seed).map((q) => q.id);
+    const at = (r: Raw) => { const i = order.indexOf(r.id); return i < 0 ? order.length : i; };
+    const questions: Raw[] = refs.sort((x, y) => at(x) - at(y));
+    const seconds = written.length * SECONDS.written! + made.reduce((a, q) => a + secondsOf(q), 0);
     steps.push({ step: raw, questions, seconds });
   }
   return { steps, env };

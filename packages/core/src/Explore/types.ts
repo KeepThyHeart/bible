@@ -43,8 +43,11 @@ export interface ActivityDef {
   options?: Record<string, unknown>;
 }
 
-/** The five stages of a section, in order (design section 1). */
-export const STEP_STAGES = ['know', 'understand', 'connect', 'verses', 'check'] as const;
+/**
+ * The stages of a section, in order: the order of its events, a closer look part by part, connections, key verses, and the
+ * Review (`check`). `understand` is found in older modules only.
+ */
+export const STEP_STAGES = ['outline', 'know', 'understand', 'connect', 'verses', 'check'] as const;
 export type StepStage = (typeof STEP_STAGES)[number];
 
 /** Help given in a made question: a word bank, first letters, nothing, or a whole verse from first letters. */
@@ -74,13 +77,15 @@ export interface StepDef {
   ranges: VerseRange[];
   /** Old modules only: made questions listed by the step. Modules of the app-made content model always give `[]`. */
   fill: FillSpec[];
-  /** What the step makes, by rule: `order`, `closer`, `names` (understand), `help`, `memory` (verses). */
-  recipe?: 'order' | 'closer' | 'names' | 'help' | 'memory';
+  /** `whole` (know): a short section whose one part starts with the order. Older modules: `order`, `closer`, `names`, `help`, `memory`. */
+  recipe?: 'whole' | 'order' | 'closer' | 'names' | 'help' | 'memory';
+  /** Keys of earlier steps this one took the place of: the step counts as done when all of them were. */
+  was?: string[];
 }
 
 /** One stage of a badge or star review (design section 5). `{ minutes, mix, help, needsReviews, gapDays }`. */
 export interface StageDef {
-  /** 1, 2, 3: the order. A star review has one stage. */
+  /** The order, and the key in stored progress: a number is never used again for another review. */
   stage: number;
   minutes: number;
   mix: 'sections' | 'mixed' | 'book' | 'star';
@@ -203,11 +208,12 @@ export interface StageRow extends ReviewRow { sections: string[] }
 export interface TryRow { at: string; weak: string[]; scores: Record<string, [number, number]>; test?: true }
 /** A question missed in a step, a review or a stage; only missed ones have a row. */
 export interface MissRow { at: string; wrong: number; right: number; test?: true }
-/** The place in a half-finished step or review stage. `done` = [question id, 1 right on the first try or 0]. */
+export type DoneList = Array<[string, 0 | 1 | 2]>;
+/** The place in a half-finished step or review stage. `done` = [question id, 1 right on the first try, 0 missed, 2 right after a look at the Study sheet]. */
 export interface ResumeRow {
-  at: string; step: string; seed: number; revision: number; bible: string; done: Array<[string, 0 | 1]>; test?: true;
-  /** A step's own question ids in run order, its carry-in ids and its fixed total: a resume rebuilds the same run. Absent in older rows. */
-  ids?: string[]; carry?: string[]; total?: number;
+  at: string; step: string; seed: number; revision: number; bible: string; done: DoneList; test?: true;
+  /** A step's own question ids in run order, and its fixed total: a resume rebuilds the same run. Absent in older rows. */
+  ids?: string[]; total?: number;
 }
 /** Steers variety of replays: how many runs, and the question ids of the last one. */
 export interface RunRow { at: string; n: number; last: string[]; /** Last "I know this part" attempt, for one attempt a day. */ testOutAt?: string; test?: true }

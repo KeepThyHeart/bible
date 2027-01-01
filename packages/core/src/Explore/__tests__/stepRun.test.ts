@@ -41,30 +41,55 @@ describe('step runs', () => {
     expect(h.port.rows.get(`misses\n${B}/a/${first}`)!.value).toMatchObject({ wrong: 1 });
   });
 
-  it('carries up to three earlier misses into the next step without scoring them', async () => {
+  it('carries nothing into the next step: a step asks only its own questions, and misses wait for the Review', async () => {
     const h = await harness();
+    const fresh = await harness();
+    const total = (await fresh.ctl.openStep(B, 'a', 'two')).counter().total;
     const one = await h.ctl.openStep(B, 'a', 'one');
-    const ids: string[] = [];
-    for (let q = one.current(); q && ids.length < 5; q = one.current()) { ids.push(q.id); one.answer({ firstTry: ids.length > 4 }); one.next(); }
-    await playOut(one);
+    await playOut(one, { wrong: new Set([one.current()!.id]) });
     await one.finish();
-    const misses = [...h.ctl.progress.misses.keys()];
-    expect(misses.length).toBeGreaterThanOrEqual(4);
+    expect(h.ctl.progress.misses.size).toBe(1);
     const two = await h.ctl.openStep(B, 'a', 'two');
-    const total = two.counter().total;
-    let carry = 0;
+    expect(two.counter().total).toBe(total);
     for (let q = two.current(); q; q = two.current()) {
-      if (two.info()!.carry) carry++;
+      expect(two.info()).toEqual({ returning: false });
       two.answer({ firstTry: true }); two.next();
     }
-    expect(carry).toBe(3);
-    expect(two.counter().total).toBe(total);
     const out = await two.finish();
-    // The total holds the carry-ins; the score counts own questions only.
-    expect(out.asked).toBe(total - carry);
-    // Carried questions answered right count their miss down.
-    const left = [...h.ctl.progress.misses.values()];
-    expect(left.length).toBeLessThan(misses.length + 1);
+    expect(out.asked).toBe(total);
+    expect(h.ctl.progress.misses.size).toBe(1); // still unsettled
+  });
+
+  it('a miss returns until it is right, however often; the step ends only then, and the miss is stored once', async () => {
+    const h = await harness();
+    const run = await h.ctl.openStep(B, 'a', 'one');
+    const first = run.current()!.id;
+    let wrongTimes = 0;
+    await playOut(run, { wrongWhen: (id) => id === first && ++wrongTimes <= 4 });
+    expect(wrongTimes).toBe(5);
+    expect(run.current()).toBeNull();
+    const out = await run.finish();
+    expect(out.passed).toBe(true);
+    expect(out.score).toBe(90);
+    expect(h.port.rows.get(`misses\n${B}/a/${first}`)!.value).toMatchObject({ wrong: 1 });
+  });
+
+  it('a question answered with the Study sheet open counts as right, comes back once, and is no miss', async () => {
+    const h = await harness();
+    const run = await h.ctl.openStep(B, 'a', 'one');
+    const first = run.current()!.id;
+    const total = run.counter().total;
+    let seen = 0;
+    for (let q = run.current(); q; q = run.current()) {
+      if (q.id === first) seen++;
+      run.answer({ firstTry: true, ...(q.id === first && seen === 1 ? { studied: true } : {}) });
+      run.next();
+    }
+    expect(seen).toBe(2);
+    expect(run.counter().total).toBe(total);
+    const out = await run.finish();
+    expect(out).toMatchObject({ passed: true, score: 100, perfect: true });
+    expect(h.ctl.progress.misses.size).toBe(0);
   });
 
   it('resume: a fresh controller continues at the same question at several positions, wrong answers included', async () => {
@@ -173,7 +198,7 @@ describe('step runs', () => {
     // A lower replay: nothing about the step changes.
     const low = await h.ctl.openStep(B, 'a', 'one', { replay: true });
     expect(low.mode).toBe('replay');
-    expect(low.info()!.carry).toBe(false);
+    expect(low.info()).toEqual({ returning: false });
     const ids: string[] = [];
     for (let q = low.current(); q; q = low.current()) { ids.push(q.id); low.answer({ firstTry: ids.length > 4 }); low.next(); }
     const lowOut = await low.finish();

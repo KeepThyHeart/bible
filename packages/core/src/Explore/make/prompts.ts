@@ -19,6 +19,8 @@ export const ENGLISH_PROMPTS: Readonly<Record<string, string>> = {
   who_said: 'Who said this?',
   place: 'Which part of the passage is this from?',
   'place.sections': 'Which section is this from?',
+  'part.events': 'Which part does this belong to?',
+  'part.thoughts': 'Which part does this belong to?',
   number: 'Which number belongs in the gap?',
   'number.typed': 'Type the number that belongs in the gap.',
 };

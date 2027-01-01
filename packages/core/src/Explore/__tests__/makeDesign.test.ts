@@ -165,9 +165,9 @@ describe('slips', () => {
     expect(cutSlips(GEN, { size: DEFAULT_SLIPS })).toEqual(['And I will bless', 'them that bless thee,', 'and curse him', 'that curseth thee:', 'and in thee', 'shall all families', 'of the earth', 'be blessed.']);
   });
 
-  it('a short verse is cut into single words, lower case but for names', () => {
-    expect(cutSlips('And Peter went out, and Jesus wept.', { size: DEFAULT_SLIPS })).toEqual(['and', 'Peter', 'went', 'out', 'and', 'Jesus', 'wept']);
-    expect(cutSlips('In the beginning God created the heaven.', { size: DEFAULT_SLIPS })).toEqual(['in', 'the', 'beginning', 'God', 'created', 'the', 'heaven']);
+  it('a short verse is cut into single words, each as it is written', () => {
+    expect(cutSlips('And Peter went out, and Jesus wept.', { size: DEFAULT_SLIPS })).toEqual(['And', 'Peter', 'went', 'out', 'and', 'Jesus', 'wept']);
+    expect(cutSlips('In the beginning God created the heaven.', { size: DEFAULT_SLIPS })).toEqual(['In', 'the', 'beginning', 'God', 'created', 'the', 'heaven']);
   });
 
   it('the size comes from the pack: a higher single limit makes the long verse single words', () => {
@@ -331,17 +331,19 @@ describe('no removed maker anywhere, and the same seed gives the same questions'
 
   it('with official marks, blanks, slips and topic appear in a verses step and every blanks question names the official version', async () => {
     const fill = { translation: 'OFF', label: 'OFF', uuid: 'off-uuid', blanks: { bibleUuid: 'off-uuid', bible: 'OFF', verses: Object.fromEntries(Object.entries(MARKS).map(([v, ms]) => [id(Number(v)), ms.map(([at, word, weight]) => ({ at, word, weight: weight as 1 | 2 | 3 }))])) } };
-    const qs = await makeForStep({ ctx: env({ fill, bookName: () => 'Genesis' }), step: { ...stepOf('verses'), recipe: 'help' }, seed: 2 });
+    const e = env({ fill, bookName: () => 'Genesis' });
+    const section = { ...e.section, keyVerses: [...rg(4), ...rg(8)] };
+    const qs = await makeForStep({ ctx: { ...e, section }, step: stepOf('verses'), seed: 2 });
     const blanks = qs.filter((q) => q.form === 'blanks') as BlanksPlay[];
     expect(blanks.length).toBeGreaterThan(0);
     for (const q of blanks) expect(q.ref ?? '').toMatch(/, OFF$/);
   });
 });
 
-describe('names at the start of a sentence', () => {
-  it('keep their capital on the slip', () => {
-    expect(cutSlips('Jesus wept.', { names: new Set(['jesus']) })).toEqual(['Jesus', 'wept']);
-    expect(cutSlips('Then he wept.', { names: new Set(['jesus']) })).toEqual(['then', 'he', 'wept']);
+describe('capitals at the start of a sentence', () => {
+  it('stay on the slip: a name and any other first word are cut as written', () => {
+    expect(cutSlips('Jesus wept.')).toEqual(['Jesus', 'wept']);
+    expect(cutSlips('Then he wept.')).toEqual(['Then', 'he', 'wept']);
   });
 });
 

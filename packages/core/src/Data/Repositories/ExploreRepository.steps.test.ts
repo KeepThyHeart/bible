@@ -57,19 +57,24 @@ describe('a stepped module', () => {
     expect(repo.hasSteps()).toBe(true);
     const [badge] = repo.getBadges('en');
     const a = badge!.def.sections.find((s) => s.key === 'a')!;
-    expect(a.steps!.map((s) => [s.key, s.stage, s.recipe])).toEqual([
-      ['lantern-path', 'know', undefined], ['river-night', 'know', undefined], ['order', 'understand', 'order'], ['keys', 'verses', 'help'], ['check', 'check', undefined]]);
-    expect(a.steps![0]).toMatchObject({ ranges: [{ start: 1001001, end: 1001003 }], fill: [] });
+    expect(a.steps!.map((s) => [s.key, s.stage, s.recipe, s.was])).toEqual([
+      ['order', 'outline', undefined, undefined], ['lantern-path', 'know', undefined, undefined], ['river-night', 'know', undefined, undefined],
+      ['verses', 'verses', undefined, ['keys']], ['check', 'check', undefined, undefined]]);
+    expect(a.steps![1]).toMatchObject({ ranges: [{ start: 1001001, end: 1001003 }], fill: [] });
     // A step stored with no ranges covers the whole passage.
-    expect(a.steps![2]!.ranges).toEqual([{ start: 1001001, end: 1001006 }]);
+    expect(a.steps![0]!.ranges).toEqual([{ start: 1001001, end: 1001006 }]);
+    // A short section has one know step with the recipe `whole`.
+    const b = badge!.def.sections.find((s) => s.key === 'b')!;
+    expect(b.steps!.map((s) => [s.key, s.stage, s.recipe])).toEqual([['harbor-morning', 'know', 'whole'], ['harbor-keys', 'verses', undefined], ['check', 'check', undefined]]);
     expect(a.steps!.every((s) => s.fill.length === 0)).toBe(true);
     expect(a).toMatchObject({ minutes: 25, reviewMinutes: 5, revision: 1, required: true });
     expect(a.activities).toEqual([{ key: 'steps', kind: 'steps', sortOrder: 0 }]);
     expect(badge!.def.levels[0]!.stages!.map((s) => [s.stage, s.minutes, s.mix, s.help, s.needsReviews, s.gapDays])).toEqual([
       [1, 6, 'sections', 'tap', 1, 0], [2, 8, 'mixed', 'more', 2, 2], [3, 10, 'book', 'none', 3, 2]]);
-    expect(badge!.def.levels[1]!.stages).toEqual([{ stage: 1, minutes: 8, mix: 'star', help: 'none', needsReviews: 3, gapDays: 0 }]);
+    expect(badge!.def.levels[1]!.stages).toEqual([{ stage: 4, minutes: 8, mix: 'star', help: 'none', needsReviews: 3, gapDays: 0 }]);
     expect(badge!.strings.steps['a/lantern-path']).toEqual({ title: 'The jars and the bread' });
     expect(badge!.strings.steps['a/order']).toBeUndefined();
+    expect(badge!.strings.steps['b/harbor-morning']).toEqual({ title: 'The harbor at dawn' });
     expect(badge!.strings.sections.a!.title).toBe('The lantern keeper');
     // The points are filled from the list (here the whole list); their words are the list lines'.
     expect(a.points.map((p) => p.key)).toEqual(['e01', 'e02', 'e03', 'e04', 'e05', 'e06']);
@@ -84,10 +89,12 @@ describe('a stepped module', () => {
     const repo = repoOf(join(tmp, 'out', 'steps.db'));
     const en = repo.getSection('kth.fixture', 'a', 'en')!;
     expect(en).toMatchObject({ badge: 'kth.fixture', section: 'a', revision: 1 });
-    expect(en.steps.map((s) => [s.key, s.recipe])).toEqual([['lantern-path', undefined], ['river-night', undefined], ['order', 'order'], ['keys', 'help'], ['check', undefined]]);
+    expect(en.steps.map((s) => [s.key, s.stage, s.recipe])).toEqual([['order', 'outline', undefined], ['lantern-path', 'know', undefined], ['river-night', 'know', undefined], ['verses', 'verses', undefined], ['check', 'check', undefined]]);
     expect(en.list).toMatchObject({ type: 'events' });
     expect(en.list!.items).toHaveLength(6);
-    expect(en.list!.items[0]).toEqual({ key: 'e01', sortOrder: 1, verseStart: 1001001, verseEnd: 1001001, unordered: false, text: 'Mira fills the oil jars' });
+    expect(en.list!.items[0]).toEqual({ key: 'e01', sortOrder: 1, verseStart: 1001001, verseEnd: 1001001, unordered: false, text: 'Mira fills the oil jars', group: 'g1' });
+    expect(en.list!.groups).toEqual([{ key: 'g1', title: 'The jars and the bread' }, { key: 'g2', title: 'The hill' }, { key: 'g3', title: 'The boat and the lantern' }]);
+    expect(en.list!.items.map((i) => i.group)).toEqual(['g1', 'g1', 'g2', 'g2', 'g3', 'g3']);
     expect(en.quotes).toEqual([{ key: 's1001003', section: 'a', verseId: 1001003, speaker: 'mira', texts: {}, whole: true }]);
     expect(en.questions).toHaveLength(4);
     expect(en.questions[3]).toMatchObject({ key: 'm01', kind: 'match', data: { verses: [{ start: 1001001, end: 1001004 }] }, body: { why: 'Each one has a task.', pairs: [['Mira', 'Fills the oil jars'], ['Tomas', 'Carries bread'], ['Perrin', 'Climbs the hill']] } });
@@ -210,6 +217,39 @@ describe('a stepped module', () => {
     open.push(sql);
     expect(sql.queryAll<{ section_key: string; kind: string; n: number }>('SELECT section_key, kind, count(*) AS n FROM explore_activity GROUP BY section_key, kind ORDER BY section_key'))
       .toEqual([{ section_key: 'a', kind: 'steps', n: 1 }, { section_key: 'b', kind: 'steps', n: 1 }]);
+  });
+});
+
+describe('a module from before the parts of the outline', () => {
+  it('parts whose titles are missing in the language give a list without parts', () => {
+    const file = join(tmp, 'out', 'noparts-titles.db');
+    copyFileSync(join(tmp, 'out', 'steps.db'), file);
+    const sql = new TestSqliteProvider(file);
+    open.push(sql);
+    sql.exec("DELETE FROM explore_string WHERE scope = 'part' AND item = 'a/g2'");
+    sql.close();
+    open.pop();
+    const list = repoOf(file).getSection('kth.fixture', 'a', 'en')!.list!;
+    expect(list.items).toHaveLength(6);
+    expect(list.groups).toBeUndefined();
+  });
+
+  it('without the columns `was` and `part_key` steps and list read as before', () => {
+    const file = join(tmp, 'out', 'v030.db');
+    copyFileSync(join(tmp, 'out', 'steps.db'), file);
+    const sql = new TestSqliteProvider(file);
+    open.push(sql);
+    sql.exec('ALTER TABLE explore_step DROP COLUMN was; ALTER TABLE explore_item DROP COLUMN part_key;');
+    sql.close();
+    open.pop();
+    const repo = repoOf(file);
+    const a = repo.getBadges('en')[0]!.def.sections.find((s) => s.key === 'a')!;
+    expect(a.steps!.map((s) => s.key)).toEqual(['order', 'lantern-path', 'river-night', 'verses', 'check']);
+    expect(a.steps!.every((s) => s.was === undefined)).toBe(true);
+    const sec = repo.getSection('kth.fixture', 'a', 'en')!;
+    expect(sec.list!.items).toHaveLength(6);
+    expect(sec.list!.groups).toBeUndefined();
+    expect(sec.list!.items.every((i) => i.group === undefined)).toBe(true);
   });
 });
 

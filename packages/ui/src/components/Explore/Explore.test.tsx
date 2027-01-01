@@ -289,7 +289,7 @@ describe('TypedBlanksQuestion', () => {
 
   it('verse: first letter shown in the blank', () => {
     const { container } = render(<TypedBlanksQuestion question={blanks('verse')} labels={L} onAnswer={() => {}} />);
-    expect(container.querySelector('.kth-explore-q__blank--active')!.textContent).toBe('b\u2026');
+    expect(container.querySelector('.kth-explore-q__tw--active .kth-explore-q__tw-hint')!.textContent).toBe('b\u2026');
   });
 });
 
