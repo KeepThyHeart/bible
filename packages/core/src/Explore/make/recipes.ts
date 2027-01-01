@@ -24,16 +24,17 @@ import { VerseStore } from './rich';
 import type { Verse } from './rich';
 import { numbersIn } from './lex';
 import { slipsQ } from './slips';
+import { sortByHand, sortLines, sortQ, sortVersesQ } from './sort';
 import { topicQ } from './topic';
 
 /** Seconds a question takes, by maker; `blanks_<help>` by help. */
 export const SECONDS: Readonly<Record<string, number>> = {
   blanks: 30, blanks_bank: 32, blanks_tap: 30, blanks_more: 40, blanks_none: 45, blanks_verse: 70, slips: 35, topic: 35, furthest: 40, verse_order: 40,
-  order: 38, place: 22, part: 15, number: 20, who_said: 22, written: 24, review: 25,
+  order: 38, place: 22, part: 15, number: 20, who_said: 22, sort: 50, written: 24, review: 25,
 };
 export const STEP = { seconds: 290, least: 4 } as const;
 /** Most questions of a step, written ones included, by stage (the Review's misses come on top). */
-export const STEP_MOST: Readonly<Record<StepStage, number>> = { outline: 9, know: 10, understand: 10, connect: 9, verses: 12, check: 6 };
+export const STEP_MOST: Readonly<Record<StepStage, number>> = { outline: 9, know: 9, understand: 10, connect: 9, verses: 12, check: 6 };
 /** A part of a few verses only, and a short section whose one part starts with the order. */
 const KNOW_SMALL = 7, WHOLE_MOST = 13;
 
@@ -49,8 +50,8 @@ export const RECIPES: Readonly<Record<'know' | 'order' | 'names' | 'closer' | 'c
   names: { turn: ['blanks', 'who_said', 'number', 'topic', 'place'], max: { blanks: 4, who_said: 3, number: 2, topic: 1, place: 1 }, help: 'more', namesFirst: true },
   closer: { turn: ['topic', 'blanks', 'furthest', 'place', 'verse_order'], max: { topic: 3, blanks: 3, furthest: 1, place: 1, verse_order: 1 }, help: 'more' },
   check: {
-    turn: ['order', 'blanks', 'topic', 'place', 'blanks', 'who_said', 'number', 'verse_order'],
-    max: { order: 1, blanks: 2, topic: 1, place: 1, who_said: 1, number: 1, verse_order: 1 }, help: 'more',
+    turn: ['order', 'blanks', 'sort', 'topic', 'blanks', 'who_said', 'number', 'verse_order'],
+    max: { order: 1, blanks: 2, topic: 1, sort: 1, who_said: 1, number: 1, verse_order: 1 }, help: 'more',
   },
 };
 
@@ -73,6 +74,7 @@ export const MAKERS: Readonly<Record<MakerName, Fn>> = {
   place: (m, r) => placeQ(m, r),
   number: (m, r) => numberQ(m, r),
   part: (m) => partQ(m),
+  sort: (m, r) => sortQ(m, r),
 };
 
 export const secondsOf = (q: PlayQuestion): number => {
@@ -170,8 +172,12 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
     }
   };
 
+  // The classifications written for this step; for the order step one of them replaces sorting the outline's lines.
+  const byHand = allowed('sort') ? (env.sorts ?? []).filter((s) => s.step === step.key).map((s) => s.key) : [];
+  const hand = () => { for (const k of byHand) add(sortByHand(m, k)); };
+
   if (step.stage === 'outline') {
-    out.push(...outlineQs(m, Math.min(limit, most - written)));
+    out.push(...outlineQs(m, Math.min(limit, most - written), false, () => { const q = byHand.map((k) => sortByHand(m, k)).filter((x) => !!x); return q.length ? q : [sortLines(m)]; }));
     // No list in this language: the verses themselves.
     while (out.length < STEP.least && !full() && add(verseOrderQ(m, range)));
   } else if (step.stage === 'verses') {
@@ -194,10 +200,15 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
     // The verses cut by hand first: those are the ones worth knowing.
     vs.sort((a, b) => Number(!env.fill?.blanks.slips?.[a.id]?.length) - Number(!env.fill?.blanks.slips?.[b.id]?.length));
     some((v) => slipsQ(m, null, [v]), 1);
-    turn({ turn: ['furthest', 'place', 'verse_order', 'place', 'furthest'], max: { furthest: 2, place: 2, verse_order: 1 } }, env.section.ranges, keyHelp('more'));
+    hand();
+    if (allowed('sort') && !out.some((q) => q.maker === 'sort')) add(sortVersesQ(m, env.section.ranges));
+    turn({ turn: ['furthest', 'verse_order', 'furthest'], max: { furthest: 2, verse_order: 1 } }, env.section.ranges, keyHelp('more'));
+    // Little to connect: another look at the passage itself.
+    if (size() < STEP.least) turn(RECIPES.closer, env.section.ranges, keyHelp('more'), STEP.least);
   } else if (recipe) {
     const help = i.help ?? recipe.help ?? 'tap';
     if (whole) out.push(...outlineQs(m, Math.min(limit, 4), true));
+    hand();
     if (step.stage === 'know') {
       // Each verse is filled in once on the way, and the key verses have a step of their own.
       for (const v of env.section.steps?.some((s) => s.stage === 'verses') ? store.list(env.section.keyVerses) : []) m.noAsk.add(v.id);

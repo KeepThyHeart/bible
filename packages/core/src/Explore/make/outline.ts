@@ -1,6 +1,6 @@
 /**
  * The first step of a section: its order, from the whole to the parts. In turn: the parts of the outline in order; the events of each
- * run of neighboring lines in order; which part an event belongs to; last, events from all over the section in order. Each asks
+ * run of neighboring lines in order; before them, which part each event belongs to (`sort.ts`); last, events from all over the section in order. Each asks
  * something the ones before did not. `part.<line key>`; the parts in order are `order.<part key>-...`.
  */
 import { shuffled } from '../../Exercises/rng';
@@ -107,13 +107,12 @@ export function partQ(m: Maker, want?: string): ChoicePlay | null {
 }
 
 /** The questions of the outline step, in the order they build on one another. `room`: how many fit. */
-export function outlineQs(m: Maker, room: number, short = false): PlayQuestion[] {
+export function outlineQs(m: Maker, room: number, short = false, sorts: () => Array<PlayQuestion | null> = () => []): PlayQuestion[] {
   const lines = m.ordered();
   if (lines.length < ORDER_MIN) return [];
   const parts = partLines(m);
   // With few parts the mixed one would repeat a run asked just before: the Review asks it.
   const mixed = !short && (parts.length > 3 || lines.length > 11) ? 1 : 0;
-  const which = short ? 0 : 2;
   const out: PlayQuestion[] = [];
   const add = (q: PlayQuestion | null) => { if (q && out.length < room) out.push(q); };
   if (!short && parts.length >= ORDER_MIN) {
@@ -127,6 +126,9 @@ export function outlineQs(m: Maker, room: number, short = false): PlayQuestion[]
     add(ordered(m, lines.slice(0, half))); add(ordered(m, lines.slice(half)));
     return out;
   }
+  // The events under their parts; where that cannot be asked, two events one by one.
+  let which = short ? 0 : 2;
+  if (!short) for (const q of sorts()) if (q) { add(q); which = 0; }
   const runs = runsOf(lines);
   const fit = Math.max(1, room - out.length - mixed - which);
   runs.slice(0, fit).forEach((r, i) => { add(ordered(m, r)); if (which && i < which) add(partQ(m)); });

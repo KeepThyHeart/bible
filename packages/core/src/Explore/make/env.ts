@@ -1,5 +1,5 @@
 /** What the question makers of the app-made content model read (design-content.md). */
-import type { BadgeCatalog, ExploreBadge, ExploreQuote, SectionBlanks, SectionList, SectionTopic } from '../content';
+import type { BadgeCatalog, ExploreBadge, ExploreQuote, SectionBlanks, SectionList, SectionSort, SectionTopic } from '../content';
 import type { ExploreTextPort } from '../generators';
 import type { SectionDef, SlipSize, StepDef, VerseRange } from '../types';
 import type { Prompts } from './prompts';
@@ -7,12 +7,12 @@ import type { Prompts } from './prompts';
 /** The step a question set is made for. `ranges` empty = the whole passage. */
 export type MakeStep = Pick<StepDef, 'key' | 'stage' | 'ranges'> & { recipe?: 'whole' | 'order' | 'closer' | 'names' | 'help' | 'memory' };
 
-export const MAKER_NAMES = ['blanks', 'slips', 'topic', 'order', 'verse_order', 'furthest', 'who_said', 'place', 'number', 'part'] as const;
+export const MAKER_NAMES = ['blanks', 'slips', 'topic', 'order', 'verse_order', 'furthest', 'who_said', 'place', 'number', 'part', 'sort'] as const;
 export type MakerName = (typeof MAKER_NAMES)[number];
 
 /** Where a maker draws from. */
 export const SOURCE: Record<MakerName, 'text' | 'catalog' | 'list'> = {
-  blanks: 'text', slips: 'text', topic: 'text', order: 'list', verse_order: 'text', furthest: 'text', who_said: 'catalog', place: 'text', number: 'catalog', part: 'list',
+  blanks: 'text', slips: 'text', topic: 'text', order: 'list', verse_order: 'text', furthest: 'text', who_said: 'catalog', place: 'text', number: 'catalog', part: 'list', sort: 'list',
 };
 
 /** One section, for one run: everything the makers read. */
@@ -44,6 +44,8 @@ export interface MakeEnv {
   prompts: Prompts;
   /** Topics of the section in the language asked (those without words are not used). */
   topics?: SectionTopic[];
+  /** Classifications written by hand, in the language asked. */
+  sorts?: SectionSort[];
   /**
    * The official Bible version of the language, when it is installed: blanks, slips and numbers are asked from its text.
    * Absent: they are made from the open version.

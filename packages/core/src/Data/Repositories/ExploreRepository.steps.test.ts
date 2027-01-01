@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { sortsOf } from '../../Explore/content';
 import { ExploreRepository } from './ExploreRepository';
 import { TestSqliteProvider } from '../../__tests__/helpers/TestSqliteProvider';
 import { loadSchemaSql } from '../Schema';
@@ -52,6 +53,21 @@ beforeAll(() => {
 afterAll(() => { while (open.length) open.pop()!.close(); rmSync(tmp, { recursive: true, force: true }); });
 
 describe('a stepped module', () => {
+  it('reads a classification with its words, and leaves out a card of a part that does not exist', () => {
+    const file = join(tmp, 'out', 'sorts.db');
+    copyFileSync(join(tmp, 'out', 'steps.db'), file);
+    const sql = new TestSqliteProvider(file);
+    const v = [[1001001, 1001001]];
+    sql.execute("INSERT INTO explore_question (badge_key, section_key, question_key, step_key, kind, tier, sort_order, data) SELECT badge_key, 'a', 'c01', step_key, 'sort', 1, 99, ? FROM explore_step WHERE section_key = 'a' LIMIT 1",
+      [JSON.stringify({ verses: v, sort: { bins: ['b1', 'b2'], items: [{ key: '1', in: 'b1', verses: v }, { key: '2', in: 'b2', verses: v }, { key: '3', in: 'zz', verses: v }] } })]);
+    sql.execute("INSERT INTO explore_question_text (badge_key, section_key, question_key, lang, body) SELECT badge_key, 'a', 'c01', 'en', ? FROM explore_badge LIMIT 1",
+      [JSON.stringify({ ask: 'Who?', bins: { b1: 'One', b2: 'Two' }, cards: { 1: 'first' }, why: '' })]);
+    sql.close();
+    const repo = repoOf(file), key = repo.getBadges('en')[0]!.def.key;
+    const range = { start: 1001001, end: 1001001 };
+    expect(sortsOf(repo.getSection(key, 'a', 'en'))[0]).toMatchObject({ key: 'c01', ask: 'Who?', bins: [{ key: 'b1', title: 'One' }, { key: 'b2', title: 'Two' }], items: [{ key: '1', in: 'b1', text: 'first', verses: [range] }, { key: '2', in: 'b2', verses: [range] }] });
+  });
+
   it('reads steps with recipes, sizes, stages and know-step titles into the badge, without any question or list line', () => {
     const repo = repoOf(join(tmp, 'out', 'steps.db'));
     expect(repo.hasSteps()).toBe(true);

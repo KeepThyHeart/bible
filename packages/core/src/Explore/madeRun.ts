@@ -5,6 +5,7 @@
  * questions with the same ids. Sections of older modules (steps with `fill`) keep the old path in `stepRun.ts`.
  */
 import { mulberry32, seedFrom, shuffled } from '../Exercises/rng';
+import { sortsOf } from './content';
 import type { BadgeCatalog, ExploreBadge, SectionContent, WrittenQuestion } from './content';
 import { MAKERS, Maker, STEP_MOST, makeBadgeReview, makeForStep, makeSectionReview, prepare, replaySeed, storesFor } from './make';
 import type { MakeEnv, MakeStep, MakerName } from './make';
@@ -15,6 +16,7 @@ import { blanksQ } from './make/blanks';
 import { furthestOf } from './make/furthest';
 import { verseOrderOf } from './make/order';
 import { slipsQ } from './make/slips';
+import { sortOf } from './make/sort';
 import { one } from './make/shared';
 import { pickReviewQuestions } from './pacing';
 import type { PlayQuestion } from './play';
@@ -52,7 +54,7 @@ export async function makeEnvFor(h: RunHost, b: ExploreBadge, sec: SectionDef, c
     ...(content?.list ? { list: content.list } : {}), ...(catalog ? { catalog } : {}), quotes: content?.quotes ?? [], people: b.strings.people,
     stepTitles: stepTitleMap(b, sec.key), sectionTitles: sectionTitleMap(b), prompts: h.prompts(), bookName: (n) => h.bookName(n),
     ...(h.smallWords() ? { smallWords: h.smallWords()! } : {}), lang: h.language,
-    ...(content?.topics ? { topics: content.topics } : {}),
+    ...(content?.topics ? { topics: content.topics } : {}), sorts: sortsOf(content),
     ...(content?.blanks && official ? { fill: { translation: official.translation, label: official.label || content.blanks.bible, uuid: content.blanks.bibleUuid, blanks: content.blanks } } : {}),
     versionLabel: h.versionLabel(), ...(b.def.slips ? { slips: b.def.slips } : {}),
   };
@@ -91,6 +93,8 @@ export function estimateStepQuestions(stage: StepDef['stage'], written: number):
 export function madeIdOk(content: SectionContent | null): (id: string) => boolean {
   const topics = new Set((content?.topics ?? []).filter((t) => t.text).map((t) => t.key));
   const num = (x?: string) => !!x && /^\d+$/.test(x);
+  const resting = new Set((content?.list?.items ?? []).filter((e) => e.unordered).map((e) => e.key));
+  const cards = new Map<string, Set<string>>([['list', new Set((content?.list?.items ?? []).map((e) => e.key))], ...sortsOf(content).map((s): [string, Set<string>] => [s.key, new Set(s.items.map((x) => x.key))])]);
   return (id) => {
     const p = id.split('.');
     switch (p[0]) {
@@ -98,11 +102,13 @@ export function madeIdOk(content: SectionContent | null): (id: string) => boolea
       case 'slips': return num(p[1]) && /^[12]$/.test(p[2] ?? '') && p.length === 3;
       case 'topic': return !!p[1] && topics.has(p[1]) && num(p[2]) && p.length === 3;
       case 'furthest': return /^\d+-\d+-\d+-\d+$/.test(p[1] ?? '') && p.length === 2;
-      case 'order': case 'verse_order': return !!p[1] && p.length === 2;
+      case 'order': return !!p[1] && p.length === 2 && !p[1].split('-').some((k) => resting.has(k));
+      case 'verse_order': return !!p[1] && p.length === 2;
       case 'place': return num(p[1]) && p.length === 2;
       case 'who_said': return !!p[1] && p.length === 2;
       case 'number': return num(p[1]) && p.length >= 3;
       case 'part': return !!p[1] && p.length === 2;
+      case 'sort': return !!p[1] && !!p[2] && p.length === 3 && p[2].split('-').every((k) => (p[1] === 'verses' ? num(k) : !!cards.get(p[1]!)?.has(k)));
       default: return false;
     }
   };
@@ -145,10 +151,14 @@ function rangeOfId(m: Maker, id: string): IdPlan | null {
     case 'order': {
       const all = [...m.list, ...partLines(m)];
       const lines = (a ?? '').split('-').map((k) => all.find((e) => e.key === k));
-      return lines.length >= 3 && lines.every((x) => !!x) ? { maker, range: [], direct: () => orderOf(m, lines as Line[]) } : null;
+      // A line taken out of the order since then is not asked there again.
+      return lines.length >= 3 && lines.every((x) => !!x && !x.unordered) ? { maker, range: [], direct: () => orderOf(m, lines as Line[]) } : null;
     }
+    case 'sort': return a && b && rest.length === 1 ? { maker, range: [], direct: () => sortOf(m, a, b.split('-')) } : null;
     case 'part': return a ? { maker, range: [], direct: () => partQ(m, a) } : null;
     case 'verse_order': {
+      // The same for a verse.
+      if ((a ?? '').split('-').some((x) => rangesContain(m.noOrder, Number(x)))) return null;
       const vs = (a ?? '').split('-').map((x) => (/^\d+$/.test(x) ? m.byId.get(Number(x)) : undefined));
       return vs.length >= 3 && vs.every((x) => !!x) ? { maker, range: [], direct: () => verseOrderOf(m, vs as Array<{ id: number }>) } : null;
     }

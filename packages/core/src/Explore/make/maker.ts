@@ -5,7 +5,7 @@
  *
  * Question ids: `blanks.1008022.tap.2`, `blanks.1008022.none`, `slips.1012003.1`, `topic.t01.1001002`,
  * `furthest.1001003-1001004-1001006-1007002`, `order.e02-e07-e11`, `verse_order.1008004-1008006-...`,
- * `who_said.s1009013`, `place.1008004`, `number.1006015.n-50`. `absorb` reads them back, so a later step (or a review)
+ * `who_said.s1009013`, `place.1008004`, `sort.list.e01-e04-...`, `number.1006015.n-50`. `absorb` reads them back, so a later step (or a review)
  * of the same section starts with the counts the earlier ones left. Ids of makers that no longer exist are ignored.
  */
 import { mulberry32, shuffled } from '../../Exercises/rng';
@@ -151,7 +151,8 @@ export class Maker {
     this.byId = new Map(this.verses.map((v) => [v.id, v]));
     this.noBlank = env.section.noBlank ?? [];
     this.noPlace = env.section.noPlace ?? [];
-    this.noOrder = env.section.noOrder ?? [];
+    // A line whose place cannot be told for sure takes its verses with it.
+    this.noOrder = [...(env.section.noOrder ?? []), ...(env.list?.items ?? []).filter((e) => e.unordered).map((e) => ({ start: e.verseStart, end: e.verseEnd }))];
     // The vocabulary is every verse the store holds (the whole badge once `prepare` ran), not this section's alone.
     this.glued = gluedOf(store);
     this.gluedFill = env.fill && this.fillStore !== store ? gluedOf(this.fillStore) : this.glued;
@@ -272,6 +273,12 @@ export class Maker {
       case 'verse_order': {
         const ids = (a ?? '').split('-').map(verse).filter((x): x is number => x !== undefined);
         if (ids.length >= 3) { this.sets.push(ids); for (const v of ids) bump(this.shown, v, 0); }
+        break;
+      }
+      case 'sort': {
+        if (!a || !b) break;
+        this.used.add(`sort:${a}.${b}`);
+        for (const k of b.split('-')) if (a === 'list') bump(this.events, k, 0.5); else if (a === 'verses') bump(this.shown, Number(k));
         break;
       }
       case 'part': if (a) { this.used.add(`part:${a}`); bump(this.events, a, 0.5); const g = this.list.find((e) => e.key === a)?.group; if (g) bump(this.answers, `part:${g}`); } break;

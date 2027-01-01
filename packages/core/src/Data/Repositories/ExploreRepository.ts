@@ -38,10 +38,21 @@ function toRanges(v: unknown): VerseRange[] {
 
 const isRecipe = (v: unknown): v is StepRecipe => typeof v === 'string' && (STEP_RECIPES as readonly string[]).includes(v);
 
+/** A classification (`sort`): a card of an unknown part is left out. */
+function toSort(raw: unknown): WrittenData['sort'] {
+  const o = raw as { bins?: unknown; items?: unknown } | undefined;
+  if (!o || !Array.isArray(o.bins) || !Array.isArray(o.items)) return undefined;
+  const bins = o.bins.filter((b): b is string => typeof b === 'string');
+  const items = (o.items as Array<{ key?: unknown; in?: unknown; verses?: unknown } | null>).flatMap((x) =>
+    (x && typeof x.key === 'string' && typeof x.in === 'string' && bins.includes(x.in) ? [{ key: x.key, in: x.in, verses: toRanges(x.verses) }] : []));
+  return { bins, items };
+}
+
 function toData(raw: string): WrittenData {
   const o = (parseJson(raw) ?? {}) as Record<string, unknown>;
   const show = toRange(o.show);
   const itemVerses = Array.isArray(o.itemVerses) ? toRanges(o.itemVerses) : undefined;
+  const sort = toSort(o.sort);
   return {
     verses: toRanges(o.verses),
     ...(show ? { show } : {}),
@@ -49,6 +60,7 @@ function toData(raw: string): WrittenData {
     ...(itemVerses ? { itemVerses } : {}),
     ...(o.time === true ? { time: true } : {}),
     ...(o.explain === true ? { explain: true } : {}),
+    ...(sort ? { sort } : {}),
   };
 }
 

@@ -540,6 +540,21 @@ test('folder: writes the official version, blanks with slips, topics with their 
   db.close();
 });
 
+test('folder: a classification is a row of kind "sort" after the written questions, its words apart', () => {
+  const sorts = [{ key: 'c01', step: 'check', ask: 'Who does this?', bins: [
+    { key: 'b1', title: 'Mira', items: [{ key: '1', text: 'Trims a wick', verses: [[1001001, 1001001]] }, { key: '2', text: 'Counts the jars', verses: [[1001001, 1001001]] }, { key: '3', verses: [[1001002, 1001002]] }] },
+    { key: 'b2', title: 'Perrin', items: [{ key: '4', text: 'Goes up alone', verses: [[1001004, 1001004]] }, { key: '5', text: 'Looks far off', verses: [[1001004, 1001004]] }] }] }];
+  const { out, errors } = buildFolder((f) => { const d = sec(f, 'a'); sorts[0].step = d.steps.at(-1).key; d.sorts = sorts; });
+  assert.deepEqual(errors, []);
+  const db = new Database(out, { readonly: true });
+  const row = db.prepare("SELECT kind, data FROM explore_question WHERE section_key = 'a' ORDER BY sort_order DESC LIMIT 1").get();
+  assert.equal(row.kind, 'sort');
+  assert.deepEqual(JSON.parse(row.data).sort, { bins: ['b1', 'b2'], items: [1, 2, 3, 4, 5].map((k) => ({ key: String(k), in: k < 4 ? 'b1' : 'b2', verses: k < 3 ? [[1001001, 1001001]] : k === 3 ? [[1001002, 1001002]] : [[1001004, 1001004]] })) });
+  const body = JSON.parse(db.prepare("SELECT body FROM explore_question_text WHERE question_key = 'c01'").pluck().get());
+  assert.deepEqual(body, { ask: 'Who does this?', bins: { b1: 'Mira', b2: 'Perrin' }, cards: { 1: 'Trims a wick', 2: 'Counts the jars', 4: 'Goes up alone', 5: 'Looks far off' }, why: '' });
+  db.close();
+});
+
 test('folder: without a blanks file the section still builds, with a warning and no blank rows', () => {
   const { res, out, errors } = buildFolder((f) => { f.blanks = f.blanks.filter((x) => x.file !== 'fixture.b.txt'); });
   assert.deepEqual(errors, []);

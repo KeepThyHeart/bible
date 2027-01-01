@@ -115,21 +115,35 @@ describe('step runs', () => {
     }
   });
 
-  it('a changed revision restarts the step: a fresh run, no restored answers, and no half-done place in the section list', async () => {
+  it('a changed revision keeps the place while every question of the run can still be asked', async () => {
     const h = await harness();
     const a = await h.ctl.openStep(B, 'a', 'one');
     for (let i = 0; i < 4; i++) { a.answer({ firstTry: true }); a.next(); }
     await a.settled();
-    const total = a.counter().total;
+    const c2 = await harness({ port: h.port, clock: h.clock, content: (b, s) => ({ ...stepSectionContent(b, s), revision: 2 }) });
+    expect(await c2.ctl.resumeInfo(B, 'a')).toMatchObject({ step: 'one' });
+    const b = await c2.ctl.openStep(B, 'a', 'one');
+    expect(b.resumed).toBe(true);
+    expect(b.counter().done).toBe(4);
+  });
+
+  it('a changed revision and a row without its list of questions: a fresh run, nothing half done in the section list', async () => {
+    const h = await harness();
+    const a = await h.ctl.openStep(B, 'a', 'one');
+    for (let i = 0; i < 4; i++) { a.answer({ firstTry: true }); a.next(); }
+    await a.settled();
+    const k = `resume\n${B}/a/one`;
+    const row = h.port.rows.get(k)!;
+    const { ids: _ids, ...rest } = row.value as { ids?: string[] };
+    void _ids;
+    h.port.rows.set(k, { ...row, value: rest } as typeof row);
     const c2 = await harness({ port: h.port, clock: h.clock, content: (b, s) => ({ ...stepSectionContent(b, s), revision: 2 }) });
     expect(await c2.ctl.resumeInfo(B, 'a')).toBeNull();
     const m = await c2.ctl.sectionModel(B, 'a');
-    expect(m?.resume).toBeNull();
     expect(m?.stages.flatMap((s) => s.steps).find((s) => s.key === 'one')?.state).not.toBe('inProgress');
     const b = await c2.ctl.openStep(B, 'a', 'one');
     expect(b.resumed).toBe(false);
-    expect(b.counter()).toMatchObject({ position: 1, total });
-    expect(h.port.rows.has(`resume\n${B}/a/one`)).toBe(false);
+    expect(h.port.rows.has(k)).toBe(false);
   });
 
   it('a stored written question that is gone restarts the step', async () => {

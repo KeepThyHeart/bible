@@ -87,6 +87,8 @@ export interface WrittenData {
   explain?: boolean;
   /** `sequence`: the text tells the events out of order. */
   time?: boolean;
+  /** `sort`: the keys of its parts in order, and each card with the part it belongs to. */
+  sort?: { bins: string[]; items: Array<{ key: string; in: string; verses: VerseRange[] }> };
 }
 
 /** `explore_question_text.body`: words only, for one language. */
@@ -104,6 +106,9 @@ export interface WrittenBody {
   items?: string[];
   /** `match`: [left, right] pairs in the right pairing. */
   pairs?: Array<[string, string]>;
+  /** `sort`: titles of its parts and texts of its cards, by key. A card without text is the verse itself, in the open version. */
+  bins?: Record<string, string>;
+  cards?: Record<string, string>;
   why: string;
 }
 
@@ -120,6 +125,33 @@ export interface WrittenQuestion {
   data: WrittenData;
   /** Words for the language asked, its base language, or none (then the question is left out). */
   body?: WrittenBody;
+}
+
+/** Kind of the rows that hold a classification. Not a question by itself: the app draws questions from it (`make/sort.ts`). */
+export const SORT_KIND = 'sort';
+
+/** A classification written by hand: cards, and the part each belongs to. */
+export interface SectionSort {
+  /** 'c01'. Stored in progress. */
+  key: string;
+  /** The step that asks it first. */
+  step: string;
+  ask: string;
+  bins: Array<{ key: string; title: string }>;
+  /** `text` absent: the card is the verse itself. */
+  items: Array<{ key: string; in: string; text?: string; verses: VerseRange[] }>;
+}
+
+/** The classifications among a section's rows, in the language asked; one with a part that has no words is left out. */
+export function sortsOf(content: Pick<SectionContent, 'questions'> | null | undefined): SectionSort[] {
+  return (content?.questions ?? []).flatMap((q): SectionSort[] => {
+    const d = q.data.sort, b = q.body;
+    if (q.kind !== SORT_KIND || !d || !b?.ask || !b.bins || !d.bins.every((k) => b.bins![k])) return [];
+    return [{
+      key: q.key, step: q.step, ask: b.ask, bins: d.bins.map((k) => ({ key: k, title: b.bins![k]! })),
+      items: d.items.filter((x) => b.cards?.[x.key] || x.verses.length === 1).map((x) => ({ key: x.key, in: x.in, verses: x.verses, ...(b.cards?.[x.key] ? { text: b.cards[x.key]! } : {}) })),
+    }];
+  });
 }
 
 // ---------- list and catalog (design-content.md) ----------

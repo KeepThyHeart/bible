@@ -460,6 +460,15 @@ function writeSteps(bk, s, st) {
     body.why = q.why ?? '';
     st.insQuestionText.run(bk, s.key, q.id, d.lang, JSON.stringify(body));
   });
+  // A classification is a row of its own kind: readers that do not know it skip it.
+  (d.sorts ?? []).forEach((c, i) => {
+    const cards = c.bins.flatMap((b) => b.items.map((x) => ({ ...x, in: b.key })));
+    const data = { verses: cards.flatMap((x) => x.verses), sort: { bins: c.bins.map((b) => b.key), items: cards.map((x) => ({ key: x.key, in: x.in, verses: x.verses })) } };
+    st.insQuestion.run(bk, s.key, c.key, c.step, 'sort', 1, d.questions.length + i + 1, 0, JSON.stringify(data));
+    st.insQuestionText.run(bk, s.key, c.key, d.lang, JSON.stringify({
+      ask: c.ask, bins: Object.fromEntries(c.bins.map((b) => [b.key, b.title])), cards: Object.fromEntries(cards.filter((x) => x.text).map((x) => [x.key, x.text])), why: '',
+    }));
+  });
 }
 
 /** The official version of each language that has blanks in this badge (the first of a language is the one used). */

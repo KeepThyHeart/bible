@@ -53,6 +53,7 @@ export async function makeMany(ctx: MakeContext, fill: readonly FillSpec[], opts
 export { makeForStep, makeStepFrom, prepare, storesFor, recipeOf, RECIPES, STEP, STEP_MOST, SECONDS, MAKERS, secondsOf } from './recipes';
 export type { ForStepInput, Recipe } from './recipes';
 export { partLines, partRanges, orderMixed } from './outline';
+export { sortQ, sortLines, sortVerses, sortByHand, sortOf } from './sort';
 export { makeSectionReview, makeBadgeReview, replaySeed } from './reviews';
 export type { ReviewInput, BadgeReviewInput } from './reviews';
 export { ENGLISH_PROMPTS, promptsFrom } from './prompts';

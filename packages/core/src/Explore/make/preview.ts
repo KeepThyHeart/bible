@@ -16,7 +16,7 @@
  */
 import { mulberry32, seedFrom } from '../../Exercises/rng';
 import { getUsfmBookByNumber } from '../../Export/UsfmBookCodes';
-import type { BadgeCatalog, BlankMark, CatalogEntry, ExploreBadge, ExploreQuote, SectionBlanks, SectionList, SectionTopic, WrittenQuestion } from '../content';
+import type { BadgeCatalog, BlankMark, CatalogEntry, ExploreBadge, ExploreQuote, SectionBlanks, SectionList, SectionSort, SectionTopic, WrittenQuestion } from '../content';
 import type { PlayQuestion } from '../play';
 import { materialize } from '../steps/materialize';
 import { arrangeStep } from '../madeRun';
@@ -70,6 +70,12 @@ function handSlips(section: Raw): Record<number, number[]> {
   return out;
 }
 
+/** A classification of the section file: its cards stand under their parts. */
+export const sortFromRaw = (c: Raw): SectionSort => ({
+  key: c.key, step: c.step, ask: c.ask, bins: c.bins.map((b: Raw) => ({ key: b.key, title: b.title })),
+  items: c.bins.flatMap((b: Raw) => b.items.map((x: Raw) => ({ key: x.key, in: b.key, verses: rng(x.verses), ...(x.text ? { text: x.text } : {}) }))),
+});
+
 /** The environment the makers read, from raw content. */
 export function envFromRaw(ctx: PreviewCtx, store: VerseStore): MakeEnv {
   const s = ctx.section;
@@ -108,7 +114,7 @@ export function envFromRaw(ctx: PreviewCtx, store: VerseStore): MakeEnv {
     stepTitles: Object.fromEntries((s.steps ?? []).filter((x: Raw) => x.title).map((x: Raw) => [x.key, x.title])),
     sectionTitles: ctx.sectionTitles, prompts: ctx.prompts ?? promptsFrom(ENGLISH_PROMPTS), lang: s.lang ?? 'en',
     bookName: ctx.bookName ?? ((n) => getUsfmBookByNumber(n)?.name ?? String(n)), versionLabel: ctx.bible.abbr,
-    ...(topics ? { topics } : {}),
+    ...(topics ? { topics } : {}), sorts: (s.sorts ?? []).map(sortFromRaw),
     ...(blanks && ctx.fillBible ? { fill: { translation: ctx.fillBible.abbr, label: blanks.bible, uuid: blanks.bibleUuid, blanks } } : {}),
     ...(size && size.single && size.words ? { slips: { single: size.single, words: size.words } } : {}),
     ...(store ? {} : {}),
@@ -147,6 +153,7 @@ export function toReference(q: PlayQuestion): Raw {
   }
   if (q.form === 'odd') return { ...base, form: 'odd', ask: q.ask, choices: q.options.map((o) => o.text), correct: q.correct, refs: q.options.map((o) => o.ref) };
   if (q.form === 'slips') return { ...base, form: 'slips', ask: q.ask, slips: q.slips, ref: q.ref, text: q.text.map((r) => r.t).join('') };
+  if (q.form === 'sort') return { ...base, form: 'sort', ask: q.ask, bins: q.bins, items: q.items, of: q.of };
   if (q.form === 'match') return { ...base, form: 'match', ask: q.ask, pairs: q.pairs };
   return base;
 }

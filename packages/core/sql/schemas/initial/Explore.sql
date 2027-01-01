@@ -209,7 +209,8 @@ CREATE TABLE explore_question (                     -- Written questions: struct
     section_key  TEXT NOT NULL,
     question_key TEXT NOT NULL,                     -- 'q001'. Stored in progress
     step_key     TEXT NOT NULL,
-    kind         TEXT NOT NULL,                     -- open set; 'choice' and 'match' are written; unknown kinds are skipped
+    kind         TEXT NOT NULL,                     -- open set; 'choice' and 'match' are written; 'sort' is a classification the app draws
+                                                    -- questions from (question_key 'c01'); unknown kinds are skipped
     tier         INTEGER NOT NULL DEFAULT 1,
     sort_order   INTEGER NOT NULL,
     spare        INTEGER NOT NULL DEFAULT 0 CHECK (spare IN (0, 1)), -- 1 = asked in replays only
@@ -224,7 +225,7 @@ CREATE TABLE explore_question_text (                -- The words of a written qu
     section_key  TEXT NOT NULL,
     question_key TEXT NOT NULL,
     lang         TEXT NOT NULL,                     -- BCP 47. A reader uses its language, then its base language, never another
-    body         TEXT NOT NULL,                     -- JSON words only: ask, say, right, wrong, typed, items, pairs (match: 3-5 [left, right]), why
+    body         TEXT NOT NULL,                     -- JSON words only: ask, say, right, wrong, typed, items, pairs (match: 3-5 [left, right]), why; sort: bins and cards by key
     PRIMARY KEY (badge_key, section_key, question_key, lang),
     FOREIGN KEY (badge_key, section_key, question_key) REFERENCES explore_question(badge_key, section_key, question_key)
 );

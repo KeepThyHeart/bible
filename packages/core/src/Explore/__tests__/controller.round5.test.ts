@@ -53,16 +53,15 @@ describe('old progress does not break', () => {
     expect(h.ctl.progress.resume.get(key('a', 'a'))?.ids?.includes('next.1001004') ?? false).toBe(false);
   });
 
-  it('a changed content revision restarts a made step too', async () => {
+  it('a changed content revision keeps a made step that can still be asked', async () => {
     const h = await made();
     const a = await h.ctl.openStep(B, 'a', 'a');
     for (let i = 0; i < 3; i++) { a.answer({ firstTry: true }); a.next(); }
     await a.settled();
     const c2 = await harness({ def: def(), port: h.port, clock: h.clock, content: (_x, s) => ({ ...content(s), revision: 2 }), extra: madeOpts().extra });
-    expect(await c2.ctl.resumeInfo(B, 'a')).toBeNull();
     const b = await c2.ctl.openStep(B, 'a', 'a');
-    expect(b.resumed).toBe(false);
-    expect(b.counter().done).toBe(0);
+    expect(b.resumed).toBe(true);
+    expect(b.counter().done).toBe(3);
   });
 
   it('only the Bible version changed: the place stays (made questions are made anew)', async () => {

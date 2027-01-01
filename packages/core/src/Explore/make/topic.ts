@@ -16,7 +16,8 @@ const TOPIC_MIN_WORDS = 4;
 /** Content words as stems (floods/flood, created/create): what a topic may give away. */
 const stemsOf = (m: Maker, text: string): Set<string> =>
   new Set(m.lx.content(text).filter((w) => w.length > 3).map((w) => (w.length > 5 ? w.replace(/(ings?|eth|ed|es|s|est|ing|ly)$/, '') : w.replace(/s$/, ''))));
-const shares = (a: Set<string>, b: Set<string>): boolean => [...a].some((x) => b.has(x));
+const sharing = (a: Set<string>, b: Set<string>): number => [...a].filter((x) => b.has(x)).length;
+const shares = (a: Set<string>, b: Set<string>): boolean => sharing(a, b) > 0;
 
 export function topicQ(m: Maker, range: readonly VerseRange[]): ChoicePlay | null {
   const ask = m.prompt('topic');
@@ -47,6 +48,8 @@ export function topicQ(m: Maker, range: readonly VerseRange[]): ChoicePlay | nul
       .map((x) => ({ x, r: (elsewhere.has(x.id) ? 0 : 6) + Math.abs(m.index(x.id) - at) * 0.15 + m.rng() * 1.5 }))
       .sort((a, b) => a.r - b.r).map((y) => y.x);
     const topicStems = stemsOf(m, t.text!);
+    // The verse says the topic in its own words: nothing is left to think about.
+    if (!want && sharing(stemsOf(m, v.text), topicStems) > 1) continue;
     const wrong: Verse[] = [];
     for (const x of pool) {
       if (wrong.length === 3) break;

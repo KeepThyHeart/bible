@@ -1,6 +1,6 @@
 /** What a level needs and how far along the reader is; Home's tiles and Continue; the Study sheet's model. */
 import { describe, expect, it } from 'vitest';
-import { levelNeeds, badgeNeeds } from '../needs';
+import { levelNeeds, badgeNeeds, nextChoice } from '../needs';
 import { emptyProgress } from '../types';
 import type { BadgeDef } from '../types';
 import { B as MB, madeOpts } from './madeHarness';
@@ -66,6 +66,42 @@ describe('what a level needs', () => {
     p.awards.set(`${d.key}/1`, { at: NOW, version: 1, sections: ['s1'], score: 9, questions: 10, pass: 8 });
     expect(levelNeeds(d, d.levels[0]!, p, NOW)).toMatchObject({ earned: true, percent: 100 });
     expect(badgeNeeds(d, p, NOW).map((n) => [n.level, n.earned])).toEqual([[1, true], [2, false]]);
+  });
+});
+
+describe('what to choose next', () => {
+  // s1 is required; s2-s5 are group g1, the others g2 (at least one from each for the patch).
+  const next = (done: string[], level = 1, d = def()) => nextChoice(d, needs(d, done, level), (k) => done.includes(k));
+  const inGroup = (g: string) => def().sections.filter((s) => s.group === g && !s.required).map((s) => s.key);
+
+  it('nothing done: the required section and a free choice, each group short by its minimum', () => {
+    const c = next([]);
+    expect(c).toMatchObject({ required: ['s1'], choose: 3, free: 1, all: false });
+    expect(c.groups).toEqual([{ key: 'g1', more: 1 }, { key: 'g2', more: 1 }]);
+    expect(c.counts.sort()).toEqual(['s1', ...inGroup('g1'), ...inGroup('g2')].sort());
+  });
+
+  it('one minimum met and only the other group left: only its sections count now', () => {
+    const [a, b, e] = inGroup('g1');
+    const c = next(['s1', a!, b!, e!]);
+    expect(c).toMatchObject({ required: [], choose: 1, free: 0, groups: [{ key: 'g2', more: 1 }] });
+    expect(c.counts.sort()).toEqual(inGroup('g2').sort());
+  });
+
+  it('every section for the level done: nothing to choose, nothing counts', () => {
+    expect(next(['s1', inGroup('g1')[0]!, inGroup('g2')[0]!, inGroup('g2')[1]!])).toMatchObject({ choose: 0, counts: [], groups: [] });
+  });
+
+  it('a later level without minimums: every section left counts; when none is to spare it says all', () => {
+    const d = def(), done = ['s1', inGroup('g1')[0]!, inGroup('g2')[0]!, inGroup('g2')[1]!];
+    const c = next(done, 2, d);
+    // Two are asked from each group here; one of the second is done.
+    expect(c).toMatchObject({ choose: 3 });
+    expect(c.free + c.groups.reduce((a, g) => a + g.more, 0)).toBe(3);
+    const left = d.sections.filter((s) => !s.required && !done.includes(s.key)).map((s) => s.key);
+    expect(c.counts.sort()).toEqual(left.sort());
+    expect(c.all).toBe(left.length <= 3);
+    expect(next(d.sections.slice(0, d.sections.length - 1).map((s) => s.key), 2, { ...d, levels: [{ level: 1, electives: 3 }, { level: 2, electives: d.sections.length - 1 }] }).all).toBe(true);
   });
 });
 

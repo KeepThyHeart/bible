@@ -135,6 +135,16 @@ function checkQuestion(where, q, section) {
     if (section.noBlank?.some(([a, z]) => Number(key) >= a && Number(key) <= z)) fail(where, `${p.id} is a verse not to be asked`);
   }
   const text = (t) => typeof t === 'string' && t.trim().length > 0;
+  if (p.form === 'sort') {
+    if (p.bins.length < 2 || p.bins.length > 4) fail(where, `${p.id} has ${p.bins.length} parts`);
+    if (p.items.length < 4 || p.items.length !== p.of.length) fail(where, `${p.id} has ${p.items.length} cards`);
+    if (p.bins.some((_, i) => !p.of.includes(i)) || p.of.some((i) => !p.bins[i])) fail(where, `${p.id} a part has no card, or a card no part`);
+    if (new Set(p.items.map(fold)).size !== p.items.length || p.items.some((x) => !text(x))) fail(where, `${p.id} has an empty card or the same twice`);
+    if (key === 'verses') p.id.split('.')[2].split('-').forEach((id) => {
+      const owner = section.list.groups.find((g) => { const own = section.list.items.filter((e) => g.items.includes(e.key)); return +id >= Math.min(...own.map((e) => e.verses[0])) && +id <= Math.max(...own.map((e) => e.verses[1])); });
+      if (!owner || !p.bins.includes(owner.title)) fail(where, `${p.id} verse ${id} lies in no part shown`);
+    });
+  }
   if (!text(p.ask) && !p.prompt) fail(where, `${p.id} has no ask`);
   if (p.form === 'choice') {
     if (p.choices.length < 4) fail(where, `${p.id} has ${p.choices.length} choices`);

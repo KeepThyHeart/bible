@@ -7,11 +7,11 @@
 import type { BlankHelp, VerseRange } from './types';
 
 /** The eight kinds (design section 2). `verse_order` plays as a `sequence`. */
-export const QUESTION_KINDS = ['choice', 'truefalse', 'sequence', 'match', 'blanks', 'place', 'who_said', 'odd', 'verse_order', 'topic', 'slips'] as const;
+export const QUESTION_KINDS = ['choice', 'truefalse', 'sequence', 'match', 'blanks', 'place', 'who_said', 'odd', 'verse_order', 'topic', 'slips', 'sort'] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 
 /** How a question is shown. Several kinds share a form (`choice`, `place`, `who_said` are all `choice`). */
-export type PlayForm = 'choice' | 'statement' | 'sequence' | 'match' | 'blanks' | 'odd' | 'slips';
+export type PlayForm = 'choice' | 'statement' | 'sequence' | 'match' | 'blanks' | 'odd' | 'slips' | 'sort';
 
 /** Bible text as the Bible pane draws it: runs of words, some in a style. */
 export type RichRun = { t: string; s?: 'divine_name' | 'supplied' | 'words_of_christ' };
@@ -139,7 +139,23 @@ export interface SlipsPlay extends PlayBase {
   text: RichText;
 }
 
-export type PlayQuestion = SlipsPlay | ChoicePlay | StatementPlay | SequencePlay | MatchPlay | BlanksPlay | OddPlay;
+/** Cards to put under the part each belongs to. */
+export interface SortPlay extends PlayBase {
+  form: 'sort';
+  ask: string;
+  /** Titles of the parts, in their own order (the order of the passage, the days of a week). Each holds at least one card. */
+  bins: string[];
+  /** The cards in the order they are dealt. */
+  items: string[];
+  /** `items[i]` as rich text, when they are verses. */
+  itemsRich?: RichText[];
+  /** Reference of `items[i]` ("Genesis 1:1, KJV"; '' for a card that is no verse): shown after the answer only, for it tells the place. */
+  itemRefs?: string[];
+  /** Index into `bins` of each card. */
+  of: number[];
+}
+
+export type PlayQuestion = SortPlay | SlipsPlay | ChoicePlay | StatementPlay | SequencePlay | MatchPlay | BlanksPlay | OddPlay;
 
 /** What a question component reports when it is finished. */
 export interface PlayAnswer {

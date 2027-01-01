@@ -395,3 +395,36 @@ test('blanks: letters of other versions\' words are kept with the mark, by linin
 test('slips: an empty text keeps a verse from being cut', () => {
   assert.deepEqual(parseSlips('').cuts, []);
 });
+
+// ---- classifications, near lines, answers on the screen ----------------------------------------------------------
+const sortOf = () => ({
+  key: 'c01', step: a().steps[0].key, ask: 'Who does this?', bins: ['One', 'Two'].map((title, i) => ({
+    key: `b${i + 1}`, title, items: ['lamp', 'bread', 'rope', 'ladder'].map((w, k) => ({ key: String(i * 4 + k + 1), text: `${i ? 'Carries' : 'Mends'} the ${w}${i ? 's away' : ''}`, verses: [[1001001 + k, 1001001 + k]] })),
+  })),
+});
+test('classifications: a whole one passes; keys, steps, verses, parts and doubles are checked', () => {
+  const withSort = (edit = () => {}) => { const d = a(); d.sorts = [sortOf()]; edit(d.sorts[0], d); return run(d); };
+  assert.deepEqual(withSort().errors, []);
+  assert.ok(has(withSort((c) => { c.key = 'x1'; }).errors, /classification x1: key must look like c01/));
+  assert.ok(has(withSort((c) => { c.step = 'nowhere'; }).errors, /step "nowhere" does not exist/));
+  assert.ok(has(withSort((c) => { c.step = 'verses'; }).errors, /key verses step asks no classification/));
+  assert.ok(has(withSort((c) => { c.bins[0].items = []; }).errors, /part b1 has no cards/));
+  assert.ok(has(withSort((c) => { c.bins[1].items[0].key = '1'; }).errors, /card 1: key must look like 1 or a1 and be used once/));
+  assert.ok(has(withSort((c) => { c.bins[1].items[0].text = c.bins[0].items[0].text; }).errors, /reads like card 1/));
+  assert.ok(has(withSort((c) => { c.bins[0].items[0].verses = [[1001009, 1001009]]; }).errors, /neither in the passage nor connected/));
+  assert.ok(has(withSort((c) => { delete c.bins[0].items[0].text; c.bins[0].items[0].verses = [[1001001, 1001002]]; }).errors, /a card without text needs one verse/));
+  assert.ok(has(withSort((c) => { c.bins[0].title = 'Mends'; }).warnings, /gives itself away/));
+});
+
+test('two lines in order that tell nearly the same are a warning, not when one is left out of the order', () => {
+  const near = (edit = () => {}) => { const d = a(); d.list.items[0].text = 'Mira promises oil for the lamps'; d.list.items[1].text = 'Tomas promises oil to the lamps'; edit(d.list.items); return run(d).warnings; };
+  assert.ok(has(near(), /is near .*does each line name its own occasion/));
+  assert.equal(has(near((l) => { l[1].unordered = true; }), /does each line name its own occasion/), false);
+});
+
+test('a written question whose answer stands in the verse shown is a warning', () => {
+  const d = a(), q = d.questions.find((x) => x.kind === 'choice');
+  q.show = [1001001, 1001001];
+  q.right = versesOf('KJV', 1001001, 1001001)[0].text.split(/\s+/).slice(0, 5).join(' ');
+  assert.ok(has(run(d).warnings, /the answer stands in the verse shown/));
+});

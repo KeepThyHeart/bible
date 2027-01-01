@@ -173,6 +173,11 @@ export function checkSection(d, opts = {}) {
   }
 
   // ---- list ----
+  /** What a line says apart from who is in it: the stems of its words that are no names (names stand in many lines) and no plain "says". */
+  const telling = (t) => {
+    const names = new Set((t.match(/\p{Lu}[\p{L}’']*/gu) ?? []).slice(/^(The|A|An|One|Two|No|Who|Do|In|At|It)\b/.test(t) ? 1 : 0).flatMap((w) => [...stems(w.replace(/[’']s$/, ''))]));
+    return new Set([...stems(t)].filter((w) => !names.has(w) && !/^(tell|ask|call|speak|god|lord)$/.test(w)));
+  };
   const items = Array.isArray(d.list?.items) ? d.list.items : [], seen = new Set();
   if (!['events', 'thoughts'].includes(d.list?.type)) err('list', 'type must be events or thoughts');
   if (items.length < L.LIST_MIN) err('list', `${items.length} items; six or more are needed`);
@@ -191,6 +196,11 @@ export function checkSection(d, opts = {}) {
       const a = new Set(content(x.text ?? '')), b = new Set(content(e.text ?? ''));
       if (a.size && b.size && ([...a].every((t) => b.has(t)) || [...b].every((t) => a.has(t)))) err(w, `its words are all in ${x.key} ("${x.text}" / "${e.text}"): the lines overlap`);
       else if (jaccard(a, b) > 0.7) warn(w, `reads much like ${x.key}`);
+      // Someone who knows the passage must be able to tell which of the two came first.
+      else if (!e.unordered && !x.unordered) {
+        const p = telling(x.text ?? ''), q = telling(e.text ?? ''), both = [...p].filter((t) => q.has(t) && items.filter((i) => telling(i?.text ?? '').has(t)).length < 4);
+        if (both.length / Math.max(1, Math.min(p.size, q.size)) > 0.5 && (Math.min(p.size, q.size) > 1 || Math.max(p.size, q.size) < 3)) warn(w, `is near ${x.key} ("${x.text}" / "${e.text}"): does each line name its own occasion?`);
+      }
     }
   });
 
@@ -233,6 +243,11 @@ export function checkSection(d, opts = {}) {
       const n = kjv(q.show[0], q.show[1]).length;
       if (n > MAX.showVerses) err(w, `shows ${n} verses`); else if (n > 3) warn(w, `shows ${n} verses; three or fewer read better`);
     }
+    // The verse is printed above the question: an answer that only says it again asks nothing.
+    if (q?.show && hasText && typeof q.right === 'string') {
+      const shown = stems(kjv(q.show[0], q.show[1]).map((v) => v.text).join(' ')), right = [...stems(q.right)];
+      if (right.length && right.filter((t) => shown.has(t)).length / right.length > 0.5) warn(w, 'the answer stands in the verse shown');
+    }
     if (isMatch) {
       if (q.ask !== undefined) text(q.ask, MAX.ask, w, 'ask');
       if (q.why !== undefined) text(q.why, MAX.why, w, 'why');
@@ -263,6 +278,42 @@ export function checkSection(d, opts = {}) {
   }
   if (questions.length > limit) warn('questions', `${questions.length} written; ${limit} at most are wanted`);
   if (choices > 5 && longest / choices > L.LONGEST_SHARE) warn('questions', `the right choice is the longest in ${longest} of ${choices}`);
+
+  // ---- classifications (cards under parts) ----
+  const sorts = Array.isArray(d.sorts) ? d.sorts : [];
+  if (d.sorts !== undefined && !Array.isArray(d.sorts)) err('sorts', 'must be a list');
+  const sortKeys = new Set();
+  for (const c of sorts) {
+    const w = `classification ${c?.key}`;
+    if (!/^c\d\d$/.test(c?.key ?? '') || sortKeys.has(c.key)) err(w, 'key must look like c01 and be used once');
+    sortKeys.add(c?.key);
+    if (!keys.has(c?.step)) err(w, `step "${c?.step}" does not exist`);
+    else if ((d.steps ?? []).find((s) => s.key === c.step)?.stage === 'verses') err(w, 'the key verses step asks no classification');
+    text(c?.ask, MAX.ask, w, 'ask');
+    const bins = Array.isArray(c?.bins) ? c.bins : [], cards = [], binKeys = new Set(), cardKeys = new Set();
+    if (bins.length < 2 || bins.length > 8) err(w, 'needs 2 to 8 parts');
+    for (const b of bins) {
+      if (!b?.key || binKeys.has(b.key)) err(w, `part "${b?.key}" has no key or one used twice`);
+      binKeys.add(b?.key);
+      text(b?.title, MAX.title, w, `title of part ${b?.key}`);
+      if (!Array.isArray(b?.items) || !b.items.length) { err(w, `part ${b?.key} has no cards`); continue; }
+      for (const x of b.items) {
+        const cw = `${w} card ${x?.key}`;
+        if (!/^[a-z]?\d{1,3}$/.test(x?.key ?? '') || cardKeys.has(x.key)) err(cw, 'key must look like 1 or a1 and be used once');
+        cardKeys.add(x?.key);
+        for (const r of x?.verses ?? []) if (range(r, cw) && !inside(r, pass) && !inside(r, conn)) err(cw, `${ref(r[0])} is neither in the passage nor connected`);
+        if (!x?.verses?.length) err(cw, 'no supporting verses');
+        if (x?.text === undefined) { if (x?.verses?.length !== 1 || x.verses[0][0] !== x.verses[0][1]) err(cw, 'a card without text needs one verse'); continue; }
+        text(x.text, MAX.item, cw, 'text');
+        for (const o of cards) if (words(o.text).join(' ') === words(x.text).join(' ')) err(cw, `reads like card ${o.key}`); else if (o.bin !== b.key && jaccard(stems(o.text), stems(x.text)) > 0.6) warn(cw, `is much like card ${o.key} of another part`);
+        cards.push({ key: x.key, bin: b.key, text: x.text });
+        const own = [...stems(b.title ?? '')].filter((s) => stems(x.text).has(s));
+        if (own.length && !bins.some((o) => o !== b && own.every((s) => stems(o?.title ?? '').has(s)))) warn(cw, `shares "${own.join(', ')}" with its own title: it gives itself away`);
+      }
+    }
+    if (cardKeys.size < 5) err(w, `${cardKeys.size} cards; 5 or more are needed, 8 to 16 give several questions`);
+    else if (cardKeys.size < 8) warn(w, `${cardKeys.size} cards; 8 or more give several questions`);
+  }
 
   // ---- quotes ----
   for (const q of d.quotes ?? []) {
@@ -424,7 +475,9 @@ export function checkCatalog(d, opts = {}) {
   }
   const entries = Array.isArray(d.entries) ? d.entries : [], numbers = Array.isArray(d.numbers) ? d.numbers : [], quotes = Array.isArray(d.quotes) ? d.quotes : [];
   const keys = new Map();
-  for (const e of [...entries, ...numbers]) { if (keys.has(e.key)) err(e.key, 'key used twice'); keys.set(e.key, e); if (!e.verses?.length) err(e.key, 'no verses'); }
+  for (const e of [...entries, ...numbers]) { if (keys.has(e.key)) err(e.key, 'key used twice'); keys.set(e.key, e);
+    // A number that is asked nowhere is kept as a wrong choice.
+    if (!e.verses?.length && e.type !== 'number') err(e.key, 'no verses'); }
   const groups = {};
   const textOf = (v, id) => versesOf(v, id, id)[0]?.text;
   for (const e of entries) {

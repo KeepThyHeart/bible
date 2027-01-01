@@ -201,7 +201,8 @@ export type ResumeVerdict = 'resume' | 'remake-made' | 'restart';
 export function resumeCompat(row: Pick<ResumeRow, 'revision' | 'bible' | 'done'> & { ids?: readonly string[] }, now: { revision: number; bible: string; writtenIds: Iterable<string>; madeOk?: (id: string) => boolean }): ResumeVerdict {
   const have = new Set(now.writtenIds);
   const ids = [...new Set([...(row.ids ?? []), ...row.done.map(([id]) => id)])];
-  if (row.revision !== now.revision) return 'restart';
+  // New content keeps a place while every question of the run can still be asked; a row without its list cannot tell.
+  if (row.revision !== now.revision && !row.ids?.length) return 'restart';
   if (ids.some((id) => (id.includes('.') ? now.madeOk && !now.madeOk(id) : !have.has(id)))) return 'restart';
   if (row.bible !== now.bible) return 'remake-made';
   return 'resume';

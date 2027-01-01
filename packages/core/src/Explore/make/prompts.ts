@@ -21,6 +21,9 @@ export const ENGLISH_PROMPTS: Readonly<Record<string, string>> = {
   'place.sections': 'Which section is this from?',
   'part.events': 'Which part does this belong to?',
   'part.thoughts': 'Which part does this belong to?',
+  'sort.events': 'Which part does each of these belong to?',
+  'sort.thoughts': 'Which part does each of these belong to?',
+  'sort.verses': 'Which part is each verse from?',
   number: 'Which number belongs in the gap?',
   'number.typed': 'Type the number that belongs in the gap.',
 };

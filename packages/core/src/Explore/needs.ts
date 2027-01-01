@@ -68,6 +68,33 @@ export function levelNeeds(def: BadgeDef, lvl: LevelDef, progress: ExploreProgre
 export const badgeNeeds = (def: BadgeDef, progress: ExploreProgress, now: Clock, o: Parameters<typeof levelNeeds>[4] = {}): LevelNeeds[] =>
   sortedLevels(def).map((l) => levelNeeds(def, l, progress, now, o));
 
+/** What to choose next for a level: how many sections are left, from which groups, and which sections count right now. Guidance only. */
+export interface NextChoice {
+  level: LevelNo;
+  /** Needed by everybody and not done yet. */
+  required: string[];
+  /** Sections of one's own choice still to do. */
+  choose: number;
+  /** Groups short of their minimum, and by how many: these places can be filled from there only. */
+  groups: Array<{ key: string; more: number }>;
+  /** Places any group may fill. */
+  free: number;
+  /** Nothing to choose any more: what is left is every section there is. */
+  all: boolean;
+  /** The sections not done yet that would count toward the level if done next (the required ones too). */
+  counts: string[];
+}
+
+export function nextChoice(def: BadgeDef, n: LevelNeeds, isDone: (section: string) => boolean): NextChoice {
+  const required = n.required.filter((r) => !r.done).map((r) => r.section);
+  const choose = n.earned ? 0 : Math.max(0, n.choose - n.chosen);
+  const groups = choose > 0 ? n.groups.filter((g) => g.done < g.min).map((g) => ({ key: g.key, more: g.min - g.done })) : [];
+  const free = Math.max(0, choose - groups.reduce((a, g) => a + g.more, 0));
+  const left = def.sections.filter((s) => !s.required && !isDone(s.key));
+  const open = choose === 0 ? [] : free > 0 ? left : left.filter((s) => groups.some((g) => g.key === s.group));
+  return { level: n.level, required, choose, groups, free, all: choose > 0 && left.length <= choose, counts: [...required, ...open.map((s) => s.key)] };
+}
+
 /** When anything was last done in a badge (a place left in a step included); undefined: never. */
 export function lastTouched(badge: string, progress: ExploreProgress): number | undefined {
   let at: number | undefined;

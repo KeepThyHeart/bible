@@ -21,7 +21,7 @@ export function isTyped(q: PlayQuestion): boolean {
 /** What spreads in a run: the maker of a made question, else its kind. */
 const kindOf = (q: PlayQuestion): string => q.maker ?? q.kind;
 
-const slow = (q: PlayQuestion) => q.form === 'match' || q.form === 'sequence';
+const slow = (q: PlayQuestion) => q.form === 'match' || q.form === 'sequence' || q.form === 'sort';
 
 function overlap(a: VerseRange[], b: VerseRange[]): boolean {
   return a.some((x) => b.some((y) => x.start <= y.end && y.start <= x.end));
