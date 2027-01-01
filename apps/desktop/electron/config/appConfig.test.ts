@@ -2,9 +2,9 @@
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { resolveAppConfig, toRendererAppConfig, isRemoteSemanticConfigured, DEFAULT_REMOTE_SEMANTIC_URL } from './appConfig';
+import { resolveAppConfig, toRendererAppConfig, isRemoteSemanticConfigured, DEFAULT_REMOTE_SEMANTIC_URL, DEFAULT_WEB_APP_URL } from './appConfig';
 
-const KEYS = ['BIBLE_REMOTE_SEMANTIC_URL', 'BIBLE_REMOTE_SEMANTIC_API_KEY'];
+const KEYS = ['BIBLE_REMOTE_SEMANTIC_URL', 'BIBLE_REMOTE_SEMANTIC_API_KEY', 'BIBLE_WEB_APP_URL'];
 // The suite may run under an environment that sets these (the e2e runs export BIBLE_REMOTE_SEMANTIC_URL=none):
 // start from a clean slate, and put the original values back afterwards.
 const original: Record<string, string | undefined> = {};
@@ -46,6 +46,20 @@ describe('appConfig remoteSemantic (task 0190)', () => {
   it('accepts a localhost http url (dev / e2e stub)', () => {
     process.env.BIBLE_REMOTE_SEMANTIC_URL = 'http://127.0.0.1:8765';
     expect(resolveAppConfig().remoteSemantic.url).toBe('http://127.0.0.1:8765');
+  });
+});
+
+describe('appConfig webAppUrl', () => {
+  it('defaults to the public web app and reaches the renderer', () => {
+    expect(DEFAULT_WEB_APP_URL).toBe('https://bible.keepthyheart.com');
+    expect(toRendererAppConfig(resolveAppConfig()).webAppUrl).toBe(DEFAULT_WEB_APP_URL);
+  });
+  it.each([
+    [' https://bible.example.org/read ', 'https://bible.example.org/read'], ['http://localhost:3000', 'http://localhost:3000'],
+    ['', DEFAULT_WEB_APP_URL], ['none', ''], ['NONE', ''], ['javascript:alert(1)', ''], ['bible.example.org', ''],
+  ])('%j gives %j', (value, url) => {
+    process.env.BIBLE_WEB_APP_URL = value;
+    expect(resolveAppConfig().webAppUrl).toBe(url);
   });
 });
 

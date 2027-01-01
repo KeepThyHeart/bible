@@ -16,7 +16,9 @@ import { openPlanReading } from '../useActiveReadingStore';
 import { usePreferencesStore } from '../../../stores/usePreferencesStore';
 import type { ReadingPlanLabelSet } from './useReadingPlanLabels';
 import BackToPlansButton from './BackToPlansButton';
+import ListenOnPhoneDialog from './ListenOnPhoneDialog';
 import PassageCheck from './PassageCheck';
+import { phoneLinkFor, type PhoneLink } from './phoneLink';
 import { shownPercent } from './readingPlanData';
 
 interface Props {
@@ -48,6 +50,8 @@ const ReadingPlanDetail: React.FC<Props> = ({ enrollmentId, labels, displayName,
   // A click anywhere else or Escape closes the row menu (the menu itself stops its own mousedown).
   useOverlayDismissal(rowMenu !== null, closeRowMenu);
   const [confirmUnread, setConfirmUnread] = useState<number | null>(null);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const lastPhone = useRef<PhoneLink | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -87,8 +91,10 @@ const ReadingPlanDetail: React.FC<Props> = ({ enrollmentId, labels, displayName,
     try {
       onError(null);
       await fn();
+      return true;
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
+      return false;
     }
   }, [onError]);
 
@@ -121,6 +127,10 @@ const ReadingPlanDetail: React.FC<Props> = ({ enrollmentId, labels, displayName,
     : focusKind === 'nextUnread' ? rpTextWith(t, 'readingPlans.home.tag.nextUnread', 'Next unread')
       : focusKind === 'upcoming' ? rpTextWith(t, 'readingPlans.home.tag.upcoming', 'Next')
         : t('readingPlans.home.tag.current');
+  const phone = phoneLinkFor(detail, name, service.today());
+  // Marking the last day finishes the plan: the open dialog stays to say so.
+  if (phone) lastPhone.current = phone;
+  const dialogPhone = phone ?? (phoneOpen ? lastPhone.current : null);
   const showSchedule = stats.finishBasis === 'schedule' || (stats.finishBasis === 'pace' && e.pacing === 'fixed'
     && stats.scheduledFinish && stats.scheduledFinish !== stats.estimatedFinish);
 
@@ -133,6 +143,11 @@ const ReadingPlanDetail: React.FC<Props> = ({ enrollmentId, labels, displayName,
         </button>
         <h2 className="text-lg font-semibold m-0">{name}</h2>
         <span className="kth-text-muted text-sm flex-1">{statusText}</span>
+        {phone ? (
+          <button type="button" className="kth-btn kth-btn--sm" aria-haspopup="dialog" onClick={() => setPhoneOpen(true)}>
+            {rpTextWith(t, 'readingPlans.phone.title', 'Listen on phone')}
+          </button>
+        ) : null}
         <button type="button" className="kth-btn kth-btn--sm" onClick={onOpenSettings}>{t('readingPlans.home.planSettings')}</button>
       </div>
 
@@ -253,6 +268,10 @@ const ReadingPlanDetail: React.FC<Props> = ({ enrollmentId, labels, displayName,
             {rpTextWith(t, 'readingPlans.table.markThroughUnread', 'Mark everything up to here as unread')}
           </button>
         </PointerMenu>
+      ) : null}
+      {dialogPhone ? (
+        <ListenOnPhoneDialog open={phoneOpen} onClose={() => setPhoneOpen(false)} phone={dialogPhone} dayCount={plan.days.length}
+          onMarkThrough={(day) => run(() => service.setDaysDoneThrough(e.id, day, true))} />
       ) : null}
       <MessageBox
         open={confirmUnread !== null}

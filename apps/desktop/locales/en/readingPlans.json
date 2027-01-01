@@ -399,5 +399,21 @@
   "readingPlans.agenda.options": "Options",
   "readingPlans.agenda.showFullPlan": "Show full plan…",
   "readingPlans.settingsDialog.title": "Reading plan settings",
-  "readingPlans.agenda.addAnother": "Add another plan"
+  "readingPlans.agenda.addAnother": "Add another plan",
+  "readingPlans.phone.title": "Listen on phone",
+  "readingPlans.phone.scan": "Scan the code with the phone's camera to open this plan in the web app.",
+  "readingPlans.phone.qrAlt": "QR code with the link to this plan",
+  "readingPlans.phone.whole": "Opens at day {day}. Includes the whole plan.",
+  "readingPlans.phone.oneDay": "Includes day {day}",
+  "readingPlans.phone.days": "Includes days {first}-{last}",
+  "readingPlans.phone.moreLater": "For later days, scan a new code then.",
+  "readingPlans.phone.copy": "Copy link",
+  "readingPlans.phone.copied": "Link copied",
+  "readingPlans.phone.copyFailed": "The link could not be copied.",
+  "readingPlans.phone.tooLong": "Day {day} has too many readings to fit in a code.",
+  "readingPlans.phone.throughLabel": "After listening, mark the plan as read through day",
+  "readingPlans.phone.throughHint": "The phone keeps its own place and shows the last day listened to.",
+  "readingPlans.phone.markThrough": "Mark as read",
+  "readingPlans.phone.marked": "Read through day {day}",
+  "readingPlans.phone.close": "Close"
 }

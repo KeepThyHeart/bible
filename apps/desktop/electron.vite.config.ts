@@ -107,6 +107,8 @@ const APP_VERSION = envOrEmpty('BIBLE_APP_VERSION') || resolveAppVersion();
 // a `desktop/` sub-path, which `appConfig.ts` encodes in DEFAULT_DOCS_URL. An
 // env value (including the literal `none`, which opts a build out) still wins.
 const DOCS_URL = envOrEmpty('BIBLE_DOCS_URL');
+// The web app that links and QR codes open; empty means DEFAULT_WEB_APP_URL in `appConfig.ts`, `none` means no web app.
+const WEB_APP_URL = envOrEmpty('BIBLE_WEB_APP_URL');
 // Where user-submitted reports are POSTed, and the shared token that endpoint
 // requires. An empty URL means the official default (DEFAULT_DIAGNOSTICS_URL in
 // electron/config/constants.ts); `none` opts the build out. The token has no
@@ -156,6 +158,7 @@ const APP_CONFIG_DEFINES: Record<string, string> = {
   // the renderer a config whose buildId is silently ''.
   __BIBLE_BUILD_ID__: JSON.stringify(BUILD_ID),
   __BIBLE_DOCS_URL__: JSON.stringify(DOCS_URL),
+  __BIBLE_WEB_APP_URL__: JSON.stringify(WEB_APP_URL),
   __BIBLE_DIAGNOSTICS_URL__: JSON.stringify(DIAGNOSTICS_URL),
   __BIBLE_DIAGNOSTICS_TOKEN__: JSON.stringify(DIAGNOSTICS_TOKEN),
   __BIBLE_ABOUT_TEXT__: JSON.stringify(ABOUT_TEXT),

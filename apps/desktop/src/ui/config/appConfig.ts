@@ -61,6 +61,11 @@ export function getDocsUrl(): string | undefined {
   return url === '' ? undefined : url;
 }
 
+/** The web app's address for links and QR codes, or `undefined` when this build has none (omit the control then). */
+export function getWebAppUrl(): string | undefined {
+  return getAppConfig().webAppUrl || undefined;
+}
+
 /** The build's "about this app" blurb, or `undefined` when unset. */
 export function getAboutText(): string | undefined {
   const text = getAppConfig().aboutText;

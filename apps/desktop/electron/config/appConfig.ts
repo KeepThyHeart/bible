@@ -30,6 +30,10 @@
  *                              published docs site; `none` drops the Help panel
  *                              row entirely, for a build that has no docs site
  *                              and must not offer a dead link.
+ *   BIBLE_WEB_APP_URL - `http(s)://` address of the web app that links and QR
+ *                              codes made here open ("Listen on phone").
+ *                              Defaults to the public site; `none` (or a value
+ *                              that is not http(s)) removes the button.
  *   BIBLE_ABOUT_TEXT - a short paragraph about the app, shown at the
  *                              top of the Help panel. Default EMPTY.
  *   BIBLE_REMOTE_SEMANTIC_URL - `http(s)://` base URL of a bibsearch service
@@ -52,6 +56,9 @@ export const DEFAULT_PRODUCT_NAME = 'Keep Thy Heart Bible Reader';
  * are using.
  */
 export const DEFAULT_DOCS_URL = 'https://docs.bible.keepthyheart.com/desktop/';
+
+/** Fallback used whenever `BIBLE_WEB_APP_URL` is not supplied: the public web app. */
+export const DEFAULT_WEB_APP_URL = 'https://bible.keepthyheart.com';
 
 /**
  * Fallback used whenever `BIBLE_REMOTE_SEMANTIC_URL` is not supplied: the
@@ -96,6 +103,8 @@ export interface AppConfig {
    * panel must omit the link rather than offering one that goes nowhere.
    */
   readonly docsUrl: string;
+  /** The web app's address, for links that open something there. Empty string means none: omit the control. */
+  readonly webAppUrl: string;
   /**
    * A sentence or two about the app for the Help panel. Empty string means the
    * panel shows only its links.
@@ -121,6 +130,7 @@ declare const __BIBLE_COPYRIGHT_YEAR__: string | undefined;
 declare const __BIBLE_APP_VERSION__: string | undefined;
 declare const __BIBLE_BUILD_ID__: string | undefined;
 declare const __BIBLE_DOCS_URL__: string | undefined;
+declare const __BIBLE_WEB_APP_URL__: string | undefined;
 declare const __BIBLE_ABOUT_TEXT__: string | undefined;
 declare const __BIBLE_REMOTE_SEMANTIC_URL__: string | undefined;
 declare const __BIBLE_REMOTE_SEMANTIC_API_KEY__: string | undefined;
@@ -149,6 +159,7 @@ const definedCopyrightYear = typeof __BIBLE_COPYRIGHT_YEAR__ === 'string' ? __BI
 const definedAppVersion = typeof __BIBLE_APP_VERSION__ === 'string' ? __BIBLE_APP_VERSION__ : undefined;
 const definedBuildId = typeof __BIBLE_BUILD_ID__ === 'string' ? __BIBLE_BUILD_ID__ : undefined;
 const definedDocsUrl = typeof __BIBLE_DOCS_URL__ === 'string' ? __BIBLE_DOCS_URL__ : undefined;
+const definedWebAppUrl = typeof __BIBLE_WEB_APP_URL__ === 'string' ? __BIBLE_WEB_APP_URL__ : undefined;
 const definedAboutText = typeof __BIBLE_ABOUT_TEXT__ === 'string' ? __BIBLE_ABOUT_TEXT__ : undefined;
 const definedRemoteSemanticUrl =
   typeof __BIBLE_REMOTE_SEMANTIC_URL__ === 'string' ? __BIBLE_REMOTE_SEMANTIC_URL__ : undefined;
@@ -165,6 +176,12 @@ const definedRemoteSemanticApiKey =
 function resolveDocsUrl(): string {
   const configured = normalize(definedDocsUrl) ?? fromEnv('BIBLE_DOCS_URL') ?? DEFAULT_DOCS_URL;
   return configured.toLowerCase() === 'none' ? '' : configured;
+}
+
+/** The web app's address, or '' for a build that has none (`BIBLE_WEB_APP_URL=none`, or not an http(s) address). */
+function resolveWebAppUrl(): string {
+  const configured = normalize(definedWebAppUrl) ?? fromEnv('BIBLE_WEB_APP_URL') ?? DEFAULT_WEB_APP_URL;
+  return /^https?:\/\/[^/\s]/i.test(configured) ? configured : '';
 }
 
 /**
@@ -215,6 +232,7 @@ export function resolveAppConfig(): AppConfig {
     moduleCatalogUrl:
       normalize(definedCatalogUrl) ?? fromEnv('BIBLE_MODULE_CATALOG_URL') ?? '',
     docsUrl: resolveDocsUrl(),
+    webAppUrl: resolveWebAppUrl(),
     aboutText: normalize(definedAboutText) ?? fromEnv('BIBLE_ABOUT_TEXT') ?? '',
     remoteSemantic: resolveRemoteSemantic(),
   };

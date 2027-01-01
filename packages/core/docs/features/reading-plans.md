@@ -18,6 +18,7 @@ TypeScript, exported as the `ReadingPlans` namespace from both `@bible/core` and
 | `store.ts` | `IReadingPlanStore` and `UserDataReadingPlanStore` over `user_data_item`. |
 | `service.ts` | `ReadingPlanService` (library, start, tick, today, detail, shift, switch to flexible, events) and `IReadingScopeProvider`. |
 | `reminders.ts` | `ReadingPlanReminderPort`, the seam for the reminders engine (task 0083); `NO_REMINDERS`, `RecordingReminderPort` (test double). |
+| `planLink.ts` | Plan links for another device: build, format, parse (see "Web, and plans by link"). |
 | `ics.ts` | `planToIcs`: the schedule as an iCalendar file with an optional daily alarm. |
 
 ## Plans are verse ranges
@@ -85,8 +86,33 @@ Owner `app:reading-plans` in `user_data_item`: `plans` (user plans), `snapshots`
 sync are a union). No new table; backups already cover `user_data_item`. The legacy `reading_plan*` tables in
 `UserDatabase.sql` are not used.
 
-**Web:** web is read-only for personal content until web accounts (0063) exist, so the web app does not offer
-plan progress yet; the engine is browser-safe and ready for it.
+**Web:** the web app has its own, smaller record of the plans followed in one browser (next section), not this store.
+
+## Web, and plans by link
+
+The web app's Reading plans (`apps/web/src/modules/reading-plans/`, flag `readingPlans`, address `#/@plans`) are made for
+listening on a phone: choose a plan or scan one, listen to the day, and go on with the next. They use the plans, the
+verse maths and the dates of this engine, but not its service or store.
+
+- **Where the place is kept.** One `localStorage` record (`planStore.ts`, `savedPlan.ts`): per plan the days and readings
+  done, the day to go on from and the date it was anchored to. It is in that browser only: no account, no sync, nothing
+  sent to the server, and nothing comes back to the desktop app. Desktop therefore has "mark as read through day N".
+- **Going on.** The next day is always the first one not done, whatever the date. A `fixed` plan also counts the days
+  behind, with a choice of hearing them, moving the dates or marking them.
+- **Listening** (`listening.ts`). The day is handed to the audio player as a fixed, tagged list (`plan:<key>:<day>`), and the
+  player's `onPassage` events mark the readings (see `apps/web/docs/features/audio.md`). The last one heard is tentative
+  until another starts, so it can be taken back. The strip in the reader says when a day is done, when the translation
+  has no audio, and which readings had none; such a reading stays unmarked.
+
+**Links** (`planLink.ts`). `buildPlanLink` makes the address that opens a plan at a day, `parsePlanRoute` reads it and
+trusts nothing in it. The plan is in the URL's hash, which a browser does not send to the server. A stock plan is named by
+id and version; any other carries its days from the given one on, as many as fit (up to 14) in the 213 bytes the QR
+encoder holds, and a later link for the same enrollment adds to them. It returns null when not even one day fits.
+
+**Desktop: "Listen on phone"** (`ListenOnPhoneDialog.tsx`, `phoneLink.ts`, in the full-plan view) shows that link as a QR code
+and to copy, says which days it includes, and marks the plan read through a day. It opens the day in focus, or the
+next one not read when that day has been read already. The address of the web app is the build
+parameter `BIBLE_WEB_APP_URL` (`apps/desktop/README.md`); a build without one has no button.
 
 ## Events and scope
 
