@@ -483,7 +483,7 @@ export class CollectionService {
         pinIds.push(pinId);
       } catch (error) {
         // Skip duplicates
-        console.warn(`Skipped duplicate verse ${verseId}:`, error);
+        console.warn('Skipped a duplicate verse:', error);
       }
     }
 

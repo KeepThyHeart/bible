@@ -126,6 +126,7 @@ import {
 import { AUDIO_SCHEME_PRIVILEGE } from './modules/audio/audioScheme';
 import { setActiveHostTheme } from './extensions/hostThemeCss';
 import { isZoomInAlias } from './zoomShortcuts';
+import { startScrollDiagnostics } from './services/ScrollDiagnostics';
 import { clampZoomLevel, readZoomLevel, writeZoomLevel } from './zoomState';
 
 // Configure electron-log
@@ -422,7 +423,7 @@ function registerWindowHandlers(): void {
   // Broadcast verse change to every *other* window (for syncing)
   ipcMain.handle('window:broadcast-verse-change', async (event, verseId: number, moduleId?: string) => {
     try {
-      log.info(`[IPC] Broadcasting verse change: ${verseId}`);
+      log.info('[IPC] Broadcasting verse change');
       const senderId = event.sender.id;
       windowManager.broadcastVerseChange(verseId, senderId);
       // The main window is a listener too, not just a sender. A Bible pane that
@@ -814,6 +815,7 @@ const registerAllHandlersOnce = runOnce(() => {
   registerUpdateHandlers(ipcMain);
   initializeDiagnosticsService();
   registerDiagnosticsHandlers(ipcMain);
+  startScrollDiagnostics();
   // Always start the background uploader, so feedback the user submitted while
   // offline still goes out later. It only ever sends reports the user chose to
   // send (see the consent notes in DiagnosticsUploader.ts); a tick with

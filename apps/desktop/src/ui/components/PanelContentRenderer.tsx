@@ -24,6 +24,7 @@ import type { PanelContentType } from '../stores/useLayoutStore';
 import { useI18n } from '../contexts/useI18n';
 import { localizePaneLabel } from '../utils/paneNames';
 import { useKeepPaneScrollWhileHidden } from '../hooks/useKeepScrollWhileHidden';
+import { makeScrollerFocusable } from '../utils/makeScrollerFocusable';
 
 /** One React.lazy component per registry loader, so a panel type is never wrapped twice. */
 const lazyComponents = new WeakMap<object, React.LazyExoticComponent<React.ComponentType<any>>>();
@@ -61,6 +62,9 @@ type PanelContentProps = IDockviewPanelProps<{
   contentKey?: string;
 }>;
 
+// Mousedown, because the browser moves focus right after it.
+const letClickFocusScroller = (e: React.MouseEvent): void => makeScrollerFocusable(e.target);
+
 /**
  * Keeps a pane's place across a tab switch (see `useKeepPaneScrollWhileHidden`). Not for the Bible
  * pane, which does this itself against the passage it shows (`BiblePane`), nor for extension panes,
@@ -74,7 +78,7 @@ const PanelContentRenderer: React.FC<PanelContentProps> = (props) => {
   // `display: contents`: a box for the listeners only, so the pane's own `h-full` still sizes against
   // dockview's content element.
   return (
-    <div ref={rootRef} style={{ display: 'contents' }}>
+    <div ref={rootRef} style={{ display: 'contents' }} onMouseDownCapture={letClickFocusScroller}>
       <PanelContent {...props} />
     </div>
   );

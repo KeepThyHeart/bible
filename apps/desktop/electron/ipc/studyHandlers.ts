@@ -215,13 +215,13 @@ export function registerStudyHandlers(_ipcMain: IpcMain): void {
   ipcHandler<[number, number[] | undefined], VerseLinksSummary>(
   'study:getVerseLinks',
   async (verseId, openModuleIds) => {
-    log.debug(`Getting verse links for verse ${verseId}`);
+    log.debug('Getting verse links');
 
     const service = createVerseLinksService();
     const openModules = openModuleIds ? new Set(openModuleIds) : undefined;
     const links = await service.getVerseLinks(verseId, openModules);
 
-    log.debug(`Found ${links.commentaries.direct.length} direct commentaries, ${links.commentaries.mentions.length} mentions for verse ${verseId}`);
+    log.debug(`Found ${links.commentaries.direct.length} direct commentaries, ${links.commentaries.mentions.length} mentions`);
 
     return links;
   }
@@ -269,7 +269,7 @@ ipcHandler<[number, number], StudyOverviewPayload>(
 ipcHandler<[number, number], unknown[]>(
   'study:getCommentaryMentions',
   (moduleId, verseId) => {
-    log.debug(`Getting commentary mentions for verse ${verseId} in module ${moduleId}`);
+    log.debug(`Getting commentary mentions in module ${moduleId}`);
 
     const moduleDb = getModuleDb(moduleId);
     if (!moduleDb) {
@@ -366,7 +366,7 @@ ipcHandler<[string, number, number], Record<number, any[]>>(
       });
 
       const totalTime = Date.now() - startTime;
-      log.info(`[studyHandlers] getInterlinearWordsForChapter(${abbreviation}, book=${bookNumber}, ch=${chapter}): ${totalWords} words across ${wordsMap.size} verses in ${queryTime}ms query / ${totalTime}ms total`);
+      log.info(`[studyHandlers] getInterlinearWordsForChapter(${abbreviation}): ${totalWords} words across ${wordsMap.size} verses in ${queryTime}ms query / ${totalTime}ms total`);
 
       return result;
     } catch (error) {

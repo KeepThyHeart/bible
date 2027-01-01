@@ -7,6 +7,7 @@ import { bindDocumentDirection, restorePersistedLocale } from './utils/documentD
 import { DetachedWindow } from './components/DetachedWindow';
 
 import { installStripBidiOnCopy } from './utils/stripBidiOnCopy';
+import { installScrollDiagnostics } from './utils/scrollDiagnostics';
 import { startAppearanceFollower } from './utils/appearanceSync';
 import './styles/globals.css';
 import './styles/highlights.css';
@@ -32,6 +33,7 @@ void new LocaleCatalogLoader(detachedServices.i18n)
 // The component itself lives in ./components/DetachedWindow so it can be
 // unit-tested - this module is bootstrap only and runs createRoot on import.
 installStripBidiOnCopy();
+installScrollDiagnostics(window.electron?.scrollDiagnostics);
 startAppearanceFollower();
 
 const root = ReactDOM.createRoot(document.getElementById('detached-root')!);

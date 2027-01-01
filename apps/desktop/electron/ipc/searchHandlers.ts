@@ -264,7 +264,8 @@ export function registerSearchHandlers(_ipcMain: IpcMain, opts: SearchHandlersOp
       }
     }
 
-    log.info('Performing search:', query, options);
+    // Never the query or the passages found: the log must not tell what someone reads or looks up.
+    log.info(`Performing search (scope: ${options.scope ?? 'default'})`);
 
     // Handle scope-based module selection. The decision is in `searchHelpers`
     // so it can be unit-tested; the side effects stay here.
@@ -324,7 +325,6 @@ export function registerSearchHandlers(_ipcMain: IpcMain, opts: SearchHandlersOp
         if (isMultiVerse) {
           // Multi-verse result: text and snippet already have highlighting from BibleSearchService
           // Don't overwrite them - just return the result as-is
-          log.info(`Multi-verse result: ${result.reference} (${result.verseIds!.length} verses)`);
           return result;
         }
 
@@ -350,7 +350,7 @@ export function registerSearchHandlers(_ipcMain: IpcMain, opts: SearchHandlersOp
           }
         }
       } catch (formatError) {
-        log.error(`Error formatting search result for verse ${result.verseId}:`, formatError);
+        log.error('Error formatting a search result:', formatError);
       }
       // Return original result if formatting fails
       return result;

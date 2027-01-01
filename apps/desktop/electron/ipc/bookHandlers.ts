@@ -252,7 +252,7 @@ export function registerBookHandlers(_ipcMain: IpcMain): void {
           word_count: nextSection.wordCount
         };
       } catch (error) {
-        log.error(`Error getting next section for ${abbreviation}, current section ${currentSectionId}:`, error);
+        log.error(`Error getting next section for ${abbreviation}:`, error);
         return null;
       }
     }
@@ -285,7 +285,7 @@ export function registerBookHandlers(_ipcMain: IpcMain): void {
           word_count: prevSection.wordCount
         };
       } catch (error) {
-        log.error(`Error getting previous section for ${abbreviation}, current section ${currentSectionId}:`, error);
+        log.error(`Error getting previous section for ${abbreviation}:`, error);
         return null;
       }
     }
@@ -318,7 +318,7 @@ export function registerBookHandlers(_ipcMain: IpcMain): void {
           word_count: parentSection.wordCount
         };
       } catch (error) {
-        log.error(`Error getting parent section for ${abbreviation}, current section ${currentSectionId}:`, error);
+        log.error(`Error getting parent section for ${abbreviation}:`, error);
         return null;
       }
     }

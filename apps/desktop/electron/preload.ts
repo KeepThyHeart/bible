@@ -608,6 +608,13 @@ export interface ElectronAPI {
     onCrashDetected: (handler: (payload: { id: string }) => void) => () => void;
   };
 
+  /** Counts of scroll input after the computer wakes, for the local log (`ScrollDiagnostics.ts`). */
+  scrollDiagnostics: {
+    onWake: (handler: () => void) => () => void;
+    start: (reason: string) => void;
+    report: (counts: object) => void;
+  };
+
   // File notes: push events. (Invokes go through ipcRenderer.invoke.)
   fileNotes: {
     /**
@@ -1347,6 +1354,18 @@ const electronAPI: ElectronAPI = {
         ipcRenderer.removeListener('diagnostics:crash-detected', wrapped);
       };
     },
+  },
+
+  scrollDiagnostics: {
+    onWake: (handler: () => void) => {
+      const wrapped = (): void => handler();
+      ipcRenderer.on('scroll-diag:wake', wrapped);
+      return () => {
+        ipcRenderer.removeListener('scroll-diag:wake', wrapped);
+      };
+    },
+    start: (reason: string) => ipcRenderer.send('scroll-diag:start', reason),
+    report: (counts: object) => ipcRenderer.send('scroll-diag:report', counts),
   },
 
   fileNotes: {

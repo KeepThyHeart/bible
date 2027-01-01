@@ -1187,7 +1187,7 @@ export class BibleSearchService implements ISearchService {
   private async searchStrongs(strongsNumber: string, options: SearchOptions): Promise<SearchResult[]> {
     const parsed = StrongsNumberHelper.parse(strongsNumber);
     if (!parsed) {
-      console.warn(`[BibleSearchService] Invalid Strong's number: ${strongsNumber}`);
+      console.warn("[BibleSearchService] Invalid Strong's number");
       return [];
     }
 

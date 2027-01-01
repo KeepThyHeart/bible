@@ -235,7 +235,7 @@ export function registerCommentaryHandlers(_ipcMain: IpcMain): void {
         const entries = repo.getEntriesForVerse(verseId);
         return entries.length > 0;
       } catch (error) {
-        log.error(`Error checking content availability for ${abbreviation}, verse ${verseId}:`, error);
+        log.error(`Error checking content availability for ${abbreviation}:`, error);
         return false;
       }
     }
@@ -255,7 +255,7 @@ export function registerCommentaryHandlers(_ipcMain: IpcMain): void {
 
         return repo.getNextVerseWithContent(currentVerseId) ?? null;
       } catch (error) {
-        log.error(`Error getting next verse for ${abbreviation}, current verse ${currentVerseId}:`, error);
+        log.error(`Error getting next verse for ${abbreviation}:`, error);
         return null;
       }
     }
@@ -275,7 +275,7 @@ export function registerCommentaryHandlers(_ipcMain: IpcMain): void {
 
         return repo.getPreviousVerseWithContent(currentVerseId) ?? null;
       } catch (error) {
-        log.error(`Error getting previous verse for ${abbreviation}, current verse ${currentVerseId}:`, error);
+        log.error(`Error getting previous verse for ${abbreviation}:`, error);
         return null;
       }
     }

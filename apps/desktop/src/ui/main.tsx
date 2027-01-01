@@ -30,11 +30,13 @@ import enMenu from '../../locales/en/menu.json';
 import { installRegionNavigation, setPanelActivator } from './services/regionNavigation';
 import { useLayoutStore } from './stores/useLayoutStore';
 import { installStripBidiOnCopy } from './utils/stripBidiOnCopy';
+import { installScrollDiagnostics } from './utils/scrollDiagnostics';
 import './styles/globals.css';
 import './styles/highlights.css';
 import './styles/extensionDecorations.css';
 
 installStripBidiOnCopy();
+installScrollDiagnostics(window.electron?.scrollDiagnostics);
 
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement

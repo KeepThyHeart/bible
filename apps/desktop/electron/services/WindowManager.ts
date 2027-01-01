@@ -273,7 +273,7 @@ export class WindowManager {
    * Bible pane that has been popped out.
    */
   broadcastVerseChange(verseId: number, excludeWebContentsId?: number): void {
-    log.info(`[WindowManager] Broadcasting verse change: ${verseId}`);
+    log.info('[WindowManager] Broadcasting verse change');
 
     this.detachedWindows.forEach((windowInfo) => {
       // Only send to linked windows (not unlinked/browse mode windows)

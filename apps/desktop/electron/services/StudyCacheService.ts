@@ -558,7 +558,7 @@ export class StudyCacheService {
       };
     } catch (error) {
       // A row that will not parse is one corrupt cache entry, not an outage.
-      log.warn(`[StudyCache] Unreadable row for ${book}/${chapter}, recomputing:`, error);
+      log.warn('[StudyCache] Unreadable row, recomputing:', error);
       return null;
     }
   }
@@ -590,7 +590,7 @@ export class StudyCacheService {
           : {},
       };
     } catch (error) {
-      log.error(`[StudyCache] Aggregation failed for ${book}/${chapter}:`, error);
+      log.error('[StudyCache] Aggregation failed for a chapter:', error);
       return null;
     }
   }
@@ -638,7 +638,7 @@ export class StudyCacheService {
       );
     } catch (error) {
       // Read-only volume, disk full, file deleted under us - all survivable.
-      log.warn(`[StudyCache] Could not persist ${book}/${chapter}:`, error);
+      log.warn('[StudyCache] Could not persist a chapter:', error);
     }
   }
 
