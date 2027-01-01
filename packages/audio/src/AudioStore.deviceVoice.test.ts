@@ -166,6 +166,69 @@ describe('a chapter the recording lacks', () => {
   });
 });
 
+describe('moving about while the voice stands in', () => {
+  it('paused between two readings: the voice is made ready and waits for Resume', async () => {
+    await play([ch(1), ch(2)]);
+    const open = recorded.openChapter.bind(recorded);
+    let fail!: () => void;
+    recorded.openChapter = (ref, o, s) => (ref.chapter === 2 ? new Promise((_, r) => { fail = () => r(notFound); }) : open(ref, o, s));
+    await endRecording();
+    store.pause();
+    const calls = out.playCalls;
+    fail();
+    await flush();
+    expect(store).toMatchObject({ status: 'paused', providerId: 'tts:fake' });
+    expect(out.playCalls).toBe(calls);
+    store.resume();
+    await flush();
+    expect(store.status).toBe('playing');
+    expect(out.playCalls).toBe(calls + 1);
+  });
+
+  it('paused and resumed during the lookup', async () => {
+    await play([ch(1), ch(2)]);
+    const resolver = (store as unknown as { system: AudioSystem }).system.resolver;
+    const real = resolver.resolveOnDevice.bind(resolver);
+    let go!: () => void;
+    vi.spyOn(resolver, 'resolveOnDevice').mockImplementation(async (...a) => { await new Promise<void>(r => { go = r; }); return real(...a); });
+    await endRecording();
+    store.pause();
+    expect(store.status).toBe('paused');
+    store.resume();
+    go();
+    await flush();
+    expect(store).toMatchObject({ status: 'playing', providerId: 'tts:fake' });
+  });
+
+  it('the next verse after its last is the recording of the next chapter', async () => {
+    await play([ch(2, 3)]);
+    for (let v = 0; v < 5; v++) { store.seekVerse(1); await flush(); }
+    expect(player.state.current).toMatchObject({ chapter: 3, verse: 1 });
+    expect(store).toMatchObject({ status: 'playing', providerId: 'recorded' });
+  });
+
+  it('a voice chosen for another language does not disturb it', async () => {
+    await play([ch(2)]);
+    const opens = voice.openCalls.length;
+    store.setEngineVoice('fake', 'es', 'bea');
+    await flush();
+    expect(voice.openCalls).toHaveLength(opens);
+    expect(store.status).toBe('playing');
+  });
+
+  it('the list left during the lookup, and no voice: an ordinary error, not an endless wait', async () => {
+    await play([ch(1), ch(2)]);
+    const resolver = (store as unknown as { system: AudioSystem }).system.resolver;
+    let answer!: (v: null) => void;
+    vi.spyOn(resolver, 'resolveOnDevice').mockReturnValue(new Promise(r => { answer = r; }));
+    await endRecording();
+    store.useChapterList();
+    answer(null);
+    await flush();
+    expect(store).toMatchObject({ status: 'error', notice: { key: 'audio.error.not-found' } });
+  });
+});
+
 describe('when no voice can read it', () => {
   const skipped = ['started 0', 'finished 0', 'missing 1', 'started 2'];
 
@@ -244,6 +307,49 @@ describe('asking about the voice', () => {
     expect(voice.prepareCalls).toBe(0);
     await begin([ch(1), ch(2)]); // another list asks again
     expect(store.pendingGate).not.toBeNull();
+  });
+
+  it('an answer is for that voice only: another one is asked about', async () => {
+    const ready = new Set(['amy']);
+    vi.spyOn(voice, 'isReady').mockImplementation((async (id: string) => ready.has(id)) as never);
+    const prepare = vi.spyOn(voice, 'prepare').mockImplementation((async (id: string) => { ready.add(id); }) as never);
+    await play([ch(1), ch(2)]);
+    await endRecording();
+    expect(store.voiceId).toBe('amy');
+    store.setEngineVoice('fake', 'en', 'bea');
+    await flush();
+    expect(store.pendingGate).toMatchObject({ kind: 'download', partOnly: true });
+    expect(prepare).not.toHaveBeenCalled();
+    store.confirmGate();
+    await flush();
+    expect(store).toMatchObject({ status: 'playing', voiceId: 'bea' });
+  });
+
+  it('a voice chosen while the recording plays is asked about when its turn comes', async () => {
+    const ready = new Set(['amy']);
+    vi.spyOn(voice, 'isReady').mockImplementation((async (id: string) => ready.has(id)) as never);
+    const prepare = vi.spyOn(voice, 'prepare').mockImplementation((async (id: string) => { ready.add(id); }) as never);
+    await play([ch(1), ch(2)]);
+    store.setEngineVoice('fake', 'en', 'bea');
+    await flush();
+    await endRecording();
+    expect(store.pendingGate).not.toBeNull();
+    expect(prepare).not.toHaveBeenCalled();
+    store.confirmGate();
+    await flush();
+    expect(store).toMatchObject({ status: 'playing', voiceId: 'bea' });
+  });
+
+  it('a download cut short by moving to another passage is taken up again', async () => {
+    const prepare = vi.spyOn(voice, 'prepare').mockImplementationOnce((() => new Promise(() => {})) as never);
+    await begin([ch(1), ch(3), ch(2)]);
+    store.confirmGate();
+    await flush();
+    store.nextPassage();
+    await flush();
+    expect(store.pendingGate).toBeNull();
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(store).toMatchObject({ status: 'playing', providerId: 'recorded' });
   });
 
   it('is left out when the list is recorded whole', async () => {

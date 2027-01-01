@@ -173,6 +173,9 @@ export class BookmarksStore extends Store {
   changed(): void { this.notify(); }
 }
 
+const sameSource = (a: SourceResolution, b: SourceResolution): boolean => a.provider.id === b.provider.id && a.voiceId === b.voiceId;
+const standInKey = (moduleAbbr: string, r: SourceResolution): string => `${moduleAbbr}|${r.provider.id}|${r.voiceId ?? ''}`;
+
 interface FollowTarget { tabId: string; module: string; book: number; chapter: number }
 
 /** A verse in a translation: where reading is, or will start. */
@@ -240,8 +243,10 @@ export class AudioStore extends Store {
   private resolution: SourceResolution | null = null;
   /** The recording to go back to, while an on-device voice reads a chapter it lacks (`standIn`). */
   private recording: SourceResolution | null = null;
-  /** The listener's answer to the gate about that voice, for the list it was asked about (its passages array). */
-  private standInAnswer: { passages: readonly AudioPassage[]; ok: boolean } | null = null;
+  /** The listener's answer to the gate about that voice: for this list (its passages array) and this voice only. */
+  private standInAnswer: { passages: readonly AudioPassage[]; voice: string; ok: boolean } | null = null;
+  /** A stand-in is being looked up (the player has nothing to pause or resume); `paused`: it is to wait for Resume. */
+  private standingIn: { paused: boolean } | null = null;
   /** Cancels a voice download this store started itself (`fetchVoice`). */
   private voiceDownload: AbortController | null = null;
   private followTarget: FollowTarget | null = null;
@@ -892,6 +897,7 @@ export class AudioStore extends Store {
     this.voiceDownload?.abort();
     this.cancelGate(false);
     this.recording = null;
+    this.standingIn = null;
     this.staleSource = false;
     this.reloadPending = false;
     this.preparing = true;
@@ -939,7 +945,7 @@ export class AudioStore extends Store {
     const answer = await this.askGates(seq, resolution, from.moduleAbbr, language, false);
     if (answer === 'stale') return;
     if (answer === 'no') { this.abandon(seq); return; }
-    if (!(await this.prepareStandIn(seq, resolution, from.moduleAbbr, language))) return;
+    if (!(await this.prepareStandIn(seq, resolution, from, language))) return;
 
     this.preparing = false;
     this.rate = effectiveRate(this.prefs.rate, caps);
@@ -996,21 +1002,35 @@ export class AudioStore extends Store {
    * A list that lets a voice stand in, and a recording that lacks a chapter of it: ask about the voice and
    * download it now, before the first sound. Later the phone may be locked in a pocket. False: this play is over.
    */
-  private async prepareStandIn(seq: number, res: SourceResolution, moduleAbbr: string, language: string): Promise<boolean> {
+  private async prepareStandIn(seq: number, res: SourceResolution, from: VerseRef, language: string): Promise<boolean> {
     const q = this.queue;
     const system = this.system;
-    if (!system || !q?.deviceVoice || res.provider.kind !== 'recorded' || this.standInAnswer?.passages === q.passages) return true;
-    const lacks = await this.recordingLacks(moduleAbbr, q.passages.slice(q.index));
+    const { moduleAbbr } = from;
+    if (!system || !q?.deviceVoice || res.provider.kind !== 'recorded') return true;
+    const [now, ...later] = q.passages.slice(q.index);
+    const rest = now.book === from.book && from.chapter > now.chapter ? { ...now, chapter: from.chapter, endChapter: passageLastChapter(now) } : now;
+    const lacks = await this.recordingLacks(moduleAbbr, [rest, ...later]);
     if (seq !== this.playSeq) return false;
     if (!lacks) return true;
     const voice = await system.resolver.resolveOnDevice(moduleAbbr, language, this.prefs).catch(() => null);
     if (seq !== this.playSeq) return false;
     if (!voice) return true;
-    const answer = await this.askGates(seq, voice, moduleAbbr, language, true);
-    if (answer === 'stale') return false;
-    this.standInAnswer = { passages: q.passages, ok: answer === 'yes' };
-    if (answer === 'yes') await this.fetchVoice(seq, voice);
+    const ok = this.answerFor(q, moduleAbbr, voice) ?? await this.askStandIn(seq, q, moduleAbbr, language, voice);
+    if (ok === 'stale') return false;
+    if (ok) await this.fetchVoice(seq, voice); // also again, when an agreed download was cut short
     return seq === this.playSeq;
+  }
+
+  private answerFor(q: PassageQueue, moduleAbbr: string, voice: SourceResolution): boolean | null {
+    const a = this.standInAnswer;
+    return a?.passages === q.passages && a.voice === standInKey(moduleAbbr, voice) ? a.ok : null;
+  }
+
+  private async askStandIn(seq: number, q: PassageQueue, moduleAbbr: string, language: string, voice: SourceResolution): Promise<boolean | 'stale'> {
+    const answer = await this.askGates(seq, voice, moduleAbbr, language, true);
+    if (answer === 'stale') return 'stale';
+    this.standInAnswer = { passages: q.passages, voice: standInKey(moduleAbbr, voice), ok: answer === 'yes' };
+    return answer === 'yes';
   }
 
   /** Whether the published index names a chapter of these passages that no narrator has recorded. */
@@ -1049,26 +1069,43 @@ export class AudioStore extends Store {
     const q = this.queue;
     const at = system?.player.state.current;
     if (!system || !at || q?.kind !== 'list' || !q.deviceVoice || recorded?.provider.kind !== 'recorded') return false;
-    const answer = this.standInAnswer?.passages === q.passages ? this.standInAnswer.ok : null;
-    if (answer === false) return false;
     const seq = ++this.playSeq;
     this.preparing = true; // the player's state is about the recording that is not there
-    this.status = 'resolving';
+    const wait = this.standingIn = { paused: this.status === 'paused' };
+    if (!wait.paused) this.status = 'resolving';
     this.error = null;
     this.notify();
     void (async () => {
-      const voice = await system.resolver.resolveOnDevice(at.moduleAbbr, this.languageOf(at.moduleAbbr), this.prefs).catch(() => null);
+      const language = this.languageOf(at.moduleAbbr);
+      const voice = await system.resolver.resolveOnDevice(at.moduleAbbr, language, this.prefs).catch(() => null);
       if (seq !== this.playSeq) return;
-      // Nobody was asked about the voice (the index promised a recording): only one that needs no asking.
-      const needs = voice && answer === null ? await this.gateNeeds(voice, at.moduleAbbr) : null;
-      if (seq !== this.playSeq) return;
+      let ok = voice && this.answerFor(q, at.moduleAbbr, voice);
+      if (voice && ok === null) {
+        const needs = await this.gateNeeds(voice, at.moduleAbbr);
+        if (seq !== this.playSeq) return;
+        ok = needs.ready && !needs.battery;
+        // Asked about another voice, and chosen anew since: ask. Never asked (the index promised a recording): skip.
+        if (!ok && this.standInAnswer?.passages === q.passages) {
+          const asked = await this.askStandIn(seq, q, at.moduleAbbr, language, voice);
+          if (asked === 'stale') return;
+          ok = asked;
+        }
+      }
+      this.standingIn = null;
       this.preparing = false;
-      if (!voice || (needs && (!needs.ready || needs.battery))) { this.skipPassage(); return; }
+      if (!voice || !ok) {
+        // The list may have been left meanwhile: then it is the player's error after all.
+        if (!this.skipPassage()) this.onPlayerState(system.player.state);
+        else if (wait.paused) system.player.pause();
+        return;
+      }
       this.recording = recorded;
       this.useResolution(voice);
       this.rate = effectiveRate(this.prefs.rate, voice.provider.capabilities(at.moduleAbbr));
       system.player.setStopAfter(this.stopAfterFor(at));
-      await system.player.play(at, voice.provider, { voiceId: voice.voiceId, rate: this.rate, ...this.introFor(at) });
+      const playing = system.player.play(at, voice.provider, { voiceId: voice.voiceId, rate: this.rate, ...this.introFor(at) });
+      if (wait.paused) system.player.pause(); // it is made ready, and waits for Resume
+      await playing;
     })();
     return true;
   }
@@ -1136,10 +1173,12 @@ export class AudioStore extends Store {
   }
 
   pause(): void {
+    if (this.standingIn) { this.standingIn.paused = true; this.status = 'paused'; this.notify(); return; }
     this.system?.player.pause(); // the place is saved when the player reports `paused` (media keys pause it too)
   }
 
   resume(): void {
+    if (this.standingIn) { this.standingIn.paused = false; this.status = 'resolving'; this.notify(); return; }
     if ((this.staleSource || this.reloadPending) && this.playingTabId) {
       const tab = this.reader.tab(this.playingTabId);
       const current = this.system?.player.state.current;
@@ -1365,7 +1404,14 @@ export class AudioStore extends Store {
     system.resolver.invalidate(module);
     const res = await system.resolver.resolve(module, this.languageOf(module), this.prefs, this.sessionOverride.get(module)).catch(() => null);
     if (seq !== this.playSeq || !res) return;
-    if (res.provider.id === this.providerId && (res.voiceId ?? null) === this.voiceId) { this.staleSource = false; return; }
+    let same = res.provider.id === this.providerId && (res.voiceId ?? null) === this.voiceId;
+    const { recording, resolution } = this;
+    if (recording && resolution) { // a voice stands in for the recording: both must still be the ones chosen
+      const voice = await system.resolver.resolveOnDevice(module, this.languageOf(module), this.prefs).catch(() => null);
+      if (seq !== this.playSeq) return;
+      same = sameSource(res, recording) && !!voice && sameSource(voice, resolution);
+    }
+    if (same) { this.staleSource = false; return; }
     if (this.status === 'paused') { this.staleSource = true; return; }
     await this.startPlayback(tab, current);
   }
@@ -1388,6 +1434,13 @@ export class AudioStore extends Store {
     // navigation this store makes is never mistaken for the reader's own.
     if (s.current && this.followTarget && this.playingTabId
         && (s.current.book !== this.followTarget.book || s.current.chapter !== this.followTarget.chapter)) {
+      // "Next verse" out of a chapter a voice stood in for (the player moved by itself): back to the recording.
+      if (this.recording && s.status !== 'paused' && s.current.book === this.followTarget.book && s.current.chapter > this.followTarget.chapter) {
+        const seq = this.playSeq;
+        const from = { ...s.current, moduleAbbr: this.playingModule ?? s.current.moduleAbbr };
+        const tab = this.reader.tab(this.playingTabId);
+        if (tab) queueMicrotask(() => { if (seq === this.playSeq && this.recording) void this.startPlayback(tab, from); });
+      }
       this.followTarget = { ...this.followTarget, module: s.current.moduleAbbr, book: s.current.book, chapter: s.current.chapter };
       // The default list is "the chapter in hand": it moves along as reading does.
       if (this.queue?.kind === 'chapter') this.queue = chapterQueueOf(s.current.book, s.current.chapter);
@@ -2045,6 +2098,7 @@ export class AudioStore extends Store {
     this.error = null;
     this.resolution = null;
     this.recording = null;
+    this.standingIn = null;
     this.followTarget = null;
     this.onDeviceAvailable = false;
     this.staleSource = false;
