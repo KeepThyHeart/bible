@@ -53,7 +53,7 @@
   background: var(--explore-felt); border-radius: 12px; padding: 20px;
 }
 .explore-hero__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kth-space-4, 16px); inline-size: 100%; }
-.explore-hero__body { display: grid; gap: 14px; justify-items: start; inline-size: 100%; min-inline-size: 0; }
+.explore-hero__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: start; inline-size: 100%; min-inline-size: 0; }
 @media (min-width: 640px) {
   .explore-hero { padding: 24px; }
 }

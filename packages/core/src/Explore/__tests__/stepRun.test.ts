@@ -127,6 +127,23 @@ describe('step runs', () => {
     expect(b.counter().done).toBe(4);
   });
 
+  it('a changed revision without some of the questions: the place stays, with what can still be asked', async () => {
+    const h = await harness();
+    const a = await h.ctl.openStep(B, 'a', 'one');
+    const asked: string[] = [];
+    for (let i = 0; i < 4; i++) { asked.push(a.current()!.id); a.answer({ firstTry: true }); a.next(); }
+    const first = asked.find((x) => /^q\d/.test(x))!;
+    await a.settled();
+    const total = a.counter().total;
+    const c2 = await harness({ port: h.port, clock: h.clock, content: (b, s) => { const c = stepSectionContent(b, s); return { ...c, revision: 2, questions: c.questions.filter((q) => q.key !== first) }; } });
+    expect(await c2.ctl.resumeInfo(B, 'a')).toMatchObject({ step: 'one', total: total - 1 });
+    const b = await c2.ctl.openStep(B, 'a', 'one');
+    expect(b.resumed).toBe(true);
+    expect(b.counter()).toMatchObject({ done: 3, total: total - 1 });
+    await playOut(b);
+    expect((await b.finish()).newStep).toBe(true);
+  });
+
   it('a changed revision and a row without its list of questions: a fresh run, nothing half done in the section list', async () => {
     const h = await harness();
     const a = await h.ctl.openStep(B, 'a', 'one');

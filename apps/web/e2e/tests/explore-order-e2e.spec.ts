@@ -143,6 +143,12 @@ test.describe('a screen too low for the list', () => {
     await p.move(x, edge - 12);
     await expect.poll(async () => (await sequenceOrder(page)).indexOf(item), { timeout: 8000 }).toBe(n - 1);
     expect(await scrolled(page)).toBeGreaterThan(from);
+    // The page ends where it ended before: held on, the card does not pull it longer.
+    await page.waitForTimeout(700);
+    const held = await scrolled(page);
+    await page.waitForTimeout(600);
+    expect(await scrolled(page)).toBe(held);
+    await expect(row(page, n - 2)).toBeInViewport();
     await p.up();
     await page.waitForTimeout(250);
     expect((await sequenceOrder(page)).indexOf(item)).toBe(n - 1);

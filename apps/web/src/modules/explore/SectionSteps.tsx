@@ -7,6 +7,7 @@ import { stepTitleKey } from './questionPrompts';
 import { Crumbs, PageTitle } from './Crumbs';
 import { Mark } from './Marks';
 import type { MarkState } from './Marks';
+import { routeFromHash } from './exploreNav';
 import { routeTo } from './routes';
 import type { ExploreNav } from './routes';
 import { stepPurposeKey } from './stepNames';
@@ -45,6 +46,13 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
   const [study, setStudy] = useState(false);
   // The step finished just now, if the page opens because of it.
   const [ended, setEnded] = useState(() => takeStepEnded(badgeKey, sectionKey));
+  // Explore stays mounted behind another app: its message does not wait there.
+  useEffect(() => {
+    if (!ended) return undefined;
+    const left = () => { if (routeFromHash() === null) setEnded(null); };
+    window.addEventListener('app-route', left);
+    return () => window.removeEventListener('app-route', left);
+  }, [ended]);
 
   useEffect(() => {
     let live = true;

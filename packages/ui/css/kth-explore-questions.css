@@ -81,6 +81,10 @@
 .kth-explore-q__still { visibility: hidden; }
 .kth-explore-q__mark--over { position: absolute; inset-inline-end: 18px; inset-block-start: 50%; transform: translateY(-50%); font-size: 1.25em; }
 
+/* What ends a question taller than the screen, and the tools of a chosen slip, stay in reach. */
+.kth-explore-q__foot { position: sticky; inset-block-end: 0; z-index: 4; padding-block: var(--kth-space-2); background: var(--kth-surface); }
+.kth-explore-q__foot > .kth-explore-q__check:only-child { inline-size: 100%; }
+
 /* Cards to put under their parts. */
 .kth-explore-q__sort-count { margin: 0; color: var(--kth-text-muted); font-size: 0.9em; }
 /* Every card lies in the one grid cell, so the cell has the height of the longest and the buttons below never move. */
@@ -190,4 +194,6 @@
 [dir='rtl'] .kth-explore-q__flip { display: inline-block; transform: scaleX(-1); }
 .kth-explore-q__slip-actions { display: flex; flex-wrap: wrap; gap: var(--kth-space-2); }
 .kth-explore-q__scatter { min-block-size: 44px; }
+/* Check keeps its place at the end of the row when Tidy up comes and goes. */
+.kth-explore-q__slip-actions > .kth-explore-q__check { margin-inline-start: auto; }
 @media (prefers-reduced-motion: reduce) { .kth-explore-q__slip { transform: none !important; } }

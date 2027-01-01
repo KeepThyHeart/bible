@@ -45,7 +45,7 @@ export function StepEnd({ ended, name, reviewLine, main, onPlayAgain }: StepEndP
     return () => clearTimeout(id);
   }, [name]);
   return (
-    <section class="explore-section__card explore-end" data-step-end aria-labelledby="explore-end-title">
+    <section class={`explore-section__card explore-end${o ? ' explore-end--done' : ''}`} data-step-end aria-labelledby="explore-end-title">
       <p class="kth-visually-hidden" role="status" aria-live="polite">{said}</p>
       <div class="explore-end__head">
         {o ? <Mark state="done" size={48} quiet /> : null}

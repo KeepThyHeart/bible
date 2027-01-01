@@ -232,7 +232,8 @@ export async function finishSection(page: Page, key: string, base = ''): Promise
   for (let guard = 0; guard < 14; guard++) {
     await page.goto(`${base}/#/@explore/b/kth.e2e/s/${key}`);
     await expect(page.locator('.explore-section--steps')).toBeVisible({ timeout: 30_000 });
-    const go = page.locator('[data-fk="continue"]');
+    // After a step its message on top has the way on, in place of the bar.
+    const go = page.locator('[data-fk="continue"], [data-fk="next-step"]');
     if (!(await go.count())) break;
     await go.click();
     if (!(await startStep(page))) continue;

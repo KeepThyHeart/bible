@@ -48,8 +48,8 @@ export function openReadingInBible(section: { reading?: Array<{ start: number; e
   // this page (the hand-over to the reader rewrites the top entry's URL, not the one below it).
   const here = window.location.hash.replace(/^#\/@explore\/?/, '');
   if (back && /^#\/@explore/.test(window.location.hash)) {
-    const entry = leaveEntryForReader();
-    setReturnNote({ appId: 'explore', route: here, label: `${i18n.t('explore.notFound.home')}: ${back.title}`, at: { book: s.book, chapter: s.chapter }, ...(entry ? { entry } : {}) });
+    const mark = leaveEntryForReader();
+    setReturnNote({ appId: 'explore', route: here, label: `${i18n.t('explore.notFound.home')}: ${back.title}`, at: { book: s.book, chapter: s.chapter }, ...(mark ? { mark } : {}) });
   }
   const sameChapter = s.book === e.book && s.chapter === e.chapter;
   const to = () => Promise.resolve(bibleStore.navigateToPreview(s.book, s.chapter, s.verse, sameChapter && r.end !== r.start ? r.end : undefined));

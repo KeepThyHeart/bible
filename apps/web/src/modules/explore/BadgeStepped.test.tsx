@@ -168,7 +168,9 @@ describe('BadgePage: what is needed', () => {
     render(<BadgePage ctl={ctl} nav={nav()} badgeKey={KEY} />);
     const tags = [...document.querySelectorAll('.explore-tag')].map((e) => e.textContent);
     expect(tags).toContain('Needed');
-    expect(tags).toContain('Next for the patch');
+    // While the needed one is open, it alone stands out; the others are a choice.
+    expect(tags).toContain('Your choice');
+    expect([...document.querySelectorAll('.explore-sec .explore-tag--now')].map((e) => e.textContent)).toEqual(['Needed']);
     const done = document.querySelector('.explore-need__done b')!;
     expect(done.textContent).toMatch(/^\d+ of \d+ done$/);
     expect(document.querySelector('.explore-need [role="progressbar"]')).toBeTruthy();

@@ -27,7 +27,7 @@ test('browse before start: the tile opens the badge page; a section and a step o
   await expect(page.locator('.kth-explore-q')).toHaveCount(0);
   // What earns the patch is said plainly.
   await expect(page.getByRole('heading', { name: 'To earn the patch' })).toBeVisible();
-  await expect(page.locator('.explore-need__sentence')).toContainText('The overview');
+  await expect(page.getByTestId('next-choice')).toContainText('The overview');
 
   // The main button opens the first section's page, not its first step.
   await page.getByRole('button', { name: 'Start with Overview of John' }).click();
@@ -264,6 +264,7 @@ test('a finished step opens on its card with its best score and Play again', asy
   await expect(page.locator('[data-fk="play-again"]')).toBeVisible();
 
   // Opened again (a reload, from what was stored): the card, with no question and no Start, and Play again.
+  await page.goto(stepRoute('disciples', 'a'));
   await page.reload();
   await expect(card(page)).toBeVisible({ timeout: 30_000 });
   await expect(card(page)).toContainText('Best score:');

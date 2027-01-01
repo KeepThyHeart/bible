@@ -84,8 +84,8 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
   const rows = useRef(new Map<number, HTMLElement>());
   const before = useRef<Map<number, number> | null>(null);
   const focusAfter = useRef<{ item: number; dir: Dir; keys: boolean } | null>(null);
-  /** The card the last tap moved, with the tap's place inside the list. */
-  const tapped = useRef<{ item: number; dir: Dir; x: number; y: number; at: number } | null>(null);
+  /** The card the last tap moved, with the tap's place inside the list and the cards it has passed since. */
+  const tapped = useRef<{ item: number; dir: Dir; x: number; y: number; at: number; passed: number[] } | null>(null);
   const [carried, setCarried] = useState<number | null>(null);
   const forget = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragEnded = useRef(0);
@@ -115,7 +115,10 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
   const place = () => {
     const d = dragging.current;
     const el = d && rows.current.get(d.item);
-    if (d && el) el.style.transform = `translateY(${dragTop(d) - el.offsetTop}px)`;
+    if (!d || !el || !list.current) return;
+    // Never out of the list: a card hanging below it would make the page longer, and the scrolling at the edge would never end.
+    const top = Math.max(0, Math.min(list.current.clientHeight - el.offsetHeight, dragTop(d)));
+    el.style.transform = `translateY(${top - el.offsetTop}px)`;
   };
 
   // Slide the rows that moved (not the dragged one; skipped with reduced motion), then restore focus to the pressed direction.
@@ -164,11 +167,12 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
   const step = (item: number, dir: Dir, e: ReactMouseEvent<HTMLElement>) => {
     const from = live.current.order.indexOf(item);
     // No pointer (Enter, Space, most screen readers): the focus travels with the card, so there is no spot to remember.
-    const keys = e.detail === 0;
-    move(from, from + (dir === 'up' ? -1 : 1), dir, keys);
+    const keys = e.detail === 0, to = from + (dir === 'up' ? -1 : 1);
+    const passed = [...(tapped.current?.item === item ? tapped.current.passed : []), live.current.order[to] ?? item];
+    move(from, to, dir, keys);
     if (keys || !list.current) { letGo(); return; }
     const box = list.current.getBoundingClientRect();
-    tapped.current = { item, dir, x: e.clientX - box.left, y: e.clientY - box.top, at: Date.now() };
+    tapped.current = { item, dir, x: e.clientX - box.left, y: e.clientY - box.top, at: Date.now(), passed };
     setCarried(item);
     if (forget.current) clearTimeout(forget.current);
     forget.current = setTimeout(letGo, AGAIN_MS);
@@ -180,7 +184,9 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
     const t = tapped.current;
     if (!t || done) return;
     const box = e.currentTarget.getBoundingClientRect();
-    if (e.detail > 0 && Date.now() - t.at < AGAIN_MS && Math.abs(e.clientX - box.left - t.x) <= SPOT && Math.abs(e.clientY - box.top - t.y) <= SPOT) {
+    // Only the card itself, one it has passed, or the gap between: a tap on a card beyond means that card.
+    const row = (e.target as Element).closest<HTMLElement>('[data-item]'), under = row ? Number(row.dataset.item) : t.item;
+    if ((under === t.item || t.passed.includes(under)) && e.detail > 0 && Date.now() - t.at < AGAIN_MS && Math.abs(e.clientX - box.left - t.x) <= SPOT && Math.abs(e.clientY - box.top - t.y) <= SPOT) {
       e.stopPropagation();
       step(t.item, t.dir, e);
     } else letGo();
@@ -223,6 +229,7 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
     setDrag(item);
     let raf = 0;
     const scroller = scrollParent(list.current);
+    const most = scroller ? scroller.scrollHeight - scroller.clientHeight : 0;
     const tick = () => {
       raf = 0;
       const cur = dragging.current;
@@ -233,7 +240,7 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
       const by = cur.y < top + EDGE ? -Math.ceil((top + EDGE - cur.y) / 4) : cur.y > bottom - EDGE ? Math.ceil((cur.y - (bottom - EDGE)) / 4) : 0;
       if (!by) return;
       const was = scroller.scrollTop;
-      scroller.scrollTop = was + Math.max(-20, Math.min(20, by));
+      scroller.scrollTop = Math.min(most, was + Math.max(-20, Math.min(20, by)));
       if (scroller.scrollTop !== was) follow();
       raf = requestAnimationFrame(tick);
     };

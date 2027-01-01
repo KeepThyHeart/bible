@@ -6,37 +6,61 @@ vi.mock('./appHost', () => ({ openApp: (...a: unknown[]) => openApp(...(a as [])
 import { getReturnNote, setReturnNote } from './returnTo';
 import { leaveEntryForReader, returnToApp } from './returnToApp';
 
-const note = (entry?: { mark: string; length: number }) => ({ appId: 'explore', route: 'b/k/s/a', label: 'Back', ...(entry ? { entry } : {}) });
-const mark = () => (history.state as { returnMark?: string } | null)?.returnMark;
+const ROUTE = 'b/k/s/a';
+const note = (mark?: string) => ({ appId: 'explore', route: ROUTE, label: 'Back', ...(mark ? { mark } : {}) });
+const here = () => (history.state as { returnMark?: string } | null)?.returnMark;
+const back = () => new Promise<void>((ok) => { window.addEventListener('popstate', () => ok(), { once: true }); history.back(); });
+/** Another page, the app's page, then the reader with three entries of its own. */
+function trip(): string {
+  history.pushState(null, '', '#/before');
+  history.pushState({ exploreFrom: 'b/k' }, '', `#/@explore/${ROUTE}`);
+  const mark = leaveEntryForReader()!;
+  history.replaceState(null, '', '#/KJV/1/1');
+  history.pushState({ mobileBack: true }, '', '#/KJV/1/1');
+  history.pushState(null, '', '#/KJV/1/2');
+  return mark;
+}
 afterEach(() => { vi.restoreAllMocks(); openApp.mockClear(); sessionStorage.clear(); });
 
 describe('returnToApp', () => {
-  it('goes back to the entry the person left, over everything the reader added, and keeps what the entry said', async () => {
-    history.pushState({ exploreFrom: 'b/k' }, '', '#/@explore/b/k/s/a');
-    const entry = leaveEntryForReader()!;
-    history.replaceState(null, '', '#/KJV/1/1');
-    history.pushState({ mobileBack: true }, '', '#/KJV/1/1');
-    history.pushState(null, '', '#/KJV/1/2');
-    setReturnNote(note(entry));
+  it('goes back to the entry the person left, and only that step is seen by the rest of the app', async () => {
+    const mark = trip();
+    const seen: string[] = [];
+    const spy = () => seen.push(location.hash);
+    window.addEventListener('popstate', spy);
+    setReturnNote(note(mark));
     await returnToApp(getReturnNote()!);
-    expect(location.hash).toBe('#/@explore/b/k/s/a');
-    expect(mark()).toBe(entry.mark);
+    window.removeEventListener('popstate', spy);
+    expect(location.hash).toBe(`#/@explore/${ROUTE}`);
+    expect(here()).toBe(mark);
     expect((history.state as { exploreFrom?: string }).exploreFrom).toBe('b/k');
+    expect(seen).toEqual([`#/@explore/${ROUTE}`]);
     expect(openApp).not.toHaveBeenCalled();
     expect(getReturnNote()).toBeNull();
   });
 
-  it('opens the app on top when the note names no entry, when the entry is not there, and when the history is full', async () => {
+  it('after a Back inside the reader it still stops at that entry and does not go past it', async () => {
+    const mark = trip();
+    await back();
+    await returnToApp(note(mark));
+    expect(location.hash).toBe(`#/@explore/${ROUTE}`);
+    expect(openApp).not.toHaveBeenCalled();
+  });
+
+  it('works however long the history says it is', async () => {
+    const mark = trip();
+    vi.spyOn(history, 'length', 'get').mockReturnValue(50);
+    await returnToApp(note(mark));
+    expect(here()).toBe(mark);
+  });
+
+  it('opens the app on top when the note names no entry, and when another page of the app comes first', async () => {
     await returnToApp(note());
     expect(openApp).toHaveBeenCalledTimes(1);
+    history.pushState(null, '', '#/@explore/b/other');
     history.pushState(null, '', '#/KJV/1/1');
-    history.pushState(null, '', '#/KJV/1/2');
-    await returnToApp(note({ mark: 'other', length: history.length }));
+    await returnToApp(note('gone'));
+    expect(location.hash).toBe('#/@explore/b/other');
     expect(openApp).toHaveBeenCalledTimes(2);
-    vi.spyOn(history, 'length', 'get').mockReturnValue(50);
-    const go = vi.spyOn(history, 'go');
-    await returnToApp(note({ mark: 'x', length: 49 }));
-    expect(go).not.toHaveBeenCalled();
-    expect(openApp).toHaveBeenCalledTimes(3);
   });
 });

@@ -6,6 +6,8 @@ import { RichTextView } from './RichText';
 import { Feedback, Shell, digitIndex, useQuestionResult } from './shared';
 import type { ExploreQuestionProps } from './shared';
 
+const SETTLE_MS = 400;
+
 export type SortQuestionProps = ExploreQuestionProps<Explore.SortPlay>;
 
 /**
@@ -22,6 +24,8 @@ export function SortQuestion({ question, labels, reference, onAnswer, autoFocus,
   const [said, setSaid] = useState('');
   const first = useRef<HTMLButtonElement>(null);
   const check = useRef<HTMLButtonElement>(null);
+  /** When the last card was put down: the cards then appear under the finger, and a second quick tap is not meant for them. */
+  const listedAt = useRef(0);
   /** Where the keyboard goes when the view changes: the first part, or Check. */
   const focusTo = useRef<'bins' | 'check' | null>(autoFocus ? 'bins' : null);
   useLayoutEffect(() => {
@@ -36,7 +40,7 @@ export function SortQuestion({ question, labels, reference, onAnswer, autoFocus,
     const open = next.indexOf(null);
     setAt(next);
     setCard(open < 0 ? null : open);
-    if (open < 0) focusTo.current = 'check';
+    if (open < 0) { focusTo.current = 'check'; listedAt.current = Date.now(); }
     setSaid(`${fillLabel(labels.sortPut, { text: items[card]!, part: bins[bin]! })} ${open < 0 ? labels.sortReady : fillLabel(labels.sortNext, { text: items[open]! })}`);
   };
   const takeUp = (i: number) => {
@@ -89,7 +93,7 @@ export function SortQuestion({ question, labels, reference, onAnswer, autoFocus,
                       className={cx('kth-explore-q__option', done && ok && 'kth-explore-q__option--right', done && !ok && 'kth-explore-q__option--wrong')}
                       aria-disabled={done || undefined}
                       aria-label={done ? undefined : fillLabel(labels.sortTakeBack, { text: items[i]!, part: b })}
-                      onClick={() => takeUp(i)}
+                      onClick={(e) => { if (e.detail === 0 || Date.now() - listedAt.current > SETTLE_MS) takeUp(i); }}
                     >
                       <span className="kth-explore-q__option-text">{face(i)}</span>
                       {done && (
@@ -104,7 +108,7 @@ export function SortQuestion({ question, labels, reference, onAnswer, autoFocus,
               </section>
             ))}
           </div>
-          {!done && <button ref={check} type="button" className="kth-btn kth-btn--primary kth-explore-q__check" onClick={() => finish({ right, firstTry: right, answerText: bins.map((b, k) => `${b}: ${listed(k, of).map((i) => items[i]).join('; ')}`).join('. ') })}>{labels.check}</button>}
+          {!done && <div className="kth-explore-q__foot"><button ref={check} type="button" className="kth-btn kth-btn--primary kth-explore-q__check" onClick={() => finish({ right, firstTry: right, answerText: bins.map((b, k) => `${b}: ${listed(k, of).map((i) => items[i]).join('; ')}`).join('. ') })}>{labels.check}</button></div>}
         </>
       )}
       {result && (

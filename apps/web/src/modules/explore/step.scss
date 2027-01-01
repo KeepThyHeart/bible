@@ -18,8 +18,7 @@
 .explore-end {
   display: grid;
   gap: var(--kth-space-2);
-  border-color: var(--kth-success);
-  background: color-mix(in srgb, var(--kth-success) 8%, var(--kth-surface));
+  &--done { border-color: var(--kth-success); background: color-mix(in srgb, var(--kth-success) 8%, var(--kth-surface)); }
   p { margin: 0; }
   &__head { display: flex; align-items: center; gap: var(--kth-space-3); }
   &__step { font-weight: 600; }

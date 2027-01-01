@@ -62,7 +62,7 @@
 .explore-need__sentence { font-size: 1.05rem; }
 .explore-need__done { font-size: 1.15rem; }
 .explore-need__lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; color: var(--kth-text-muted); }
-.explore-btn--big { min-block-size: 52px; padding-inline: 20px; font-size: 1.05rem; }
+.explore-btn--big { white-space: normal; max-inline-size: 100%; min-block-size: 52px; padding-inline: 20px; font-size: 1.05rem; }
 .explore-tag {
   display: inline-block; padding-block: 1px; padding-inline: 8px; border: 1px solid var(--kth-border-strong); border-radius: 999px; font-size: 0.78rem; font-weight: 700; color: var(--kth-text-muted);
   &--needed { border-color: var(--kth-info, var(--kth-accent)); color: var(--explore-part-ink, var(--kth-accent)); }
@@ -101,7 +101,7 @@
 // The right-answer banner sticks to the bottom edge of the page; above the Next bar when that shows too.
 .explore-step { padding-block-end: var(--kth-space-5, 40px); }
 .explore-step--bar { --explore-bar-h: calc(44px + 2 * var(--kth-space-2) + 1px + env(safe-area-inset-bottom, 0px)); }
-.explore-step .kth-explore-q__right { inset-block-end: calc(var(--explore-bottom-offset, 0px) - var(--explore-pad-end, 0px) + var(--explore-bar-h, 0px)); }
+.explore-step .kth-explore-q__right, .explore-step .kth-explore-q__foot { inset-block-end: calc(var(--explore-bottom-offset, 0px) - var(--explore-pad-end, 0px) + var(--explore-bar-h, 0px)); }
 
 // Study sheet
 .explore-study-sheet { block-size: 90dvh; }

@@ -20,7 +20,7 @@ import {
 } from './runSupport';
 import { Once } from './runSupport';
 import type { RunHost } from './runSupport';
-import { MAX_LISTED_STEP, MAX_STEP_QUESTIONS, MIN_STEP_QUESTIONS, StepSession, chooseReplayPool, evaluateTestOut, planStep, orderQuestions, resumeCompat, testOutAllowed, testOutSet } from './steps';
+import { MAX_LISTED_STEP, MAX_STEP_QUESTIONS, MIN_STEP_QUESTIONS, StepSession, chooseReplayPool, evaluateTestOut, planStep, orderQuestions, resumeCompat, rowForContent, testOutAllowed, testOutSet } from './steps';
 import type { Feedback, ResumeVerdict, StepPhase, StepResult } from './steps';
 import { dayIndex } from './pacing';
 import { sectionKey, stepKey } from './types';
@@ -264,8 +264,12 @@ export function stepResumeInfo(h: RunHost, badge: string, sec: SectionDef, conte
   return stepPlacesInfo(h, badge, sec, content)[0] ?? null;
 }
 
-function placeInfo(h: RunHost, sec: SectionDef, content: SectionContent | null, row: ResumeRow): StepPlaceInfo {
-  const verdict = content ? resumeCompat(row, { revision: content.revision, bible: h.translation(), writtenIds: content.questions.map((q) => q.key), ...(isMadeSection(sec) ? { madeOk: madeIdOk(content) } : {}) }) : 'resume';
+/** What the content must still have for a stored place to go on. */
+const nowOf = (sec: SectionDef, content: SectionContent) => ({ revision: content.revision, writtenIds: content.questions.map((q) => q.key), ...(isMadeSection(sec) ? { madeOk: madeIdOk(content, sec) } : {}) });
+
+function placeInfo(h: RunHost, sec: SectionDef, content: SectionContent | null, stored: ResumeRow): StepPlaceInfo {
+  const row = content ? rowForContent(stored, nowOf(sec, content)) : stored;
+  const verdict = content ? resumeCompat(row, { ...nowOf(sec, content), bible: h.translation() }) : 'resume';
   if (row.total !== undefined && row.ids && verdict === 'resume') {
     const inRun = new Set(row.ids);
     const answered = new Set(row.done.map(([id]) => id).filter((id) => inRun.has(id))).size;
@@ -351,6 +355,8 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
   let restore: ResumeRow['done'] | undefined;
   /** The row lists the run's question ids and nothing changed: rebuild that very run. */
   let exact: ResumeRow | undefined;
+  /** The content changed since: the row was cut to what can still be asked. */
+  let moved = false;
   const freshSeed = () => seedFrom(h.newSeed(), runRow?.n ?? 0, hashId(stepKeyName)) >>> 0;
   const forgetPlace = async () => {
     resumeRow = undefined; resumed = false; restore = undefined; exact = undefined;
@@ -358,7 +364,10 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
     dropStepPlace(h.progress, badgeKey, sectionKeyName, stepKeyName);
   };
   if (resumeRow) {
-    const verdict = resumeCompat(resumeRow, { revision: content.revision, bible: h.translation(), writtenIds: content.questions.map((q) => q.key), ...(isMadeSection(sec) ? { madeOk: madeIdOk(content) } : {}) });
+    const row = rowForContent(resumeRow, nowOf(sec, content));
+    moved = row !== resumeRow;
+    resumeRow = row;
+    const verdict = resumeCompat(resumeRow, { ...nowOf(sec, content), bible: h.translation() });
     if (verdict !== 'restart') { resumed = true; seed = resumeRow.seed; restore = resumeRow.done; if (verdict === 'resume' && resumeRow.ids?.length) exact = resumeRow; } else { await forgetPlace(); seed = seedFrom(h.newSeed(), runRow?.n ?? 0); }
   } else seed = seedFrom(h.newSeed(), runRow?.n ?? 0, hashId(stepKeyName));
   seed = seed >>> 0;
@@ -400,7 +409,8 @@ export async function openStepRun(h: RunHost, badgeKey: string, sectionKeyName: 
     }
     if (!ex?.ids) return { own, missing: false };
     const same = await sameRun(h, b, sec, content, own, ex.ids, sd);
-    return { own: same, missing: same.length < ex.ids.length };
+    // After a change of the content a question more or less does not cost the person the place.
+    return { own: same, missing: moved ? same.length < MIN_STEP_QUESTIONS : same.length < ex.ids.length };
   };
   let built = await buildOwn(seed, exact);
   if (built.missing) {

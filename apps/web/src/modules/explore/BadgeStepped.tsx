@@ -112,17 +112,19 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
     const locked = c.state === 'locked';
     const lockedBy = locked ? s.after.find((a) => a.locked) : undefined;
     const id = `explore-sec-${def.key}-${s.key}`;
-    const now = counts.has(c.key) && !locked;
+    const counted = counts.has(c.key) && !locked;
+    // While a section everybody needs is open, that one stands out; then those of one's own choice.
+    const now = counted && (c.required || !next?.required.length);
     // Not needed for the award worked on now: it still counts later, so it is never marked as left out.
-    const tag = c.required ? 'needed' : c.state === 'done' ? 'choice' : now ? 'now' : main && main.level < 3 && m.needs.some((n) => !n.earned && n !== main) ? 'later' : 'choice';
+    const tag = c.required ? 'needed' : c.state === 'done' ? 'choice' : now ? 'now' : counted ? 'choice' : main && main.level < 3 && m.needs.some((n) => !n.earned && n !== main) ? 'later' : 'choice';
     const mark = c.state === 'done' ? 'done' : locked ? 'waiting' : c.state === 'inProgress' ? 'partly' : 'todo';
     return (
-      <li key={c.key} class={`explore-sec explore-sec--${locked ? 'notStarted' : c.state}${now ? ' explore-sec--now' : ''}`} data-counts={now ? 'now' : undefined}>
+      <li key={c.key} class={`explore-sec explore-sec--${locked ? 'notStarted' : c.state}${now ? ' explore-sec--now' : ''}`} data-counts={counted ? 'now' : undefined}>
         <Mark state={mark} share={c.stepsTotal ? c.stepsDone / c.stepsTotal : 0} size={32} />
         <b class="explore-sec__title" id={`${id}-t`}>{title}</b>
         {real ? <span class="explore-small explore-muted">{Explore.sectionRef(s, bn)}</span> : null}
         <span class="explore-small explore-sec__state" id={`${id}-s`}>
-          <span class={`explore-tag${c.required ? ' explore-tag--needed' : ''}${tag === 'now' ? ' explore-tag--now' : ''}`}>{t(tag === 'now' ? `explore.badge.tag.now.${main!.level}` : `explore.badge.tag.${tag}`)}</span>
+          <span class={`explore-tag${c.required ? ' explore-tag--needed' : ''}${now ? ' explore-tag--now' : ''}`}>{t(tag === 'now' ? `explore.badge.tag.now.${main!.level}` : `explore.badge.tag.${tag}`)}</span>
           {c.stepped && c.state !== 'done' ? <>{' '}{t('explore.badge.stepsOf', { done: c.stepsDone, total: c.stepsTotal })}</> : null}
           {c.state === 'done' && c.best !== undefined ? <>{' '}{t('explore.badge.bestScore', { score: c.best })}</> : null}
           {c.perfect ? <>{' '}<PerfectMark label={t('explore.badge.perfect')} /></> : null}
@@ -184,7 +186,8 @@ export function BadgeSteppedPage({ ctl, nav, badgeKey }: BadgeSteppedProps) {
           ? <span class="explore-small">{t('explore.badge.earned')}</span>
           : <span class="explore-small">{t('explore.badge.levelCount', { n: n.total, done: n.done })}</span>}
       </span>
-      {n.earned ? null : <ProgressBar value={n.total ? (100 * n.done) / n.total : 0} label={t('explore.badge.levelProgress', { level: t(`explore.badge.level${n.level}`), done: n.done, total: n.total })} />}
+      {/* The one worked on has its bar below. */}
+      {n.earned || n === main ? null : <ProgressBar value={n.total ? (100 * n.done) / n.total : 0} label={t('explore.badge.levelProgress', { level: t(`explore.badge.level${n.level}`), done: n.done, total: n.total })} />}
     </li>
   );
   const groups = [...m.groups].sort((x, y) => x.sortOrder - y.sortOrder || x.key.localeCompare(y.key));

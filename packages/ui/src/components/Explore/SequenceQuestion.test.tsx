@@ -187,6 +187,15 @@ describe('drag', () => {
       expect(rowOrder(container)).toEqual([item, ...start.slice(0, 3)]);
     });
 
+    it('a tap near the spot but on a card beyond belongs to that card', () => {
+      const { container } = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={5} />);
+      const s0 = rowOrder(container);
+      tap(container, 2, 'up', 22);
+      // 16 px lower, but on the next card, which was not passed.
+      tap(container, 3, 'up', -22);
+      expect(rowOrder(container)).toEqual([s0[0], s0[2], s0[3], s0[1]]);
+    });
+
     it('a tap elsewhere, or after the pause, belongs to the card under the finger', () => {
       const { container } = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={5} />);
       const s0 = rowOrder(container);

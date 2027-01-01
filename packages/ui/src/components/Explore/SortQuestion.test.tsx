@@ -35,6 +35,10 @@ describe('SortQuestion', () => {
     const u = userEvent.setup(), onAnswer = vi.fn();
     render(<SortQuestion question={q()} labels={L} onAnswer={onAnswer} autoFocus />);
     await u.keyboard('2212');
+    // A second quick tap on the spot of the last part is not meant for the card that lies there now.
+    await u.click(screen.getByRole('button', { name: /^Light, in Day 2/ }));
+    expect(screen.queryByTestId('sort-card')).toBeNull();
+    await new Promise((r) => { setTimeout(r, 450); });
     await u.click(screen.getByRole('button', { name: /^Light, in Day 2/ }));
     expect(card()).toBe('Light');
     await u.keyboard('1');

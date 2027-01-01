@@ -357,7 +357,7 @@ export function SlipsQuestion({ question, labels, reference, onAnswer, autoFocus
         </div>
       )}
       {!done && (
-        <div className="kth-explore-q__slip-actions">
+        <div className="kth-explore-q__slip-actions kth-explore-q__foot">
           {/* In place of the other buttons, not above the board: nothing moves when a slip is chosen. */}
           {sel !== null && line.includes(sel) ? (
         <div className="kth-explore-q__slip-tools" role="group" data-testid="slip-tools">

@@ -11,8 +11,8 @@ export interface ReturnNote {
   readonly label: string;
   /** The passage the person was sent to: a phone's Back press returns to the app once the reader is back on it. */
   readonly at?: { readonly book: number; readonly chapter: number };
-  /** The app's own history entry (see `returnToApp`): its mark, and the length of the history when the person left. */
-  readonly entry?: { readonly mark: string; readonly length: number };
+  /** Mark of the app's own history entry (see `returnToApp`). */
+  readonly mark?: string;
 }
 
 const KEY = 'kth.returnTo';
@@ -24,8 +24,7 @@ function parse(raw: string | null): ReturnNote | null {
     const v = JSON.parse(raw) as Partial<ReturnNote>;
     if (typeof v.appId !== 'string' || typeof v.route !== 'string' || typeof v.label !== 'string') return null;
     const at = v.at && typeof v.at.book === 'number' && typeof v.at.chapter === 'number' ? { book: v.at.book, chapter: v.at.chapter } : undefined;
-    const entry = v.entry && typeof v.entry.mark === 'string' && typeof v.entry.length === 'number' ? { mark: v.entry.mark, length: v.entry.length } : undefined;
-    return { appId: v.appId, route: v.route, label: v.label, ...(at ? { at } : {}), ...(entry ? { entry } : {}) };
+    return { appId: v.appId, route: v.route, label: v.label, ...(at ? { at } : {}), ...(typeof v.mark === 'string' ? { mark: v.mark } : {}) };
   } catch {
     return null;
   }

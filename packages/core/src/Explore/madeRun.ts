@@ -90,11 +90,13 @@ export function estimateStepQuestions(stage: StepDef['stage'], written: number):
  * Can a stored made id still be made at all? A check of its shape and of what it names, with no text fetched: ids of makers
  * that no longer exist (`next`, `tells`, `name`, `blanks.<verse>.bank`, ...) and topics the content lacks say no.
  */
-export function madeIdOk(content: SectionContent | null): (id: string) => boolean {
+export function madeIdOk(content: SectionContent | null, sec?: Pick<SectionDef, 'noOrder'>): (id: string) => boolean {
   const topics = new Set((content?.topics ?? []).filter((t) => t.text).map((t) => t.key));
   const num = (x?: string) => !!x && /^\d+$/.test(x);
   const resting = new Set((content?.list?.items ?? []).filter((e) => e.unordered).map((e) => e.key));
-  const cards = new Map<string, Set<string>>([['list', new Set((content?.list?.items ?? []).map((e) => e.key))], ...sortsOf(content).map((s): [string, Set<string>] => [s.key, new Set(s.items.map((x) => x.key))])]);
+  /** Verses that are not put in order (any more): see `Maker.noOrder`. */
+  const unplaced = [...(sec?.noOrder ?? []), ...(content?.list?.items ?? []).filter((e) => e.unordered).map((e) => ({ start: e.verseStart, end: e.verseEnd }))];
+  const cards = new Map<string, Set<string>>([['list', new Set((content?.list?.items ?? []).map((e) => e.key).filter((k) => !resting.has(k)))], ...sortsOf(content).map((s): [string, Set<string>] => [s.key, new Set(s.items.map((x) => x.key))])]);
   return (id) => {
     const p = id.split('.');
     switch (p[0]) {
@@ -103,7 +105,7 @@ export function madeIdOk(content: SectionContent | null): (id: string) => boolea
       case 'topic': return !!p[1] && topics.has(p[1]) && num(p[2]) && p.length === 3;
       case 'furthest': return /^\d+-\d+-\d+-\d+$/.test(p[1] ?? '') && p.length === 2;
       case 'order': return !!p[1] && p.length === 2 && !p[1].split('-').some((k) => resting.has(k));
-      case 'verse_order': return !!p[1] && p.length === 2;
+      case 'verse_order': return !!p[1] && p.length === 2 && !p[1].split('-').some((x) => rangesContain(unplaced, Number(x)));
       case 'place': return num(p[1]) && p.length === 2;
       case 'who_said': return !!p[1] && p.length === 2;
       case 'number': return num(p[1]) && p.length >= 3;

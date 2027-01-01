@@ -16,6 +16,7 @@ import type { PlayAnswer, PlayQuestion } from '../play';
 import type { DoneList, ResumeRow } from '../types';
 import { mulberry32, seedFrom, shuffled, type Rng } from '../../Exercises/rng';
 import { composeRun } from './composer';
+import { MIN_STEP_QUESTIONS } from './plan';
 
 export type StepPhase = 'main' | 'done';
 
@@ -190,6 +191,17 @@ export class StepSession {
   }
 }
 
+/**
+ * A half-finished step after the content changed: the questions that can still be asked, with their answers, as if the run had been
+ * made of them. The same row when nothing changed, when it has no list of its questions, or when too little is left.
+ */
+export function rowForContent<R extends Pick<ResumeRow, 'revision' | 'done'> & { ids?: string[]; total?: number }>(row: R, now: { revision: number; writtenIds: Iterable<string>; madeOk?: (id: string) => boolean }): R {
+  if (row.revision === now.revision || !row.ids?.length) return row;
+  const have = new Set(now.writtenIds), ok = (id: string) => (id.includes('.') ? !now.madeOk || now.madeOk(id) : have.has(id));
+  const ids = row.ids.filter(ok), done = row.done.filter(([id]) => ok(id));
+  return ids.length < MIN_STEP_QUESTIONS || done.length === 0 ? row : { ...row, ids, done, total: ids.length, revision: now.revision };
+}
+
 export type ResumeVerdict = 'resume' | 'remake-made' | 'restart';
 
 /**
@@ -201,8 +213,7 @@ export type ResumeVerdict = 'resume' | 'remake-made' | 'restart';
 export function resumeCompat(row: Pick<ResumeRow, 'revision' | 'bible' | 'done'> & { ids?: readonly string[] }, now: { revision: number; bible: string; writtenIds: Iterable<string>; madeOk?: (id: string) => boolean }): ResumeVerdict {
   const have = new Set(now.writtenIds);
   const ids = [...new Set([...(row.ids ?? []), ...row.done.map(([id]) => id)])];
-  // New content keeps a place while every question of the run can still be asked; a row without its list cannot tell.
-  if (row.revision !== now.revision && !row.ids?.length) return 'restart';
+  if (row.revision !== now.revision) return 'restart';
   if (ids.some((id) => (id.includes('.') ? now.madeOk && !now.madeOk(id) : !have.has(id)))) return 'restart';
   if (row.bible !== now.bible) return 'remake-made';
   return 'resume';
