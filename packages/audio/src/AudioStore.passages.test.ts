@@ -731,6 +731,18 @@ describe('a fixed, tagged list (a reading plan day)', () => {
     expect(events.filter((e) => e.startsWith('finished'))).toEqual([]);
   });
 
+  it('reports a passage the recording does not have, in place, and once', async () => {
+    listen();
+    const serve = provider.factory;
+    provider.factory = (ref) => { if (ref.chapter === 2) throw { code: 'not-found', message: 'x', retryable: false }; return serve(ref); };
+    await store.playPassages('A', [range({ chapter: 1, endChapter: 2 }), range({ chapter: 2, verse: 1 }), range({ chapter: 3 })], 0, { fixed: true, tag: 'd1' });
+    await flush();
+    await endChapter();
+    await endChapter();
+    expect(events).toEqual(['started d1 1:undefined', 'missing d1 1:undefined', 'missing d1 2:1', 'started d1 3:undefined', 'finished d1 3:undefined']);
+    expect(store.status).toBe('idle');
+  });
+
   it('reads once and in order with Repeat and Randomize on', async () => {
     store.setPassageLoop('list');
     store.setPassageShuffle(true);

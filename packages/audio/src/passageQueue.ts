@@ -36,9 +36,12 @@ export interface PassageQueue {
   readonly announce?: boolean;
 }
 
-/** A passage of a typed list was begun (its first verse is heard) or read to its end (never a skip or a stop). */
+/**
+ * A passage of a typed list was begun (its first verse is heard), read to its end (never a skip or a stop), or
+ * given up because the translation has no audio for it, or for a part of it (`missing`; it may have begun).
+ */
 export interface PassageEvent {
-  readonly type: 'started' | 'finished';
+  readonly type: 'started' | 'finished' | 'missing';
   readonly tag: string | undefined;
   /** Where the passage is in the queue (a fixed list keeps its order, so also in the list as given). */
   readonly index: number;

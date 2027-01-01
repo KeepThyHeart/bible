@@ -436,6 +436,24 @@ export class AudioStore extends Store {
     return cached === undefined ? 'unknown' : 'none';
   }
 
+  /**
+   * Ask again whether a translation can be played, whatever "no" is remembered: the listener has just asked for
+   * it. `failed`: the recordings could not be asked about (offline, a server error), which is not a "no".
+   */
+  async checkAvailability(moduleAbbr: string): Promise<'ok' | 'none' | 'failed'> {
+    const system = this.system;
+    const language = this.languageOf(moduleAbbr);
+    if (!system || !language) return 'failed';
+    if (system.resolver.cachedAvailability(moduleAbbr, language) === true) return 'ok';
+    system.resolver.invalidateNegatives();
+    const found = await system.resolver.resolve(moduleAbbr, language, this.prefs, this.sessionOverride.get(moduleAbbr)).catch(() => null);
+    this.notify();
+    if (found) return 'ok';
+    // A provider answers "no" when it cannot ask; the manifests themselves tell the two apart.
+    const asked = await system.recordings?.manifests.translationIndex(moduleAbbr, new AbortController().signal).then(() => true, () => false);
+    return asked === false ? 'failed' : 'none';
+  }
+
   private tabReady(tab: AudioReaderTab | undefined): tab is AudioReaderTab {
     return this.enabled && !!tab && !tab.loading && tab.verses.length > 0 && !!tab.book && !!tab.chapter;
   }
@@ -884,6 +902,7 @@ export class AudioStore extends Store {
     if (seq !== this.playSeq) return;
 
     if (!resolution) {
+      if (this.queue?.kind === 'list') this.emitPassage('missing', this.queue);
       this.endPlayback('quiet');
       this.notice = { key: 'audio.notice.noAudio', tone: 'info', actions: [] };
       this.notify();
@@ -1419,7 +1438,7 @@ export class AudioStore extends Store {
   /** The passage last announced as started, so each is announced once. */
   private startedPassage: AudioPassage | null = null;
 
-  /** Hear when a passage of a typed list starts and when it has been read to its end. Returns the unsubscribe. */
+  /** Hear when a passage of a typed list starts, has been read to its end, or has no audio. Returns the unsubscribe. */
   onPassage(listener: (e: PassageEvent) => void): () => void {
     this.passageListeners.add(listener);
     return () => { this.passageListeners.delete(listener); };
@@ -1464,6 +1483,7 @@ export class AudioStore extends Store {
   private skipPassage(): boolean {
     const q = this.queue;
     if (!this.system || !q || q.kind !== 'list') return false;
+    this.emitPassage('missing', q);
     const j = nextIndex(q, this.loopOf(q));
     const notice: AudioNotice = { key: 'audio.notice.passageSkipped', tone: 'info', actions: [] };
     if (j === null || j === q.index || !this.goToPassage(q, j)) {

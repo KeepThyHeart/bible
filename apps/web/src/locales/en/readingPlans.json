@@ -68,6 +68,7 @@
     "continueHome": "Continue: Day {day}",
     "starting": "Starting day {day}…",
     "noAudio": "{translation} has no audio. Choose another translation, then listen.",
+    "missingAudio": "{translation} has no audio for {readings}. Choose another translation, then listen.",
     "failed": "The audio could not be started.",
     "dayListened": "Day {day} listened",
     "track": {

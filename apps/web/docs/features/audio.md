@@ -127,6 +127,15 @@ How it works, and the gotchas that were paid for:
 
 A second engine (Kokoro, phase 2) would add a `TtsEngineFactory` to the registry in `bootstrap.ts`; the settings screen, the resolver and the popover build themselves from what an engine reports, so nothing else changes. `LazyTtsEngine` answers capabilities and voice lists from the factory and site config without loading the engine.
 
+## Passage lists, announcements and events
+
+`AudioStore.playPassages(tabId, passages, start, options)` plays a list. Another module can hand one over and follow it (Reading plans does, `src/modules/reading-plans/listening.ts`):
+
+- `fixed`: read once, in this order, whatever Repeat and Randomize say. `tag`: names the list in the events; it is saved with the tab's place, so a list resumed after a reload still has it.
+- `announce`: the book and chapter are said where each passage begins, whatever the "Announce" setting is. At the start of a chapter that is the chapter's ordinary intro. For a passage that begins inside a chapter the store passes `introAt` to the provider: speech says the name and then the verse; a recording plays the manifest's `intro` span and jumps to the verse (`AudioSegment.jump`). A recording whose manifest has no `intro` is not announced.
+- `onPassage(listener)` reports, with the tag and the passage's place in the list: `started` (its first verse is heard), `finished` (read to its end; never for a skip or a stop) and `missing` (the translation has no audio for it, or for a part of it). A list goes on past a missing passage, and ends quietly when that was the last one, so whoever started it has to say so. The events fire inside the player's own: a listener must not start playback.
+- `checkAvailability(module)` asks again whether a translation can be played, past a remembered "no", and tells "there is none" from "could not be asked" (offline, a server error).
+
 ## Volume evening
 
 "Even out the volume" in the player's gear (`prefs.evenVolume`), **off by default**, web only. Readings are made about 10 dB louder and a limiter holds back what gets too loud, so quiet and loud recordings come closer together.
@@ -182,8 +191,9 @@ Everything below is framework-free and shared by the web and desktop apps (task 
 | `bootstrap.ts` | Assemble providers, resolver, player and media session from the config. The app passes its engine factories (`createPiperFactory({ assets, storage })`) and may override the caches (`caches.downloads` puts downloaded books in front of the others) |
 | `packages/audio/src/downloads/audioDownloads.ts`, `packages/audio/src/downloads/cacheDownloadStore.ts` | Per-book downloads for offline listening: `AudioDownloadsModel` (books per narrator, partial books, sizes, selection, Whole Bible warning, free-space check, run, cancel, remove), the `audio` pack installer, the app's `IAudioDownloadStore`; the web store over a pinned cache and `layeredAssetCache` |
 | `AudioPlayer.ts` | The one player: generation-guarded queue, verse events, seek, chapter end, prefetch. Rules are in its header |
-| `HtmlAudioOutput.ts` | One shared `<audio>` element behind `IAudioOutput` |
+| `HtmlAudioOutput.ts` | One shared `<audio>` element behind `IAudioOutput`; `unlockAudio()` lets a tap allow sound that starts only after some loading |
 | `volumeEvening.ts` | The second element with its gain and limiter, used only while volume evening is on (see "Volume evening") |
+| `passageQueue.ts` | The list of passages, the saved place and the `PassageEvent`s |
 | `RecordedAudioProvider.ts`, `HttpManifestSource.ts`, `CdnAudioLocator.ts` | The recorded channel and its URL scheme |
 | `packages/audio/src/tts/TtsAudioProvider.ts`, `packages/audio/src/tts/TtsChapterAudio.ts` | The speech channel: look-ahead queue, one WAV per verse |
 | `packages/audio/src/tts/WorkerTtsEngine.ts`, `packages/audio/src/tts/serveTtsWorker.ts`, `packages/audio/src/tts/ttsWorkerProtocol.ts`, `packages/audio/src/tts/LazyTtsEngine.ts` | Engine-independent worker plumbing and lazy loading |
