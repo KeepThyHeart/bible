@@ -1,4 +1,4 @@
-/** Round 3: the step page's way around (breadcrumb, Previous / Next step), resume with Start over, and a steady bar. */
+/** The step page's head and way around (crumbs, circle, Study), resume with Start over, and a steady bar. */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/preact';
 import { playOut } from '../../../../../packages/core/src/Explore/__tests__/controllerHarness';
@@ -8,41 +8,42 @@ vi.mock('../../host/appHost', () => ({ appRegistry: { setBusy: vi.fn() }, backTo
 vi.mock('../../stores/bibleStore', () => ({ bibleStore: { navigateToPreview: vi.fn(async () => undefined) } }));
 vi.mock('../../utils/bookNames', () => ({ getLocalizedBookName: (b: number) => `B${b}` }));
 vi.mock('./VersionPicker', () => ({ VersionPicker: () => <div data-testid="version-picker" /> }));
-import { B, answerCurrent, fixture, makeNav } from './StepTestKit';
+import { B, answerCurrent, autoStart, fixture, makeNav } from './StepTestKit';
 import { routeTo } from './routes';
 import { StepPage } from './StepPage';
 import { reduceMotionForTests } from './motionKit';
 
 afterEach(cleanup);
 type Fx = Awaited<ReturnType<typeof fixture>>;
-const view = (fx: Fx, nav: ReturnType<typeof makeNav>, step = 'one') =>
-  render(<StepPage ctl={fx.ctl} nav={nav} badgeKey={B} sectionKey="a" stepKey={step} mode="play" />);
+const view = (fx: Fx, nav: ReturnType<typeof makeNav>, step = 'one', start = true) => {
+  const out = render(<StepPage ctl={fx.ctl} nav={nav} badgeKey={B} sectionKey="a" stepKey={step} mode="play" />);
+  if (start) autoStart();
+  return out;
+};
 const fk = (k: string) => document.querySelector<HTMLButtonElement>(`[data-fk="${k}"]`)!;
 
 reduceMotionForTests();
 describe('StepPage navigation', () => {
-  it('reaches the badge and the section in one tap, and moves to the previous or next step in place', async () => {
+  it('the head is crumbs, one circle, the section name, the step name as the only heading, a Study button, a thick bar with the count', async () => {
     const fx = await fixture();
     const nav = makeNav();
     view(fx, nav, 'two');
     await screen.findByText(/^1 of \d+$/);
-    expect(screen.getByText('Step 2 of 3')).toBeTruthy();
-    fireEvent.click(fk('step-badge'));
+    const links = [...document.querySelectorAll<HTMLButtonElement>('.explore-crumbs__link')];
+    expect(links.length).toBe(3);
+    fireEvent.click(links[1]!);
     expect(nav.go).toHaveBeenCalledWith(routeTo.badge(B));
-    fireEvent.click(fk('step-section'));
+    fireEvent.click(links[2]!);
     expect(nav.go).toHaveBeenCalledWith(routeTo.section(B, 'a'));
-    fireEvent.click(screen.getByRole('button', { name: /Previous step/ }));
-    expect(nav.replace).toHaveBeenCalledWith(routeTo.step(B, 'a', 'one'));
-    fireEvent.click(screen.getByRole('button', { name: /Next step/ }));
-    expect(nav.replace).toHaveBeenCalledWith(routeTo.step(B, 'a', 'check'));
-  });
-
-  it('the first step has no Previous step', async () => {
-    const fx = await fixture();
-    view(fx, makeNav(), 'one');
-    await screen.findByText(/^1 of \d+$/);
-    expect(fk('prev-step').disabled).toBe(true);
-    expect(fk('next-step').disabled).toBe(false);
+    expect(document.querySelectorAll('h1').length).toBe(1);
+    expect(document.querySelector('.explore-stephead h1')).toBeTruthy();
+    expect(document.querySelector('.explore-crumbs__current')!.tagName).toBe('SPAN');
+    expect(document.querySelector('.explore-ring')!.getAttribute('aria-label')).toMatch(/^B1: \d+% toward the patch$/);
+    expect(document.querySelector('.explore-stephead__section')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Study' })).toBeTruthy();
+    expect(screen.queryByText(/^Step \d of \d$/)).toBeNull();
+    expect(document.querySelector('[data-fk="prev-step"]')).toBeNull();
+    expect(document.querySelector('.explore-stepprogress [role="progressbar"]')).toBeTruthy();
   });
 
   it('opens a step left part-way where it was, and Start over begins a fresh run', async () => {
@@ -76,7 +77,7 @@ describe('StepPage navigation', () => {
       const run = fx.runs[fx.runs.length - 1]!;
       const q = run.current();
       if (!q || !document.querySelector('.explore-player')) break;
-      expect(document.querySelector('.explore-step__count')!.textContent!.split(' of ')[1]).toBe(total);
+      expect(document.querySelector('.explore-stepprogress__count')!.textContent!.split(' of ')[1]).toBe(total);
       const now = Number(document.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow'));
       expect(now).toBeGreaterThanOrEqual(last);
       last = now;

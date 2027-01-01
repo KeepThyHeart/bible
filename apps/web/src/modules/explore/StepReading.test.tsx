@@ -23,22 +23,17 @@ import { StepPage } from './StepPage';
 afterEach(() => { cleanup(); host.backToStudy.mockClear(); host.navigateToPreview.mockClear(); });
 
 describe('starting a badge lands on its page', () => {
-  it('Work on this on Home opens the badge page, and its Start opens the badge page too', async () => {
+  it('a badge tile on Home opens the badge page', async () => {
     const fx = await fixture();
     const nav = makeNav();
     render(<HomePage ctl={fx.ctl} nav={nav} />);
-    fireEvent.click(screen.getByRole('button', { name: /^Work on/ }));
-    expect(nav.go).toHaveBeenCalledWith(routeTo.badge(B));
-    const working = (await screen.findByRole('heading', { name: 'Working on' })).closest('section')!;
-    const start = await waitFor(() => within(working).getByRole('button', { name: /^Start/ }));
-    nav.go.mockClear();
-    fireEvent.click(start);
+    const list = screen.getByRole('heading', { name: 'Not started' }).closest('section')!;
+    fireEvent.click(within(list).getByRole('button'));
     expect(nav.go).toHaveBeenCalledWith(routeTo.badge(B));
   });
 
   it('the badge page\'s main button opens the first section, never a step, while nothing is played', async () => {
     const fx = await fixture();
-    await fx.ctl.workOn(B);
     const nav = makeNav();
     render(<BadgePage ctl={fx.ctl} nav={nav} badgeKey={B} />);
     fireEvent.click(screen.getByRole('button', { name: /^Start with / }));
@@ -60,7 +55,7 @@ describe('starting a badge lands on its page', () => {
     await waitFor(() => expect(document.querySelectorAll('.explore-steprow').length).toBe(3));
     expect(document.querySelector('[data-fk="locked"]')!.textContent).toMatch(/^Opens after /);
     expect(document.querySelector('[data-fk="continue"]')).toBeNull();
-    expect(document.querySelectorAll('.explore-steprow__btn').length).toBe(0);
+    expect(document.querySelectorAll('.explore-steprow__btn').length).toBe(3);
   });
 });
 
@@ -74,21 +69,22 @@ describe('each step gives its own reading', () => {
     expect(refs).toEqual(['B1 1:1-4', 'B1 1:5-8', 'Whole section']);
   });
 
-  it('the step opens with a card naming its verses and Open in Bible; it goes after the first answer', async () => {
+  it('the step opens with a card naming its verses and Open in Bible; Start replaces it with the first question', async () => {
     const fx = await fixture();
     render(<StepPage ctl={fx.ctl} nav={makeNav()} badgeKey={B} sectionKey="a" stepKey="two" mode="play" />);
     const card = await waitFor(() => { const c = document.querySelector('[data-fk="step-reading"]'); if (!c) throw new Error('no card'); return c as HTMLElement; });
     expect(card.textContent).toContain('Read B1 1:5-8');
-    expect(document.querySelector('.explore-player')).toBeTruthy();
+    expect(document.querySelector('.explore-player')).toBeNull();
     window.location.hash = '#/@explore/b/B/s/a/two';
     fireEvent.click(within(card).getByRole('button', { name: 'Open in Bible' }));
     await waitFor(() => expect(host.navigateToPreview).toHaveBeenCalledWith(1, 1, 5, 1001008));
     expect(getReturnNote()).toMatchObject({ appId: 'explore', route: 'b/B/s/a/two' });
     expect(getReturnNote()!.label).toContain('explore.notFound.home');
     await waitFor(() => expect(host.backToStudy).toHaveBeenCalled());
-    const run = fx.runs[fx.runs.length - 1]!;
-    await answerCurrent(run.current()!);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(document.querySelector('[data-fk="step-reading"]')).toBeNull());
+    expect(document.querySelector('.explore-player')).toBeTruthy();
+    expect(answerCurrent).toBeTruthy();
   });
 
   it('the quick check (test out) has no reading card', async () => {

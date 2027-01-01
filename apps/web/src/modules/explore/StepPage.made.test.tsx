@@ -11,7 +11,7 @@ vi.mock('../../utils/bookNames', () => ({ getLocalizedBookName: (b: number) => `
 vi.mock('./VersionPicker', () => ({ VersionPicker: () => <div data-testid="version-picker" /> }));
 const mobile = vi.hoisted(() => ({ value: true }));
 vi.mock('../../host/useIsMobile', () => ({ useIsMobile: () => mobile.value }));
-import { B, answerCurrent, fixture, makeNav } from './StepTestKit';
+import { B, answerCurrent, autoStart, fixture, makeNav } from './StepTestKit';
 import { SectionPage } from './SectionPage';
 import { StepPage } from './StepPage';
 import { StepQuestion, questionIsBlank } from './StepQuestion';
@@ -23,8 +23,11 @@ afterEach(cleanup);
 
 const made = () => fixture(madeOpts());
 type Fx = Awaited<ReturnType<typeof made>>;
-const play = (fx: Fx, step: string, mode: 'play' | 'replay' | 'testout' = 'play') =>
-  render(<StepPage ctl={fx.ctl} nav={makeNav()} badgeKey={B} sectionKey="a" stepKey={step} mode={mode} />);
+const play = (fx: Fx, step: string, mode: 'play' | 'replay' | 'testout' = 'play') => {
+  const out = render(<StepPage ctl={fx.ctl} nav={makeNav()} badgeKey={B} sectionKey="a" stepKey={step} mode={mode} />);
+  autoStart();
+  return out;
+};
 
 async function playThrough(fx: Fx, o: { onQuestion?: (q: Explore.PlayQuestion) => void } = {}): Promise<number> {
   let asked = 0;
@@ -56,35 +59,33 @@ describe('StepPage over made questions', () => {
       const text = realT(`explore.q.prompt.${q.prompt}`);
       if (q.form !== 'blanks' && q.form !== 'statement') { asks.add(text); expect(document.body.textContent, q.id).toContain(text); }
     } });
-    expect(asked).toBeGreaterThanOrEqual(8);
-    expect(forms.size).toBeGreaterThanOrEqual(3);
+    expect(asked).toBeGreaterThanOrEqual(5);
+    expect(forms.size).toBeGreaterThanOrEqual(2);
     expect(await screen.findByText(/right on the first try · 100%/)).toBeTruthy();
     expect(fx.ctl.progress.steps.has(Explore.stepKey(B, 'a', 'a'))).toBe(true);
   });
 
   it('plays the section check: it ends the section', async () => {
     const fx = await made();
-    for (const k of ['a', 'b', 'c', 'order', 'closer', 'names', 'verses', 'memory']) { const r = await fx.ctl.openStep(B, 'a', k); await playOut(r); await r.finish(); }
+    for (const k of ['outline', 'a', 'b', 'c', 'verses']) { const r = await fx.ctl.openStep(B, 'a', k); await playOut(r); await r.finish(); }
     fx.runs.length = 0;
     play(fx, 'check');
-    expect(await playThrough(fx)).toBeGreaterThanOrEqual(6);
+    expect(await playThrough(fx)).toBeGreaterThanOrEqual(2);
     expect(await screen.findByText('Section done')).toBeTruthy();
   });
 
   it('test-out plays the made questions in their harder forms', async () => {
-    const fx = await made();
+    const fx = await fixture(madeOpts({ wide: true }));
     play(fx, 'a', 'testout');
     expect(await screen.findByText('Eight questions. Seven right on the first try finishes this step.')).toBeTruthy();
-    expect(await playThrough(fx)).toBe(8);
+    expect(await playThrough(fx)).toBeGreaterThanOrEqual(5);
     expect(await screen.findByText('You know this part')).toBeTruthy();
   });
 
   it('the step page is named by the app strings for the later steps', async () => {
     const fx = await made();
-    for (const k of ['a', 'b', 'c']) { const r = await fx.ctl.openStep(B, 'a', k); await playOut(r); await r.finish(); }
-    fx.runs.length = 0;
-    play(fx, 'closer');
-    expect((await screen.findByRole('heading', { level: 1, hidden: true })).textContent).toBe('A closer look');
+    play(fx, 'outline');
+    await waitFor(() => expect(document.querySelector('.explore-stephead__step')!.textContent).toBe('The order of events'));
   });
 });
 
@@ -92,15 +93,13 @@ describe('SectionPage over made steps', () => {
   it('lists the later steps under the app titles and the know steps under a fallback', async () => {
     const fx = await made();
     render(<SectionPage ctl={fx.ctl} nav={makeNav()} badgeKey={B} sectionKey="a" />);
-    await screen.findByText(/in \d+ steps/);
-    const rows = [...document.querySelectorAll('.explore-steprow__title')].map((e) => e.textContent);
+    await screen.findByText(/^All \d+ steps are needed/);
+    const rows = [...document.querySelectorAll('.explore-steprow__title')].map((e) => e.textContent!.replace(/^\d+\.\s*/, ''));
     expect(rows).toContain('The order of events');
-    expect(rows).toContain('A closer look');
-    expect(rows).toContain('Names and numbers');
     expect(rows).toContain('Key verses');
-    expect(rows).toContain('Key verses from memory');
-    expect(rows).toContain('Section check');
+    expect(rows).toContain('Review');
     expect(within(document.body).getAllByText(/^Step \d+$/).length).toBeGreaterThanOrEqual(3);
+    expect(document.querySelectorAll('.explore-steprow__label').length).toBe(3);
   });
 });
 

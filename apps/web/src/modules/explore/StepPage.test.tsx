@@ -11,7 +11,7 @@ vi.mock('../../host/appHost', () => ({ appRegistry: { setBusy: vi.fn() }, backTo
 vi.mock('../../stores/bibleStore', () => ({ bibleStore: { navigateToPreview: vi.fn(async () => undefined) } }));
 vi.mock('../../utils/bookNames', () => ({ getLocalizedBookName: (b: number) => `B${b}` }));
 vi.mock('./VersionPicker', () => ({ VersionPicker: () => <div data-testid="version-picker" /> }));
-import { B, answerCurrent, fixture, makeNav } from './StepTestKit';
+import { B, answerCurrent, autoStart, fixture, makeNav } from './StepTestKit';
 import { routeTo } from './routes';
 import { StepPage } from './StepPage';
 import { reduceMotionForTests } from './motionKit';
@@ -19,15 +19,18 @@ import { reduceMotionForTests } from './motionKit';
 afterEach(cleanup);
 
 type Fx = Awaited<ReturnType<typeof fixture>>;
-const view = (fx: Fx, nav: ReturnType<typeof makeNav>, step = 'one', mode: 'play' | 'replay' | 'testout' = 'play', section = 'a') =>
-  render(<StepPage ctl={fx.ctl} nav={nav} badgeKey={B} sectionKey={section} stepKey={step} mode={mode} />);
+const view = (fx: Fx, nav: ReturnType<typeof makeNav>, step = 'one', mode: 'play' | 'replay' | 'testout' = 'play', section = 'a', start = true) => {
+  const out = render(<StepPage ctl={fx.ctl} nav={nav} badgeKey={B} sectionKey={section} stepKey={step} mode={mode} />);
+  if (start) autoStart();
+  return out;
+};
 
-/** Play every question until the end screen; `wrongFirst` questions are answered wrongly. Returns the texts seen. */
-async function playThrough(fx: Fx, o: { wrongFirst?: number; stubborn?: number } = {}): Promise<{ sawMore: boolean; asked: number }> {
+/** Play every question until the end screen; `wrongFirst` questions are answered wrongly, and `stubborn` questions wrongly once (they come back). */
+async function playThrough(fx: Fx, o: { wrongFirst?: number; stubborn?: number } = {}): Promise<{ asked: number }> {
   let asked = 0;
-  let sawMore = false;
   const stubborn = new Set<string>();
-  for (let guard = 0; guard < 60; guard++) {
+  const missed = new Set<string>();
+  for (let guard = 0; guard < 80; guard++) {
     await waitFor(() => expect(fx.runs.length).toBeGreaterThan(0));
     const run = fx.runs[fx.runs.length - 1]!;
     const q = await waitFor(() => {
@@ -36,19 +39,17 @@ async function playThrough(fx: Fx, o: { wrongFirst?: number; stubborn?: number }
       return cur;
     }).catch(() => null);
     if (!q) break;
-    if (run.phase === 'more') {
-      await waitFor(() => expect(document.querySelector('[data-fk="more"]')).toBeTruthy());
-      sawMore = true;
-    }
     await waitFor(() => expect(document.querySelector('.explore-player')).toBeTruthy());
     if (stubborn.size < (o.stubborn ?? 0) && !stubborn.has(q.id)) stubborn.add(q.id);
-    await answerCurrent(q, asked < (o.wrongFirst ?? 0) || (stubborn.has(q.id) && run.phase !== 'more'));
+    const wrong = asked < (o.wrongFirst ?? 0) || (stubborn.has(q.id) && !missed.has(q.id));
+    if (wrong) missed.add(q.id);
+    await answerCurrent(q, wrong);
     asked++;
     const next = await screen.findByRole('button', { name: 'Next' });
     await waitFor(() => expect(document.activeElement).toBe(next));
     fireEvent.click(next);
   }
-  return { sawMore, asked };
+  return { asked };
 }
 
 reduceMotionForTests();
@@ -72,11 +73,11 @@ describe('StepPage', () => {
     expect(nav.replace).toHaveBeenCalledWith(routeTo.step(B, 'a', 'one', 'replay'));
   });
 
-  it('a few more on this part after misses; a low score is a number, not Perfect', async () => {
+  it('a missed question comes back; a low score is a number, not Perfect', async () => {
     const fx = await fixture();
     view(fx, makeNav());
-    const { sawMore } = await playThrough(fx, { stubborn: 5 });
-    expect(sawMore).toBe(true);
+    const { asked } = await playThrough(fx, { stubborn: 5 });
+    expect(asked).toBeGreaterThan(fx.runs[0]!.counter().total);
     const result = await screen.findByText(/right on the first try · \d+%/);
     expect(result.textContent).not.toMatch(/100%/);
     expect(document.querySelector('.explore-perfect')).toBeNull();
@@ -108,18 +109,21 @@ describe('StepPage', () => {
     expect(fx.ctl.progress.steps.has(Explore.stepKey(B, 'a', 'one'))).toBe(true);
   });
 
-  it('a finished step opened as play goes to the replay route', async () => {
+  it('a finished step opens on the card with its best score; Play again goes to the replay route', async () => {
     const fx = await fixture();
     const r = await fx.ctl.openStep(B, 'a', 'one'); await playOut(r); await r.finish();
     const nav = makeNav();
-    view(fx, nav, 'one', 'play');
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith(routeTo.step(B, 'a', 'one', 'replay')));
+    view(fx, nav, 'one', 'play', 'a', false);
+    expect(await screen.findByText(/^Best score: \d+%$/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
+    expect(nav.replace).toHaveBeenCalledWith(routeTo.step(B, 'a', 'one', 'replay'));
   });
 
   it('"I know this part" is on the first question of a normal run only, and opens the test-out route', async () => {
     const fx = await fixture();
     const nav = makeNav();
-    view(fx, nav);
+    view(fx, nav, 'one', 'play', 'a', false);
     const know = await screen.findByRole('button', { name: 'I know this part' });
     fireEvent.click(know);
     expect(nav.replace).toHaveBeenCalledWith(routeTo.step(B, 'a', 'one', 'testout'));
@@ -128,8 +132,8 @@ describe('StepPage', () => {
   it('the section check has no "I know this part"', async () => {
     const fx = await fixture();
     for (const k of ['one', 'two']) { const r = await fx.ctl.openStep(B, 'a', k); await playOut(r); await r.finish(); }
-    view(fx, makeNav(), 'check');
-    await screen.findByText(/^1 of \d+$/);
+    view(fx, makeNav(), 'check', 'play', 'a', false);
+    await screen.findByRole('button', { name: 'Start' });
     expect(screen.queryByRole('button', { name: 'I know this part' })).toBeNull();
   });
 
@@ -167,7 +171,7 @@ describe('StepPage', () => {
       await screen.findByText(new RegExp(`^${i + 2} of \\d+$`));
     }
     await fx.runs[0]!.settled();
-    fireEvent.click(screen.getByRole('button', { name: /Back to/ }));
+    fireEvent.click(document.querySelectorAll('.explore-crumbs__link')[2]!);
     expect(nav.go).toHaveBeenCalledWith(routeTo.section(B, 'a'));
     first.unmount();
     const again = view(fx, nav);
@@ -183,9 +187,9 @@ describe('StepPage', () => {
     for (const k of ['one', 'two']) { const r = await fx.ctl.openStep(B, 'c', k); await playOut(r); await r.finish(); }
     const nav = makeNav();
     view(fx, nav, 'check', 'play', 'c');
-    expect(await screen.findByText('This step opens later')).toBeTruthy();
-    expect(screen.getByText(/Two sections finished today/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to the section' }));
+    expect(await screen.findByText(/Two sections finished today/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    fireEvent.click(document.querySelectorAll('.explore-crumbs__link')[2]!);
     expect(nav.go).toHaveBeenCalledWith(routeTo.section(B, 'c'));
   });
 
@@ -196,11 +200,16 @@ describe('StepPage', () => {
   });
 
   it('a step this language cannot play finishes quietly and moves on', async () => {
-    const fx = await fixture({ content: (b, s) => ({ ...stepSectionContent(b, s), questions: stepSectionContent(b, s).questions.filter((q) => q.step !== 'one') }) });
+    const fx = await fixture();
+    const fake = {
+      skipped: true, finished: true, testOutFailed: false, counter: () => ({ position: 1, total: 1, done: 0 }),
+      finish: async () => ({ mode: 'normal', skipped: true, passed: true, right: 0, asked: 0, score: 0, perfect: false, best: undefined, raised: false, newStep: false, sectionDone: false }),
+    } as unknown as Explore.StepRun;
+    fx.ctl.openStep = async () => fake;
     const nav = makeNav();
     view(fx, nav, 'one');
     await waitFor(() => expect(nav.replace).toHaveBeenCalled());
-    expect(nav.replace.mock.calls[0]![0]).toBe(routeTo.step(B, 'a', 'two'));
+    expect(nav.replace.mock.calls[0]![0]).toBe(routeTo.section(B, 'a'));
   });
 
   it('a load error offers Try again', async () => {
@@ -242,7 +251,7 @@ describe('StepPage', () => {
       const fx = await fixture();
       view(fx, makeNav());
       await screen.findByText(/^1 of \d+$/);
-      expect(document.querySelector('.explore-step__chev')).toBeTruthy();
+      expect(document.querySelector('.explore-stephead')).toBeTruthy();
       expect(document.querySelectorAll('[style*="width"]:not([style*="inline-size"])').length).toBe(0);
     } finally { document.documentElement.removeAttribute('dir'); }
   });

@@ -3,14 +3,18 @@ import { useTranslation } from 'react-i18next';
 import { Explore, QuizPractice } from '@bible/core/browser';
 import { appRegistry } from '../../host/appHost';
 import { getLocalizedBookName } from '../../utils/bookNames';
+import { Crumbs } from './Crumbs';
+import { ProgressRing } from './Marks';
 import { routeTo } from './routes';
 import type { ExploreNav } from './routes';
-import { PageNotFound } from './SectionPage';
+import { PageNotFound, openReadingInBible } from './SectionPage';
+import { StepCard } from './StepCard';
 import { StepEnd } from './StepEnd';
 import { StepQuestion, questionIsBlank } from './StepQuestion';
-import { StepReadingCard } from './StepReading';
+import { StudySheet } from './StudySheet';
+import type { StudyTab } from './StudySheet';
+import { stepName as nameOfStep, stepPurposeKey, useListType } from './stepNames';
 import { useQuestionLabelsR2 } from './questionLabelsR2';
-import { stepTitleKey } from './questionPrompts';
 import { useAutoAdvance } from './useAutoAdvance';
 import { useController } from './useController';
 import { useQuestionDetail, versesOfFn } from './useQuestionDetail';
@@ -24,13 +28,14 @@ type Stage =
   | { kind: 'held'; waiting: Explore.Waiting | null }
   | { kind: 'afterOthers' }
   | { kind: 'blocked' }
+  | { kind: 'finished' }
   | { kind: 'play' }
   | { kind: 'saving' }
   | { kind: 'saveFailed' }
   | { kind: 'testFailed'; right: number; total: number }
   | { kind: 'end'; outcome: Explore.StepOutcome; next: string | null; waiting: Explore.Waiting | null };
 
-/** One step: the questions, one at a time, then the end screen. The page of a step that does not exist is "not found". */
+/** One step: the opening card, the questions one at a time, then the end screen. The page of a step that does not exist is "not found". */
 export function StepPage(props: StepPageProps) {
   const { ctl, nav, badgeKey, sectionKey, stepKey, mode } = props;
   const { t } = useTranslation();
@@ -49,17 +54,12 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   const section = badge.def.sections.find((s) => s.key === sectionKey)!;
   const step = section.steps!.find((s) => s.key === stepKey)!;
   const bookName = getLocalizedBookName;
+  const badgeName = Explore.badgeTitle(badge, bookName);
   const sectionName = Explore.sectionTitle(badge, section, bookName);
-  const stepIndex = (section.steps ?? []).findIndex((s) => s.key === stepKey);
-  const [listType, setListType] = useState<'events' | 'thoughts' | undefined>(undefined);
-  useEffect(() => {
-    let live = true;
-    void ctl.sectionContent(badgeKey, sectionKey).then((c) => { if (live) setListType(c?.list?.type); }, () => undefined);
-    return () => { live = false; };
-  }, [ctl, badgeKey, sectionKey]);
-  const madeKey = Explore.titleKeyOf({ stage: step.stage, ...(step.recipe ? { recipe: step.recipe } : {}) }, listType) as { titleKey?: string };
-  const stepName = badge.strings.steps?.[`${sectionKey}/${stepKey}`]?.title
-    ?? (section.steps?.every((s) => s.fill.length === 0) && madeKey.titleKey ? t(stepTitleKey(madeKey.titleKey)) : t('explore.section.stepFallback', { n: stepIndex + 1 }));
+  const listType = useListType(ctl, badgeKey, sectionKey);
+  const stepName = nameOfStep(t, badge, section, step, listType);
+  const purposeKey = stepPurposeKey(step.stage, listType);
+  const reading = Explore.stepReading(section, step);
   const ctx = useMemo(() => waitingCtx(ctl, badgeKey, i18n?.language ?? 'en', bookName), [ctl, badgeKey, i18n?.language]);
 
   const [stage, setStage] = useState<Stage>({ kind: 'loading' });
@@ -68,37 +68,41 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   const [answered, setAnswered] = useState(false);
   const [given, setGiven] = useState<Explore.PlayAnswer | null>(null);
   const [count, setCount] = useState(0);
+  const [started, setStarted] = useState(false);
+  const [study, setStudy] = useState<{ tab: StudyTab; flagged: boolean } | null>(null);
+  const [percent, setPercent] = useState(0);
   const run = useRef<Explore.StepRun | null>(null);
   const nextBtn = useRef<HTMLButtonElement>(null);
+  const studyBtn = useRef<HTMLButtonElement>(null);
   const focusNext = useRef(false);
+  const skipIntro = useRef(false);
+  // The question the Study sheet was opened over, unanswered: it counts as answered and comes back once.
+  const studiedToken = useRef('');
   const [announce, setAnnounce] = useState('');
 
   const toSection = () => nav.go(routeTo.section(badgeKey, sectionKey));
-  const toBadge = () => nav.go(routeTo.badge(badgeKey));
   const here = (m: StepPageProps['mode']) => routeTo.step(badgeKey, sectionKey, stepKey, m);
-  // The section's steps in order, without those this language or Bible version cannot make: Previous / Next step.
-  const skipped = ctl.skippedKeys(badgeKey);
-  const order = [...(section.steps ?? [])].sort((a, z) => a.sortOrder - z.sortOrder).filter((s) => s.key === stepKey || !(skipped.has(`${sectionKey}/${s.key}`) || skipped.has(s.key)));
-  const at = order.findIndex((s) => s.key === stepKey);
-  const prevStep = at > 0 ? order[at - 1]!.key : null;
-  const nextStep = at >= 0 && at < order.length - 1 ? order[at + 1]!.key : null;
-  // A sibling step replaces this entry, so Back still goes to the page that opened the step.
-  const toStep = (key: string) => nav.replace(routeTo.step(badgeKey, sectionKey, key));
   const startOver = async () => {
     try { await ctl.startStepOver(badgeKey, sectionKey, stepKey); } catch { /* the place stays; the run goes on */ return; }
+    skipIntro.current = true;
     setAttempt((n) => n + 1);
   };
+
+  // The share toward the next star or patch, for the small circle; read again when a step ends.
+  const refreshPercent = () => { void ctl.sectionModel(badgeKey, sectionKey).then((m) => { if (m) setPercent(m.percent); }, () => undefined); };
+  useEffect(refreshPercent, [ctl, badgeKey, sectionKey]);
 
   // What comes after a step: the next open step of the section (or none), and the section's waiting line.
   const after = async (): Promise<{ next: string | null; waiting: Explore.Waiting | null }> => {
     try {
       const m = await ctl.sectionModel(badgeKey, sectionKey);
+      if (m) setPercent(m.percent);
       const next = m?.continue && m.continue.step !== stepKey ? m.continue.step : null;
       return { next, waiting: m?.waiting ?? null };
     } catch { return { next: null, waiting: null }; }
   };
 
-  // Open the run. A finished step in play mode opens as a replay; a held or not yet open one says so.
+  // Open the run. A finished step in play mode shows its card (best score, Play again); a held or not yet open one says so.
   useEffect(() => {
     let live = true;
     run.current = null;
@@ -106,14 +110,17 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
     setAnswered(false);
     setGiven(null);
     setCount(0);
+    setStarted(false);
     (async () => {
-      if (mode === 'play' && ctl.progress.steps.has(Explore.stepKey(badgeKey, sectionKey, stepKey))) { nav.replace(here('replay')); return; }
+      if (mode === 'play' && ctl.progress.steps.has(Explore.stepKey(badgeKey, sectionKey, stepKey))) { setStage({ kind: 'finished' }); return; }
       try {
         const r = await ctl.openStep(badgeKey, sectionKey, stepKey, { replay: mode === 'replay', testOut: mode === 'testout' });
         if (!live) return;
         run.current = r;
         if (r.skipped) { await finish(r, true); return; }
         if (r.finished) { await finish(r, false); return; }
+        setStarted(mode !== 'play' || r.resumed || skipIntro.current);
+        skipIntro.current = false;
         setStage({ kind: 'play' });
       } catch (e) {
         if (!live) return;
@@ -148,18 +155,17 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   useEffect(() => () => appRegistry.setBusy('explore', false), []);
 
   const r = run.current;
-  const q = playing && r ? r.current() : null;
+  const q = playing && r && started ? r.current() : null;
   const counter = r && playing ? r.counter() : null;
-  const more = playing && r?.phase === 'more';
   const token = `${count}:${q?.id ?? ''}`;
   const detail = useQuestionDetail(versesOfFn(ctl), q, token);
   const { auto, area } = useAutoAdvance({ token, question: q, answer: answered ? given : null, advance: () => advance() });
 
   // Announce the question number politely.
   useEffect(() => {
-    if (!playing || !counter) return;
-    setAnnounce(more ? t('explore.step.announceMore') : t('explore.step.announce', { n: counter.position, total: counter.total }));
-  }, [playing, count, more]);
+    if (!playing || !counter || !started) return;
+    setAnnounce(t('explore.step.announce', { n: counter.position, total: counter.total }));
+  }, [playing, count, started]);
 
   // After the answer, focus moves to Next (the feedback itself is announced by the question).
   useEffect(() => {
@@ -173,9 +179,11 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
 
   const onAnswer = (a: Explore.PlayAnswer) => {
     if (!r) return;
-    r.answer(a);
+    const studied = studiedToken.current === token;
+    const full: Explore.PlayAnswer = studied ? { ...a, studied: true } : a;
+    r.answer(full);
     setAnswered(true);
-    setGiven({ firstTry: a.firstTry });
+    setGiven(full);
     // The question's own live text goes with it when the next question comes; this region stays.
     if (a.firstTry && !q?.explain) setAnnounce(labels.announceRight);
   };
@@ -190,34 +198,54 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
   };
   const skipBroken = () => { if (!r) return; r.answer({ firstTry: false }); advance(); };
 
-  // One tap to the badge's sections or the section's steps, from anywhere in the step.
-  const crumbBack = (
-    <nav class="kth-crumbs explore-step__crumbs" aria-label={t('explore.crumbs.label')}>
-      <ol class="kth-crumbs__list">
-        <li class="kth-crumbs__item"><button type="button" class="kth-crumbs__link" data-fk="step-badge" onClick={toBadge}>{Explore.badgeTitle(badge, bookName)}</button></li>
-        <li class="kth-crumbs__item kth-crumbs__sep" aria-hidden="true">{'\u203A'}</li>
-        <li class="kth-crumbs__item"><button type="button" class="kth-crumbs__link explore-step__back" data-fk="step-section" onClick={toSection} aria-label={t('explore.step.back', { section: sectionName })}>{sectionName}</button></li>
-      </ol>
-    </nav>
-  );
-  const stepNav = order.length > 1 && at >= 0 ? (
-    <nav class="explore-step__steps" aria-label={t('explore.step.stepsNav')}>
-      <button type="button" class="kth-btn kth-btn--ghost explore-step__prev" data-fk="prev-step" disabled={!prevStep} aria-label={t('explore.step.prevStep')} title={t('explore.step.prevStep')} onClick={() => prevStep && toStep(prevStep)}>
-        <span class="explore-step__chev" aria-hidden="true">{'\u2039'}</span>
-      </button>
-      <span class="explore-step__where">{t('explore.step.stepOf', { n: at + 1, total: order.length })}</span>
-      <button type="button" class="kth-btn kth-btn--ghost explore-step__nextstep" data-fk="next-step" disabled={!nextStep} aria-label={t('explore.step.nextStep')} title={t('explore.step.nextStep')} onClick={() => nextStep && toStep(nextStep)}>
-        <span class="explore-step__chev explore-step__chev--fwd" aria-hidden="true">{'\u203A'}</span>
-      </button>
-    </nav>
-  ) : null;
-  const heading = <h1 class="kth-visually-hidden" tabIndex={-1}>{stepName}</h1>;
-  const shell = (body: preact.ComponentChildren, withSteps = true) => (
-    <div class="explore-section explore-step">
-      <div class="explore-step__head">{crumbBack}</div>
-      {withSteps ? stepNav : null}
-      {heading}
+  const openStudy = (tab: StudyTab) => {
+    // Only an open question behind the sheet is flagged: the opening card and the end screen flag nothing.
+    const flagged = playing && started && !!q && !answered;
+    if (flagged) studiedToken.current = token;
+    setStudy({ tab, flagged: flagged || studiedToken.current === token });
+  };
+  const closeStudy = () => {
+    setStudy(null);
+    requestAnimationFrame(() => studyBtn.current?.focus({ preventScroll: true }));
+  };
+  const openBible = (ranges?: Explore.VerseRange[]) => openReadingInBible({ ranges: ranges ?? reading?.ranges ?? section.ranges }, { title: stepName });
+
+  const nextLevel = Explore.nextLevel(badge.def, ctl.progress);
+  const ringKey = nextLevel && nextLevel.level >= 3 ? 'explore.step.ringGold' : nextLevel && nextLevel.level === 2 ? 'explore.step.ringSilver' : 'explore.step.ring';
+  const crumbs = [
+    { label: t('explore.crumbs.home'), route: routeTo.home() },
+    { label: badgeName, route: routeTo.badge(badgeKey) },
+    { label: sectionName, route: routeTo.section(badgeKey, sectionKey) },
+    { label: stepName },
+  ];
+  const bar = playing && started && counter ? Math.max(0, Math.min(100, Math.round((100 * counter.done) / Math.max(1, counter.total)))) : null;
+
+  const shell = (body: preact.ComponentChildren, o: { bar?: boolean } = {}) => (
+    <div class={`explore-section explore-step${o.bar ? ' explore-step--bar' : ''}`}>
+      <Crumbs items={crumbs} nav={nav} noHeading />
+      <div class="explore-stephead">
+        <ProgressRing percent={percent} label={t(ringKey, { name: badgeName, percent })} />
+        <div class="explore-stephead__names">
+          <span class="explore-stephead__section">{sectionName}</span>
+          <h1 class="explore-stephead__step" tabIndex={-1}>{stepName}</h1>
+        </div>
+        <button type="button" class="kth-btn explore-stephead__study" ref={studyBtn} data-fk="study" onClick={() => openStudy('passage')}>{t('explore.step.study')}</button>
+      </div>
+      {bar !== null && counter ? (
+        <div class="explore-stepprogress">
+          <div class="explore-stepbar" role="progressbar" aria-label={t('explore.step.barLabel', { n: counter.position, total: counter.total })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={bar}>
+            <span class="explore-stepbar__fill" style={{ inlineSize: `${bar}%` }} />
+          </div>
+          <span class="explore-stepprogress__count">{t('explore.step.of', { n: counter.position, total: counter.total })}</span>
+        </div>
+      ) : null}
       {body}
+      {study ? (
+        <StudySheet
+          ctl={ctl} badgeKey={badgeKey} sectionKey={sectionKey} stepKey={stepKey} title={`${t('explore.study.title')}: ${sectionName}`}
+          initialTab={study.tab} comesBack={study.flagged} onClose={closeStudy} onOpenBible={openBible}
+        />
+      ) : null}
     </div>
   );
   const message = (text: string, role: 'status' | 'alert' = 'status', actions?: preact.ComponentChildren) => shell(
@@ -226,20 +254,27 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
       <div class="explore-section__row">{actions}<button type="button" class="kth-btn" onClick={toSection}>{t('explore.step.toSection')}</button></div>
     </div>,
   );
+  const card = (o: { reason?: string; best?: number; perfect?: boolean; start?: () => void; again?: () => void; know?: boolean }) => (
+    <StepCard
+      purpose={purposeKey ? t(purposeKey) : null} reading={reading}
+      {...(o.reason ? { reason: o.reason } : {})} {...(o.best !== undefined ? { best: o.best } : {})} {...(o.perfect ? { perfect: true } : {})}
+      {...(o.start ? { onStart: o.start } : {})} {...(o.again ? { onPlayAgain: o.again } : {})}
+      {...(o.know ? { onKnow: () => nav.replace(here('testout')) } : {})}
+      onReadHere={() => openStudy('passage')} onOpenBible={() => openBible()}
+    />
+  );
 
   switch (stage.kind) {
     case 'loading': return shell(<p role="status" class="explore-section__note">{t('explore.step.loading')}</p>);
     case 'saving': return shell(<p role="status" class="explore-section__note">{t('explore.step.loading')}</p>);
     case 'error': return message(t('explore.step.loadError'), 'alert', <button type="button" class="kth-btn kth-btn--primary" onClick={() => setAttempt((n) => n + 1)}>{t('explore.step.retry')}</button>);
     case 'saveFailed': return message(t('explore.step.saveFailed'), 'alert');
-    case 'afterOthers': return message(t('explore.section.checkAfterOthers'));
-    case 'held': return shell(
-      <div class="explore-section__card">
-        <h2 class="explore-end__title">{t('explore.step.heldTitle')}</h2>
-        {stage.waiting ? <p role="status">{waitingText(t, stage.waiting, ctx)}</p> : null}
-        <div class="explore-section__row"><button type="button" class="kth-btn kth-btn--primary" onClick={toSection}>{t('explore.step.toSection')}</button></div>
-      </div>,
-    );
+    case 'afterOthers': return shell(card({ reason: t('explore.section.checkAfterOthers') }));
+    case 'held': return shell(card({ reason: stage.waiting ? waitingText(t, stage.waiting, ctx) : t('explore.step.heldTitle') }));
+    case 'finished': {
+      const best = Explore.bestStepScore(badgeKey, sectionKey, stepKey, ctl.progress);
+      return shell(card({ ...(best !== undefined ? { best, perfect: Explore.isPerfect(best) } : {}), again: () => nav.replace(here('replay')) }));
+    }
     case 'blocked': return message(t('explore.step.testoutBlocked'), 'status', <button type="button" class="kth-btn kth-btn--primary" onClick={() => nav.replace(here('play'))}>{t('explore.step.playStep')}</button>);
     case 'testFailed': return shell(
       <div class="explore-section__card" role="status">
@@ -259,30 +294,21 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
           onPlayAgain={() => (mode === 'replay' ? setAttempt((n) => n + 1) : nav.replace(here('replay')))}
           onSection={toSection}
         />,
-        false,
       );
     }
     case 'play': break;
   }
 
-  if (!r || !q || !counter) return shell(<p role="status" class="explore-section__note">{t('explore.step.loading')}</p>);
-  // Distinct questions answered over the fixed total: a returning question never moves the bar back.
-  const pct = Math.max(0, Math.min(100, Math.round((100 * counter.done) / Math.max(1, counter.total))));
-  const info = r.info();
-  const canKnow = mode === 'play' && counter.position === 1 && !answered && !!info?.own && !r.resumed && count === 0 && ctl.canTestOut(badgeKey, sectionKey, stepKey);
+  if (!r) return shell(<p role="status" class="explore-section__note">{t('explore.step.loading')}</p>);
+  if (!started) {
+    return shell(card({ start: () => setStarted(true), know: mode === 'play' && ctl.canTestOut(badgeKey, sectionKey, stepKey) }));
+  }
+  if (!q || !counter) return shell(<p role="status" class="explore-section__note">{t('explore.step.loading')}</p>);
   const blank = questionIsBlank(q);
+  const barShown = answered && !auto;
 
-  return (
-    <div class="explore-section explore-step">
-      <div class="explore-step__head">
-        {crumbBack}
-        <span class="explore-step__count">{t('explore.step.of', { n: counter.position, total: counter.total })}</span>
-      </div>
-      {stepNav}
-      {heading}
-      <div class="explore-stepbar" role="progressbar" aria-label={t('explore.step.barLabel', { n: counter.position, total: counter.total })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-        <span class="explore-stepbar__fill" style={{ inlineSize: `${pct}%` }} />
-      </div>
+  return shell(
+    <>
       <p class="kth-visually-hidden" role="status" aria-live="polite">{announce}</p>
       {mode === 'replay' ? <p class="explore-section__note explore-step__note">{t('explore.step.replayNote')}</p> : null}
       {mode === 'testout' ? <p class="explore-section__note explore-step__note">{t('explore.step.testoutNote')}</p> : null}
@@ -292,8 +318,6 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
           <button type="button" class="kth-btn kth-btn--ghost" data-fk="start-over" onClick={() => void startOver()}>{t('explore.step.startOver')}</button>
         </div>
       ) : null}
-      {more ? <p class="explore-step__phase" data-fk="more">{t('explore.step.moreOnPart')}</p> : null}
-      {mode !== 'testout' && counter.position === 1 && count === 0 && !answered && !r.resumed ? <StepReadingCard section={section} step={step} title={stepName} /> : null}
       <div class="explore-section__card explore-player" ref={area}>
         {blank ? (
           <div class="explore-section__missing">
@@ -308,15 +332,13 @@ function StepBody({ ctl, nav, badgeKey, sectionKey, stepKey, mode }: StepPagePro
             onFeedbackShown={() => { focusNext.current = true; }}
           />
         )}
-        {canKnow && !blank ? (
-          <div class="explore-step__know"><button type="button" class="kth-btn kth-btn--ghost" data-fk="know" onClick={() => nav.replace(here('testout'))}>{t('explore.step.knowIt')}</button></div>
-        ) : null}
       </div>
-      {answered && !auto ? (
+      {barShown ? (
         <div class="explore-bar">
           <button type="button" class="kth-btn kth-btn--primary explore-bar__main" ref={nextBtn} data-fk="next" onClick={advance}>{t('explore.step.next')}</button>
         </div>
       ) : null}
-    </div>
+    </>,
+    { bar: barShown },
   );
 }

@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
 import { Explore } from '@bible/core/browser';
+import { ProgressBar } from '@bible/ui';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { stepTitleKey } from './questionPrompts';
 import { Crumbs } from './Crumbs';
+import { Mark } from './Marks';
+import type { MarkState } from './Marks';
 import { routeTo } from './routes';
 import type { ExploreNav } from './routes';
-import { PerfectMark, StepStateMark } from './StepMarks';
-import { StepSheet } from './StepSheet';
+import { stepPurposeKey } from './stepNames';
+import { PerfectMark } from './StepMarks';
 import { StepReadingLine } from './StepReading';
+import { StudySheet } from './StudySheet';
 import { useController } from './useController';
 import { VersionPicker } from './VersionPicker';
 import { waitingCtx, waitingText } from './waitingText';
@@ -18,14 +22,15 @@ export interface SectionStepsProps {
   nav: ExploreNav;
   badgeKey: string;
   sectionKey: string;
-  /** Open the suggested reading in the Bible. */
-  onOpenBible: () => void;
+  /** Open the given verses (default: the suggested reading) in the Bible. */
+  onOpenBible: (ranges?: Explore.VerseRange[]) => void;
 }
 
+const markOf = (s: Explore.StepItem['state']): MarkState => (s === 'done' ? 'done' : s === 'inProgress' ? 'partly' : s === 'open' ? 'todo' : 'waiting');
+
 /**
- * A section with steps (design section 7): the steps under their five stage headings, each with its mark and
- * best score, the Continue button at the bottom, the review line when due. Skipped steps (this language or Bible
- * version cannot make them) stay in the list, muted, as "Not available in this language yet".
+ * A section with steps: what is needed and how far along, Study and Open in Bible, then every step in order with its mark,
+ * purpose, reading and score. Every row opens (a waiting one says why); Continue sits at the bottom.
  */
 export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: SectionStepsProps) {
   const { t, i18n } = useTranslation();
@@ -36,7 +41,7 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
   const [model, setModel] = useState<Explore.SectionModel | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [sheet, setSheet] = useState<string | null>(null);
+  const [study, setStudy] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -57,7 +62,6 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
     { label: badgeName, route: routeTo.badge(badgeKey) },
     { label: title },
   ];
-  // A written title first (the know steps); the later steps of the app-made model are named by the app's own strings.
   const stepTitle = (key: string, n: number): string => {
     const written = badge.strings.steps?.[`${sectionKey}/${key}`]?.title;
     if (written) return written;
@@ -93,86 +97,63 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
   const flat = model.stages.flatMap((g) => g.steps);
   const numberOf = (key: string) => flat.findIndex((s) => s.key === key) + 1;
   const playable = flat.filter((s) => s.state !== 'skipped');
-  const allPlayed = playable.length > 0 && playable.every((s) => s.best !== undefined);
+  const total = playable.length || model.stepsTotal;
+  const done = model.state === 'done' ? total : Math.min(total, model.stepsDone);
   const cont = model.continue ? flat.find((s) => s.key === model.continue!.step) : undefined;
-  const resume = model.resume && model.continue?.resume && model.resume.step === model.continue.step ? model.resume : null;
   const waitReview = model.waiting && (model.waiting.kind === 'reviewNotDue' || model.waiting.kind === 'reviewReady') ? model.waiting : null;
-  const sheetItem = sheet ? flat.find((s) => s.key === sheet) : undefined;
 
-  // A section that opens after another can still be looked through; its steps wait, and the page says why.
   const sum = Explore.summarize(badge.def, ctl.progress);
   const lockedBy = Explore.isLocked(badge.def, section, sum) ? section.after.find((a) => a.locked && sum.sections.get(a.section)?.state !== 'done') : undefined;
   const stepDef = (key: string) => section.steps?.find((x) => x.key === key);
 
-  const open = (s: Explore.StepItem) => {
-    if (s.state === 'done') setSheet(s.key); else nav.go(routeTo.step(badgeKey, sectionKey, s.key));
-  };
-
   const row = (s: Explore.StepItem) => {
-    const name = stepTitle(s.key, numberOf(s.key));
-    const meta = (
-      <span class="explore-steprow__meta">
-        {s.state === 'inProgress' && s.resume ? <span class="explore-steprow__part" data-part={`${s.resume.position}/${s.resume.total}`}>{t('explore.section.partDone', { n: s.resume.position, total: s.resume.total })}</span> : null}
-        {s.best !== undefined ? <span class="explore-steprow__best">{t('explore.section.bestScore', { score: s.best })}</span> : null}
-        {s.perfect ? <PerfectMark /> : null}
-      </span>
-    );
+    const n = numberOf(s.key);
+    const def = stepDef(s.key);
+    const purpose = stepPurposeKey(s.stage, s.titleKey === 'orderThoughts' ? 'thoughts' : undefined);
     const note = s.state === 'skipped' ? t('explore.section.stepMark.skipped')
       : s.state === 'afterOthers' ? t('explore.section.checkAfterOthers')
         : s.state === 'held' && model.waiting?.kind === 'thirdSection' ? waitingText(t, model.waiting, ctx) : null;
-    const inner = (
-      <>
-        <StepStateMark state={s.state} />
-        <span class="explore-steprow__title">{name}</span>
-        {stepDef(s.key) ? <StepReadingLine section={section} step={stepDef(s.key)!} /> : null}
-        {meta}
-        {note ? <span class="explore-steprow__note">{note}</span> : null}
-      </>
-    );
-    const idle = !!lockedBy || s.state === 'skipped' || s.state === 'afterOthers' || s.state === 'held';
+    const part = s.state === 'inProgress' && s.resume ? s.resume : null;
     return (
       <li key={s.key} class={`explore-steprow explore-steprow--${s.state}`}>
-        {idle
-          ? <div class="explore-steprow__body">{inner}</div>
-          : <button type="button" class="explore-steprow__body explore-steprow__btn" data-step={s.key} onClick={() => open(s)}>{inner}</button>}
+        <button type="button" class="explore-steprow__body explore-steprow__btn" data-step={s.key} onClick={() => nav.go(routeTo.step(badgeKey, sectionKey, s.key))}>
+          <span class="explore-steprow__mark"><Mark state={markOf(s.state)} share={part ? part.position / Math.max(1, part.total) : 0} size={28} /></span>
+          <span class="explore-steprow__main">
+            {s.stage === 'know' ? <span class="explore-steprow__label">{t('explore.section.closerLabel')}</span> : null}
+            <span class="explore-steprow__title"><span class="explore-steprow__no" aria-hidden="true">{n}.</span> {stepTitle(s.key, n)}</span>
+            {purpose ? <span class="explore-steprow__purpose">{t(purpose)}</span> : null}
+            {def ? <StepReadingLine section={section} step={def} /> : null}
+            {note ? <span class="explore-steprow__note">{note}</span> : null}
+          </span>
+          <span class="explore-steprow__meta">
+            {part ? <span class="explore-steprow__part" data-part={`${part.position}/${part.total}`}>{t('explore.step.of', { n: part.position, total: part.total })}</span> : null}
+            {s.best !== undefined ? <span class="explore-steprow__best">{t('explore.section.bestScore', { score: s.best })}</span> : null}
+            {s.perfect ? <PerfectMark /> : null}
+          </span>
+        </button>
       </li>
     );
   };
 
-  const sizeLine = t('explore.section.sizeLine', { minutes: model.minutes, count: model.stepsTotal });
-  const continueLabel = cont
-    ? resume ? t('explore.section.resumeOffer', { step: numberOf(cont.key), position: Math.min(resume.total, resume.position + 1), total: resume.total })
-      : t('explore.section.continueStep', { title: stepTitle(cont.key, numberOf(cont.key)) })
-    : null;
+  const continueLabel = cont ? t('explore.section.continueStep', { title: stepTitle(cont.key, numberOf(cont.key)) }) : null;
+  const reading = Explore.readingRef(section, bookName);
 
   return (
     <div class="explore-section explore-section--steps">
       {head}
-      <div class="explore-advice">
-        <span class="explore-advice__text"><b>{t('explore.section.suggestedReading')}</b> {Explore.readingRef(section, bookName)}</span>
-        <button type="button" class="kth-btn" onClick={onOpenBible}>{t('explore.section.openInBible')}</button>
+      <p class="explore-section__ref explore-small explore-muted">{reading}</p>
+      <div class="explore-section__need" role="group" aria-label={t('explore.section.listLabel')}>
+        {model.state === 'done'
+          ? <p class="explore-section__needline"><b>{t('explore.badge.done')}</b></p>
+          : <p class="explore-section__needline"><b>{t('explore.section.needsAll', { total, done })}</b></p>}
+        <ProgressBar value={total ? (done / total) * 100 : 0} label={t('explore.section.needsAll', { total, done })} />
+        {model.best !== undefined ? <p class="explore-small explore-muted">{t('explore.section.sectionBest', { score: model.best })} {model.perfect ? <PerfectMark /> : null}</p> : null}
       </div>
-      <div class="explore-section__row explore-section__sizeline">
-        <span>{sizeLine}</span>
-        <button type="button" class="kth-btn" data-fk="about" onClick={() => nav.go(routeTo.aboutOnSection(badgeKey, sectionKey))}>{t('explore.section.about')}</button>
+      <div class="explore-section__row">
+        <button type="button" class="kth-btn explore-btn" data-fk="study" onClick={() => setStudy(true)}>{t('explore.section.study')}</button>
+        <button type="button" class="kth-btn explore-btn" data-fk="open-bible" onClick={() => onOpenBible()}>{t('explore.section.openInBible')}</button>
       </div>
-      {allPlayed && model.best !== undefined ? (
-        <p class="explore-section__score">{t('explore.section.sectionBest', { score: model.best })} {model.perfect ? <PerfectMark /> : null}</p>
-      ) : flat.some((s) => s.best !== undefined) ? (
-        <p class="explore-section__note">{t('explore.section.bestSoFar')}</p>
-      ) : null}
-      {model.newStepsReady ? (
-        <div class="explore-section__card" role="status">
-          <b>{t('explore.section.newSteps')}</b>
-          <p class="explore-section__note">{t('explore.section.newStepsNote')}</p>
-        </div>
-      ) : null}
-      {model.stages.map((g) => (
-        <section key={g.stage} class="explore-stage" aria-labelledby={`explore-stage-${g.stage}`}>
-          <h2 class="explore-stage__title" id={`explore-stage-${g.stage}`}>{t(`explore.section.stage.${g.stage}`)}</h2>
-          <ul class="explore-steplist">{g.steps.map(row)}</ul>
-        </section>
-      ))}
+      <ol class="explore-steplist" aria-label={t('explore.section.listLabel')}>{flat.map(row)}</ol>
       {waitReview ? (
         <div class="explore-section__card explore-reviewline">
           <p>{waitingText(t, waitReview, ctx)}</p>
@@ -188,12 +169,10 @@ export function SectionSteps({ ctl, nav, badgeKey, sectionKey, onOpenBible }: Se
           <button type="button" class="kth-btn kth-btn--primary explore-bar__main" data-fk="continue" onClick={() => nav.go(routeTo.step(badgeKey, sectionKey, cont.key))}>{continueLabel}</button>
         </div>
       ) : null}
-      {sheetItem ? (
-        <StepSheet
-          title={stepTitle(sheetItem.key, numberOf(sheetItem.key))}
-          {...(sheetItem.best !== undefined ? { best: sheetItem.best } : {})} perfect={sheetItem.perfect}
-          onClose={() => setSheet(null)}
-          onPlayAgain={() => { setSheet(null); nav.go(routeTo.step(badgeKey, sectionKey, sheetItem.key, 'replay')); }}
+      {study ? (
+        <StudySheet
+          ctl={ctl} badgeKey={badgeKey} sectionKey={sectionKey} title={`${t('explore.study.title')}: ${title}`}
+          onClose={() => setStudy(false)} onOpenBible={(ranges) => onOpenBible(ranges)}
         />
       ) : null}
     </div>

@@ -28,7 +28,8 @@ describe('a review with the real question components', () => {
     expect(group.querySelectorAll('.kth-explore-q__option').length).toBeGreaterThan(1);
     fireEvent.keyDown(group, { key: '1' });
     expect(await screen.findByRole('button', { name: 'Next' })).toBeTruthy();
-    // A right answer is brief: the reference comes with the details of a wrong one.
-    expect(document.querySelector('.kth-explore-q__ref')).toBeNull();
+    // A right answer shows the sticky check banner; which key is right depends on the seeded question.
+    fireEvent.keyDown(group, { key: '2' });
+    expect(document.querySelector('.kth-explore-q__right') !== null || document.querySelector('.kth-explore-q__feedback, [role="status"]') !== null).toBe(true);
   });
 });

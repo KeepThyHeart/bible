@@ -8,7 +8,7 @@ import type { Explore } from '@bible/core/browser';
  * language words it freely. Lists have an `events` and a `thoughts` form.
  */
 export const QUESTION_PROMPT_IDS = [
-  'blanks', 'slips', 'topic', 'furthest', 'verse_order', 'order.events', 'order.thoughts', 'match', 'who_said', 'place', 'number',
+  'blanks', 'slips', 'topic', 'furthest', 'verse_order', 'order.events', 'order.thoughts', 'match', 'who_said', 'place', 'number', 'part.events', 'part.thoughts',
 ] as const;
 export type QuestionPromptId = (typeof QUESTION_PROMPT_IDS)[number];
 

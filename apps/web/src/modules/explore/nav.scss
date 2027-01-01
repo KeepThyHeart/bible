@@ -1,0 +1,132 @@
+// Explore: the breadcrumb, the marks, Home, the badge's "what it needs", the step head and opening card, and the Study sheet.
+// Tokens and logical properties only; phone first.
+
+// One line. The earlier crumbs keep their words; the last is cut with an ellipsis. Links are at least 40px high.
+.explore-crumbs { min-inline-size: 0; flex: 1 1 14rem; }
+.explore-crumbs .explore-crumbs__list { display: flex; flex-wrap: nowrap; align-items: center; gap: 0; margin: 0; padding: 0; list-style: none; min-inline-size: 0; overflow: hidden; }
+.explore-crumbs .explore-crumbs__item { display: flex; flex: 0 0 auto; align-items: center; min-inline-size: 0; gap: 0; }
+.explore-crumbs .explore-crumbs__item--last { flex: 1 1 0; }
+.explore-crumbs .explore-crumbs__link {
+  min-block-size: 40px; padding-block: 0; padding-inline: 6px; border: 0; border-radius: 6px; background: none;
+  font: inherit; font-size: 0.9rem; color: var(--kth-accent); white-space: nowrap; cursor: pointer;
+  &:hover { background: var(--kth-bg-hover); }
+  &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: -2px; }
+}
+.explore-crumbs .explore-crumbs__sep { flex: 0 0 auto; color: var(--kth-text-muted); padding-inline: 1px; }
+.explore-crumbs .explore-crumbs__current {
+  display: block; margin: 0; padding-inline: 6px; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 0.95rem; font-weight: 700; line-height: 40px;
+  &:focus { outline: 0; }
+}
+
+// Marks: green disc with a check is finished and nothing else is green; blue ring filled by its share is partly done;
+// an empty grey ring has not begun; a dashed grey ring waits.
+.explore-mark { display: inline-grid; place-items: center; flex: none; svg { display: block; } }
+.explore-mark__disc { fill: var(--kth-success); }
+.explore-mark__tick { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.explore-mark__ring { fill: none; stroke: var(--kth-text-muted); stroke-width: 2.5; }
+.explore-mark__ring--dash { stroke-dasharray: 4 3; }
+.explore-mark--partly .explore-mark__ring { stroke: var(--kth-info, var(--kth-accent)); stroke-width: 3; }
+.explore-mark__pie { fill: none; stroke: var(--kth-info, var(--kth-accent)); stroke-width: 13; }
+.explore-ring { flex: none; display: block; }
+.explore-ring__track { fill: none; stroke: var(--kth-border-strong); stroke-width: 4; }
+.explore-ring__fill { fill: none; stroke: var(--kth-info, var(--kth-accent)); stroke-width: 4; stroke-linecap: round; }
+
+// Home
+.explore-continue {
+  display: grid; gap: 4px; inline-size: 100%; min-block-size: 72px; padding: 16px 20px; box-sizing: border-box;
+  border: 0; border-radius: 12px; background: var(--kth-accent); color: var(--kth-accent-text); font: inherit; text-align: start; cursor: pointer;
+  &:hover { background: var(--kth-accent-hover); }
+  &:focus-visible { outline: 3px solid var(--kth-focus); outline-offset: 2px; }
+  &__main { font-size: 1.2rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  &__second { font-size: 0.95rem; opacity: 0.92; }
+}
+.explore-waiting { padding: 12px 14px; border: 1px solid var(--kth-border-strong); border-radius: 10px; background: var(--kth-surface); }
+.explore-reviews {
+  display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
+  padding: 10px 14px; border: 1px solid var(--kth-border-strong); border-radius: 10px; background: var(--kth-surface);
+}
+.explore-tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); }
+.explore-tilecell { display: flex; min-inline-size: 0; }
+.explore-tile {
+  display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 14px; align-items: center; inline-size: 100%; min-block-size: 112px; box-sizing: border-box;
+  padding: 12px 14px; border: 1px solid var(--kth-border); border-radius: 12px; background: var(--kth-surface); color: inherit; font: inherit; text-align: start; cursor: pointer;
+  &:hover { border-color: var(--kth-accent); }
+  &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: 2px; }
+  &__body { display: grid; gap: 6px; min-inline-size: 0; .kth-progress { inline-size: 100%; } }
+  &__name { font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; }
+}
+
+// Badge page: what earns the patch, and how far along
+.explore-need { display: grid; gap: 8px; min-inline-size: 0; inline-size: 100%; }
+.explore-need__sentence { font-size: 1.05rem; }
+.explore-need__done { font-size: 1.15rem; }
+.explore-need__lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; color: var(--kth-text-muted); }
+.explore-btn--big { min-block-size: 52px; padding-inline: 20px; font-size: 1.05rem; }
+.explore-tag {
+  display: inline-block; padding-block: 1px; padding-inline: 8px; border: 1px solid var(--kth-border-strong); border-radius: 999px; font-size: 0.78rem; font-weight: 700; color: var(--kth-text-muted);
+  &--needed { border-color: var(--kth-info, var(--kth-accent)); color: var(--explore-part-ink, var(--kth-accent)); }
+}
+.explore-others { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.explore-section__need { display: grid; gap: 8px; }
+.explore-section__needline { margin: 0; font-size: 1.05rem; }
+
+// Step: the head (circle, names, Study), the bar, and the opening card
+.explore-stephead { display: flex; align-items: center; gap: var(--kth-space-3); min-inline-size: 0; }
+.explore-stephead__names { flex: 1 1 auto; display: grid; min-inline-size: 0; }
+.explore-stephead__section { font-size: 0.8rem; color: var(--kth-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explore-stephead__step { margin: 0; font-size: 1.2rem; line-height: 1.2; overflow-wrap: anywhere; &:focus { outline: 0; } }
+.explore-stephead__study { flex: none; }
+.explore-stepprogress { display: flex; align-items: center; gap: var(--kth-space-3); }
+.explore-stepprogress__count { flex: none; font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.explore-stepcard { gap: var(--kth-space-3); p { margin: 0; } }
+.explore-stepcard__purpose { font-size: 1.1rem; }
+.explore-stepcard__reason { color: var(--kth-text-muted); font-weight: 600; }
+.explore-stepcard__read { display: grid; gap: var(--kth-space-2); padding: var(--kth-space-2) var(--kth-space-3); border: 1px dashed var(--kth-border-strong); border-radius: var(--kth-radius); }
+.explore-stepcard__readbtns { display: flex; flex-wrap: wrap; gap: var(--kth-space-2); }
+.explore-end__check { display: flex; justify-content: center; }
+.explore-end__again { color: var(--kth-text-muted); }
+
+// The right-answer banner sticks to the bottom edge of the page; above the Next bar when that shows too.
+.explore-step { padding-block-end: var(--kth-space-5, 40px); }
+.explore-step--bar { --explore-bar-h: calc(44px + 2 * var(--kth-space-2) + 1px + env(safe-area-inset-bottom, 0px)); }
+.explore-step .kth-explore-q__right { inset-block-end: calc(var(--explore-bottom-offset, 0px) - var(--explore-pad-end, 0px) + var(--explore-bar-h, 0px)); }
+
+// Study sheet
+.explore-study-sheet { block-size: 90dvh; }
+.explore-study { display: grid; gap: var(--kth-space-3); min-inline-size: 0; padding: var(--kth-space-3); }
+.explore-study__comes { margin: 0; color: var(--kth-text-muted); font-size: 0.9rem; }
+.explore-study__tabs { display: flex; gap: 4px; border-block-end: 1px solid var(--kth-border); }
+.explore-study__tab {
+  flex: 1 1 0; min-block-size: 44px; padding-inline: var(--kth-space-2); border: 0; border-block-end: 3px solid transparent; background: none; font: inherit; font-weight: 600; color: var(--kth-text-muted); cursor: pointer;
+  &--on { color: var(--kth-text); border-block-end-color: var(--kth-accent); }
+  &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: -2px; }
+}
+.explore-study__note { margin: 0; color: var(--kth-text-muted); }
+.explore-study__gh { margin: 0 0 var(--kth-space-1); font-size: 1rem; }
+.explore-study__group { display: grid; gap: var(--kth-space-1); margin-block-end: var(--kth-space-3); }
+.explore-study__lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.explore-study__line {
+  display: grid; gap: 2px; inline-size: 100%; min-block-size: 44px; padding: var(--kth-space-2) var(--kth-space-3); border: 0; border-radius: var(--kth-radius); background: var(--kth-bg-subtle); color: inherit; font: inherit; text-align: start; cursor: pointer;
+  &[aria-expanded='true'] { background: var(--kth-accent-soft); }
+  &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: -2px; }
+}
+.explore-study__lineref { font-size: 0.8rem; color: var(--kth-text-muted); }
+.explore-study__under { padding-block: var(--kth-space-2); padding-inline: var(--kth-space-3); border-inline-start: 3px solid var(--kth-accent-soft); }
+.explore-study__verses { display: grid; gap: var(--kth-space-2); }
+.explore-study__verse { margin: 0; line-height: 1.65; }
+.explore-study__num { color: var(--kth-text-muted); font-size: 0.72em; font-weight: 700; }
+.explore-fold { border: 1px solid var(--kth-border); border-radius: var(--kth-radius); margin-block-end: var(--kth-space-2); }
+.explore-fold__h { margin: 0; font-size: 1rem; }
+.explore-fold__btn {
+  display: flex; flex-wrap: wrap; gap: 2px var(--kth-space-2); align-items: baseline; inline-size: 100%; min-block-size: 44px; padding: var(--kth-space-2) var(--kth-space-3); border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+  &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: -2px; }
+}
+.explore-fold__title { font-weight: 600; }
+.explore-fold__sub { font-size: 0.85rem; color: var(--kth-text-muted); }
+.explore-fold__body { padding: var(--kth-space-2) var(--kth-space-3) var(--kth-space-3); }
+.explore-study__foot {
+  position: sticky; inset-block-end: 0; display: flex; flex-wrap: wrap; gap: var(--kth-space-2); align-items: center; justify-content: space-between;
+  padding-block: var(--kth-space-2); background: var(--kth-surface); border-block-start: 1px solid var(--kth-border);
+}
+.explore-study__version { font-size: 0.85rem; color: var(--kth-text-muted); }

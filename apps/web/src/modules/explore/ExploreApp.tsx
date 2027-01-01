@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
-import { formatAppLink, parseAppLink } from '@bible/core/browser';
 import { loadNamespace } from '../../i18n';
 import { appRegistry } from '../../host/appHost';
 import './explore.scss';
@@ -16,11 +15,10 @@ import { StepPage } from './StepPage';
 import { TestingBar } from './TestingBar';
 import { TestingPage } from './TestingPage';
 import { exploreSeedFromUrl, getExploreController } from './exploreService';
+import { createExploreNav, routeFromHash } from './exploreNav';
 import { parentRoute, parseRoute, routeTo } from './routes';
-import type { ExploreNav, ExploreRoute } from './routes';
+import type { ExploreRoute } from './routes';
 import { useController } from './useController';
-
-const SEGMENT = 'explore';
 
 /** The control that opened each route, so going back puts focus on it again (not on the heading). */
 const openedBy = new Map<string, string>();
@@ -28,21 +26,6 @@ function rememberFocus(route: string): void {
   const el = ((window.event?.target as Element | null | undefined)?.closest?.('[data-fk]')) ?? document.activeElement?.closest?.('[data-fk]');
   const fk = el?.getAttribute('data-fk');
   if (fk) openedBy.set(route, fk);
-}
-
-/** The Explore route in the URL (`#/@explore/<route>`), or null when another app owns the hash. */
-function routeFromHash(): string | null {
-  const link = parseAppLink(window.location.hash);
-  return link && link.segment === SEGMENT ? link.route : null;
-}
-
-function writeRoute(route: string, mode: 'push' | 'replace'): void {
-  const url = formatAppLink(SEGMENT, route);
-  try {
-    if (mode === 'push') history.pushState(null, '', url); else history.replaceState(null, '', url);
-  } catch {
-    window.location.hash = url.slice(1);
-  }
 }
 
 /**
@@ -66,44 +49,21 @@ export function ExploreApp() {
   const load = useCallback(() => { void ctl.load(i18n.language || 'en'); }, [ctl, i18n.language]);
   useEffect(() => { load(); }, [load]);
 
+  const nav = useMemo(() => createExploreNav({
+    setRoute,
+    beforeGo(here, r, up) {
+      rememberFocus(here);
+      if (!up) openedBy.delete(r); // a fresh visit to a page: its heading takes focus, not an old card
+    },
+  }), []);
+
   // Follow the URL while Explore owns the hash.
   useEffect(() => {
-    const sync = () => { const r = routeFromHash(); if (r !== null) setRoute(r); };
+    const sync = () => { nav.onHistory(); const r = routeFromHash(); if (r !== null) setRoute(r); };
     window.addEventListener('popstate', sync);
     window.addEventListener('hashchange', sync);
-    return () => { window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync); };
-  }, []);
-
-  // The routes visited in this Explore session, so "up" can use the browser's Back instead of piling entries.
-  const stack = useRef<string[]>([routeFromHash() ?? '']);
-  useEffect(() => {
-    const track = () => {
-      const r = routeFromHash();
-      if (r === null) return;
-      const at = stack.current.lastIndexOf(r);
-      stack.current = at >= 0 ? stack.current.slice(0, at + 1) : [r];
-    };
-    window.addEventListener('popstate', track);
-    return () => window.removeEventListener('popstate', track);
-  }, []);
-
-  const nav = useMemo<ExploreNav>(() => ({
-    go(r) {
-      const here = routeFromHash() ?? '';
-      rememberFocus(here);
-      const up = parentRoute(parseRoute(here)) === r;
-      if (!up) openedBy.delete(r); // a fresh visit to a page: its heading takes focus, not an old card
-      const s = stack.current;
-      if (s.length >= 2 && s[s.length - 2] === r) { history.back(); return; } // up one level: Back
-      // Any other way up the breadcrumb replaces the entry, so System Back never goes back down.
-      for (let p: string | null = parentRoute(parseRoute(here)); p !== null; p = parentRoute(parseRoute(p))) {
-        if (p === r) { writeRoute(r, 'replace'); s[s.length - 1] = r; setRoute(r); window.scrollTo?.(0, 0); return; }
-      }
-      writeRoute(r, 'push'); s.push(r); setRoute(r); window.scrollTo?.(0, 0);
-    },
-    replace(r) { writeRoute(r, 'replace'); stack.current[stack.current.length - 1] = r; setRoute(r); window.scrollTo?.(0, 0); },
-    back() { history.back(); },
-  }), []);
+    return () => { window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync); nav.dispose(); };
+  }, [nav]);
 
   // Coming back to a page: focus the card that was opened from it (the page heading took focus first).
   useEffect(() => {

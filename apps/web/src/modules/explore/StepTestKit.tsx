@@ -1,5 +1,5 @@
 /** Helpers for the step and section tests: the real English catalog as `t`, a controller over the core fixture, and ways to answer a question. */
-import { fireEvent, screen } from '@testing-library/preact';
+import { fireEvent, screen, waitFor } from '@testing-library/preact';
 import { vi } from 'vitest';
 import { Explore } from '@bible/core/browser';
 import en from '../../locales/en/explore.json';
@@ -49,6 +49,11 @@ export async function fixture(o: Parameters<typeof harness>[0] = {}): Promise<Ha
   const orig = h.ctl.openStep.bind(h.ctl);
   h.ctl.openStep = async (...a: Parameters<typeof orig>) => { const r = await orig(...a); runs.push(r); return r; };
   return Object.assign(h, { runs });
+}
+
+/** Press Start on the opening card as soon as it shows, as a person does before the first question. */
+export function autoStart(): void {
+  void waitFor(() => screen.getByRole('button', { name: 'Start' }), { timeout: 1500 }).then((b) => { fireEvent.click(b); }, () => undefined);
 }
 
 const keyTarget = (): Element => {

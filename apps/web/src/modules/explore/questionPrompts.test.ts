@@ -5,6 +5,7 @@ import { EXTRA_PROMPT_IDS, QUESTION_PROMPT_IDS, STEP_TITLE_KEYS, lookupPrompt, p
 import { realT } from './StepTestKit';
 import type { ChoicePlay } from '../../../../../packages/core/src/Explore/play';
 
+const NEW_IDS: readonly string[] = ['part.events', 'part.thoughts'];
 const dir = join(__dirname, '../../locales');
 const get = (o: unknown, path: string[]): unknown => path.reduce<any>((a, k) => (a == null ? a : a[k]), o);
 const catalog = (l: string) => JSON.parse(readFileSync(join(dir, l, 'explore.json'), 'utf8'));
@@ -23,7 +24,8 @@ describe('question prompts', () => {
   it('every locale has every prompt and step title, with no first person', () => {
     for (const l of readdirSync(dir).filter((x) => { try { catalog(x); return true; } catch { return false; } })) {
       const c = catalog(l);
-      for (const id of QUESTION_PROMPT_IDS) expect(typeof get(c, promptKey(id).split('.')), `${l} ${id}`).toBe('string');
+      // Newer ids fall back to English until a locale has them.
+      for (const id of QUESTION_PROMPT_IDS.filter((x) => l === 'en' || !NEW_IDS.includes(x))) expect(typeof get(c, promptKey(id).split('.')), `${l} ${id}`).toBe('string');
       for (const k of STEP_TITLE_KEYS) expect(typeof get(c, ['explore', 'step', 'title', k]), `${l} ${k}`).toBe('string');
     }
   });

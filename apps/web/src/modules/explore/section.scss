@@ -168,37 +168,37 @@
   .explore-player .kth-practice__option, .explore-player .kth-practice__line { flex-direction: column; align-items: flex-start; gap: 2px; }
 }
 
-// Section page with steps (round 2).
+// Section page with steps.
 .explore-section__sizeline { justify-content: space-between; > span { flex: 1 1 12rem; min-inline-size: 0; } }
 .explore-section__score { margin: 0; font-weight: 600; display: flex; flex-wrap: wrap; gap: var(--kth-space-2); align-items: center; }
 
-.explore-stage { display: grid; gap: var(--kth-space-2); min-inline-size: 0;
-  &__title { margin: 0; font-size: 1.05em; color: var(--kth-text-heading, var(--kth-text)); }
-}
 .explore-steplist { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--kth-border); border-radius: var(--kth-radius); background: var(--kth-surface); overflow: hidden; }
 .explore-steprow {
   min-inline-size: 0;
   + .explore-steprow { border-block-start: 1px solid var(--kth-border); }
   &__body {
     display: grid;
-    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
-    grid-template-areas: 'mark title meta' '. ref ref' '. note note';
-    align-items: center;
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    align-items: start;
     column-gap: var(--kth-space-2);
-    row-gap: 2px;
     inline-size: 100%;
-    min-block-size: 44px;
-    padding: var(--kth-space-2) var(--kth-space-3);
+    min-block-size: 56px;
+    padding: var(--kth-space-3);
     box-sizing: border-box;
     text-align: start;
     color: var(--kth-text);
   }
   &__btn { border: 0; background: none; font: inherit; cursor: pointer; &:hover { background: var(--kth-bg-hover); } &:focus-visible { outline: 2px solid var(--kth-focus); outline-offset: -2px; } }
-  .explore-stepmark { grid-area: mark; text-align: center; font-weight: 700; }
-  &__title { grid-area: title; overflow-wrap: anywhere; }
-  &__meta { grid-area: meta; display: inline-flex; flex-wrap: wrap; gap: var(--kth-space-2); justify-content: flex-end; align-items: center; color: var(--kth-text-muted); font-size: 0.9em; }
+  &__mark { display: grid; place-items: center; padding-block-start: 2px; }
+  &__main { display: grid; gap: 2px; min-inline-size: 0; }
+  &__label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--kth-text-muted); }
+  &__title { font-weight: 600; overflow-wrap: anywhere; }
+  &__no { color: var(--kth-text-muted); font-variant-numeric: tabular-nums; }
+  &__purpose { color: var(--kth-text); font-size: 0.9em; }
+  &__meta { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; color: var(--kth-text-muted); font-size: 0.9em; white-space: nowrap; }
+  &__part { font-weight: 600; color: var(--explore-part-ink, var(--kth-accent)); font-variant-numeric: tabular-nums; }
   &__best { font-weight: 600; color: var(--kth-text); }
-  &__note { grid-area: note; color: var(--kth-text-muted); font-size: 0.9em; overflow-wrap: anywhere; }
+  &__note { color: var(--kth-text-muted); font-size: 0.9em; overflow-wrap: anywhere; }
   &--skipped, &--held, &--afterOthers { .explore-steprow__title { color: var(--kth-text-muted); } }
 }
 .explore-reviewline p { margin: 0; }
@@ -213,8 +213,5 @@
   border-block-start: 1px solid var(--kth-border);
   &__main { flex: 1 1 auto; min-inline-size: 0; min-block-size: 44px; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; text-align: center; }
 }
-@media (max-width: 420px) { .explore-steprow__body { grid-template-columns: 1.5rem minmax(0, 1fr); grid-template-areas: 'mark title' '. ref' '. meta' '. note'; } .explore-steprow__meta { justify-content: flex-start; } }
-
-// Round 3: a step's own reading, under its title in the list and as a card before its first question.
-.explore-steprow__ref { grid-area: ref; color: var(--kth-text-muted); font-size: 0.85em; font-weight: 400; overflow-wrap: anywhere; }
-.explore-step__reading { margin-block-end: var(--kth-space-2); }
+// A step's own reading, under its title in the list.
+.explore-steprow__ref { color: var(--kth-text-muted); font-size: 0.85em; font-weight: 400; overflow-wrap: anywhere; }

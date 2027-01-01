@@ -35,6 +35,7 @@ const advanceBy = async (ms: number) => { await act(async () => { await vi.advan
 
 async function open(fx: Fx): Promise<Explore.StepRun> {
   render(<StepPage ctl={fx.ctl} nav={makeNav()} badgeKey={B} sectionKey="a" stepKey="one" mode="play" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
   await screen.findByTestId('q');
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   await advanceBy(0); // the mount's own effects run before the first tap, as they do for a person
@@ -151,6 +152,17 @@ describe('StepPage after an answer', () => {
     await advanceBy(5000);
     expect(id()).toBe(first);
     expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy();
+  });
+
+  it('an answer that ended right after a miss (amber Correct) keeps Next and does not move on by itself', async () => {
+    const fx = await fixture();
+    await open(fx);
+    const first = id();
+    fireEvent.click(screen.getByText('Answer wrong'));
+    await advanceBy(5000);
+    expect(id()).toBe(first);
+    expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy();
+    expect(document.querySelector('.explore-step--bar')).toBeTruthy();
   });
 
   it('with reduced motion Continue shows and nothing moves by itself', async () => {

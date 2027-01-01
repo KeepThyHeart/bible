@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Explore } from '@bible/core/browser';
 
 /** Pause after a right first try before the next question comes by itself: all numbers in one place. */
-export const AUTO_BASE_MS = 1200;
+export const AUTO_BASE_MS = 1300;
 export const AUTO_PER_WORD_MS = 60;
 export const AUTO_MAX_MS = 3000;
 

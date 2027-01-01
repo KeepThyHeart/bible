@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Explore } from '@bible/core/browser';
 import { getLocalizedBookName } from '../../utils/bookNames';
 import { Crumbs } from './Crumbs';
+import { Mark } from './Marks';
 import { Patch } from './Patch';
 import { VersionPicker } from './VersionPicker';
 import { routeTo } from './routes';
@@ -19,24 +20,6 @@ function listOf(items: string[], lang: string): string {
 export interface BadgePageProps { ctl: Explore.ExploreController; nav: ExploreNav; badgeKey: string }
 
 const bn = getLocalizedBookName;
-
-function StateIcon({ state }: { state: 'done' | 'inProgress' | 'notStarted' }) {
-  return (
-    <svg class={`explore-sec__icon explore-sec__icon--${state}`} viewBox="0 0 34 34" width="34" height="34" aria-hidden="true" focusable="false">
-      {state === 'done' ? (
-        <>
-          <circle cx="17" cy="17" r="16" fill="currentColor" />
-          <path d="M9.5 17.5l5 5 10-11" fill="none" stroke="var(--kth-surface)" stroke-width="3.6" />
-        </>
-      ) : state === 'inProgress' ? (
-        <>
-          <circle cx="17" cy="17" r="14.5" fill="none" stroke="currentColor" stroke-width="3" />
-          <path d="M17 17V7a10 10 0 0 1 0 20Z" fill="currentColor" />
-        </>
-      ) : <circle cx="17" cy="17" r="14.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3" />}
-    </svg>
-  );
-}
 
 interface Bucket { id: string; group?: string; heading: string; sections: Explore.ExploreBadge['def']['sections'] }
 
@@ -83,8 +66,6 @@ function LegacyBadgePage({ ctl, nav, badgeKey }: BadgePageProps) {
   const sum = Explore.summarize(def, ctl.progress);
   const awarded = Explore.awardedLevels(def.key, ctl.progress);
   const top = awarded.reduce((m, l) => Math.max(m, l), 0);
-  const levelsLeft = Explore.nextLevel(def, ctl.progress) !== null;
-  const working = Explore.isWorkingOn(def.key, ctl.progress);
   const action = ctl.action(def.key);
   const readyLevel = ctl.reviewReady(def.key);
   const levelName = (n: number) => Explore.levelTitle(b, n) ?? t(`explore.badge.level${n}`);
@@ -142,7 +123,7 @@ function LegacyBadgePage({ ctl, nav, badgeKey }: BadgePageProps) {
           : t('explore.badge.notStarted');
     return (
       <li key={s.key} class={`explore-sec explore-sec--${st.state}${disabled ? ' explore-sec--disabled' : ''}`}>
-        <StateIcon state={st.state} />
+        <Mark state={st.state === 'done' ? 'done' : st.state === 'inProgress' ? 'partly' : locked ? 'waiting' : 'todo'} share={st.total ? st.finished / st.total : 0} size={32} />
         <b class="explore-sec__title" id={`${id}-t`}>{title}</b>
         {real ? <span class="explore-small explore-muted">{Explore.sectionRef(s, bn)}</span> : null}
         {summary ? <span class="explore-small">{summary}</span> : null}
@@ -201,16 +182,6 @@ function LegacyBadgePage({ ctl, nav, badgeKey }: BadgePageProps) {
               : <p class="explore-ok">{t('explore.badge.allDone')}</p>}
             {secondary ? <button type="button" class="kth-btn explore-btn" data-fk="act2" onClick={() => actionGo(secondary)}>{actionLabel(secondary)}</button> : null}
           </div>
-          {levelsLeft ? (
-            <div class="explore-row">
-              {working ? (
-                <>
-                  <span class="explore-ok"><span aria-hidden="true">{'\u2713 '}</span>{t('explore.badge.workingOnThis')}</span>
-                  <button type="button" class="kth-btn explore-btn" onClick={() => void ctl.stop(def.key)}>{t('explore.home.stop')}</button>
-                </>
-              ) : <button type="button" class="kth-btn explore-btn" onClick={() => void ctl.workOn(def.key)}>{t('explore.home.workOn')}</button>}
-            </div>
-          ) : null}
           {signIn.available ? (
             awarded.length > 0 && signIn.open
               ? <button type="button" class="kth-btn explore-btn" onClick={signIn.open}>{t('explore.badge.signInKeep')}</button>

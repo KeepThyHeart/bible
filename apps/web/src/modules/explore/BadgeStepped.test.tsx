@@ -44,10 +44,12 @@ describe('BadgePage with steps', () => {
     expect(screen.getByText(/^About \d+ hours? over \d+ weeks? for the patch$/)).toBeTruthy();
     expect(screen.getByText(/^About \d+ hours? for the gold star$/)).toBeTruthy();
     const path = screen.getByRole('heading', { name: 'To earn the patch' }).closest('section')!;
-    expect(within(path).getByText(/^0 of 2 sections/)).toBeTruthy();
+    expect(within(path).getByText(/^\d+ required sections? and \d+ more sections? of your choice/)).toBeTruthy();
+    expect(within(path).getByText(/^0 of 2 done$/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Work on|Stop/ })).toBeNull();
+    const go0 = screen.getByRole('button', { name: /^Start with / });
     // Nothing played yet: the main button opens the first section's page to look through, not its first step.
-    const go = within(path).getByRole('button', { name: /^Start with / });
-    fireEvent.click(go);
+    fireEvent.click(go0);
     expect(n.go).toHaveBeenCalledTimes(1);
     expect(n.go.mock.calls[0]![0]).toBe('b/kth.test/s/a');
   });
@@ -60,9 +62,10 @@ describe('BadgePage with steps', () => {
     expect(a.state).toBe('done');
     const li = cardA();
     expect(a.best).toBe(100);
-    expect(within(li).getByText('Best 100%')).toBeTruthy();
+    expect(within(li).getByText(/Best 100%/)).toBeTruthy();
+    expect(li.querySelector('[data-mark="done"]')).toBeTruthy();
+    expect(li.querySelector('.explore-sec__info')).toBeNull();
     expect(within(li).getByText('Perfect')).toBeTruthy(); // the word, not a color or a star alone
-    expect(screen.getByText('1 of 3 sections perfect')).toBeTruthy();
   });
 
   it('shows the next review day as a sentence for a section not due yet', async () => {
@@ -143,19 +146,54 @@ describe('BadgePage with steps', () => {
   });
 });
 
+describe('BadgePage: what is needed', () => {
+  it('a section partly done is a blue ring and "n of m steps", never the green disc', async () => {
+    const h = await harness();
+    const run = await h.ctl.openStep(KEY, 'a', 'one');
+    for (let i = 0; i < 2; i++) { run.answer({ firstTry: true }); run.next(); }
+    await run.settled();
+    const r = await h.ctl.openStep(KEY, 'a', 'one');
+    await playSection(h.ctl, KEY, 'b').catch(() => undefined);
+    render(<BadgePage ctl={h.ctl} nav={nav()} badgeKey={KEY} />);
+    expect(r).toBeTruthy();
+    const b = document.getElementById(`explore-sec-${KEY}-b-t`)!.closest('li')!;
+    expect(b.querySelector('[data-mark="done"]')).toBeTruthy();
+    const a = cardA();
+    expect(a.querySelector('[data-mark="done"]')).toBeNull();
+  });
+
+  it('tags required sections Needed and the others Your choice; the progress line is bold with a bar', async () => {
+    const { ctl } = await harness();
+    render(<BadgePage ctl={ctl} nav={nav()} badgeKey={KEY} />);
+    const tags = [...document.querySelectorAll('.explore-tag')].map((e) => e.textContent);
+    expect(tags).toContain('Needed');
+    expect(tags).toContain('Your choice');
+    const done = document.querySelector('.explore-need__done b')!;
+    expect(done.textContent).toMatch(/^\d+ of \d+ done$/);
+    expect(document.querySelector('.explore-need [role="progressbar"]')).toBeTruthy();
+  });
+});
+
 describe('HomePage with steps', () => {
-  it('shows size and difficulty on an Available card, and the step line on a Working on card', async () => {
+  it('shows size and difficulty on a Not started tile; a begun badge shows 3 of 6 style progress and Continue with the step and place', async () => {
     const h = await harness();
     const n = nav();
+    const first = render(<HomePage ctl={h.ctl} nav={n} />);
+    const fresh = screen.getByRole('heading', { name: 'Not started' }).closest('section')!;
+    expect(within(fresh).getByText('Easier')).toBeTruthy();
+    expect(within(fresh).getByText(/^About \d+ hours? over \d+ weeks?$/)).toBeTruthy();
+    first.unmount();
+    const run = await h.ctl.openStep(KEY, 'a', 'one');
+    for (let i = 0; i < 3; i++) { run.answer({ firstTry: true }); run.next(); }
+    await run.settled();
     render(<HomePage ctl={h.ctl} nav={n} />);
-    const avail = screen.getByRole('heading', { name: 'Available' }).closest('section')!;
-    expect(within(avail).getByText('Easier')).toBeTruthy();
-    expect(within(avail).getByText(/^About \d+ hours? over \d+ weeks?$/)).toBeTruthy();
-    fireEvent.click(within(avail).getByRole('button', { name: /Work on/ }));
-    const working = (await screen.findByRole('heading', { name: 'Working on' })).closest('section')!;
-    await waitFor(() => expect(within(working).getByRole('button', { name: /^Start/ })).toBeTruthy());
-    expect(within(working).getByText('0 of 2 sections')).toBeTruthy();
-    expect(within(working).getByText(/^a, step 1$|step 1$/)).toBeTruthy();
+    const cont = screen.getByRole('button', { name: /^Continue with / });
+    expect(cont.textContent).toContain('\u203a');
+    expect(cont.textContent).toMatch(/3 of \d+/);
+    fireEvent.click(cont);
+    expect(n.go).toHaveBeenCalledWith(routeTo.step(KEY, 'a', 'one'));
+    const list = screen.getByRole('heading', { name: 'In progress' }).closest('section')!;
+    expect(within(list).getByText(/^\d+ of \d+ sections?$/)).toBeTruthy();
   });
 
   it('puts the review line on top when reviews are due and goes to all due reviews', async () => {
@@ -166,14 +204,13 @@ describe('HomePage with steps', () => {
     const due = h.ctl.homeModel().reviews;
     if (!due) throw new Error('fixture has no due review after two days');
     expect(screen.getByText(/short reviews? (is|are) ready/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Start the/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Start the/ }));
     expect(n.go).toHaveBeenCalledWith(routeTo.dueReviews());
   });
 
   it('shows Going through it again for a kept patch', async () => {
     const { h, ctl } = await withAward();
     await ctl.clearBadge(KEY, { awards: false });
-    await ctl.workOn(KEY);
     render(<HomePage ctl={ctl} nav={nav()} />);
     expect(screen.getAllByText('Going through it again').length).toBeGreaterThan(0);
     expect(h).toBeTruthy();

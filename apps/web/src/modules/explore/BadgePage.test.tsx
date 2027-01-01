@@ -124,16 +124,15 @@ describe('BadgePage', () => {
     expect(card.querySelectorAll('.explore-muted').length).toBe(0);
   });
 
-  it('offers Continue for a started section and Work on / Stop', async () => {
+  it('offers Continue for a started section, and no Work on / Stop', async () => {
     const ctl = await make(makeBadge());
     await ctl.finishActivity('a', 's3', 'order');
     const n = nav();
     render(<BadgePage ctl={ctl} nav={n} badgeKey="a" />);
     fireEvent.click(screen.getByRole('button', { name: 'explore.badge.continue{"title":"Ts3"}' }));
     expect(n.go).toHaveBeenCalledWith(routeTo.section('a', 's3'));
-    expect(screen.getByText('explore.badge.workingOnThis')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'explore.home.stop' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'explore.home.workOn' })).toBeTruthy());
+    expect(screen.queryByText('explore.badge.workingOnThis')).toBeNull();
+    expect(screen.queryByRole('button', { name: /explore\.home\.(stop|workOn)/ })).toBeNull();
   });
 
   it('offers the final review and the next section when a level is ready', async () => {

@@ -57,52 +57,48 @@ const nav = () => ({ go: vi.fn(), replace: vi.fn(), back: vi.fn() });
 describe('HomePage', () => {
   beforeEach(() => { vi.useRealTimers(); });
 
-  it('lists an unworked badge under Available and moves it to Working on', async () => {
+  it('shows a badge not started under Not started only, as one button that opens the badge page', async () => {
     const ctl = await make([badge('a', 'Genesis')]);
-    render(<HomePage ctl={ctl} nav={nav()} />);
-    expect(screen.getByText('explore.home.workingOnEmpty')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /explore\.home\.workOnAria/ }));
-    await waitFor(() => expect(screen.queryByText('explore.home.workingOnEmpty')).toBeNull());
-    const working = screen.getByRole('heading', { name: 'explore.home.workingOn' }).closest('section')!;
-    expect(within(working).getByText('Genesis')).toBeTruthy();
-    expect(within(working).getByRole('button', { name: /explore\.home\.startAria/ })).toBeTruthy();
+    const n = nav();
+    render(<HomePage ctl={ctl} nav={n} />);
+    expect(screen.queryByRole('heading', { name: 'explore.home.inProgress' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'explore.home.earned' })).toBeNull();
+    const list = screen.getByRole('heading', { name: 'explore.home.notStarted' }).closest('section')!;
+    expect(screen.queryByRole('button', { name: /explore\.home\.continueWith/ })).toBeNull();
+    fireEvent.click(within(list).getByRole('button', { name: /Genesis/ }));
+    expect(n.go).toHaveBeenCalledWith(routeTo.badge('a'));
   });
 
-  it('Stop keeps progress, announces it and Undo brings the badge back', async () => {
+  it('has no Work on this, Stop or Undo any more', async () => {
     const ctl = await make([badge('a', 'Genesis')]);
     await ctl.finishActivity('a', 's2', 'order');
     render(<HomePage ctl={ctl} nav={nav()} />);
-    fireEvent.click(screen.getByRole('button', { name: /explore\.home\.stopAria/ }));
-    const status = screen.getByRole('status');
-    await waitFor(() => expect(status.textContent).toContain('explore.home.stopped'));
-    expect(ctl.progress.activities.size).toBe(1);
-    expect(screen.queryByRole('button', { name: /explore\.home\.continueAria/ })).toBeNull();
-    // Progress is kept: the badge shows in Available again.
-    expect(screen.getByRole('heading', { name: 'explore.home.available' }).closest('section')!.textContent).toContain('Genesis');
-    fireEvent.click(within(status).getByRole('button', { name: 'explore.home.undo' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /explore\.home\.continueAria/ })).toBeTruthy());
-    expect(status.textContent).toBe('');
+    expect(screen.queryByText(/explore\.home\.(workOn|stop|undo)/)).toBeNull();
+    expect(document.querySelector('.explore-works, .explore-status')).toBeNull();
   });
 
-  it('Continue goes straight to the section of the primary action; a patch opens the badge page', async () => {
+  it('a begun badge is under In progress with its bar and "3 of 6 sections"; Continue names the badge and section and opens it', async () => {
     const ctl = await make([badge('a', 'Genesis')]);
     await ctl.finishActivity('a', 's2', 'order');
     const n = nav();
     render(<HomePage ctl={ctl} nav={n} />);
-    fireEvent.click(screen.getByRole('button', { name: /explore\.home\.continueAria/ }));
+    const list = screen.getByRole('heading', { name: 'explore.home.inProgress' }).closest('section')!;
+    expect(within(list).getByText(/explore\.home\.sectionsOf\{"done":\d+,"total":\d+\}/)).toBeTruthy();
+    expect(list.querySelector('[role="progressbar"]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /explore\.home\.continueWith\{"badge":"Genesis","section":"Creation"\}/ }));
     expect(n.go).toHaveBeenCalledWith(routeTo.section('a', 's2'));
-    expect(screen.getByText(/explore\.home\.next\{"title":"Creation"\}/)).toBeTruthy();
   });
 
-  it('shows Earned badges with their level words and offers Work on this while levels are left', async () => {
+  it('an earned badge is in full color under Earned with its level words', async () => {
     const ctl = await make([badge('a', 'Genesis'), badge('b', 'Exodus')]);
     ctl.progress.awards.set('a/1', { at: '2026-01-01T00:00:00Z', version: 1, sections: ['s1'], score: 9, questions: 10, pass: 8 });
     const n = nav();
     render(<HomePage ctl={ctl} nav={n} />);
     const earned = screen.getByRole('heading', { name: 'explore.home.earned' }).closest('section')!;
     expect(within(earned).getByText('explore.home.levelPatch')).toBeTruthy();
-    fireEvent.click(within(earned).getByRole('button', { name: /explore\.home\.workOnAria/ }));
-    await waitFor(() => expect(within(earned).queryByRole('button', { name: /explore\.home\.workOnAria/ })).toBeNull());
+    expect(earned.querySelector('.explore-patch--unearned')).toBeNull();
+    const rest = screen.getByRole('heading', { name: 'explore.home.notStarted' }).closest('section')!;
+    expect(rest.querySelector('.explore-patch--unearned')).toBeTruthy();
     fireEvent.click(within(earned).getByText('Genesis'));
     expect(n.go).toHaveBeenCalledWith(routeTo.badge('a'));
   });

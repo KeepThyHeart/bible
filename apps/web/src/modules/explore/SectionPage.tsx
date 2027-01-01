@@ -81,7 +81,7 @@ export function SectionPage(props: SectionPageProps) {
   const section = badge?.def.sections.find((s) => s.key === sectionKey);
   if (!badge || !section) return <PageNotFound nav={nav} text={t('explore.section.notFound')} />;
   if (section.steps?.length) {
-    return <SectionSteps key={`${badgeKey}/${sectionKey}`} ctl={ctl} nav={nav} badgeKey={badgeKey} sectionKey={sectionKey} onOpenBible={() => openReadingInBible(section, { title: Explore.sectionTitle(badge, section, getLocalizedBookName) })} />;
+    return <SectionSteps key={`${badgeKey}/${sectionKey}`} ctl={ctl} nav={nav} badgeKey={badgeKey} sectionKey={sectionKey} onOpenBible={(ranges) => openReadingInBible(ranges?.length ? { ranges } : section, { title: Explore.sectionTitle(badge, section, getLocalizedBookName) })} />;
   }
   // A module without steps keeps the old activity flow.
   return <SectionBody key={`${badgeKey}/${sectionKey}`} {...props} />;

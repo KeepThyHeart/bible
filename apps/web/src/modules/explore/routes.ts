@@ -58,7 +58,7 @@ export function parseRoute(route: string): ExploreRoute {
     return { page: 'section', badge, section };
   }
   if (p[2] === 'r' && p[3] && /^[1-3]$/.test(p[3])) {
-    if (p[4] && /^[1-3]$/.test(p[4])) return { page: 'stage', badge, level: Number(p[3]), stage: Number(p[4]), practise: p[5] === 'practise' };
+    if (p[4] && /^[1-9]$/.test(p[4])) return { page: 'stage', badge, level: Number(p[3]), stage: Number(p[4]), practise: p[5] === 'practise' };
     return { page: 'review', badge, level: Number(p[3]) };
   }
   if (p[2] === 'about' && p[3]) return { page: 'badge', badge, about: p[3] };

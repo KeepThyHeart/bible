@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
 import type { Explore } from '@bible/core/browser';
-import { motionOk, PerfectMark } from './StepMarks';
+import { Mark } from './Marks';
+import { PerfectMark } from './StepMarks';
 
 export interface StepEndProps {
   outcome: Explore.StepOutcome;
@@ -23,13 +24,15 @@ export function StepEnd({ outcome, hasNext, reviewLine, onNext, onPlayAgain, onS
   const title = tested ? t('explore.step.end.titleTested') : outcome.mode === 'replay' ? t('explore.step.end.titleReplay') : t('explore.step.end.title');
   return (
     <div class="explore-section__card explore-end" role="status">
+      <div class="explore-end__check"><Mark state="done" size={72} quiet /></div>
       <h2 class="explore-end__title" tabIndex={-1} ref={h}>{title}</h2>
       {/* rtl-physical: "right" is a score count, not a CSS property */}
       <p class="explore-end__result">{t('explore.step.end.result', { right: outcome.right, asked: outcome.asked, score: outcome.score })}</p>
-      {outcome.perfect ? <p class="explore-end__perfect"><PerfectMark animate={motionOk()} /></p> : null}
+      {outcome.perfect ? <p class="explore-end__perfect"><PerfectMark /></p> : null}
       {outcome.best !== undefined ? (
         <p class="explore-end__best">{t('explore.step.end.best', { score: outcome.best })}{outcome.raised && !outcome.newStep ? ` · ${t('explore.step.end.newBest')}` : ''}</p>
       ) : null}
+      {outcome.right < outcome.asked && !outcome.sectionDone && !tested ? <p class="explore-end__again">{t('explore.step.end.comeBack')}</p> : null}
       {outcome.sectionDone ? <p class="explore-end__section"><b>{t('explore.step.end.sectionDone')}</b></p> : null}
       {reviewLine ? <p class="explore-end__review">{reviewLine}</p> : null}
       <div class="explore-section__row explore-end__row">

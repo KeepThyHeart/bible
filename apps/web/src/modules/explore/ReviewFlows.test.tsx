@@ -92,10 +92,10 @@ describe('SectionReviewPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Answer' }));
     expect((await screen.findByTestId('ref')).textContent).toMatch(/B1 1:/);
     fireEvent.click(btn('Next'));
-    const total = 13; // 12 questions and one return
+    const total = 10; // 9 questions and one return
     await drain({ stopAfter: total - 1 });
     expect(await screen.findByRole('heading', { name: 'Review done' })).toBeTruthy();
-    expect(screen.getByText('11 of 12 right on the first try.')).toBeTruthy();
+    expect(screen.getByText('8 of 9 right on the first try.')).toBeTruthy();
     expect(screen.getByText(/^Next review (on \w+day|tomorrow|on \w+ \d+)\.$/)).toBeTruthy();
     fireEvent.click(btn(/^Back to /));
     expect(n.go).toHaveBeenCalledWith(routeTo.badge(KEY));
