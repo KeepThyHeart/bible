@@ -1,31 +1,97 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
-import { answerAndNext, armExplore, playAll, questionForm, stepCounter } from '../exploreHelpers';
+import { answerAndNext, armExplore, hashOf, openStep, questionForm, startStep, stepCounter, stepRoute } from '../exploreHelpers';
 
 /**
- * Explore round 3: a step's total is fixed from the first question (review questions included) and the bar never
- * goes back; a step left part-way keeps its place, shows as partly done in the section, and resumes there after
- * going to another step and reloading. Uses the synthetic "John tour (test)" badge (see exploreFixture.ts).
+ * Explore navigation and a step's place, on the real server and bundle with the synthetic "John tour (test)" badge
+ * (see exploreFixture.ts): going up a breadcrumb never leaves Explore, also after a trip to the Bible and back (each
+ * project runs it at its own screen size, phone and desktop); a step's total is fixed from the first question and its bar
+ * never goes back; a step left part-way keeps its place, shows as partly done in its section, and resumes there.
  */
 test.setTimeout(240_000);
 test.beforeEach(async ({ page }) => { await armExplore(page); });
 
-const step = (s: string, k: string) => `/#/@explore/b/kth.e2e/s/${s}/${k}`;
+const badgeTitle = (page: Page) => page.getByRole('heading', { name: 'John tour (test)', level: 1 });
+const crumb = (page: Page, name: string) => page.locator('.explore-crumbs__link', { hasText: name });
+const backBar = (page: Page) => page.getByTestId('return-bar-back');
+const inExplore = (page: Page) => hashOf(page.url()).includes('@explore');
 
-test('the total never changes across a step, even after misses', async ({ page }) => {
-  // Misses in the first step, so the next one mixes some back in.
-  await page.goto(step('overview', 'one'));
-  await expect(page.locator('.kth-explore-q')).toBeVisible({ timeout: 30_000 });
-  for (let i = 0; i < 4; i++) await answerAndNext(page, false);
-  await playAll(page);
-  await expect(page.getByRole('heading', { name: 'Step done' })).toBeVisible({ timeout: 30_000 });
+/** A crumb was tapped: Explore shows the wanted page, stays there after the history settles, and the reader is not on screen. */
+async function expectStays(page: Page, route: RegExp, shown: () => ReturnType<Page['locator']>) {
+  await expect(shown()).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => hashOf(page.url())).toMatch(route);
+  // Explore checks the history a moment after it goes up: wait it out and look again.
+  await page.waitForTimeout(900);
+  expect(hashOf(page.url())).toMatch(route);
+  await expect(shown()).toBeVisible();
+  await expect(page.locator('.verse:visible')).toHaveCount(0);
+}
 
-  await page.goto(step('overview', 'two'));
-  await expect(page.locator('.kth-explore-q')).toBeVisible({ timeout: 30_000 });
+async function leaveForBible(page: Page, from: 'section' | 'step') {
+  if (from === 'section') {
+    await page.goto('/#/@explore/b/kth.e2e/s/word');
+    await expect(page.locator('.explore-section--steps')).toBeVisible({ timeout: 30_000 });
+    await page.locator('[data-fk="open-bible"]').click();
+  } else {
+    await page.goto(stepRoute('word', 'a'));
+    const card = page.locator('[data-fk="step-card"]');
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await card.locator('[data-fk="open-bible"]').click();
+  }
+  await expect.poll(() => inExplore(page)).toBe(false);
+  await expect(page.locator('.verse').first()).toBeVisible({ timeout: 30_000 });
+  // The reader boots after the first move and may land elsewhere once: wait until it stands at the passage.
+  await expect.poll(() => hashOf(page.url())).toMatch(/\/43\/1(\/|$)/);
+}
+
+for (const via of ['browser Back', 'the return bar'] as const) {
+  test(`section -> Open in Bible -> ${via} -> the badge crumb stays in Explore on the badge page`, async ({ page }) => {
+    await leaveForBible(page, 'section');
+    if (via === 'browser Back') await page.goBack(); else await backBar(page).click();
+    await expect(page.locator('.explore-section--steps')).toBeVisible({ timeout: 30_000 });
+    await crumb(page, 'John tour (test)').click();
+    await expectStays(page, /@explore\/b\/kth\.e2e$/, () => badgeTitle(page));
+    // And one more level up.
+    await crumb(page, 'Explore').click();
+    await expectStays(page, /@explore$/, () => page.getByRole('heading', { name: 'Explore', level: 1 }));
+  });
+
+  test(`step -> Open in Bible -> ${via} -> the section crumb, then the badge crumb, stay in Explore`, async ({ page }) => {
+    await leaveForBible(page, 'step');
+    if (via === 'browser Back') await page.goBack(); else await backBar(page).click();
+    await expect(page.locator('[data-fk="step-card"]')).toBeVisible({ timeout: 30_000 });
+    await crumb(page, 'The Word').click();
+    await expectStays(page, /@explore\/b\/kth\.e2e\/s\/word$/, () => page.getByRole('heading', { name: 'The Word', level: 1 }));
+
+    // From the step again, straight to the badge (skipping the section).
+    await leaveForBible(page, 'step');
+    if (via === 'browser Back') await page.goBack(); else await backBar(page).click();
+    await expect(page.locator('[data-fk="step-card"]')).toBeVisible({ timeout: 30_000 });
+    await crumb(page, 'John tour (test)').click();
+    await expectStays(page, /@explore\/b\/kth\.e2e$/, () => badgeTitle(page));
+  });
+}
+
+test('going up a level by the crumb after an ordinary walk goes back one entry: no new history', async ({ page }) => {
+  await page.goto('/#/@explore');
+  await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible({ timeout: 30_000 });
+  await page.locator('[data-fk="b:kth.e2e"]').click();
+  await page.locator('[data-fk="s:word"]').click();
+  await expect(page.getByRole('heading', { name: 'The Word', level: 1 })).toBeVisible();
+  await crumb(page, 'John tour (test)').click();
+  await expectStays(page, /@explore\/b\/kth\.e2e$/, () => badgeTitle(page));
+  // The entry of the section was left by Back, not stacked on: one more Back is Home.
+  await page.goBack();
+  await expectStays(page, /@explore$/, () => page.getByRole('heading', { name: 'Explore', level: 1 }));
+});
+
+test('the total never changes across a step, even after misses, and the bar never goes back', async ({ page }) => {
+  await openStep(page, 'overview', 'a');
   const first = await stepCounter(page);
   expect(first.n).toBe(1);
   let lastBar = -1;
   let lastN = 0;
-  for (let i = 0; i < 80 && (await questionForm(page)); i++) {
+  for (let i = 0; i < 60 && (await questionForm(page)); i++) {
     const c = await stepCounter(page);
     expect(c.total).toBe(first.total);
     expect(c.bar).toBeGreaterThanOrEqual(lastBar);
@@ -39,42 +105,46 @@ test('the total never changes across a step, even after misses', async ({ page }
 test('leave a step part-way, go to another step, reload, and resume', async ({ page }) => {
   await page.goto('/#/@explore/b/kth.e2e/s/overview');
   await expect(page.locator('.explore-steprow').first()).toBeVisible({ timeout: 30_000 });
-  await page.locator('.explore-steprow__btn[data-step="one"]').click();
-  await expect(page.locator('.kth-explore-q')).toBeVisible({ timeout: 30_000 });
-  for (let i = 0; i < 3; i++) await answerAndNext(page);
+  await page.locator('.explore-steprow__btn[data-step="order"]').click();
+  await startStep(page);
+  for (let i = 0; i < 2; i++) await answerAndNext(page);
   const left = await stepCounter(page);
-  expect(left.n).toBe(4);
+  expect(left.n).toBe(3);
 
-  // Next step from inside the step: no trip back to the section first.
-  await page.getByRole('button', { name: /Next step/ }).click();
-  await expect(page).toHaveURL(/\/s\/overview\/two$/);
-  await expect(page.locator('.kth-explore-q')).toBeVisible({ timeout: 30_000 });
+  // Up to the section by the crumb, and into another step: each keeps its own place.
+  await crumb(page, 'Overview of John').click();
+  await expect(page.locator('.explore-section--steps')).toBeVisible({ timeout: 30_000 });
+  await page.locator('.explore-steprow__btn[data-step="a"]').click();
+  await startStep(page);
   for (let i = 0; i < 2; i++) await answerAndNext(page);
 
-  // Browser Back from a step goes to the section that opened it (Next step replaced the entry).
+  // Browser Back from a step goes to the section that opened it.
   await page.goBack();
   await expect(page).toHaveURL(/\/s\/overview$/);
   await page.reload();
-  const one = page.locator('.explore-steprow--inProgress', { has: page.locator('[data-step="one"]') });
-  await expect(one.locator('.explore-steprow__part')).toHaveText(`3 of ${left.total} done`, { timeout: 30_000 });
-  await expect(page.locator('.explore-steprow--inProgress [data-step="two"]')).toBeVisible();
+  const order = page.locator('.explore-steprow--inProgress', { has: page.locator('[data-step="order"]') });
+  await expect(order.locator('.explore-steprow__part')).toHaveAttribute('data-part', new RegExp(`^\\d+/${left.total}$`), { timeout: 30_000 });
+  await expect(page.locator('.explore-steprow--inProgress [data-step="a"]')).toBeVisible();
+  // The section says how far along it is: none of its steps is done, and it is not marked done.
+  await expect(page.locator('.explore-section__needline')).toContainText('0 of 5 done');
+  await expect(page.locator('.explore-section--steps .explore-mark[data-mark="done"]')).toHaveCount(0);
 
   // The badge page shows the section in progress.
   await page.goto('/#/@explore/b/kth.e2e');
-  await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.explore-sec__icon--inProgress').first()).toBeVisible();
+  await expect(badgeTitle(page)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.explore-sec--inProgress').first()).toBeVisible();
 
-  // Back in step one: the same place, with a way to start over.
-  await page.goto(step('overview', 'one'));
+  // Back in the first step: the same place, with a way to start over.
+  await page.goto(stepRoute('overview', 'order'));
   await expect(page.getByText('Picked up where you left off.')).toBeVisible({ timeout: 30_000 });
-  expect(await stepCounter(page)).toMatchObject({ n: 4, total: left.total });
-  // One tap to the section's steps and to the badge's sections.
-  await page.locator('[data-fk="step-section"]').click();
+  expect((await stepCounter(page)).total).toBe(left.total);
+  // One tap to the section's steps and to the badge's sections, by the crumbs.
+  await crumb(page, 'Overview of John').click();
   await expect(page).toHaveURL(/\/s\/overview$/);
-  await page.goto(step('overview', 'one'));
+  await page.goto(stepRoute('overview', 'order'));
   await expect(page.getByText('Picked up where you left off.')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Start over' }).click();
-  await expect(page.locator('.explore-step__count')).toHaveText(/^1 of \d+$/, { timeout: 30_000 });
-  await page.locator('[data-fk="step-badge"]').click();
-  await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.explore-stepprogress__count')).toHaveText(/^1 of \d+$/, { timeout: 30_000 });
+  await crumb(page, 'John tour (test)').click();
+  await expect(badgeTitle(page)).toBeVisible({ timeout: 30_000 });
 });

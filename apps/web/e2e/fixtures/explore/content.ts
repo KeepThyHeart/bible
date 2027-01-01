@@ -1,8 +1,12 @@
 /**
- * The content of the synthetic "John tour (test)" badge of the e2e data directory, in the stepped format the module
- * builder reads (`scripts/explore/build-explore.mjs`: badges.json, sections/ and catalogs/). It lies over John 1-4, the
- * chapters the committed Bible fixture holds; the lines of the lists are invented plain words, not Bible text. The
- * catalog is empty (no names, no forms), so only the makers that need none are used; blanks files, topics, hand-made slips and a match set for two sections (word, born-again; the KJV is the official version), so every question kind occurs; the other sections have none and pick blanks from the open version. Built with `--skip-make-check`.
+ * The content of the synthetic "John tour (test)" badge of the e2e data directory, in the section format
+ * "explore-section/5" the module builder reads (`scripts/explore/build-explore.mjs`: badges.json, sections/ and
+ * catalogs/). It lies over John 1-4, the chapters the committed Bible fixture holds; the lines of the lists are invented
+ * plain words, not Bible text. Sections with two parts have an outline step, two closer looks, key verses and the Review;
+ * the short ones have one closer look that starts with the order (recipe "whole"). The catalog is empty (no names, no
+ * forms), so only the makers that need none are used. Blanks files, topics, hand-made slips and a match set exist for
+ * two sections (word, born-again; the KJV is the official version), so every question kind occurs; the others pick
+ * blanks from the open version. Built with `--skip-make-check`.
  */
 type Range = [number, number];
 
@@ -13,43 +17,53 @@ interface SectionSpec {
   title: string;
   summary: string;
   passage: Range;
-  /** `[key, title, range]` of each "know" step, covering the passage. */
+  /** `[key, title, range]` of each "know" step, covering the passage. One step = the short form (recipe "whole", no outline step). */
   know: Array<[string, string, Range]>;
-  /** `[line, verse]` of each list line, in verse order. */
+  /** `[line, verse]` of each list line, in verse order (six: three parts of two). */
   lines: Array<[string, number]>;
+  /** Titles of the three parts of the list. */
+  parts: [string, string, string];
   keyVerses: number[];
+  /** Passages elsewhere that speak of it: the section then has a "connect" step (key "elsewhere"). */
+  connected?: Range[];
 }
 
 const SPECS: SectionSpec[] = [
   {
     key: 'overview', group: 'overview', required: true, title: 'Overview of John', summary: 'A walk through the first four chapters of John.', passage: [43001001, 43004999],
-    know: [['one', 'The Word and the first disciples', [43001001, 43001999]], ['two', 'Cana and the temple', [43002001, 43002999]], ['three', 'Born again', [43003001, 43003999]], ['four', 'The woman at the well', [43004001, 43004999]]],
+    know: [['a', 'The Word and the first signs', [43001001, 43002999]], ['b', 'Born again and the well', [43003001, 43004999]]],
     lines: [['The Word is with God', 43001001], ['The Word becomes flesh', 43001014], ['Water becomes wine', 43002009], ['A visitor comes by night', 43003002], ['God loves the world', 43003016], ['A woman meets a stranger', 43004007]],
+    parts: ['The Word comes', 'A sign and a visitor', 'Love and a stranger'],
     keyVerses: [43001001, 43001014, 43003016],
   },
   {
     key: 'word', group: 'early', required: false, title: 'The Word', summary: 'The Word was with God and lived among people.', passage: [43001001, 43001018],
     know: [['a', 'In the beginning', [43001001, 43001009]], ['b', 'The Word among us', [43001010, 43001018]]],
     lines: [['The Word is with God', 43001001], ['Life and light', 43001004], ['A witness is sent', 43001006], ['The light is not received', 43001010], ['Some receive him', 43001012], ['The Word lives among us', 43001014]],
+    parts: ['Before all things', 'A witness to the light', 'Received or refused'],
     keyVerses: [43001001, 43001012, 43001014],
   },
   {
     key: 'disciples', group: 'early', required: false, title: 'First disciples', summary: 'Jesus gathers the first followers.', passage: [43001035, 43001051],
-    know: [['a', 'Two follow Jesus', [43001035, 43001042]], ['b', 'Philip and Nathanael', [43001043, 43001051]]],
+    know: [['a', 'Jesus calls his followers', [43001035, 43001051]]],
     lines: [['Two disciples follow', 43001037], ['Andrew finds his brother', 43001041], ['Jesus calls Philip', 43001043], ['Philip finds a friend', 43001045], ['The friend is doubtful', 43001046], ['The friend believes', 43001049]],
+    parts: ['Two who follow', 'A brother and a call', 'Doubt and belief'],
     keyVerses: [43001041, 43001045, 43001049],
   },
   {
     key: 'born-again', group: 'later', required: false, title: 'Born again', summary: 'A visit by night and a promise.', passage: [43003001, 43003021],
     know: [['a', 'A visit by night', [43003001, 43003008]], ['b', 'God so loved the world', [43003009, 43003021]]],
     lines: [['A teacher comes by night', 43003002], ['Born from above', 43003003], ['Wind and spirit', 43003008], ['A serpent in the desert', 43003014], ['God loved the world', 43003016], ['Light and darkness', 43003019]],
+    parts: ['A teacher at night', 'Wind and spirit', 'Lifted up for all'],
     keyVerses: [43003003, 43003016, 43003017],
   },
   {
     key: 'well', group: 'later', required: false, title: 'The woman at the well', summary: 'A meeting at a well in Samaria.', passage: [43004001, 43004026],
-    know: [['a', 'Jesus at the well', [43004001, 43004014]], ['b', 'True worship', [43004015, 43004026]]],
+    know: [['a', 'A talk at the well', [43004001, 43004026]]],
     lines: [['Jesus rests at the well', 43004006], ['A woman comes to draw', 43004007], ['Living water is offered', 43004010], ['Water that never runs dry', 43004014], ['Worship in spirit and truth', 43004024], ['The Messiah is speaking', 43004026]],
+    parts: ['A rest and a request', 'Water of life', 'True worship'],
     keyVerses: [43004010, 43004014, 43004024],
+    connected: [[43001001, 43001003], [43003005, 43003005], [43003016, 43003017]],
   },
 ];
 
@@ -127,32 +141,53 @@ const SLIPS: Record<string, Record<string, string>> = {
   },
 };
 
-/** One "explain" question (stops after a right answer) and one match set, both in the Word section. */
+/** Written questions (`choice` and `match` only). Every section has some; "word" has the explain question and the match set. */
 const QUESTIONS: Record<string, unknown[]> = {
+  overview: [
+    { id: 'q001', step: 'a', kind: 'choice', tier: 1, verses: [[43002009, 43002009]], ask: 'What did Jesus make into wine?', right: 'Water', wrong: ['Milk', 'Oil', 'Vinegar'], why: 'The water was made wine at the feast.' },
+    { id: 'q002', step: 'b', kind: 'choice', tier: 1, verses: [[43003001, 43003002]], ask: 'Who came to Jesus by night?', right: 'Nicodemus', wrong: ['Andrew', 'Philip', 'Nathanael'], why: 'Nicodemus, a ruler of the Jews, came by night.' },
+  ],
   word: [
     { id: 'q001', step: 'a', kind: 'choice', tier: 1, verses: [[43001006, 43001006]], ask: 'Who was sent from God?', right: 'John', wrong: ['Moses', 'Peter', 'Andrew'], why: 'John was sent to bear witness of the light.', explain: true },
     { id: 'm01', step: 'b', kind: 'match', tier: 1, verses: [[43001015, 43001017]], pairs: [['Moses', 'gave the law'], ['Jesus Christ', 'brought grace and truth'], ['John', 'bare witness of him']] },
   ],
+  disciples: [
+    { id: 'q001', step: 'a', kind: 'choice', tier: 1, verses: [[43001040, 43001041]], ask: 'Who did Andrew first find?', right: 'His own brother', wrong: ['Philip', 'Nathanael', 'James'], why: 'Andrew first found his own brother Simon.' },
+    { id: 'q002', step: 'a', kind: 'choice', tier: 1, verses: [[43001044, 43001044]], ask: 'Where was Philip from?', right: 'Bethsaida', wrong: ['Nazareth', 'Cana', 'Capernaum'], why: 'Philip was of Bethsaida, the city of Andrew and Peter.' },
+  ],
+  'born-again': [
+    { id: 'q001', step: 'a', kind: 'choice', tier: 1, verses: [[43003001, 43003001]], ask: 'What was Nicodemus?', right: 'A ruler of the Jews', wrong: ['A fisherman', 'A Roman', 'A priest'], why: 'Nicodemus was a Pharisee, a ruler of the Jews.' },
+  ],
+  well: [
+    { id: 'q001', step: 'a', kind: 'choice', tier: 1, verses: [[43004007, 43004007]], ask: 'What did Jesus ask the woman for?', right: 'A drink', wrong: ['Bread', 'A jar', 'A guide'], why: 'Jesus said to her, Give me to drink.' },
+    { id: 'q002', step: 'a', kind: 'choice', tier: 1, verses: [[43004020, 43004020]], ask: 'Where did her fathers worship?', right: 'In this mountain', wrong: ['In the temple', 'By the river', 'In the city'], why: 'Our fathers worshipped in this mountain.' },
+  ],
 };
 
-const stage = (minutes: number, mix: string, help: string, needsReviews: number) => ({ minutes, mix, help, needsReviews, gapDays: 0 });
+const stage = (stageNo: number, minutes: number, mix: string, help: string) => ({ stage: stageNo, minutes, mix, help, needsReviews: 3, gapDays: 0 });
 
 /** `{ badges, sections: [[file, data]], catalog }`, ready to be written as JSON files. */
 export function exploreFixtureContent() {
   const sections = SPECS.map((s) => {
+    const whole = s.know.length === 1;
     const steps = [
-      ...s.know.map(([key, title, range]) => ({ key, stage: 'know', title, range: [range] })),
-      { key: 'order', stage: 'understand', recipe: 'order' },
-      { key: 'keys', stage: 'verses', recipe: 'help' },
+      ...(whole ? [] : [{ key: 'order', stage: 'outline' }]),
+      ...s.know.map(([key, title, range]) => ({ key, stage: 'know', title, range: [range], ...(whole ? { recipe: 'whole' } : {}) })),
+      ...(s.connected ? [{ key: 'elsewhere', stage: 'connect' }] : []),
+      { key: 'verses', stage: 'verses' },
       { key: 'check', stage: 'check' },
     ];
     return {
       meta: { key: s.key, group: s.group, required: s.required, minutes: steps.length * 5, steps: steps.length, reviewMinutes: 5, passages: [s.passage] },
-      file: `kth.e2e.${s.key}.json`.replace('kth.', ''),
+      file: `e2e.${s.key}.json`,
       data: {
-        format: 'explore-section/4', badge: 'kth.e2e', section: s.key, lang: 'en', revision: 1, title: s.title, summary: s.summary,
-        passages: [s.passage], keyVerses: s.keyVerses.map((v) => [v, v]), noBlank: [], connected: [], people: {}, quotes: [], steps, topics: TOPICS[s.key] ?? [], slips: SLIPS[s.key] ?? {},
-        list: { type: 'events', items: s.lines.map(([text, v], i) => ({ key: `e${String(i + 1).padStart(2, '0')}`, text, verses: [v, v] })) },
+        format: 'explore-section/5', badge: 'kth.e2e', section: s.key, lang: 'en', revision: 1, title: s.title, summary: s.summary,
+        passages: [s.passage], keyVerses: s.keyVerses.map((v) => [v, v]), noBlank: [], noPlace: [], people: {}, quotes: [], connected: (s.connected ?? []).map((range) => ({ range, about: 'Speaks of the same thing.' })), steps, topics: TOPICS[s.key] ?? [], slips: SLIPS[s.key] ?? {},
+        list: {
+          type: 'events',
+          items: s.lines.map(([text, v], i) => ({ key: `e${String(i + 1).padStart(2, '0')}`, text, verses: [v, v] })),
+          groups: s.parts.map((title, i) => ({ key: `g${i + 1}`, title, items: [`e${String(i * 2 + 1).padStart(2, '0')}`, `e${String(i * 2 + 2).padStart(2, '0')}`] })),
+        },
         questions: QUESTIONS[s.key] ?? [],
       },
     };
@@ -163,8 +198,8 @@ export function exploreFixtureContent() {
       key: 'kth.e2e', version: 1, books: [43], title: { en: 'John tour (test)' }, art: 'e2e',
       groups: [{ key: 'overview', title: { en: 'Overview' } }, { key: 'early', title: { en: 'Early chapters' } }, { key: 'later', title: { en: 'Later chapters' } }],
       levels: [
-        { level: 1, electives: 2, groupMinimums: { early: 1, later: 1 }, stages: [stage(5, 'sections', 'tap', 1), stage(5, 'mixed', 'more', 2), stage(5, 'book', 'none', 3)] },
-        { level: 2, electives: 4, stages: [stage(5, 'star', 'none', 3)] },
+        { level: 1, electives: 2, groupMinimums: { early: 1, later: 1 }, stages: [stage(4, 5, 'mixed', 'more')] },
+        { level: 2, electives: 4, stages: [stage(1, 5, 'star', 'none')] },
       ],
       sections: sections.map((s) => s.meta),
     }],

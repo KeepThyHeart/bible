@@ -1,11 +1,11 @@
 import type { CDPSession, Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
-import { answerQuestion, armExplore, sequenceOrder } from '../exploreHelpers';
+import { answerQuestion, armExplore, openStep, sequenceOrder, startStep } from '../exploreHelpers';
 
 /**
  * Explore "put in order" questions at phone width: a row moves by dragging (mouse anywhere on the row, touch on its
  * handle), and the start order is shuffled, never the right order, and not the same each time the question is shown.
- * The questions come from the "order" step of the synthetic badge (e2e/exploreFixture.ts); the app's test probe
+ * The questions come from the "order" step (the order of events) of the synthetic badge (e2e/exploreFixture.ts); the app's test probe
  * (`window.__exploreQ`) says what is asked. Rows carry the index of their item in the right order (`data-item`).
  */
 test.use({ viewport: { width: 360, height: 740 } });
@@ -18,8 +18,7 @@ const probe = (page: Page): Promise<SeqQ | null> =>
 
 /** Opens the order step of a section and answers on (every answer right) until an ordering question is on screen. */
 async function toSequence(page: Page, section = 'word'): Promise<SeqQ> {
-  await page.goto(`/#/@explore/b/kth.e2e/s/${section}/order`);
-  await expect(page.locator('.kth-explore-q')).toBeVisible({ timeout: 30_000 });
+  await openStep(page, section, 'order');
   for (let g = 0; g < 40; g++) {
     const q = await probe(page);
     if (q?.form === 'sequence') {
@@ -29,7 +28,7 @@ async function toSequence(page: Page, section = 'word'): Promise<SeqQ> {
     if (!q) { await page.waitForTimeout(300); continue; }
     await answerQuestion(page, true);
     await page.waitForTimeout(150);
-    const next = page.getByRole('button', { name: /^Next$/ });
+    const next = page.locator('button[data-fk=next]');
     if (await next.count()) await next.first().click();
     await page.waitForTimeout(150);
   }
@@ -85,7 +84,7 @@ async function sortByDrag(page: Page, p: Pointer, n: number): Promise<void> {
   }
   expect(await sequenceOrder(page)).toEqual([...Array(n).keys()]);
   await page.locator('.kth-explore-q__check').click();
-  await expect(page.locator('.kth-explore-q__feedback--right')).toBeVisible();
+  await expect(page.getByTestId('right-check')).toBeVisible();
 }
 
 test('drag by mouse puts the rows in order', async ({ page, isMobile }) => {
@@ -104,7 +103,7 @@ test('drag by touch on the handle puts the rows in order', async ({ page, browse
 test('the start order is never the right order and changes between showings', async ({ page }) => {
   const seen = new Map<string, Set<string>>();
   for (let k = 0; k < 3; k++) {
-    const q = await toSequence(page, k % 2 ? 'disciples' : 'word');
+    const q = await toSequence(page, k % 2 ? 'born-again' : 'word');
     // Open the same ordering question again and again (reloading before any answer shows the step's first question anew).
     for (let r = 0; r < 4; r++) {
       const now = await probe(page);
@@ -115,7 +114,7 @@ test('the start order is never the right order and changes between showings', as
         seen.get(now.id)!.add(order.join(','));
       }
       await page.reload();
-      await expect(page.locator('.kth-explore-q')).toBeVisible({ timeout: 30_000 });
+      await startStep(page);
     }
     expect(q.items.length).toBeGreaterThan(1);
   }

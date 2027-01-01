@@ -36,9 +36,9 @@ const earned = (page: Page) => page.locator('section', { has: page.getByRole('he
 test('progress earned signed out joins the account on sign-up, and a second device sees it after sign-in', async () => {
   test.setTimeout(900000);
 
-  // Signed out: earn the whole patch (required section, one from each group, final review).
+  // Signed out: earn the whole patch (required section, one from each group, section reviews, badge review).
   await a.goto(`${ACCOUNTS_URL}/#/@explore`);
-  await a.getByRole('button', { name: 'Work on John tour (test)' }).click();
+  await expect(a.locator('[data-fk="b:kth.e2e"]')).toBeVisible({ timeout: 30000 });
   for (const key of ['overview', 'word', 'born-again']) await finishSection(a, key, ACCOUNTS_URL);
   await playReviews(a, ACCOUNTS_URL);
   await expect(a.getByRole('heading', { name: 'Patch earned' })).toBeVisible();

@@ -1,36 +1,44 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
-import { armExplore, finishSection, playAll, playReviews, STEPS } from '../exploreHelpers';
+import { armExplore, finishSection, playReviews, startStep, stepRoute } from '../exploreHelpers';
 
 /**
- * Explore, end to end on the real server and the real built bundle: signed out, at phone width, earn the
- * patch of the synthetic "John tour (test)" badge (built by e2e/exploreFixture.ts over John 1-4 of the Bible
- * fixture, in the stepped format): work on it, play every step of the required section and one section from each
- * group, pass the badge review parts, see the award, reload and still have it, then Stop and Undo; and Clear a
- * badge's progress. The engine makes the questions from the Bible text, so the specs read each question from the
- * app's test probe (see exploreHelpers.ts) instead of keeping an answer key.
+ * Explore, end to end on the real server and the real built bundle: signed out, at phone width, earn the patch of the
+ * synthetic "John tour (test)" badge (built by e2e/exploreFixture.ts over John 1-4 of the Bible fixture, in the
+ * "explore-section/5" format): open it from Home, play every step of the required section and one section from each
+ * group, pass the badge review, see the award, reload and still have it; focus going back to the card that opened a
+ * page; Clear a badge's progress; nothing wider than the screen. The engine makes the questions from the Bible text,
+ * so the specs read each question from the app's test probe (see exploreHelpers.ts) instead of keeping an answer key.
  */
 test.use({ viewport: { width: 360, height: 740 } });
-// Each right answer now waits for the page to move on by itself (about 1.2 s or more), so a full run takes minutes.
+// Each right answer waits for the page to move on by itself (about 1.2 s or more), so a full run takes minutes.
 test.setTimeout(900_000);
 test.beforeEach(async ({ page }) => { await armExplore(page); });
 
-test('earn the patch signed out at phone width, keep it over a reload, Stop and Undo', async ({ page }) => {
+test('earn the patch signed out at phone width, keep it over a reload', async ({ page }) => {
   await page.goto('/#/@explore');
   await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible({ timeout: 30_000 });
+  // Nothing done yet: no Continue button, and the badge waits under "Not started".
+  await expect(page.locator('[data-fk="continue"]')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Not started' })).toBeVisible();
 
-  // Work on it: the badge page opens (to look through the sections first), and Home lists it under "Working on".
-  await page.getByRole('button', { name: 'Work on John tour (test)' }).click();
+  // Tapping the tile opens the badge page with its sections, and a main button that starts with the first one.
+  await page.locator('[data-fk="b:kth.e2e"]').click();
   await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible();
-  await page.goBack();
-  await expect(page.getByRole('button', { name: 'Stop working on John tour (test)' })).toBeVisible();
+  for (const s of ['overview', 'word', 'disciples', 'born-again', 'well']) await expect(page.locator(`[data-fk="s:${s}"]`)).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Start with Overview of John' })).toBeVisible();
 
   // The required section and one elective from each group.
   await finishSection(page, 'overview');
   await finishSection(page, 'word');
   await finishSection(page, 'born-again');
 
-  // The badge page offers the final review once the patch is within reach.
+  // Home now has a Continue button, and the badge is in progress (grey, with its bar).
+  await page.goto('/#/@explore');
+  await expect(page.locator('[data-fk="continue"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-fk="continue"]')).toContainText('Continue with John tour (test)');
+
+  // The badge review (after the section reviews) earns the patch.
   await playReviews(page);
   await expect(page.getByRole('heading', { name: 'Patch earned' })).toBeVisible();
   // Signed out with no sign-in available here: nothing nags.
@@ -42,15 +50,9 @@ test('earn the patch signed out at phone width, keep it over a reload, Stop and 
   await expect(page.getByRole('heading', { name: 'Earned' })).toBeVisible({ timeout: 30_000 });
   const earned = page.locator('section', { has: page.getByRole('heading', { name: 'Earned' }) });
   await expect(earned.getByText('John tour (test)')).toBeVisible({ timeout: 30_000 });
-
-  // Work on it again for the silver star, then Stop and Undo.
-  await earned.getByRole('button', { name: 'Work on John tour (test)' }).click();
+  // A tile is always just a way in: it opens the badge page.
+  await earned.locator('[data-fk="b:kth.e2e"]').click();
   await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible();
-  await page.goBack();
-  await page.getByRole('button', { name: 'Stop working on John tour (test)' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Stopped working on' })).toBeVisible();
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: 'Stop working on John tour (test)' })).toBeVisible();
 });
 
 const activeKey = (page: Page) => page.evaluate(() => document.activeElement?.closest('[data-fk]')?.getAttribute('data-fk') ?? `(${document.activeElement?.tagName}.${document.activeElement?.className})`);
@@ -59,18 +61,16 @@ const enter = async (page: Page, sel: string) => { await page.locator(sel).focus
 test.describe('wide screens', () => {
   test.use({ viewport: { width: 1000, height: 800 } });
 
-  test('the Bible version picker shares the breadcrumb row on the badge and section pages', async ({ page }) => {
-    for (const route of ['/#/@explore/b/kth.e2e', '/#/@explore/b/kth.e2e/s/word']) {
-      await page.goto(route);
-      const crumbs = page.locator('.explore-top .kth-crumbs');
-      const picker = page.locator('.explore-top .explore-version');
-      await expect(picker).toBeVisible({ timeout: 30_000 });
-      const [c, p] = [await crumbs.boundingBox(), await picker.boundingBox()];
-      expect(c && p, route).toBeTruthy();
-      // They overlap vertically (one row), the picker is to the side, and it is not stretched across the page.
-      expect(p!.y < c!.y + c!.height && c!.y < p!.y + p!.height, `${route}: one row`).toBe(true);
-      expect(p!.width, `${route}: picker width`).toBeLessThan(500);
-    }
+  test('the Bible version picker shares the top row of Home with the heading', async ({ page }) => {
+    await page.goto('/#/@explore');
+    const h1 = page.locator('.explore-top .explore-title');
+    const picker = page.locator('.explore-top .explore-version');
+    await expect(picker).toBeVisible({ timeout: 30_000 });
+    const [c, p] = [await h1.boundingBox(), await picker.boundingBox()];
+    expect(c && p).toBeTruthy();
+    // They overlap vertically (one row), and the picker is not stretched across the page.
+    expect(p!.y < c!.y + c!.height && c!.y < p!.y + p!.height, 'one row').toBe(true);
+    expect(p!.width, 'picker width').toBeLessThan(500);
   });
 });
 
@@ -105,7 +105,7 @@ test.describe('focus comes back to the card that opened a page', () => {
     await expect.poll(() => activeKey(page)).toBe('s:word');
 
     await enter(page, '[data-fk="s:born-again"]');
-    await expect(page.locator('.explore-player, .explore-section').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Born again', level: 1 })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible();
     await expect.poll(() => activeKey(page)).toBe('s:born-again');
@@ -118,7 +118,7 @@ test('Clear removes the progress of one badge after a confirmation, and Keep cha
   // Nothing to clear yet.
   await expect(page.getByText('Clear progress and start again')).toHaveCount(0);
 
-  await finishSection(page, 'word');
+  await finishSection(page, 'disciples');
   await page.goto('/#/@explore/b/kth.e2e');
   const open = page.getByText('Clear progress and start again');
   await expect(open).toBeVisible({ timeout: 30_000 });
@@ -141,9 +141,10 @@ test('Clear removes the progress of one badge after a confirmation, and Keep cha
   await page.reload();
   await expect(page.getByRole('heading', { name: 'John tour (test)', level: 1 })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Clear progress and start again')).toHaveCount(0);
-  await page.goto('/#/@explore/b/kth.e2e/s/word');
-  await expect(page.getByText(/ is done\./)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Continue: |^Start/ }).first()).toBeVisible({ timeout: 30_000 });
+  await page.goto('/#/@explore/b/kth.e2e/s/disciples');
+  await expect(page.locator('.explore-section--steps')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Every step is done.')).toHaveCount(0);
+  await expect(page.locator('[data-fk="continue"]')).toBeVisible();
 });
 
 /** The widest thing on the page (visible elements only), against the window. */
@@ -164,7 +165,14 @@ test('nothing is wider than the phone screen, even with a very long Continue tit
   // The longest step title the content has, and then some.
   await bar.evaluate((el) => { el.textContent = 'Continue: Evil on the earth, and Noah’s favor in the eyes of the Lord, and the long walk'; });
   expect(await overflow(page)).toEqual({ sideways: false, bad: [] });
-  await page.goto(`/#/@explore/b/kth.e2e/s/overview/${STEPS.overview[0]}`);
-  await expect(page.locator('.kth-explore-q')).toBeVisible({ timeout: 30_000 });
+  // The opening card of a step, then its first question.
+  await page.goto(stepRoute('overview', 'order'));
+  await expect(page.locator('[data-fk="start-step"]')).toBeVisible({ timeout: 30_000 });
+  expect(await overflow(page)).toEqual({ sideways: false, bad: [] });
+  await startStep(page);
+  expect(await overflow(page)).toEqual({ sideways: false, bad: [] });
+  // Home, with a Continue button and the version picker.
+  await page.goto('/#/@explore');
+  await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible({ timeout: 30_000 });
   expect(await overflow(page)).toEqual({ sideways: false, bad: [] });
 });

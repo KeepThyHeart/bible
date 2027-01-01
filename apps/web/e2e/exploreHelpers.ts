@@ -127,8 +127,8 @@ const nextButton = (page: Page) => page.locator('button[data-fk=next], .explore-
 const keepGoing = (page: Page) => page.getByRole('button', { name: /^Keep going$/ });
 
 /**
- * After an answer: a right first try moves on by itself after a pause (no Next), a wrong one (or an `explain` question,
- * or reduced motion) stops with Next. Waits for whichever comes and returns it: 'auto' (the question changed or the step
+ * After an answer: a right first try moves on by itself after a pause (no Next), a wrong one, a right one after a miss
+ * (amber), an `explain` question or reduced motion stops with Next. Waits for whichever comes and returns it: 'auto' (the question changed or the step
  * ended on its own), or 'next' (Next was pressed, `pressNext` false leaves it unpressed).
  */
 export async function settle(page: Page, id: string, opts: { pressNext?: boolean; timeout?: number; skip?: boolean } = {}): Promise<'auto' | 'next'> {
@@ -176,56 +176,93 @@ export async function playAll(page: Page, opts: { miss?: number; stop?: number }
   return n;
 }
 
-/** The steps of each synthetic section, in order (see fixtures/explore/content.ts). */
+/** The steps of each synthetic section, in order (see fixtures/explore/content.ts). The last one is the Review. */
 export const STEPS: Record<string, string[]> = {
-  overview: ['one', 'two', 'three', 'four', 'order', 'keys', 'check'],
-  word: ['a', 'b', 'order', 'keys', 'check'],
-  disciples: ['a', 'b', 'order', 'keys', 'check'],
-  'born-again': ['a', 'b', 'order', 'keys', 'check'],
-  well: ['a', 'b', 'order', 'keys', 'check'],
+  overview: ['order', 'a', 'b', 'verses', 'check'],
+  word: ['order', 'a', 'b', 'verses', 'check'],
+  disciples: ['a', 'verses', 'check'],
+  'born-again': ['order', 'a', 'b', 'verses', 'check'],
+  well: ['a', 'elsewhere', 'verses', 'check'],
 };
 
+/** The hash of a URL, decoded. */
+export const hashOf = (url: string): string => decodeURIComponent(new URL(url).hash);
+
+export const stepRoute = (section: string, step: string, base = ''): string => `${base}/#/@explore/b/kth.e2e/s/${section}/${step}`;
+
+const startButton = (page: Page) => page.locator('[data-fk="start-step"]');
+const questionOnScreen = (page: Page) => page.locator('.kth-explore-q');
+
 /**
- * Plays every step of one section by its route, every answer right.
+ * A step page just opened: waits for its opening card or its first question (a resumed step has no card) and
+ * presses Start when the card is there. Returns false when neither came (a step left out goes on by itself).
  */
-export async function finishSection(page: Page, key: string, base = ''): Promise<void> {
-  for (const step of STEPS[key]) {
-    await page.goto(`${base}/#/@explore/b/kth.e2e/s/${key}/${step}`);
-    await expect(page.locator('.kth-explore-q')).toBeVisible({ timeout: 30_000 });
-    const done = page.getByRole('heading', { name: 'Step done' });
-    let played = await playAll(page);
-    // A slow page can look finished between two questions: play on until the end heading shows.
-    for (let again = 0; again < 5 && !(await done.isVisible().catch(() => false)); again++) { await page.waitForTimeout(1500); played += await playAll(page); }
-    expect(played).toBeGreaterThan(0);
-    await expect(done).toBeVisible();
-  }
-  await page.goto(`${base}/#/@explore/b/kth.e2e/s/${key}`);
-  await expect(page.getByText(/ is done\./)).toBeVisible({ timeout: 30_000 });
+export async function startStep(page: Page): Promise<boolean> {
+  const first = startButton(page).or(questionOnScreen(page)).first();
+  try { await first.waitFor({ state: 'visible', timeout: 30_000 }); } catch { return false; }
+  if (await startButton(page).count()) await startButton(page).click();
+  await expect(questionOnScreen(page)).toBeVisible({ timeout: 30_000 });
+  return true;
+}
+
+/** Opens a step by its route, presses Start on its card and waits for the first question. */
+export async function openStep(page: Page, section: string, step: string, base = ''): Promise<void> {
+  await page.goto(stepRoute(section, step, base));
+  await expect(startButton(page).or(questionOnScreen(page)).first()).toBeVisible({ timeout: 30_000 });
+  await startStep(page);
+}
+
+/** Plays the open step to its end screen (every answer right). Returns the number of questions answered. */
+export async function playStepToEnd(page: Page): Promise<number> {
+  const done = page.getByRole('heading', { name: /^(Step done|Played again)$/ });
+  let played = await playAll(page);
+  // A slow page can look finished between two questions: play on until the end heading shows.
+  for (let again = 0; again < 5 && !(await done.isVisible().catch(() => false)); again++) { await page.waitForTimeout(1500); played += await playAll(page); }
+  return played;
 }
 
 /**
- * Plays what the badge asks for until the award shows (or gives up): the badge review parts when they are open,
- * else the due section reviews from the Review page (the testing switch has waits off, so they are due at once).
+ * Plays every step of one section from its page, every answer right: Continue, Start, the questions, the end screen, until
+ * the section has nothing left to continue. A step left out (too few questions in this version) goes on by itself.
+ */
+export async function finishSection(page: Page, key: string, base = ''): Promise<void> {
+  for (let guard = 0; guard < 14; guard++) {
+    await page.goto(`${base}/#/@explore/b/kth.e2e/s/${key}`);
+    await expect(page.locator('.explore-section--steps')).toBeVisible({ timeout: 30_000 });
+    const go = page.locator('[data-fk="continue"]');
+    if (!(await go.count())) break;
+    await go.click();
+    if (!(await startStep(page))) continue;
+    const played = await playStepToEnd(page);
+    expect(played).toBeGreaterThan(0);
+    await expect(page.getByRole('heading', { name: /^Step done$/ })).toBeVisible();
+  }
+  await page.goto(`${base}/#/@explore/b/kth.e2e/s/${key}`);
+  await expect(page.getByText('Every step is done.')).toBeVisible({ timeout: 30_000 });
+}
+
+/**
+ * Plays what the badge asks for until the award shows (or gives up): the badge review when it is open, else the due
+ * section reviews from the Review page (the testing switch has waits off, so they are due at once).
  */
 export async function playReviews(page: Page, base = ''): Promise<void> {
   const award = page.getByRole('heading', { name: 'Patch earned' });
   for (let i = 0; i < 40; i++) {
     await page.goto(`${base}/#/@explore/b/kth.e2e`);
     await page.waitForTimeout(1200);
-    const part = page.getByRole('button', { name: /^(Start final review|Start part|Carry on)/ }).first();
-    const go = (await part.count()) ? part : null;
-    if (go) {
-      await go.click();
+    const part = page.getByRole('button', { name: /^Start part/ }).first();
+    if (await part.count()) {
+      await part.click();
     } else {
       await page.goto(`${base}/#/@explore/review`);
       await page.waitForTimeout(1200);
-      const start = page.getByRole('button', { name: /^(Start|Carry on)/ }).first();
+      const start = page.getByRole('button', { name: /^(Start|Carry on)$/ }).first();
       if (!(await start.count())) break;
       await start.click();
     }
     await page.waitForTimeout(1200);
-    const start = page.getByRole('button', { name: /^(Start|Carry on)/ });
-    if (!(await page.locator('.kth-explore-q').count()) && (await start.count())) { await start.first().click(); await page.waitForTimeout(1200); }
+    const start = page.getByRole('button', { name: /^(Start|Carry on)$/ });
+    if (!(await questionOnScreen(page).count()) && (await start.count())) { await start.first().click(); await page.waitForTimeout(1200); }
     await playAll(page);
     if (await award.count()) return;
   }
@@ -236,9 +273,9 @@ export async function questionForm(page: Page): Promise<string | null> {
   return (await currentQuestion(page))?.form ?? null;
 }
 
-/** The step page's counter ("4 of 12") as numbers, and the progress bar's value. */
+/** The step head's counter ("4 of 12") as numbers, and the progress bar's value. */
 export async function stepCounter(page: Page): Promise<{ n: number; total: number; bar: number }> {
-  const text = (await page.locator('.explore-step__count').textContent()) ?? '';
+  const text = (await page.locator('.explore-stepprogress__count').textContent()) ?? '';
   const m = /(\d+)\D+(\d+)/.exec(text);
   const bar = Number(await page.locator('.explore-stepbar').getAttribute('aria-valuenow'));
   return { n: Number(m?.[1] ?? NaN), total: Number(m?.[2] ?? NaN), bar };
@@ -265,8 +302,17 @@ export async function playUntil(page: Page, want: (q: Q) => boolean, max = 40): 
   return null;
 }
 
-/** Opens a step by its route and waits for the first question. */
-export async function openStep(page: Page, section: string, step: string, base = ''): Promise<void> {
-  await page.goto(`${base}/#/@explore/b/kth.e2e/s/${section}/${step}`);
-  await expect(page.locator('.kth-explore-q')).toBeVisible({ timeout: 30_000 });
+/** The ids of the questions asked, in order, while playing a step to its end: `miss` decides per question whether it is answered wrong (choice and odd only). */
+export async function playRecording(page: Page, miss: (q: Q, seenBefore: number) => boolean = () => false, max = 60): Promise<string[]> {
+  const seen: string[] = [];
+  for (let i = 0; i < max; i++) {
+    const q = await currentQuestion(page);
+    if (!q) { await page.waitForTimeout(400); if (!(await currentQuestion(page))) break; continue; }
+    const before = seen.filter((x) => x === q.id).length;
+    seen.push(q.id);
+    const wrong = (q.form === 'choice' || q.form === 'odd') && miss(q, before);
+    await answerQuestion(page, !wrong);
+    await settle(page, q.id, { skip: true });
+  }
+  return seen;
 }
