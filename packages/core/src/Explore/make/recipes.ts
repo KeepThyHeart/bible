@@ -56,7 +56,7 @@ export const RECIPES: Readonly<Record<'know' | 'order' | 'names' | 'closer' | 'c
 };
 
 /** In place of the topics and verses to order that a step does not have. */
-const IN_PLACE: Recipe = { turn: ['blanks', 'who_said', 'verse_order', 'number'], max: { blanks: 2, who_said: 1, verse_order: 1, number: 1 }, help: 'tap' };
+const IN_PLACE: Recipe = { turn: ['blanks', 'who_said', 'verse_order', 'number'], max: { blanks: 2, who_said: 1, verse_order: 1, number: 1 } };
 
 /** The recipe a step follows, or null for stages with their own rule (`outline`, `verses`, `connect`). */
 export function recipeOf(step: Pick<MakeStep, 'stage' | 'recipe'>): Recipe | null {
@@ -228,7 +228,9 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
     m.noRepeat = false;
     // A part of few verses: the key verses after all, then the verses around it.
     if (step.stage === 'know' && size() < STEP.least + 2) { m.noAsk.clear(); turn(recipe, range, help, STEP.least + 2); }
-    if (size() < STEP.least) turn(recipe, range, help, STEP.least);
+    // One look at the order is enough for a Review.
+    const rest = step.stage === 'check' && made('order') ? { ...recipe, turn: recipe.turn.filter((n) => n !== 'order') } : recipe;
+    if (size() < STEP.least) turn(rest, range, help, STEP.least);
     // A passage of a few verses: a Review of one question is none.
     if (step.stage === 'check' && size() < 3) turn({ ...recipe, turn: ['blanks', 'topic', 'who_said'] }, range, help, 3);
     if (step.stage === 'check' && size() === 0 && allowed('order')) add(orderMixed(m, 5, true));

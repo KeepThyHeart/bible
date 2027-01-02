@@ -27,6 +27,14 @@ describe('orderMoves', () => {
     expect(orderMoves([]).moves).toEqual([]);
   });
 
+  it('lets the arrows into one gap land in the order of the cards', () => {
+    for (const n of [3, 4, 5, 6]) for (const p of perms(n)) {
+      const { moves } = orderMoves(p);
+      for (const a of moves) for (const b of moves) if (a.gap === b.gap && a.order < b.order) expect(a.tip, p.join()).toBeLessThanOrEqual(b.tip);
+    }
+    expect(orderMoves([2, 0, 4, 3, 1]).moves.filter((m) => m.sharing > 1).length).toBeGreaterThan(0);
+  });
+
   it('moves only the two strays among ten cards with two runs in order', () => {
     // Runs 0-3 and 5-8 are right relative to each other; 9 sits first and 4 last.
     const given = [9, 0, 1, 2, 3, 5, 6, 7, 8, 4];

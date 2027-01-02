@@ -244,7 +244,12 @@ describe('after a wrong Check', () => {
     expect(c.querySelector('svg.kth-explore-q__arrows')).toBeNull();
     const wrong = Array.from(c.querySelectorAll<HTMLElement>('.kth-explore-q__seq-row--wrong'));
     expect(wrong.length).toBeGreaterThanOrEqual(4);
-    for (const row of wrong) expect(row.querySelector('.kth-explore-q__target')!.textContent).toMatch(new RegExp(`[\u25b2\u25bc] ${Number(row.dataset.item) + 1}$`));
+    const rows = Array.from(c.querySelectorAll<HTMLElement>('.kth-explore-q__seq-row'));
+    for (const row of wrong) {
+      const place = Number(row.dataset.item), at = rows.indexOf(row);
+      expect(place).not.toBe(at);
+      expect(row.querySelector('.kth-explore-q__target')!.textContent).toBe(`${place > at ? '\u25bc' : '\u25b2'} ${place + 1}`);
+    }
   });
 
   it('keeps the tick on every card after a right answer', () => {

@@ -8,15 +8,13 @@ import { shuffled } from '../../Exercises/rng';
 import type { SequencePlay } from '../play';
 import type { VerseRange } from '../types';
 import type { Line, Maker } from './maker';
-import { alikeInOrder, cardWords, verseOrderOf } from './order';
+import { CARD_WORDS, alikeInOrder, cardWords, verseOrderOf } from './order';
 import type { Verse } from './rich';
 import { rangesContain } from '../ranges';
 import { one } from './shared';
 
 const prompt = (m: Maker, maker: string) => `${maker}.${m.kind}`;
 
-/** Words that verse cards may show together: more do not fit a phone screen or two. */
-const CARD_WORDS = 110;
 const CARDS_MIN = 3;
 
 /** The one verse a line stands for, when it can be a card: not one left out of ordering or of made questions. */
@@ -65,7 +63,11 @@ export function order(m: Maker, range: readonly VerseRange[]): SequencePlay | nu
   // Each order asked tells part of the next one: a short list is soon used up.
   if ([...m.used].filter((k) => k.startsWith('order:')).length >= Math.max(2, Math.ceil(m.list.length / 2))) return null;
   const got = (m.harder ? some(m, range, 5) : null) ?? some(m, range, 4) ?? some(m, range, 3);
-  return got ? orderOf(m, got) : null;
+  if (!got) return null;
+  const cards = verseLines(m, got), key = `order:${(cards ?? got).map((e) => e.key).join()}`;
+  if (cards && cards.length < got.length && m.used.has(key)) return null;
+  m.used.add(key);
+  return orderOf(m, cards ?? got);
 }
 
 /** The `order` question over these lines (in list order). Also used to rebuild one from its id. */
@@ -75,7 +77,8 @@ export function orderOf(m: Maker, got: Line[]): SequencePlay | null {
   got.forEach((e) => m.events.set(e.key, (m.events.get(e.key) ?? 0) + 0.5));
   const id = `order.${got.map((e) => e.key).join('-')}`;
   const cards = got.map((e) => cardOf(m, e));
-  if (cards.every((v): v is Verse => !!v) && !cards.some((a, i) => cards.some((b, j) => j < i && alikeInOrder(m, a, b)))) {
+  // (A question rebuilt from an older id may hold more verses than a screen takes.)
+  if (cards.every((v): v is Verse => !!v) && cards.reduce((n, v) => n + cardWords(m, v), 0) <= CARD_WORDS * 1.3 && !cards.some((a, i) => cards.some((b, j) => j < i && alikeInOrder(m, a, b)))) {
     const q = verseOrderOf(m, cards);
     if (q) {
       m.listSets.push(cards.map((v) => v.id));
@@ -83,6 +86,7 @@ export function orderOf(m: Maker, got: Line[]): SequencePlay | null {
       return { ...q, id, maker: 'order', tier: got.length > 3 ? 2 : 1 };
     }
   }
+  if (got.every((e) => e.verseStart === e.verseEnd)) m.listSets.push(got.map((e) => e.verseStart));
   return {
     id, kind: 'sequence', form: 'sequence', tier: got.length > 3 ? 2 : 1, maker: 'order', prompt: prompt(m, 'order'),
     ask, items: got.map((e) => e.text), verses: got.map((e) => one(m.anchorId(e))), ...(m.harder ? { harder: true } : {}),

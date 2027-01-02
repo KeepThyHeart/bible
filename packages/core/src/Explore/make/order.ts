@@ -110,6 +110,10 @@ export function verseOrderQ(m: Maker, range: readonly VerseRange[]): SequencePla
     const at = Math.floor(m.rng() * (pool.length - (size - 1))), span = pool.slice(at, at + size + 3);
     const picked = shuffled(span, m.rng).slice(0, size).sort((a, b) => a.id - b.id);
     if (picked.length < size) continue;
+    // Long verses: another draw while there are some, then one card fewer.
+    const long = () => picked.reduce((n, v) => n + cardWords(m, v), 0) > CARD_WORDS;
+    if (long() && t < 15) continue;
+    while (picked.length > 3 && long()) picked.splice(picked.reduce((w, v, i) => (cardWords(m, v) > cardWords(m, picked[w]!) ? i : w), 0), 1);
     const ids = picked.map((v) => v.id);
     if (m.sets.some((s) => overlap(ids, s)) || m.listSets.some((s) => overlap(ids, s))) continue;
     const q = verseOrderOf(m, picked, true);
@@ -129,6 +133,9 @@ export function alikeInOrder(m: Maker, a: Verse, b: Verse): boolean {
   const open = (v: Verse) => words(plain(openingRich(richOf(v), 9, m.lx.isContent)));
   return jaccard(open(a), open(b)) > 0.4 || jaccard(m.lx.content(a.text), m.lx.content(b.text)) > ORDER_ALIKE;
 }
+
+/** Words that verse cards may show together: more do not fit a phone screen or two. */
+export const CARD_WORDS = 110;
 
 /** The words a verse card shows at first. */
 export const cardWords = (m: Maker, v: Verse): number => { const n = m.countWords(v.text); return n > ORDER_LONG_WORDS ? ORDER_SHORT_WORDS : n; };

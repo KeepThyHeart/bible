@@ -68,8 +68,11 @@ function ordered(m: Maker, ls: Line[], again = false): PlayQuestion | null {
 /** The whole of a short list, for the Review. */
 export const orderAll = (m: Maker): PlayQuestion | null => (m.ordered().length <= ORDER_MAX_LONG ? ordered(m, m.ordered()) ?? orderMixed(m, 4) : null);
 
-/** Events from all over the section, one of each part where there are enough; the least asked first. `again`: also verses put in order before. */
-export function orderMixed(m: Maker, size = 5, again = false): PlayQuestion | null {
+/**
+ * Events from all over the section, one of each part where there are enough; the least asked first. `again`: also verses put in order before;
+ * `fresh`: nothing when only verses of an order asked before are left.
+ */
+export function orderMixed(m: Maker, size = 5, again = false, fresh = false): PlayQuestion | null {
   const all = m.ordered().filter((e) => m.inPart(e.key)), cards = all.filter((e) => cardOf(m, e));
   // Verses and written lines are not mixed: with enough lines that can stand as their verse, only those.
   const lines = cards.length >= 4 ? cards : all;
@@ -81,6 +84,9 @@ export function orderMixed(m: Maker, size = 5, again = false): PlayQuestion | nu
     const got: Line[] = [];
     for (const e of pool) if (got.length < n && !got.some((x) => x.group !== undefined && x.group === e.group)) got.push(e);
     for (const e of pool) if (got.length < n && !got.includes(e)) got.push(e);
+    // Not mostly the verses of an order asked before, while there are others.
+    const verses = (verseLines(m, [...got].sort((a, b) => a.verseStart - b.verseStart)) ?? []).map((e) => e.verseStart);
+    if (!again && (fresh || t < 8) && m.listSets.some((s) => overlap(verses, s))) continue;
     const q = ordered(m, got, again);
     if (q) return q;
   }
@@ -138,6 +144,6 @@ export function outlineQs(m: Maker, room: number, short = false, sorts: () => Ar
   const runs = runsOf(lines);
   const fit = Math.max(1, room - out.length - mixed - which);
   runs.slice(0, fit).forEach((r, i) => { add(ordered(m, r)); if (which && i < which) add(partQ(m)); });
-  if (mixed) add(orderMixed(m));
+  if (mixed) add(orderMixed(m, 5, false, true) ?? partQ(m) ?? orderMixed(m));
   return out;
 }

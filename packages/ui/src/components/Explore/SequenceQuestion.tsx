@@ -49,9 +49,13 @@ export const MAX_ARROWS = 3;
 /** Words of a card's text used to name it in "belongs between ...". */
 const NAME_WORDS = 5;
 
+/** The same for a text that has no spaces between its words. */
+const NAME_CHARS = 40;
+
 function shortName(text: string): string {
   const w = text.trim().split(/\s+/);
-  return w.length > NAME_WORDS ? `${w.slice(0, NAME_WORDS).join(' ')}\u2026` : w.join(' ');
+  const name = [...w.slice(0, NAME_WORDS).join(' ')].slice(0, NAME_CHARS).join('');
+  return name.length < w.join(' ').length ? `${name}\u2026` : name;
 }
 
 type Dir = 'up' | 'down';
@@ -324,10 +328,15 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
   const form = !plan || !plan.moves.length ? null : sides ? 'arrows' : 'numbers';
   const moveAt = new Map<number, Move>();
   plan?.moves.forEach((m) => { for (let k = 0; k < m.len; k++) moveAt.set(m.from + k, m); });
-  const marks = order.map((_, k) => (plan ? !moveAt.has(k) : null));
+  // By number, a card that stands at its number already is not wrong, even if others have to pass it.
+  const marks = order.map((item, k) => (plan ? !moveAt.has(k) || (form === 'numbers' && item === k) : null));
   const belongs = (m: Move) => {
-    const a = m.after === null ? null : shortName(question.items[order[m.after]!]!);
-    const b = m.before === null ? null : shortName(question.items[order[m.before]!]!);
+    // With several moves into one gap, the neighbor is the card that goes there next to it.
+    const beside = (turn: number) => plan?.moves.find((x) => x.gap === m.gap && x.order === turn);
+    const prev = beside(m.order - 1), next = beside(m.order + 1);
+    const before = prev ? prev.from + prev.len - 1 : m.after, behind = next ? next.from : m.before;
+    const a = before === null ? null : shortName(question.items[order[before]!]!);
+    const b = behind === null ? null : shortName(question.items[order[behind]!]!);
     return a === null ? fillLabel(labels.belongsFirst, { next: b ?? '' }) : b === null ? fillLabel(labels.belongsLast, { previous: a }) : fillLabel(labels.belongsBetween, { previous: a, next: b });
   };
   const check = () => {
@@ -376,7 +385,7 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
                 <span className={cx('kth-explore-q__mark', 'kth-explore-q__mark--over', form && 'kth-explore-q__mark--quiet')}>
                   {/* With a wrong order the cards that stay carry no glyph (it would sit under the arrows). */}
                   {!form && <span aria-hidden="true">{m ? '✓' : '✗'}</span>}
-                  {form === 'numbers' && go && <span aria-hidden="true" className="kth-explore-q__target">{go.down ? '▼' : '▲'} {item + 1}</span>}
+                  {form === 'numbers' && go && !m && <span aria-hidden="true" className="kth-explore-q__target">{item > k ? '▼' : '▲'} {item + 1}</span>}
                   <span className="kth-visually-hidden">{m ? labels.inPlace : `${labels.outOfPlace}. ${go ? belongs(go) : ''}`}</span>
                 </span>
               )}

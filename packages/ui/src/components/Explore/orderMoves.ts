@@ -70,6 +70,16 @@ function planFor(given: number[], stayIdx: number[]): OrderPlan {
     m.order = same.indexOf(m) + 1;
     m.sharing = same.length;
   }
+  for (const first of moves.filter((m) => m.order === 1 && m.sharing > 1)) {
+    const same = moves.filter((m) => m.gap === first.gap).sort((a, b) => a.order - b.order);
+    if (same.every((m, i) => i === 0 || same[i - 1]!.tip <= m.tip)) continue;
+    // The tips stand in the wrong order between cards that move away themselves: all of them land on one boundary.
+    const lo = first.after === null ? 0 : first.after + 1, hi = first.before === null ? n : first.before;
+    const own = (b: number) => same.filter((m) => b === m.from || b === m.from + m.len).length;
+    const far = (b: number) => same.reduce((t, m) => t + Math.min(Math.abs(m.from - b), Math.abs(b - m.from - m.len)), 0);
+    const tip = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).sort((a, b) => own(a) - own(b) || far(a) - far(b) || a - b)[0]!;
+    for (const m of same) { m.tip = tip; m.down = tip > m.from; }
+  }
   return { stay, moves };
 }
 
