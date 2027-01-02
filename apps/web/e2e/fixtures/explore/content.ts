@@ -113,27 +113,27 @@ const BLANKS: Record<string, string> = {
 };
 
 
-/** Topics, hand-made slips and written questions of the two sections that have blanks. */
+/** Topics, hand-made slips and written questions of the two sections that have blanks. (The fixture's Bible is a part: reasons name no verse outside it.) */
 const TOPICS: Record<string, Array<{ key: string; text: string; verses: number[]; why: Record<number, string>; also: number[]; wrong: number[] }>> = {
   word: [
     { key: 't01', text: 'Before anything was made', verses: [43001001, 43001002], also: [43001003, 43001010],
       why: { 43001001: 'Genesis 1:1 opens with the same words.', 43001002: 'It goes back to the time Genesis 1:1 speaks of.' }, wrong: [43001006, 43001007, 43001011, 43001013, 43001017] },
     { key: 't02', text: 'A forerunner appears', verses: [43001006], also: [43001015],
-      why: { 43001006: 'Malachi 3:1 speaks of a messenger sent ahead.' }, wrong: [43001004, 43001005, 43001011, 43001013, 43001017] },
+      why: { 43001006: 'Malachi speaks of a messenger sent ahead.' }, wrong: [43001004, 43001005, 43001011, 43001013, 43001017] },
     { key: 't03', text: 'A better gift than the old law', verses: [43001017], also: [43001016],
-      why: { 43001017: 'Exodus 34:6 joins mercy and truth in the same way.' }, wrong: [43001003, 43001005, 43001009, 43001010, 43001011] },
+      why: { 43001017: 'Exodus joins mercy and truth in the same way.' }, wrong: [43001003, 43001005, 43001009, 43001010, 43001011] },
     { key: 't04', text: 'Some did not receive him', verses: [43001011], also: [43001010],
-      why: { 43001011: 'Isaiah 53:3 speaks of one who is despised and rejected.' }, wrong: [43001001, 43001003, 43001004, 43001009, 43001017] },
+      why: { 43001011: 'Isaiah speaks of one who is despised and rejected.' }, wrong: [43001001, 43001003, 43001004, 43001009, 43001017] },
   ],
   'born-again': [
     { key: 't01', text: 'A second birth is needed', verses: [43003003, 43003005], also: [43003007, 43003004],
-      why: { 43003003: 'Ezekiel 36:26 promises a new heart and a new spirit.', 43003005: 'Ezekiel 36:25 speaks of clean water, and then of a new spirit.' }, wrong: [43003001, 43003002, 43003010, 43003012, 43003019] },
+      why: { 43003003: 'Ezekiel promises a new heart and a new spirit.', 43003005: 'Ezekiel speaks of clean water, and then of a new spirit.' }, wrong: [43003001, 43003002, 43003010, 43003012, 43003019] },
     { key: 't02', text: 'The gift of the Son', verses: [43003016, 43003017], also: [43003018, 43003015],
-      why: { 43003016: 'Romans 8:32 says he did not spare his own Son.', 43003017: '1 John 4:14 says the Father sent the Son.' }, wrong: [43003001, 43003004, 43003008, 43003010, 43003012] },
+      why: { 43003016: 'Paul says he did not spare his own Son.', 43003017: 'A letter of John says the Father sent the Son.' }, wrong: [43003001, 43003004, 43003008, 43003010, 43003012] },
     { key: 't03', text: 'A ruler comes secretly', verses: [43003002], also: [43003001, 43003009],
-      why: { 43003002: 'John 19:39 remembers that he first came by night.' }, wrong: [43003003, 43003006, 43003008, 43003012, 43003014] },
+      why: { 43003002: 'The Gospel later remembers that he first came by night.' }, wrong: [43003003, 43003006, 43003008, 43003012, 43003014] },
     { key: 't04', text: 'Hard to see where it goes', verses: [43003008], also: [43003006],
-      why: { 43003008: 'Ecclesiastes 11:5 also says nobody knows the way of the wind.' }, wrong: [43003001, 43003002, 43003010, 43003014, 43003016] },
+      why: { 43003008: 'Ecclesiastes also says nobody knows the way of the wind.' }, wrong: [43003001, 43003002, 43003010, 43003014, 43003016] },
   ],
 };
 

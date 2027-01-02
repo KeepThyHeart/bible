@@ -183,6 +183,8 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
     out.push(...outlineQs(m, Math.min(limit, most - written), false, () => { const q = byHand.map((k) => sortByHand(m, k)).filter((x) => !!x); return q.length ? q : [sortLines(m)]; }));
     // No list in this language: the verses themselves.
     while (out.length < STEP.least && !full() && add(verseOrderQ(m, range)));
+    // A list of few lines: once more in another choice, for a step of fewer questions is left out.
+    while (out.length < STEP.least && !full() && add(orderMixed(m, 4, true)));
   } else if (step.stage === 'verses') {
     const key = store.list(env.section.keyVerses);
     const memory = step.recipe === 'memory';

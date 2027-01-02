@@ -141,8 +141,15 @@ export function outlineQs(m: Maker, room: number, short = false, sorts: () => Ar
   // The events under their parts; where that cannot be asked, two events one by one.
   let which = short ? 0 : 2;
   if (!short) for (const q of sorts()) if (q) { add(q); which = 0; }
-  const runs = runsOf(lines);
   const fit = Math.max(1, room - out.length - mixed - which);
+  const runs: Line[][] = [];
+  const all = runsOf(lines);
+  // Where the verses of a run are too long for one question, two halves ask all of it, while there is room.
+  all.forEach((r, i) => {
+    const half = Math.ceil(r.length / 2), rest = all.length - i - 1;
+    const cut = r.length >= 2 * ORDER_MIN && runs.length + 2 + rest <= fit && (verseLines(m, r)?.length ?? r.length) < r.length && !!verseLines(m, r.slice(0, half)) && !!verseLines(m, r.slice(half));
+    runs.push(...(cut ? [r.slice(0, half), r.slice(half)] : [r]));
+  });
   runs.slice(0, fit).forEach((r, i) => { add(ordered(m, r)); if (which && i < which) add(partQ(m)); });
   if (mixed) add(orderMixed(m, 5, false, true) ?? partQ(m) ?? orderMixed(m));
   return out;

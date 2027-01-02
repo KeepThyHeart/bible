@@ -144,6 +144,16 @@ describe('recipes over a whole section', () => {
     expect(qs[0]!.form).toBe('blanks');
   });
 
+  it('a list of six one-verse lines still makes a step that is not left out', async () => {
+    const six = outlineList();
+    const list = { ...six, items: six.items.filter((_, i) => i % 2 === 0), groups: six.groups };
+    for (const seed of seeds) {
+      const qs = await makeForStep({ ctx: { ...outlineEnv(), list }, step: stepOf('outline'), seed });
+      expect(qs.length, `seed ${seed}`).toBeGreaterThanOrEqual(4);
+      expect(new Set(idsOf(qs)).size).toBe(qs.length);
+    }
+  });
+
   it('the Review is a short sample of the parts and stays within six', async () => {
     for (const seed of seeds.slice(0, 5)) {
       const qs = await makeForStep({ ctx: outlineEnv(), step: stepOf('check'), seed });
