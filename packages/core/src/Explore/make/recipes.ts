@@ -231,6 +231,7 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
     if (size() < STEP.least) turn(recipe, range, help, STEP.least);
     // A passage of a few verses: a Review of one question is none.
     if (step.stage === 'check' && size() < 3) turn({ ...recipe, turn: ['blanks', 'topic', 'who_said'] }, range, help, 3);
+    if (step.stage === 'check' && size() === 0 && allowed('order')) add(orderMixed(m, 5, true));
     if (size() < STEP.least && step.stage !== 'check') turn(RECIPES.order, env.section.ranges, help, STEP.least + 1);
   }
   return out;

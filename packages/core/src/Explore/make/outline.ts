@@ -55,11 +55,11 @@ export function runsOf(lines: readonly Line[]): Line[][] {
 
 const keyOf = (ls: readonly Line[]) => `order:${ls.map((e) => e.key).join()}`;
 
-function ordered(m: Maker, ls: Line[]): PlayQuestion | null {
+function ordered(m: Maker, ls: Line[], again = false): PlayQuestion | null {
   const all = [...ls].sort((a, b) => a.verseStart - b.verseStart);
   const verses = verseLines(m, all), got = verses ?? all;
   // The same verses were put in order before.
-  if (verses && m.sets.some((s) => overlap(verses.map((e) => e.verseStart), s))) return null;
+  if (!again && verses && m.sets.some((s) => overlap(verses.map((e) => e.verseStart), s))) return null;
   if (got.length < ORDER_MIN || m.used.has(keyOf(got)) || got.some((e, i) => i > 0 && !m.apart(got[i - 1]!, e))) return null;
   m.used.add(keyOf(got));
   return orderOf(m, got);
@@ -68,8 +68,8 @@ function ordered(m: Maker, ls: Line[]): PlayQuestion | null {
 /** The whole of a short list, for the Review. */
 export const orderAll = (m: Maker): PlayQuestion | null => (m.ordered().length <= ORDER_MAX_LONG ? ordered(m, m.ordered()) ?? orderMixed(m, 4) : null);
 
-/** Events from all over the section, one of each part where there are enough; the least asked first. */
-export function orderMixed(m: Maker, size = 5): PlayQuestion | null {
+/** Events from all over the section, one of each part where there are enough; the least asked first. `again`: also verses put in order before. */
+export function orderMixed(m: Maker, size = 5, again = false): PlayQuestion | null {
   const all = m.ordered().filter((e) => m.inPart(e.key)), cards = all.filter((e) => cardOf(m, e));
   // Verses and written lines are not mixed: with enough lines that can stand as their verse, only those.
   const lines = cards.length >= 4 ? cards : all;
@@ -81,7 +81,7 @@ export function orderMixed(m: Maker, size = 5): PlayQuestion | null {
     const got: Line[] = [];
     for (const e of pool) if (got.length < n && !got.some((x) => x.group !== undefined && x.group === e.group)) got.push(e);
     for (const e of pool) if (got.length < n && !got.includes(e)) got.push(e);
-    const q = ordered(m, got);
+    const q = ordered(m, got, again);
     if (q) return q;
   }
   return null;
