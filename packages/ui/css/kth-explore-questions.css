@@ -80,6 +80,21 @@
 /* Answered: what moved the rows is gone but keeps its room, so no line breaks anew. The mark stands in its place. */
 .kth-explore-q__still { visibility: hidden; }
 .kth-explore-q__mark--over { position: absolute; inset-inline-end: 18px; inset-block-start: 50%; transform: translateY(-50%); font-size: 1.25em; }
+/* After a wrong Check: arrows run in the edge columns over the list, never over the text. */
+.kth-explore-q__seq-wrap { position: relative; min-inline-size: 0; }
+.kth-explore-q__arrows { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; color: var(--kth-text); }
+.kth-explore-q__arrow-line, .kth-explore-q__arrow-bracket { stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.kth-explore-q__arrow-head, .kth-explore-q__arrow-dot { fill: currentColor; }
+.kth-explore-q__arrow-order circle { fill: var(--kth-surface); stroke: currentColor; stroke-width: 1.5; }
+.kth-explore-q__arrow-order text { fill: currentColor; font-size: 11px; font-weight: 700; }
+.kth-explore-q__mark--quiet { font-size: 0.95em; }
+.kth-explore-q__target { white-space: nowrap; font-size: 0.85em; }
+@media (prefers-reduced-motion: no-preference) {
+  .kth-explore-q__arrow-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: kth-explore-draw 0.5s ease-out forwards; }
+  .kth-explore-q__arrow-head, .kth-explore-q__arrow-order { animation: kth-explore-fade 0.2s ease-out 0.4s backwards; }
+}
+@keyframes kth-explore-draw { to { stroke-dashoffset: 0; } }
+@keyframes kth-explore-fade { from { opacity: 0; } }
 
 /* What ends a question taller than the screen, and the tools of a chosen slip, stay in reach. */
 .kth-explore-q__foot { position: sticky; inset-block-end: 0; z-index: 4; padding-block: var(--kth-space-2); background: var(--kth-surface); }

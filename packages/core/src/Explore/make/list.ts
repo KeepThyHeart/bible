@@ -20,7 +20,7 @@ const CARD_WORDS = 110;
 const CARDS_MIN = 3;
 
 /** The one verse a line stands for, when it can be a card: not one left out of ordering or of made questions. */
-function cardOf(m: Maker, e: Line): Verse | null {
+export function cardOf(m: Maker, e: Line): Verse | null {
   if (e.verseStart !== e.verseEnd || !m.list.some((x) => x.key === e.key) || rangesContain(m.noOrder, e.verseStart) || !m.pickable(e.verseStart)) return null;
   const v = m.byId.get(e.verseStart);
   return v && m.countWords(v.text) >= 4 ? v : null;
@@ -31,7 +31,7 @@ const ofOneVerse = (m: Maker, lines: readonly Line[], n: number): readonly Line[
 
 /**
  * Of these lines, those to show as verses: lines of several verses and near repeats drop out, and with long verses there are
- * fewer cards (the lines asked most often go first, then the longest). Null when too little is left: the written lines are shown then.
+ * fewer cards (the lines and verses put in order most often go first, then the longest). Null when too little is left: the written lines are shown then.
  */
 export function verseLines(m: Maker, got: readonly Line[]): Line[] | null {
   const own = got.filter((e) => cardOf(m, e));
@@ -40,8 +40,9 @@ export function verseLines(m: Maker, got: readonly Line[]): Line[] | null {
   const kept: Line[] = [];
   for (const e of own) if (!kept.some((x) => alikeInOrder(m, cardOf(m, x)!, cardOf(m, e)!))) kept.push(e);
   const size = (e: Line) => cardWords(m, cardOf(m, e)!);
+  const asked = (e: Line) => (m.events.get(e.key) ?? 0) + (m.sets.some((s) => s.includes(e.verseStart)) ? 0.5 : 0);
   while (kept.length > CARDS_MIN && kept.reduce((n, e) => n + size(e), 0) > CARD_WORDS) {
-    const out = [...kept].sort((a, b) => (m.events.get(b.key) ?? 0) - (m.events.get(a.key) ?? 0) || size(b) - size(a))[0]!;
+    const out = [...kept].sort((a, b) => asked(b) - asked(a) || size(b) - size(a))[0]!;
     kept.splice(kept.indexOf(out), 1);
   }
   return kept.length >= CARDS_MIN ? kept : null;

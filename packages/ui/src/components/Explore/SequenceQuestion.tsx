@@ -5,6 +5,9 @@ import { cx } from '../Quiz/labels';
 import { fillLabel } from './labels';
 import { seedOf, shuffledBy } from './seed';
 import { RichTextView } from './RichText';
+import { OrderArrows } from './OrderArrows';
+import { assignSides, orderMoves } from './orderMoves';
+import type { Move } from './orderMoves';
 import { Feedback, Shell, reducedMotion, useQuestionResult } from './shared';
 import type { ExploreQuestionProps } from './shared';
 
@@ -41,6 +44,15 @@ const EDGE = 56;
 /** For this long (ms) a tap within `SPOT` px of the last one goes on moving the same card: another card has slid under the finger. */
 const AGAIN_MS = 4000;
 const SPOT = 24;
+/** Most moves drawn as arrows; more than this are hard to follow at phone width, so the cards show their right number instead. */
+export const MAX_ARROWS = 3;
+/** Words of a card's text used to name it in "belongs between ...". */
+const NAME_WORDS = 5;
+
+function shortName(text: string): string {
+  const w = text.trim().split(/\s+/);
+  return w.length > NAME_WORDS ? `${w.slice(0, NAME_WORDS).join(' ')}\u2026` : w.join(' ');
+}
 
 type Dir = 'up' | 'down';
 
@@ -306,7 +318,18 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
   // The menu a long press opens would end the drag. (A right click keeps its menu.)
   const onMenu = (e: ReactMouseEvent<HTMLElement>) => { if (dragging.current || stopDrag.current) e.preventDefault(); };
 
-  const marks = order.map((item, k) => (done ? item === k : null));
+  // After a wrong Check only the cards that have to move are wrong; the others are in order among themselves.
+  const plan = useMemo(() => (done ? orderMoves(order) : null), [done, order]);
+  const sides = plan && plan.moves.length <= MAX_ARROWS ? assignSides(plan.moves) : null;
+  const form = !plan || !plan.moves.length ? null : sides ? 'arrows' : 'numbers';
+  const moveAt = new Map<number, Move>();
+  plan?.moves.forEach((m) => { for (let k = 0; k < m.len; k++) moveAt.set(m.from + k, m); });
+  const marks = order.map((_, k) => (plan ? !moveAt.has(k) : null));
+  const belongs = (m: Move) => {
+    const a = m.after === null ? null : shortName(question.items[order[m.after]!]!);
+    const b = m.before === null ? null : shortName(question.items[order[m.before]!]!);
+    return a === null ? fillLabel(labels.belongsFirst, { next: b ?? '' }) : b === null ? fillLabel(labels.belongsLast, { previous: a }) : fillLabel(labels.belongsBetween, { previous: a, next: b });
+  };
   const check = () => {
     if (done) return;
     const right = order.every((item, k) => item === k);
@@ -321,13 +344,15 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
   return (
     <Shell ask={question.ask} question={question} announce={moved && !result ? moved : announce}>
       {!done && <p className="kth-explore-q__seq-hint">{labels.dragHint}</p>}
-      <ol ref={list} className={cx('kth-explore-q__slot-list', 'kth-explore-q__seq-list', drag !== null && 'kth-explore-q__seq-list--dragging')} aria-label={labels.yourOrder} onClickCapture={onClickCapture} onContextMenu={onMenu}>
+      <div className="kth-explore-q__seq-wrap">
+      <ol ref={list} className={cx('kth-explore-q__slot-list', 'kth-explore-q__seq-list', drag !== null && 'kth-explore-q__seq-list--dragging')} aria-label={labels.yourOrder} data-form={form ?? undefined} onClickCapture={onClickCapture} onContextMenu={onMenu}>
         {order.map((item, k) => {
           const text = question.items[item]!;
           const rich = question.itemsRich?.[item];
           const short = question.itemsShort?.[item] ?? null;
           const open = !short || whole.has(item);
           const m = marks[k];
+          const go = moveAt.get(k);
           return (
             <li
               key={item}
@@ -348,9 +373,11 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
                 )}
               </span>
               {m !== null && m !== undefined && (
-                <span className="kth-explore-q__mark kth-explore-q__mark--over">
-                  <span aria-hidden="true">{m ? '✓' : '✗'}</span>
-                  <span className="kth-visually-hidden">{m ? labels.inPlace : labels.outOfPlace}</span>
+                <span className={cx('kth-explore-q__mark', 'kth-explore-q__mark--over', form && 'kth-explore-q__mark--quiet')}>
+                  {/* With a wrong order the cards that stay carry no glyph (it would sit under the arrows). */}
+                  {!form && <span aria-hidden="true">{m ? '✓' : '✗'}</span>}
+                  {form === 'numbers' && go && <span aria-hidden="true" className="kth-explore-q__target">{go.down ? '▼' : '▲'} {item + 1}</span>}
+                  <span className="kth-visually-hidden">{m ? labels.inPlace : `${labels.outOfPlace}. ${go ? belongs(go) : ''}`}</span>
                 </span>
               )}
               <button ref={k === 0 ? first : undefined} type="button" className={cx('kth-explore-q__arrow', 'kth-explore-q__arrow--down', done && 'kth-explore-q__still')} aria-label={fillLabel(labels.moveDown, { text })} aria-disabled={k === n - 1 || undefined} onClick={(e) => { if (k < n - 1) step(item, 'down', e); }}><span aria-hidden="true">▼</span></button>
@@ -358,6 +385,8 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
           );
         })}
       </ol>
+      {form === 'arrows' && plan && sides && <OrderArrows list={list.current} row={(k) => rows.current.get(order[k]!)} n={n} moves={plan.moves} sides={sides} />}
+      </div>
       {!done && <button type="button" className="kth-btn kth-btn--primary kth-explore-q__check" onClick={check}>{labels.check}</button>}
       {result && (
         <Feedback

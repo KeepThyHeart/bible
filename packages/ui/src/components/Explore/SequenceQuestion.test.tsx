@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import type { Explore } from '@bible/core/browser';
 import { DEFAULT_EXPLORE_QUESTION_LABELS as L, SequenceQuestion } from './index';
 import { startOrder } from './SequenceQuestion';
+import { orderMoves } from './orderMoves';
 
 afterEach(cleanup);
 
@@ -207,5 +208,56 @@ describe('drag', () => {
       tap(container, 0, 'down');
       expect(rowOrder(container)).toEqual([s0[0], s0[2], s0[1], s0[3]]);
     });
+  });
+});
+
+describe('after a wrong Check', () => {
+  const words = ['Alpha card', 'Bravo card', 'Charlie card', 'Delta card', 'Echo card', 'Foxtrot card', 'Golf card'];
+  const seedWith = (n: number, ok: (moves: number) => boolean) => {
+    for (let k = 0; k < 2000; k++) if (ok(orderMoves(startOrder(n, k)).moves.length)) return k;
+    throw new Error('no seed');
+  };
+  const check = (n: number, seed: number) => {
+    const r = render(<SequenceQuestion question={seq({ items: words.slice(0, n) })} labels={L} onAnswer={() => {}} seed={seed} />);
+    fireEvent.click(screen.getByRole('button', { name: L.check }));
+    return r.container;
+  };
+
+  it('marks only the cards that move and says where each belongs', () => {
+    const seed = seedWith(5, (m) => m === 1);
+    const c = check(5, seed);
+    const cards = orderMoves(startOrder(5, seed)).moves.reduce((t, m) => t + m.len, 0);
+    expect(c.querySelectorAll('.kth-explore-q__seq-row--wrong')).toHaveLength(cards);
+    expect(c.querySelectorAll('.kth-explore-q__seq-row--right')).toHaveLength(5 - cards);
+    expect(c.querySelector('.kth-explore-q__seq-list')!.getAttribute('data-form')).toBe('arrows');
+    expect(c.querySelector('svg.kth-explore-q__arrows')!.getAttribute('aria-hidden')).toBe('true');
+    const said = c.querySelector('.kth-explore-q__seq-row--wrong .kth-visually-hidden')!.textContent!;
+    expect(said).toMatch(/^Out of place\. Belongs (first, before|last, after|between) /);
+    // The staying cards carry no glyph under the arrows.
+    expect(c.querySelector('.kth-explore-q__seq-row--right .kth-explore-q__mark [aria-hidden]')).toBeNull();
+  });
+
+  it('shows the right number on each moving card, and no arrows, when there are too many moves', () => {
+    const seed = seedWith(7, (m) => m >= 4);
+    const c = check(7, seed);
+    expect(c.querySelector('.kth-explore-q__seq-list')!.getAttribute('data-form')).toBe('numbers');
+    expect(c.querySelector('svg.kth-explore-q__arrows')).toBeNull();
+    const wrong = Array.from(c.querySelectorAll<HTMLElement>('.kth-explore-q__seq-row--wrong'));
+    expect(wrong.length).toBeGreaterThanOrEqual(4);
+    for (const row of wrong) expect(row.querySelector('.kth-explore-q__target')!.textContent).toMatch(new RegExp(`[\u25b2\u25bc] ${Number(row.dataset.item) + 1}$`));
+  });
+
+  it('keeps the tick on every card after a right answer', () => {
+    const r = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={3} />);
+    for (let pass = 0; pass < 20; pass++) {
+      const o = rowOrder(r.container), at = o.findIndex((v, k) => v !== k);
+      if (at < 0) break;
+      const from = o.indexOf(at);
+      fireEvent.click(r.container.querySelector(`[data-item="${at}"] .kth-explore-q__arrow--up`)!, { detail: 0 });
+      expect(from).toBeGreaterThan(at);
+    }
+    fireEvent.click(screen.getByRole('button', { name: L.check }));
+    expect(r.container.querySelectorAll('.kth-explore-q__seq-row--right')).toHaveLength(4);
+    expect(r.container.querySelector('.kth-explore-q__seq-list')!.getAttribute('data-form')).toBeNull();
   });
 });

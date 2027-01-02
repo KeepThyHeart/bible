@@ -55,8 +55,8 @@ export const RECIPES: Readonly<Record<'know' | 'order' | 'names' | 'closer' | 'c
   },
 };
 
-/** In place of the topics a step does not have. */
-const NO_TOPIC: Recipe = { turn: ['blanks', 'who_said', 'verse_order', 'number'], max: { blanks: 2, who_said: 1, verse_order: 1, number: 1 }, help: 'tap' };
+/** In place of the topics and verses to order that a step does not have. */
+const IN_PLACE: Recipe = { turn: ['blanks', 'who_said', 'verse_order', 'number'], max: { blanks: 2, who_said: 1, verse_order: 1, number: 1 }, help: 'tap' };
 
 /** The recipe a step follows, or null for stages with their own rule (`outline`, `verses`, `connect`). */
 export function recipeOf(step: Pick<MakeStep, 'stage' | 'recipe'>): Recipe | null {
@@ -220,13 +220,17 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
     m.once = step.stage === 'know' || step.stage === 'check';
     m.noRepeat = true;
     turn(recipe, range, help);
-    // Topics are few: what the step lacks of them comes from the kinds every passage has, on other verses.
-    const lacking = (recipe.max.topic ?? 0) - out.filter((q) => q.maker === 'topic').length;
-    if ((step.stage === 'know' && !whole || step.stage === 'check') && allowed('topic') && lacking > 0) turn(NO_TOPIC, range, help, Math.min(size() + lacking, step.stage === 'check' ? STEP.least : Infinity));
+    // Topics are few, and verses already put in order are not asked so again: what the step lacks of both comes from the kinds
+    // every passage has, on other verses.
+    const made = (k: MakerName) => out.filter((q) => q.maker === k).length;
+    const lacking = (recipe.max.topic ?? 0) - made('topic') + (made('verse_order') ? 0 : 1);
+    if (!whole && (step.stage === 'know' || step.stage === 'check') && allowed('topic') && lacking > 0) turn(IN_PLACE, range, help, size() + lacking);
     m.noRepeat = false;
     // A part of few verses: the key verses after all, then the verses around it.
     if (step.stage === 'know' && size() < STEP.least + 2) { m.noAsk.clear(); turn(recipe, range, help, STEP.least + 2); }
     if (size() < STEP.least) turn(recipe, range, help, STEP.least);
+    // A passage of a few verses: a Review of one question is none.
+    if (step.stage === 'check' && size() < 3) turn({ ...recipe, turn: ['blanks', 'topic', 'who_said'] }, range, help, 3);
     if (size() < STEP.least && step.stage !== 'check') turn(RECIPES.order, env.section.ranges, help, STEP.least + 1);
   }
   return out;

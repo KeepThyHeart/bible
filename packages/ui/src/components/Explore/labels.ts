@@ -129,6 +129,10 @@ export interface ExploreQuestionLabels {
   yourOrder: string;
   inPlace: string;
   outOfPlace: string;
+  /** Screen reader text on a card that has to move: `{next}` (first card after the gap), `{previous}`, or both. */
+  belongsFirst: string;
+  belongsLast: string;
+  belongsBetween: string;
 }
 
 export const DEFAULT_EXPLORE_QUESTION_LABELS: ExploreQuestionLabels = {
@@ -200,6 +204,9 @@ export const DEFAULT_EXPLORE_QUESTION_LABELS: ExploreQuestionLabels = {
   yourOrder: 'Your order',
   inPlace: 'In place',
   outOfPlace: 'Out of place',
+  belongsFirst: 'Belongs first, before {next}',
+  belongsLast: 'Belongs last, after {previous}',
+  belongsBetween: 'Belongs between {previous} and {next}',
 };
 
 export function mergeExploreQuestionLabels(l?: Partial<ExploreQuestionLabels>): ExploreQuestionLabels {

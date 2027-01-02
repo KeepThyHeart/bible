@@ -6,7 +6,7 @@
 import { shuffled } from '../../Exercises/rng';
 import type { ChoicePlay, PlayQuestion } from '../play';
 import type { VerseRange } from '../types';
-import { orderOf, verseLines } from './list';
+import { cardOf, orderOf, verseLines } from './list';
 import { overlap } from './order';
 import type { Line, Maker } from './maker';
 import { titleWords } from './choice';
@@ -66,12 +66,13 @@ function ordered(m: Maker, ls: Line[]): PlayQuestion | null {
 }
 
 /** The whole of a short list, for the Review. */
-export const orderAll = (m: Maker): PlayQuestion | null => (m.ordered().length <= ORDER_MAX_LONG ? ordered(m, m.ordered()) : null);
+export const orderAll = (m: Maker): PlayQuestion | null => (m.ordered().length <= ORDER_MAX_LONG ? ordered(m, m.ordered()) ?? orderMixed(m, 4) : null);
 
 /** Events from all over the section, one of each part where there are enough; the least asked first. */
 export function orderMixed(m: Maker, size = 5): PlayQuestion | null {
-  const all = m.ordered().filter((e) => m.inPart(e.key)), single = all.filter((e) => e.verseStart === e.verseEnd);
-  const lines = single.length >= size ? single : all;
+  const all = m.ordered().filter((e) => m.inPart(e.key)), cards = all.filter((e) => cardOf(m, e));
+  // Verses and written lines are not mixed: with enough lines that can stand as their verse, only those.
+  const lines = cards.length >= 4 ? cards : all;
   const n = Math.min(size, lines.length);
   if (n < ORDER_MIN) return null;
   for (let t = 0; t < 12; t++) {
