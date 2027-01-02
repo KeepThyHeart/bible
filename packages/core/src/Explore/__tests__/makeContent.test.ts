@@ -160,7 +160,6 @@ describe('guards of the text makers', () => {
 
 describe('list makers', () => {
   const overlapping: typeof ITEMS = ITEMS.map((x) => (x[0] === 'e05' ? ['e05', x[1], 5, 6] : x) as (typeof ITEMS)[number]);
-  const byText = new Map(overlapping.map((x) => [x[1], x]));
   const apartFrom = (a: (typeof ITEMS)[number], b: (typeof ITEMS)[number]) => a[3] < b[2] || b[3] < a[2];
 
   it('never compares lines that share verses', async () => {

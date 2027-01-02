@@ -44,7 +44,7 @@ describe('preview adapter', () => {
     expect(asked.length).toBeGreaterThan(0);
     for (const q of asked) {
       expect(q.play.why).toBe('The reason.');
-      expect(q.choiceRefs!.map((x) => id(Number(/1:(\d+)/.exec(x)![1]))).sort()).toEqual([id(2), id(3), id(4), id(7)]);
+      expect(q.choiceRefs!.map((x: string) => id(Number(/1:(\d+)/.exec(x)![1]))).sort()).toEqual([id(2), id(3), id(4), id(7)]);
     }
   });
 
