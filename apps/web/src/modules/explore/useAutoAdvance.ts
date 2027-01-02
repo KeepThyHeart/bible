@@ -17,6 +17,8 @@ export function finishedWords(q: Explore.PlayQuestion): number {
     case 'odd': return words(q.options[q.correct]?.text ?? '');
     case 'match': return words(q.pairs.flat().join(' '));
     case 'sort': return words(q.items.join(' '));
+    // A topic's reason shows after a right answer too.
+    case 'choice': return q.kind === 'topic' ? words(q.why ?? '') : 0;
     default: return 0;
   }
 }

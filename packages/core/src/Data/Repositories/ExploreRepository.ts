@@ -282,9 +282,11 @@ export class ExploreRepository implements IExploreRepository {
       'SELECT topic_key, sort_order, verses, also FROM explore_topic WHERE badge_key = ? AND section_key = ? ORDER BY sort_order, topic_key', [badgeKey, sectionKey]);
     if (rows.length === 0) return undefined;
     const best = this.sectionStrings(badgeKey, sectionKey, 'topic', lang);
+    const reasons = this.sectionStrings(badgeKey, sectionKey, 'topic', lang, 'why');
     return rows.map((r) => {
-      const text = best.get(r.topic_key);
-      return { key: r.topic_key, sortOrder: r.sort_order, ...(text !== undefined ? { text } : {}), verses: toIds(r.verses), also: toIds(r.also) };
+      const text = best.get(r.topic_key), verses = toIds(r.verses);
+      const why = Object.fromEntries(verses.flatMap((v) => { const w = reasons.get(`${r.topic_key}/${v}`); return w ? [[v, w]] : []; }));
+      return { key: r.topic_key, sortOrder: r.sort_order, ...(text !== undefined ? { text } : {}), verses, also: toIds(r.also), ...(Object.keys(why).length ? { why } : {}) };
     });
   }
 
@@ -311,14 +313,14 @@ export class ExploreRepository implements IExploreRepository {
     return { type: head.list_type, items, groups: keys.map((key) => ({ key, title: titles.get(key)! })) };
   }
 
-  /** Titles of a scope's items of one section (`section_key/item`), by item, in the language asked, else its base language. */
-  private sectionStrings(badgeKey: string, sectionKey: string, scope: 'item' | 'part' | 'topic', lang: string): Map<string, string> {
+  /** Titles (or another field) of a scope's items of one section (`section_key/item`), by item, in the language asked, else its base language. */
+  private sectionStrings(badgeKey: string, sectionKey: string, scope: 'item' | 'part' | 'topic', lang: string, field: 'title' | 'why' = 'title'): Map<string, string> {
     const chain = languageChain(lang);
     const rank = (l: string) => chain.findIndex((c) => c.toLowerCase() === l.toLowerCase());
     const prefix = `${sectionKey}/`;
     const best = new Map<string, { rank: number; text: string }>();
     for (const t of this.sql.queryAll<{ item: string; lang: string; text: string }>(
-      "SELECT item, lang, text FROM explore_string WHERE badge_key = ? AND scope = ? AND field = 'title' AND item LIKE ?", [badgeKey, scope, `${prefix}%`])) {
+      "SELECT item, lang, text FROM explore_string WHERE badge_key = ? AND scope = ? AND field = ? AND item LIKE ?", [badgeKey, scope, field, `${prefix}%`])) {
       const k = rank(t.lang);
       const key = t.item.startsWith(prefix) ? t.item.slice(prefix.length) : '';
       const cur = best.get(key);

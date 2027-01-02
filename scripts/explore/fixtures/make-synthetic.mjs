@@ -44,7 +44,9 @@ function section(key, title, summary, [from, to], steps, list, questions, extra 
       items: list.map(([n, text], i) => ({ key: `e${String(i + 1).padStart(2, '0')}`, text, verses: v(n) })),
       groups: extra.groups.map(([title, ...at], i) => ({ key: `g${i + 1}`, title, items: at.map((n) => `e${String(n).padStart(2, '0')}`) })),
     },
-    topics: extra.topics.map(([text, verses, also], i) => ({ key: `t${String(i + 1).padStart(2, '0')}`, text, verses: verses.map((n) => 1001000 + n), also: (also ?? []).map((n) => 1001000 + n) })),
+    topics: extra.topics.map(([text, verses, also], i) => ({ key: `t${String(i + 1).padStart(2, '0')}`, text, verses: verses.map((n) => 1001000 + n),
+      why: Object.fromEntries(verses.map((n) => [1001000 + n, `Verse ${n} of the tale bears on it.`])), also: (also ?? []).map((n) => 1001000 + n),
+      wrong: Array.from({ length: to - from + 1 }, (_, k) => from + k).filter((n) => !verses.includes(n) && !(also ?? []).includes(n)).map((n) => 1001000 + n) })),
     slips: Object.fromEntries(Object.entries(extra.slips ?? {}).map(([n, t]) => [1001000 + Number(n), t])),
     questions: questions.map((q, i) => (q.kind === 'match'
       ? { id: `m${String(questions.slice(0, i + 1).filter((x) => x.kind === 'match').length).padStart(2, '0')}`, ...q }

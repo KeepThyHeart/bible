@@ -138,13 +138,14 @@ describe('a stepped module', () => {
     expect(a.topics!.map((t) => [t.key, t.sortOrder, t.text, t.verses, t.also])).toEqual([
       ['t01', 1, 'Mira begins her work', [1001001], []], ['t02', 2, 'An errand for the baker', [1001002], []], ['t03', 3, 'A request for more', [1001003], []],
       ['t04', 4, 'Climbing the hill', [1001004], []], ['t05', 5, 'Tying up for the night', [1001005], []]]);
+    expect(a.topics![3]!.why).toEqual({ 1001004: 'Verse 4 of the tale bears on it.' });
     // The language chain reaches the official version of its base language; a language with none has none.
     expect(repo.getSection('kth.fixture', 'a', 'en-GB')!.blanks!.bible).toBe('KJV');
     const de = repo.getSection('kth.fixture', 'a', 'de')!;
     expect(de.blanks).toBeUndefined();
     // Topics without words in the language come without text (the reader leaves them out).
     expect(de.topics).toHaveLength(5);
-    expect(de.topics!.every((t) => t.text === undefined)).toBe(true);
+    expect(de.topics!.every((t) => t.text === undefined && t.why === undefined)).toBe(true);
     expect(repo.getBadges('en')[0]!.def.slips).toEqual({ single: 12, words: 4 });
   });
 

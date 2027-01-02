@@ -37,6 +37,17 @@ describe('preview adapter', () => {
     expect(out.steps[0]!.questions[0]!.maker).toBe('order');
   });
 
+  it('a topic that names its wrong choices is asked with those only, and with its reason', () => {
+    const wrong = [id(1), id(2), id(7)];
+    const named = { ...section, topics: [{ key: 'flood', text: 'water over the land', verses: [id(4)], why: { [id(4)]: 'The reason.' }, also: [], wrong }] };
+    const asked = [1, 2, 3, 4, 5, 6].flatMap((seed) => makeSection({ section: named, badge: { key: 'kth.test', sections: [{ key: 'one', required: true }] }, catalog, bible: bible('TEST'), seed }).steps.flatMap((s) => s.questions)).filter((q) => q.maker === 'topic');
+    expect(asked.length).toBeGreaterThan(0);
+    for (const q of asked) {
+      expect(q.play.why).toBe('The reason.');
+      expect(q.choiceRefs!.map((x) => id(Number(/1:(\d+)/.exec(x)![1]))).sort()).toEqual([id(1), id(2), id(4), id(7)]);
+    }
+  });
+
   it('without marks the words come from the open version', () => {
     const out = makeSection({ section, badge: { key: 'kth.test', sections: [{ key: 'one', required: true }] }, catalog, bible: bible('TEST'), seed: 3 });
     const blank = out.steps.flatMap((s) => s.questions).filter((q) => q.form === 'blanks');

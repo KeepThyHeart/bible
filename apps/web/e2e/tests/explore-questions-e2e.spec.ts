@@ -388,6 +388,18 @@ test.describe('topic and furthest', () => {
     for (const c of q.choices!) expect(c.split(/\s+/).length).toBeGreaterThan(5);
   });
 
+  test('topic: how the verse bears on it is told after a right and after a wrong answer', async ({ page }) => {
+    for (const right of [true, false]) {
+      await openStep(page, 'word', 'a');
+      const q = must(await playUntil(page, (x) => x.id.startsWith('topic.')), 'topic question');
+      expect(q.why).toBeTruthy();
+      await expect(page.locator('.kth-explore-q__why')).toHaveCount(0);
+      await page.locator('.kth-explore-q__option').nth(right ? q.correct! : (q.correct! + 1) % 4).click();
+      await expect(page.locator('.kth-explore-q__why')).toHaveText(q.why!);
+      await expect(page.locator('.kth-explore-q__why')).toBeInViewport();
+    }
+  });
+
   test('furthest: no references until a wrong answer, then every verse shows its own', async ({ page }) => {
     await openStep(page, 'well', 'elsewhere');
     const q = must(await playUntil(page, (x) => x.id.startsWith('furthest.')), 'furthest question');

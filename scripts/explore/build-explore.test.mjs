@@ -531,6 +531,7 @@ test('folder: writes the official version, blanks with slips, topics with their 
   assert.deepEqual(db.prepare("SELECT topic_key, sort_order, verses, also FROM explore_topic WHERE section_key = 'a' ORDER BY sort_order").all().map((r) => Object.values(r).join(' ')),
     ['t01 1 [1001001] []', 't02 2 [1001002] []', 't03 3 [1001003] []', 't04 4 [1001004] []', 't05 5 [1001005] []']);
   assert.equal(db.prepare("SELECT text FROM explore_string WHERE scope = 'topic' AND item = 'a/t04' AND field = 'title' AND lang = 'en'").pluck().get(), 'Climbing the hill');
+  assert.deepEqual(db.prepare("SELECT item, text FROM explore_string WHERE scope = 'topic' AND field = 'why' AND item LIKE 'a/t04/%'").all().map((r) => ({ ...r })), [{ item: 'a/t04/1001004', text: 'Verse 4 of the tale bears on it.' }]);
   assert.equal(db.prepare("SELECT options FROM explore_badge WHERE badge_key = 'kth.fixture'").pluck().get(), '{"slips":{"single":12,"words":4}}');
   const m = db.prepare("SELECT kind, data FROM explore_question WHERE question_key = 'm01' AND section_key = 'a'").get();
   assert.deepEqual({ ...m }, { kind: 'match', data: '{"verses":[[1001001,1001004]]}' });
@@ -580,8 +581,15 @@ test('check: blanks must be the KJV word for word; a blanks file must belong to 
   assert.match(stray.errors[0].message, /blanks\/fixture\.zz\.txt is not for a section/);
 });
 
+test('folder: every verse of the passage that is not named as a wrong choice is kept out of the choices', () => {
+  const { out } = buildFolder((f) => { Object.assign(sec(f, 'a').topics[0], { also: [], wrong: [1001003, 1001004, 1001005, 1001006] }); });
+  const db = new Database(out, { readonly: true });
+  assert.equal(db.prepare("SELECT also FROM explore_topic WHERE section_key = 'a' AND topic_key = 't01'").pluck().get(), '[1001002]');
+  db.close();
+});
+
 test('check: topics and slips of the files are checked with the section', () => {
-  failsWith(buildFolder((f) => { sec(f, 'a').topics[0].verses = [1001009]; }), 'section-file', { section: 'a', reason: 'topic t01: 1:9 in "verses" lies outside the passage' });
+  failsWith(buildFolder((f) => { Object.assign(sec(f, 'a').topics[0], { verses: [1001009], why: { 1001009: 'It bears on it.' } }); }), 'section-file', { section: 'a', reason: 'topic t01: 1:9 in "verses" lies outside the passage' });
   failsWith(buildFolder((f) => { sec(f, 'a').slips[1001005] = 'Ola the sailor | tied the boat | at Tarn Harbor | and waited there | while the tide rose | under the bridge light'; }), 'section-file', { section: 'a', reason: 'slips 1:5: is not the KJV word for word' });
 });
 

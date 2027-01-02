@@ -241,6 +241,18 @@ describe('topic', () => {
     }
   });
 
+  it('the reason for the answer verse comes along; a topic without reasons is asked as before', async () => {
+    const t = [{ key: 'flood', sortOrder: 1, text: 'water coming over the land', verses: [id(4), id(5)], also: [], why: { [id(4)]: 'Because of four.' } }];
+    const seen = new Set<string | undefined>();
+    for (const seed of seeds) {
+      const q = topicQ(await maker({ topics: t }, { seed }), rg(1, 12)) as ChoicePlay | null;
+      if (!q) continue;
+      expect(q.why).toBe(q.verses[0]!.start === id(4) ? 'Because of four.' : undefined);
+      seen.add(q.why);
+    }
+    expect(seen.size).toBe(2);
+  });
+
   it('without topic text there is no topic question', async () => {
     const m = await maker({ topics: topics({ text: '' }).slice(0, 1) });
     expect(topicQ(m, rg(1, 12))).toBeNull();

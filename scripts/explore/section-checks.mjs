@@ -29,13 +29,17 @@ export const STAGES = ['outline', 'know', 'connect', 'verses', 'check'];
 export const GROUPS_FROM = 9;
 export const ENTRY_TYPES = ['person', 'place', 'people', 'thing'];
 
+const BOOKS = ('Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|1 Samuel|2 Samuel|1 Kings|2 Kings|1 Chronicles|2 Chronicles|Ezra|Nehemiah|Esther|Job|Psalms|Proverbs|Ecclesiastes|Song of Solomon|'
+  + 'Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|1 Corinthians|2 Corinthians|Galatians|'
+  + 'Ephesians|Philippians|Colossians|1 Thessalonians|2 Thessalonians|1 Timothy|2 Timothy|Titus|Philemon|Hebrews|James|1 Peter|2 Peter|1 John|2 John|3 John|Jude|Revelation').split('|');
+
 export const DEFAULT_LIMITS = {
   MAX: { ask: 120, right: 40, wrong: 40, why: 120, item: 60, title: 40, summary: 140, showVerses: 6 },
   LIST_MIN: 6,
   GROUP_MIN: 4,
   LONGEST_SHARE: 0.45,
-  TOPIC_MIN: 4,
-  TOPIC_TEXT: 60,
+  TOPIC_TEXT: 80,
+  TOPIC_WRONG: 4,
   MATCH_LEFT: 30,
   MATCH_RIGHT: 60,
 };
@@ -89,16 +93,21 @@ function toolkit(versesOf, have) {
     return true;
   };
   // A little over the limit still fits (two lines on a small phone), so it is only a warning.
-  const text = (v, max, w, what) => {
+  const text = (v, max, w, what, refs = false) => {
     if (typeof v !== 'string' || !v.trim()) { err(w, `${what} is empty`); return; }
     if (v !== v.trim() || /\s\s/.test(v)) err(w, `${what} has stray spaces`);
     if (v.length > max) (v.length > (max === 40 ? 64 : max * 1.25) ? err : warn)(w, `${what} is ${v.length} characters; the limit is ${max}`);
-    if (/\b\d{1,3}\s?:\s?\d{1,3}\b/.test(v)) err(w, `${what} gives a chapter and verse`);
+    if (!refs && /\b\d{1,3}\s?:\s?\d{1,3}\b/.test(v)) err(w, `${what} gives a chapter and verse`);
     if (/\b(KJV|BSB|ASV|NIV|ESV|King James)\b/.test(v)) err(w, `${what} names a Bible version`);
     if (/['"]/.test(v)) warn(w, `${what} uses a straight quote`);
     if (/\b(favour|honour|labour|neighbour|saviour|colour|centre|judgement|travell)/i.test(v)) warn(w, `${what} is not in American spelling`);
   };
-  return { errors, warnings, err, warn, hasText, kjv, inside, range, text };
+  /** References of a text ("Genesis 2:18", "1 John 3:12-15") that the KJV does not have; a chapter and verse without a book is one too. */
+  const badRefs = (v) => [...v.matchAll(/((?:[123] )?\p{Lu}\p{L}+(?: of \p{Lu}\p{L}+)?)?\s?\b(\d{1,3}):(\d{1,3})(?:-(\d{1,3}))?/gu)].filter(([, book, c, a, z]) => {
+    const n = BOOKS.indexOf(book === 'Psalm' ? 'Psalms' : book) + 1;
+    return !n || (hasText && [a, z ?? a].some((x) => !kjv(n * 1e6 + +c * 1000 + +x, n * 1e6 + +c * 1000 + +x).length));
+  }).map((m) => m[0].trim());
+  return { errors, warnings, err, warn, hasText, kjv, inside, range, text, badRefs };
 }
 
 const mergeLimits = (o = {}) => ({ ...DEFAULT_LIMITS, ...o, MAX: { ...DEFAULT_LIMITS.MAX, ...(o.MAX ?? {}) } });
@@ -108,7 +117,7 @@ export function checkSection(d, opts = {}) {
   const L = mergeLimits(opts.limits);
   const have = provider ? (opts.bibles ?? ['KJV']).map((a) => String(a).toUpperCase()) : [];
   const versesOf = (abbr, a, z) => provider(abbr, a, z) ?? [];
-  const { errors, warnings, err, warn, hasText, kjv, inside, range, text } = toolkit(versesOf, have);
+  const { errors, warnings, err, warn, hasText, kjv, inside, range, text, badRefs } = toolkit(versesOf, have);
   const { MAX } = L;
   const stats = { textChecked: hasText };
   if (!d || typeof d !== 'object' || Array.isArray(d)) return { errors: ['file: not a JSON object'], warnings, lines: [], stats };
@@ -408,7 +417,6 @@ export function checkSection(d, opts = {}) {
   // ---- topics ----
   const topics = Array.isArray(d.topics) ? d.topics : [];
   if (d.topics !== undefined && !Array.isArray(d.topics)) err('topics', 'must be a list');
-  if (topics.length < L.TOPIC_MIN) warn('topics', `${topics.length} topics; ${L.TOPIC_MIN} or more are wanted`);
   const topicKeys = new Set(), topicTexts = [];
   const passIds = officialText || hasText ? new Set(pass.flatMap(([a, z]) => (officialText ? officialVerses(a, z) : kjv(a, z)).map((v) => v.id))) : null;
   for (const t of topics) {
@@ -433,10 +441,18 @@ export function checkSection(d, opts = {}) {
       }
       return v;
     };
-    const eligible = idList('verses', 1), also = idList('also', 0);
+    const eligible = idList('verses', 1), also = t?.also === undefined ? [] : idList('also', 0), wrong = idList('wrong', L.TOPIC_WRONG);
     for (const id of eligible) {
       if (inside([id, id], noBlank)) err(w, `${ref(id)} is a noBlank verse: it cannot be the answer`);
       if (also.includes(id)) err(w, `${ref(id)} is in both "verses" and "also"`);
+      // The author justifies each pair; a reader sees the reason after answering.
+      if (typeof t?.why?.[id] !== 'string') err(w, `${ref(id)} has no reason in "why"`);
+      else { text(t.why[id], MAX.why, w, `why ${ref(id)}`, true); badRefs(t.why[id]).forEach((r) => err(w, `why ${ref(id)} names ${r}, which does not exist`)); }
+    }
+    for (const id of Object.keys(t?.why ?? {})) if (!eligible.includes(+id)) err(w, `"why" has a reason for ${ref(+id)}, which is not in "verses"`);
+    for (const id of wrong) {
+      if (eligible.includes(id) || also.includes(id)) err(w, `${ref(id)} is a wrong choice and also in "verses" or "also"`);
+      if (inside([id, id], noBlank)) err(w, `${ref(id)} is a noBlank verse: it cannot be a wrong choice`);
     }
     if (!officialText && !hasText) continue;
     const textOf = (id) => (officialText ? textOfVerse(id) : kjv(id, id)[0]?.text);
@@ -446,11 +462,8 @@ export function checkSection(d, opts = {}) {
     if (usable.length && usable.every(shares)) err(w, `every verse that may be the answer shares two or more words with the topic ("${t.text}"): the answer is given away; put the obvious verses in "also"`);
     else for (const id of usable) if (shares(id)) warn(w, `${ref(id)} shares two or more words with the topic: it gives the answer away`);
     for (const id of usable) { const n = words(textOf(id)).length; if (n > 45) warn(w, `${ref(id)} has ${n} words; a verse of 45 or fewer reads better as a choice`); }
-    if (passIds) {
-      const skip = new Set([...eligible, ...also]);
-      const spare = [...passIds].filter((id) => !skip.has(id) && !inside([id, id], noBlank) && (() => { const n = words(textOf(id) ?? '').length; return n >= 3 && n <= 45; })());
-      if (spare.length < 3) err(w, `only ${spare.length} other verses can be wrong choices; 3 are needed`);
-    }
+    const usableWrong = wrong.filter((id) => { const n = words(textOf(id) ?? '').length; return n >= 4 && n <= 45; });
+    if (usableWrong.length < L.TOPIC_WRONG) err(w, `only ${usableWrong.length} wrong choices have 4 to 45 words; ${L.TOPIC_WRONG} are needed`);
   }
 
   const lines = [`${d.badge}/${d.section}: ${stats.verseCount ?? '?'} verses, ${steps.length} steps, ${items.length} ${d.list?.type ?? 'list items'}, ${questions.length} written`];

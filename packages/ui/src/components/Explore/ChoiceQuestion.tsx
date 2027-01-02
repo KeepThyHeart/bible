@@ -68,7 +68,7 @@ export function ChoiceQuestion({ question, labels, reference, onAnswer, autoFocu
       ) : (
         <ChoiceList labels={labels} options={question.choices.map((text, i) => ({ text, rich: question.choicesRich?.[i], ref: question.choiceRefs?.[i] }))} correct={question.correct} picked={picked} onPick={pick} autoFocus={autoFocus} />
       )}
-      {result && <Feedback labels={labels} result={result} why={question.why} explain={question.explain} reference={reference} feedbackRef={feedbackRef} verses={detail} />}
+      {result && <Feedback labels={labels} result={result} why={question.why} explain={question.explain || question.kind === 'topic'} reference={reference} feedbackRef={feedbackRef} verses={detail} />}
     </Shell>
   );
 }

@@ -37,6 +37,8 @@ const advanceBy = async (ms: number) => { await act(async () => { await vi.advan
 describe('the pause', () => {
   it('is 1200 ms for a choice and grows 60 ms a word for a finished verse, to 3000 ms', () => {
     expect(autoPauseMs(choice())).toBe(AUTO_BASE_MS);
+    expect(autoPauseMs({ ...choice(), why: 'Not shown after a right answer.' })).toBe(AUTO_BASE_MS);
+    expect(autoPauseMs({ ...choice(), kind: 'topic', why: 'Four words are read.' })).toBe(AUTO_BASE_MS + 4 * AUTO_PER_WORD_MS);
     const slips: Explore.PlayQuestion = { id: 's', kind: 'slips', tier: 1, verses: [], form: 'slips', ask: '', slips: ['In the beginning', 'God created'], ref: '', text: [] };
     expect(finishedWords(slips)).toBe(5);
     expect(autoPauseMs(slips)).toBe(AUTO_BASE_MS + 5 * AUTO_PER_WORD_MS);

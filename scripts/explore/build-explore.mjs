@@ -442,8 +442,11 @@ function writeSteps(bk, s, st) {
     st.insString.run(bk, d.lang, 'item', `${s.key}/${it.key}`, 'title', it.text);
   });
   (d.topics ?? []).forEach((t, i) => {
-    st.insTopic.run(bk, s.key, t.key, i + 1, JSON.stringify(t.verses), JSON.stringify(t.also ?? []));
+    // The app takes any verse of the passage as a wrong choice that is in neither list, so all but the chosen ones go into `also`.
+    const offered = new Set([...t.verses, ...t.wrong]);
+    st.insTopic.run(bk, s.key, t.key, i + 1, JSON.stringify(t.verses), JSON.stringify(s.passageIds ? s.passageIds.filter((id) => !offered.has(id)) : (t.also ?? [])));
     st.insString.run(bk, d.lang, 'topic', `${s.key}/${t.key}`, 'title', t.text);
+    for (const v of t.verses) st.insString.run(bk, d.lang, 'topic', `${s.key}/${t.key}/${v}`, 'why', t.why[v]);
   });
   d.questions.forEach((q, i) => {
     const data = { verses: q.verses };

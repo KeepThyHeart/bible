@@ -108,6 +108,9 @@ function checkQuestion(where, q, section) {
     const bad = section.topics.find((x) => x.key === key).verses.concat(t.also ?? []).filter((id) => id !== right)
       .filter((id) => p.choices.some((c) => fold(c) === fold(bibles[where.split(' ')[1]].range(id, id)[0]?.text ?? '-')));
     if (bad.length) fail(where, `${p.id} offers ${bad.join(', ')}, which fits the topic too`);
+    const offered = new Set((t.wrong ?? []).map((id) => fold(bibles[where.split(' ')[1]].range(id, id)[0]?.text ?? '-')));
+    if (t.wrong && p.choices.some((c, i) => i !== p.correct && !offered.has(fold(c)))) fail(where, `${p.id} offers a verse that is not among the topic's wrong choices`);
+    if (!p.why) fail(where, `${p.id} has no reason`);
   }
   if (kind === 'furthest') {
     const ids = key.split('-').map(Number), odd = placeOf(ids.pop()), three = ids.map(placeOf);

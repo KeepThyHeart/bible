@@ -187,6 +187,8 @@ export function assembleFolder(folder, options = {}) {
         quotes: (Array.isArray(d.quotes) ? d.quotes : []).filter((q) => q && typeof q === 'object'),
         activities: ['steps'], // one row of an unknown kind: an older app then says "Needs a newer version of the app"
         blanks: bf && official ? { abbr: official, ...res.blanks } : undefined,
+        // For the topics: what of the passage is not offered as a wrong choice.
+        passageIds: options.versesOf && Array.isArray(d.passages) ? d.passages.flatMap(([a, z]) => (options.versesOf(official ?? 'KJV', a, z) ?? []).map((v) => v.id)) : null,
         stepped: true, step: d, minutes: s.minutes, reviewMinutes: s.reviewMinutes ?? reviewMinutesFor(s.minutes ?? 0),
       });
     }

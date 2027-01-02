@@ -352,14 +352,15 @@ test('slips: word for word, 6 to 12 slips of 1 to 6 words, none ends in a small 
 // ---- topics ------------------------------------------------------------------------------------------------------
 test('topics: keys, text, verses, and enough other verses for wrong choices', () => {
   const t = (d, i) => d.topics[i];
-  let d = a(); d.topics = d.topics.slice(0, 3);
-  assert.ok(has(run(d).warnings, /topics: 3 topics; 4 or more are wanted/));
+  let d = a(); d.topics = [];
+  assert.deepEqual(run(d).errors, []);
+  assert.ok(!has(run(d).warnings, /topic/));
   d = a(); t(d, 1).key = 't01';
   assert.ok(has(run(d).errors, /topic t01: key must look like t01 and be used once/));
   d = a(); t(d, 0).key = 'topic-1';
   assert.ok(has(run(d).errors, /key must look like t01/));
-  d = a(); t(d, 0).text = 'x'.repeat(61);
-  assert.ok(has(run(d).errors, /text is 61 characters; the limit is 60/));
+  d = a(); t(d, 0).text = 'x'.repeat(81);
+  assert.ok(has(run(d).errors, /text is 81 characters; the limit is 80/));
   d = a(); t(d, 1).text = 'Mira begins her work again';
   assert.ok(has(run(d).errors, /topic t02: reads like t01/));
   d = a(); t(d, 0).verses = [];
@@ -370,17 +371,35 @@ test('topics: keys, text, verses, and enough other verses for wrong choices', ()
   assert.ok(has(run(d).errors, /1:1 is in both "verses" and "also"/));
   d = a(); d.noBlank = [[1001001, 1001001]];
   assert.ok(has(run(d).errors, /topic t01: 1:1 is a noBlank verse/));
-  d = a(); t(d, 0).verses = [1001001, 1001002, 1001003]; t(d, 0).also = [1001004, 1001005];
-  assert.ok(has(run(d).errors, /only 1 other verses can be wrong choices; 3 are needed/));
+});
+
+test('topics: a reason for each answer verse, and wrong choices that are named', () => {
+  const t = (d, i) => d.topics[i];
+  let d = a(); delete t(d, 0).why;
+  assert.ok(has(run(d).errors, /topic t01: 1:1 has no reason in "why"/));
+  d = a(); t(d, 0).why = { 1001001: 'One.', 1001002: 'Two.' };
+  assert.ok(has(run(d).errors, /"why" has a reason for 1:2, which is not in "verses"/));
+  d = a(); t(d, 0).why = { 1001001: 'Genesis 1:12 says it again.' };
+  assert.deepEqual(run(d).errors, []);
+  d = a(); t(d, 0).why = { 1001001: 'Genesis 99:1 and 3:4 say it again.' };
+  assert.ok(has(run(d).errors, /names Genesis 99:1, which does not exist/));
+  assert.ok(has(run(d).errors, /names 3:4, which does not exist/));
+  d = a(); delete t(d, 0).wrong;
+  assert.ok(has(run(d).errors, /topic t01: "wrong" must be a list of verse ids/));
+  d = a(); t(d, 0).wrong = t(d, 0).wrong.slice(0, 3);
+  assert.ok(has(run(d).errors, /"wrong" needs 4 or more verses/));
+  d = a(); t(d, 0).wrong[0] = 1001001;
+  assert.ok(has(run(d).errors, /1:1 is a wrong choice and also in "verses" or "also"/));
 });
 
 test('topics: a topic that every eligible verse gives away is refused, one that does so alone is a warning', () => {
-  let d = a(); d.topics[0].text = 'The keeper fills oil jars';
+  const asked = (d, verses, also) => Object.assign(d.topics[0], { text: 'The keeper fills oil jars', verses, also, why: Object.fromEntries(verses.map((v) => [v, 'It bears on it.'])), wrong: d.topics[0].wrong.filter((v) => !verses.includes(v) && !also.includes(v)) });
+  let d = a(); asked(d, [1001001], []);
   assert.ok(has(run(d).errors, /every verse that may be the answer shares two or more words with the topic/));
-  d.topics[0].verses = [1001001, 1001004]; // 1:4 does not give it away: asking with it is fine, 1:1 is a warning
+  d = a(); asked(d, [1001001, 1001004], []); // 1:4 does not give it away: asking with it is fine, 1:1 is a warning
   assert.deepEqual(run(d).errors, []);
   assert.ok(has(run(d).warnings, /topic t01: 1:1 shares two or more words with the topic/));
-  d = a(); d.topics[0].text = 'The keeper fills oil jars'; d.topics[0].verses = [1001004]; d.topics[0].also = [1001001];
+  d = a(); asked(d, [1001004], [1001001]);
   assert.deepEqual(run(d).errors, []);
 });
 

@@ -265,10 +265,12 @@ CREATE TABLE explore_topic (                        -- "Which verse has to do mo
     topic_key   TEXT NOT NULL,                      -- 't01'. Stored in progress: never renamed or reused
     sort_order  INTEGER NOT NULL,
     verses      TEXT NOT NULL,                      -- JSON [verse ids]: any of them may be the right answer
-    also        TEXT NOT NULL DEFAULT '[]',         -- JSON [verse ids]: fit too or state it outright; never the answer, never a wrong choice
+    also        TEXT NOT NULL DEFAULT '[]',         -- JSON [verse ids] that are not offered: they fit too, state it outright, or were not
+                                                    -- read against the topic; never the answer, never a wrong choice
     PRIMARY KEY (badge_key, section_key, topic_key),
     FOREIGN KEY (badge_key, section_key) REFERENCES explore_section(badge_key, section_key)
-);                                                  -- The topic's words: explore_string scope 'topic', item 'section_key/topic_key', field 'title'
+);                                                  -- The topic's words: explore_string scope 'topic', item 'section_key/topic_key', field 'title';
+                                                    -- how an answer verse bears on it: item 'section_key/topic_key/verse_id', field 'why'
 
 CREATE TABLE explore_review_stage (                 -- Badge review stages (level 1) and star reviews (level 2 and up); data per badge
     badge_key     TEXT NOT NULL,
@@ -316,8 +318,8 @@ CREATE TABLE explore_string (
     item      TEXT NOT NULL DEFAULT '',             -- '' | group_key | section_key | 'section_key/point_key'
                                                     -- | level | entry_key (a catalog entry's name, a speaker included)
                                                     -- | 'section_key/step_key' (know steps only) | 'section_key/item_key'
-                                                    -- | 'section_key/topic_key' | 'section_key/part_key'
-    field     TEXT NOT NULL,                        -- 'title' | 'summary'
+                                                    -- | 'section_key/topic_key' | 'section_key/topic_key/verse_id' | 'section_key/part_key'
+    field     TEXT NOT NULL,                        -- 'title' | 'summary' | 'why' (topics)
     text      TEXT NOT NULL CHECK (text <> ''),
     PRIMARY KEY (badge_key, lang, scope, item, field)
 );

@@ -307,7 +307,7 @@ export class Maker {
    */
   choice(o: {
     maker: MakerName; kind?: ChoicePlay['kind']; tier: number; prompt: string; id: string; verses: number[];
-    right: Opt; wrong: Opt[]; passage?: RichText; show?: ShownVerse[]; typed?: string[]; capitalize?: boolean; topic?: string;
+    right: Opt; wrong: Opt[]; passage?: RichText; show?: ShownVerse[]; typed?: string[]; capitalize?: boolean; topic?: string; why?: string;
   }): ChoicePlay | null {
     const ask = this.prompt(o.prompt);
     if (!ask) return null;
@@ -324,6 +324,7 @@ export class Maker {
       ...(rich ? { choicesRich: choices.map((c) => c.rich ?? [{ t: c.text }]) } : {}),
       ...(choices.every((c) => c.ref) ? { choiceRefs: choices.map((c) => c.ref!) } : {}),
       ...(o.topic ? { topic: o.topic } : {}),
+      ...(o.why ? { why: o.why } : {}),
       ...(o.passage ? { passage: o.passage } : {}),
       ...(o.show ? { show: o.show } : {}),
       ...(typed ? { mode: 'typed' as const, typed: o.typed, harder: true } : this.harder ? { harder: true } : {}),

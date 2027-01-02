@@ -138,6 +138,15 @@ describe('references in choices', () => {
     expect(first).toHaveAccessibleName(/Genesis 1:3, KJV.*Let there be light/);
   });
 
+  it.each([['Let there be light', 'right-check'], ['And God saw', null]])('a topic shows its reason after the answer "%s"', async (pick, check) => {
+    const u = userEvent.setup();
+    const { container } = render(<ChoiceQuestion question={{ ...topic, kind: 'topic', why: '2 Corinthians 4:6 looks back to this.' }} labels={L} onAnswer={() => {}} />);
+    expect(container).not.toHaveTextContent('2 Corinthians 4:6');
+    await u.click(screen.getByText(pick));
+    expect(screen.queryByTestId('right-check') !== null).toBe(check !== null);
+    expect(container.querySelector('.kth-explore-q__why')).toHaveTextContent('2 Corinthians 4:6 looks back to this.');
+  });
+
   it('a choice without refs prints none', () => {
     const { container } = render(<ChoiceQuestion question={choice()} labels={L} onAnswer={() => {}} />);
     expect(container.querySelector('.kth-explore-q__option-ref')).toBeNull();

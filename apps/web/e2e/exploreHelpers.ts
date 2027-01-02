@@ -15,7 +15,7 @@ export async function armExplore(page: Page): Promise<void> {
 
 /** The probe's view of a question (only the fields the solver reads). */
 export interface Q {
-  id: string; form: string; kind?: string; maker?: string; explain?: boolean; mode?: string; correct?: number; choices?: string[]; choiceRefs?: string[];
+  id: string; form: string; kind?: string; maker?: string; explain?: boolean; why?: string; mode?: string; correct?: number; choices?: string[]; choiceRefs?: string[];
   topic?: string; typed?: string[]; options?: Array<{ text: string; ref: string }>; items?: string[]; itemsShort?: Array<Array<{ t: string }> | null>;
   blanks?: string[]; help?: string; letters?: string[]; ref?: string; slips?: string[]; pairs?: Array<[string, string]>; bins?: string[]; of?: number[];
 }

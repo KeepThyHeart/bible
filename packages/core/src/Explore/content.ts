@@ -257,8 +257,10 @@ export interface SectionTopic {
   text?: string;
   /** Verses that may be the right answer. */
   verses: number[];
-  /** Verses that also fit, or state the topic outright: never the answer and never a wrong choice. */
+  /** Verses that are not offered: they fit too, state the topic outright, or were not read against it. Never the answer and never a wrong choice. */
   also: number[];
+  /** By answer verse: how it bears on the topic, shown after answering. Absent in older modules and where not translated. */
+  why?: Record<number, string>;
 }
 
 /** What `GET .../sections/:section` gives and `IExploreRepository.getSection` reads. */

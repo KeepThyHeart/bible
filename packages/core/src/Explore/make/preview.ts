@@ -95,8 +95,14 @@ export function envFromRaw(ctx: PreviewCtx, store: VerseStore): MakeEnv {
   const quotes: ExploreQuote[] = (ctx.catalog.quotes ?? []).map((q: Raw) => ({ key: q.key, section: '', verseId: q.verse, speaker: q.speaker, texts: q.text ?? {} }));
   const catalog: BadgeCatalog = { badge: ctx.badge.key, entries: entriesFrom(ctx.catalog), quotes };
   const own_: ExploreQuote[] = (s.quotes ?? []).map((q: Raw) => ({ key: q.key, section: s.section, verseId: q.verse, speaker: q.speaker, texts: q.text ?? {}, ...(q.whole ? { whole: true } : {}) }));
+  // As the module builder writes it: a topic that names its wrong choices keeps every other verse of the passage out.
+  const notOffered = (t: Raw): number[] => {
+    if (!t.wrong) return t.also ?? [];
+    const named = new Set<number>([...t.verses, ...t.wrong]);
+    return (s.passages as Array<[number, number]>).flatMap(([a, z]) => ctx.bible.range(a, z).map((v: { id: number }) => v.id)).filter((id) => !named.has(id));
+  };
   const topics: SectionTopic[] | undefined = s.topics
-    ? (s.topics as Raw[]).map((t, i) => ({ key: t.key, sortOrder: i, ...(t.text ? { text: t.text } : {}), verses: t.verses ?? [], also: t.also ?? [] }))
+    ? (s.topics as Raw[]).map((t, i) => ({ key: t.key, sortOrder: i, ...(t.text ? { text: t.text } : {}), verses: t.verses ?? [], also: notOffered(t), ...(t.why ? { why: t.why } : {}) }))
     : undefined;
   let blanks: SectionBlanks | undefined;
   if (ctx.blanks && ctx.fillBible) {
