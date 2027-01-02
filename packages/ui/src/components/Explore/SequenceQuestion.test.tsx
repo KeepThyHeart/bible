@@ -252,6 +252,18 @@ describe('after a wrong Check', () => {
     }
   });
 
+  it('brings the cards into view after a wrong order, not the feedback below them', () => {
+    const seen: Array<[Element, unknown]> = [];
+    const was = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, o?: unknown) { seen.push([this, o]); };
+    try {
+      const c = check(5, seedWith(5, (m) => m === 1));
+      expect(seen).toHaveLength(1);
+      expect(seen[0]![0]).toBe(c.querySelector('.kth-explore-q__seq-list'));
+      expect(seen[0]![1]).toMatchObject({ block: 'start' });
+    } finally { Element.prototype.scrollIntoView = was; }
+  });
+
   it('keeps the tick on every card after a right answer', () => {
     const r = render(<SequenceQuestion question={seq()} labels={L} onAnswer={() => {}} seed={3} />);
     for (let pass = 0; pass < 20; pass++) {

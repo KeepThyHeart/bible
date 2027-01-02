@@ -43,9 +43,10 @@ export interface QuestionResult {
 
 /**
  * Finish bookkeeping: `finish` is honored once; after the render that shows the feedback block it is focused,
- * `onFeedbackShown` runs, then `onAnswer`. The live region carries the announcement.
+ * `onFeedbackShown` runs, then `onAnswer`. The live region carries the announcement. `lookAt`: what to bring into view after a
+ * wrong answer instead of the feedback (the cards, when they themselves show what was wrong).
  */
-export function useQuestionResult(labels: ExploreQuestionLabels, onAnswer: ExploreQuestionProps<Explore.PlayQuestion>['onAnswer'], onFeedbackShown?: (el: HTMLElement | null) => void) {
+export function useQuestionResult(labels: ExploreQuestionLabels, onAnswer: ExploreQuestionProps<Explore.PlayQuestion>['onAnswer'], onFeedbackShown?: (el: HTMLElement | null) => void, lookAt?: RefObject<HTMLElement>) {
   const [result, setResult] = useState<QuestionResult | null>(null);
   const [announce, setAnnounce] = useState('');
   const sent = useRef(false);
@@ -66,8 +67,10 @@ export function useQuestionResult(labels: ExploreQuestionLabels, onAnswer: Explo
     // A right result sticks to the bottom of the screen by itself; scrolling would only hide the question.
     if (result.right) el?.focus({ preventScroll: true });
     else {
-      el?.focus();
-      if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      const shown = lookAt?.current;
+      el?.focus({ preventScroll: !!shown });
+      const target = shown ?? el;
+      if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: shown ? 'start' : 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
     }
     cb.current.onFeedbackShown?.(el);
     cb.current.onAnswer({ firstTry: result.firstTry });

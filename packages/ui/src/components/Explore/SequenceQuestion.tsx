@@ -91,12 +91,13 @@ export function SequenceQuestion({ question, labels, reference, onAnswer, autoFo
   const [auto] = useState(() => showingSeed(question.id));
   const s = seed ?? auto;
   const initial = useMemo(() => startOrder(n, s), [n, s]);
-  const { result, announce, finish, feedbackRef, done } = useQuestionResult(labels, onAnswer, onFeedbackShown);
+  const list = useRef<HTMLOListElement>(null);
+  // The arrows are on the cards: after a wrong order these come into view, from the top.
+  const { result, announce, finish, feedbackRef, done } = useQuestionResult(labels, onAnswer, onFeedbackShown, list);
   const [order, setOrder] = useState<number[]>(initial);
   const [moved, setMoved] = useState('');
   const [drag, setDrag] = useState<number | null>(null);
   const [whole, setWhole] = useState<ReadonlySet<number>>(() => new Set());
-  const list = useRef<HTMLOListElement>(null);
   const rows = useRef(new Map<number, HTMLElement>());
   const before = useRef<Map<number, number> | null>(null);
   const focusAfter = useRef<{ item: number; dir: Dir; keys: boolean } | null>(null);

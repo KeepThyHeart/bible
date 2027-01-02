@@ -82,6 +82,7 @@
 .kth-explore-q__mark--over { position: absolute; inset-inline-end: 18px; inset-block-start: 50%; transform: translateY(-50%); font-size: 1.25em; }
 /* After a wrong Check: arrows run in the edge columns over the list, never over the text. */
 .kth-explore-q__seq-wrap { position: relative; min-inline-size: 0; }
+.kth-explore-q__seq-wrap .kth-explore-q__seq-list { scroll-margin-block-start: var(--kth-space-4); }
 .kth-explore-q__arrows { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; color: var(--kth-text); }
 .kth-explore-q__arrow-line, .kth-explore-q__arrow-bracket { stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .kth-explore-q__arrow-head, .kth-explore-q__arrow-dot { fill: currentColor; }
