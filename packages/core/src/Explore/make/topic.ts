@@ -11,7 +11,7 @@ import type { Maker, Opt } from './maker';
 import { richOf } from './rich';
 import type { Verse } from './rich';
 
-export const TOPIC_MAX_WORDS = 45;
+export const TOPIC_MAX_WORDS = 50;
 const TOPIC_MIN_WORDS = 4;
 
 /** Content words as stems (floods/flood, created/create): what a topic may give away. */

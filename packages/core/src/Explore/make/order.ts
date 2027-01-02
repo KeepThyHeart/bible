@@ -13,9 +13,9 @@ import { chaptersFor, countWords, one, sourceRanges } from './shared';
 import type { MakeContext, MakeOptions, MakeSpec } from './types';
 
 export const ORDER_OPENING_WORDS = 8;
-/** A verse card longer than this (in words) also gets a short form, shown until the person opens the whole verse. */
 /** Verses sharing more than this of their content words are too near a repeat to be told apart by order. */
 export const ORDER_ALIKE = 0.38;
+/** A verse card longer than this (in words) also gets a short form, shown until the person opens the whole verse. */
 export const ORDER_LONG_WORDS = 40;
 /** The words of that short form. */
 export const ORDER_SHORT_WORDS = 25;
@@ -111,7 +111,7 @@ export function verseOrderQ(m: Maker, range: readonly VerseRange[]): SequencePla
     const picked = shuffled(span, m.rng).slice(0, size).sort((a, b) => a.id - b.id);
     if (picked.length < size) continue;
     const ids = picked.map((v) => v.id);
-    if (m.sets.some((s) => ids.filter((x) => s.includes(x)).length * 2 > size || (s.length === ids.length && s.every((x, i) => x === ids[i])))) continue;
+    if (m.sets.some((s) => overlap(ids, s)) || m.listSets.some((s) => overlap(ids, s))) continue;
     const q = verseOrderOf(m, picked, true);
     if (!q) continue;
     m.sets.push(ids);
@@ -121,6 +121,18 @@ export function verseOrderQ(m: Maker, range: readonly VerseRange[]): SequencePla
   return null;
 }
 
+/** Two sets of verses to order that share more than half their verses ask the same thing. */
+export const overlap = (a: readonly number[], b: readonly number[]): boolean => a.filter((x) => b.includes(x)).length * 2 > Math.min(a.length, b.length);
+
+/** Two verses that open alike, or share too many words, are not told apart by their order. */
+export function alikeInOrder(m: Maker, a: Verse, b: Verse): boolean {
+  const open = (v: Verse) => words(plain(openingRich(richOf(v), 9, m.lx.isContent)));
+  return jaccard(open(a), open(b)) > 0.4 || jaccard(m.lx.content(a.text), m.lx.content(b.text)) > ORDER_ALIKE;
+}
+
+/** The words a verse card shows at first. */
+export const cardWords = (m: Maker, v: Verse): number => { const n = m.countWords(v.text); return n > ORDER_LONG_WORDS ? ORDER_SHORT_WORDS : n; };
+
 /**
  * The `verse_order` question over these verses (in passage order). `strict`: null when two openings read alike (a new draw is
  * made then); a rebuild from an id passes false and takes the verses as they were.
@@ -128,11 +140,7 @@ export function verseOrderQ(m: Maker, range: readonly VerseRange[]): SequencePla
 export function verseOrderOf(m: Maker, picked: Array<{ id: number }>, strict = false): SequencePlay | null {
   const ask = m.prompt('verse_order');
   if (!ask) return null;
-  const open = (v: { id: number }) => openingRich(richOf(v as never), 9, m.lx.isContent);
-  const openings = picked.map(open).map(plain);
-  if (strict && openings.some((a, i) => openings.some((b, j) => j < i && jaccard(words(a), words(b)) > 0.4))) return null;
-  const full = picked.map((v) => ((v as Partial<Verse>).text ?? ''));
-  if (strict && full.some((a, i) => full.some((b, j) => j < i && a && b && jaccard(m.lx.content(a), m.lx.content(b)) > ORDER_ALIKE))) return null;
+  if (strict && picked.some((a, i) => picked.some((b, j) => j < i && alikeInOrder(m, a as Verse, b as Verse)))) return null;
   const rich = picked.map((v) => capFirst(richOf(v as never))), text = rich.map(plain);
   const short = rich.map((r, i) => (m.countWords(text[i]!) > ORDER_LONG_WORDS ? openingRich(r, ORDER_SHORT_WORDS, m.lx.isContent) : null));
   return {

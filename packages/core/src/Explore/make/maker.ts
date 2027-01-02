@@ -130,6 +130,8 @@ export class Maker {
   readonly namesFirst: boolean;
   /** Verse sets of the `verse_order` questions made so far in this section. */
   readonly sets: number[][] = [];
+  /** Verse sets of the `order` questions that showed the verses of their lines. */
+  readonly listSets: number[][] = [];
 
   used = new Set<string>();
   shown = new Map<number, number>();
@@ -282,7 +284,13 @@ export class Maker {
         break;
       }
       case 'part': if (a) { this.used.add(`part:${a}`); bump(this.events, a, 0.5); const g = this.list.find((e) => e.key === a)?.group; if (g) bump(this.answers, `part:${g}`); } break;
-      case 'order': for (const k of (a ?? '').split('-')) bump(this.events, k, 0.5); if (a) this.used.add(`order:${a.split('-').join()}`); break;
+      case 'order': {
+        const keys = (a ?? '').split('-'), lines = keys.map((k) => this.list.find((e) => e.key === k));
+        for (const k of keys) bump(this.events, k, 0.5);
+        if (a) this.used.add(`order:${keys.join()}`);
+        if (lines.every((e) => e && e.verseStart === e.verseEnd)) this.listSets.push(lines.map((e) => e!.verseStart));
+        break;
+      }
       default: break;
     }
   }

@@ -92,7 +92,7 @@ if (existsSync(design)) {
 }
 
 const fold = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const failures = [], warnings = [];
+const failures = [], warnings = [], written = new Set();
 const fail = (where, msg) => { failures.push(`${where}: ${msg}`); };
 const warn = (where, msg) => { warnings.push(`${where}: ${msg}`); };
 
@@ -120,6 +120,15 @@ function checkQuestion(where, q, section) {
   if (kind === 'verse_order') {
     const ids = key.split('-').map(Number);
     if (ids.some((x, i) => i && x <= ids[i - 1])) fail(where, `${p.id} is not in the order of the Bible`);
+  }
+  if (kind === 'order') {
+    const lines = key.split('-').map((k) => section.list.items.find((e) => e.key === k));
+    const single = lines.every((e) => e && e.verses[0] === e.verses[1]), cards = p.kind === 'verse_order';
+    const resting = (id) => [...(section.noOrder ?? []), ...(section.noBlank ?? [])].some(([a, z]) => id >= a && id <= z);
+    if (cards && (!single || lines.some((e) => resting(e.verses[0])))) fail(where, `${p.id} shows verses for lines that should be words`);
+    if (cards && lines.some((e, i) => i && e.verses[0] <= lines[i - 1].verses[0])) fail(where, `${p.id} is not in the order of the Bible`);
+    // Left over: verses too much alike, or kept out of ordering.
+    if (!cards && single) written.add(`${section.badge.slice(4)}.${section.section} ${key}`);
   }
   if (p.form === 'slips') {
     if (fold(p.slips.join(' ')) !== fold(textOf(Number(key)))) fail(where, `${p.id} slips do not make the verse`);
@@ -239,6 +248,7 @@ console.log('\nper version (average questions per section run):', Object.entries
 console.log('questions by maker (all runs):', Object.entries(makerTotals).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
 const groups = (list) => { const m = new Map(); for (const l of list) { const k = l.replace(/^[^:]+ (KJV|BSB|ASV) seed \d+: /, '').replace(/\d+/g, '#'); m.set(k, (m.get(k) ?? 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]); };
 if (warnings.length) { console.log(`\n${warnings.length} warnings (thin steps):`); for (const l of (verbose ? warnings : warnings.slice(0, 12))) console.log(`  ${l}`); }
+if (written.size) console.log(`${written.size} ordering questions of one-verse lines are asked in written words (verses alike, or kept out of ordering)${verbose ? `:\n  ${[...written].join('\n  ')}` : ''}`);
 if (failures.length) {
   console.log(`\n${failures.length} FAILURES`);
   for (const [k, n] of groups(failures).slice(0, 15)) console.log(`  ${n} x ${k}`);

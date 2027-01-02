@@ -164,7 +164,7 @@ describe('over a played section', () => {
       for (const i of got) { expect(seen.has(i), `${i} in ${k}, first in ${seen.get(i)}`).toBe(false); seen.set(i, k); }
       await run.finish();
     }
-    expect(seen.size).toBeGreaterThan(10);
+    expect(seen.size).toBeGreaterThan(9);
   });
 
   // verses get a second and third blanks question (tap.1, tap.2, ...) and the section asks a verse more than once.

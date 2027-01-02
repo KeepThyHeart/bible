@@ -461,9 +461,9 @@ export function checkSection(d, opts = {}) {
     const usable = eligible.filter((id) => textOf(id) !== undefined);
     if (usable.length && usable.every(shares)) err(w, `every verse that may be the answer shares two or more words with the topic ("${t.text}"): the answer is given away; put the obvious verses in "also"`);
     else for (const id of usable) if (shares(id)) warn(w, `${ref(id)} shares two or more words with the topic: it gives the answer away`);
-    for (const id of usable) { const n = words(textOf(id)).length; if (n > 45) warn(w, `${ref(id)} has ${n} words; a verse of 45 or fewer reads better as a choice`); }
-    const usableWrong = wrong.filter((id) => { const n = words(textOf(id) ?? '').length; return n >= 4 && n <= 45; });
-    if (usableWrong.length < L.TOPIC_WRONG) err(w, `only ${usableWrong.length} wrong choices have 4 to 45 words; ${L.TOPIC_WRONG} are needed`);
+    for (const id of usable) { const n = words(textOf(id)).length; if (n > 50) warn(w, `${ref(id)} has ${n} words; the app asks only with a verse of 50 or fewer`); }
+    const usableWrong = wrong.filter((id) => { const n = words(textOf(id) ?? '').length; return n >= 4 && n <= 50; });
+    if (usableWrong.length < L.TOPIC_WRONG) err(w, `only ${usableWrong.length} wrong choices have 4 to 50 words; ${L.TOPIC_WRONG} are needed`);
   }
 
   const lines = [`${d.badge}/${d.section}: ${stats.verseCount ?? '?'} verses, ${steps.length} steps, ${items.length} ${d.list?.type ?? 'list items'}, ${questions.length} written`];

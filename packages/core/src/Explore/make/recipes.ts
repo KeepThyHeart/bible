@@ -55,6 +55,9 @@ export const RECIPES: Readonly<Record<'know' | 'order' | 'names' | 'closer' | 'c
   },
 };
 
+/** In place of the topics a step does not have. */
+const NO_TOPIC: Recipe = { turn: ['blanks', 'who_said', 'verse_order', 'number'], max: { blanks: 2, who_said: 1, verse_order: 1, number: 1 }, help: 'tap' };
+
 /** The recipe a step follows, or null for stages with their own rule (`outline`, `verses`, `connect`). */
 export function recipeOf(step: Pick<MakeStep, 'stage' | 'recipe'>): Recipe | null {
   if (step.stage === 'know' || step.stage === 'check') return RECIPES[step.stage];
@@ -217,6 +220,9 @@ export function makeStepFrom(store: VerseStore, i: ForStepInput): PlayQuestion[]
     m.once = step.stage === 'know' || step.stage === 'check';
     m.noRepeat = true;
     turn(recipe, range, help);
+    // Topics are few: what the step lacks of them comes from the kinds every passage has, on other verses.
+    const lacking = (recipe.max.topic ?? 0) - out.filter((q) => q.maker === 'topic').length;
+    if ((step.stage === 'know' && !whole || step.stage === 'check') && allowed('topic') && lacking > 0) turn(NO_TOPIC, range, help, Math.min(size() + lacking, step.stage === 'check' ? STEP.least : Infinity));
     m.noRepeat = false;
     // A part of few verses: the key verses after all, then the verses around it.
     if (step.stage === 'know' && size() < STEP.least + 2) { m.noAsk.clear(); turn(recipe, range, help, STEP.least + 2); }

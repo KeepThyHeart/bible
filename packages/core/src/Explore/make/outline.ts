@@ -6,7 +6,8 @@
 import { shuffled } from '../../Exercises/rng';
 import type { ChoicePlay, PlayQuestion } from '../play';
 import type { VerseRange } from '../types';
-import { orderOf } from './list';
+import { orderOf, verseLines } from './list';
+import { overlap } from './order';
 import type { Line, Maker } from './maker';
 import { titleWords } from './choice';
 
@@ -55,7 +56,10 @@ export function runsOf(lines: readonly Line[]): Line[][] {
 const keyOf = (ls: readonly Line[]) => `order:${ls.map((e) => e.key).join()}`;
 
 function ordered(m: Maker, ls: Line[]): PlayQuestion | null {
-  const got = [...ls].sort((a, b) => a.verseStart - b.verseStart);
+  const all = [...ls].sort((a, b) => a.verseStart - b.verseStart);
+  const verses = verseLines(m, all), got = verses ?? all;
+  // The same verses were put in order before.
+  if (verses && m.sets.some((s) => overlap(verses.map((e) => e.verseStart), s))) return null;
   if (got.length < ORDER_MIN || m.used.has(keyOf(got)) || got.some((e, i) => i > 0 && !m.apart(got[i - 1]!, e))) return null;
   m.used.add(keyOf(got));
   return orderOf(m, got);
@@ -66,7 +70,8 @@ export const orderAll = (m: Maker): PlayQuestion | null => (m.ordered().length <
 
 /** Events from all over the section, one of each part where there are enough; the least asked first. */
 export function orderMixed(m: Maker, size = 5): PlayQuestion | null {
-  const lines = m.ordered().filter((e) => m.inPart(e.key));
+  const all = m.ordered().filter((e) => m.inPart(e.key)), single = all.filter((e) => e.verseStart === e.verseEnd);
+  const lines = single.length >= size ? single : all;
   const n = Math.min(size, lines.length);
   if (n < ORDER_MIN) return null;
   for (let t = 0; t < 12; t++) {

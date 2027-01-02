@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChoicePlay, PlayQuestion, SequencePlay } from '../play';
-import { order } from '../make/list';
+import { order, orderOf, verseLines } from '../make/list';
 import { number } from '../make/gap';
 import { placeQ, whoSaidQ } from '../make/choice';
 import { blanksQ } from '../make/blanks';
@@ -166,7 +166,7 @@ describe('list makers', () => {
   it('never compares lines that share verses', async () => {
     const run = async (f: (m: Awaited<ReturnType<typeof maker>>) => PlayQuestion | null) => ask(f, { items: overlapping });
     for (const q of await run((m) => order(m, rg(1, 12)))) {
-      const lines = (q as SequencePlay).items.map((t) => byText.get(t)!);
+      const lines = q.id.replace('order.', '').split('-').map((k) => overlapping.find((x) => x[0] === k)!);
       lines.forEach((l, i) => { if (i) expect(apartFrom(lines[i - 1]!, l)).toBe(true); });
     }
   });
@@ -177,8 +177,42 @@ describe('list makers', () => {
     for (const q of hard) { expect(q.items).toHaveLength(5); expect(q.id).toMatch(/^order\.(e\d\d-){4}e\d\d$/); expect(q.harder).toBe(true); }
   });
 
+  it('order: the cards are the verses when every line stands for one verse, the written lines as soon as one covers several', async () => {
+    const m = await maker(), pick = (...keys: string[]) => keys.map((k) => m.list.find((e) => e.key === k)!);
+    const one = m.list.filter((e) => e.verseStart === e.verseEnd).map((e) => e.key);
+    const q = orderOf(m, pick(...one.slice(0, 3)))!;
+    expect(q).toMatchObject({ maker: 'order', kind: 'verse_order', prompt: 'verse_order', id: `order.${one.slice(0, 3).join('-')}` });
+    expect(q.items).toEqual(q.verses.map((v) => TEXT[v.start - id(0)]));
+    const wide = await maker({ list: list(ITEMS.map((x) => (x[0] === one[2] ? [x[0], x[1], x[2], x[3] + 1] : x) as (typeof ITEMS)[number])) });
+    const lines = one.slice(0, 3).map((k) => wide.list.find((e) => e.key === k)!);
+    expect(orderOf(wide, lines)).toMatchObject({ kind: 'sequence', prompt: 'order.events', items: lines.map((e) => e.text) });
+  });
+
+  it('order: a verse kept out of ordering is no card, and too few verses give the written lines', async () => {
+    const all = (await maker()).list.filter((e) => e.verseStart === e.verseEnd);
+    const m = await maker({ section: { ...env().section, noOrder: [{ start: all[0]!.verseStart, end: all[0]!.verseStart }] } });
+    const lines = all.slice(0, 5).map((e) => m.list.find((x) => x.key === e.key)!);
+    expect(verseLines(m, lines)?.map((e) => e.key) ?? []).not.toContain(all[0]!.key);
+    expect(verseLines(m, lines.slice(0, 3))).toBeNull();
+    expect(orderOf(m, lines.slice(0, 3))!.items).toEqual(lines.slice(0, 3).map((e) => e.text));
+  });
+
+  it('verses put in order from the list are not asked again as "Put these verses in order", nor after a resume', async () => {
+    for (const seed of seeds) {
+      const m = await maker({}, { seed });
+      const q = order(m, rg(1, 12));
+      if (q?.kind !== 'verse_order') continue;
+      const again = await maker({}, { seed, exclude: [q.id] });
+      for (const x of [m, again]) {
+        const v = verseOrderQ(x, rg(1, 12));
+        if (v) expect(v.verses.filter((r) => q.verses.some((y) => y.start === r.start)).length * 2).toBeLessThanOrEqual(Math.min(v.verses.length, q.verses.length));
+      }
+    }
+  });
+
   it('thoughts use the thoughts prompts; lines the language lacks make no list questions', async () => {
-    const q = order(await maker({ list: list(ITEMS, 'thoughts') }), rg(1, 12));
+    // Lines of several verses are shown in the written words.
+    const q = order(await maker({ list: list(ITEMS.slice(0, 5).map((x, i) => [x[0], x[1], 2 * i + 1, 2 * i + 2] as (typeof ITEMS)[number]), 'thoughts') }), rg(1, 12));
     expect(q!.prompt).toBe('order.thoughts');
     expect(q!.ask).toBe(ENGLISH_PROMPTS['order.thoughts']);
     const untranslated = { type: 'events' as const, items: list().items.map((x, i) => ({ ...x, text: i === 2 ? undefined : x.text })) };
